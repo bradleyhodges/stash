@@ -1,0 +1,93 @@
+{
+    "name": "stash-app",
+    "version": "4.2.16",
+    "private": true,
+    "apps": {
+        "apps/www": {
+            "name": "stash"
+        }
+    },
+    "scripts": {
+        "build": "pnpm run images:optimize && turbo build",
+        "dev": "portless run turbo dev",
+        "images:optimize": "node scripts/optimize-images/index.mjs",
+        "images:check": "node scripts/optimize-images/index.mjs --check",
+        "lint": "biome check . --config-path ./biome.json",
+        "format": "node scripts/format-tailwind/index.cjs",
+        "format:biome": "biome check . --write --skip-parse-errors --config-path ./biome.json",
+        "analyze": "turbo analyze",
+        "translate": "turbo translate",
+        "boundaries": "turbo boundaries",
+        "bump-deps": "npx npm-check-updates --deep -u -x react-day-picker",
+        "bump-kumo-ui": "node scripts/kumo-ui/bump-kumo-ui.mjs",
+        "bump-ui": "npx shadcn@latest add --all --overwrite -c packages/design-system",
+        "migrate": "cd packages/database && npx prisma format && npx prisma generate && npx prisma db push",
+        "clean": "git clean -xdf node_modules",
+        "postinstall": "npx patch-package -y",
+        "deepsec-scan": "cd .deepsec && pnpm deepsec scan",
+        "doctor": "npx react-doctor@latest"
+    },
+    "devDependencies": {
+        "@auto-it/first-time-contributor": "^11.3.6",
+        "@biomejs/biome": "2.5.6",
+        "@repo/typescript-config": "workspace:*",
+        "@total-typescript/ts-reset": "^0.6.1",
+        "@turbo/gen": "^2.10.8",
+        "@types/node": "^26.1.2",
+        "concurrently": "^10.0.4",
+        "portless": "^0.15.5",
+        "prettier": "^3.9.6",
+        "prettier-plugin-tailwindcss": "^0.8.1",
+        "prettier-plugin-tailwindcss-canonical-classes": "^0.1.5",
+        "react-doctor": "^0.9.3",
+        "semantic-release": "^25.0.8",
+        "sharp": "^0.35.3",
+        "tsc": "^2.0.4",
+        "tsup": "^8.5.1",
+        "turbo": "^2.10.8",
+        "typed-query-selector": "^2.12.2",
+        "typescript": "^7.0.2",
+        "ultracite": "^7.10.0",
+        "vercel": "^58.4.4"
+    },
+    "engines": {
+        "node": ">=18"
+    },
+    "packageManager": "pnpm@11.19.0",
+    "overrides": {
+        "tmp@<=0.2.3": ">=0.2.4"
+    },
+    "allowBuilds": {
+        "@biomejs/biome": true,
+        "@heroui/shared-utils": true,
+        "@nestjs/core": true,
+        "@sentry-internal/node-cpu-profiler": true,
+        "@sentry/cli": true,
+        "@swc/core": true,
+        "@tailwindcss/oxide": true,
+        "argon2": true,
+        "bufferutil": true,
+        "cbor-extract": true,
+        "core-js": true,
+        "core-js-pure": true,
+        "es5-ext": true,
+        "esbuild": true,
+        "sharp": true,
+        "supabase": true,
+        "utf-8-validate": true
+    },
+    "type": "module",
+    "dependencies": {
+        "@semantic-release/changelog": "^7.0.0",
+        "@semantic-release/commit-analyzer": "^13.0.1",
+        "@semantic-release/git": "^11.0.1",
+        "@semantic-release/github": "^12.0.9",
+        "@semantic-release/npm": "^13.1.5",
+        "@semantic-release/release-notes-generator": "^14.1.1",
+        "gzip-size": "^7.0.0",
+        "mkdirp": "^3.0.1",
+        "patch-package": "^8.0.1",
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8"
+    }
+}
