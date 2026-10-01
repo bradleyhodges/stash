@@ -1,0 +1,39 @@
+{
+    "name": "@repo/database",
+    "version": "0.0.0",
+    "main": "./index.ts",
+    "types": "./index.ts",
+    "scripts": {
+        "db-types": "pnpm rimraf ./client/automation && pnpm introspect --force && pnpm generate && pnpm format",
+        "generate": "prisma generate --schema ./schema/automation.prisma",
+        "introspect": "prisma db pull --schema ./schema/automation.prisma",
+        "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json",
+        "clean": "git clean -xdf .cache .turbo dist node_modules",
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+    },
+    "dependencies": {
+        "@prisma/client": "^7.9.1",
+        "@t3-oss/env-nextjs": "^0.13.11",
+        "msnodesqlv8": "^5.2.3",
+        "zod": "^4.4.3"
+    },
+    "pnpm": {
+        "onlyBuiltDependencies": [
+            "@biomejs/biome",
+            "@prisma/client",
+            "@prisma/engines",
+            "msnodesqlv8",
+            "prisma"
+        ],
+        "ignoredBuiltDependencies": [
+            "msnodesqlv8"
+        ]
+    },
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/node": "26.1.2",
+        "prisma": "^7.9.1",
+        "tsx": "^4.23.5",
+        "typescript": "^7.0.2"
+    }
+}
