@@ -8,6 +8,11 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 let nextConfig: NextConfig = withLogging({
     ...config,
     outputFileTracingRoot: repoRoot,
+    serverExternalPackages: [
+        ...(config.serverExternalPackages ?? []),
+        "@sentry/profiling-node",
+        "@sentry/node-cpu-profiler",
+    ],
     turbopack: {
         ...(config.turbopack ?? {}),
         root: repoRoot,
