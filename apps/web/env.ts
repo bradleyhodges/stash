@@ -1,0 +1,37 @@
+import { keys as auth } from "@repo/auth/keys";
+import { keys as database } from "@repo/database/keys";
+import { keys as observability } from "@repo/observability/keys";
+import { keys as security } from "@repo/security/keys";
+import { createEnv } from "@t3-oss/env-nextjs";
+import { z } from "zod/v4";
+
+export const env = createEnv({
+    extends: [auth(), database(), observability(), security()],
+    server: {
+        REDBARK_API_URL: z.url().startsWith("https://api.redbark.com").default("https://api.redbark.com/v2/").optional(),
+        // SECRET_XERO_API_SECRET: z.string(),
+        // SECRET_XERO_API_TENANT_ID: z.string(),
+        // SECRET_CLOUDFLARE_WAF_BYPASS_HEADER_KEY: z.string(),
+        // SECRET_CLOUDFLARE_PKI_GENERICCLIENT_CERT: z.string(),
+        // SECRET_CLOUDFLARE_PKI_GENERICCLIENT_KEY: z.string(),
+        // SECRET_GOOGLEAPIS_APIKEY: z.string(),
+        // SECRET_HEALTHCHECK_AUTH_KEY: z.string().optional(),
+        // SECRET_ABR_LOOKUP_GUID: z.string().optional(),
+        // AUTH_ALLOWED_CALLBACK_HOST_PATTERNS: z.string().optional(),
+        // TWILIO_ACCOUNT_SID: z
+        //     .string()
+        //     .regex(/^AC[0-9a-fA-F]{32}$/)
+        //     .optional(),
+        // TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+        // TWILIO_PROXY_SERVICE_SID: z
+        //     .string()
+        //     .regex(/^KS[0-9a-fA-F]{32}$/)
+        //     .optional(),
+    },
+    client: {
+        // NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string(),
+    },
+    runtimeEnv: {
+        REDBARK_API_URL: process.env.REDBARK_API_URL,
+    },
+});

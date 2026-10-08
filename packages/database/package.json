@@ -1,0 +1,30 @@
+{
+    "name": "@repo/database",
+    "version": "0.0.0",
+    "main": "./index.ts",
+    "types": "./index.ts",
+    "scripts": {
+        "db-types": "npx supabase gen types --lang=typescript --project-id povjzlybledcbjhiqwup --schema public,realtime,storage,pgmq_public > types/supabase.ts && pnpm format",
+        "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json",
+        "clean": "git clean -xdf .cache .turbo dist node_modules",
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false",
+        "compile:suburbs": "tsx ./scripts/compile-suburbs.ts",
+        "compile:holidays": "tsx ./scripts/compile-holidays.ts"
+    },
+    "dependencies": {
+        "@supabase/ssr": "^0.12.0",
+        "@supabase/supabase-js": "^2.108.2",
+        "@t3-oss/env-nextjs": "^0.13.11",
+        "server-only": "^0.0.1",
+        "zod": "^4.4.3"
+    },
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/node": "26.0.0",
+        "dayjs": "^1.11.21",
+        "next": "16.2.9",
+        "supabase": "^2.107.0",
+        "tsx": "^4.22.4",
+        "typescript": "^6.0.3"
+    }
+}

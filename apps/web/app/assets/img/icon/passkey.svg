@@ -1,0 +1,22 @@
+<svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_6674_105427)">
+<path d="M70.5821 17.2085L57.1309 30.652L41.3271 14.8572L54.7783 1.41379L70.5821 17.2085Z" fill="white" stroke="#3E74FF" stroke-width="2"/>
+<path d="M51.3721 20.4028L48.5019 17.5325L56.394 9.64068L59.2641 12.5108L51.3721 20.4028Z" fill="#FBAD41" stroke="white" stroke-width="2"/>
+<path d="M48.3339 17.3639L45.4637 14.4937L55.1496 4.80866L58.0197 7.67876L48.3339 17.3639Z" fill="#FBAD41" stroke="white" stroke-width="2"/>
+<path d="M57.6601 26.6906L54.7899 23.8204L64.4757 14.1354L67.3458 17.0055L57.6601 26.6906Z" fill="#FBAD41" stroke="white" stroke-width="2"/>
+<path d="M54.3057 23.3363L51.4355 20.4661L59.3276 12.5742L62.1977 15.4443L54.3057 23.3363Z" fill="#FBAD41" stroke="white" stroke-width="2"/>
+<rect x="1.41421" y="48.5228" width="54.4429" height="31.2017" transform="rotate(-45 1.41421 48.5228)" fill="white" stroke="#E2F5FA" stroke-width="2"/>
+<path d="M18.8205 50.7212C20.409 50.7215 21.6966 52.0085 21.6969 53.5947C21.6972 55.181 20.41 56.4676 18.8214 56.4673C17.233 56.4669 15.9462 55.1799 15.946 53.5938C15.9457 52.0077 17.2321 50.7211 18.8205 50.7212Z" stroke="#3E74FF" stroke-width="2"/>
+<path d="M34.7052 48.4848C40.9018 48.4859 45.9244 43.4662 45.9233 37.2731C45.9223 31.0801 40.8981 26.0587 34.7015 26.0577C28.5048 26.0567 23.4823 31.0763 23.4833 37.2694C23.4843 43.4625 28.5085 48.4838 34.7052 48.4848Z" fill="#E0ECFF"/>
+<path d="M34.2696 42.7939C35.7461 41.3183 35.7461 38.9259 34.2695 37.4503C32.793 35.9747 30.3991 35.9746 28.9225 37.4502C27.446 38.9258 27.446 41.3182 28.9226 42.7938C30.3991 44.2694 32.793 44.2694 34.2696 42.7939Z" stroke="#3E74FF" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M41.6183 30.104L34.2676 37.4504" stroke="#3E74FF" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M38.2783 33.444L40.2837 35.4483" stroke="#3E74FF" stroke-width="2" stroke-miterlimit="10"/>
+<path d="M40.2832 31.4397L42.9571 34.112" stroke="#3E74FF" stroke-width="2" stroke-miterlimit="10"/>
+<rect x="1.41421" y="48.5229" width="54.4429" height="31.2017" transform="rotate(-45 1.41421 48.5229)" stroke="#3E74FF" stroke-width="2"/>
+</g>
+<defs>
+<clipPath id="clip0_6674_105427">
+<rect width="71.9968" height="72" fill="white"/>
+</clipPath>
+</defs>
+</svg>
