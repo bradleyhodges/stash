@@ -1,0 +1,10 @@
+{
+    "extends": "@repo/typescript-config/nextjs.json",
+    "compilerOptions": {
+        "allowImportingTsExtensions": true,
+        "types": ["node"],
+        "noUncheckedIndexedAccess": true
+    },
+    "include": ["**/*.ts", "**/*.tsx"],
+    "exclude": ["node_modules"]
+}

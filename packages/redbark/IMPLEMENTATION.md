@@ -35,3 +35,26 @@ unrelated working-tree edits. Work on master as requested.
 
 No live mutations are needed for validation. Real account integration requires a key
 and remains distinct from contract and simulated transport validation.
+
+## Completion evidence
+
+Implemented all six steps. The checked-in contract contains 73 schemas and 88
+operations. Generated files include request/response types, endpoint metadata,
+named methods and the API reference. Runtime tests exercise every operation and
+security/reliability edge cases; compile-time tests assert rejected invalid calls.
+
+Verified on 2026-10-08 with Node 24.16.0 and installed Next.js 16.2.12:
+
+- `node packages/redbark/scripts/generate.mjs --check`: pass, no generated drift.
+- `node node_modules/typescript/bin/tsc --project packages/redbark/tsconfig.json --noEmit --emitDeclarationOnly false`: pass.
+- `node --test packages/redbark/tests/*.test.mjs`: 120 tests passed.
+- `node packages/redbark/tests/next.integration.mjs`: production build and prerender
+  pass for Server Component and Route Handler; Client Component import rejected.
+- `node node_modules/@biomejs/biome/bin/biome check packages/redbark --config-path biome.json`: scoped formatting and lint check.
+
+The pnpm scripts passed initially. Subsequent workspace changes introduced
+`apps/api` referencing missing `@repo/analytics`, which blocks pnpm's automatic
+install; final verification used the installed tools directly. The package does
+not require that missing dependency. No full application build or live-account
+API mutation was performed. Pre-existing and concurrent work outside this SDK
+was preserved.
