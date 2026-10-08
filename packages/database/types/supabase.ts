@@ -111,6 +111,230 @@ export type Database = {
                     },
                 ];
             };
+            redbark_account: {
+                Row: {
+                    account_number: string | null;
+                    category: string | null;
+                    connection: string | null;
+                    created_at: string;
+                    currency: string | null;
+                    id: string;
+                    institution_id: string | null;
+                    institution_logo: string | null;
+                    institution_name: string | null;
+                    is_livemode: boolean | null;
+                    last_updated_at: string | null;
+                    name: string | null;
+                    provider: string | null;
+                    status: string | null;
+                    type: string | null;
+                    user: string;
+                };
+                Insert: {
+                    account_number?: string | null;
+                    category?: string | null;
+                    connection?: string | null;
+                    created_at?: string;
+                    currency?: string | null;
+                    id: string;
+                    institution_id?: string | null;
+                    institution_logo?: string | null;
+                    institution_name?: string | null;
+                    is_livemode?: boolean | null;
+                    last_updated_at?: string | null;
+                    name?: string | null;
+                    provider?: string | null;
+                    status?: string | null;
+                    type?: string | null;
+                    user: string;
+                };
+                Update: {
+                    account_number?: string | null;
+                    category?: string | null;
+                    connection?: string | null;
+                    created_at?: string;
+                    currency?: string | null;
+                    id?: string;
+                    institution_id?: string | null;
+                    institution_logo?: string | null;
+                    institution_name?: string | null;
+                    is_livemode?: boolean | null;
+                    last_updated_at?: string | null;
+                    name?: string | null;
+                    provider?: string | null;
+                    status?: string | null;
+                    type?: string | null;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            redbark_cache_resource: {
+                Row: {
+                    changed_at: string;
+                    deleted_at: string | null;
+                    kind: string;
+                    observed_at: string;
+                    payload: Json;
+                    resource_id: string;
+                    scope_id: string;
+                    seen_cycle: string;
+                    source_account_id: string;
+                };
+                Insert: {
+                    changed_at?: string;
+                    deleted_at?: string | null;
+                    kind: string;
+                    observed_at?: string;
+                    payload: Json;
+                    resource_id: string;
+                    scope_id?: string;
+                    seen_cycle: string;
+                    source_account_id: string;
+                };
+                Update: {
+                    changed_at?: string;
+                    deleted_at?: string | null;
+                    kind?: string;
+                    observed_at?: string;
+                    payload?: Json;
+                    resource_id?: string;
+                    scope_id?: string;
+                    seen_cycle?: string;
+                    source_account_id?: string;
+                };
+                Relationships: [];
+            };
+            redbark_consumer_cycle: {
+                Row: {
+                    finished_at: string | null;
+                    id: string;
+                    scheduled_hour: string;
+                    source_account_id: string;
+                    started_at: string;
+                    status: string;
+                };
+                Insert: {
+                    finished_at?: string | null;
+                    id?: string;
+                    scheduled_hour: string;
+                    source_account_id: string;
+                    started_at?: string;
+                    status?: string;
+                };
+                Update: {
+                    finished_at?: string | null;
+                    id?: string;
+                    scheduled_hour?: string;
+                    source_account_id?: string;
+                    started_at?: string;
+                    status?: string;
+                };
+                Relationships: [];
+            };
+            redbark_consumer_lease: {
+                Row: {
+                    expires_at: string;
+                    id: boolean;
+                    owner: string;
+                };
+                Insert: {
+                    expires_at: string;
+                    id?: boolean;
+                    owner: string;
+                };
+                Update: {
+                    expires_at?: string;
+                    id?: boolean;
+                    owner?: string;
+                };
+                Relationships: [];
+            };
+            redbark_consumer_task: {
+                Row: {
+                    attempts: number;
+                    available_at: string;
+                    cycle_id: string;
+                    error_code: string | null;
+                    id: string;
+                    job_key: string;
+                    kind: string;
+                    pages: number;
+                    priority: number;
+                    reconcile: boolean;
+                    request_id: string | null;
+                    revision: number;
+                    rows_seen: number;
+                    scope_id: string;
+                    spec: Json;
+                    state: Json;
+                    status: string;
+                    updated_at: string;
+                };
+                Insert: {
+                    attempts?: number;
+                    available_at?: string;
+                    cycle_id: string;
+                    error_code?: string | null;
+                    id?: string;
+                    job_key: string;
+                    kind: string;
+                    pages?: number;
+                    priority?: number;
+                    reconcile?: boolean;
+                    request_id?: string | null;
+                    revision?: number;
+                    rows_seen?: number;
+                    scope_id?: string;
+                    spec: Json;
+                    state?: Json;
+                    status?: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    attempts?: number;
+                    available_at?: string;
+                    cycle_id?: string;
+                    error_code?: string | null;
+                    id?: string;
+                    job_key?: string;
+                    kind?: string;
+                    pages?: number;
+                    priority?: number;
+                    reconcile?: boolean;
+                    request_id?: string | null;
+                    revision?: number;
+                    rows_seen?: number;
+                    scope_id?: string;
+                    spec?: Json;
+                    state?: Json;
+                    status?: string;
+                    updated_at?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_consumer_task_cycle_id_fkey";
+                        columns: ["cycle_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_consumer_cycle";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_consumer_task_cycle_id_fkey";
+                        columns: ["cycle_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_consumer_health";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             Session: {
                 Row: {
                     createdAt: string;
@@ -179,6 +403,62 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            user_redbark: {
+                Row: {
+                    account_id: string;
+                    api_version: string | null;
+                    billing: Json | null;
+                    created_at: string;
+                    entitlements: Json | null;
+                    id: string;
+                    last_synced_at: string | null;
+                    limits: Json | null;
+                    modified_at: string | null;
+                    plan: string | null;
+                    status: string | null;
+                    timezone: string | null;
+                    user: string;
+                };
+                Insert: {
+                    account_id: string;
+                    api_version?: string | null;
+                    billing?: Json | null;
+                    created_at?: string;
+                    entitlements?: Json | null;
+                    id?: string;
+                    last_synced_at?: string | null;
+                    limits?: Json | null;
+                    modified_at?: string | null;
+                    plan?: string | null;
+                    status?: string | null;
+                    timezone?: string | null;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string;
+                    api_version?: string | null;
+                    billing?: Json | null;
+                    created_at?: string;
+                    entitlements?: Json | null;
+                    id?: string;
+                    last_synced_at?: string | null;
+                    limits?: Json | null;
+                    modified_at?: string | null;
+                    plan?: string | null;
+                    status?: string | null;
+                    timezone?: string | null;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "user_redbark_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             VerificationToken: {
                 Row: {
                     expires: string;
@@ -199,10 +479,89 @@ export type Database = {
             };
         };
         Views: {
-            [_ in never]: never;
+            redbark_cached_accounts: {
+                Row: {
+                    changed_at: string | null;
+                    id: string | null;
+                    observed_at: string | null;
+                    payload: Json | null;
+                    source_account_id: string | null;
+                };
+                Insert: {
+                    changed_at?: string | null;
+                    id?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
+                    source_account_id?: string | null;
+                };
+                Update: {
+                    changed_at?: string | null;
+                    id?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
+                    source_account_id?: string | null;
+                };
+                Relationships: [];
+            };
+            redbark_cached_transactions: {
+                Row: {
+                    account_id: string | null;
+                    changed_at: string | null;
+                    date: string | null;
+                    id: string | null;
+                    observed_at: string | null;
+                    payload: Json | null;
+                    source_account_id: string | null;
+                    status: string | null;
+                };
+                Insert: {
+                    account_id?: string | null;
+                    changed_at?: string | null;
+                    date?: never;
+                    id?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
+                    source_account_id?: string | null;
+                    status?: never;
+                };
+                Update: {
+                    account_id?: string | null;
+                    changed_at?: string | null;
+                    date?: never;
+                    id?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
+                    source_account_id?: string | null;
+                    status?: never;
+                };
+                Relationships: [];
+            };
+            redbark_consumer_health: {
+                Row: {
+                    failed: number | null;
+                    finished_at: string | null;
+                    id: string | null;
+                    next_attempt_at: string | null;
+                    pending: number | null;
+                    rows_seen: number | null;
+                    scheduled_hour: string | null;
+                    skipped: number | null;
+                    source_account_id: string | null;
+                    started_at: string | null;
+                    status: string | null;
+                    task_count: number | null;
+                };
+                Relationships: [];
+            };
         };
         Functions: {
-            [_ in never]: never;
+            bytea_to_numeric: { Args: { b: string }; Returns: number };
+            generate_ulid: { Args: { prefix?: string }; Returns: string };
+            redbark_consumer: {
+                Args: { p_action: string; p_data?: Json; p_owner: string };
+                Returns: Json;
+            };
+            to_base32: { Args: { n: number; width: number }; Returns: string };
         };
         Enums: {
             [_ in never]: never;
