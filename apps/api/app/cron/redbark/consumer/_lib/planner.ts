@@ -72,11 +72,11 @@ export function roots(): Job[] {
 }
 
 function bankingStart(startedAt: string): string {
-    const now = new Date(startedAt);
-    // Seven calendar years minus one day stays inside the provider's maximum horizon.
-    now.setUTCFullYear(now.getUTCFullYear() - 7);
-    now.setUTCDate(now.getUTCDate() + 1);
-    return now.toISOString();
+    // Redbark enforces an elapsed-day horizon. Calendar years add leap days
+    // and caused every banking scan to fail with from_too_old. Leave a day
+    // of headroom for queued work and clock differences.
+    const historyMs = (7 * 365 - 1) * 86_400_000;
+    return new Date(Date.parse(startedAt) - historyMs).toISOString();
 }
 
 /** Discover account-specific feeds, sync/rule children, event details and destination hierarchies. */

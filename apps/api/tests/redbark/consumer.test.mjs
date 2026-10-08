@@ -92,7 +92,7 @@ const transactionTask = () =>
             {
                 query: {
                     account: "acct_a",
-                    from: "2019-10-09T00:00:00.000Z",
+                    from: "2019-10-11T00:00:00.000Z",
                     to: started,
                     include_pending: "true",
                     limit: 100,
@@ -122,7 +122,7 @@ test("banking, document and brokerage discovery requests complete appropriate fe
     );
     const query = banking[2].input.query;
     assert.equal(query.include_pending, "true");
-    assert.equal(query.from, "2019-10-09T00:00:00.000Z");
+    assert.equal(query.from, "2019-10-11T00:00:00.000Z");
     assert.equal(query.to, started);
     const documents = children(spec, [account("documents")], started);
     assert.deepEqual(
