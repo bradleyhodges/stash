@@ -25,10 +25,17 @@ BEGIN
     INSERT INTO public.redbark_resource(source_account_id,kind,scope_id,resource_id,payload,seen_cycle) VALUES
         (source_id,'account_item','','bank','{"id":"bank","object":"account_item","provider":"fiskil","name":"Bank","category":"banking","institution":{"id":"inst","name":"Institution","logo":null}}',cycle_id),
         (source_id,'account_item','','broker','{"id":"broker","object":"account_item","provider":"snaptrade","category":"brokerage","institution":{"id":"inst","name":"Broker"}}',cycle_id),
-        (source_id,'transaction','bank','txn','{"id":"txn","object":"transaction","account":"bank","category":"child","amount":{"amount":123,"currency":"AUD"}}',cycle_id),
+        (source_id,'transaction','bank','txn','{"id":"txn","object":"transaction","account":"bank","category":"child","amount":{"amount":123,"currency":"AUD"},"merchant_name":"Merchant","merchant_category_code":"0742","reference":"REF-01","extended_description":"Payment details","merchant":{"website":"https://merchant.example"}}',cycle_id),
         (source_id,'category','','child','{"id":"child","object":"category","name":"Child","parent":"parent"}',cycle_id);
     IF (SELECT parent_id IS NOT NULL FROM public.redbark_category WHERE user_redbark_id=link_id AND id='child') THEN RAISE EXCEPTION 'Unknown category parent fabricated'; END IF;
     IF (SELECT category_id FROM public.redbark_transaction WHERE user_redbark_id=link_id AND id='txn') IS DISTINCT FROM 'child' THEN RAISE EXCEPTION 'Late category not linked'; END IF;
+    IF NOT EXISTS(SELECT 1 FROM public.redbark_transactions WHERE user_redbark_id=link_id AND id='txn'
+        AND merchant_name='Merchant' AND merchant_category_code='0742' AND reference='REF-01'
+        AND extended_description='Payment details' AND payload#>>'{merchant,website}'='https://merchant.example') THEN RAISE EXCEPTION 'Merchant fields lost in projection or view'; END IF;
+    UPDATE public.redbark_resource SET payload=payload||'{"merchant_name":null,"merchant_category_code":null}'::jsonb
+        WHERE source_account_id=source_id AND kind='transaction' AND resource_id='txn';
+    IF NOT EXISTS(SELECT 1 FROM public.redbark_transaction WHERE user_redbark_id=link_id AND id='txn'
+        AND merchant_name IS NULL AND merchant_category_code IS NULL AND reference='REF-01') THEN RAISE EXCEPTION 'Merchant null update not reflected'; END IF;
     INSERT INTO public.redbark_resource(source_account_id,kind,resource_id,payload,seen_cycle) VALUES
         (source_id,'category','parent','{"id":"parent","object":"category","name":"Group","parent":null}',cycle_id),
         (source_id,'institution','["fiskil","inst"]','{"id":"inst","object":"institution","provider":"fiskil","name":"Directory name","country":"AU","available":true}',cycle_id);
