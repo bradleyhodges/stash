@@ -13,6 +13,8 @@ export interface ResponseMetadata {
         reset: number | null;
     };
     retryAfterMs: number | null;
+    /** The provider scan hit a ceiling; narrow the date window before reconciling. */
+    truncated: boolean;
 }
 
 /** HTTP failure. Inspect `error` explicitly; the message never includes response data. */

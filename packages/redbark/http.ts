@@ -63,6 +63,7 @@ export function metadata(response: Response): ResponseMetadata {
             reset: number("x-ratelimit-reset"),
         },
         retryAfterMs,
+        truncated: response.headers.get("x-redbark-truncated") === "true",
     };
 }
 
