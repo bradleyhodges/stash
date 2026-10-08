@@ -115,9 +115,11 @@ export type Database = {
                 Row: {
                     account_number: string | null;
                     category: string | null;
+                    changed_at: string | null;
                     connection: string | null;
                     created_at: string;
                     currency: string | null;
+                    deleted_at: string | null;
                     id: string;
                     institution_id: string | null;
                     institution_logo: string | null;
@@ -125,17 +127,22 @@ export type Database = {
                     is_livemode: boolean | null;
                     last_updated_at: string | null;
                     name: string | null;
+                    observed_at: string | null;
+                    payload: Json | null;
                     provider: string | null;
                     status: string | null;
                     type: string | null;
                     user: string;
+                    user_redbark_id: string;
                 };
                 Insert: {
                     account_number?: string | null;
                     category?: string | null;
+                    changed_at?: string | null;
                     connection?: string | null;
                     created_at?: string;
                     currency?: string | null;
+                    deleted_at?: string | null;
                     id: string;
                     institution_id?: string | null;
                     institution_logo?: string | null;
@@ -143,17 +150,22 @@ export type Database = {
                     is_livemode?: boolean | null;
                     last_updated_at?: string | null;
                     name?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
                     provider?: string | null;
                     status?: string | null;
                     type?: string | null;
                     user: string;
+                    user_redbark_id: string;
                 };
                 Update: {
                     account_number?: string | null;
                     category?: string | null;
+                    changed_at?: string | null;
                     connection?: string | null;
                     created_at?: string;
                     currency?: string | null;
+                    deleted_at?: string | null;
                     id?: string;
                     institution_id?: string | null;
                     institution_logo?: string | null;
@@ -161,12 +173,37 @@ export type Database = {
                     is_livemode?: boolean | null;
                     last_updated_at?: string | null;
                     name?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
                     provider?: string | null;
                     status?: string | null;
                     type?: string | null;
                     user?: string;
+                    user_redbark_id?: string;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "redbark_account_institution_fkey";
+                        columns: [
+                            "user_redbark_id",
+                            "provider",
+                            "institution_id",
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_institution";
+                        referencedColumns: [
+                            "user_redbark_id",
+                            "provider",
+                            "id",
+                        ];
+                    },
+                    {
+                        foreignKeyName: "redbark_account_owner_fkey";
+                        columns: ["user_redbark_id", "user"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id", "user"];
+                    },
                     {
                         foreignKeyName: "redbark_account_user_fkey";
                         columns: ["user"];
@@ -176,41 +213,187 @@ export type Database = {
                     },
                 ];
             };
-            redbark_cache_resource: {
+            redbark_account_details: {
                 Row: {
+                    account_id: string;
                     changed_at: string;
                     deleted_at: string | null;
-                    kind: string;
+                    deposit_rate: string | null;
+                    lending_rate: string | null;
                     observed_at: string;
                     payload: Json;
-                    resource_id: string;
-                    scope_id: string;
-                    seen_cycle: string;
-                    source_account_id: string;
+                    product_name: string | null;
+                    user_redbark_id: string;
                 };
                 Insert: {
-                    changed_at?: string;
+                    account_id: string;
+                    changed_at: string;
                     deleted_at?: string | null;
-                    kind: string;
-                    observed_at?: string;
+                    deposit_rate?: string | null;
+                    lending_rate?: string | null;
+                    observed_at: string;
                     payload: Json;
-                    resource_id: string;
-                    scope_id?: string;
-                    seen_cycle: string;
-                    source_account_id: string;
+                    product_name?: string | null;
+                    user_redbark_id: string;
                 };
                 Update: {
+                    account_id?: string;
                     changed_at?: string;
                     deleted_at?: string | null;
-                    kind?: string;
+                    deposit_rate?: string | null;
+                    lending_rate?: string | null;
                     observed_at?: string;
                     payload?: Json;
-                    resource_id?: string;
-                    scope_id?: string;
-                    seen_cycle?: string;
-                    source_account_id?: string;
+                    product_name?: string | null;
+                    user_redbark_id?: string;
                 };
-                Relationships: [];
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_account_details_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: true;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_account_details_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: true;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_account_details_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            redbark_balance: {
+                Row: {
+                    account_id: string;
+                    available_amount: number | null;
+                    changed_at: string;
+                    currency: string | null;
+                    current_amount: number | null;
+                    deleted_at: string | null;
+                    freshness: string | null;
+                    observed_at: string;
+                    payload: Json;
+                    user_redbark_id: string;
+                };
+                Insert: {
+                    account_id: string;
+                    available_amount?: number | null;
+                    changed_at: string;
+                    currency?: string | null;
+                    current_amount?: number | null;
+                    deleted_at?: string | null;
+                    freshness?: string | null;
+                    observed_at: string;
+                    payload: Json;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    account_id?: string;
+                    available_amount?: number | null;
+                    changed_at?: string;
+                    currency?: string | null;
+                    current_amount?: number | null;
+                    deleted_at?: string | null;
+                    freshness?: string | null;
+                    observed_at?: string;
+                    payload?: Json;
+                    user_redbark_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_balance_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: true;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_balance_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: true;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_balance_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            redbark_category: {
+                Row: {
+                    archived: boolean | null;
+                    changed_at: string;
+                    color: string | null;
+                    deleted_at: string | null;
+                    icon: string | null;
+                    id: string;
+                    name: string | null;
+                    observed_at: string;
+                    parent_id: string | null;
+                    payload: Json;
+                    position: number | null;
+                    source_parent_id: string | null;
+                    user_redbark_id: string;
+                };
+                Insert: {
+                    archived?: boolean | null;
+                    changed_at: string;
+                    color?: string | null;
+                    deleted_at?: string | null;
+                    icon?: string | null;
+                    id: string;
+                    name?: string | null;
+                    observed_at: string;
+                    parent_id?: string | null;
+                    payload: Json;
+                    position?: number | null;
+                    source_parent_id?: string | null;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    archived?: boolean | null;
+                    changed_at?: string;
+                    color?: string | null;
+                    deleted_at?: string | null;
+                    icon?: string | null;
+                    id?: string;
+                    name?: string | null;
+                    observed_at?: string;
+                    parent_id?: string | null;
+                    payload?: Json;
+                    position?: number | null;
+                    source_parent_id?: string | null;
+                    user_redbark_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_category_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_category_user_redbark_id_parent_id_fkey";
+                        columns: ["user_redbark_id", "parent_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_category";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                ];
             };
             redbark_consumer_cycle: {
                 Row: {
@@ -335,6 +518,315 @@ export type Database = {
                     },
                 ];
             };
+            redbark_holding: {
+                Row: {
+                    account_id: string;
+                    changed_at: string;
+                    currency: string | null;
+                    deleted_at: string | null;
+                    id: string;
+                    instrument_id: string | null;
+                    name: string | null;
+                    observed_at: string;
+                    payload: Json;
+                    quantity: number | null;
+                    symbol: string | null;
+                    user_redbark_id: string;
+                };
+                Insert: {
+                    account_id: string;
+                    changed_at: string;
+                    currency?: string | null;
+                    deleted_at?: string | null;
+                    id: string;
+                    instrument_id?: string | null;
+                    name?: string | null;
+                    observed_at: string;
+                    payload: Json;
+                    quantity?: number | null;
+                    symbol?: string | null;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    account_id?: string;
+                    changed_at?: string;
+                    currency?: string | null;
+                    deleted_at?: string | null;
+                    id?: string;
+                    instrument_id?: string | null;
+                    name?: string | null;
+                    observed_at?: string;
+                    payload?: Json;
+                    quantity?: number | null;
+                    symbol?: string | null;
+                    user_redbark_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_holding_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_holding_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_holding_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            redbark_institution: {
+                Row: {
+                    available: boolean | null;
+                    changed_at: string;
+                    country: string | null;
+                    deleted_at: string | null;
+                    directory_observed_at: string | null;
+                    id: string;
+                    logo: string | null;
+                    name: string | null;
+                    observed_at: string;
+                    payload: Json;
+                    provider: string;
+                    type: string | null;
+                    user_redbark_id: string;
+                };
+                Insert: {
+                    available?: boolean | null;
+                    changed_at: string;
+                    country?: string | null;
+                    deleted_at?: string | null;
+                    directory_observed_at?: string | null;
+                    id: string;
+                    logo?: string | null;
+                    name?: string | null;
+                    observed_at: string;
+                    payload: Json;
+                    provider: string;
+                    type?: string | null;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    available?: boolean | null;
+                    changed_at?: string;
+                    country?: string | null;
+                    deleted_at?: string | null;
+                    directory_observed_at?: string | null;
+                    id?: string;
+                    logo?: string | null;
+                    name?: string | null;
+                    observed_at?: string;
+                    payload?: Json;
+                    provider?: string;
+                    type?: string | null;
+                    user_redbark_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_institution_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            redbark_resource: {
+                Row: {
+                    changed_at: string;
+                    deleted_at: string | null;
+                    kind: string;
+                    observed_at: string;
+                    payload: Json;
+                    resource_id: string;
+                    scope_id: string;
+                    seen_cycle: string;
+                    source_account_id: string;
+                };
+                Insert: {
+                    changed_at?: string;
+                    deleted_at?: string | null;
+                    kind: string;
+                    observed_at?: string;
+                    payload: Json;
+                    resource_id: string;
+                    scope_id?: string;
+                    seen_cycle: string;
+                    source_account_id: string;
+                };
+                Update: {
+                    changed_at?: string;
+                    deleted_at?: string | null;
+                    kind?: string;
+                    observed_at?: string;
+                    payload?: Json;
+                    resource_id?: string;
+                    scope_id?: string;
+                    seen_cycle?: string;
+                    source_account_id?: string;
+                };
+                Relationships: [];
+            };
+            redbark_trade: {
+                Row: {
+                    account_id: string;
+                    changed_at: string;
+                    currency: string | null;
+                    deleted_at: string | null;
+                    id: string;
+                    observed_at: string;
+                    payload: Json;
+                    quantity: number | null;
+                    settlement_date: string | null;
+                    symbol: string | null;
+                    trade_date: string | null;
+                    type: string | null;
+                    user_redbark_id: string;
+                };
+                Insert: {
+                    account_id: string;
+                    changed_at: string;
+                    currency?: string | null;
+                    deleted_at?: string | null;
+                    id: string;
+                    observed_at: string;
+                    payload: Json;
+                    quantity?: number | null;
+                    settlement_date?: string | null;
+                    symbol?: string | null;
+                    trade_date?: string | null;
+                    type?: string | null;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    account_id?: string;
+                    changed_at?: string;
+                    currency?: string | null;
+                    deleted_at?: string | null;
+                    id?: string;
+                    observed_at?: string;
+                    payload?: Json;
+                    quantity?: number | null;
+                    settlement_date?: string | null;
+                    symbol?: string | null;
+                    trade_date?: string | null;
+                    type?: string | null;
+                    user_redbark_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_trade_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_trade_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_trade_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            redbark_transaction: {
+                Row: {
+                    account_id: string;
+                    amount: number | null;
+                    category_id: string | null;
+                    changed_at: string;
+                    currency: string | null;
+                    date: string | null;
+                    deleted_at: string | null;
+                    description: string | null;
+                    id: string;
+                    observed_at: string;
+                    payload: Json;
+                    source_category_id: string | null;
+                    status: string | null;
+                    user_redbark_id: string;
+                };
+                Insert: {
+                    account_id: string;
+                    amount?: number | null;
+                    category_id?: string | null;
+                    changed_at: string;
+                    currency?: string | null;
+                    date?: string | null;
+                    deleted_at?: string | null;
+                    description?: string | null;
+                    id: string;
+                    observed_at: string;
+                    payload: Json;
+                    source_category_id?: string | null;
+                    status?: string | null;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    account_id?: string;
+                    amount?: number | null;
+                    category_id?: string | null;
+                    changed_at?: string;
+                    currency?: string | null;
+                    date?: string | null;
+                    deleted_at?: string | null;
+                    description?: string | null;
+                    id?: string;
+                    observed_at?: string;
+                    payload?: Json;
+                    source_category_id?: string | null;
+                    status?: string | null;
+                    user_redbark_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_transaction_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_transaction_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_transaction_user_redbark_id_category_id_fkey";
+                        columns: ["user_redbark_id", "category_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_category";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_transaction_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             Session: {
                 Row: {
                     createdAt: string;
@@ -370,34 +862,40 @@ export type Database = {
             User: {
                 Row: {
                     createdAt: string;
+                    currency: string | null;
                     email: string;
                     emailVerified: string | null;
                     id: string;
                     image: string | null;
                     name: string | null;
                     password: string | null;
+                    redbark_api_key: string | null;
                     updatedAt: string;
                     username: string;
                 };
                 Insert: {
                     createdAt?: string;
+                    currency?: string | null;
                     email: string;
                     emailVerified?: string | null;
                     id: string;
                     image?: string | null;
                     name?: string | null;
                     password?: string | null;
+                    redbark_api_key?: string | null;
                     updatedAt?: string;
                     username: string;
                 };
                 Update: {
                     createdAt?: string;
+                    currency?: string | null;
                     email?: string;
                     emailVerified?: string | null;
                     id?: string;
                     image?: string | null;
                     name?: string | null;
                     password?: string | null;
+                    redbark_api_key?: string | null;
                     updatedAt?: string;
                     username?: string;
                 };
@@ -414,6 +912,8 @@ export type Database = {
                     last_synced_at: string | null;
                     limits: Json | null;
                     modified_at: string | null;
+                    observed_at: string | null;
+                    payload: Json | null;
                     plan: string | null;
                     status: string | null;
                     timezone: string | null;
@@ -429,6 +929,8 @@ export type Database = {
                     last_synced_at?: string | null;
                     limits?: Json | null;
                     modified_at?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
                     plan?: string | null;
                     status?: string | null;
                     timezone?: string | null;
@@ -444,6 +946,8 @@ export type Database = {
                     last_synced_at?: string | null;
                     limits?: Json | null;
                     modified_at?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
                     plan?: string | null;
                     status?: string | null;
                     timezone?: string | null;
@@ -479,60 +983,14 @@ export type Database = {
             };
         };
         Views: {
-            redbark_cached_accounts: {
+            redbark_accounts: {
                 Row: {
                     changed_at: string | null;
                     id: string | null;
                     observed_at: string | null;
                     payload: Json | null;
                     source_account_id: string | null;
-                };
-                Insert: {
-                    changed_at?: string | null;
-                    id?: string | null;
-                    observed_at?: string | null;
-                    payload?: Json | null;
-                    source_account_id?: string | null;
-                };
-                Update: {
-                    changed_at?: string | null;
-                    id?: string | null;
-                    observed_at?: string | null;
-                    payload?: Json | null;
-                    source_account_id?: string | null;
-                };
-                Relationships: [];
-            };
-            redbark_cached_transactions: {
-                Row: {
-                    account_id: string | null;
-                    changed_at: string | null;
-                    date: string | null;
-                    id: string | null;
-                    observed_at: string | null;
-                    payload: Json | null;
-                    source_account_id: string | null;
-                    status: string | null;
-                };
-                Insert: {
-                    account_id?: string | null;
-                    changed_at?: string | null;
-                    date?: never;
-                    id?: string | null;
-                    observed_at?: string | null;
-                    payload?: Json | null;
-                    source_account_id?: string | null;
-                    status?: never;
-                };
-                Update: {
-                    account_id?: string | null;
-                    changed_at?: string | null;
-                    date?: never;
-                    id?: string | null;
-                    observed_at?: string | null;
-                    payload?: Json | null;
-                    source_account_id?: string | null;
-                    status?: never;
+                    user_redbark_id: string | null;
                 };
                 Relationships: [];
             };
@@ -553,6 +1011,42 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            redbark_transactions: {
+                Row: {
+                    account_id: string | null;
+                    changed_at: string | null;
+                    date: string | null;
+                    id: string | null;
+                    observed_at: string | null;
+                    payload: Json | null;
+                    source_account_id: string | null;
+                    status: string | null;
+                    user_redbark_id: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_transaction_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_transaction_user_redbark_id_account_id_fkey";
+                        columns: ["user_redbark_id", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["user_redbark_id", "id"];
+                    },
+                    {
+                        foreignKeyName: "redbark_transaction_user_redbark_id_fkey";
+                        columns: ["user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
         };
         Functions: {
             bytea_to_numeric: { Args: { b: string }; Returns: number };
@@ -560,6 +1054,13 @@ export type Database = {
             redbark_consumer: {
                 Args: { p_action: string; p_data?: Json; p_owner: string };
                 Returns: Json;
+            };
+            redbark_project_resource: {
+                Args: {
+                    p_link_id?: string;
+                    r: Database["public"]["Tables"]["redbark_resource"]["Row"];
+                };
+                Returns: undefined;
             };
             to_base32: { Args: { n: number; width: number }; Returns: string };
         };

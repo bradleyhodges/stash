@@ -18,7 +18,7 @@ Configure these server-only environment variables in the API deployment:
 
 The existing API app also requires its shared authentication/database environment configuration to build and run. No credentials are embedded in the consumer. Unauthorized calls do not construct clients or touch the database.
 
-Apply `packages/setup/supabase/migrations/20261008064909_redbark_consumer_cache.sql` through the normal migration workflow. It has already been applied to the connected `stash` Supabase project. The migration depends on the existing `public.user_redbark` table. Before the first run, an administrator must associate the credential's `GET /me` account ID with the correct local user in `user_redbark`. The worker refuses to invent this ownership association.
+Apply the migrations in `packages/setup/supabase/migrations` in timestamp order through the normal migration workflow, including `redbark_relational_resources` and `redbark_relationship_indexes`. They have already been applied to the connected `stash` Supabase project. They depend on the existing `public.user_redbark` table. Setup only inserts the authenticated local user's `user` and the verified credential's `GET /me` ID as `account_id`. The database generates the association ID. The worker fills profile fields and links all discovered resources automatically. Never trust an arbitrary account ID supplied by a browser: verify account ownership during linking.
 
 One deployment processes **one configured Redbark credential/account**. It does not infer other users' credentials from the database. This matches the current credential storage model; multi-account ingestion requires explicit server-side credential provisioning. Multiple local owners can share an existing account association.
 
@@ -43,13 +43,26 @@ API constraints remain: events and sync runs have upstream retention windows; hi
 
 ## Cache semantics and access
 
-`redbark_cache_resource` is the canonical cache, keyed by `(source_account_id, kind, scope_id, resource_id)`. Financial account IDs scope transactions/holdings/trades; parent IDs scope rules, sync runs and destination resources. Composite resource IDs prevent collisions in provider categories and destination trees. The existing flattened `redbark_account` table is left intact and is **not** maintained by this worker; migrate application reads to the new cache/views.
+`user_redbark` is the parent of the application's Redbark data. Its `account_id` is the Redbark API account identity; the financial accounts are separate records in `redbark_account`. The entire sanitized profile is stored in `user_redbark.payload`, alongside the existing plan, billing, entitlement and other profile columns. `observed_at` records the profile observation time.
+
+| Table | Relationships |
+| --- | --- |
+| `redbark_account` | `user_redbark_id` links to the user's association; a composite owner FK also checks the existing `user` column. Institution links include the provider. |
+| `redbark_institution` | Belongs to `user_redbark`; key includes provider and institution ID. |
+| `redbark_category` | Belongs to `user_redbark`; `parent_id` links to a category owned by the same association. |
+| `redbark_account_details`, `redbark_balance` | One row per financial account, with composite owner/account foreign keys. |
+| `redbark_holding`, `redbark_trade` | Belong to both the association and financial account. Decimal quantities use PostgreSQL `numeric`. |
+| `redbark_transaction` | Belongs to the association and financial account; `category_id` references that association's category. |
+
+Every domain table retains the full API payload, with typed columns for common application queries. Composite keys prevent one user's rows referencing another user's account, category or institution. Full directory records enrich institutions first discovered inside an account; `directory_observed_at` is null until the directory resource has been fetched. Category parents can arrive on later pages: `source_parent_id`/`source_category_id` preserve upstream IDs while the nullable foreign keys resolve automatically when their targets arrive. No invented parent records are created.
+
+`redbark_resource` retains internal ingestion snapshots for checkpointing, scope reconciliation, replay and ancillary API resource families. Its updates project into the domain tables **in the same database transaction**. Application reads should use the domain tables or active views. Existing snapshots are backfilled by the migration. Inserting another authorized local association for an already-synced source automatically hydrates its related rows from those snapshots. A unique `(user, account_id)` constraint prevents duplicate links. Ownership changes require unlinking and creating a new association; deleting an association cascades its domain rows without affecting other owners of that source.
 
 Upserts become visible page by page. `observed_at` records successful observation and `changed_at` advances only when payload changes. Deletions are tombstones (`deleted_at`), applied only after the whole cycle has no pending work and every task for that kind/scope completed. Failed or skipped scopes keep their previous records. Confirmed deleted parents also tombstone owned children. Active views exclude tombstones; tombstones remain available for recovery and auditing.
 
-Service-only views `redbark_cached_accounts` and `redbark_cached_transactions` expose active records. Backend application reads must authenticate the application user, resolve their permitted source account through `user_redbark`, and filter every query by that `source_account_id`; the service role bypasses RLS. Never accept a caller-supplied account ID without this authorization check. Use bounded pagination and the transaction-date index, not unbounded client-side filtering. Cache payloads can be narrowed with the exported `@repo/redbark/types` resource interfaces after checking `kind`.
+Service-only views `redbark_accounts` and `redbark_transactions` expose active records, including `user_redbark_id`. Backend reads must authenticate the application user, resolve their association through `user_redbark.user`, and filter every query by its `user_redbark_id`; the service role bypasses RLS. Direct domain-table reads must also filter `deleted_at IS NULL`. Never accept a caller-supplied association ID without checking its ownership. Use bounded pagination and the transaction-date index. Payloads correspond to the exported `@repo/redbark/types` resource interfaces. Supabase's regenerated types include the foreign-key relationships for nested queries.
 
-The four new tables and three views have RLS/service-role grants and no anonymous/authenticated access. The transactional RPC is `SECURITY INVOKER` with an empty search path and service-only execution. Supabase's informational "RLS enabled no policy" finding is intentional for these backend-only tables.
+The ingestion and domain tables and views have RLS/service-role grants and no anonymous/authenticated access. The transactional RPC and projection functions are `SECURITY INVOKER` with empty search paths and service-only execution. Supabase's informational "RLS enabled no policy" finding is intentional for these backend-only tables.
 
 ## Resilience and operations
 
@@ -78,7 +91,7 @@ pnpm --filter @repo/redbark test
 pnpm --filter api build
 ```
 
-Tests use Node's native TypeScript stripping (Node 24 or newer). `tests/redbark/database.sql` is a rollback-only integration suite to run against a migrated PostgreSQL database with Supabase roles and the existing user schema. It covers lease fencing, revision fencing, checkpointing, hourly deduplication, scope-safe tombstones, retry recovery and access grants. It was executed successfully against the connected Supabase project, leaving no fixtures behind.
+Tests use Node's native TypeScript stripping (Node 24 or newer). `tests/redbark/database.sql` and `tests/redbark/relationships.sql` are rollback-only integration suites to run against a migrated PostgreSQL database with Supabase roles and the existing user schema. They cover lease/revision fencing, checkpoints, hourly deduplication, scope-safe tombstones, minimal setup, automatic hydration, late parents, ownership foreign keys, precision, atomic projection failures, unlink cascades and access grants. They were executed successfully against the connected Supabase project, leaving no fixtures behind.
 
 Deployment and a credentialed Redbark smoke run are separate from these tests. After deployment, invoke the main endpoint with the cron bearer secret, observe a cycle through the health view, and confirm expected counts and sample payloads before switching application reads. Never put bearer secrets in query strings or committed command examples.
 

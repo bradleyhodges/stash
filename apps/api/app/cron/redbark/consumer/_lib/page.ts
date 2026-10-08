@@ -72,6 +72,8 @@ function resourceId(row: ObjectValue, spec: Job): string {
     if (spec.kind === "category_mapping") return text(row.source);
     if (spec.kind === "provider_category")
         return JSON.stringify([text(row.provider), text(row.key)]);
+    if (spec.kind === "institution")
+        return JSON.stringify([text(row.provider), text(row.id)]);
     if (spec.kind === "destination_resource")
         return JSON.stringify([
             text(row.type),
