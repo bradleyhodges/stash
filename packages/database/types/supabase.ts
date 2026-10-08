@@ -111,6 +111,145 @@ export type Database = {
                     },
                 ];
             };
+            merchant: {
+                Row: {
+                    country_code: string | null;
+                    created_at: string;
+                    descriptor: string;
+                    id: string;
+                    identified_at: string | null;
+                    identity: Json | null;
+                    last_seen_at: string;
+                    lookup_key: string;
+                    merchant_name: string | null;
+                    refresh_after: string | null;
+                };
+                Insert: {
+                    country_code?: string | null;
+                    created_at?: string;
+                    descriptor: string;
+                    id?: string;
+                    identified_at?: string | null;
+                    identity?: Json | null;
+                    last_seen_at?: string;
+                    lookup_key: string;
+                    merchant_name?: string | null;
+                    refresh_after?: string | null;
+                };
+                Update: {
+                    country_code?: string | null;
+                    created_at?: string;
+                    descriptor?: string;
+                    id?: string;
+                    identified_at?: string | null;
+                    identity?: Json | null;
+                    last_seen_at?: string;
+                    lookup_key?: string;
+                    merchant_name?: string | null;
+                    refresh_after?: string | null;
+                };
+                Relationships: [];
+            };
+            merchant_enrichment_job: {
+                Row: {
+                    attempts: number;
+                    available_at: string;
+                    last_error: string | null;
+                    lease_until: string | null;
+                    merchant_id: string;
+                    owner: string | null;
+                    stage: string;
+                    state: string;
+                    updated_at: string;
+                };
+                Insert: {
+                    attempts?: number;
+                    available_at?: string;
+                    last_error?: string | null;
+                    lease_until?: string | null;
+                    merchant_id: string;
+                    owner?: string | null;
+                    stage?: string;
+                    state?: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    attempts?: number;
+                    available_at?: string;
+                    last_error?: string | null;
+                    lease_until?: string | null;
+                    merchant_id?: string;
+                    owner?: string | null;
+                    stage?: string;
+                    state?: string;
+                    updated_at?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "merchant_enrichment_job_merchant_id_fkey";
+                        columns: ["merchant_id"];
+                        isOneToOne: true;
+                        referencedRelation: "merchant";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            merchant_logo: {
+                Row: {
+                    content: string;
+                    content_type: string;
+                    domain: string;
+                    expires_at: string;
+                    fetched_at: string;
+                    merchant_id: string;
+                    sha256: string;
+                };
+                Insert: {
+                    content: string;
+                    content_type: string;
+                    domain: string;
+                    expires_at: string;
+                    fetched_at?: string;
+                    merchant_id: string;
+                    sha256: string;
+                };
+                Update: {
+                    content?: string;
+                    content_type?: string;
+                    domain?: string;
+                    expires_at?: string;
+                    fetched_at?: string;
+                    merchant_id?: string;
+                    sha256?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "merchant_logo_merchant_id_fkey";
+                        columns: ["merchant_id"];
+                        isOneToOne: true;
+                        referencedRelation: "merchant";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            merchant_provider_usage: {
+                Row: {
+                    period: string;
+                    provider: string;
+                    used: number;
+                };
+                Insert: {
+                    period: string;
+                    provider: string;
+                    used?: number;
+                };
+                Update: {
+                    period?: string;
+                    provider?: string;
+                    used?: number;
+                };
+                Relationships: [];
+            };
             redbark_account: {
                 Row: {
                     account_number: string | null;
@@ -760,6 +899,7 @@ export type Database = {
                     extended_description: string | null;
                     id: string;
                     merchant_category_code: string | null;
+                    merchant_id: string | null;
                     merchant_name: string | null;
                     observed_at: string;
                     payload: Json;
@@ -780,6 +920,7 @@ export type Database = {
                     extended_description?: string | null;
                     id: string;
                     merchant_category_code?: string | null;
+                    merchant_id?: string | null;
                     merchant_name?: string | null;
                     observed_at: string;
                     payload: Json;
@@ -800,6 +941,7 @@ export type Database = {
                     extended_description?: string | null;
                     id?: string;
                     merchant_category_code?: string | null;
+                    merchant_id?: string | null;
                     merchant_name?: string | null;
                     observed_at?: string;
                     payload?: Json;
@@ -809,6 +951,13 @@ export type Database = {
                     user_redbark_id?: string;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "redbark_transaction_merchant_id_fkey";
+                        columns: ["merchant_id"];
+                        isOneToOne: false;
+                        referencedRelation: "merchant";
+                        referencedColumns: ["id"];
+                    },
                     {
                         foreignKeyName: "redbark_transaction_user_redbark_id_account_id_fkey";
                         columns: ["user_redbark_id", "account_id"];
@@ -1031,6 +1180,8 @@ export type Database = {
                     extended_description: string | null;
                     id: string | null;
                     merchant_category_code: string | null;
+                    merchant_id: string | null;
+                    merchant_identity: Json | null;
                     merchant_name: string | null;
                     observed_at: string | null;
                     payload: Json | null;
@@ -1040,6 +1191,13 @@ export type Database = {
                     user_redbark_id: string | null;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "redbark_transaction_merchant_id_fkey";
+                        columns: ["merchant_id"];
+                        isOneToOne: false;
+                        referencedRelation: "merchant";
+                        referencedColumns: ["id"];
+                    },
                     {
                         foreignKeyName: "redbark_transaction_user_redbark_id_account_id_fkey";
                         columns: ["user_redbark_id", "account_id"];
@@ -1067,6 +1225,11 @@ export type Database = {
         Functions: {
             bytea_to_numeric: { Args: { b: string }; Returns: number };
             generate_ulid: { Args: { prefix?: string }; Returns: string };
+            merchant_enrichment: {
+                Args: { p_action: string; p_data?: Json; p_owner: string };
+                Returns: Json;
+            };
+            merchant_safe_label: { Args: { value: string }; Returns: string };
             redbark_consumer: {
                 Args: { p_action: string; p_data?: Json; p_owner: string };
                 Returns: Json;

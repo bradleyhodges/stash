@@ -1,0 +1,113 @@
+# Shared merchant enrichment
+
+`GET /cron/merchants` runs every five minutes, independently of Redbark ingestion.
+It requires `Authorization: Bearer <CRON_SECRET>` in every environment. The
+Supabase migration backfills existing transactions and an ingestion trigger links
+new transactions automatically. No external requests occur inside ingestion.
+
+## Data and lifetime
+
+- `merchant`: one lookup per normalized merchant name and explicit country, or
+  sanitized descriptor when the name is absent. Unicode/whitespace/case are
+  normalized; punctuation is retained to avoid merging distinct businesses.
+- `redbark_transaction.merchant_id`: shared foreign key. The
+  `redbark_transactions` view includes `merchant_identity`; raw upstream fields
+  remain unchanged. Identity fields include entity, brand, domain, location,
+  ABN, phone, confidence, source, model and evidence URLs.
+- `merchant_enrichment_job`: durable identify/fallback/logo stages, exclusive
+  four-minute leases, expired-lease recovery, five bounded retries and cooldowns.
+  Stage changes and identity writes are atomic. Ambiguous database failures stop
+  the worker and recover through leases instead of replaying provider calls.
+- Successful identity data stays fresh for one calendar year. Future ingestion
+  queues expired identities; the existing identity remains available indefinitely
+  during outages or low-confidence refreshes. Negative results retry only after
+  30 days and another ingest. Model confidence is a heuristic, not a calibrated
+  probability; acceptance additionally requires API-provided web-search evidence.
+- Shared tables are service-only with RLS and revoked anonymous/authenticated
+  access. Never return the descriptor, lookup key, or queue records to clients.
+  Backend transaction queries must still filter by the authenticated owner.
+
+## Providers and budgets
+
+Configure `OPENAI_API_KEY`, `BRANDFETCH_API_KEY`, `BRANDFETCH_CLIENT_ID`,
+`SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL` (or `SUPABASE_URL`) and
+`CRON_SECRET` on the API deployment. `MERCHANT_OPENAI_MODEL` defaults to
+`gpt-5.4-mini`, verified against the configured account. No additional SDK or
+production dependency is required.
+
+OpenAI uses Responses, strict JSON Schema, `store:false`, at most two web-search
+tool calls, a 4,000-token output ceiling and a 90-second timeout. Only merchant
+name, sanitized descriptor and explicit country are sent; never user IDs,
+account IDs, amounts or the full transaction. Emails and long numeric identifiers
+are redacted, but free-text descriptors can still contain personal information;
+apply the application's financial-data privacy policy to this processing.
+Unverified optional contact fields become null; ABNs include checksum validation.
+
+The database reserves usage **before** dispatch, including failed/uncertain
+requests: 100 OpenAI attempts per UTC day; **100 Brandfetch Transaction attempts
+per UTC calendar month, three per day, and one per invocation**. External usage
+of the same Brandfetch key is outside these counters; use a dedicated key.
+Provider errors never trigger the paid fallback. Only an explicit unsuccessful
+OpenAI identification, with known transaction country and no existing identity,
+can enter the fallback stage. Country is never inferred from currency or bank
+country: explicit `country_code` or recognized trailing AUS/USA/GBR/NZL only.
+No automatic paid upgrade, payment flow, Brand API lookup or HTTP retry is used.
+
+## Private image cache
+
+`merchant_logo` stores real image bytes (`bytea`), media type, SHA-256, domain and
+timestamps separately from identity records so normal transaction reads remain
+small. Downloads are bounded to 256 KiB and 15 seconds, raster-only, checked by
+signature and media type, with redirects rejected. Search accepts only one exact
+brand-name match when an identified domain is unavailable.
+
+The web application serves `/api/merchants/<merchant_id>/logo` from database
+bytes, with session authentication and an active owned-transaction check before
+every response, including 304s. Responses use private caching, ETags and nosniff;
+there are no provider calls or credentials in browser responses. Use a normal
+`<img>` with this same-origin URL; do not pass it through a public image optimizer.
+Missing/expired images return 404 so the application can show a name/initials.
+
+**Brandfetch's free Logo API explicitly requires hotlinking and disallows
+programmatic downloads/caching without a custom agreement.** Accordingly,
+downloads default to disabled. After obtaining that arrangement, set
+`BRANDFETCH_LOGO_CACHE_AUTHORIZED=true`. To immediately revisit existing
+identified merchants after enabling it, service-side operators can run:
+
+```sql
+update public.merchant_enrichment_job j
+set stage='logo', state='pending', attempts=0, available_at=now()
+from public.merchant m
+where m.id=j.merchant_id and m.identity is not null and j.state='idle';
+```
+
+Image retention is separate from the one-year identity lifetime: bytes expire
+after 30 days and are removed by the worker; reads never serve expired bytes.
+The worker queues replacements without repeating OpenAI identification. Verify
+the custom agreement's permitted retention before enabling downloads. No logo
+requests are made on the default configuration. The private cache infrastructure
+is implemented, but free-tier credentials alone do not enable image population.
+
+## Operations and verification
+
+Deploy API and web after applying all merchant migrations. The Vercel schedule
+only becomes active on deployment. API cron responses expose aggregate counts;
+failures return 503 and report sanitized codes to Sentry. Inspect queue
+`state`, `stage`, `last_error`, `available_at`, and provider usage counters for
+backlog/quota diagnosis. Never reset usage counters to retry failed requests.
+Do not log credentials or raw provider responses. The initial backlog is drained
+gradually under the daily budget, prioritizing named merchants.
+
+```sh
+node --conditions=react-server --test apps/api/tests/merchants/*.test.mjs
+node apps/api/node_modules/typescript/bin/tsc -p apps/api/tsconfig.json --noEmit --emitDeclarationOnly false
+```
+
+`apps/api/tests/merchants/database.sql` performs rollback-only database tests for
+lease fencing, monthly/daily limits, stale retention, private grants and binary
+round-tripping. Run against the migrated database; it makes no provider calls.
+
+References: [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs),
+[Brand Search](https://docs.brandfetch.com/reference/brand-search-api),
+[Transaction API](https://docs.brandfetch.com/reference/transaction-api),
+[Logo API usage requirements](https://docs.brandfetch.com/logo-api/overview#usage-guidelines).

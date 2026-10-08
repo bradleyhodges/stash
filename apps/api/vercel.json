@@ -2,6 +2,7 @@
     "$schema": "https://openapi.vercel.sh/vercel.json",
     "crons": [
         { "path": "/cron/redbark/consumer", "schedule": "0 * * * *" },
-        { "path": "/cron/redbark/consumer/drain", "schedule": "*/5 * * * *" }
+        { "path": "/cron/redbark/consumer/drain", "schedule": "*/5 * * * *" },
+        { "path": "/cron/merchants", "schedule": "2-59/5 * * * *" }
     ]
 }
