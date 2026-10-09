@@ -246,6 +246,13 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                     {
+                        foreignKeyName: "employment_linked_pay_account_fkey";
+                        columns: ["linked_pay_account"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
                         foreignKeyName: "employment_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
@@ -258,6 +265,8 @@ export type Database = {
                 Row: {
                     accelarated_payment_rate: number;
                     created_at: string;
+                    currency: string;
+                    current_balance: number | null;
                     deleted_at: string | null;
                     id: string;
                     interest_freq: number;
@@ -273,10 +282,17 @@ export type Database = {
                     start_date: string | null;
                     type: Database["public"]["Enums"]["liability_type"];
                     user: string;
+                    wealth_frequency: string | null;
+                    wealth_interest_rate: number | null;
+                    wealth_minimum_payment: number | null;
+                    wealth_start_balance: number | null;
+                    wealth_type: string | null;
                 };
                 Insert: {
                     accelarated_payment_rate?: number;
                     created_at?: string;
+                    currency?: string;
+                    current_balance?: number | null;
                     deleted_at?: string | null;
                     id?: string;
                     interest_freq?: number;
@@ -292,10 +308,17 @@ export type Database = {
                     start_date?: string | null;
                     type: Database["public"]["Enums"]["liability_type"];
                     user: string;
+                    wealth_frequency?: string | null;
+                    wealth_interest_rate?: number | null;
+                    wealth_minimum_payment?: number | null;
+                    wealth_start_balance?: number | null;
+                    wealth_type?: string | null;
                 };
                 Update: {
                     accelarated_payment_rate?: number;
                     created_at?: string;
+                    currency?: string;
+                    current_balance?: number | null;
                     deleted_at?: string | null;
                     id?: string;
                     interest_freq?: number;
@@ -311,6 +334,11 @@ export type Database = {
                     start_date?: string | null;
                     type?: Database["public"]["Enums"]["liability_type"];
                     user?: string;
+                    wealth_frequency?: string | null;
+                    wealth_interest_rate?: number | null;
+                    wealth_minimum_payment?: number | null;
+                    wealth_start_balance?: number | null;
+                    wealth_type?: string | null;
                 };
                 Relationships: [
                     {
@@ -325,6 +353,13 @@ export type Database = {
                         columns: ["linked_account"];
                         isOneToOne: false;
                         referencedRelation: "redbark_accounts";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "liability_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_account_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -493,6 +528,7 @@ export type Database = {
                     address_state: string | null;
                     au_realestate_property_id: string | null;
                     created_at: string;
+                    currency: string;
                     current_value: number;
                     deleted_at: string | null;
                     id: string;
@@ -508,6 +544,9 @@ export type Database = {
                     name: string | null;
                     purchase_value: number;
                     user: string;
+                    valuation_date: string | null;
+                    wealth_current_value: number | null;
+                    wealth_purchase_value: number | null;
                 };
                 Insert: {
                     address_city?: string | null;
@@ -517,6 +556,7 @@ export type Database = {
                     address_state?: string | null;
                     au_realestate_property_id?: string | null;
                     created_at?: string;
+                    currency?: string;
                     current_value: number;
                     deleted_at?: string | null;
                     id?: string;
@@ -532,6 +572,9 @@ export type Database = {
                     name?: string | null;
                     purchase_value: number;
                     user: string;
+                    valuation_date?: string | null;
+                    wealth_current_value?: number | null;
+                    wealth_purchase_value?: number | null;
                 };
                 Update: {
                     address_city?: string | null;
@@ -541,6 +584,7 @@ export type Database = {
                     address_state?: string | null;
                     au_realestate_property_id?: string | null;
                     created_at?: string;
+                    currency?: string;
                     current_value?: number;
                     deleted_at?: string | null;
                     id?: string;
@@ -556,6 +600,9 @@ export type Database = {
                     name?: string | null;
                     purchase_value?: number;
                     user?: string;
+                    valuation_date?: string | null;
+                    wealth_current_value?: number | null;
+                    wealth_purchase_value?: number | null;
                 };
                 Relationships: [
                     {
@@ -566,10 +613,24 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                     {
+                        foreignKeyName: "property_loan1_linked_liability_fkey";
+                        columns: ["loan1_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_liability_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
                         foreignKeyName: "property_loan2_linked_liability_fkey";
                         columns: ["loan2_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "property_loan2_linked_liability_fkey";
+                        columns: ["loan2_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_liability_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -580,6 +641,13 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                     {
+                        foreignKeyName: "property_loan3_linked_liability_fkey";
+                        columns: ["loan3_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_liability_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
                         foreignKeyName: "property_loan4_linked_liability_fkey";
                         columns: ["loan4_linked_liability"];
                         isOneToOne: false;
@@ -587,7 +655,60 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                     {
+                        foreignKeyName: "property_loan4_linked_liability_fkey";
+                        columns: ["loan4_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_liability_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
                         foreignKeyName: "property_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            recurring_decision: {
+                Row: {
+                    budget_id: string | null;
+                    created_at: string;
+                    decision: string;
+                    group_key: string;
+                    user: string;
+                };
+                Insert: {
+                    budget_id?: string | null;
+                    created_at?: string;
+                    decision: string;
+                    group_key: string;
+                    user: string;
+                };
+                Update: {
+                    budget_id?: string | null;
+                    created_at?: string;
+                    decision?: string;
+                    group_key?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "recurring_decision_budget_id_fkey";
+                        columns: ["budget_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_budget";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "recurring_decision_budget_id_fkey";
+                        columns: ["budget_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_budget_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "recurring_decision_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -1365,6 +1486,91 @@ export type Database = {
                     },
                 ];
             };
+            transaction_annotation: {
+                Row: {
+                    account_id: string;
+                    category: string;
+                    is_transfer: boolean;
+                    note: string;
+                    transaction_id: string;
+                    updated_at: string;
+                    user: string;
+                    user_redbark_id: string;
+                };
+                Insert: {
+                    account_id: string;
+                    category: string;
+                    is_transfer?: boolean;
+                    note?: string;
+                    transaction_id: string;
+                    updated_at?: string;
+                    user: string;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    account_id?: string;
+                    category?: string;
+                    is_transfer?: boolean;
+                    note?: string;
+                    transaction_id?: string;
+                    updated_at?: string;
+                    user?: string;
+                    user_redbark_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "transaction_annotation_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            transaction_rule: {
+                Row: {
+                    category: string;
+                    created_at: string;
+                    direction: string;
+                    enabled: boolean;
+                    id: string;
+                    is_transfer: boolean;
+                    name: string;
+                    pattern: string;
+                    user: string;
+                };
+                Insert: {
+                    category: string;
+                    created_at?: string;
+                    direction?: string;
+                    enabled?: boolean;
+                    id?: string;
+                    is_transfer?: boolean;
+                    name: string;
+                    pattern: string;
+                    user: string;
+                };
+                Update: {
+                    category?: string;
+                    created_at?: string;
+                    direction?: string;
+                    enabled?: boolean;
+                    id?: string;
+                    is_transfer?: boolean;
+                    name?: string;
+                    pattern?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "transaction_rule_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             User: {
                 Row: {
                     createdAt: string;
@@ -1378,6 +1584,7 @@ export type Database = {
                     redbark_api_key: string | null;
                     updatedAt: string;
                     username: string;
+                    year_of_birth: number | null;
                 };
                 Insert: {
                     createdAt?: string;
@@ -1391,6 +1598,7 @@ export type Database = {
                     redbark_api_key?: string | null;
                     updatedAt?: string;
                     username: string;
+                    year_of_birth?: number | null;
                 };
                 Update: {
                     createdAt?: string;
@@ -1404,6 +1612,7 @@ export type Database = {
                     redbark_api_key?: string | null;
                     updatedAt?: string;
                     username?: string;
+                    year_of_birth?: number | null;
                 };
                 Relationships: [];
             };
@@ -1566,6 +1775,7 @@ export type Database = {
                     colour: string | null;
                     condition: number | null;
                     created_at: string;
+                    currency: string;
                     current_value: number;
                     deleted_at: string | null;
                     garaging_state: string | null;
@@ -1584,7 +1794,10 @@ export type Database = {
                     registration_state: string | null;
                     servicing_linked_budget: string | null;
                     user: string;
+                    valuation_date: string | null;
                     vin: string | null;
+                    wealth_current_value: number | null;
+                    wealth_purchase_value: number | null;
                 };
                 Insert: {
                     added_value_accessories?: number | null;
@@ -1593,6 +1806,7 @@ export type Database = {
                     colour?: string | null;
                     condition?: number | null;
                     created_at?: string;
+                    currency?: string;
                     current_value: number;
                     deleted_at?: string | null;
                     garaging_state?: string | null;
@@ -1611,7 +1825,10 @@ export type Database = {
                     registration_state?: string | null;
                     servicing_linked_budget?: string | null;
                     user: string;
+                    valuation_date?: string | null;
                     vin?: string | null;
+                    wealth_current_value?: number | null;
+                    wealth_purchase_value?: number | null;
                 };
                 Update: {
                     added_value_accessories?: number | null;
@@ -1620,6 +1837,7 @@ export type Database = {
                     colour?: string | null;
                     condition?: number | null;
                     created_at?: string;
+                    currency?: string;
                     current_value?: number;
                     deleted_at?: string | null;
                     garaging_state?: string | null;
@@ -1638,7 +1856,10 @@ export type Database = {
                     registration_state?: string | null;
                     servicing_linked_budget?: string | null;
                     user?: string;
+                    valuation_date?: string | null;
                     vin?: string | null;
+                    wealth_current_value?: number | null;
+                    wealth_purchase_value?: number | null;
                 };
                 Relationships: [
                     {
@@ -1646,6 +1867,13 @@ export type Database = {
                         columns: ["loan_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_loan_linked_liability_fkey";
+                        columns: ["loan_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_liability_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -1674,6 +1902,630 @@ export type Database = {
                     token?: string;
                 };
                 Relationships: [];
+            };
+            wealth_budget: {
+                Row: {
+                    amount: number;
+                    created_at: string;
+                    currency: string;
+                    deleted_at: string | null;
+                    direction: string;
+                    frequency: string;
+                    id: string;
+                    name: string;
+                    next_due: string;
+                    user: string;
+                };
+                Insert: {
+                    amount: number;
+                    created_at?: string;
+                    currency?: string;
+                    deleted_at?: string | null;
+                    direction: string;
+                    frequency: string;
+                    id?: string;
+                    name: string;
+                    next_due: string;
+                    user: string;
+                };
+                Update: {
+                    amount?: number;
+                    created_at?: string;
+                    currency?: string;
+                    deleted_at?: string | null;
+                    direction?: string;
+                    frequency?: string;
+                    id?: string;
+                    name?: string;
+                    next_due?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_budget_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_dividend: {
+                Row: {
+                    amount: number;
+                    created_at: string;
+                    date: string;
+                    franking: number;
+                    holding_id: string;
+                    id: string;
+                    user: string;
+                    withheld: number;
+                };
+                Insert: {
+                    amount: number;
+                    created_at?: string;
+                    date: string;
+                    franking: number;
+                    holding_id: string;
+                    id?: string;
+                    user: string;
+                    withheld: number;
+                };
+                Update: {
+                    amount?: number;
+                    created_at?: string;
+                    date?: string;
+                    franking?: number;
+                    holding_id?: string;
+                    id?: string;
+                    user?: string;
+                    withheld?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_dividend_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_dividend_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_holding";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_dividend_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_holding_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                ];
+            };
+            wealth_goal: {
+                Row: {
+                    created_at: string;
+                    currency: string;
+                    deleted_at: string | null;
+                    id: string;
+                    name: string;
+                    saved_amount: number;
+                    target_amount: number;
+                    target_date: string | null;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    currency?: string;
+                    deleted_at?: string | null;
+                    id?: string;
+                    name: string;
+                    saved_amount: number;
+                    target_amount: number;
+                    target_date?: string | null;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    currency?: string;
+                    deleted_at?: string | null;
+                    id?: string;
+                    name?: string;
+                    saved_amount?: number;
+                    target_amount?: number;
+                    target_date?: string | null;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_goal_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_holding: {
+                Row: {
+                    created_at: string;
+                    currency: string;
+                    current_price: number;
+                    id: string;
+                    name: string;
+                    price_date: string | null;
+                    symbol: string;
+                    type: string;
+                    units: number;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    currency?: string;
+                    current_price: number;
+                    id?: string;
+                    name: string;
+                    price_date?: string | null;
+                    symbol: string;
+                    type: string;
+                    units?: number;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    currency?: string;
+                    current_price?: number;
+                    id?: string;
+                    name?: string;
+                    price_date?: string | null;
+                    symbol?: string;
+                    type?: string;
+                    units?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_holding_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_liability_payment: {
+                Row: {
+                    created_at: string;
+                    date: string;
+                    fees: number;
+                    id: string;
+                    interest: number;
+                    liability_id: string;
+                    principal: number;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    date: string;
+                    fees: number;
+                    id?: string;
+                    interest: number;
+                    liability_id: string;
+                    principal: number;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    date?: string;
+                    fees?: number;
+                    id?: string;
+                    interest?: number;
+                    liability_id?: string;
+                    principal?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_liability_payment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_liability_payment_user_liability_id_fkey";
+                        columns: ["user", "liability_id"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_liability_payment_user_liability_id_fkey";
+                        columns: ["user", "liability_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_liability_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                ];
+            };
+            wealth_other_asset: {
+                Row: {
+                    created_at: string;
+                    currency: string;
+                    current_value: number;
+                    deleted_at: string | null;
+                    id: string;
+                    linked_liability: string | null;
+                    name: string;
+                    purchase_value: number;
+                    user: string;
+                    valuation_date: string | null;
+                };
+                Insert: {
+                    created_at?: string;
+                    currency?: string;
+                    current_value: number;
+                    deleted_at?: string | null;
+                    id?: string;
+                    linked_liability?: string | null;
+                    name: string;
+                    purchase_value: number;
+                    user: string;
+                    valuation_date?: string | null;
+                };
+                Update: {
+                    created_at?: string;
+                    currency?: string;
+                    current_value?: number;
+                    deleted_at?: string | null;
+                    id?: string;
+                    linked_liability?: string | null;
+                    name?: string;
+                    purchase_value?: number;
+                    user?: string;
+                    valuation_date?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_other_asset_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_other_asset_user_linked_liability_fkey";
+                        columns: ["user", "linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_other_asset_user_linked_liability_fkey";
+                        columns: ["user", "linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_liability_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                ];
+            };
+            wealth_planning: {
+                Row: {
+                    annual_expenses: number;
+                    annual_income: number;
+                    current_age: number;
+                    expected_return: number;
+                    include_super: boolean;
+                    inflation: number;
+                    retirement_age: number;
+                    updated_at: string;
+                    user: string;
+                    withdrawal_rate: number;
+                };
+                Insert: {
+                    annual_expenses: number;
+                    annual_income: number;
+                    current_age: number;
+                    expected_return: number;
+                    include_super: boolean;
+                    inflation: number;
+                    retirement_age: number;
+                    updated_at?: string;
+                    user: string;
+                    withdrawal_rate: number;
+                };
+                Update: {
+                    annual_expenses?: number;
+                    annual_income?: number;
+                    current_age?: number;
+                    expected_return?: number;
+                    include_super?: boolean;
+                    inflation?: number;
+                    retirement_age?: number;
+                    updated_at?: string;
+                    user?: string;
+                    withdrawal_rate?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_planning_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: true;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_request: {
+                Row: {
+                    command: Json;
+                    created_at: string;
+                    request_id: string;
+                    result: Json;
+                    user: string;
+                };
+                Insert: {
+                    command: Json;
+                    created_at?: string;
+                    request_id: string;
+                    result: Json;
+                    user: string;
+                };
+                Update: {
+                    command?: Json;
+                    created_at?: string;
+                    request_id?: string;
+                    result?: Json;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_request_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_snapshot: {
+                Row: {
+                    assets: number;
+                    created_at: string;
+                    currency: string;
+                    date: string;
+                    excluded_currencies: string[];
+                    id: string;
+                    incomplete: boolean;
+                    liabilities: number;
+                    super: number;
+                    user: string;
+                };
+                Insert: {
+                    assets: number;
+                    created_at?: string;
+                    currency?: string;
+                    date: string;
+                    excluded_currencies: string[];
+                    id?: string;
+                    incomplete: boolean;
+                    liabilities: number;
+                    super: number;
+                    user: string;
+                };
+                Update: {
+                    assets?: number;
+                    created_at?: string;
+                    currency?: string;
+                    date?: string;
+                    excluded_currencies?: string[];
+                    id?: string;
+                    incomplete?: boolean;
+                    liabilities?: number;
+                    super?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_snapshot_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_super_account: {
+                Row: {
+                    balance: number;
+                    balance_date: string;
+                    created_at: string;
+                    currency: string;
+                    id: string;
+                    name: string;
+                    user: string;
+                };
+                Insert: {
+                    balance: number;
+                    balance_date: string;
+                    created_at?: string;
+                    currency?: string;
+                    id?: string;
+                    name: string;
+                    user: string;
+                };
+                Update: {
+                    balance?: number;
+                    balance_date?: string;
+                    created_at?: string;
+                    currency?: string;
+                    id?: string;
+                    name?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_super_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_super_contribution: {
+                Row: {
+                    account_id: string;
+                    amount: number;
+                    created_at: string;
+                    date: string;
+                    id: string;
+                    tax: number;
+                    type: string;
+                    user: string;
+                };
+                Insert: {
+                    account_id: string;
+                    amount: number;
+                    created_at?: string;
+                    date: string;
+                    id?: string;
+                    tax: number;
+                    type: string;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string;
+                    amount?: number;
+                    created_at?: string;
+                    date?: string;
+                    id?: string;
+                    tax?: number;
+                    type?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_super_contribution_user_account_id_fkey";
+                        columns: ["user", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_super_account";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_super_contribution_user_account_id_fkey";
+                        columns: ["user", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_super_account_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_super_contribution_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_trade: {
+                Row: {
+                    created_at: string;
+                    date: string;
+                    fees: number;
+                    holding_id: string;
+                    id: string;
+                    price: number;
+                    side: string;
+                    units: number;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    date: string;
+                    fees: number;
+                    holding_id: string;
+                    id?: string;
+                    price: number;
+                    side: string;
+                    units: number;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    date?: string;
+                    fees?: number;
+                    holding_id?: string;
+                    id?: string;
+                    price?: number;
+                    side?: string;
+                    units?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_trade_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_trade_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_holding";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "wealth_trade_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_holding_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                ];
+            };
+            wealth_valuation: {
+                Row: {
+                    asset_id: string;
+                    created_at: string;
+                    date: string;
+                    id: string;
+                    kind: string;
+                    user: string;
+                    value: number;
+                };
+                Insert: {
+                    asset_id: string;
+                    created_at?: string;
+                    date: string;
+                    id?: string;
+                    kind: string;
+                    user: string;
+                    value: number;
+                };
+                Update: {
+                    asset_id?: string;
+                    created_at?: string;
+                    date?: string;
+                    id?: string;
+                    kind?: string;
+                    user?: string;
+                    value?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_valuation_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
             };
         };
         Views: {
@@ -1754,6 +2606,266 @@ export type Database = {
                     },
                 ];
             };
+            wealth_account_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_asset_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [];
+            };
+            wealth_budget_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_budget_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_dividend_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_dividend_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_goal_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_goal_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_holding_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_holding_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_liability_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "liability_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_payment_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_liability_payment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_snapshot_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_snapshot_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_super_account_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_super_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_super_contribution_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_super_contribution_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_trade_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_trade_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            wealth_valuation_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_valuation_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
         };
         Functions: {
             bytea_to_numeric: { Args: { b: string }; Returns: number };
@@ -1778,7 +2890,63 @@ export type Database = {
                 };
                 Returns: undefined;
             };
+            stash_annotate_transaction: {
+                Args: {
+                    p_account: string;
+                    p_category: string;
+                    p_connection: string;
+                    p_note: string;
+                    p_transaction: string;
+                    p_transfer: boolean;
+                    p_user: string;
+                };
+                Returns: undefined;
+            };
+            stash_decide_recurring: {
+                Args: {
+                    p_amount: number;
+                    p_currency: string;
+                    p_decision: string;
+                    p_direction: string;
+                    p_due: string;
+                    p_frequency: string;
+                    p_key: string;
+                    p_name: string;
+                    p_user: string;
+                };
+                Returns: string;
+            };
+            stash_save_rule: {
+                Args: {
+                    p_category: string;
+                    p_direction: string;
+                    p_enabled: boolean;
+                    p_id: string;
+                    p_name: string;
+                    p_pattern: string;
+                    p_transfer: boolean;
+                    p_user: string;
+                };
+                Returns: undefined;
+            };
             to_base32: { Args: { n: number; width: number }; Returns: string };
+            wealth_bank_major: {
+                Args: { p_amount: number; p_currency: string };
+                Returns: number;
+            };
+            wealth_command: {
+                Args: { p_command: Json; p_user: string };
+                Returns: Json;
+            };
+            wealth_save_liability: {
+                Args: { p_data: Json; p_id?: string; p_user: string };
+                Returns: string;
+            };
+            wealth_state: {
+                Args: { p_limit?: number; p_page?: number; p_user: string };
+                Returns: Json;
+            };
+            wealth_summary: { Args: { p_user: string }; Returns: Json };
         };
         Enums: {
             au_medicare_exemption_type: "none" | "full" | "half";
@@ -1816,786 +2984,6 @@ export type Database = {
                 | "day"
                 | "percent";
             salary_frequency: "m" | "x2m" | "2m" | "w" | "2w" | "4w";
-        };
-        CompositeTypes: {
-            [_ in never]: never;
-        };
-    };
-    realtime: {
-        Tables: {
-            messages: {
-                Row: {
-                    binary_payload: string | null;
-                    event: string | null;
-                    extension: string;
-                    id: string;
-                    inserted_at: string;
-                    payload: Json | null;
-                    private: boolean | null;
-                    skip_broadcast: boolean;
-                    topic: string;
-                    updated_at: string;
-                };
-                Insert: {
-                    binary_payload?: string | null;
-                    event?: string | null;
-                    extension: string;
-                    id?: string;
-                    inserted_at?: string;
-                    payload?: Json | null;
-                    private?: boolean | null;
-                    skip_broadcast?: boolean;
-                    topic: string;
-                    updated_at?: string;
-                };
-                Update: {
-                    binary_payload?: string | null;
-                    event?: string | null;
-                    extension?: string;
-                    id?: string;
-                    inserted_at?: string;
-                    payload?: Json | null;
-                    private?: boolean | null;
-                    skip_broadcast?: boolean;
-                    topic?: string;
-                    updated_at?: string;
-                };
-                Relationships: [];
-            };
-            schema_migrations: {
-                Row: {
-                    inserted_at: string | null;
-                    version: number;
-                };
-                Insert: {
-                    inserted_at?: string | null;
-                    version: number;
-                };
-                Update: {
-                    inserted_at?: string | null;
-                    version?: number;
-                };
-                Relationships: [];
-            };
-            subscription: {
-                Row: {
-                    action_filter: string | null;
-                    claims: Json;
-                    claims_role: unknown;
-                    created_at: string;
-                    entity: unknown;
-                    filters: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
-                    id: number;
-                    selected_columns: string[] | null;
-                    subscription_id: string;
-                };
-                Insert: {
-                    action_filter?: string | null;
-                    claims: Json;
-                    claims_role?: unknown;
-                    created_at?: string;
-                    entity: unknown;
-                    filters?: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
-                    id?: never;
-                    selected_columns?: string[] | null;
-                    subscription_id: string;
-                };
-                Update: {
-                    action_filter?: string | null;
-                    claims?: Json;
-                    claims_role?: unknown;
-                    created_at?: string;
-                    entity?: unknown;
-                    filters?: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
-                    id?: never;
-                    selected_columns?: string[] | null;
-                    subscription_id?: string;
-                };
-                Relationships: [];
-            };
-        };
-        Views: {
-            [_ in never]: never;
-        };
-        Functions: {
-            apply_rls: {
-                Args: { max_record_bytes?: number; wal: Json };
-                Returns: Database["realtime"]["CompositeTypes"]["wal_rls"][];
-                SetofOptions: {
-                    from: "*";
-                    to: "wal_rls";
-                    isOneToOne: false;
-                    isSetofReturn: true;
-                };
-            };
-            authorize: {
-                Args: {
-                    claims: string;
-                    headers: string;
-                    read_extensions: string[];
-                    role_name: string;
-                    sub: string;
-                    topic_name: string;
-                    write_extensions: string[];
-                };
-                Returns: Record<string, unknown>;
-            };
-            broadcast_changes: {
-                Args: {
-                    event_name: string;
-                    level?: string;
-                    new: Record<string, unknown>;
-                    old: Record<string, unknown>;
-                    operation: string;
-                    table_name: string;
-                    table_schema: string;
-                    topic_name: string;
-                };
-                Returns: undefined;
-            };
-            build_prepared_statement_sql: {
-                Args: {
-                    columns: Database["realtime"]["CompositeTypes"]["wal_column"][];
-                    entity: unknown;
-                    prepared_statement_name: string;
-                };
-                Returns: string;
-            };
-            cast: { Args: { type_: unknown; val: string }; Returns: Json };
-            check_equality_op:
-                | {
-                      Args: {
-                          op: Database["realtime"]["Enums"]["equality_op"];
-                          type_: unknown;
-                          val_1: string;
-                          val_2: string;
-                      };
-                      Returns: boolean;
-                  }
-                | {
-                      Args: {
-                          negate: boolean;
-                          op: Database["realtime"]["Enums"]["equality_op"];
-                          type_: unknown;
-                          val_1: string;
-                          val_2: string;
-                      };
-                      Returns: boolean;
-                  };
-            is_visible_through_filters: {
-                Args: {
-                    columns: Database["realtime"]["CompositeTypes"]["wal_column"][];
-                    filters: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
-                };
-                Returns: boolean;
-            };
-            list_changes: {
-                Args: {
-                    max_changes: number;
-                    max_record_bytes: number;
-                    publication: unknown;
-                    slot_name: unknown;
-                };
-                Returns: {
-                    errors: string[];
-                    is_rls_enabled: boolean;
-                    slot_changes_count: number;
-                    subscription_ids: string[];
-                    wal: Json;
-                }[];
-            };
-            list_changes_sync: {
-                Args: {
-                    max_changes: number;
-                    max_record_bytes: number;
-                    publication: unknown;
-                    slot_name: unknown;
-                };
-                Returns: {
-                    errors: string[];
-                    is_rls_enabled: boolean;
-                    slot_changes_count: number;
-                    subscription_ids: string[];
-                    wal: Json;
-                }[];
-            };
-            quote_wal2json: { Args: { entity: unknown }; Returns: string };
-            send: {
-                Args: {
-                    event: string;
-                    payload: Json;
-                    private?: boolean;
-                    topic: string;
-                };
-                Returns: undefined;
-            };
-            send_binary: {
-                Args: {
-                    event: string;
-                    payload: string;
-                    private?: boolean;
-                    topic: string;
-                };
-                Returns: undefined;
-            };
-            settled_changes: {
-                Args: {
-                    max_changes: number;
-                    opts: string[];
-                    slot_name: unknown;
-                };
-                Returns: {
-                    data: string;
-                    lsn: unknown;
-                    xid: unknown;
-                }[];
-            };
-            to_regrole: { Args: { role_name: string }; Returns: unknown };
-            topic: { Args: never; Returns: string };
-            wal2json_escape_identifier: {
-                Args: { name: string };
-                Returns: string;
-            };
-        };
-        Enums: {
-            action: "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE" | "ERROR";
-            equality_op:
-                | "eq"
-                | "neq"
-                | "lt"
-                | "lte"
-                | "gt"
-                | "gte"
-                | "in"
-                | "like"
-                | "ilike"
-                | "is"
-                | "match"
-                | "imatch"
-                | "isdistinct";
-        };
-        CompositeTypes: {
-            user_defined_filter: {
-                column_name: string | null;
-                op: Database["realtime"]["Enums"]["equality_op"] | null;
-                value: string | null;
-                negate: boolean | null;
-            };
-            wal_column: {
-                name: string | null;
-                type_name: string | null;
-                type_oid: unknown;
-                value: Json | null;
-                is_pkey: boolean | null;
-                is_selectable: boolean | null;
-            };
-            wal_rls: {
-                wal: Json | null;
-                is_rls_enabled: boolean | null;
-                subscription_ids: string[] | null;
-                errors: string[] | null;
-            };
-        };
-    };
-    storage: {
-        Tables: {
-            buckets: {
-                Row: {
-                    allowed_mime_types: string[] | null;
-                    avif_autodetection: boolean | null;
-                    created_at: string | null;
-                    file_size_limit: number | null;
-                    id: string;
-                    lifecycle_configuration: Json | null;
-                    lifecycle_configuration_generation: string | null;
-                    name: string;
-                    owner: string | null;
-                    owner_id: string | null;
-                    public: boolean | null;
-                    type: Database["storage"]["Enums"]["buckettype"];
-                    updated_at: string | null;
-                    versioning_status: string;
-                };
-                Insert: {
-                    allowed_mime_types?: string[] | null;
-                    avif_autodetection?: boolean | null;
-                    created_at?: string | null;
-                    file_size_limit?: number | null;
-                    id: string;
-                    lifecycle_configuration?: Json | null;
-                    lifecycle_configuration_generation?: string | null;
-                    name: string;
-                    owner?: string | null;
-                    owner_id?: string | null;
-                    public?: boolean | null;
-                    type?: Database["storage"]["Enums"]["buckettype"];
-                    updated_at?: string | null;
-                    versioning_status?: string;
-                };
-                Update: {
-                    allowed_mime_types?: string[] | null;
-                    avif_autodetection?: boolean | null;
-                    created_at?: string | null;
-                    file_size_limit?: number | null;
-                    id?: string;
-                    lifecycle_configuration?: Json | null;
-                    lifecycle_configuration_generation?: string | null;
-                    name?: string;
-                    owner?: string | null;
-                    owner_id?: string | null;
-                    public?: boolean | null;
-                    type?: Database["storage"]["Enums"]["buckettype"];
-                    updated_at?: string | null;
-                    versioning_status?: string;
-                };
-                Relationships: [];
-            };
-            buckets_analytics: {
-                Row: {
-                    created_at: string;
-                    deleted_at: string | null;
-                    format: string;
-                    id: string;
-                    name: string;
-                    type: Database["storage"]["Enums"]["buckettype"];
-                    updated_at: string;
-                };
-                Insert: {
-                    created_at?: string;
-                    deleted_at?: string | null;
-                    format?: string;
-                    id?: string;
-                    name: string;
-                    type?: Database["storage"]["Enums"]["buckettype"];
-                    updated_at?: string;
-                };
-                Update: {
-                    created_at?: string;
-                    deleted_at?: string | null;
-                    format?: string;
-                    id?: string;
-                    name?: string;
-                    type?: Database["storage"]["Enums"]["buckettype"];
-                    updated_at?: string;
-                };
-                Relationships: [];
-            };
-            buckets_vectors: {
-                Row: {
-                    created_at: string;
-                    id: string;
-                    type: Database["storage"]["Enums"]["buckettype"];
-                    updated_at: string;
-                };
-                Insert: {
-                    created_at?: string;
-                    id: string;
-                    type?: Database["storage"]["Enums"]["buckettype"];
-                    updated_at?: string;
-                };
-                Update: {
-                    created_at?: string;
-                    id?: string;
-                    type?: Database["storage"]["Enums"]["buckettype"];
-                    updated_at?: string;
-                };
-                Relationships: [];
-            };
-            migrations: {
-                Row: {
-                    executed_at: string | null;
-                    hash: string;
-                    id: number;
-                    name: string;
-                };
-                Insert: {
-                    executed_at?: string | null;
-                    hash: string;
-                    id: number;
-                    name: string;
-                };
-                Update: {
-                    executed_at?: string | null;
-                    hash?: string;
-                    id?: number;
-                    name?: string;
-                };
-                Relationships: [];
-            };
-            objects: {
-                Row: {
-                    archived_at: string | null;
-                    bucket_id: string | null;
-                    created_at: string | null;
-                    id: string;
-                    is_delete_marker: boolean;
-                    is_versioned: boolean;
-                    last_accessed_at: string | null;
-                    metadata: Json | null;
-                    name: string | null;
-                    owner: string | null;
-                    owner_id: string | null;
-                    path_tokens: string[] | null;
-                    updated_at: string | null;
-                    user_metadata: Json | null;
-                    version: string | null;
-                };
-                Insert: {
-                    archived_at?: string | null;
-                    bucket_id?: string | null;
-                    created_at?: string | null;
-                    id?: string;
-                    is_delete_marker?: boolean;
-                    is_versioned?: boolean;
-                    last_accessed_at?: string | null;
-                    metadata?: Json | null;
-                    name?: string | null;
-                    owner?: string | null;
-                    owner_id?: string | null;
-                    path_tokens?: string[] | null;
-                    updated_at?: string | null;
-                    user_metadata?: Json | null;
-                    version?: string | null;
-                };
-                Update: {
-                    archived_at?: string | null;
-                    bucket_id?: string | null;
-                    created_at?: string | null;
-                    id?: string;
-                    is_delete_marker?: boolean;
-                    is_versioned?: boolean;
-                    last_accessed_at?: string | null;
-                    metadata?: Json | null;
-                    name?: string | null;
-                    owner?: string | null;
-                    owner_id?: string | null;
-                    path_tokens?: string[] | null;
-                    updated_at?: string | null;
-                    user_metadata?: Json | null;
-                    version?: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "objects_bucketId_fkey";
-                        columns: ["bucket_id"];
-                        isOneToOne: false;
-                        referencedRelation: "buckets";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            s3_multipart_uploads: {
-                Row: {
-                    bucket_id: string;
-                    created_at: string;
-                    id: string;
-                    in_progress_size: number;
-                    key: string;
-                    metadata: Json | null;
-                    owner_id: string | null;
-                    upload_signature: string;
-                    user_metadata: Json | null;
-                    version: string;
-                };
-                Insert: {
-                    bucket_id: string;
-                    created_at?: string;
-                    id: string;
-                    in_progress_size?: number;
-                    key: string;
-                    metadata?: Json | null;
-                    owner_id?: string | null;
-                    upload_signature: string;
-                    user_metadata?: Json | null;
-                    version: string;
-                };
-                Update: {
-                    bucket_id?: string;
-                    created_at?: string;
-                    id?: string;
-                    in_progress_size?: number;
-                    key?: string;
-                    metadata?: Json | null;
-                    owner_id?: string | null;
-                    upload_signature?: string;
-                    user_metadata?: Json | null;
-                    version?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "s3_multipart_uploads_bucket_id_fkey";
-                        columns: ["bucket_id"];
-                        isOneToOne: false;
-                        referencedRelation: "buckets";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            s3_multipart_uploads_parts: {
-                Row: {
-                    bucket_id: string;
-                    created_at: string;
-                    etag: string;
-                    id: string;
-                    key: string;
-                    owner_id: string | null;
-                    part_number: number;
-                    size: number;
-                    upload_id: string;
-                    version: string;
-                };
-                Insert: {
-                    bucket_id: string;
-                    created_at?: string;
-                    etag: string;
-                    id?: string;
-                    key: string;
-                    owner_id?: string | null;
-                    part_number: number;
-                    size?: number;
-                    upload_id: string;
-                    version: string;
-                };
-                Update: {
-                    bucket_id?: string;
-                    created_at?: string;
-                    etag?: string;
-                    id?: string;
-                    key?: string;
-                    owner_id?: string | null;
-                    part_number?: number;
-                    size?: number;
-                    upload_id?: string;
-                    version?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "s3_multipart_uploads_parts_bucket_id_fkey";
-                        columns: ["bucket_id"];
-                        isOneToOne: false;
-                        referencedRelation: "buckets";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "s3_multipart_uploads_parts_upload_id_fkey";
-                        columns: ["upload_id"];
-                        isOneToOne: false;
-                        referencedRelation: "s3_multipart_uploads";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            vector_indexes: {
-                Row: {
-                    bucket_id: string;
-                    created_at: string;
-                    data_type: string;
-                    dimension: number;
-                    distance_metric: string;
-                    id: string;
-                    metadata_configuration: Json | null;
-                    name: string;
-                    updated_at: string;
-                };
-                Insert: {
-                    bucket_id: string;
-                    created_at?: string;
-                    data_type: string;
-                    dimension: number;
-                    distance_metric: string;
-                    id?: string;
-                    metadata_configuration?: Json | null;
-                    name: string;
-                    updated_at?: string;
-                };
-                Update: {
-                    bucket_id?: string;
-                    created_at?: string;
-                    data_type?: string;
-                    dimension?: number;
-                    distance_metric?: string;
-                    id?: string;
-                    metadata_configuration?: Json | null;
-                    name?: string;
-                    updated_at?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "vector_indexes_bucket_id_fkey";
-                        columns: ["bucket_id"];
-                        isOneToOne: false;
-                        referencedRelation: "buckets_vectors";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-        };
-        Views: {
-            [_ in never]: never;
-        };
-        Functions: {
-            allow_any_operation: {
-                Args: { expected_operations: string[] };
-                Returns: boolean;
-            };
-            allow_only_operation: {
-                Args: { expected_operation: string };
-                Returns: boolean;
-            };
-            can_insert_object: {
-                Args: {
-                    bucketid: string;
-                    metadata: Json;
-                    name: string;
-                    owner: string;
-                };
-                Returns: undefined;
-            };
-            extension: { Args: { name: string }; Returns: string };
-            filename: { Args: { name: string }; Returns: string };
-            foldername: { Args: { name: string }; Returns: string[] };
-            get_common_prefix: {
-                Args: { p_delimiter: string; p_key: string; p_prefix: string };
-                Returns: string;
-            };
-            get_size_by_bucket: {
-                Args: { delete_markers?: string; noncurrent_versions?: string };
-                Returns: {
-                    bucket_id: string;
-                    size: number;
-                }[];
-            };
-            list_multipart_uploads_with_delimiter: {
-                Args: {
-                    bucket_id: string;
-                    delimiter_param: string;
-                    max_keys?: number;
-                    next_key_token?: string;
-                    next_upload_token?: string;
-                    prefix_param: string;
-                    raw_prefix_param?: string;
-                };
-                Returns: {
-                    created_at: string;
-                    id: string;
-                    key: string;
-                }[];
-            };
-            list_objects_with_delimiter: {
-                Args: {
-                    _bucket_id: string;
-                    delete_markers?: string;
-                    delimiter_param: string;
-                    max_keys?: number;
-                    next_token?: string;
-                    next_token_archived_at?: string;
-                    next_token_version?: string;
-                    noncurrent_versions?: string;
-                    prefix_param: string;
-                    sort_order?: string;
-                    start_after?: string;
-                };
-                Returns: {
-                    archived_at: string;
-                    created_at: string;
-                    id: string;
-                    is_delete_marker: boolean;
-                    is_versioned: boolean;
-                    last_accessed_at: string;
-                    metadata: Json;
-                    name: string;
-                    updated_at: string;
-                    version: string;
-                }[];
-            };
-            operation: { Args: never; Returns: string };
-            search: {
-                Args: {
-                    bucketname: string;
-                    delete_markers?: string;
-                    levels?: number;
-                    limits?: number;
-                    noncurrent_versions?: string;
-                    offsets?: number;
-                    prefix: string;
-                    search?: string;
-                    sortcolumn?: string;
-                    sortorder?: string;
-                };
-                Returns: {
-                    archived_at: string;
-                    created_at: string;
-                    id: string;
-                    is_delete_marker: boolean;
-                    is_versioned: boolean;
-                    last_accessed_at: string;
-                    metadata: Json;
-                    name: string;
-                    updated_at: string;
-                    version: string;
-                }[];
-            };
-            search_by_timestamp: {
-                Args: {
-                    delete_markers?: string;
-                    noncurrent_versions?: string;
-                    p_bucket_id: string;
-                    p_level: number;
-                    p_limit: number;
-                    p_prefix: string;
-                    p_sort_column: string;
-                    p_sort_column_after: string;
-                    p_sort_order: string;
-                    p_start_after: string;
-                    p_start_after_version?: string;
-                };
-                Returns: {
-                    archived_at: string;
-                    created_at: string;
-                    id: string;
-                    is_delete_marker: boolean;
-                    is_versioned: boolean;
-                    key: string;
-                    last_accessed_at: string;
-                    metadata: Json;
-                    name: string;
-                    updated_at: string;
-                    version: string;
-                }[];
-            };
-            search_v2: {
-                Args: {
-                    bucket_name: string;
-                    delete_markers?: string;
-                    levels?: number;
-                    limits?: number;
-                    noncurrent_versions?: string;
-                    prefix: string;
-                    sort_column?: string;
-                    sort_column_after?: string;
-                    sort_order?: string;
-                    start_after?: string;
-                    start_after_archived_at?: string;
-                    start_after_is_continuation?: boolean;
-                    start_after_version?: string;
-                };
-                Returns: {
-                    archived_at: string;
-                    created_at: string;
-                    id: string;
-                    is_delete_marker: boolean;
-                    is_versioned: boolean;
-                    key: string;
-                    last_accessed_at: string;
-                    metadata: Json;
-                    name: string;
-                    updated_at: string;
-                    version: string;
-                }[];
-            };
-        };
-        Enums: {
-            buckettype: "STANDARD" | "ANALYTICS" | "VECTOR";
         };
         CompositeTypes: {
             [_ in never]: never;
@@ -2765,31 +3153,6 @@ export const Constants = {
                 "percent",
             ],
             salary_frequency: ["m", "x2m", "2m", "w", "2w", "4w"],
-        },
-    },
-    realtime: {
-        Enums: {
-            action: ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "ERROR"],
-            equality_op: [
-                "eq",
-                "neq",
-                "lt",
-                "lte",
-                "gt",
-                "gte",
-                "in",
-                "like",
-                "ilike",
-                "is",
-                "match",
-                "imatch",
-                "isdistinct",
-            ],
-        },
-    },
-    storage: {
-        Enums: {
-            buckettype: ["STANDARD", "ANALYTICS", "VECTOR"],
         },
     },
 } as const;

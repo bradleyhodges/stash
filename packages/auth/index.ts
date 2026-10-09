@@ -12,6 +12,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { cache } from "react";
 import { ZodError } from "zod";
 import { verifyPassword } from "./crypto";
+import { authenticatedUserId } from "./identity";
 import { keys as env } from "./keys";
 import { signInSchema } from "./schema";
 
@@ -136,6 +137,15 @@ export const config = {
     },
     pages: authPages,
     callbacks: {
+        jwt({ token, user }) {
+            if (user) token.sub = authenticatedUserId(user.id) ?? undefined;
+            return token;
+        },
+        session({ session, token }) {
+            const id = authenticatedUserId(token.sub);
+            if (session.user) session.user.id = id ?? "";
+            return session;
+        },
         redirect({ url, baseUrl }) {
             return getRedirectUrl(url, baseUrl);
         },
