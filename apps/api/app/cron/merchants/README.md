@@ -35,17 +35,21 @@ Configure `OPENAI_API_KEY`, `BRANDFETCH_API_KEY`, `BRANDFETCH_CLIENT_ID`,
 `gpt-5.4-mini`, verified against the configured account. No additional SDK or
 production dependency is required.
 
-OpenAI uses Responses, strict JSON Schema, `store:false`, at most two web-search
+OpenAI uses Responses, strict JSON Schema, `store:false`, mandatory web search and at most four web-search
 tool calls, a 4,000-token output ceiling and a 90-second timeout. Only merchant
 name, sanitized descriptor and explicit country are sent; never user IDs,
 account IDs, amounts or the full transaction. Emails and long numeric identifiers
 are redacted, but free-text descriptors can still contain personal information;
 apply the application's financial-data privacy policy to this processing.
 Unverified optional contact fields become null; ABNs include checksum validation.
+An inconclusive first identification receives one durable deeper research pass
+with medium search context and up to six tool calls before the Brandfetch fallback.
+Both passes require 70% confidence and real search evidence. Missing optional
+legal/contact details do not disqualify a verified trading brand.
 
 The database reserves usage **before** dispatch, including failed/uncertain
-requests: 100 OpenAI attempts per UTC day; **100 Brandfetch Transaction attempts
-per UTC calendar month, three per day, and one per invocation**. External usage
+requests: 500 OpenAI attempts per UTC day; **100 Brandfetch Transaction attempts
+per UTC calendar month and three per invocation**. External usage
 of the same Brandfetch key is outside these counters; use a dedicated key.
 Provider errors never trigger the paid fallback. Only an explicit unsuccessful
 OpenAI identification, with known transaction country and no existing identity,
@@ -95,7 +99,8 @@ only becomes active on deployment. API cron responses expose aggregate counts;
 failures return 503 and report sanitized codes to Sentry. Inspect queue
 `state`, `stage`, `last_error`, `available_at`, and provider usage counters for
 backlog/quota diagnosis. Never reset usage counters to retry failed requests.
-Do not log credentials or raw provider responses. The initial backlog is drained
+Do not log credentials or raw provider responses. Inconclusive second passes also use up to five Brand Search candidates as untrusted hints, verified with web research. Brand Search does not consume Transaction API credits.
+The initial backlog is drained
 gradually under the daily budget, prioritizing named merchants.
 
 ```sh
@@ -104,10 +109,32 @@ node apps/api/node_modules/typescript/bin/tsc -p apps/api/tsconfig.json --noEmit
 ```
 
 `apps/api/tests/merchants/database.sql` performs rollback-only database tests for
-lease fencing, monthly/daily limits, stale retention, private grants and binary
+lease fencing, monthly budget limits, stale retention, private grants and binary
 round-tripping. Run against the migrated database; it makes no provider calls.
 
 References: [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs),
 [Brand Search](https://docs.brandfetch.com/reference/brand-search-api),
 [Transaction API](https://docs.brandfetch.com/reference/transaction-api),
 [Logo API usage requirements](https://docs.brandfetch.com/logo-api/overview#usage-guidelines).
+
+## Backfill and throughput
+
+The deployed cron handles up to 60 stages with three concurrent requests per invocation.
+Deploying the schedule is required: inserting jobs does not execute them, and local
+Next.js development does not run Vercel cron. To drain existing named merchants now:
+
+```sh
+node --conditions=react-server apps/api/scripts/enrich-merchants.mjs --named-only --rounds=10
+```
+
+Omit `--named-only` to include descriptor-only records. Each round is bounded to
+240 seconds and all runs share the database budgets. The command loads apps/api/.env,
+resumes durable jobs, and prints aggregate counts only. It exits on provider failures;
+inspect job last_error and rerun after recovery. No usage counters are reset.
+
+`logoBlocked` and `logo_cache_not_authorized` explicitly identify disabled private
+image downloads. `merchant.identity.logo_url` retains the public Brandfetch CDN
+reference where a domain is known; this is metadata, not stored image bytes. The
+private image endpoint still serves only database bytes and never silently redirects
+the browser to a third party. Brandfetch client IDs in these links are public IDs,
+not the private Brandfetch API key.

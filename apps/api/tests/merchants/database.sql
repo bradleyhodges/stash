@@ -9,6 +9,14 @@ BEGIN
  INSERT INTO public.merchant_enrichment_job(merchant_id) VALUES(mid);
  result:=public.merchant_enrichment('claim',owner_id);
  ASSERT result->>'id'=mid::text,'claim';
+ ASSERT result->>'researchAttempt'='0','initial research pass';
+ PERFORM public.merchant_enrichment('research',owner_id,jsonb_build_object('id',mid));
+ result:=public.merchant_enrichment('claim',owner_id);
+ ASSERT result->>'researchAttempt'='1','deeper research persisted';
+ BEGIN
+  PERFORM public.merchant_enrichment('research',owner_id,jsonb_build_object('id',mid));
+  RAISE EXCEPTION 'unbounded research';
+ EXCEPTION WHEN raise_exception THEN ASSERT SQLERRM='invalid_research_pass'; END;
  ASSERT public.merchant_enrichment('claim',other_id)='null'::jsonb,'exclusive lease';
  BEGIN
   PERFORM public.merchant_enrichment('negative',other_id,jsonb_build_object('id',mid));
@@ -22,8 +30,8 @@ BEGIN
  ASSERT public.merchant_enrichment('reserve',owner_id,jsonb_build_object('id',mid,'provider','brandfetch_transaction'))='false'::jsonb,'100 hard cap';
  UPDATE public.merchant_provider_usage SET used=0 WHERE provider='brandfetch_transaction';
  UPDATE public.merchant_provider_usage SET used=3 WHERE provider='brandfetch_transaction_day';
- ASSERT public.merchant_enrichment('reserve',owner_id,jsonb_build_object('id',mid,'provider','brandfetch_transaction'))='false'::jsonb,'three daily cap';
- ASSERT (SELECT used=0 FROM public.merchant_provider_usage WHERE provider='brandfetch_transaction' AND period=date_trunc('month',now() AT TIME ZONE 'UTC')::date),'daily denial does not consume monthly quota';
+ ASSERT public.merchant_enrichment('reserve',owner_id,jsonb_build_object('id',mid,'provider','brandfetch_transaction'))='true'::jsonb,'available monthly budget is not blocked by artificial daily cap';
+ ASSERT (SELECT used=1 FROM public.merchant_provider_usage WHERE provider='brandfetch_transaction' AND period=date_trunc('month',now() AT TIME ZONE 'UTC')::date),'fallback still consumes monthly quota';
  PERFORM public.merchant_enrichment('identified',owner_id,jsonb_build_object('id',mid,'identity',jsonb_build_object('brand','Fixture')));
  ASSERT (SELECT refresh_after >= identified_at+interval '1 year' FROM public.merchant WHERE id=mid),'one year minimum';
  PERFORM public.merchant_enrichment('claim',owner_id);
@@ -41,6 +49,9 @@ BEGIN
  PERFORM public.merchant_enrichment('claim',owner_id);
  PERFORM public.merchant_enrichment('identified',owner_id,jsonb_build_object('id',mid,'identity',jsonb_build_object('brand','Changed','domain','changed.example')));
  ASSERT NOT EXISTS(SELECT 1 FROM public.merchant_logo WHERE merchant_id=mid),'changed identity invalidates logo';
+ PERFORM public.merchant_enrichment('claim',owner_id);
+ PERFORM public.merchant_enrichment('complete',owner_id,jsonb_build_object('id',mid,'logo_url','https://cdn.brandfetch.io/domain/example.com?c=public-client','code','logo_cache_not_authorized'));
+ ASSERT (SELECT identity->>'logo_url'='https://cdn.brandfetch.io/domain/example.com?c=public-client' FROM public.merchant WHERE id=mid),'logo metadata retained';
 END $$;
 DO $$
 DECLARE first_id uuid; second_id uuid; t record; iteration integer:=0;

@@ -86,6 +86,8 @@ export async function GET(request: Request) {
                 logoCaching: config.BRANDFETCH_LOGO_CACHE_AUTHORIZED === "true",
             }),
             AbortSignal.any([request.signal, AbortSignal.timeout(240_000)]),
+            60,
+            3,
         );
         if (result.failed)
             captureSentryException(

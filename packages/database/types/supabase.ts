@@ -158,6 +158,7 @@ export type Database = {
                     lease_until: string | null;
                     merchant_id: string;
                     owner: string | null;
+                    research_attempt: number;
                     stage: string;
                     state: string;
                     updated_at: string;
@@ -169,6 +170,7 @@ export type Database = {
                     lease_until?: string | null;
                     merchant_id: string;
                     owner?: string | null;
+                    research_attempt?: number;
                     stage?: string;
                     state?: string;
                     updated_at?: string;
@@ -180,6 +182,7 @@ export type Database = {
                     lease_until?: string | null;
                     merchant_id?: string;
                     owner?: string | null;
+                    research_attempt?: number;
                     stage?: string;
                     state?: string;
                     updated_at?: string;

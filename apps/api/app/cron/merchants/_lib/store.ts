@@ -19,11 +19,16 @@ export function createStore(
                     .abortSignal(AbortSignal.timeout(15_000));
                 if (error)
                     throw new EnrichmentError(
-                        "database_operation_failed",
+                        error.message === "lease_lost"
+                            ? "database_lease_lost"
+                            : /^\w{5}$/.test(error.code)
+                              ? `database_${error.code}`
+                              : "database_operation_failed",
                         true,
                     );
                 return result;
-            } catch {
+            } catch (error) {
+                if (error instanceof EnrichmentError) throw error;
                 // Ambiguous writes are recovered through the lease, never retried locally.
                 throw new EnrichmentError("database_operation_failed", true);
             }
