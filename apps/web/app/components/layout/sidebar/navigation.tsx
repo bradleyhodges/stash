@@ -1,265 +1,104 @@
 "use client";
-
 import {
     SidebarContent,
     SidebarGroup,
-    SidebarGroupContent,
     SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuButton,
-    SidebarMenuSub,
     SidebarResizeHandle,
 } from "@repo/design-system/components/kumo/components/sidebar";
-import { IconCreditCardHand, IconPasswordUser } from "@tabler/icons-react";
 import {
-    CogIcon,
-    HouseIcon,
-    type LucideIcon,
-    MailsIcon,
-    ToolCaseIcon,
-    UsersIcon,
-} from "lucide-react";
+    IconArrowsExchange,
+    IconBuildingBank,
+    IconBuildingEstate,
+    IconCalendarMonth,
+    IconCar,
+    IconChartLine,
+    IconChartPie,
+    IconCoins,
+    IconCreditCard,
+    IconFlame,
+    IconHistory,
+    IconHome,
+    IconPigMoney,
+    IconTarget,
+    IconWand,
+} from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
-import { useWebHaptics } from "web-haptics/react";
-import { WEB_HAPTICS_OPTIONS } from "@/app/components/haptics/options";
-import { routes } from "@/app/conf/routes";
-import { useUser } from "@/app/context/user/useUser";
 import { getActiveNavigationHref } from "./navigation-state";
 
-const standaloneLinks: StandaloneNavigationItem[] = [
+const sections = [
     {
-        title: "Home",
-        href: routes.dashboard.path,
-        icon: HouseIcon,
+        title: "Your money",
+        items: [
+            { title: "Overview", href: "/dashboard", icon: IconHome },
+            { title: "Accounts", href: "/accounts", icon: IconBuildingBank },
+            {
+                title: "Transactions",
+                href: "/transactions",
+                icon: IconArrowsExchange,
+            },
+            { title: "Budget", href: "/budget", icon: IconChartPie },
+            {
+                title: "Bills calendar",
+                href: "/bills",
+                icon: IconCalendarMonth,
+            },
+        ],
     },
     {
-        title: "Preferences",
-        href: routes.settings.path,
-        icon: CogIcon,
-        position: "bottom",
+        title: "Your wealth",
+        items: [
+            { title: "Property", href: "/property", icon: IconBuildingEstate },
+            { title: "Vehicles", href: "/vehicles", icon: IconCar },
+            { title: "Other assets", href: "/assets", icon: IconCoins },
+            {
+                title: "Liabilities",
+                href: "/liabilities",
+                icon: IconCreditCard,
+            },
+            { title: "Investments", href: "/investments", icon: IconChartLine },
+            { title: "Superannuation", href: "/super", icon: IconPigMoney },
+        ],
     },
     {
-        title: "Transactions",
-        href: routes.transactions.path,
-        icon: IconCreditCardHand,
+        title: "Plan ahead",
+        items: [
+            { title: "Goals", href: "/goals", icon: IconTarget },
+            { title: "Planning & tax", href: "/planning", icon: IconFlame },
+            { title: "History", href: "/history", icon: IconHistory },
+            { title: "Transaction rules", href: "/rules", icon: IconWand },
+        ],
     },
 ];
-
-const navigation: NavigationSection[] = [
-    // {
-    //     title: "Identity & Access Management",
-    //     icon: UsersIcon,
-    //     items: [
-    //         {
-    //             title: "Overview",
-    //             href: routes.iam.children?.index?.path ?? routes.iam.path,
-    //         },
-    //         {
-    //             title: "Workforce User Provisioning",
-    //             href:
-    //                 routes.iam.children?.provisioning?.path ?? routes.iam.path,
-    //         },
-    //         {
-    //             title: "Workforce User Termination",
-    //             href: routes.iam.children?.termination?.path ?? routes.iam.path,
-    //         },
-    //     ],
-    // },
-    // {
-    //     title: "Email Distribution Groups",
-    //     icon: MailsIcon,
-    //     items: [
-    //         {
-    //             title: "All Groups",
-    //             href:
-    //                 routes.distributionGroups.children?.index?.path ??
-    //                 routes.distributionGroups.path,
-    //         },
-    //     ],
-    // },
-    // {
-    //     title: "Toolbox",
-    //     icon: ToolCaseIcon,
-    //     items: [
-    //         {
-    //             title: "Bob UPN Reservation Tool",
-    //             href:
-    //                 routes.toolbox.children?.registration?.path ??
-    //                 routes.toolbox.path,
-    //         },
-    //     ],
-    // },
-];
-
-type StandaloneNavigationItem = Omit<NavigationItem, "children"> & {
-    position?: "top" | "bottom";
-};
-
-type NavigationItem = {
-    title: string;
-    href: string;
-    icon?: LucideIcon;
-    children?: NavigationItem[];
-};
-
-type NavigationSection = {
-    title: string;
-    icon: LucideIcon;
-    items: NavigationItem[];
-};
-
-// const employeeChildren = routes.employee.children;
-
-// const linkedEmployeeNavigation = [
-//     {
-//         title: "Dashboard",
-//         href: employeeChildren?.index?.path ?? "/employee/dashboard",
-//         icon: IdCardLanyardIcon,
-//     },
-//     {
-//         title: "Leave",
-//         href: employeeChildren?.leave?.path ?? "/employee/leave",
-//         icon: CalendarIcon,
-//     },
-//     {
-//         title: "Requests",
-//         href: employeeChildren?.requests?.path ?? "/employee/requests",
-//         icon: ClipboardListIcon,
-//     },
-//     {
-//         title: "Roster",
-//         href: employeeChildren?.roster?.path ?? "/employee/roster",
-//         icon: ShieldCheckIcon,
-//     },
-//     {
-//         title: "Payslips",
-//         href: employeeChildren?.payslips?.path ?? "/employee/payslips",
-//         icon: BanknoteIcon,
-//     },
-//     {
-//         title: "Timesheets",
-//         href: employeeChildren?.timesheets?.path ?? "/employee/timesheets",
-//         icon: ClockIcon,
-//     },
-//     {
-//         title: "Benefits",
-//         href: employeeChildren?.benefits?.path ?? "/employee/benefits",
-//         icon: HeartHandshakeIcon,
-//     },
-// ];
-
 export const SidebarNavigation = () => {
     const pathname = usePathname();
-    const haptic = useWebHaptics(WEB_HAPTICS_OPTIONS);
-    const standaloneActiveHref = getActiveNavigationHref(
+    const active = getActiveNavigationHref(
         pathname,
-        standaloneLinks,
+        sections.flatMap((section) => section.items),
     );
-    const _user = useUser();
-    const sidebarSections = navigation;
-
     return (
         <SidebarContent className="gap-1">
-            <SidebarGroup>
-                <SidebarMenu>
-                    {standaloneLinks.flatMap((item) =>
-                        item.position === "bottom"
-                            ? []
-                            : [
-                                  <SidebarMenuButton
-                                      key={item.title}
-                                      active={
-                                          standaloneActiveHref === item.href
-                                      }
-                                      icon={item.icon}
-                                      href={item.href as string}
-                                      onClick={() => {
-                                          void haptic.trigger("selection");
-                                      }}
-                                      className="[&[data-active=true]>svg]:text-primary!"
-                                  >
-                                      {item.title}
-                                  </SidebarMenuButton>,
-                              ],
-                    )}
-                </SidebarMenu>
-            </SidebarGroup>
-
-            {sidebarSections.map((section) => {
-                const sectionActiveHref = getActiveNavigationHref(
-                    pathname,
-                    section.items,
-                );
-                const isSectionActive = Boolean(sectionActiveHref);
-
-                return (
-                    <SidebarGroup
-                        key={section.title}
-                        collapsible
-                        defaultOpen={isSectionActive}
-                    >
-                        <SidebarGroupLabel
-                            icon={section.icon}
-                            active={isSectionActive}
-                        >
-                            {section.title}
-                        </SidebarGroupLabel>
-
-                        <SidebarGroupContent>
-                            <SidebarMenuSub>
-                                {section.items.map((item) => {
-                                    const href = item.href as string;
-                                    const isActive = sectionActiveHref === href;
-
-                                    return (
-                                        <SidebarMenuButton
-                                            key={item.title}
-                                            active={isActive}
-                                            href={href}
-                                            // icon={item.icon}
-                                            tooltip={item.title}
-                                            onClick={() => {
-                                                void haptic.trigger(
-                                                    "selection",
-                                                );
-                                            }}
-                                            className="[&[data-active=true]>svg]:text-primary!"
-                                        >
-                                            {item.title}
-                                        </SidebarMenuButton>
-                                    );
-                                })}
-                            </SidebarMenuSub>
-                        </SidebarGroupContent>
-                    </SidebarGroup>
-                );
-            })}
-
-            <SidebarGroup className="mt-auto">
-                <SidebarMenu>
-                    {standaloneLinks.flatMap((item) =>
-                        item.position === "bottom"
-                            ? [
-                                  <SidebarMenuButton
-                                      key={item.title}
-                                      active={
-                                          standaloneActiveHref === item.href
-                                      }
-                                      icon={item.icon}
-                                      href={item.href as string}
-                                      onClick={() => {
-                                          void haptic.trigger("selection");
-                                      }}
-                                      className="[&[data-active=true]>svg]:text-primary!"
-                                  >
-                                      {item.title}
-                                  </SidebarMenuButton>,
-                              ]
-                            : [],
-                    )}
-                </SidebarMenu>
-            </SidebarGroup>
-
+            {sections.map((section) => (
+                <SidebarGroup key={section.title}>
+                    <SidebarGroupLabel className="normal-case tracking-normal">
+                        {section.title}
+                    </SidebarGroupLabel>
+                    <SidebarMenu>
+                        {section.items.map((item) => (
+                            <SidebarMenuButton
+                                key={item.href}
+                                active={active === item.href}
+                                icon={item.icon}
+                                href={item.href}
+                                className="[&[data-active=true]>svg]:text-primary!"
+                            >
+                                {item.title}
+                            </SidebarMenuButton>
+                        ))}
+                    </SidebarMenu>
+                </SidebarGroup>
+            ))}
             <SidebarResizeHandle />
         </SidebarContent>
     );

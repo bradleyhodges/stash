@@ -15,7 +15,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/ui/dropdown-menu";
-import { CogIcon, LogOutIcon } from "lucide-react";
+import { IconLogout, IconSettings } from "@tabler/icons-react";
 import Link from "next/link";
 import { useUser } from "@/app/context/user/useUser";
 
@@ -67,10 +67,10 @@ export const HeaderUser = () => {
                     <DropdownMenuSeparator />
 
                     <DropdownMenuGroup>
-                        <Link href="/settings/account">
+                        <Link href="/settings/preferences">
                             <DropdownMenuItem>
-                                <CogIcon size={16} aria-hidden="true" />
-                                <span>Account Settings</span>
+                                <IconSettings size={16} aria-hidden="true" />
+                                <span>Preferences</span>
                             </DropdownMenuItem>
                         </Link>
                     </DropdownMenuGroup>
@@ -79,7 +79,7 @@ export const HeaderUser = () => {
 
                     <Link href="/signout">
                         <DropdownMenuItem>
-                            <LogOutIcon size={16} aria-hidden="true" />
+                            <IconLogout size={16} aria-hidden="true" />
                             <span>Logout</span>
                         </DropdownMenuItem>
                     </Link>

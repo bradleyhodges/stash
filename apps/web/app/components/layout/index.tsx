@@ -6,7 +6,7 @@ import {
     SidebarProvider,
     SidebarTrigger,
 } from "@repo/design-system/components/kumo/components/sidebar";
-import { MenuIcon } from "lucide-react";
+import { IconMenu2 } from "@tabler/icons-react";
 import Image from "next/image";
 import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
@@ -45,13 +45,13 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                                     <Image
                                         src={IconColour}
                                         className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none"
-                                        alt="Automation Catalyst Logo"
+                                        alt="Stash"
                                         aria-hidden={true}
                                     />
                                     <Image
                                         src={WordmarkColour}
-                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none"
-                                        alt="Automation Catalyst Logo"
+                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:invert"
+                                        alt="Stash"
                                         aria-hidden={true}
                                     />
                                 </div>
@@ -73,15 +73,15 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                                         data-haptic="light"
                                         className="-ml-2"
                                     >
-                                        <MenuIcon className="size-5" />
+                                        <IconMenu2 className="size-5" />
                                     </SidebarTrigger>
 
                                     <Image
                                         src={WordmarkColour}
-                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none"
+                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:invert"
                                         height={24}
                                         aria-hidden={true}
-                                        alt="Automation Catalyst Logo"
+                                        alt="Stash"
                                     />
                                 </div>
 

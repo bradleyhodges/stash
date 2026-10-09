@@ -1,0 +1,23 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+    resolve: {
+        alias: {
+            "@": fileURLToPath(new URL("./", import.meta.url)),
+            "@repo/auth": fileURLToPath(
+                new URL("../../packages/auth/index.ts", import.meta.url),
+            ),
+            "@repo/database": fileURLToPath(
+                new URL("../../packages/database/index.ts", import.meta.url),
+            ),
+            "@repo/observability/error": fileURLToPath(
+                new URL(
+                    "../../packages/observability/error.ts",
+                    import.meta.url,
+                ),
+            ),
+        },
+    },
+    test: { include: ["lib/{wealth,transactions,finance}/*.test.ts"] },
+});

@@ -1,5 +1,9 @@
-import type { ThemeProviderProps } from "@teispace/next-themes";
-import { ThemeProvider as NextThemeProvider } from "@teispace/next-themes";
+"use client";
+
+import type { ThemeProviderProps } from "next-themes";
+import { ThemeProvider as NextThemeProvider } from "next-themes";
+
+export { useTheme } from "next-themes";
 
 export const ThemeProvider = ({
     children,
@@ -7,10 +11,9 @@ export const ThemeProvider = ({
 }: ThemeProviderProps) => (
     <NextThemeProvider
         {...properties}
-        attribute="class"
+        attribute={["class", "data-mode", "data-theme"]}
         defaultTheme="light"
-        enableSystem={false}
-        forcedTheme="light"
+        enableSystem
         disableTransitionOnChange
     >
         {children}

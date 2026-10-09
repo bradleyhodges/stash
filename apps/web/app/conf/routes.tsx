@@ -1,116 +1,57 @@
-import {
-    IconCreditCardHand,
-    IconPasswordUser,
-    IconUsersGroup,
-} from "@tabler/icons-react";
-import { CogIcon, MailsIcon, ToolCaseIcon, UsersIcon } from "lucide-react";
-
 export const routes: Record<string, Route> = {
-    settings: {
-        path: "/preferences",
-        name: "Preferences",
-        breadcrumb: "My Preferences",
-        icon: CogIcon,
-        children: {
-            // account: {
-            //     path: "/settings/account",
-            //     name: "Account",
-            //     breadcrumb: "Account",
-            // },
-            // billing: {
-            //     path: "/settings/billing",
-            //     name: "Billing",
-            //     breadcrumb: "Billing",
-            // },
-        },
-    },
-    dashboard: {
-        path: "/dashboard",
-        name: "Home",
-        breadcrumb: "Home",
-    },
     transactions: {
         path: "/transactions",
         name: "Transactions",
         breadcrumb: "Transactions",
-        icon: IconCreditCardHand,
-        children: {
-            viewTransaction: {
-                path: "/transaction/:id",
-                name: "View Transaction",
-                breadcrumb: "View Transaction",
-            },
-        },
     },
-    // teams: {
-    //     path: "/teams",
-    //     name: "Teams",
-    //     breadcrumb: "Teams",
-    //     icon: IconUsersGroup,
-    //     children: {
-    //         manageTeam: {
-    //             path: "/teams/:id",
-    //             name: "Manage Team",
-    //             breadcrumb: "Manage Team",
-    //         },
-    //     },
-    // },
-    // iam: {
-    //     path: "/iam",
-    //     name: "Identity & Access Management",
-    //     breadcrumb: "Identity & Access Management",
-    //     icon: UsersIcon,
-    //     children: {
-    //         index: {
-    //             path: "/iam/overview",
-    //             name: "Overview",
-    //             breadcrumb: "Overview",
-    //         },
-    //         provisioning: {
-    //             path: "/iam/provisioning",
-    //             name: "Workforce User Provisioning",
-    //             breadcrumb: "Workforce User Provisioning",
-    //         },
-    //         termination: {
-    //             path: "/iam/termination",
-    //             name: "Workforce User Termination",
-    //             breadcrumb: "Workforce User Termination",
-    //         },
-    //     },
-    // },
-    // distributionGroups: {
-    //     path: "/distribution-groups",
-    //     name: "Distribution Groups",
-    //     breadcrumb: "Mail-Enabled Universal Distribution Groups",
-    //     icon: MailsIcon,
-    //     children: {
-    //         index: {
-    //             path: "/distribution-groups",
-    //             name: "All Groups",
-    //             breadcrumb: "All Groups",
-    //         },
-    //         createGroup: {
-    //             path: "/distribution-groups/create-group",
-    //             name: "Create Group",
-    //             breadcrumb: "Create Group",
-    //         },
-    //     },
-    // },
-    // toolbox: {
-    //     path: "/toolbox",
-    //     name: "Toolbox",
-    //     breadcrumb: "Toolbox",
-    //     icon: ToolCaseIcon,
-    //     children: {
-    //         registration: {
-    //             path: "/toolbox/registration",
-    //             name: "Bob UPN Reservation Tool",
-    //             breadcrumb: "Bob UPN Reservation Tool",
-    //         },
-    //     },
-    // },
+    bills: {
+        path: "/bills",
+        name: "Bills calendar",
+        breadcrumb: "Bills calendar",
+    },
+    budget: { path: "/budget", name: "Budget", breadcrumb: "Budget" },
+    goals: { path: "/goals", name: "Goals", breadcrumb: "Goals" },
+    settings: {
+        path: "/settings/preferences",
+        name: "Preferences",
+        breadcrumb: "Preferences",
+    },
+    rules: {
+        path: "/rules",
+        name: "Transaction rules",
+        breadcrumb: "Transaction rules",
+    },
+    property: { path: "/property", name: "Property", breadcrumb: "Property" },
+    investments: {
+        path: "/investments",
+        name: "Investments",
+        breadcrumb: "Investments",
+    },
+    assets: {
+        path: "/assets",
+        name: "Other assets",
+        breadcrumb: "Other assets",
+    },
+    super: {
+        path: "/super",
+        name: "Superannuation",
+        breadcrumb: "Superannuation",
+    },
+    vehicles: { path: "/vehicles", name: "Vehicles", breadcrumb: "Vehicles" },
+    planning: {
+        path: "/planning",
+        name: "Planning & tax",
+        breadcrumb: "Planning & tax",
+    },
+    liabilities: {
+        path: "/liabilities",
+        name: "Liabilities",
+        breadcrumb: "Liabilities",
+    },
+    dashboard: { path: "/dashboard", name: "Overview", breadcrumb: "Overview" },
+    accounts: { path: "/accounts", name: "Accounts", breadcrumb: "Accounts" },
+    history: { path: "/history", name: "History", breadcrumb: "History" },
 };
-
 export type Route = {
     path: string;
     name: string;

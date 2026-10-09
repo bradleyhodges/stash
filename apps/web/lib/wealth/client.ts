@@ -1,0 +1,66 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCsrf } from "@/app/context/csrf-provider";
+import type {
+    WealthCommand,
+    WealthError,
+    WealthResult,
+    WealthState,
+} from "./types";
+
+const QUERY_KEY = ["wealth"] as const;
+
+export function useWealth(page = 1) {
+    return useQuery<WealthState, Error>({
+        queryKey: [...QUERY_KEY, page],
+        queryFn: async ({ signal }) => {
+            const response = await fetch(`/api/wealth?page=${page}&limit=100`, {
+                signal,
+                cache: "no-store",
+            });
+            if (!response.ok)
+                throw new Error(
+                    response.status === 401
+                        ? "Please sign in again to view your finances."
+                        : "The service is unavailable. Your information has not been changed.",
+                );
+            return response.json() as Promise<WealthState>;
+        },
+        staleTime: 30_000,
+        retry: false,
+    });
+}
+
+/** Mutations never retry automatically; forms retain their idempotency key for explicit retries. */
+export function useWealthCommand() {
+    const { csrfToken } = useCsrf();
+    const cache = useQueryClient();
+    return async (command: WealthCommand): Promise<WealthResult> => {
+        if (!csrfToken)
+            throw new Error(
+                "Your session needs to be refreshed. Reload the page and try again.",
+            );
+        const response = await fetch("/api/wealth", {
+            method: "POST",
+            cache: "no-store",
+            headers: {
+                "Content-Type": "application/json",
+                "x-portal-csrf-token": csrfToken,
+            },
+            body: JSON.stringify(command),
+        });
+        if (!response.ok) {
+            const failure = (await response
+                .json()
+                .catch(() => null)) as WealthError | null;
+            throw new Error(
+                failure?.error ??
+                    "Unable to save your changes. Please try again.",
+            );
+        }
+        const result = (await response.json()) as WealthResult;
+        await cache.invalidateQueries({ queryKey: QUERY_KEY });
+        return result;
+    };
+}

@@ -9,9 +9,9 @@
 
 @layer theme {
     :root {
-        --color-primary: #005bf0;
+        --color-primary: #114df7;
         --color-primary-foreground: oklch(0.98 0 247.8);
-        --color-primary-hover: #c01928;
+        --color-primary-hover: #0d3dcc;
         --color-secondary: #0d0d65;
         --color-secondary-foreground: oklch(0.13 0.04 265.13);
         --color-secondary-background: #00294d;
@@ -20,9 +20,9 @@
 
 @layer base {
     :root {
-        --primary: #005bf0;
+        --primary: #114df7;
         --primary-foreground: oklch(0.98 0 247.8);
-        --primary-hover: #c01928;
+        --primary-hover: #0d3dcc;
         --secondary: #0d0d65;
         --secondary-foreground: oklch(0.13 0.04 265.13);
         --secondary-background: #00294d;
@@ -30,7 +30,7 @@
 }
 
 :root {
-    --primary: #005bf0; /* --color-zinc-900 */
+    --primary: #114df7; /* --color-zinc-900 */
     --primary-foreground: oklch(0.985 0 0); /* --color-zinc-50 */
     --secondary: oklch(0.967 0.001 286.375); /* --color-zinc-100 */
     --secondary-foreground: oklch(0.21 0.006 285.885); /* --color-zinc-900 */
@@ -81,8 +81,8 @@
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
     --color-kumo-brand: light-dark(
-        oklch(57.72% 0.2324 260),
-        oklch(57.72% 0.2324 260)
+        #114df7,
+        #114df7
     );
     --color-kumo-brand-hover: light-dark(
         var(--color-blue-700, oklch(48.8% 0.243 264.376)),
@@ -238,8 +238,8 @@
     /* --color-kumo-elevated: #ffffff; */
 
     --color-kumo-brand: light-dark(
-        oklch(57.72% 0.2324 260),
-        oklch(57.72% 0.2324 260)
+        #114df7,
+        #114df7
     );
     --color-kumo-brand-hover: light-dark(
         var(--color-blue-700, oklch(48.8% 0.243 264.376)),

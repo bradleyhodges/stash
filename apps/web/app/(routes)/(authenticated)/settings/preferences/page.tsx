@@ -1,0 +1,68 @@
+"use client";
+
+import { useTheme } from "@repo/design-system/providers/theme";
+import { useSyncExternalStore } from "react";
+import { SelectField } from "@/app/components/wealth/form";
+import {
+    Section,
+    TextLink,
+    Workspace,
+} from "@/app/components/wealth/workspace";
+import { useUser } from "@/app/context/user/useUser";
+
+const subscribe = () => () => {};
+
+export default function PreferencesPage() {
+    const { theme, setTheme } = useTheme();
+    const mounted = useSyncExternalStore(
+        subscribe,
+        () => true,
+        () => false,
+    );
+    const user = useUser();
+    return (
+        <Workspace title="Preferences" description="Make Stash feel at home.">
+            <div className="max-w-2xl space-y-10">
+                <Section
+                    title="Appearance"
+                    description="Choose how Stash looks on this device."
+                >
+                    <div className="max-w-xs pt-3">
+                        <SelectField
+                            label="Colour theme"
+                            value={mounted ? (theme ?? "system") : "system"}
+                            onChange={(event) => setTheme(event.target.value)}
+                            disabled={!mounted}
+                        >
+                            <option value="system">Use device setting</option>
+                            <option value="light">Light</option>
+                            <option value="dark">Dark</option>
+                        </SelectField>
+                    </div>
+                </Section>
+                <Section title="Your account">
+                    <dl className="grid grid-cols-[110px_1fr] gap-3 py-3 text-sm">
+                        <dt className="text-kumo-subtle">Name</dt>
+                        <dd>{user?.user?.name ?? "Not provided"}</dd>
+                        <dt className="text-kumo-subtle">Email</dt>
+                        <dd>{user?.user?.email ?? "Not provided"}</dd>
+                    </dl>
+                </Section>
+                <Section
+                    title="Your finances"
+                    description="Reports currently total Australian dollars. Each record keeps its own currency, and other currencies are shown separately."
+                >
+                    <div className="flex flex-wrap gap-5 py-3 text-sm">
+                        <TextLink href="/accounts">
+                            Bank connections and balances
+                        </TextLink>
+                        <TextLink href="/rules">Transaction rules</TextLink>
+                        <TextLink href="/planning">
+                            Planning assumptions
+                        </TextLink>
+                    </div>
+                </Section>
+            </div>
+        </Workspace>
+    );
+}

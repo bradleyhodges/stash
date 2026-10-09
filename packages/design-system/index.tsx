@@ -16,6 +16,6 @@ export const DesignSystemProvider = ({
     <ThemeProvider {...properties}>
         <TooltipProvider>{children}</TooltipProvider>
 
-        <Toaster position="top-right" richColors={true} theme="light" />
+        <Toaster position="top-right" richColors={true} />
     </ThemeProvider>
 );

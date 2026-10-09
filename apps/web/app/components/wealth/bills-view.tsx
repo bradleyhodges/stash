@@ -1,0 +1,337 @@
+"use client";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { useState } from "react";
+import { budgetOccurrences } from "@/lib/transactions/automation";
+import {
+    useSuggestions,
+    useTransactionCommand,
+} from "@/lib/transactions/client";
+import type { RecurringSuggestion } from "@/lib/transactions/types";
+import { useWealth } from "@/lib/wealth/client";
+import { dateLabel, money } from "@/lib/wealth/format";
+import { BudgetDialog } from "./budget-view";
+import { EntryDialog } from "./form";
+import {
+    EmptyState,
+    LoadState,
+    Notice,
+    Section,
+    TextLink,
+    Workspace,
+} from "./workspace";
+
+export function BillsView() {
+    const [offset, setOffset] = useState(0);
+    const query = useWealth();
+    const suggestions = useSuggestions();
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth() + offset, 1, 12);
+    const year = start.getFullYear();
+    const month = start.getMonth();
+    const days = new Date(year, month + 1, 0).getDate();
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const occurrences = budgetOccurrences(
+        query.data?.budgets ?? [],
+        `${prefix}-01`,
+        `${prefix}-${days}`,
+    );
+    const title = new Intl.DateTimeFormat("en-AU", {
+        month: "long",
+        year: "numeric",
+    }).format(start);
+    return (
+        <Workspace
+            title="Bills calendar"
+            description="Know what’s coming in and going out. Build your calendar from regular payments or add items yourself."
+            actions={<BudgetDialog />}
+        >
+            {!query.data ? (
+                <LoadState
+                    error={query.error}
+                    retry={() => void query.refetch()}
+                />
+            ) : (
+                <>
+                    {query.data.pagination.budgets.hasMore && (
+                        <Notice>
+                            The calendar shows the first 100 budget items.
+                            Manage your complete plan in{" "}
+                            <TextLink href="/budget">Budget</TextLink>.
+                        </Notice>
+                    )}
+                    <Section
+                        title={title}
+                        actions={
+                            <div className="flex items-center gap-1">
+                                <Button
+                                    variant="ghost"
+                                    shape="square"
+                                    aria-label="Previous month"
+                                    icon={
+                                        <IconChevronLeft className="size-4" />
+                                    }
+                                    onClick={() =>
+                                        setOffset((value) => value - 1)
+                                    }
+                                />
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => setOffset(0)}
+                                >
+                                    This month
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    shape="square"
+                                    aria-label="Next month"
+                                    icon={
+                                        <IconChevronRight className="size-4" />
+                                    }
+                                    onClick={() =>
+                                        setOffset((value) => value + 1)
+                                    }
+                                />
+                            </div>
+                        }
+                    >
+                        <div className="hidden md:block">
+                            <div className="grid grid-cols-7 border-kumo-line border-b text-kumo-subtle text-xs">
+                                {[
+                                    "Mon",
+                                    "Tue",
+                                    "Wed",
+                                    "Thu",
+                                    "Fri",
+                                    "Sat",
+                                    "Sun",
+                                ].map((day) => (
+                                    <div key={day} className="p-3">
+                                        {day}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="grid grid-cols-7">
+                                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+                                    .slice(0, (start.getDay() + 6) % 7)
+                                    .map((weekday) => (
+                                        <div
+                                            key={weekday}
+                                            className="min-h-28 border-kumo-line border-b bg-kumo-tint/20"
+                                        />
+                                    ))}
+                                {Array.from({ length: days }, (_, i) => {
+                                    const date = `${prefix}-${String(i + 1).padStart(2, "0")}`;
+                                    return (
+                                        <div
+                                            key={date}
+                                            className="min-h-28 space-y-2 border-kumo-line border-b p-3"
+                                        >
+                                            <div className="text-kumo-subtle text-xs">
+                                                {i + 1}
+                                            </div>
+                                            {occurrences
+                                                .filter(
+                                                    (row) => row.date === date,
+                                                )
+                                                .map((row) => (
+                                                    <div
+                                                        key={row.id}
+                                                        className={`border-l-2 pl-2 text-xs leading-5 ${row.budget.direction === "income" ? "border-emerald-500" : "border-primary"}`}
+                                                    >
+                                                        <div
+                                                            className="truncate font-medium"
+                                                            title={
+                                                                row.budget.name
+                                                            }
+                                                        >
+                                                            {row.budget.name}
+                                                        </div>
+                                                        <div className="tabular-nums">
+                                                            {row.budget
+                                                                .direction ===
+                                                            "income"
+                                                                ? "+"
+                                                                : ""}
+                                                            {money(
+                                                                row.budget
+                                                                    .amount,
+                                                                row.budget
+                                                                    .currency,
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        <div className="md:hidden">
+                            {occurrences.length ? (
+                                occurrences.map((row) => (
+                                    <div
+                                        key={row.id}
+                                        className="flex justify-between gap-3 border-kumo-line border-b py-3 text-sm"
+                                    >
+                                        <div>
+                                            <div className="font-medium">
+                                                {row.budget.name}
+                                            </div>
+                                            <div className="mt-1 text-kumo-subtle">
+                                                {dateLabel(row.date)}
+                                            </div>
+                                        </div>
+                                        <div className="tabular-nums">
+                                            {row.budget.direction === "income"
+                                                ? "+"
+                                                : ""}
+                                            {money(
+                                                row.budget.amount,
+                                                row.budget.currency,
+                                            )}
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <EmptyState
+                                    title="Nothing planned this month"
+                                    description="Add a bill or accept a suggestion below to start your calendar."
+                                />
+                            )}
+                        </div>
+                    </Section>
+                    <Section
+                        title="Suggested regular payments"
+                        description="Review the pattern before adding it. No money is moved and no bill is paid automatically."
+                    >
+                        {!suggestions.data ? (
+                            <LoadState
+                                error={suggestions.error}
+                                retry={() => void suggestions.refetch()}
+                            />
+                        ) : (
+                            <>
+                                {suggestions.data.suggestions.length ? (
+                                    <div className="divide-y divide-kumo-line">
+                                        {suggestions.data.suggestions.map(
+                                            (row) => (
+                                                <div
+                                                    key={row.key}
+                                                    className="flex flex-wrap items-center justify-between gap-4 py-4"
+                                                >
+                                                    <div>
+                                                        <div className="font-medium text-sm">
+                                                            {row.name}
+                                                        </div>
+                                                        <div className="mt-1 text-kumo-subtle text-xs">
+                                                            {row.occurrences}{" "}
+                                                            similar{" "}
+                                                            {row.direction ===
+                                                            "income"
+                                                                ? "deposits"
+                                                                : "payments"}{" "}
+                                                            · {row.accountName}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center gap-4">
+                                                        <div className="text-right text-sm tabular-nums">
+                                                            {money(
+                                                                row.amount,
+                                                                row.currency,
+                                                            )}{" "}
+                                                            / {row.frequency}
+                                                            <div className="mt-1 text-kumo-subtle text-xs">
+                                                                Next estimated{" "}
+                                                                {dateLabel(
+                                                                    row.nextDue,
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <SuggestionDecision
+                                                            suggestion={row}
+                                                        />
+                                                        <SuggestionDecision
+                                                            suggestion={row}
+                                                            dismiss
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ),
+                                        )}
+                                    </div>
+                                ) : (
+                                    <EmptyState
+                                        title="No new patterns to review"
+                                        description="Suggestions appear after at least three settled payments with a consistent amount and schedule. Your accepted and dismissed suggestions stay out of this list."
+                                    />
+                                )}
+                                <p className="text-kumo-subtle text-xs">
+                                    Based on{" "}
+                                    {suggestions.data.sampleSize.toLocaleString()}{" "}
+                                    cached transactions
+                                    {suggestions.data.limited
+                                        ? " (scan limit reached)"
+                                        : ""}
+                                    . Transfers and pending payments are
+                                    excluded.
+                                </p>
+                            </>
+                        )}
+                    </Section>
+                </>
+            )}
+        </Workspace>
+    );
+}
+function SuggestionDecision({
+    suggestion,
+    dismiss = false,
+}: {
+    suggestion: RecurringSuggestion;
+    dismiss?: boolean;
+}) {
+    const save = useTransactionCommand();
+    return (
+        <EntryDialog
+            title={dismiss ? "Dismiss suggestion" : "Add regular payment"}
+            description={
+                dismiss
+                    ? "This payment pattern will no longer be suggested."
+                    : "Add this observed pattern to your budget and bills calendar. You can adjust it in Budget afterwards."
+            }
+            submitLabel={dismiss ? "Dismiss" : "Add to calendar"}
+            trigger={
+                <Button variant={dismiss ? "ghost" : "secondary"}>
+                    {dismiss ? "Dismiss" : "Review"}
+                </Button>
+            }
+            onSubmit={() =>
+                save({
+                    action: dismiss ? "recurring.dismiss" : "recurring.accept",
+                    key: suggestion.key,
+                })
+            }
+        >
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+                <dt>Payment</dt>
+                <dd className="font-medium">{suggestion.name}</dd>
+                <dt>Amount</dt>
+                <dd>{money(suggestion.amount, suggestion.currency)}</dd>
+                <dt>Frequency</dt>
+                <dd>Every {suggestion.frequency}</dd>
+                <dt>First observed</dt>
+                <dd>{dateLabel(suggestion.firstDate)}</dd>
+                <dt>Last observed</dt>
+                <dd>{dateLabel(suggestion.lastDate)}</dd>
+                <dt>Next estimated</dt>
+                <dd>{dateLabel(suggestion.nextDue)}</dd>
+                <dt>Evidence</dt>
+                <dd>
+                    {suggestion.occurrences} payments · {suggestion.confidence}{" "}
+                    confidence
+                </dd>
+            </dl>
+        </EntryDialog>
+    );
+}
