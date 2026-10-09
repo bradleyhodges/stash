@@ -10,7 +10,7 @@ export function MoreIncomeChoices({
 }) {
     if (!choices.hasMore && !choices.error) return null;
     return (
-        <div className="space-y-2 text-kumo-subtle text-xs">
+        <div className="space-y-2 text-kumo-subtle text-sm">
             <p>Need another employer, income source, property or account?</p>
             <Button
                 type="button"

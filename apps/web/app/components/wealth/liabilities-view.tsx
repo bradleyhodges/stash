@@ -13,6 +13,7 @@ import { IconArchive, IconPencil, IconReceipt } from "@tabler/icons-react";
 import { useState } from "react";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
+import { ANNUAL_PERIODS, FREQUENCY_LABELS } from "@/lib/wealth/presentation";
 import type { BankAccount, Liability } from "@/lib/wealth/types";
 import { CollectionFooter } from "./collection-footer";
 import { CurrencyField, LoanFields, readLoan } from "./common-fields";
@@ -44,8 +45,12 @@ export function LiabilitiesView() {
         <Workspace
             refined
             title="Liabilities"
-            description="See what you owe, track principal and interest, and plan your next repayment."
-            actions={data && <LoanDialog accounts={data.accounts} />}
+            actions={
+                <>
+                    <TextLink href="/planning">Explore repayments</TextLink>
+                    {data && <LoanDialog accounts={data.accounts} />}
+                </>
+            }
         >
             {!data ? (
                 <LoadState
@@ -66,13 +71,25 @@ export function LiabilitiesView() {
                                 value: data.pagination.liabilities.total,
                             },
                             {
-                                label: "Planning",
-                                value: (
-                                    <TextLink href="/planning">
-                                        Explore repayments
-                                    </TextLink>
+                                label: "Scheduled per month",
+                                value: money(
+                                    data.liabilities
+                                        .filter(
+                                            (loan) => loan.currency === "AUD",
+                                        )
+                                        .reduce(
+                                            (sum, loan) =>
+                                                sum +
+                                                (loan.minimumPayment *
+                                                    ANNUAL_PERIODS[
+                                                        loan.frequency
+                                                    ]) /
+                                                    12,
+                                            0,
+                                        ),
                                 ),
-                                detail: "See how an extra payment changes your timeline",
+                                detail: "Monthly equivalent · AUD loans shown",
+                                help: "Annualises each scheduled payment to a monthly average. This is not a forecast of the payments due this month.",
                             },
                         ]}
                     />
@@ -133,7 +150,10 @@ export function LiabilitiesView() {
                                                     loan.minimumPayment,
                                                     loan.currency,
                                                 )}{" "}
-                                                / {loan.frequency}
+                                                ·{" "}
+                                                {FREQUENCY_LABELS[
+                                                    loan.frequency
+                                                ].toLowerCase()}
                                             </TableCell>
                                             <TableCell className="text-kumo-subtle">
                                                 {loan.linkedAccountId
@@ -238,7 +258,7 @@ function LoanDialog({
                 name="linkedAccountId"
                 label="Matching bank account"
                 defaultValue={loan?.linkedAccountId ?? ""}
-                hint="Link the loan account itself, not the account you pay from. This prevents counting the same debt twice."
+                help="Link the loan account itself, not the account you pay from. This prevents counting the same debt twice."
             >
                 <option value="">No bank account — track manually</option>
                 {loan?.linkedAccountId &&
@@ -259,7 +279,7 @@ function LoanDialog({
                 name="balanceSource"
                 label="Balance tracking"
                 defaultValue={loan?.balanceSource ?? "manual"}
-                hint="Bank tracking uses the latest cached balance. Payments appear in account activity; Stash does not guess their principal and interest split."
+                help="Bank tracking uses the latest cached balance. Payments appear in account activity; Stash does not guess their principal and interest split."
             >
                 <option value="manual">
                     Manual — update with recorded repayments
@@ -277,7 +297,7 @@ function PaymentDialog({ loan }: { loan: Liability }) {
     return (
         <EntryDialog
             title="Record a repayment"
-            description={`${loan.name} · ${money(loan.currentBalance, loan.currency)} owing. Use the principal and interest split on your statement.`}
+            description={`${loan.name} · ${money(loan.currentBalance, loan.currency)} owing`}
             trigger={
                 <Button
                     variant="ghost"
@@ -300,18 +320,26 @@ function PaymentDialog({ loan }: { loan: Liability }) {
         >
             <FormGrid>
                 <MoneyField
+                    currency={loan.currency}
                     name="principal"
-                    label={`Principal paid (${loan.currency})`}
+                    label="Principal paid"
+                    help="Only the principal reduces your loan balance. Use the split from your lender’s statement; interest and fees are recorded separately."
                     max={loan.currentBalance}
                 />
                 <MoneyField
+                    currency={loan.currency}
                     name="interest"
                     label="Interest paid"
                     defaultValue={0}
                 />
             </FormGrid>
             <FormGrid>
-                <MoneyField name="fees" label="Fees paid" defaultValue={0} />
+                <MoneyField
+                    currency={loan.currency}
+                    name="fees"
+                    label="Fees paid"
+                    defaultValue={0}
+                />
                 <Field
                     name="date"
                     label="Payment date"

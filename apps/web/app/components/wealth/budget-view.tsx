@@ -108,7 +108,6 @@ export function BudgetView() {
             refined
             title="Budget"
             icon={<IconWallet aria-hidden="true" />}
-            description="A clear monthly plan for the money coming in and going out."
             actions={<BudgetDialog direction={direction} />}
         >
             {!data ? (
@@ -126,7 +125,6 @@ export function BudgetView() {
                     />
                     <Section
                         title="Your plan"
-                        description="Grouped by payment frequency. Open a group to see the details."
                         actions={
                             <TextLink href="/bills">
                                 Open bills calendar

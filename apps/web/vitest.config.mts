@@ -6,6 +6,9 @@ export default defineConfig({
     resolve: {
         alias: {
             "@": fileURLToPath(new URL("./", import.meta.url)),
+            "@repo/design-system": fileURLToPath(
+                new URL("../../packages/design-system", import.meta.url),
+            ),
             "@repo/auth": fileURLToPath(
                 new URL("../../packages/auth/index.ts", import.meta.url),
             ),

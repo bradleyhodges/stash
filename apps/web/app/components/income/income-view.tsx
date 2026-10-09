@@ -15,7 +15,6 @@ import type { IncomeCommand } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { CollectionFooter } from "../wealth/collection-footer";
 import { EntryDialog } from "../wealth/form";
-import { InfoPopover } from "../wealth/info-popover";
 import { ViewTabsList, ViewTabsPanel } from "../wealth/view-tabs";
 import {
     EmptyState,
@@ -82,20 +81,7 @@ export function IncomeView() {
             ? state.pagination[collection[section]]
             : null;
     return (
-        <Workspace
-            refined
-            title="Income"
-            description="See where your money comes from. Set up your employment and rentals, then connect incoming payments to the right source."
-            actions={
-                <InfoPopover title="Income tracking">
-                    Start by adding an employer or rental agreement. Next,
-                    create a matching rule from a receipt to recognise future
-                    payments. Review Receipts to check what actually arrived;
-                    expected pay and rent are configuration, not received
-                    income.
-                </InfoPopover>
-            }
-        >
+        <Workspace refined title="Income">
             {state && query.error && (
                 <Notice>
                     The latest income refresh failed. Showing the last loaded

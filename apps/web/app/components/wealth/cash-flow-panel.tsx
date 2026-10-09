@@ -118,13 +118,13 @@ function FlowTotals({ flow }: { flow: CashFlow }) {
                 },
             ].map((item) => (
                 <div key={item.label}>
-                    <dt className="text-kumo-subtle text-xs">{item.label}</dt>
+                    <dt className="text-kumo-subtle text-sm">{item.label}</dt>
                     <dd
                         className={`mt-1 font-semibold text-2xl tabular-nums tracking-tight ${item.colour}`}
                     >
                         {money(item.value)}
                     </dd>
-                    <dd className="mt-1 text-kumo-subtle text-xs">
+                    <dd className="mt-1 text-kumo-subtle text-sm">
                         {item.detail}
                     </dd>
                 </div>
@@ -136,7 +136,7 @@ function FlowCoverage({ flow }: { flow: CashFlow }) {
     const coverage = flow.coverage;
     const other = flow.sources.find((s) => s.name === "Other credits");
     return (
-        <div className="space-y-2 border-kumo-line border-t pt-4 text-kumo-subtle text-xs leading-5">
+        <div className="space-y-2 border-kumo-line border-t pt-4 text-kumo-subtle text-sm leading-5">
             <p>
                 {flow.count.toLocaleString()} included transactions ·{" "}
                 {dateLabel(flow.from)}–{dateLabel(flow.to)} · AUD · Perth dates.{" "}
@@ -246,7 +246,6 @@ export function OverviewCashFlow() {
     return (
         <Section
             title="Where your money goes"
-            description="Follow the flow from income to everyday spending"
             help={basis}
             actions={
                 <SelectField
@@ -292,7 +291,7 @@ export function OverviewCashFlow() {
                         </CollapsibleContent>
                     </Collapsible>
                     {flow.net < 0 && (
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-kumo-subtle text-sm">
                             The shortfall balances this diagram. It does not
                             identify whether the difference came from existing
                             cash, borrowing or another source.
@@ -355,7 +354,7 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
                                     <h3 className="font-medium text-sm">
                                         In and out over time
                                     </h3>
-                                    <p className="mt-1 text-kumo-subtle text-xs">
+                                    <p className="mt-1 text-kumo-subtle text-sm">
                                         {flow.interval === "day"
                                             ? "Daily"
                                             : flow.interval === "week"
@@ -365,19 +364,19 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
                                         partial
                                     </p>
                                 </div>
-                                <div className="flex gap-3 text-xs">
+                                <div className="flex gap-3 text-sm">
                                     <span>
                                         <i className="mr-1.5 inline-block size-2 rounded-sm bg-teal-600" />
                                         In
                                     </span>
                                     <span>
-                                        <i className="mr-1.5 inline-block size-2 rounded-sm bg-[#4169e1]" />
+                                        <i className="mr-1.5 inline-block size-2 rounded-sm bg-[#114df7]" />
                                         Out
                                     </span>
                                 </div>
                             </div>
                             <CashFlowTrend flow={flow} />
-                            <Collapsible className="mt-3 text-xs">
+                            <Collapsible className="mt-3 text-sm">
                                 <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
                                     View period totals
                                 </CollapsibleTrigger>
@@ -433,7 +432,7 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
                             <h3 className="font-medium text-sm">
                                 What you spent on
                             </h3>
-                            <p className="mt-1 text-kumo-subtle text-xs">
+                            <p className="mt-1 text-kumo-subtle text-sm">
                                 Largest categories · bank and reviewed labels
                             </p>
                             {flow.outflow > 0 ? (
@@ -444,7 +443,7 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
                                             (row, i) => (
                                                 <li
                                                     key={row.name}
-                                                    className="flex items-center gap-2 text-xs"
+                                                    className="flex items-center gap-2 text-sm"
                                                 >
                                                     <i
                                                         className="size-2 shrink-0 rounded-full"
@@ -483,7 +482,7 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
                                         )}
                                     </ol>
                                     {flow.categories.length > 6 && (
-                                        <Collapsible className="mt-4 text-xs">
+                                        <Collapsible className="mt-4 text-sm">
                                             <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
                                                 View all{" "}
                                                 {flow.categories.length}{" "}

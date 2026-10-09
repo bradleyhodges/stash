@@ -1,14 +1,10 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import {
-    Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-} from "@repo/design-system/components/tabs";
+import { Tabs, TabsContent } from "@repo/design-system/components/tabs";
 import { channels, settingsSchema } from "@repo/notifications/schemas";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
     useApplicationSettings,
@@ -21,6 +17,7 @@ import {
     OptionalFields,
     SelectField,
 } from "../wealth/form";
+import { ViewTabsList } from "../wealth/view-tabs";
 import { Section, TextLink, Workspace } from "../wealth/workspace";
 import { channelDetails, DeliveryHistory, ToggleRow } from "./shared";
 
@@ -32,7 +29,6 @@ export function ApplicationSettings() {
         <Workspace
             refined
             title="Application settings"
-            description="A single home for the settings shared by everyone in Stash."
             actions={
                 <TextLink href="/settings/notifications">
                     Your notifications
@@ -74,6 +70,7 @@ function Settings({
     tab: string;
     setTab: (tab: string) => void;
 }) {
+    const [providerTab, setProviderTab] = useState<string>("email");
     const [settings, setSettings] = useState(state.settings);
     const [resend, setResend] = useState("");
     const [twilio, setTwilio] = useState("");
@@ -137,23 +134,22 @@ function Settings({
                         : "need encryption setup"}
                 </span>
             </div>
-            <Tabs value={tab} onValueChange={setTab}>
-                <div className="overflow-x-auto overflow-y-hidden border-kumo-line border-b pb-1">
-                    <TabsList
-                        variant="line"
-                        className="min-w-max [&>[data-slot=tabs-trigger]]:flex-none [&>[data-slot=tabs-trigger]]:px-4"
-                    >
-                        <TabsTrigger value="general">General</TabsTrigger>
-                        <TabsTrigger value="providers">
-                            Notification providers
-                        </TabsTrigger>
-                        <TabsTrigger value="users">Users</TabsTrigger>
-                        <TabsTrigger value="activity">Activity</TabsTrigger>
-                    </TabsList>
-                </div>
+            <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
+                <ViewTabsList
+                    label="Application settings"
+                    items={[
+                        { value: "general", label: "General" },
+                        { value: "providers", label: "Notification providers" },
+                        { value: "users", label: "Users" },
+                        { value: "activity", label: "Activity" },
+                    ]}
+                />
                 <form onSubmit={save} className="space-y-6">
                     <TabsContent
                         value="general"
+                        onInvalidCapture={() =>
+                            flushSync(() => setTab("general"))
+                        }
                         keepMounted
                         className="space-y-6"
                     >
@@ -278,216 +274,285 @@ function Settings({
                                 key.
                             </p>
                         )}
-                        {channels.map((channel) => {
-                            const Icon = channelDetails[channel].icon;
-                            return (
-                                <Section
-                                    key={channel}
-                                    title={channelDetails[channel].title}
-                                    help={
-                                        channel === "email"
-                                            ? "Deliver alerts and the monthly digest through Resend."
-                                            : channel === "push"
-                                              ? "Send encrypted browser notifications with VAPID."
-                                              : channel === "discord"
-                                                ? "Allow people to connect their own private Discord channel."
-                                                : "Send short text messages using your Twilio account."
-                                    }
-                                    actions={
-                                        <Icon className="size-5 text-kumo-subtle" />
-                                    }
-                                >
-                                    <ToggleRow
-                                        label={`Enable ${channelDetails[channel].title.toLowerCase()}`}
-                                        description={
-                                            channel === "sms"
-                                                ? "Twilio charges apply. People must choose SMS alerts and add their own mobile number."
-                                                : "Allow delivery to people who select this channel. Turning this off also cancels queued messages when processed."
-                                        }
-                                        checked={settings[`${channel}Enabled`]}
-                                        onChange={(value) =>
-                                            setSettings({
-                                                ...settings,
-                                                [`${channel}Enabled`]: value,
+                        <Tabs
+                            value={providerTab}
+                            onValueChange={setProviderTab}
+                            className="gap-5"
+                        >
+                            <ViewTabsList
+                                label="Notification providers"
+                                items={channels.map((channel) => {
+                                    const Icon = channelDetails[channel].icon;
+                                    return {
+                                        value: channel,
+                                        label: channelDetails[channel].title,
+                                        icon: (
+                                            <Icon
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        ),
+                                    };
+                                })}
+                            />
+                            {channels.map((channel) => {
+                                const Icon = channelDetails[channel].icon;
+                                return (
+                                    <TabsContent
+                                        key={channel}
+                                        value={channel}
+                                        keepMounted
+                                        onInvalidCapture={() =>
+                                            flushSync(() => {
+                                                setTab("providers");
+                                                setProviderTab(channel);
                                             })
                                         }
-                                    />
-                                    {channel === "email" && (
-                                        <>
-                                            <FormGrid>
-                                                <Field
-                                                    label="Sender email"
-                                                    type="email"
-                                                    value={settings.emailFrom}
-                                                    onChange={(e) =>
-                                                        setSettings({
-                                                            ...settings,
-                                                            emailFrom:
-                                                                e.target.value,
-                                                        })
-                                                    }
-                                                    hint="Use an address on a domain verified in Resend."
-                                                />
-                                                <Field
-                                                    label="Resend API key"
-                                                    type="password"
-                                                    autoComplete="off"
-                                                    value={resend}
-                                                    onChange={(e) =>
-                                                        setResend(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder={
-                                                        state.credentials.resend
-                                                            ? "Configured — leave blank to keep"
-                                                            : "re_…"
-                                                    }
-                                                    disabled={
-                                                        !state.encryptionReady
-                                                    }
-                                                    help="Saved keys are write-only. An existing RESEND_TOKEN environment variable is used when no key is saved here."
-                                                />
-                                            </FormGrid>
-                                            <OptionalFields
-                                                title="Remove saved email credentials"
-                                                description="Remove the stored key without exposing its value."
-                                            >
-                                                <ToggleRow
-                                                    label="Remove saved Resend key"
-                                                    description="The environment key, if configured, will still be available."
-                                                    checked={clearResend}
-                                                    onChange={setClearResend}
-                                                />
-                                            </OptionalFields>
-                                        </>
-                                    )}
-                                    {channel === "push" && (
-                                        <FormGrid>
-                                            <Field
-                                                label="Contact email (VAPID)"
-                                                value={settings.vapidSubject}
-                                                onChange={(e) =>
+                                    >
+                                        <Section
+                                            title={
+                                                channelDetails[channel].title
+                                            }
+                                            help={
+                                                channel === "email"
+                                                    ? "Deliver alerts and the monthly digest through Resend."
+                                                    : channel === "push"
+                                                      ? "Send encrypted browser notifications with VAPID."
+                                                      : channel === "discord"
+                                                        ? "Allow people to connect their own private Discord channel."
+                                                        : "Send short text messages using your Twilio account."
+                                            }
+                                            actions={
+                                                <Icon className="size-5 text-kumo-subtle" />
+                                            }
+                                        >
+                                            <ToggleRow
+                                                label={`Enable ${channel === "sms" ? "SMS" : channelDetails[channel].title.toLowerCase()}`}
+                                                description={
+                                                    channel === "sms"
+                                                        ? "Twilio charges apply. People must choose SMS alerts and add their own mobile number."
+                                                        : "Allow delivery to people who select this channel. Turning this off also cancels queued messages when processed."
+                                                }
+                                                checked={
+                                                    settings[
+                                                        `${channel}Enabled`
+                                                    ]
+                                                }
+                                                onChange={(value) =>
                                                     setSettings({
                                                         ...settings,
-                                                        vapidSubject:
-                                                            e.target.value,
+                                                        [`${channel}Enabled`]:
+                                                            value,
                                                     })
                                                 }
-                                                placeholder="mailto:admin@example.com"
-                                                hint="Push services use this to contact the application operator."
                                             />
-                                            <div className="space-y-2">
-                                                <p className="font-medium text-sm">
-                                                    Push signing keys
+                                            {channel === "email" && (
+                                                <>
+                                                    <FormGrid>
+                                                        <Field
+                                                            label="Sender email"
+                                                            type="email"
+                                                            value={
+                                                                settings.emailFrom
+                                                            }
+                                                            onChange={(e) =>
+                                                                setSettings({
+                                                                    ...settings,
+                                                                    emailFrom:
+                                                                        e.target
+                                                                            .value,
+                                                                })
+                                                            }
+                                                            hint="Use an address on a domain verified in Resend."
+                                                        />
+                                                        <Field
+                                                            label="Resend API key"
+                                                            type="password"
+                                                            autoComplete="off"
+                                                            value={resend}
+                                                            onChange={(e) =>
+                                                                setResend(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            placeholder={
+                                                                state
+                                                                    .credentials
+                                                                    .resend
+                                                                    ? "Configured — leave blank to keep"
+                                                                    : "re_…"
+                                                            }
+                                                            disabled={
+                                                                !state.encryptionReady
+                                                            }
+                                                            help="Saved keys are write-only. An existing RESEND_TOKEN environment variable is used when no key is saved here."
+                                                        />
+                                                    </FormGrid>
+                                                    <OptionalFields
+                                                        title="Remove saved email credentials"
+                                                        description="Remove the stored key without exposing its value."
+                                                    >
+                                                        <ToggleRow
+                                                            label="Remove saved Resend key"
+                                                            description="The environment key, if configured, will still be available."
+                                                            checked={
+                                                                clearResend
+                                                            }
+                                                            onChange={
+                                                                setClearResend
+                                                            }
+                                                        />
+                                                    </OptionalFields>
+                                                </>
+                                            )}
+                                            {channel === "push" && (
+                                                <FormGrid>
+                                                    <Field
+                                                        label="Contact email (VAPID)"
+                                                        value={
+                                                            settings.vapidSubject
+                                                        }
+                                                        onChange={(e) =>
+                                                            setSettings({
+                                                                ...settings,
+                                                                vapidSubject:
+                                                                    e.target
+                                                                        .value,
+                                                            })
+                                                        }
+                                                        placeholder="mailto:admin@example.com"
+                                                        hint="Push services use this to contact the application operator."
+                                                    />
+                                                    <div className="space-y-2">
+                                                        <p className="font-medium text-sm">
+                                                            Push signing keys
+                                                        </p>
+                                                        <p className="text-kumo-subtle text-sm leading-5">
+                                                            {state.credentials
+                                                                .push
+                                                                ? "Keys are configured. Keeping the same pair preserves existing browser subscriptions."
+                                                                : "Generate a signing pair once before enabling browser notifications. The private key stays encrypted on the server."}
+                                                        </p>
+                                                        <Button
+                                                            type="button"
+                                                            variant="secondary"
+                                                            disabled={
+                                                                state
+                                                                    .credentials
+                                                                    .push ||
+                                                                mutation.isPending ||
+                                                                !state.encryptionReady
+                                                            }
+                                                            onClick={() =>
+                                                                action(
+                                                                    {
+                                                                        action: "generate_push_keys",
+                                                                    },
+                                                                    "Push signing keys generated.",
+                                                                )
+                                                            }
+                                                        >
+                                                            {state.credentials
+                                                                .push
+                                                                ? "Keys configured"
+                                                                : "Generate push keys"}
+                                                        </Button>
+                                                    </div>
+                                                </FormGrid>
+                                            )}
+                                            {channel === "discord" && (
+                                                <p className="text-kumo-subtle text-sm">
+                                                    Each person saves a channel
+                                                    webhook in their
+                                                    notification settings.
+                                                    Messages contain a generic
+                                                    alert and a link to Stash.
+                                                    Mentions are disabled and no
+                                                    financial details are sent
+                                                    to shared channels.
                                                 </p>
-                                                <p className="text-kumo-subtle text-sm leading-5">
-                                                    {state.credentials.push
-                                                        ? "Keys are configured. Keeping the same pair preserves existing browser subscriptions."
-                                                        : "Generate a signing pair once before enabling browser notifications. The private key stays encrypted on the server."}
-                                                </p>
-                                                <Button
-                                                    type="button"
-                                                    variant="secondary"
-                                                    disabled={
-                                                        state.credentials
-                                                            .push ||
-                                                        mutation.isPending ||
-                                                        !state.encryptionReady
-                                                    }
-                                                    onClick={() =>
-                                                        action(
-                                                            {
-                                                                action: "generate_push_keys",
-                                                            },
-                                                            "Push signing keys generated.",
-                                                        )
-                                                    }
-                                                >
-                                                    {state.credentials.push
-                                                        ? "Keys configured"
-                                                        : "Generate push keys"}
-                                                </Button>
-                                            </div>
-                                        </FormGrid>
-                                    )}
-                                    {channel === "discord" && (
-                                        <p className="text-kumo-subtle text-sm">
-                                            Each person saves a channel webhook
-                                            in their notification settings.
-                                            Messages contain a generic alert and
-                                            a link to Stash. Mentions are
-                                            disabled and no financial details
-                                            are sent to shared channels.
-                                        </p>
-                                    )}
-                                    {channel === "sms" && (
-                                        <>
-                                            <FormGrid>
-                                                <Field
-                                                    label="Account SID"
-                                                    value={
-                                                        settings.twilioAccountSid
-                                                    }
-                                                    onChange={(e) =>
-                                                        setSettings({
-                                                            ...settings,
-                                                            twilioAccountSid:
-                                                                e.target.value,
-                                                        })
-                                                    }
-                                                    placeholder="AC…"
-                                                />
-                                                <Field
-                                                    label="Sending number"
-                                                    type="tel"
-                                                    value={settings.twilioFrom}
-                                                    onChange={(e) =>
-                                                        setSettings({
-                                                            ...settings,
-                                                            twilioFrom:
-                                                                e.target.value,
-                                                        })
-                                                    }
-                                                    placeholder="+61…"
-                                                    hint="An SMS-capable number owned by your Twilio account."
-                                                />
-                                                <Field
-                                                    label="Auth token"
-                                                    type="password"
-                                                    autoComplete="off"
-                                                    value={twilio}
-                                                    onChange={(e) =>
-                                                        setTwilio(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    disabled={
-                                                        !state.encryptionReady
-                                                    }
-                                                    placeholder={
-                                                        state.credentials.twilio
-                                                            ? "Configured — leave blank to keep"
-                                                            : "Twilio auth token"
-                                                    }
-                                                />
-                                            </FormGrid>
-                                            <OptionalFields
-                                                title="Remove saved SMS credentials"
-                                                description="Remove the stored token without exposing its value."
-                                            >
-                                                <ToggleRow
-                                                    label="Remove saved Twilio token"
-                                                    description="Turn off SMS before removing its credentials."
-                                                    checked={clearTwilio}
-                                                    onChange={setClearTwilio}
-                                                />
-                                            </OptionalFields>
-                                        </>
-                                    )}
-                                </Section>
-                            );
-                        })}
+                                            )}
+                                            {channel === "sms" && (
+                                                <>
+                                                    <FormGrid>
+                                                        <Field
+                                                            label="Account SID"
+                                                            value={
+                                                                settings.twilioAccountSid
+                                                            }
+                                                            onChange={(e) =>
+                                                                setSettings({
+                                                                    ...settings,
+                                                                    twilioAccountSid:
+                                                                        e.target
+                                                                            .value,
+                                                                })
+                                                            }
+                                                            placeholder="AC…"
+                                                        />
+                                                        <Field
+                                                            label="Sending number"
+                                                            type="tel"
+                                                            value={
+                                                                settings.twilioFrom
+                                                            }
+                                                            onChange={(e) =>
+                                                                setSettings({
+                                                                    ...settings,
+                                                                    twilioFrom:
+                                                                        e.target
+                                                                            .value,
+                                                                })
+                                                            }
+                                                            placeholder="+61…"
+                                                            hint="An SMS-capable number owned by your Twilio account."
+                                                        />
+                                                        <Field
+                                                            label="Auth token"
+                                                            type="password"
+                                                            autoComplete="off"
+                                                            value={twilio}
+                                                            onChange={(e) =>
+                                                                setTwilio(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            disabled={
+                                                                !state.encryptionReady
+                                                            }
+                                                            placeholder={
+                                                                state
+                                                                    .credentials
+                                                                    .twilio
+                                                                    ? "Configured — leave blank to keep"
+                                                                    : "Twilio auth token"
+                                                            }
+                                                        />
+                                                    </FormGrid>
+                                                    <OptionalFields
+                                                        title="Remove saved SMS credentials"
+                                                        description="Remove the stored token without exposing its value."
+                                                    >
+                                                        <ToggleRow
+                                                            label="Remove saved Twilio token"
+                                                            description="Turn off SMS before removing its credentials."
+                                                            checked={
+                                                                clearTwilio
+                                                            }
+                                                            onChange={
+                                                                setClearTwilio
+                                                            }
+                                                        />
+                                                    </OptionalFields>
+                                                </>
+                                            )}
+                                        </Section>
+                                    </TabsContent>
+                                );
+                            })}
+                        </Tabs>
                         <p className="text-kumo-subtle text-sm">
                             Save provider settings first, then send a test to
                             your own saved destination from{" "}

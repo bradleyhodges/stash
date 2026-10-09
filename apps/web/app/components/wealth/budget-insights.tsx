@@ -32,7 +32,7 @@ export function BudgetInsights({
             >
                 <div className="grid grid-cols-2 gap-5 border-kumo-line border-b pb-5">
                     <div>
-                        <span className="flex items-center gap-1.5 text-kumo-subtle text-xs">
+                        <span className="flex items-center gap-1.5 text-kumo-subtle text-sm">
                             <IconArrowDownLeft
                                 className="size-4 text-emerald-600"
                                 aria-hidden="true"
@@ -44,9 +44,9 @@ export function BudgetInsights({
                         </p>
                     </div>
                     <div>
-                        <span className="flex items-center gap-1.5 text-kumo-subtle text-xs">
+                        <span className="flex items-center gap-1.5 text-kumo-subtle text-sm">
                             <IconArrowUpRight
-                                className="size-4 text-violet-600"
+                                className="size-4 text-primary dark:text-blue-400"
                                 aria-hidden="true"
                             />
                             Spending
@@ -58,7 +58,7 @@ export function BudgetInsights({
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-kumo-subtle text-sm">
                             {surplus < 0
                                 ? "Planned shortfall"
                                 : "Left to allocate"}
@@ -89,21 +89,21 @@ export function BudgetInsights({
                         <ProgressTrack
                             value={(spending / income) * 100}
                             label="Planned income allocated to spending"
-                            tone={surplus < 0 ? "amber" : "violet"}
+                            tone={surplus < 0 ? "amber" : "blue"}
                         />
-                        <p className="text-kumo-subtle text-xs tabular-nums">
+                        <p className="text-kumo-subtle text-sm tabular-nums">
                             {((spending / income) * 100).toFixed(0)}% of planned
                             income allocated to spending
                         </p>
                     </>
                 ) : (
-                    <p className="text-kumo-subtle text-xs leading-5">
+                    <p className="text-kumo-subtle text-sm leading-5">
                         Add planned income to compare it with your regular
                         costs.
                     </p>
                 )}
                 {excluded > 0 && (
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-kumo-subtle text-sm">
                         {excluded} non-AUD{" "}
                         {excluded === 1 ? "item is" : "items are"} excluded from
                         this summary.
@@ -117,7 +117,7 @@ export function BudgetInsights({
             >
                 {largest.length ? (
                     <div className="space-y-4">
-                        {largest.map((item, index) => (
+                        {largest.map((item) => (
                             <div key={item.id} className="space-y-2">
                                 <div className="flex justify-between gap-4 text-sm">
                                     <span
@@ -138,12 +138,12 @@ export function BudgetInsights({
                                             : 0
                                     }
                                     label={`${item.name} share of planned spending`}
-                                    tone={index % 2 ? "violet" : "blue"}
+                                    tone="blue"
                                 />
                             </div>
                         ))}
                         {remainder > 0 && (
-                            <div className="flex justify-between gap-4 border-kumo-line border-t pt-3 text-kumo-subtle text-xs">
+                            <div className="flex justify-between gap-4 border-kumo-line border-t pt-3 text-kumo-subtle text-sm">
                                 <span>Other expenses</span>
                                 <span className="tabular-nums">
                                     {money(remainder)}

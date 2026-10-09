@@ -49,16 +49,14 @@ export function TransactionsView() {
         <Workspace
             refined
             title="Transactions"
-            description="See where your money goes. Refine a category once, then let a rule handle similar payments."
             actions={<TextLink href="/rules">Manage rules</TextLink>}
         >
             <Section
                 title="Explore your activity"
-                description="Start with this month, or choose a period. Filters apply to the charts and transaction list."
-                help="Transactions are read from the saved bank-feed data. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
+                help="Filters apply to the charts and transaction list. Transactions are read from the saved bank-feed data. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
             >
                 <form
-                    className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1fr_1fr_auto]"
+                    className="grid grid-cols-2 items-end gap-3 xl:grid-cols-[minmax(180px,2fr)_minmax(170px,1.5fr)_minmax(160px,1fr)_minmax(160px,1fr)_auto] [&>div:nth-child(-n+2)]:col-span-2 sm:[&>div:nth-child(-n+2)]:col-span-1"
                     onSubmit={(event) => {
                         event.preventDefault();
                         const form = new FormData(event.currentTarget);
@@ -103,7 +101,11 @@ export function TransactionsView() {
                         type="date"
                         defaultValue={filters.to}
                     />
-                    <Button type="submit" variant="secondary">
+                    <Button
+                        type="submit"
+                        variant="secondary"
+                        className="col-span-2 xl:col-span-1"
+                    >
                         Apply
                     </Button>
                 </form>
@@ -118,7 +120,7 @@ export function TransactionsView() {
             />
             <Section
                 title="Transaction activity"
-                description="Open a transaction to review its category. The list includes transfers, pending items and all currencies."
+                help="Open a transaction to review its category. The list includes transfers, pending items and all currencies."
             >
                 {!data ? (
                     <LoadState

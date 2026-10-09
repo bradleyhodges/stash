@@ -1,11 +1,6 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import {
-    Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-} from "@repo/design-system/components/tabs";
+import { Tabs, TabsContent } from "@repo/design-system/components/tabs";
 import {
     type Channel,
     channels,
@@ -16,6 +11,7 @@ import {
 } from "@repo/notifications/schemas";
 import type { UserNotificationState } from "@repo/notifications/store";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
     useNotificationSettings,
@@ -27,6 +23,7 @@ import {
     unsubscribeCurrentPush,
 } from "@/lib/notifications/push";
 import { Field, FormGrid, NumberField } from "../wealth/form";
+import { ViewTabsList } from "../wealth/view-tabs";
 import { Section, TextLink, Workspace } from "../wealth/workspace";
 import { channelDetails, DeliveryHistory, ToggleRow } from "./shared";
 
@@ -37,7 +34,6 @@ export function UserNotificationSettings() {
         <Workspace
             refined
             title="Notifications"
-            description="A little less checking. The updates that matter, where you want them."
             actions={
                 <TextLink href="/settings/preferences">Preferences</TextLink>
             }
@@ -190,28 +186,36 @@ function Preferences({
                 </TextLink>
             </div>
             <form onSubmit={save} className="space-y-6">
-                <Tabs value={tab} onValueChange={setTab}>
-                    <div className="overflow-x-auto overflow-y-hidden border-kumo-line border-b pb-1">
-                        <TabsList
-                            variant="line"
-                            className="min-w-max [&>[data-slot=tabs-trigger]]:flex-none [&>[data-slot=tabs-trigger]]:px-4"
-                        >
-                            {channels.map((channel) => {
-                                const Icon = channelDetails[channel].icon;
-                                return (
-                                    <TabsTrigger key={channel} value={channel}>
-                                        <Icon className="size-4" />
-                                        {channelDetails[channel].title}
-                                        <span className="ml-1 text-kumo-subtle text-sm">
-                                            {prefs[channel].length}
-                                        </span>
-                                    </TabsTrigger>
-                                );
-                            })}
-                        </TabsList>
-                    </div>
+                <Tabs
+                    value={tab}
+                    onValueChange={setTab}
+                    className="min-w-0 gap-5"
+                >
+                    <ViewTabsList
+                        label="Notification channels"
+                        items={channels.map((channel) => {
+                            const Icon = channelDetails[channel].icon;
+                            return {
+                                value: channel,
+                                label: `${channelDetails[channel].title} (${prefs[channel].length})`,
+                                icon: (
+                                    <Icon
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                ),
+                            };
+                        })}
+                    />
                     {channels.map((channel) => (
-                        <TabsContent key={channel} value={channel} keepMounted>
+                        <TabsContent
+                            key={channel}
+                            value={channel}
+                            keepMounted
+                            onInvalidCapture={() =>
+                                flushSync(() => setTab(channel))
+                            }
+                        >
                             <Section
                                 title={channelDetails[channel].title}
                                 help={channelDetails[channel].description}
@@ -440,7 +444,8 @@ function Preferences({
                             hint="For example, Australia/Perth"
                         />
                         <NumberField
-                            label="Large purchase threshold (AUD)"
+                            label="Large purchase threshold"
+                            prefix="$"
                             min="1"
                             max="10000000"
                             decimals={0}
@@ -460,7 +465,8 @@ function Preferences({
                         />
                         <NumberField
                             decimals={0}
-                            label="Bill reminder lead time (days)"
+                            label="Bill reminder lead time"
+                            suffix="days"
                             min="0"
                             max="14"
                             required

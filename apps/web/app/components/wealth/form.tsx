@@ -80,6 +80,7 @@ export function EntryDialog({
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const requestId = useRef("");
+    const popup = useRef<HTMLDivElement>(null);
     const [currency, setCurrency] = useState("AUD");
     const readCurrency = useCallback((form: HTMLFormElement | null) => {
         if (!form) return;
@@ -111,9 +112,31 @@ export function EntryDialog({
                     )
                 }
             />
-            <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <DialogContent
+                ref={popup}
+                initialFocus={(interaction) => {
+                    // Preserve Base UI's touch behaviour: do not open the virtual keyboard.
+                    if (interaction === "touch") return true;
+                    return (
+                        Array.from(
+                            popup.current?.querySelectorAll<HTMLElement>(
+                                'input:not([type="hidden"]):not([tabindex="-1"]):not(:disabled), textarea:not(:disabled), button[role="combobox"]:not(:disabled)',
+                            ) ?? [],
+                        ).find(
+                            (control) =>
+                                !control.closest(
+                                    "[hidden], [inert], [data-closed]",
+                                ) &&
+                                control.getAttribute("aria-hidden") !== "true",
+                        ) ?? true
+                    );
+                }}
+                className="flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 motion-reduce:animate-none sm:max-w-2xl"
+            >
                 <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
-                    <DialogTitle>{title}</DialogTitle>
+                    <DialogTitle className="font-semibold text-[16px]">
+                        {title}
+                    </DialogTitle>
                     {description && (
                         <DialogDescription>{description}</DialogDescription>
                     )}
@@ -142,9 +165,9 @@ export function EntryDialog({
                             setPending(false);
                         }
                     }}
-                    className="flex min-h-0 flex-col"
+                    className="flex min-h-0 flex-1 flex-col"
                 >
-                    <div className="min-h-0 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+                    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
                         <fieldset
                             disabled={pending}
                             className="space-y-6 disabled:opacity-70"

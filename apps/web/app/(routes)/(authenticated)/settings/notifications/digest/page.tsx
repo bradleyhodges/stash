@@ -1,7 +1,7 @@
 "use client";
 import { calendarParts, priorMonth } from "@repo/notifications/digest";
 import { useState } from "react";
-import { Field } from "@/app/components/wealth/form";
+import { FormGrid, SelectField } from "@/app/components/wealth/form";
 import {
     Section,
     TextLink,
@@ -14,6 +14,7 @@ export default function Page() {
     const [month, setMonth] = useState(latest);
     return (
         <Workspace
+            refined
             title="Your monthly digest"
             description="A preview with your saved data. Nothing is sent."
             actions={
@@ -24,25 +25,60 @@ export default function Page() {
         >
             <Section
                 title="Preview a completed month"
-                description="The digest keeps the highlights short and links back to Stash for details."
+                help="The digest keeps the highlights short and links back to Stash for details. Only completed months can be previewed."
             >
-                <div className="max-w-xs">
-                    <Field
-                        label="Month"
-                        type="month"
-                        min="2000-01"
-                        max={latest}
-                        value={month}
-                        onChange={(e) => {
-                            if (
-                                /^20\d\d-(0[1-9]|1[0-2])$/.test(
-                                    e.target.value,
-                                ) &&
-                                e.target.value <= latest
-                            )
-                                setMonth(e.target.value);
-                        }}
-                    />
+                <div className="max-w-md">
+                    <FormGrid>
+                        <SelectField
+                            label="Month"
+                            value={month.slice(5)}
+                            onValueChange={(value) =>
+                                setMonth(`${month.slice(0, 4)}-${value}`)
+                            }
+                        >
+                            {Array.from({ length: 12 }, (_, index) => {
+                                const value = String(index + 1).padStart(
+                                    2,
+                                    "0",
+                                );
+                                return (
+                                    <option
+                                        key={value}
+                                        value={value}
+                                        disabled={
+                                            `${month.slice(0, 4)}-${value}` >
+                                            latest
+                                        }
+                                    >
+                                        {new Intl.DateTimeFormat("en-AU", {
+                                            month: "long",
+                                            timeZone: "UTC",
+                                        }).format(
+                                            new Date(Date.UTC(2000, index, 1)),
+                                        )}
+                                    </option>
+                                );
+                            })}
+                        </SelectField>
+                        <SelectField
+                            label="Year"
+                            value={month.slice(0, 4)}
+                            onValueChange={(value) => {
+                                const next = `${value}-${month.slice(5)}`;
+                                setMonth(next > latest ? latest : next);
+                            }}
+                        >
+                            {Array.from(
+                                { length: Number(latest.slice(0, 4)) - 1999 },
+                                (_, index) =>
+                                    Number(latest.slice(0, 4)) - index,
+                            ).map((year) => (
+                                <option key={year} value={year}>
+                                    {year}
+                                </option>
+                            ))}
+                        </SelectField>
+                    </FormGrid>
                 </div>
             </Section>
             <iframe

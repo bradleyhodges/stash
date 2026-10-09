@@ -40,12 +40,7 @@ export function SuperView() {
     const query = useWealth(page);
     const data = query.data;
     return (
-        <Workspace
-            refined
-            title="Superannuation"
-            description="Keep your retirement savings visible, with dated balances and a separate contribution record."
-            actions={<SuperDialog />}
-        >
+        <Workspace refined title="Superannuation" actions={<SuperDialog />}>
             {!data ? (
                 <LoadState
                     error={query.error}
@@ -204,7 +199,6 @@ function SuperDialog({ account }: { account?: SuperAccount }) {
     return (
         <EntryDialog
             title={account ? "Update super balance" : "Add super account"}
-            description="Record the balance as at the date on your statement."
             trigger={
                 account ? (
                     <Button
@@ -266,7 +260,7 @@ function ContributionDialog({ account }: { account: SuperAccount }) {
     return (
         <EntryDialog
             title="Record contribution"
-            description={`Record a contribution to ${account.name}. Keep gross amount and contributions tax separate.`}
+            description={account.name}
             trigger={
                 <Button
                     variant="secondary"
@@ -295,13 +289,16 @@ function ContributionDialog({ account }: { account: SuperAccount }) {
             </SelectField>
             <FormGrid>
                 <MoneyField
+                    currency={account.currency}
                     name="amount"
-                    label={`Gross amount (${account.currency})`}
+                    label="Gross contribution"
                     min="0.01"
                 />
                 <MoneyField
+                    currency={account.currency}
                     name="tax"
                     label="Contributions tax"
+                    help="Enter tax deducted from this contribution. Your net contribution is the gross amount less this tax."
                     defaultValue={0}
                 />
             </FormGrid>

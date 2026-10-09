@@ -22,12 +22,7 @@ import { EmptyState, LoadState, Notice, Status, Workspace } from "./workspace";
 export function RulesView() {
     const query = useTransactions();
     return (
-        <Workspace
-            refined
-            title="Transaction rules"
-            description="Turn a familiar merchant or description into a category automatically."
-            actions={<RuleDialog />}
-        >
+        <Workspace refined title="Transaction rules" actions={<RuleDialog />}>
             {!query.data ? (
                 <LoadState
                     error={query.error}

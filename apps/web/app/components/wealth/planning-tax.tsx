@@ -90,13 +90,13 @@ export function PlanningTax() {
                         label="Annual salary (AUD)"
                         value={input.salary}
                         onValueChange={(value) => update("salary", value)}
-                        hint="Before salary sacrifice. Choose below whether employer super is included."
+                        help="Before salary sacrifice. Choose below whether employer super is included."
                     />
                     <PlanningNumber
                         label="Annual cash bonus (AUD)"
                         value={input.bonus}
                         onValueChange={(value) => update("bonus", value)}
-                        hint="Bonus is outside the salary package and excludes any super paid on it."
+                        help="Bonus is outside the salary package and excludes any super paid on it."
                     />
                     <PlanningNumber
                         label="Salary sacrifice to super (AUD/year)"

@@ -67,6 +67,10 @@
     color: var(--color-primary);
 }
 
+:global(.dark) .tabList .tab[data-active] {
+    color: var(--color-blue-300);
+}
+
 .tabList .tab::after {
     inset-inline: 8px;
     bottom: 0;
@@ -142,4 +146,25 @@
 .refined h2,
 .refined h3 {
     text-wrap: balance;
+}
+
+.refined h2,
+.refined h3 {
+    font-size: 1rem;
+}
+
+.refined [data-collection-footer] {
+    font-size: 0.875rem;
+}
+
+.refined .metrics dt {
+    min-height: 32px;
+}
+
+.refined > header p {
+    color: var(--color-muted-foreground);
+}
+
+.refined [data-slot="frame-header"] p {
+    font-size: 0.875rem;
 }

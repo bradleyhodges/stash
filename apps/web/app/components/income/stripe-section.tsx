@@ -10,7 +10,7 @@ export function StripeSection({ state }: { state: IncomeState }) {
     return (
         <Section
             title="Stripe"
-            description="Read-only transaction history for rental payments and other income. Rules can match a customer, description or metadata."
+            help="Read-only transaction history for rental payments and other income. Rules can match a customer, description or metadata."
             actions={
                 <EntryDialog
                     title={
@@ -84,7 +84,7 @@ export function StripeSection({ state }: { state: IncomeState }) {
                                         </span>
                                     )}
                                 </div>
-                                <div className="mt-1 text-kumo-subtle text-xs">
+                                <div className="mt-1 text-kumo-subtle text-sm">
                                     {row.lastSuccessAt
                                         ? `Last completed sync ${new Date(row.lastSuccessAt).toLocaleString("en-AU")}`
                                         : "First import has not completed"}
@@ -170,7 +170,7 @@ export function StripeSection({ state }: { state: IncomeState }) {
                     ))}
                 </div>
             )}
-            <p className="mt-4 text-kumo-subtle text-xs leading-5">
+            <p className="mt-4 text-kumo-subtle text-sm leading-5">
                 Stripe payouts are transfers, not additional income. Keep bank
                 payout deposits marked as transfers in your bank rules. Stripe
                 fees, refunds and gross receipts remain separate.

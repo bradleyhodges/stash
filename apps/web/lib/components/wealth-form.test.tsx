@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
     afterEach,
@@ -20,6 +20,7 @@ import {
     OptionalFields,
     SelectField,
 } from "../../app/components/wealth/form";
+import { PlanningNumber } from "../../app/components/wealth/planning-common";
 import type { Liability } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
@@ -66,6 +67,56 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 describe("guided wealth forms", () => {
+    it("preserves decimal entry and grouping while updating a numeric scenario", async () => {
+        const change = vi.fn();
+        function Scenario() {
+            const [value, setValue] = useState(100000);
+            return (
+                <PlanningNumber
+                    label="Balance (AUD)"
+                    value={value}
+                    onValueChange={(next) => {
+                        change(next);
+                        setValue(next);
+                    }}
+                />
+            );
+        }
+        await act(async () => root.render(<Scenario />));
+        const input = element<HTMLInputElement>('input[type="text"]');
+        expect(input.value).toBe("100,000");
+        for (const text of ["6", "6.", "6.2", "6.25", "1,000.50", ""]) {
+            await act(async () => {
+                input.value = text;
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            expect(input.value).toBe(text);
+            expect(change).toHaveBeenLastCalledWith(
+                text === "" ? Number.NaN : Number(text.replaceAll(",", "")),
+            );
+        }
+    });
+
+    it("starts dialog entry at the first field rather than its help button", async () => {
+        await act(async () =>
+            root.render(
+                <EntryDialog title="Record a repayment" onSubmit={vi.fn()}>
+                    <MoneyField
+                        name="principal"
+                        label="Principal paid"
+                        help="The amount that reduces the balance."
+                    />
+                </EntryDialog>,
+            ),
+        );
+        await act(async () =>
+            element<HTMLButtonElement>('[data-slot="dialog-trigger"]').click(),
+        );
+        expect(document.activeElement).toBe(
+            element<HTMLInputElement>('input[name="principal"]'),
+        );
+    });
+
     it("limits a property to four loan portions and retains unavailable existing links", async () => {
         const loans: Liability[] = Array.from({ length: 5 }, (_, i) => ({
             id: `loan-${i}`,

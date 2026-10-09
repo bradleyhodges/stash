@@ -54,7 +54,7 @@ export function ReceiptRow({
                             <span className="block max-w-64 truncate font-medium">
                                 {row.description || "Receipt"}
                             </span>
-                            <span className="mt-1 block text-kumo-subtle text-xs">
+                            <span className="mt-1 block text-kumo-subtle text-sm">
                                 {dateLabel(row.date.slice(0, 10))} ·{" "}
                                 {row.accountName}
                             </span>
@@ -108,7 +108,7 @@ export function ReceiptRow({
                                 <p className="break-words font-medium">
                                     {row.description || "Receipt details"}
                                 </p>
-                                <dl className="grid gap-3 text-xs sm:grid-cols-2">
+                                <dl className="grid gap-3 text-sm sm:grid-cols-2">
                                     <div>
                                         <dt className="text-kumo-subtle">
                                             Fees
@@ -148,11 +148,11 @@ export function ReceiptRow({
                                 </dl>
                                 {Object.keys(row.metadata).length > 0 && (
                                     <Collapsible>
-                                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left text-kumo-link text-xs">
+                                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left text-kumo-link text-sm">
                                             Payment metadata
                                         </CollapsibleTrigger>
                                         <CollapsibleContent keepMounted>
-                                            <dl className="mt-3 space-y-2 text-xs">
+                                            <dl className="mt-3 space-y-2 text-sm">
                                                 {Object.entries(
                                                     row.metadata,
                                                 ).map(([key, value]) => (
@@ -177,7 +177,7 @@ export function ReceiptRow({
                                 <h3 className="font-medium">
                                     Connect this payment
                                 </h3>
-                                <p className="text-kumo-subtle text-xs leading-5">
+                                <p className="text-kumo-subtle text-sm leading-5">
                                     {row.classification === "ambiguous"
                                         ? "Several matching rules apply. Assign the correct source to resolve this receipt, or refine your rules for future payments."
                                         : "Assign an income source for this receipt, or create a rule to recognise similar payments automatically."}

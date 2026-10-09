@@ -32,14 +32,14 @@ export function AssetCard({
     );
 
     return (
-        <Frame className="min-w-0 rounded-lg bg-transparent p-0">
+        <Frame className="@container min-w-0 rounded-lg bg-transparent p-0">
             <FramePanel className="flex h-full flex-col overflow-hidden rounded-md p-0 shadow-none">
                 <div className="flex items-start gap-3 p-5">
                     <div className="flex size-11 shrink-0 items-center justify-center text-primary">
                         <Icon className="size-6" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <h3 className="break-words font-semibold text-base">
+                        <h3 className="break-words font-semibold text-[16px]">
                             {asset.name}
                         </h3>
                         {identity && (
@@ -54,8 +54,8 @@ export function AssetCard({
                         )}
                     </div>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-5 gap-y-4 px-5 pb-5">
-                    <div className="col-span-2">
+                <dl className="grid @lg:grid-cols-3 grid-cols-2 items-end gap-x-5 gap-y-4 px-5 pb-5">
+                    <div className="@lg:col-span-1 col-span-2">
                         <dt className="text-muted-foreground text-sm">
                             Recorded value{" "}
                             <span className="ml-1">{asset.currency}</span>

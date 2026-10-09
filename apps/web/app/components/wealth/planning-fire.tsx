@@ -365,6 +365,7 @@ export function PlanningFire() {
                             </Notice>
                         )}
                     <PlanningChart
+                        xLabel="Age"
                         label="Accessible portfolio by age"
                         secondaryLabel={
                             settings.includeSuper

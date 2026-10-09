@@ -84,7 +84,6 @@ export function GoalsView() {
             refined
             title="Savings goals"
             icon={<IconTarget aria-hidden="true" />}
-            description="Make room for what’s next, from an emergency fund to a house deposit."
             actions={<GoalDialog />}
         >
             {!data ? (
@@ -120,11 +119,6 @@ export function GoalsView() {
                     )}
                     <Section
                         title="Your next milestones"
-                        description={
-                            partial
-                                ? "Progress for the goals on this page."
-                                : "Track what you’ve set aside, at your own pace."
-                        }
                         help="Saved amounts are the amounts you record for each goal. Target dates are reminders, not savings forecasts. These amounts are already part of your accounts and do not increase net worth."
                         className="space-y-0! p-0!"
                     >

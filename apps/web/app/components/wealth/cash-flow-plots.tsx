@@ -58,7 +58,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         minTickGap={36}
                         tickFormatter={shortDate}
                         tick={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fill: "var(--color-kumo-subtle)",
                         }}
                         dy={8}
@@ -69,7 +69,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         tickFormatter={compact}
                         width={68}
                         tick={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fill: "var(--color-kumo-subtle)",
                         }}
                     />
@@ -85,7 +85,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                                 | undefined;
                             if (!active || !point) return null;
                             return (
-                                <div className="rounded-xl border bg-background p-3 text-xs shadow-lg">
+                                <div className="rounded-xl border bg-background p-3 text-sm shadow-lg">
                                     <p className="mb-2 font-medium">
                                         {dateLabel(point.date)}
                                         {point.end !== point.date
@@ -116,7 +116,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                     <Bar
                         dataKey="outflow"
                         name="Money out"
-                        fill="#4169e1"
+                        fill="#114df7"
                         radius={[3, 3, 0, 0]}
                         maxBarSize={22}
                         isAnimationActive={false}
@@ -151,7 +151,7 @@ export function SpendingRing({ flow }: { flow: CashFlow }) {
                 </Pie>
             </PieChart>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-kumo-subtle text-xs">Money out</span>
+                <span className="text-kumo-subtle text-sm">Money out</span>
                 <strong className="mt-1 text-xl tabular-nums tracking-tight">
                     {compact(flow.outflow)}
                 </strong>
@@ -163,8 +163,8 @@ export function SpendingRing({ flow }: { flow: CashFlow }) {
 export function MoneySankey({ flow }: { flow: CashFlow }) {
     const data = cashFlowDiagram(flow);
     const height = Math.max(
-        360,
-        (data.nodes.filter((node) => node.kind === "expense").length + 1) * 48,
+        400,
+        (data.nodes.filter((node) => node.kind === "expense").length + 1) * 64,
     );
     const colour = (index: number) => {
         const node = data.nodes[index];
@@ -172,11 +172,11 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
             return node.name === "Employment"
                 ? "#0d9488"
                 : node.name === "Rental income"
-                  ? "#8b5cf6"
+                  ? "#0891b2"
                   : "#64748b";
         if (node?.kind === "surplus") return "#0d9488";
         if (node?.kind === "shortfall") return "#d97706";
-        return "#4169e1";
+        return "#114df7";
     };
     return (
         <div
@@ -188,10 +188,10 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                 <Sankey
                     data={data}
                     nodeWidth={8}
-                    nodePadding={26}
+                    nodePadding={44}
                     iterations={48}
                     sort={false}
-                    margin={{ top: 34, bottom: 18, left: 154, right: 170 }}
+                    margin={{ top: 34, bottom: 22, left: 164, right: 190 }}
                     node={({ x, y, width, height, index }) => {
                         const node = data.nodes[index];
                         if (!node) return null;
@@ -232,7 +232,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                                               : "start"
                                     }
                                     fill="currentColor"
-                                    fontSize={12}
+                                    fontSize={14}
                                     fontWeight={500}
                                 >
                                     {label}
@@ -240,10 +240,10 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                                 {!centre && (
                                     <text
                                         x={labelX}
-                                        y={labelY + 18}
+                                        y={labelY + 20}
                                         textAnchor={left ? "end" : "start"}
                                         fill="var(--color-kumo-subtle)"
-                                        fontSize={11}
+                                        fontSize={13}
                                     >
                                         {money(node.amount)}
                                     </text>

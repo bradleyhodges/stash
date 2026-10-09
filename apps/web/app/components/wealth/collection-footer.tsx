@@ -17,9 +17,12 @@ export function CollectionFooter({
 }) {
     if (page === 1 && !hasMore)
         return (
-            <p className="flex items-center gap-2 p-4 pt-2! text-kumo-subtle text-xs tabular-nums sm:p-5">
+            <p
+                data-collection-footer
+                className="flex items-center gap-2 p-4 pt-2! text-kumo-subtle text-xs tabular-nums sm:p-5"
+            >
                 {total} {total === 1 ? "record" : "records"}
-                {visible && visible !== total && (
+                {visible !== undefined && visible !== total && (
                     <span role="status">({visible} visible)</span>
                 )}
             </p>
@@ -36,7 +39,7 @@ export function CollectionFooter({
                 className="flex items-center gap-2 text-kumo-subtle tabular-nums"
             >
                 Page {page} · {total} records
-                {visible && visible !== total && (
+                {visible !== undefined && visible !== total && (
                     <span role="status">({visible} visible)</span>
                 )}
             </p>

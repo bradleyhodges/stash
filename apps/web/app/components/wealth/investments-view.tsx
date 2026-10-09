@@ -46,12 +46,7 @@ export function InvestmentsView() {
     const query = useWealth(page);
     const data = query.data;
     return (
-        <Workspace
-            refined
-            title="Investments"
-            description="Shares, ETFs and other holdings, with every trade and distribution kept on record."
-            actions={<TradeDialog />}
-        >
+        <Workspace refined title="Investments" actions={<TradeDialog />}>
             {!data ? (
                 <LoadState
                     error={query.error}
@@ -405,13 +400,15 @@ function TradeDialog({ holding }: { holding?: Holding }) {
                             <option value="other">Other</option>
                         </SelectField>
                     </FormGrid>
-                    <Field
-                        name="name"
-                        label="Holding name"
-                        maxLength={160}
-                        required
-                    />
-                    <CurrencyField />
+                    <FormGrid>
+                        <Field
+                            name="name"
+                            label="Holding name"
+                            maxLength={160}
+                            required
+                        />
+                        <CurrencyField />
+                    </FormGrid>
                 </>
             )}
             <FormGrid>
@@ -428,7 +425,7 @@ function TradeDialog({ holding }: { holding?: Holding }) {
                     required
                 />
             </FormGrid>
-            <FormGrid>
+            <div className="grid gap-4 sm:grid-cols-3">
                 <NumberField
                     name="units"
                     label="Units"
@@ -446,12 +443,13 @@ function TradeDialog({ holding }: { holding?: Holding }) {
                     inputMode="decimal"
                     required
                 />
-            </FormGrid>
-            <MoneyField
-                name="fees"
-                label="Brokerage and fees"
-                defaultValue={0}
-            />
+                <MoneyField
+                    currency={holding?.currency}
+                    name="fees"
+                    label="Brokerage and fees"
+                    defaultValue={0}
+                />
+            </div>
         </EntryDialog>
     );
 }
@@ -530,11 +528,13 @@ function DividendDialog({ holding }: { holding: Holding }) {
         >
             <FormGrid>
                 <MoneyField
+                    currency={holding?.currency}
                     name="amount"
-                    label={`Gross distribution (${holding.currency})`}
+                    label="Gross distribution"
                     min="0.01"
                 />
                 <MoneyField
+                    currency={holding?.currency}
                     name="withheld"
                     label="Tax withheld"
                     defaultValue={0}
@@ -542,6 +542,7 @@ function DividendDialog({ holding }: { holding: Holding }) {
             </FormGrid>
             <FormGrid>
                 <MoneyField
+                    currency={holding?.currency}
                     name="franking"
                     label="Franking credits"
                     defaultValue={0}

@@ -28,7 +28,7 @@ export default function PreferencesPage() {
                     title="Appearance"
                     help="Choose how Stash looks on this device. Your theme follows this browser."
                 >
-                    <div className="max-w-sm">
+                    <div className="min-w-0">
                         <SelectField
                             label="Colour theme"
                             value={mounted ? (theme ?? "system") : "system"}
@@ -48,7 +48,7 @@ export default function PreferencesPage() {
                     <WeekPreference />
                 </Section>
                 <Section title="Your account">
-                    <dl className="grid grid-cols-[110px_1fr] gap-3 text-base">
+                    <dl className="grid grid-cols-[80px_minmax(0,1fr)] gap-3 text-sm sm:grid-cols-[110px_minmax(0,1fr)] [&_dd]:break-words">
                         <dt className="text-kumo-subtle">Name</dt>
                         <dd>{user?.user?.name ?? "Not provided"}</dd>
                         <dt className="text-kumo-subtle">Email</dt>

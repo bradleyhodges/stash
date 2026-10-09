@@ -52,14 +52,14 @@ export function NetWorthChart({
         >
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-kumo-subtle text-sm">
                         Latest complete snapshot
                     </p>
                     <p className="mt-1 font-semibold text-3xl tabular-nums tracking-tight">
                         {last ? money(last.value) : "Not recorded"}
                     </p>
                     {last && (
-                        <p className="mt-1 text-kumo-subtle text-xs">
+                        <p className="mt-1 text-kumo-subtle text-sm">
                             {dateLabel(last.date)}
                         </p>
                     )}
@@ -82,7 +82,7 @@ export function NetWorthChart({
                             aria-pressed={range === value}
                             aria-controls={id}
                             onClick={() => setRange(value)}
-                            className={`min-h-10 min-w-12 rounded-md px-3 text-xs transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.96] ${range === value ? "bg-background font-semibold text-primary shadow-sm" : "text-kumo-subtle hover:text-foreground"}`}
+                            className={`min-h-10 min-w-12 rounded-md px-3 text-sm transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.96] ${range === value ? "bg-background font-semibold text-primary shadow-sm" : "text-kumo-subtle hover:text-foreground"}`}
                         >
                             {label}
                         </button>
@@ -144,7 +144,7 @@ export function NetWorthChart({
                                     )
                                         return null;
                                     return (
-                                        <div className="rounded-lg border border-kumo-line bg-background p-3 text-xs shadow-md">
+                                        <div className="rounded-lg border border-kumo-line bg-background p-3 text-sm shadow-md">
                                             <p className="text-kumo-subtle">
                                                 {dateLabel(point.date)}
                                             </p>
@@ -159,7 +159,7 @@ export function NetWorthChart({
                                 <Dot />
                             </Area>
                         </EvilAreaChart>
-                        <div className="flex flex-wrap items-center gap-2 border-kumo-line border-t pt-4 text-xs">
+                        <div className="flex flex-wrap items-center gap-2 border-kumo-line border-t pt-4 text-sm">
                             <ToneBadge
                                 tone={(change ?? 0) < 0 ? "amber" : "green"}
                             >
@@ -200,7 +200,7 @@ export function NetWorthChart({
                                   ? "Your history starts with a snapshot"
                                   : "No snapshots in this period"}
                         </p>
-                        <p className="max-w-sm text-kumo-subtle text-xs leading-5">
+                        <p className="max-w-sm text-kumo-subtle text-sm leading-5">
                             {range === "all"
                                 ? "Record your current values using Record snapshot above. Two complete dates are needed to show a trend."
                                 : "Try a longer period to see more of your recorded history."}
@@ -209,7 +209,7 @@ export function NetWorthChart({
                 )}
             </div>
             {partial && (
-                <p className="text-kumo-subtle text-xs">
+                <p className="text-kumo-subtle text-sm">
                     Showing the snapshots loaded on this page. Open history for
                     older records.
                 </p>

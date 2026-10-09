@@ -25,7 +25,7 @@ export function PlanningView() {
         <Workspace
             refined
             title="Planning"
-            description="Explore your next financial decision with transparent assumptions and calculations. Scenario results are estimates, shown in Australian dollars."
+            description="Compare scenarios in Australian dollars. Results are estimates."
         >
             <Tabs
                 value={tool}

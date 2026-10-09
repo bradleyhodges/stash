@@ -273,7 +273,7 @@ export function PropertyAdditionalFields({
                     defaultValue={value?.moveOutDate ?? ""}
                 />
             </FormGrid>
-            <p className="text-kumo-subtle text-xs">
+            <p className="text-kumo-subtle text-sm">
                 These dates record your own occupancy. Configure tenants and
                 rental income in Income.
             </p>

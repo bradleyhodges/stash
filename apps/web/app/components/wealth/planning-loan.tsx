@@ -12,7 +12,7 @@ import {
 import { useState } from "react";
 import { type LoanScenario, projectLoanPayoff } from "@/lib/finance/loan";
 import { money } from "@/lib/wealth/format";
-import { FormGrid } from "./form";
+import { FormGrid, OptionalFields } from "./form";
 import {
     PlanningChart,
     PlanningError,
@@ -75,7 +75,7 @@ export function PlanningLoan() {
                         onValueChange={(value) =>
                             update("monthlyPayment", value)
                         }
-                        hint="The total payment covers interest, fees and principal."
+                        help="The total payment covers interest, fees and principal."
                     />
                     <PlanningNumber
                         label="Extra monthly payment (AUD)"
@@ -86,30 +86,45 @@ export function PlanningLoan() {
                             setPage(1);
                         }}
                     />
-                    <PlanningNumber
-                        label="Monthly fee (AUD)"
-                        value={input.monthlyFee ?? 0}
-                        onValueChange={(value) => update("monthlyFee", value)}
-                    />
-                    <PlanningNumber
-                        label="Projection limit (months)"
-                        min="1"
-                        max="1200"
-                        step="1"
-                        value={input.maxMonths ?? 600}
-                        onValueChange={(value) => update("maxMonths", value)}
-                    />
                 </FormGrid>
-                <Notice>
-                    Interest is the annual nominal rate divided by 12, rounded
-                    to cents each month. Fees are charged before the
-                    end-of-month payment; the last payment is reduced to the
-                    amount owing. Daily interest, rate changes, offset accounts,
-                    redraw and exit fees are outside this scenario.
-                </Notice>
+                <OptionalFields title="Fees & calculation assumptions">
+                    <FormGrid>
+                        <PlanningNumber
+                            label="Monthly fee (AUD)"
+                            value={input.monthlyFee ?? 0}
+                            onValueChange={(value) =>
+                                update("monthlyFee", value)
+                            }
+                        />
+                        <PlanningNumber
+                            label="Projection limit (months)"
+                            min="1"
+                            max="1200"
+                            step="1"
+                            value={input.maxMonths ?? 600}
+                            onValueChange={(value) =>
+                                update("maxMonths", value)
+                            }
+                        />
+                    </FormGrid>
+                    <Notice>
+                        Interest is the annual nominal rate divided by 12,
+                        rounded to cents each month. Fees are charged before the
+                        end-of-month payment; the last payment is reduced to the
+                        amount owing. Daily interest, rate changes, offset
+                        accounts, redraw and exit fees are outside this
+                        scenario.
+                    </Notice>
+                </OptionalFields>
             </Section>
             <PlanningError message={error ?? base.error} />
-            {result && (
+            {input.principal === 0 && (
+                <p className="text-muted-foreground text-sm">
+                    Enter a loan balance and monthly payment to see your payoff
+                    timeline.
+                </p>
+            )}
+            {result && input.principal > 0 && (
                 <>
                     {result.status === "non-amortising" && (
                         <Notice>
@@ -163,6 +178,7 @@ export function PlanningLoan() {
                     />
                     {result.schedule.length > 1 && (
                         <PlanningChart
+                            xLabel="Month"
                             label="Balance owing by month"
                             points={[
                                 { x: 0, value: input.principal },

@@ -38,7 +38,7 @@ const ink = "#152238",
     muted = "#637083",
     blue = "#114df7",
     line = "#e6eaf0";
-const small = { fontSize: "13px", lineHeight: "20px", color: muted };
+const small = { fontSize: "14px", lineHeight: "21px", color: muted };
 /** Table-based layout and inline styles keep the digest readable in Outlook and mobile clients. */
 export function NotificationEmail({
     application,
@@ -94,8 +94,6 @@ export function NotificationEmail({
                             <Text
                                 style={{
                                     ...small,
-                                    letterSpacing: "1px",
-                                    textTransform: "uppercase",
                                     margin: "0 0 8px",
                                 }}
                             >
@@ -135,7 +133,7 @@ export function NotificationEmail({
                                 }}
                             >
                                 <Text style={{ ...small, margin: "0 0 8px" }}>
-                                    NET WEALTH · AUD
+                                    Net wealth · AUD
                                 </Text>
                                 <Heading
                                     as="h2"
@@ -163,7 +161,7 @@ export function NotificationEmail({
                             </Section>
                             <Section style={{ padding: "24px 0" }}>
                                 <Text style={{ ...small, margin: "0 0 6px" }}>
-                                    SPENDING · AUD
+                                    Spending · AUD
                                 </Text>
                                 <Heading
                                     as="h2"

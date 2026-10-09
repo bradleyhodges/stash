@@ -52,13 +52,13 @@ export function GoalProgressCard({
             </div>
             <div className="space-y-4 p-4 sm:p-5">
                 <div>
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-kumo-subtle text-sm">
                         Set aside · {goal.currency}
                     </p>
                     <p className="mt-1 font-semibold text-2xl tabular-nums tracking-tight">
                         {money(goal.savedAmount, goal.currency)}
                     </p>
-                    <p className="mt-1 text-kumo-subtle text-xs tabular-nums">
+                    <p className="mt-1 text-kumo-subtle text-sm tabular-nums">
                         of {money(goal.targetAmount, goal.currency)}
                     </p>
                 </div>
@@ -68,7 +68,7 @@ export function GoalProgressCard({
                         label={`${goal.name} progress`}
                         tone={tone}
                     />
-                    <div className="flex flex-wrap justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex flex-wrap justify-between gap-2 text-sm tabular-nums">
                         <span className="font-medium">
                             {progress.percent.toFixed(0)}% saved
                         </span>
@@ -79,7 +79,7 @@ export function GoalProgressCard({
                         </span>
                     </div>
                 </div>
-                <p className="flex items-center gap-1.5 border-kumo-line border-t pt-3 text-kumo-subtle text-xs">
+                <p className="flex items-center gap-1.5 border-kumo-line border-t pt-3 text-kumo-subtle text-sm">
                     <IconCalendar className="size-3.5" aria-hidden="true" />
                     {goal.targetDate
                         ? `Target ${dateLabel(goal.targetDate)}`

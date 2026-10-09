@@ -25,7 +25,7 @@ export function BalanceBreakdown({
             description={`${summary.incomplete ? "Known balances" : "Current recorded balances"} · AUD`}
             help="Assets and super make up what you own. Liabilities are subtracted to calculate net worth. These totals cover all records, not just the accounts shown below."
         >
-            <p className="text-kumo-subtle text-xs">
+            <p className="text-kumo-subtle text-sm">
                 Assets + super − liabilities
             </p>
             <div
@@ -35,10 +35,10 @@ export function BalanceBreakdown({
                 {owned > 0 && (
                     <>
                         <span
-                            className="bg-blue-500"
+                            className="bg-primary"
                             style={{ width: `${assetsShare}%` }}
                         />
-                        <span className="flex-1 bg-violet-500" />
+                        <span className="flex-1 bg-teal-500" />
                     </>
                 )}
             </div>
@@ -47,12 +47,12 @@ export function BalanceBreakdown({
                     {
                         label: "Assets",
                         value: summary.assets,
-                        color: "bg-blue-500",
+                        color: "bg-primary",
                     },
                     {
                         label: "Superannuation",
                         value: summary.super,
-                        color: "bg-violet-500",
+                        color: "bg-teal-500",
                     },
                     {
                         label: "Less liabilities",
@@ -119,7 +119,7 @@ export function BalanceBreakdown({
                             <span className="block font-medium text-sm group-hover:text-primary">
                                 {item.title}
                             </span>
-                            <span className="mt-0.5 block text-kumo-subtle text-xs">
+                            <span className="mt-0.5 block text-kumo-subtle text-sm">
                                 {item.detail}
                             </span>
                         </span>
