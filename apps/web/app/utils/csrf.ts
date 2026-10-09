@@ -4,7 +4,7 @@ import {
     CSRF_COOKIE_OPTIONS,
     createPortalCsrfToken,
     isPortalCsrfToken,
-    PORTAL_CSRF_HEADER,
+    PORTAL_CSRF_RENDER_HEADER,
     readPortalCsrfToken,
 } from "@/lib/auth/csrf-token";
 
@@ -18,7 +18,7 @@ export const getCsrfToken = async () => {
 
     // The proxy sets this on the same request that issues the cookie. The
     // browser does not send that cookie back until the next request.
-    const headerToken = (await headers()).get(PORTAL_CSRF_HEADER);
+    const headerToken = (await headers()).get(PORTAL_CSRF_RENDER_HEADER);
 
     return isPortalCsrfToken(headerToken) ? headerToken : null;
 };

@@ -6,7 +6,7 @@ import { resolveDeferredLaunchProxyRewrite } from "@/app/utils/deferred-launch-p
 import {
     CSRF_COOKIE_NAME,
     CSRF_COOKIE_OPTIONS,
-    PORTAL_CSRF_HEADER,
+    portalCsrfRequestHeaders,
     resolvePortalCsrfToken,
 } from "@/lib/auth/csrf-token";
 import { applyPortalContentSecurityPolicyReportOnly } from "@/lib/content-security-policy";
@@ -90,8 +90,7 @@ export const proxy: NextProxy = async (request, event) => {
     const { token: csrfToken } = resolvePortalCsrfToken(
         request.cookies.get(CSRF_COOKIE_NAME)?.value,
     );
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set(PORTAL_CSRF_HEADER, csrfToken);
+    const requestHeaders = portalCsrfRequestHeaders(request.headers, csrfToken);
 
     const [noseconeResponse, authResult] = await Promise.all([
         securityHeaders(),

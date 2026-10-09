@@ -7,6 +7,31 @@ export const validWealthCsrf = (cookie: unknown, submitted: unknown): boolean =>
     isPortalCsrfToken(submitted) &&
     timingSafeEqual(Buffer.from(cookie), Buffer.from(submitted));
 
+/** Explicit public origin supports reverse proxies without trusting forwarded host headers. */
+export function validWealthOrigin(
+    request: Request,
+    configuredOrigin = process.env.STASH_PUBLIC_ORIGIN ??
+        process.env.NEXTAUTH_URL,
+): boolean {
+    try {
+        const expected = new URL(configuredOrigin ?? request.url);
+        if (
+            !["https:", "http:"].includes(expected.protocol) ||
+            expected.username ||
+            expected.password
+        )
+            return false;
+        if (
+            configuredOrigin &&
+            (expected.pathname !== "/" || expected.search || expected.hash)
+        )
+            return false;
+        return request.headers.get("origin") === expected.origin;
+    } catch {
+        return false;
+    }
+}
+
 export class WealthAccessError extends Error {
     constructor(
         message: string,

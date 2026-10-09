@@ -1,7 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { readWealthJson, validWealthCsrf } from "./security";
+import {
+    PORTAL_CSRF_HEADER,
+    PORTAL_CSRF_RENDER_HEADER,
+    portalCsrfRequestHeaders,
+} from "../auth/csrf-token";
+import { readWealthJson, validWealthCsrf, validWealthOrigin } from "./security";
 
 describe("wealth request boundary", () => {
+    it("keeps submitted CSRF evidence separate from the render fallback", () => {
+        const token = "a".repeat(128);
+        const absent = portalCsrfRequestHeaders(new Headers(), token);
+        expect(absent.get(PORTAL_CSRF_HEADER)).toBeNull();
+        expect(absent.get(PORTAL_CSRF_RENDER_HEADER)).toBe(token);
+        const submitted = portalCsrfRequestHeaders(
+            new Headers({
+                [PORTAL_CSRF_HEADER]: "b".repeat(128),
+                [PORTAL_CSRF_RENDER_HEADER]: "untrusted",
+            }),
+            token,
+        );
+        expect(submitted.get(PORTAL_CSRF_HEADER)).toBe("b".repeat(128));
+        expect(submitted.get(PORTAL_CSRF_RENDER_HEADER)).toBe(token);
+        expect(validWealthCsrf(token, submitted.get(PORTAL_CSRF_HEADER))).toBe(
+            false,
+        );
+    });
+    it("uses the configured public origin behind a reverse proxy", () => {
+        const request = new Request("https://localhost:4736/api/income", {
+            headers: { origin: "https://web.stash.localhost" },
+        });
+        expect(validWealthOrigin(request, "https://web.stash.localhost")).toBe(
+            true,
+        );
+        expect(validWealthOrigin(request, "https://different.test")).toBe(
+            false,
+        );
+        expect(
+            validWealthOrigin(request, "https://web.stash.localhost/path"),
+        ).toBe(false);
+        expect(validWealthOrigin(request, "invalid")).toBe(false);
+        expect(
+            validWealthOrigin(request, "https://user:pass@web.stash.localhost"),
+        ).toBe(false);
+        expect(
+            validWealthOrigin(
+                new Request(request.url),
+                "https://web.stash.localhost",
+            ),
+        ).toBe(false);
+        const spoofed = new Request(request.url, {
+            headers: {
+                origin: "https://attacker.test",
+                "x-forwarded-host": "attacker.test",
+            },
+        });
+        expect(validWealthOrigin(spoofed, "https://web.stash.localhost")).toBe(
+            false,
+        );
+    });
     it("accepts only matching valid tokens", () => {
         const token = "a".repeat(128);
         expect(validWealthCsrf(token, token)).toBe(true);

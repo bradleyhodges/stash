@@ -2,6 +2,7 @@ import { customAlphabet } from "nanoid";
 
 export const CSRF_COOKIE_NAME = "csrfToken";
 export const PORTAL_CSRF_HEADER = "x-portal-csrf-token";
+export const PORTAL_CSRF_RENDER_HEADER = "x-portal-csrf-render-token";
 export const CSRF_TOKEN_LENGTH = 128;
 
 export const CSRF_COOKIE_OPTIONS = {
@@ -39,3 +40,10 @@ export const resolvePortalCsrfToken = (cookieValue: string | undefined) => {
 
     return { token: createPortalCsrfToken(), issued: true as const };
 };
+
+/** Only the rendering fallback is injected; submitted CSRF evidence must remain untouched. */
+export function portalCsrfRequestHeaders(incoming: Headers, token: string) {
+    const headers = new Headers(incoming);
+    headers.set(PORTAL_CSRF_RENDER_HEADER, token);
+    return headers;
+}
