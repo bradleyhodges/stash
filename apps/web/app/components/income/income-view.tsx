@@ -64,8 +64,13 @@ const sections = {
     rules: "Matching rules",
     stripe: "Stripe",
 };
-export function IncomeView() {
-    const [section, setSection] = useState<keyof typeof sections>("employment");
+export function IncomeView({
+    initialSection = "employment",
+}: {
+    initialSection?: keyof typeof sections;
+}) {
+    const [section, setSection] =
+        useState<keyof typeof sections>(initialSection);
     const [page, setPage] = useState(1);
     const query = useIncome(page, section === "stripe");
     const state = query.data;

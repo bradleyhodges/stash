@@ -1,3 +1,4 @@
+import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -67,6 +68,19 @@ vi.mock("@/lib/wealth/client", () => ({
     }),
     useWealthCommand: () => vi.fn(),
 }));
+vi.mock("@/lib/wealth/budget-plan", () => ({
+    useBudgetPlan: () => ({
+        data: composeBudgetPlan(
+            {
+                budgets: budgetItems,
+                employments: [],
+                rentals: [],
+                liabilities: [],
+            },
+            "2026-10-09",
+        ),
+    }),
+}));
 let root: Root;
 let container: HTMLDivElement;
 beforeAll(() => {
@@ -119,37 +133,20 @@ function button(text: string) {
 describe("wealth insight interactions", () => {
     it("filters budget details without changing the monthly plan totals and can recover from no matches", async () => {
         await act(async () => root.render(<BudgetView />));
-        expect(
-            container.querySelectorAll('[data-slot="collapsible"]'),
-        ).toHaveLength(2);
+        expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
         expect(container.textContent).toContain("$2,790.00");
+        expect(container.querySelector('[role="tab"]')).toBeNull();
         await search("budgetSearch", "insurance");
-        expect(
-            container.querySelectorAll('[data-slot="collapsible"]'),
-        ).toHaveLength(1);
-        expect(
-            container.querySelector('[data-slot="collapsible"]')?.textContent,
-        ).toContain("Yearly");
+        expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+        expect(container.querySelector("tbody")?.textContent).toContain(
+            "Yearly",
+        );
         expect(container.textContent).toContain("$2,790.00");
         await search("budgetSearch", "no match");
-        expect(container.textContent).toContain("No matching budget items");
+        expect(container.textContent).toContain("No matching items");
         await act(async () => button("Clear filters").click());
-        expect(
-            container.querySelectorAll('[data-slot="collapsible"]'),
-        ).toHaveLength(2);
-        const income =
-            container.querySelector<HTMLButtonElement>(
-                '[role="tab"][data-state="inactive"]',
-            ) ??
-            Array.from(
-                container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-            ).find((node) => node.textContent === "Income");
-        if (!income) throw new Error("Income tab missing");
-        await act(async () => income.click());
-        const panel = container.querySelector('[role="tabpanel"]');
-        expect(panel?.textContent).toContain("Salary");
-        expect(panel?.textContent).not.toContain("Insurance");
-        expect(panel?.getAttribute("aria-labelledby")).toBe(income.id);
+        expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
+        expect(container.querySelector('a[href="/income"]')).not.toBeNull();
     });
     it("shows no-match feedback for goals and restores the existing progress card", async () => {
         await act(async () => root.render(<GoalsView />));

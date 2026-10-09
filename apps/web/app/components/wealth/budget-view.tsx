@@ -1,12 +1,7 @@
 "use client";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "@repo/design-system/components/collapsible";
-
+import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
+import type { PlanEntry, PlanSource } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-
 import {
     Table,
     TableBody,
@@ -15,37 +10,21 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
-
-import { Tabs } from "@repo/design-system/components/tabs";
-
 import {
     IconArchive,
-    IconChevronRight,
+    IconArrowUpRight,
     IconPencil,
     IconSearch,
     IconWallet,
 } from "@tabler/icons-react";
-
 import { useState } from "react";
-
-import { useWealth, useWealthCommand } from "@/lib/wealth/client";
-
-import { dateLabel, money } from "@/lib/wealth/format";
-
-import {
-    budgetGroups,
-    FREQUENCY_LABELS,
-    monthlyAmount,
-} from "@/lib/wealth/presentation";
-
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+import { useWealthCommand } from "@/lib/wealth/client";
+import { money } from "@/lib/wealth/format";
 import type { Budget, Frequency } from "@/lib/wealth/types";
-
 import { BudgetInsights } from "./budget-insights";
-
 import { CollectionFooter } from "./collection-footer";
-
 import { CurrencyField, RecurringAmount } from "./common-fields";
-
 import {
     EntryDialog,
     Field,
@@ -56,11 +35,7 @@ import {
     SelectField,
     today,
 } from "./form";
-
-import { ViewTabsList, ViewTabsPanel } from "./view-tabs";
-
-import styles from "./wealth-visuals.module.css";
-
+import { ToneBadge } from "./wealth-visuals";
 import {
     EmptyState,
     LoadState,
@@ -70,45 +45,46 @@ import {
     Workspace,
 } from "./workspace";
 
+const sources: Record<PlanSource, string> = {
+    employment: "Employment",
+    rental: "Rental income",
+    liability: "Loan repayments",
+    budget: "Other income & spending",
+};
+
 export function BudgetView() {
-    const [page, setPage] = useState(1);
-
-    const [direction, setDirection] = useState<Budget["direction"]>("expense");
-
+    const query = useBudgetPlan();
     const [search, setSearch] = useState("");
-
-    const [frequency, setFrequency] = useState("all");
-
-    const query = useWealth(page);
-
+    const [source, setSource] = useState("all");
+    const [page, setPage] = useState(1);
     const data = query.data;
-
-    const items =
-        data?.budgets.filter((item) => item.direction === direction) ?? [];
-
-    const filtered = items.filter(
-        (item) =>
-            item.name
+    const entries =
+        data?.entries.filter(
+            (entry) => !entry.endDate || entry.endDate >= data.asOf,
+        ) ?? [];
+    const filtered = entries.filter(
+        (entry) =>
+            (source === "all" || entry.source === source) &&
+            `${entry.name} ${entry.detail}`
                 .toLocaleLowerCase()
-                .includes(search.trim().toLocaleLowerCase()) &&
-            (frequency === "all" || item.frequency === frequency),
+                .includes(search.trim().toLocaleLowerCase()),
     );
-
-    const groups = budgetGroups(filtered);
-
-    const hasFilters = search.length > 0 || frequency !== "all";
-
-    const resetFilters = () => {
+    const visible = filtered.slice((page - 1) * 50, page * 50);
+    const hasFilters = search !== "" || source !== "all";
+    const reset = () => {
         setSearch("");
-        setFrequency("all");
+        setSource("all");
+        setPage(1);
     };
-
+    const linkedCount = entries.filter(
+        (entry) => entry.source !== "budget",
+    ).length;
     return (
         <Workspace
             refined
             title="Budget"
             icon={<IconWallet aria-hidden="true" />}
-            actions={<BudgetDialog direction={direction} />}
+            actions={<BudgetDialog />}
         >
             {!data ? (
                 <LoadState
@@ -117,14 +93,22 @@ export function BudgetView() {
                 />
             ) : (
                 <>
-                    <BudgetInsights
-                        items={data.budgets}
-                        partial={
-                            data.pagination.budgets.total > data.budgets.length
-                        }
-                    />
+                    {query.error && (
+                        <Notice>
+                            Your plan could not be refreshed. These are the last
+                            loaded amounts.{" "}
+                            <Button
+                                variant="ghost"
+                                onClick={() => void query.refetch()}
+                            >
+                                Try again
+                            </Button>
+                        </Notice>
+                    )}
+                    <BudgetInsights plan={data} />
                     <Section
-                        title="Your plan"
+                        title="One connected plan"
+                        description="Income and repayments update here when you change their original records."
                         actions={
                             <TextLink href="/bills">
                                 Open bills calendar
@@ -132,248 +116,144 @@ export function BudgetView() {
                         }
                         className="space-y-0! p-0!"
                     >
-                        <Tabs
-                            value={direction}
-                            onValueChange={(value) => {
-                                setDirection(value as Budget["direction"]);
-                                resetFilters();
-                            }}
-                        >
-                            <div className="px-4">
-                                <ViewTabsList
-                                    label="Budget direction"
-                                    items={[
-                                        { value: "expense", label: "Spending" },
-
-                                        { value: "income", label: "Income" },
-                                    ]}
-                                />
-                            </div>
-                            <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b p-4">
-                                <Field
-                                    name="budgetSearch"
-                                    label="Search budget items"
-                                    showLabel={false}
-                                    type="search"
-                                    placeholder="Search your plan…"
-                                    value={search}
-                                    onChange={(event) =>
-                                        setSearch(event.target.value)
-                                    }
-                                    containerClassName="min-w-40 flex-1 sm:max-w-80"
-                                    className="pl-9"
-                                    icon={
-                                        <IconSearch
-                                            className="pointer-events-none absolute top-2.5 left-3 size-4 text-kumo-subtle"
-                                            aria-hidden="true"
-                                        />
-                                    }
-                                />
-                                <ListSelectField
-                                    label="Payment frequency"
-                                    showLabel={false}
-                                    value={frequency}
-                                    onValueChange={(value) =>
-                                        setFrequency(String(value))
-                                    }
-                                    items={[
-                                        {
-                                            value: "all",
-                                            label: "All frequencies",
-                                        },
-                                        ...Object.entries(FREQUENCY_LABELS).map(
-                                            ([value, label]) => ({
-                                                value,
-                                                label,
-                                            }),
-                                        ),
-                                    ]}
-                                    containerClassName="min-w-40"
-                                />
-                                {hasFilters && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={resetFilters}
-                                    >
-                                        Clear filters
-                                    </Button>
-                                )}
-                                <span
-                                    className="text-kumo-subtle text-sm tabular-nums sm:ml-auto"
-                                    role="status"
-                                >
-                                    {filtered.length} of {items.length} items on
-                                    this page
-                                </span>
-                            </div>
-                            <ViewTabsPanel value={direction}>
-                                {groups.length ? (
-                                    <div className="space-y-2 p-2">
-                                        {groups.map((group) => (
-                                            <Collapsible
-                                                key={group.key}
-                                                defaultOpen
-                                                className="group overflow-hidden rounded-lg border border-kumo-line"
-                                            >
-                                                <CollapsibleTrigger className="flex min-h-10 min-h-14 w-full cursor-pointer list-none flex-wrap items-center gap-2 bg-kumo-tint/50 px-3 py-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
-                                                    <IconChevronRight
-                                                        aria-hidden="true"
-                                                        className={`${styles.chevron} size-4 shrink-0 text-kumo-subtle group-data-open:rotate-90`}
-                                                    />
-                                                    <span className="font-semibold">
-                                                        {
-                                                            FREQUENCY_LABELS[
-                                                                group.frequency
-                                                            ]
-                                                        }
-                                                    </span>
-                                                    <span className="rounded border border-kumo-line bg-background px-1.5 text-kumo-subtle text-sm tabular-nums">
-                                                        {group.items.length}
-                                                    </span>
-                                                    <span className="text-kumo-subtle text-sm">
-                                                        {group.currency}
-                                                    </span>
-                                                    <span className="ml-auto text-right text-sm">
-                                                        <span className="font-medium tabular-nums">
-                                                            {money(
-                                                                group.monthly,
-                                                                group.currency,
-                                                            )}
-                                                        </span>
-                                                        <span className="text-kumo-subtle">
-                                                            {" "}
-                                                            / month
-                                                        </span>
-                                                    </span>
-                                                </CollapsibleTrigger>
-                                                <CollapsibleContent keepMounted>
-                                                    <Table>
-                                                        <TableHeader>
-                                                            <TableRow>
-                                                                <TableHead>
-                                                                    Item
-                                                                </TableHead>
-                                                                <TableHead className="text-right">
-                                                                    Each payment
-                                                                </TableHead>
-                                                                <TableHead className="text-right">
-                                                                    Monthly
-                                                                    equivalent
-                                                                </TableHead>
-                                                                <TableHead>
-                                                                    Schedule
-                                                                    anchor
-                                                                </TableHead>
-                                                                <TableHead>
-                                                                    <span className="sr-only">
-                                                                        Actions
-                                                                    </span>
-                                                                </TableHead>
-                                                            </TableRow>
-                                                        </TableHeader>
-                                                        <TableBody>
-                                                            {group.items.map(
-                                                                (item) => (
-                                                                    <TableRow
-                                                                        key={
-                                                                            item.id
-                                                                        }
-                                                                    >
-                                                                        <TableCell className="min-w-40 font-medium">
-                                                                            {
-                                                                                item.name
-                                                                            }
-                                                                        </TableCell>
-                                                                        <TableCell className="text-right tabular-nums">
-                                                                            {money(
-                                                                                item.amount,
-                                                                                item.currency,
-                                                                            )}
-                                                                        </TableCell>
-                                                                        <TableCell className="text-right tabular-nums">
-                                                                            {money(
-                                                                                monthlyAmount(
-                                                                                    item,
-                                                                                ),
-                                                                                item.currency,
-                                                                            )}
-                                                                        </TableCell>
-                                                                        <TableCell className="whitespace-nowrap text-kumo-subtle">
-                                                                            {dateLabel(
-                                                                                item.nextDue,
-                                                                            )}
-                                                                        </TableCell>
-                                                                        <TableCell>
-                                                                            <div className="flex justify-end gap-1">
-                                                                                <BudgetDialog
-                                                                                    budget={
-                                                                                        item
-                                                                                    }
-                                                                                />
-                                                                                <ArchiveBudget
-                                                                                    budget={
-                                                                                        item
-                                                                                    }
-                                                                                />
-                                                                            </div>
-                                                                        </TableCell>
-                                                                    </TableRow>
-                                                                ),
-                                                            )}
-                                                        </TableBody>
-                                                    </Table>
-                                                </CollapsibleContent>
-                                            </Collapsible>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <EmptyState
-                                        title={
-                                            hasFilters
-                                                ? "No matching budget items"
-                                                : direction === "expense"
-                                                  ? "Start with your regular expenses"
-                                                  : "Add your regular income"
-                                        }
-                                        description={
-                                            hasFilters
-                                                ? "Try another name or payment frequency. Your plan totals above still include every item on this page."
-                                                : direction === "expense"
-                                                  ? "Rent, insurance, subscriptions and groceries all fit here. Add them at the frequency you actually pay."
-                                                  : "Plan for salary, rental income and regular side income at the frequency you receive it."
-                                        }
-                                        action={
-                                            hasFilters ? (
-                                                <Button
-                                                    variant="secondary"
-                                                    onClick={resetFilters}
-                                                >
-                                                    Clear filters
-                                                </Button>
-                                            ) : (
-                                                <BudgetDialog
-                                                    direction={direction}
-                                                />
-                                            )
-                                        }
+                        <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b px-4 py-3 text-sm">
+                            <ToneBadge tone="blue">
+                                {linkedCount} linked{" "}
+                                {linkedCount === 1 ? "source" : "sources"}
+                            </ToneBadge>
+                            <span className="text-kumo-subtle">
+                                Manage{" "}
+                                <TextLink href="/income">income</TextLink> or{" "}
+                                <TextLink href="/liabilities">
+                                    loan repayments
+                                </TextLink>{" "}
+                                at the source.
+                            </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b p-4">
+                            <Field
+                                name="budgetSearch"
+                                label="Search your plan"
+                                showLabel={false}
+                                type="search"
+                                placeholder="Search your plan…"
+                                value={search}
+                                onChange={(event) => {
+                                    setSearch(event.target.value);
+                                    setPage(1);
+                                }}
+                                containerClassName="min-w-40 flex-1 sm:max-w-80"
+                                className="pl-9"
+                                icon={
+                                    <IconSearch
+                                        className="pointer-events-none absolute top-2.5 left-3 size-4 text-kumo-subtle"
+                                        aria-hidden="true"
                                     />
-                                )}
-                            </ViewTabsPanel>
-                        </Tabs>
+                                }
+                            />
+                            <ListSelectField
+                                label="Plan source"
+                                showLabel={false}
+                                value={source}
+                                onValueChange={(value) => {
+                                    setSource(String(value));
+                                    setPage(1);
+                                }}
+                                items={[
+                                    { value: "all", label: "All sources" },
+                                    ...Object.entries(sources).map(
+                                        ([value, label]) => ({ value, label }),
+                                    ),
+                                ]}
+                                containerClassName="min-w-44"
+                            />
+                            {hasFilters && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={reset}
+                                >
+                                    Clear filters
+                                </Button>
+                            )}
+                            <span
+                                className="text-kumo-subtle text-sm tabular-nums sm:ml-auto"
+                                role="status"
+                            >
+                                {filtered.length}{" "}
+                                {filtered.length === 1 ? "item" : "items"}
+                            </span>
+                        </div>
+                        {visible.length ? (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>
+                                            Income or commitment
+                                        </TableHead>
+                                        <TableHead>Source</TableHead>
+                                        <TableHead className="text-right">
+                                            Each payment
+                                        </TableHead>
+                                        <TableHead className="text-right">
+                                            Monthly average
+                                        </TableHead>
+                                        <TableHead>
+                                            <span className="sr-only">
+                                                Manage
+                                            </span>
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {visible.map((entry) => (
+                                        <PlanRow key={entry.id} entry={entry} />
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                            <EmptyState
+                                title={
+                                    hasFilters
+                                        ? "No matching items"
+                                        : "Bring your money into view"
+                                }
+                                description={
+                                    hasFilters
+                                        ? "Try another name or source. The summary still includes your entire current plan."
+                                        : "Set up employment and rental income in Income, add loans in Liabilities, then budget for everyday costs here."
+                                }
+                                action={
+                                    hasFilters ? (
+                                        <Button
+                                            variant="secondary"
+                                            onClick={reset}
+                                        >
+                                            Clear filters
+                                        </Button>
+                                    ) : (
+                                        <TextLink href="/income">
+                                            Set up your income
+                                        </TextLink>
+                                    )
+                                }
+                            />
+                        )}
                         <CollectionFooter
-                            {...data.pagination.budgets}
-                            onPage={(value) => {
-                                setPage(value);
-                                resetFilters();
-                            }}
+                            page={page}
+                            visible={visible.length}
+                            total={filtered.length}
+                            hasMore={page * 50 < filtered.length}
+                            onPage={setPage}
                         />
                     </Section>
                     <Notice>
-                        Planned amounts are separate from actual bank
-                        transactions. The schedule anchor is the date your
-                        recurring schedule starts; open the bills calendar for
-                        upcoming payments.
+                        Loan repayments include principal and interest. Rent is
+                        shown before property costs and tax. Add those costs and
+                        everyday spending as needed. Existing manual items are
+                        kept: archive any that duplicate a linked source above.
+                        Actual transactions remain separate in{" "}
+                        <TextLink href="/transactions">Transactions</TextLink>.
                     </Notice>
                 </>
             )}
@@ -381,6 +261,67 @@ export function BudgetView() {
     );
 }
 
+function PlanRow({ entry }: { entry: PlanEntry }) {
+    return (
+        <TableRow>
+            <TableCell className="min-w-56 max-w-sm">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                    {entry.name}
+                    {!entry.active && (
+                        <ToneBadge tone="blue">Upcoming</ToneBadge>
+                    )}
+                    {entry.issue && (
+                        <ToneBadge tone="amber">Needs attention</ToneBadge>
+                    )}
+                </div>
+                <p className="mt-1 text-kumo-subtle text-sm leading-5">
+                    {entry.issue ?? entry.detail}
+                </p>
+                {!entry.schedule && !entry.issue && (
+                    <p className="mt-1 text-kumo-subtle text-sm">
+                        Add a payment date to include it in the calendar.
+                    </p>
+                )}
+            </TableCell>
+            <TableCell className="text-kumo-subtle text-sm">
+                {sources[entry.source]}
+            </TableCell>
+            <TableCell className="whitespace-nowrap text-right tabular-nums">
+                {entry.amount === null
+                    ? "Not set"
+                    : money(entry.amount, entry.currency)}
+                <div className="mt-1 text-kumo-subtle text-sm">
+                    {PLAN_FREQUENCIES[entry.frequency]}
+                </div>
+            </TableCell>
+            <TableCell
+                className={`whitespace-nowrap text-right font-medium tabular-nums ${entry.direction === "income" ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+            >
+                {entry.monthlyAmount === null
+                    ? "Not available"
+                    : `${entry.direction === "income" ? "+" : "−"}${money(entry.monthlyAmount, entry.currency)}`}
+            </TableCell>
+            <TableCell>
+                {entry.budget ? (
+                    <div className="flex justify-end gap-1">
+                        <BudgetDialog budget={entry.budget} />
+                        <ArchiveBudget budget={entry.budget} />
+                    </div>
+                ) : (
+                    <TextLink href={entry.href}>
+                        <span className="flex items-center gap-1 whitespace-nowrap">
+                            Manage
+                            <IconArrowUpRight
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
+                        </span>
+                    </TextLink>
+                )}
+            </TableCell>
+        </TableRow>
+    );
+}
 export function BudgetDialog({
     budget,
 
@@ -395,6 +336,7 @@ export function BudgetDialog({
     return (
         <EntryDialog
             title={budget ? "Edit budget item" : "Add budget item"}
+            description="Employment, rental income and loan repayments are already included automatically. Add everyday spending, bills and other income here."
             trigger={
                 budget ? (
                     <Button
@@ -454,7 +396,7 @@ export function BudgetDialog({
                     defaultValue={budget?.direction ?? direction}
                 >
                     <option value="expense">Expense</option>
-                    <option value="income">Income</option>
+                    <option value="income">Other income</option>
                 </SelectField>
                 <RecurringAmount
                     name="amount"

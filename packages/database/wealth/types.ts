@@ -65,6 +65,8 @@ export interface Liability {
     currentBalance: number;
     interestRate: number;
     minimumPayment: number;
+    /** Omitted by older clients; null clears the schedule anchor. */
+    nextPaymentDate?: string | null;
     frequency: Frequency;
     linkedAccountId: string | null;
     balanceSource: "manual" | "bank";

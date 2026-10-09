@@ -13,6 +13,7 @@ import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { projectFire } from "@/lib/finance/fire";
 import { boundedInteger, boundedNumber } from "@/lib/finance/validation";
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
 import { money, percent } from "@/lib/wealth/format";
 import {
@@ -27,14 +28,24 @@ import {
     PlanningNumber,
     scenarioResult,
 } from "./planning-common";
-import { Metrics, Notice, Section } from "./workspace";
+import { Metrics, Notice, Section, TextLink } from "./workspace";
 
 export function PlanningFire() {
     const query = useWealth();
     const command = useWealthCommand();
-    const [settings, setSettings] = useState<PlanningSettings>(
+    const plan = useBudgetPlan();
+    const [cashFlowSource, setCashFlowSource] = useState("plan");
+    const [manualSettings, setSettings] = useState<PlanningSettings>(
         DEFAULT_PLANNING_SETTINGS,
     );
+    const settings =
+        cashFlowSource === "plan" && plan.data
+            ? {
+                  ...manualSettings,
+                  annualIncome: plan.data.annualIncome,
+                  annualExpenses: plan.data.annualExpenses,
+              }
+            : manualSettings;
     const [portfolioSource, setPortfolioSource] = useState("manual");
     const [portfolio, setPortfolio] = useState(0);
     const [superBalance, setSuperBalance] = useState(0);
@@ -52,6 +63,17 @@ export function PlanningFire() {
     };
     const data = query.data;
     const { result, error } = scenarioResult(() => {
+        if (
+            cashFlowSource === "plan" &&
+            (!plan.data || plan.data.incomplete || plan.error)
+        )
+            throw new RangeError(
+                plan.error
+                    ? "Your connected plan could not be refreshed. Try again or enter a scenario."
+                    : plan.data?.incomplete
+                      ? "Complete the missing amounts in Budget, or enter a scenario, before projecting your savings."
+                      : "Loading your connected income and commitments…",
+            );
         boundedNumber(settings.annualIncome, "Annual take-home income");
         boundedNumber(
             settings.expectedReturn,
@@ -131,6 +153,7 @@ export function PlanningFire() {
                             onClick={() => {
                                 if (data) {
                                     setSettings(data.planning);
+                                    setCashFlowSource("manual");
                                     setSaveMessage("Saved assumptions loaded.");
                                 }
                             }}
@@ -203,22 +226,70 @@ export function PlanningFire() {
                                 </p>
                             </div>
                         )}
-                        <PlanningNumber
-                            label="Annual take-home income (AUD)"
-                            value={settings.annualIncome}
-                            onValueChange={(value) =>
-                                update("annualIncome", value)
-                            }
-                            hint="After tax, HELP and any super contributions."
-                        />
-                        <PlanningNumber
-                            label="Annual spending (AUD)"
-                            value={settings.annualExpenses}
-                            onValueChange={(value) =>
-                                update("annualExpenses", value)
-                            }
-                            hint="All spending, including debt repayments. The remaining income is invested."
-                        />
+                        <SelectField
+                            label="Income and spending source"
+                            value={cashFlowSource}
+                            onValueChange={(value) => {
+                                if (value === "manual" && plan.data)
+                                    setSettings(settings);
+                                setCashFlowSource(value);
+                            }}
+                            hint="Your connected plan stays up to date with employment, rent, loan repayments and budget items."
+                        >
+                            <option value="plan">
+                                Use my connected budget
+                            </option>
+                            <option value="manual">Enter a scenario</option>
+                        </SelectField>
+                        {cashFlowSource === "plan" ? (
+                            <div className="space-y-3 rounded-xl border border-kumo-line bg-kumo-tint/30 p-4 text-sm">
+                                <div className="flex justify-between gap-4">
+                                    <span>Annual take-home income & rent</span>
+                                    <span className="font-medium tabular-nums">
+                                        {plan.data
+                                            ? money(settings.annualIncome)
+                                            : "Loading…"}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between gap-4">
+                                    <span>Annual planned spending</span>
+                                    <span className="font-medium tabular-nums">
+                                        {plan.data
+                                            ? money(settings.annualExpenses)
+                                            : "Loading…"}
+                                    </span>
+                                </div>
+                                <TextLink href="/budget">
+                                    Review my budget
+                                </TextLink>
+                                <p className="text-kumo-subtle leading-5">
+                                    Annualised from your current monthly plan.
+                                    Add everyday spending, property costs and
+                                    tax allowances in Budget. Future pay changes
+                                    and loan payoffs are not forecast
+                                    automatically.
+                                </p>
+                            </div>
+                        ) : (
+                            <>
+                                <PlanningNumber
+                                    label="Annual take-home income (AUD)"
+                                    value={settings.annualIncome}
+                                    onValueChange={(value) =>
+                                        update("annualIncome", value)
+                                    }
+                                    hint="After tax, HELP and any super contributions."
+                                />
+                                <PlanningNumber
+                                    label="Annual spending (AUD)"
+                                    value={settings.annualExpenses}
+                                    onValueChange={(value) =>
+                                        update("annualExpenses", value)
+                                    }
+                                    hint="All spending, including debt repayments. The remaining income is invested."
+                                />
+                            </>
+                        )}
                         <PlanningNumber
                             label="Current age"
                             min="18"

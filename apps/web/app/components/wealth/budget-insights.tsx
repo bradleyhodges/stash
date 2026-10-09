@@ -1,34 +1,42 @@
+import type { BudgetPlan } from "@repo/database/budget/types";
 import {
     IconArrowDownLeft,
     IconArrowUpRight,
     IconScale,
 } from "@tabler/icons-react";
 import { money } from "@/lib/wealth/format";
-import { budgetOverview, monthlyAmount } from "@/lib/wealth/presentation";
-import type { Budget } from "@/lib/wealth/types";
 import { ProgressTrack, ToneBadge } from "./wealth-visuals";
 import { Section } from "./workspace";
 
-export function BudgetInsights({
-    items,
-    partial,
-}: {
-    items: Budget[];
-    partial: boolean;
-}) {
-    const { income, spending, surplus, expenses, excluded } =
-        budgetOverview(items);
+export function BudgetInsights({ plan }: { plan: BudgetPlan }) {
+    const {
+        monthlyIncome: income,
+        monthlyExpenses: spending,
+        monthlyAvailable: surplus,
+    } = plan;
+    const expenses = plan.entries
+        .filter(
+            (entry) =>
+                entry.active &&
+                entry.currency === "AUD" &&
+                entry.direction === "expense" &&
+                entry.monthlyAmount !== null,
+        )
+        .sort((a, b) => (b.monthlyAmount ?? 0) - (a.monthlyAmount ?? 0));
     const largest = expenses.slice(0, 4);
     const hasPlan = income > 0 || spending > 0;
     const remainder = expenses
         .slice(4)
-        .reduce((sum, item) => sum + monthlyAmount(item), 0);
+        .reduce((sum, item) => sum + (item.monthlyAmount ?? 0), 0);
+    const missing = plan.entries.filter(
+        (entry) => entry.active && entry.currency === "AUD" && entry.issue,
+    ).length;
     return (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <Section
                 title="Your monthly balance"
-                description={`${partial ? "This page only · " : ""}Planned amounts in AUD, averaged across the year.`}
-                help="Weekly amounts use 52 payments per year; fortnightly amounts use 26. This compares your plan, not actual income or spending. Filters below do not change these totals."
+                description="Your current income and commitments · monthly average in AUD"
+                help="Includes take-home employment pay, rent, loan repayments and your budget items. Weekly amounts use 52 payments per year; fortnightly amounts use 26. Gross salary, bonuses and employer super are excluded. Upcoming sources join the totals on their start date. Filters do not change these totals."
             >
                 <div className="grid grid-cols-2 gap-5 border-kumo-line border-b pb-5">
                     <div>
@@ -49,7 +57,7 @@ export function BudgetInsights({
                                 className="size-4 text-primary dark:text-blue-400"
                                 aria-hidden="true"
                             />
-                            Spending
+                            Planned spending
                         </span>
                         <p className="mt-2 font-semibold text-xl tabular-nums">
                             {money(spending)}
@@ -59,37 +67,47 @@ export function BudgetInsights({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <p className="text-kumo-subtle text-sm">
-                            {surplus < 0
+                            {(surplus ?? 0) < 0
                                 ? "Planned shortfall"
                                 : "Left to allocate"}
                         </p>
                         <p
-                            className={`mt-1 font-semibold text-2xl tabular-nums ${surplus < 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
+                            className={`mt-1 font-semibold text-2xl tabular-nums ${surplus === null || surplus < 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
                         >
-                            {money(Math.abs(surplus))}
+                            {surplus === null
+                                ? "Complete your plan"
+                                : money(Math.abs(surplus))}
                         </p>
                     </div>
                     <ToneBadge
                         tone={
-                            !hasPlan ? "blue" : surplus < 0 ? "amber" : "green"
+                            surplus === null
+                                ? "amber"
+                                : !hasPlan
+                                  ? "blue"
+                                  : (surplus ?? 0) < 0
+                                    ? "amber"
+                                    : "green"
                         }
                     >
                         <IconScale className="size-3.5" aria-hidden="true" />
-                        {!hasPlan
-                            ? "Ready to plan"
-                            : surplus < 0
-                              ? "Above planned income"
-                              : surplus > 0
-                                ? "Room in your plan"
-                                : "Balanced plan"}
+                        {surplus === null
+                            ? "Missing amounts"
+                            : !hasPlan
+                              ? "Ready to plan"
+                              : (surplus ?? 0) < 0
+                                ? "Above planned income"
+                                : (surplus ?? 0) > 0
+                                  ? "Room in your plan"
+                                  : "Balanced plan"}
                     </ToneBadge>
                 </div>
-                {income > 0 ? (
+                {income > 0 && surplus !== null ? (
                     <>
                         <ProgressTrack
                             value={(spending / income) * 100}
                             label="Planned income allocated to spending"
-                            tone={surplus < 0 ? "amber" : "blue"}
+                            tone={(surplus ?? 0) < 0 ? "amber" : "blue"}
                         />
                         <p className="text-kumo-subtle text-sm tabular-nums">
                             {((spending / income) * 100).toFixed(0)}% of planned
@@ -98,22 +116,34 @@ export function BudgetInsights({
                     </>
                 ) : (
                     <p className="text-kumo-subtle text-sm leading-5">
-                        Add planned income to compare it with your regular
-                        costs.
+                        {missing
+                            ? `${missing} linked ${missing === 1 ? "source needs" : "sources need"} an amount or status review. Known amounts are shown above; available money is hidden until these are resolved.`
+                            : "Configure take-home pay and rent in Income to compare them with your regular costs."}
                     </p>
                 )}
-                {excluded > 0 && (
+                {!plan.entries.some(
+                    (entry) =>
+                        entry.active &&
+                        entry.currency === "AUD" &&
+                        entry.direction === "expense" &&
+                        entry.source === "budget",
+                ) && (
+                    <p className="rounded-lg bg-primary/5 p-3 text-sm leading-6">
+                        Add groceries, utilities, insurance and other everyday
+                        costs below before treating the remainder as savings.
+                    </p>
+                )}
+                {plan.excludedCurrencies.length > 0 && (
                     <p className="text-kumo-subtle text-sm">
-                        {excluded} non-AUD{" "}
-                        {excluded === 1 ? "item is" : "items are"} excluded from
-                        this summary.
+                        {plan.excludedCurrencies.join(", ")} amounts are
+                        excluded from this AUD summary.
                     </p>
                 )}
             </Section>
             <Section
                 title="Where your plan goes"
                 description="Largest recurring expenses · monthly equivalent"
-                help="Ranks the AUD expenses loaded on this page. This is a breakdown of planned costs, not categories inferred from your transactions."
+                help="Ranks all current AUD loan repayments and planned expenses, including items linked to vehicles. Linked records are counted once. This shows your plan, not actual spending."
             >
                 {largest.length ? (
                     <div className="space-y-4">
@@ -127,13 +157,14 @@ export function BudgetInsights({
                                         {item.name}
                                     </span>
                                     <span className="shrink-0 font-medium tabular-nums">
-                                        {money(monthlyAmount(item))}
+                                        {money(item.monthlyAmount ?? 0)}
                                     </span>
                                 </div>
                                 <ProgressTrack
                                     value={
                                         spending > 0
-                                            ? (monthlyAmount(item) / spending) *
+                                            ? ((item.monthlyAmount ?? 0) /
+                                                  spending) *
                                               100
                                             : 0
                                     }

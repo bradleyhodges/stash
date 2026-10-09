@@ -98,6 +98,7 @@ const liability = z.strictObject({
     currentBalance: money,
     interestRate: rate,
     minimumPayment: money,
+    nextPaymentDate: date.nullable().optional(),
     frequency,
     linkedAccountId: id.nullable(),
     balanceSource: z.enum(["manual", "bank"]).default("manual"),

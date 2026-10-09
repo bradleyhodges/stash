@@ -104,6 +104,7 @@ export function liabilityDto(
         startBalance: row.wealth_start_balance ?? row.start_balance,
         currentBalance,
         interestRate: row.wealth_interest_rate ?? row.interest_rate_annum ?? 0,
+        nextPaymentDate: row.next_payment_date,
         minimumPayment:
             row.wealth_minimum_payment ?? row.min_payment_amount ?? 0,
         frequency: (row.wealth_frequency ??

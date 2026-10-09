@@ -73,6 +73,9 @@ export async function saveLiability(
             );
     }
     const values = {
+        ...(data.nextPaymentDate !== undefined
+            ? { next_payment_date: data.nextPaymentDate }
+            : {}),
         name: data.name,
         wealth_type: data.type,
         currency: data.currency,

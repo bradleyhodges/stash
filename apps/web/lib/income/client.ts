@@ -145,6 +145,7 @@ export function useIncomeCommand() {
             );
         }
         await Promise.all([
+            cache.invalidateQueries({ queryKey: ["budget-plan"] }),
             cache.invalidateQueries({ queryKey: ["income"] }),
             cache.invalidateQueries({ queryKey: ["transactions"] }),
         ]);

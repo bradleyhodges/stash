@@ -47,6 +47,7 @@ export function employmentDto(
         endDate: r.end_date,
         annualSalary: r.annual_salary,
         netPay: r.net_pay,
+        nextPayDate: r.next_pay_date,
         currency: r.pay_currency.toUpperCase(),
         payFrequency: r.pay_frequency,
         payDayOfWeek: r.pay_day_of_week,

@@ -139,13 +139,22 @@ export function LoanFields({
                     required
                 />
             </FormGrid>
-            <RecurringAmount
-                name="payment"
-                label="Scheduled payment"
-                help="Enter the repayment for one selected period. This helps with planning; entering it does not record a payment or transfer money."
-                defaultValue={loan?.minimumPayment ?? 0}
-                frequency={loan?.frequency}
-            />
+            <FormGrid>
+                <RecurringAmount
+                    name="payment"
+                    label="Scheduled payment"
+                    help="Enter the repayment for one selected period. This helps with planning; entering it does not record a payment or transfer money."
+                    defaultValue={loan?.minimumPayment ?? 0}
+                    frequency={loan?.frequency}
+                />
+                <Field
+                    name="nextPaymentDate"
+                    label="Next repayment date"
+                    type="date"
+                    defaultValue={loan?.nextPaymentDate ?? ""}
+                    hint="Adds this loan to your bills calendar. The repayment already counts in Budget."
+                />
+            </FormGrid>
         </div>
     );
 }
@@ -163,6 +172,7 @@ export function readLoan(
         currentBalance: fieldNumber(form, "balance"),
         interestRate: fieldNumber(form, "interestRate"),
         minimumPayment: fieldNumber(form, "payment"),
+        nextPaymentDate: fieldText(form, "nextPaymentDate") || null,
         frequency: fieldText(form, "frequency") as Frequency,
         linkedAccountId,
         balanceSource:

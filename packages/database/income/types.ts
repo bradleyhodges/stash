@@ -51,6 +51,8 @@ export interface EmploymentInput {
     endDate: string | null;
     annualSalary: number | null;
     netPay: number | null;
+    /** Optional for older clients; used to anchor the pay calendar. */
+    nextPayDate?: string | null;
     currency: string;
     payFrequency: PayFrequency;
     /** Weekday convention for new settings: Monday = 0, Sunday = 6. */

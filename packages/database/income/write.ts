@@ -94,6 +94,9 @@ async function dispatch(
                 end_date: e.endDate,
                 annual_salary: e.annualSalary,
                 net_pay: e.netPay,
+                ...(e.nextPayDate !== undefined
+                    ? { next_pay_date: e.nextPayDate }
+                    : {}),
                 pay_currency: e.currency,
                 pay_frequency: e.payFrequency,
                 pay_day_of_week: e.payDayOfWeek,

@@ -350,6 +350,7 @@ export type Database = {
             };
             employment: {
                 Row: {
+                    next_pay_date: string | null;
                     annual_bonus_amount: number | null;
                     annual_bonus_pay_frequency:
                         | Database["public"]["Enums"]["money_frequency"]
@@ -378,6 +379,7 @@ export type Database = {
                     user: string;
                 };
                 Insert: {
+                    next_pay_date?: string | null;
                     annual_bonus_amount?: number | null;
                     annual_bonus_pay_frequency?:
                         | Database["public"]["Enums"]["money_frequency"]
@@ -406,6 +408,7 @@ export type Database = {
                     user: string;
                 };
                 Update: {
+                    next_pay_date?: string | null;
                     annual_bonus_amount?: number | null;
                     annual_bonus_pay_frequency?:
                         | Database["public"]["Enums"]["money_frequency"]
@@ -662,6 +665,7 @@ export type Database = {
             };
             liability: {
                 Row: {
+                    next_payment_date: string | null;
                     accelarated_payment_rate: number;
                     balance_source: string;
                     created_at: string;
@@ -689,6 +693,7 @@ export type Database = {
                     wealth_type: string | null;
                 };
                 Insert: {
+                    next_payment_date?: string | null;
                     accelarated_payment_rate?: number;
                     balance_source?: string;
                     created_at?: string;
@@ -716,6 +721,7 @@ export type Database = {
                     wealth_type?: string | null;
                 };
                 Update: {
+                    next_payment_date?: string | null;
                     accelarated_payment_rate?: number;
                     balance_source?: string;
                     created_at?: string;

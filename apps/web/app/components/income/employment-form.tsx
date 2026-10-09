@@ -26,14 +26,13 @@ import {
 } from "../wealth/form";
 import { MoreIncomeChoices } from "./choices";
 
-export const payFrequencies: Record<
-    Exclude<PayFrequency, "x2m" | "4w">,
-    string
-> = {
+export const payFrequencies: Record<PayFrequency, string> = {
     w: "weekly",
     "2w": "fortnightly",
     m: "monthly",
-    "2m": "bi-monthly",
+    "2m": "every two months",
+    "4w": "every four weeks",
+    x2m: "twice a month",
 };
 export const payFrequencyLabel = (frequency: PayFrequency) =>
     frequency === "x2m"
@@ -119,6 +118,7 @@ export function EmploymentForm({
                     endDate: optionalText(form, "endDate"),
                     annualSalary: optionalNumber(form, "annualSalary"),
                     netPay: optionalNumber(form, "netPay"),
+                    nextPayDate: optionalText(form, "nextPayDate"),
                     currency: fieldText(form, "currency"),
                     payFrequency: fieldText(
                         form,
@@ -246,26 +246,21 @@ export function EmploymentForm({
                             label="Pay cycle"
                             showLabel={false}
                             defaultValue={employment?.payFrequency ?? "2w"}
-                            items={Object.entries({
-                                ...payFrequencies,
-                                ...(employment &&
-                                !(employment.payFrequency in payFrequencies)
-                                    ? {
-                                          [employment.payFrequency]:
-                                              payFrequencyLabel(
-                                                  employment.payFrequency,
-                                              ),
-                                      }
-                                    : {}),
-                            }).map(([value, label]) => ({
-                                label,
-                                value,
-                            }))}
+                            items={Object.entries(payFrequencies).map(
+                                ([value, label]) => ({ label, value }),
+                            )}
                             className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
                         />
                     </MoneyField>
                 </FormGrid>
 
+                <Field
+                    name="nextPayDate"
+                    label="Next pay date"
+                    type="date"
+                    defaultValue={employment?.nextPayDate ?? ""}
+                    hint="Anchors your pay cycle in the bills calendar. For twice-monthly pay, set both pay days under Additional details. Take-home pay automatically flows into Budget."
+                />
                 <AccountField
                     state={state}
                     value={employment?.linkedAccountId}

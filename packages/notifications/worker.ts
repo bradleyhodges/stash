@@ -1,9 +1,10 @@
 import "server-only";
 import { createSupabaseServiceClient } from "@repo/database";
+import { readBudgetPlan } from "@repo/database/budget/read";
+import { planOccurrences } from "@repo/database/budget/schedule";
 import { z } from "zod/v4";
 import { calendarParts, priorMonth } from "./digest";
 import { type Payload, payloadSchema } from "./message";
-import { billIsDue } from "./recurrence";
 import {
     claimDelivery,
     claimSchedule,
@@ -152,29 +153,15 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         }
         const billChannels = selected("bill_due");
         if (billChannels.length) {
-            const bills = check(
-                await db
-                    .from("budget")
-                    .select("next_due,frequency")
-                    .eq("user", row.user)
-                    .eq("direction", "expense")
-                    .is("deleted_at", null)
-                    .limit(1001)
-                    .abortSignal(signal),
-            );
-            if ((bills ?? []).length > 1000)
-                throw new Error("notification_budget_limit");
+            const plan = await readBudgetPlan(row.user, local.date, db, signal);
             const end = new Date(`${local.date}T12:00:00Z`);
             end.setUTCDate(end.getUTCDate() + prefs.billLeadDays);
             if (
-                (bills ?? []).some((b) =>
-                    billIsDue(
-                        b.next_due,
-                        b.frequency,
-                        local.date,
-                        end.toISOString().slice(0, 10),
-                    ),
-                )
+                planOccurrences(
+                    plan.entries,
+                    local.date,
+                    end.toISOString().slice(0, 10),
+                ).some((item) => item.entry.direction === "expense")
             )
                 await enqueue(
                     row.user,

@@ -1,16 +1,19 @@
 "use client";
+import {
+    calendarCoverage,
+    planOccurrences,
+} from "@repo/database/budget/schedule";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useState } from "react";
 import { calendarWeek } from "@/lib/income/calendar";
 import { useIncome } from "@/lib/income/client";
-import { budgetOccurrences } from "@/lib/transactions/automation";
 import {
     useSuggestions,
     useTransactionCommand,
 } from "@/lib/transactions/client";
 import type { RecurringSuggestion } from "@/lib/transactions/types";
-import { useWealth } from "@/lib/wealth/client";
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BudgetDialog } from "./budget-view";
 import { EntryDialog, today } from "./form";
@@ -26,7 +29,7 @@ import {
 
 export function BillsView() {
     const [offset, setOffset] = useState(0);
-    const query = useWealth();
+    const query = useBudgetPlan();
     const income = useIncome();
     const suggestions = useSuggestions();
     const now = new Date();
@@ -39,8 +42,8 @@ export function BillsView() {
     );
     const days = new Date(year, month + 1, 0).getDate();
     const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
-    const occurrences = budgetOccurrences(
-        query.data?.budgets ?? [],
+    const occurrences = planOccurrences(
+        query.data?.entries ?? [],
         `${prefix}-01`,
         `${prefix}-${days}`,
     );
@@ -64,46 +67,64 @@ export function BillsView() {
                             available.
                         </Notice>
                     )}
-                    {query.data.pagination.budgets.hasMore && (
+                    {query.error && (
                         <Notice>
-                            The calendar shows the first 100 budget items.
-                            Manage your complete plan in{" "}
+                            The plan could not be refreshed. Dates below use the
+                            last loaded plan.
+                        </Notice>
+                    )}
+                    {calendarCoverage(
+                        query.data,
+                        `${prefix}-01`,
+                        `${prefix}-${days}`,
+                    ).length > 0 && (
+                        <Notice>
+                            {
+                                calendarCoverage(
+                                    query.data,
+                                    `${prefix}-01`,
+                                    `${prefix}-${days}`,
+                                ).length
+                            }{" "}
+                            income or repayment schedules need a date or amount.
+                            Calendar totals include only dated payments. Review
+                            missing details in{" "}
                             <TextLink href="/budget">Budget</TextLink>.
                         </Notice>
                     )}
                     <Metrics
                         items={[
                             {
-                                label: "Planned outgoings",
+                                label: "Dated outgoings",
                                 value: money(
                                     occurrences
                                         .filter(
                                             (row) =>
-                                                row.budget.direction ===
+                                                row.entry.direction ===
                                                     "expense" &&
-                                                row.budget.currency === "AUD",
+                                                row.entry.currency === "AUD",
                                         )
                                         .reduce(
                                             (sum, row) =>
-                                                sum + row.budget.amount,
+                                                sum + row.entry.amount,
                                             0,
                                         ),
                                 ),
                                 detail: `${title} · AUD`,
                             },
                             {
-                                label: "Expected income",
+                                label: "Dated income",
                                 value: money(
                                     occurrences
                                         .filter(
                                             (row) =>
-                                                row.budget.direction ===
+                                                row.entry.direction ===
                                                     "income" &&
-                                                row.budget.currency === "AUD",
+                                                row.entry.currency === "AUD",
                                         )
                                         .reduce(
                                             (sum, row) =>
-                                                sum + row.budget.amount,
+                                                sum + row.entry.amount,
                                             0,
                                         ),
                                 ),
@@ -112,8 +133,8 @@ export function BillsView() {
                             {
                                 label: "Scheduled payments",
                                 value: occurrences.length,
-                                detail: "All currencies · from your budget",
-                                help: "Planned dates are not payment confirmations. The calendar uses your saved budget schedules; totals include AUD only.",
+                                detail: "All currencies · linked sources and budget",
+                                help: "Planned dates are not payment confirmations. The calendar brings together employment, rent, loan repayments and budget schedules. Totals include dated AUD payments only. Monthly budget averages can differ because the number of payments in a month varies.",
                             },
                         ]}
                     />
@@ -193,26 +214,33 @@ export function BillsView() {
                                                 .map((row) => (
                                                     <div
                                                         key={row.id}
-                                                        className={`border-l-2 pl-2 text-sm leading-5 ${row.budget.direction === "income" ? "border-emerald-500" : "border-primary"}`}
+                                                        className={`border-l-2 pl-2 text-sm leading-5 ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
                                                     >
                                                         <div
                                                             className="truncate font-medium"
                                                             title={
-                                                                row.budget.name
+                                                                row.entry.name
                                                             }
                                                         >
-                                                            {row.budget.name}
+                                                            <TextLink
+                                                                href={
+                                                                    row.entry
+                                                                        .href
+                                                                }
+                                                            >
+                                                                {row.entry.name}
+                                                            </TextLink>
                                                         </div>
                                                         <div className="tabular-nums">
-                                                            {row.budget
+                                                            {row.entry
                                                                 .direction ===
                                                             "income"
                                                                 ? "+"
                                                                 : ""}
                                                             {money(
-                                                                row.budget
+                                                                row.entry
                                                                     .amount,
-                                                                row.budget
+                                                                row.entry
                                                                     .currency,
                                                             )}
                                                         </div>
@@ -232,19 +260,21 @@ export function BillsView() {
                                     >
                                         <div>
                                             <div className="font-medium">
-                                                {row.budget.name}
+                                                <TextLink href={row.entry.href}>
+                                                    {row.entry.name}
+                                                </TextLink>
                                             </div>
                                             <div className="mt-1 text-kumo-subtle">
                                                 {dateLabel(row.date)}
                                             </div>
                                         </div>
                                         <div className="tabular-nums">
-                                            {row.budget.direction === "income"
+                                            {row.entry.direction === "income"
                                                 ? "+"
                                                 : ""}
                                             {money(
-                                                row.budget.amount,
-                                                row.budget.currency,
+                                                row.entry.amount,
+                                                row.entry.currency,
                                             )}
                                         </div>
                                     </div>
@@ -354,7 +384,7 @@ function SuggestionDecision({
             description={
                 dismiss
                     ? "This payment pattern will no longer be suggested."
-                    : "Add this observed pattern to your budget and bills calendar. You can adjust it in Budget afterwards."
+                    : "Add this pattern only if it is not already covered by employment, rental income, a loan repayment or another budget item. Review your connected plan first to avoid counting it twice."
             }
             submitLabel={dismiss ? "Dismiss" : "Add to calendar"}
             trigger={

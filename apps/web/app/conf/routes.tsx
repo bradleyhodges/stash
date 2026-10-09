@@ -10,6 +10,7 @@ export const routes: Record<string, Route> = {
         breadcrumb: "Bills calendar",
     },
     budget: { path: "/budget", name: "Budget", breadcrumb: "Budget" },
+    income: { path: "/income", name: "Income", breadcrumb: "Income" },
     goals: { path: "/goals", name: "Goals", breadcrumb: "Goals" },
     settings: {
         path: "/settings/preferences",

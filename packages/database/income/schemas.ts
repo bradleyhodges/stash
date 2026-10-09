@@ -58,6 +58,7 @@ const employmentFields = {
     endDate: date.nullable(),
     annualSalary: nullableAmount,
     netPay: nullableAmount,
+    nextPayDate: date.nullable().optional(),
     currency,
     payFrequency: z.enum(["m", "x2m", "2m", "w", "2w", "4w"]),
     payDayOfWeek: z.number().int().min(0).max(6).nullable(),

@@ -11,7 +11,9 @@ import {
 
 import { useState } from "react";
 
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
+import { money } from "@/lib/wealth/format";
 
 import { goalProgress } from "@/lib/wealth/presentation";
 
@@ -40,6 +42,7 @@ import {
     Metrics,
     Notice,
     Section,
+    TextLink,
     Workspace,
 } from "./workspace";
 
@@ -51,6 +54,7 @@ export function GoalsView() {
     const [status, setStatus] = useState("all");
 
     const query = useWealth(page);
+    const plan = useBudgetPlan();
 
     const data = query.data;
 
@@ -93,6 +97,30 @@ export function GoalsView() {
                 />
             ) : (
                 <>
+                    <Section
+                        title="Room to save"
+                        actions={
+                            <TextLink href="/budget">
+                                Review your budget
+                            </TextLink>
+                        }
+                    >
+                        <p className="font-semibold text-2xl tabular-nums">
+                            {plan.error
+                                ? "Plan unavailable"
+                                : !plan.data
+                                  ? "Loading your plan…"
+                                  : plan.data.monthlyAvailable === null
+                                    ? "Complete your budget"
+                                    : `${money(plan.data.monthlyAvailable)} / month`}
+                        </p>
+                        <p className="text-kumo-subtle text-sm leading-6">
+                            {plan.data?.monthlyAvailable !== null &&
+                            (plan.data?.monthlyAvailable ?? 0) < 0
+                                ? "Your planned commitments currently exceed your income. Review the shortfall before setting new saving targets."
+                                : "Income left after configured repayments and budget items. Include everyday spending first, then decide how to share this amount across your goals. This is not a separate allowance for each goal."}
+                        </p>
+                    </Section>
                     {goals.length > 0 && (
                         <Metrics
                             items={[

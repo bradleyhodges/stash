@@ -60,7 +60,11 @@ export function useWealthCommand() {
             );
         }
         const result = (await response.json()) as WealthResult;
-        await cache.invalidateQueries({ queryKey: QUERY_KEY });
+        await Promise.all([
+            cache.invalidateQueries({ queryKey: QUERY_KEY }),
+            cache.invalidateQueries({ queryKey: ["budget-plan"] }),
+            cache.invalidateQueries({ queryKey: ["income"] }),
+        ]);
         return result;
     };
 }

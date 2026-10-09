@@ -1,0 +1,216 @@
+import type { Employment, RentalIncome } from "../income/types";
+import type { Budget, Liability } from "../wealth/types";
+import { ANNUAL_PAYMENTS, recurringSchedule } from "./schedule";
+import type {
+    BudgetPlan,
+    PlanEntry,
+    PlanFrequency,
+    PlanSchedule,
+} from "./types";
+
+export interface PlanInputs {
+    budgets: Budget[];
+    employments: Employment[];
+    rentals: RentalIncome[];
+    liabilities: (Liability & { paymentFrequencyKnown?: boolean })[];
+}
+const payFrequencies = {
+    w: "week",
+    "2w": "fortnight",
+    "4w": "four-weeks",
+    m: "month",
+    "2m": "two-months",
+    x2m: "twice-monthly",
+} as const;
+const round = (amount: number) =>
+    Math.round((amount + Number.EPSILON) * 100) / 100;
+
+function paySchedule(
+    job: Employment,
+    frequency: PlanFrequency,
+): PlanSchedule | null {
+    if (frequency === "twice-monthly") {
+        if (!job.payDayOfMonth || !job.secondPayDayOfMonth) return null;
+        return {
+            kind: "monthly",
+            anchor: job.startDate,
+            months: 1,
+            days: [job.payDayOfMonth, job.secondPayDayOfMonth],
+        };
+    }
+    if (job.nextPayDate) return recurringSchedule(job.nextPayDate, frequency);
+    if (frequency === "month" && job.payDayOfMonth)
+        return {
+            kind: "monthly",
+            anchor: job.startDate,
+            months: 1,
+            days: [job.payDayOfMonth],
+        };
+    if (frequency === "week" && job.payDayOfWeek !== null) {
+        const start = new Date(`${job.startDate}T00:00:00Z`);
+        const mondayZero = (start.getUTCDay() + 6) % 7;
+        start.setUTCDate(
+            start.getUTCDate() + ((job.payDayOfWeek - mondayZero + 7) % 7),
+        );
+        return recurringSchedule(start.toISOString().slice(0, 10), frequency);
+    }
+    return null;
+}
+
+/** One entry per source identity. Asset links and observed bank transfers never create additional commitments. */
+export function composeBudgetPlan(
+    inputs: PlanInputs,
+    asOf: string,
+): BudgetPlan {
+    const entries: PlanEntry[] = [];
+    const add = (entry: Omit<PlanEntry, "monthlyAmount" | "active">) =>
+        entries.push({
+            ...entry,
+            monthlyAmount:
+                entry.amount === null
+                    ? null
+                    : (entry.amount * ANNUAL_PAYMENTS[entry.frequency]) / 12,
+            active:
+                (!entry.startDate || entry.startDate <= asOf) &&
+                (!entry.endDate || entry.endDate >= asOf),
+        });
+    for (const budget of inputs.budgets)
+        add({
+            id: `budget:${budget.id}`,
+            sourceId: budget.id,
+            source: "budget",
+            name: budget.name,
+            detail:
+                budget.direction === "income"
+                    ? "Other income · managed in Budget"
+                    : "Managed in Budget",
+            href: "/budget",
+            direction: budget.direction,
+            currency: budget.currency,
+            amount: budget.amount,
+            frequency: budget.frequency,
+            // A due-date anchor is not a lifecycle start: averages include sinking funds before their next bill.
+            startDate: null,
+            endDate: null,
+            schedule: recurringSchedule(budget.nextDue, budget.frequency),
+            issue: null,
+            budget,
+        });
+    for (const job of inputs.employments) {
+        // Ended roles without an end date cannot safely supply ongoing income.
+        if (["terminated", "resigned"].includes(job.status) && !job.endDate)
+            continue;
+        const frequency = payFrequencies[job.payFrequency];
+        const uncertain = job.status === "long_leave" || job.status === "other";
+        add({
+            id: `employment:${job.id}`,
+            sourceId: job.id,
+            source: "employment",
+            name: job.employerName ?? "Employment",
+            detail: "Take-home pay · after tax and deductions",
+            href: "/income?section=employment",
+            direction: "income",
+            currency: job.currency,
+            amount: uncertain ? null : job.netPay,
+            frequency,
+            startDate: job.startDate,
+            endDate: job.endDate,
+            schedule: paySchedule(job, frequency),
+            issue: uncertain
+                ? "Review the employment status and take-home pay before including this income."
+                : job.netPay === null
+                  ? "Add take-home pay in Employment. Gross salary is not spendable income."
+                  : null,
+        });
+    }
+    for (const rent of inputs.rentals)
+        add({
+            id: `rental:${rent.id}`,
+            sourceId: rent.id,
+            source: "rental",
+            name: rent.name,
+            detail: `${rent.propertyName} · rent before costs`,
+            href: "/income?section=rental",
+            direction: "income",
+            currency: rent.currency,
+            amount: rent.amount,
+            frequency: rent.frequency,
+            startDate: rent.startDate,
+            endDate: rent.endDate,
+            schedule: recurringSchedule(rent.nextDue, rent.frequency),
+            issue: null,
+        });
+    for (const loan of inputs.liabilities) {
+        if (loan.effectiveBalance === 0) continue;
+        const missing =
+            loan.minimumPayment <= 0 || loan.paymentFrequencyKnown === false;
+        add({
+            id: `liability:${loan.id}`,
+            sourceId: loan.id,
+            source: "liability",
+            name: loan.name,
+            detail: "Loan repayment · principal and interest",
+            href: "/liabilities",
+            direction: "expense",
+            currency: loan.currency,
+            amount: missing ? null : loan.minimumPayment,
+            frequency: loan.frequency,
+            startDate: null,
+            endDate: null,
+            schedule: loan.nextPaymentDate
+                ? recurringSchedule(loan.nextPaymentDate, loan.frequency)
+                : null,
+            issue: missing
+                ? "Set the scheduled repayment and frequency in Liabilities."
+                : null,
+        });
+    }
+    const unique = [
+        ...new Map(entries.map((entry) => [entry.id, entry])).values(),
+    ];
+    const active = unique.filter(
+        (entry) => entry.active && entry.currency === "AUD",
+    );
+    const monthly = (direction: PlanEntry["direction"]) =>
+        round(
+            active
+                .filter((e) => e.direction === direction)
+                .reduce((sum, e) => sum + (e.monthlyAmount ?? 0), 0),
+        );
+    const monthlyIncome = monthly("income"),
+        monthlyExpenses = monthly("expense");
+    const annual = (direction: PlanEntry["direction"]) =>
+        round(
+            active
+                .filter((entry) => entry.direction === direction)
+                .reduce(
+                    (sum, entry) =>
+                        sum +
+                        (entry.amount ?? 0) * ANNUAL_PAYMENTS[entry.frequency],
+                    0,
+                ),
+        );
+    const incomplete = active.some(
+        (entry) => entry.amount === null || entry.issue !== null,
+    );
+    return {
+        asOf,
+        currency: "AUD",
+        entries: unique,
+        monthlyIncome,
+        monthlyExpenses,
+        annualIncome: annual("income"),
+        annualExpenses: annual("expense"),
+        monthlyAvailable: incomplete
+            ? null
+            : round(monthlyIncome - monthlyExpenses),
+        incomplete,
+        excludedCurrencies: [
+            ...new Set(
+                unique
+                    .filter((e) => e.active && e.currency !== "AUD")
+                    .map((e) => e.currency),
+            ),
+        ].sort(),
+    };
+}
