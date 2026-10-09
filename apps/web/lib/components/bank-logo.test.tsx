@@ -17,13 +17,17 @@ vi.mock("@/env", () => ({
 
 vi.mock("next/image", () => ({
     default: ({
-        unoptimized: _unoptimized,
+        unoptimized,
         quality: _quality,
         ...props
     }: ComponentProps<"img"> & {
         quality?: number;
         unoptimized?: boolean;
-    }) => createElement("img", props),
+    }) =>
+        createElement("img", {
+            ...props,
+            "data-unoptimized": String(unoptimized),
+        }),
 }));
 
 let root: Root;
@@ -73,8 +77,9 @@ describe("BankLogo", () => {
         await renderLogo(true);
 
         expect(image().getAttribute("src")).toBe(
-            "https://cdn.brandfetch.io/domain/example.com.au?c=test-client-id",
+            "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id",
         );
+        expect(image().dataset.unoptimized).toBe("true");
         await failCurrentImage();
         expect(image().getAttribute("src")).toBe(
             "https://icon.horse/icon/example.com.au",
@@ -97,7 +102,7 @@ describe("BankLogo", () => {
         );
         await failCurrentImage();
         expect(image().getAttribute("src")).toBe(
-            "https://cdn.brandfetch.io/domain/example.com.au?c=test-client-id",
+            "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id",
         );
     });
 

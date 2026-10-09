@@ -69,12 +69,11 @@ function LogoImage({
     return (
         <Image
             key={source}
-            unoptimized={!isOptimizableSource(source)}
+            unoptimized
             src={source}
             alt=""
             width={28}
             height={28}
-            quality={90}
             loading="lazy"
             decoding="async"
             draggable={false}
@@ -104,7 +103,7 @@ function getLogoCandidates(
     const domain = getRootDomain(safeSource);
     const brandFetchSource =
         domain && BRAND_FETCH_CLIENT_ID
-            ? `https://cdn.brandfetch.io/domain/${encodeURIComponent(domain)}?c=${encodeURIComponent(BRAND_FETCH_CLIENT_ID)}`
+            ? `https://cdn.brandfetch.io/domain/${encodeURIComponent(domain)}/w/56/h/56/fallback/404/type/icon?c=${encodeURIComponent(BRAND_FETCH_CLIENT_ID)}`
             : null;
     const iconHorseSource = domain
         ? `https://icon.horse/icon/${encodeURIComponent(domain)}`
@@ -163,13 +162,4 @@ function getRootDomain(source: string | null) {
     }
 
     return null;
-}
-
-function isOptimizableSource(source: string) {
-    if (source.startsWith("/")) {
-        return true;
-    }
-
-    const { hostname } = new URL(source);
-    return hostname === "cdn.brandfetch.io" || hostname === "icon.horse";
 }

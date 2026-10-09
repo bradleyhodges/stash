@@ -13,10 +13,6 @@ export const config: NextConfig = {
                 protocol: "https",
                 hostname: "icon.horse",
             },
-            {
-                protocol: "https",
-                hostname: "cdn.brandfetch.io",
-            },
             ...(!isProduction
                 ? [
                       {
