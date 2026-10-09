@@ -2,7 +2,7 @@ const { execSync } = require("node:child_process");
 const path = require("node:path");
 const fs = require("node:fs");
 
-const apps = ["portal"];
+const apps = ["web"];
 const packages = ["design-system"];
 const prettierConfigPath = path.join(__dirname, "prettier.config.cjs");
 

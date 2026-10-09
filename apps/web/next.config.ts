@@ -1,3 +1,4 @@
+import path from "node:path";
 import { config } from "@repo/next-config";
 import { withLogging, withSentry } from "@repo/observability/next-config";
 import type { NextConfig } from "next";
@@ -6,7 +7,14 @@ const isProduction = process.env.NODE_ENV === "production";
 
 let nextConfig: NextConfig = withLogging({
     ...config,
-    serverExternalPackages: ["@react-pdf/renderer"],
+    distDir: process.env.STASH_NEXT_DIST_DIR || ".next",
+    typescript: { ignoreBuildErrors: false },
+    outputFileTracingRoot: path.resolve(__dirname, "../.."),
+    serverExternalPackages: [
+        "@react-pdf/renderer",
+        "@sentry/profiling-node",
+        "@sentry/node-cpu-profiler",
+    ],
     experimental: {
         ...(config.experimental ?? {}),
         useTypeScriptCli: true,
