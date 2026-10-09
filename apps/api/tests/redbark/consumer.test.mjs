@@ -555,7 +555,7 @@ test("cron authentication fails closed without invoking any clients", async () =
     assert.equal(
         (
             await handle(
-                new Request("https://local/?authKey=a-secure-cron-secret"),
+                new Request("https://local/?secret=a-secure-cron-secret"),
                 true,
                 deps,
             )

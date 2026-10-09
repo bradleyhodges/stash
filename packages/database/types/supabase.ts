@@ -2341,6 +2341,38 @@ export type Database = {
                     },
                 ];
             };
+            wealth_snapshot_job: {
+                Row: {
+                    error_code: string | null;
+                    last_attempt_at: string;
+                    snapshot_date: string;
+                    status: string;
+                    user: string;
+                };
+                Insert: {
+                    error_code?: string | null;
+                    last_attempt_at: string;
+                    snapshot_date: string;
+                    status: string;
+                    user: string;
+                };
+                Update: {
+                    error_code?: string | null;
+                    last_attempt_at?: string;
+                    snapshot_date?: string;
+                    status?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "wealth_snapshot_job_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: true;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             wealth_super_account: {
                 Row: {
                     balance: number;
@@ -2936,6 +2968,10 @@ export type Database = {
             wealth_bank_major: {
                 Args: { p_amount: number; p_currency: string };
                 Returns: number;
+            };
+            wealth_capture_daily_snapshots: {
+                Args: { p_limit?: number };
+                Returns: Json;
             };
             wealth_command: {
                 Args: { p_command: Json; p_user: string };
