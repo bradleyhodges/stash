@@ -1,16 +1,15 @@
 {
     "$schema": "https://ui.shadcn.com/schema.json",
-    "style": "new-york",
+    "style": "base-nova",
     "rsc": true,
     "tsx": true,
     "tailwind": {
         "config": "",
         "css": "styles/globals.css",
-        "baseColor": "slate",
-        "cssVariables": true,
-        "prefix": ""
+        "baseColor": "neutral",
+        "cssVariables": true
     },
-    "iconLibrary": "lucide",
+    "iconLibrary": "tabler",
     "aliases": {
         "components": "@repo/design-system/components",
         "utils": "@repo/design-system/lib/utils",
@@ -22,5 +21,8 @@
         "@coss": "https://coss.com/ui/r/{name}.json",
         "@mapcn": "https://mapcn.dev/r/{name}.json",
         "@evilcharts": "https://evilcharts.com/r/{name}.json"
-    }
+    },
+    "rtl": false,
+    "menuColor": "default",
+    "menuAccent": "subtle"
 }

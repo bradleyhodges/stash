@@ -29,60 +29,62 @@ export const HeaderUser = () => {
     return (
         <div className="flex flex-row items-center gap-2">
             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        aria-label="Open account menu"
-                        shape="square"
-                        size="base"
-                        variant="ghost"
-                        className="relative rounded-full bg-white p-0 shadow-md hover:bg-kumo-tint"
-                    >
-                        <Avatar className="relative z-10 size-8 rounded-full">
-                            <AvatarImage
-                                src={user?.user?.image ?? undefined}
-                                alt={`${user?.user?.name}`}
-                            />
+                <DropdownMenuTrigger
+                    render={
+                        <Button
+                            aria-label="Open account menu"
+                            shape="square"
+                            size="base"
+                            variant="ghost"
+                            className="relative rounded-full bg-white p-0 shadow-md hover:bg-kumo-tint"
+                        >
+                            <Avatar className="relative z-10 size-8 rounded-full">
+                                <AvatarImage
+                                    src={user?.user?.image ?? undefined}
+                                    alt={`${user?.user?.name}`}
+                                />
 
-                            <AvatarFallback className="rounded-lg">
-                                {initials}
-                            </AvatarFallback>
-                        </Avatar>
-                    </Button>
-                </DropdownMenuTrigger>
+                                <AvatarFallback className="rounded-lg">
+                                    {initials}
+                                </AvatarFallback>
+                            </Avatar>
+                        </Button>
+                    }
+                />
 
                 <DropdownMenuContent
                     align="end"
                     className="mr-1 w-72 max-w-[calc(100vw-1rem)]"
                 >
-                    <DropdownMenuLabel className="flex min-w-0 flex-col gap-1 px-3 py-2">
-                        <span className="truncate font-medium text-kumo-default text-sm">
-                            {user?.user?.name}{" "}
-                        </span>
-
-                        <span className="truncate font-normal text-kumo-subtle text-xs">
-                            {user?.user?.email}
-                        </span>
-                    </DropdownMenuLabel>
-
-                    <DropdownMenuSeparator />
-
                     <DropdownMenuGroup>
-                        <Link href="/settings/preferences">
-                            <DropdownMenuItem>
-                                <IconSettings size={16} aria-hidden="true" />
-                                <span>Preferences</span>
-                            </DropdownMenuItem>
-                        </Link>
+                        <DropdownMenuLabel className="flex min-w-0 flex-col gap-1 px-3 py-2">
+                            <span className="truncate font-medium text-kumo-default text-sm">
+                                {user?.user?.name}{" "}
+                            </span>
+
+                            <span className="truncate font-normal text-kumo-subtle text-xs">
+                                {user?.user?.email}
+                            </span>
+                        </DropdownMenuLabel>
+
+                        <DropdownMenuSeparator />
+
+                        <DropdownMenuItem
+                            render={<Link href="/settings/preferences" />}
+                        >
+                            <IconSettings size={16} aria-hidden="true" />
+                            <span>Preferences</span>
+                        </DropdownMenuItem>
                     </DropdownMenuGroup>
 
                     <DropdownMenuSeparator />
 
-                    <Link href="/signout">
-                        <DropdownMenuItem>
+                    <DropdownMenuGroup>
+                        <DropdownMenuItem render={<Link href="/signout" />}>
                             <IconLogout size={16} aria-hidden="true" />
                             <span>Logout</span>
                         </DropdownMenuItem>
-                    </Link>
+                    </DropdownMenuGroup>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>

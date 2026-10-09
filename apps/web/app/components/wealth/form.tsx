@@ -15,6 +15,7 @@ import { NativeSelect } from "@repo/design-system/components/ui/native-select";
 import { IconPlus } from "@tabler/icons-react";
 import {
     type ComponentProps,
+    type ReactElement,
     type ReactNode,
     useId,
     useRef,
@@ -30,13 +31,15 @@ export function EntryDialog({
     children,
     submitLabel = "Save",
     onSubmit,
+    onOpen,
 }: {
     title: string;
     description: string;
-    trigger?: ReactNode;
+    trigger?: ReactElement;
     children: ReactNode;
     submitLabel?: string;
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
+    onOpen?: () => void;
 }) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
@@ -50,20 +53,23 @@ export function EntryDialog({
                 if (next && !open) {
                     requestId.current = crypto.randomUUID();
                     setError(null);
+                    onOpen?.();
                 }
                 setOpen(next);
             }}
         >
-            <DialogTrigger asChild>
-                {trigger ?? (
-                    <Button
-                        variant="primary"
-                        icon={<IconPlus className="size-4" />}
-                    >
-                        {title}
-                    </Button>
-                )}
-            </DialogTrigger>
+            <DialogTrigger
+                render={
+                    trigger ?? (
+                        <Button
+                            variant="primary"
+                            icon={<IconPlus className="size-4" />}
+                        >
+                            {title}
+                        </Button>
+                    )
+                }
+            />
             <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
