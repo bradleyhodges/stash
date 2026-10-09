@@ -1,12 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { redbarkCommand } from "@repo/database/redbark/commands";
 import { captureSentryException } from "@repo/observability/error";
 import { RedbarkClient } from "@repo/redbark";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { handle } from "./handler.ts";
 import { ConsumerError } from "./model.ts";
-import { type ConsumerDatabase, createStore } from "./store.ts";
+import { createStore } from "./store.ts";
 import { consume } from "./worker.ts";
 
 const configSchema = z.object({
@@ -25,17 +25,7 @@ const configSchema = z.object({
             );
         })
         .default("https://api.redbark.com/v2"),
-    SUPABASE_SECRET_KEY: z.string().startsWith("sb_secret_"),
-    SUPABASE_URL: z.url().refine((value) => {
-        const url = new URL(value);
-        return (
-            url.protocol === "https:" &&
-            !url.username &&
-            !url.password &&
-            !url.search &&
-            !url.hash
-        );
-    }),
+    DATABASE_URL: z.string().min(1),
 });
 
 /** Lazy configuration allows builds and unrelated routes to work before cron provisioning. */
@@ -46,10 +36,7 @@ export function consumerRoute(request: Request, enqueue: boolean) {
             const parsed = configSchema.safeParse({
                 REDBARK_API_KEY: process.env.REDBARK_API_KEY,
                 REDBARK_API_BASE_URL: process.env.REDBARK_API_BASE_URL,
-                SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
-                SUPABASE_URL:
-                    process.env.NEXT_PUBLIC_SUPABASE_URL ??
-                    process.env.SUPABASE_URL,
+                DATABASE_URL: process.env.DATABASE_URL,
             });
             if (!parsed.success)
                 throw new ConsumerError("invalid_configuration");
@@ -60,28 +47,9 @@ export function consumerRoute(request: Request, enqueue: boolean) {
                 timeoutMs: 30_000,
                 maxRetries: 0,
             });
-            const db = createClient<ConsumerDatabase>(
-                config.SUPABASE_URL,
-                config.SUPABASE_SECRET_KEY,
-                {
-                    auth: {
-                        persistSession: false,
-                        autoRefreshToken: false,
-                        detectSessionInUrl: false,
-                    },
-                    global: {
-                        fetch: (url, init) =>
-                            fetch(url, {
-                                ...init,
-                                cache: "no-store",
-                                redirect: "error",
-                            }),
-                    },
-                },
-            );
             return consume({
                 client,
-                store: createStore(db, randomUUID()),
+                store: createStore(randomUUID(), redbarkCommand),
                 baseUrl: config.REDBARK_API_BASE_URL,
                 enqueue,
                 signal,

@@ -1,8 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { Database } from "@repo/database/types/supabase";
+import { merchantCommand } from "@repo/database/merchants/write";
 import { captureSentryException } from "@repo/observability/error";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { authorized } from "../redbark/consumer/_lib/auth.ts";
 import { createProviders, EnrichmentError } from "./_lib/providers.ts";
@@ -19,17 +18,7 @@ const configuration = z.object({
     BRANDFETCH_CLIENT_ID: z.string().min(1),
     MERCHANT_OPENAI_MODEL: z.string().min(1).default("gpt-5.4-mini"),
     BRANDFETCH_LOGO_CACHE_AUTHORIZED: z.enum(["true", "false"]).default("true"),
-    SUPABASE_SECRET_KEY: z.string().startsWith("sb_secret_"),
-    SUPABASE_URL: z.url().refine((value) => {
-        const url = new URL(value);
-        return (
-            url.protocol === "https:" &&
-            !url.username &&
-            !url.password &&
-            !url.search &&
-            !url.hash
-        );
-    }),
+    DATABASE_URL: z.string().min(1),
 });
 
 /** Independent, authenticated drain; provider latency never blocks Redbark ingestion. */
@@ -49,33 +38,11 @@ export async function GET(request: Request) {
     try {
         const parsed = configuration.safeParse({
             ...process.env,
-            SUPABASE_URL:
-                process.env.NEXT_PUBLIC_SUPABASE_URL ??
-                process.env.SUPABASE_URL,
         });
         if (!parsed.success) throw new EnrichmentError("invalid_configuration");
         const config = parsed.data;
-        const db = createClient<Database>(
-            config.SUPABASE_URL,
-            config.SUPABASE_SECRET_KEY,
-            {
-                auth: {
-                    persistSession: false,
-                    autoRefreshToken: false,
-                    detectSessionInUrl: false,
-                },
-                global: {
-                    fetch: (url, init) =>
-                        fetch(url, {
-                            ...init,
-                            cache: "no-store",
-                            redirect: "error",
-                        }),
-                },
-            },
-        );
         const result = await enrich(
-            createStore(db, randomUUID()),
+            createStore(randomUUID(), merchantCommand),
             createProviders({
                 openaiKey: config.OPENAI_API_KEY,
                 model: config.MERCHANT_OPENAI_MODEL,

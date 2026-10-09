@@ -14,9 +14,12 @@ Configure these server-only environment variables in the API deployment:
 | `REDBARK_API_KEY` | Credential for the source account; grant the documented scopes needed for the resources you want to cache. |
 | `SUPABASE_SECRET_KEY` | Supabase backend secret key (`sb_secret_…`); never expose to a browser. |
 | `NEXT_PUBLIC_SUPABASE_URL` or `SUPABASE_URL` | HTTPS project URL. |
+| `DATABASE_URL` | Server-only PostgreSQL transaction pooler URL; used for atomic cache/checkpoint writes. |
 | `REDBARK_API_BASE_URL` | Optional; only `https://api.redbark.com/v2` is accepted. |
 
 The existing API app also requires its shared authentication/database environment configuration to build and run. No credentials are embedded in the consumer. Unauthorized calls do not construct clients or touch the database.
+
+Persistence is implemented in `packages/database/redbark`, using the shared PostgreSQL transaction helper. The consumer no longer calls `redbark_consumer` RPC. Cached reads elsewhere in the application use Supabase service-client queries.
 
 Apply the migrations in `packages/setup/supabase/migrations` in timestamp order through the normal migration workflow, including `redbark_relational_resources` and `redbark_relationship_indexes`. They have already been applied to the connected `stash` Supabase project. They depend on the existing `public.user_redbark` table. Setup only inserts the authenticated local user's `user` and the verified credential's `GET /me` ID as `account_id`. The database generates the association ID. The worker fills profile fields and links all discovered resources automatically. Never trust an arbitrary account ID supplied by a browser: verify account ownership during linking.
 

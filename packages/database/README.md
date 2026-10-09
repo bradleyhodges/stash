@@ -33,7 +33,9 @@ Stripe connection changes are in `stripe/connections.ts`. `stripe/store.ts` owns
 
 Transaction annotations, rule changes and recurring-payment decisions live in `transactions/write.ts`. Recurring suggestions are derived from cached owned receipts by `apps/web/lib/transactions/server.ts`; accepting one writes its budget and decision in one transaction.
 
-Migrations remain in `packages/setup/supabase/migrations` for reproducible schema history. Historical RPC definitions there are migration history, not the source for new wealth or income behaviour. Other API domains are being migrated separately.
+Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, `redbark/queue.ts` and `redbark/pages.ts`. Merchant identification quotas, retries and image caching live in `merchants/claim.ts` and `merchants/write.ts`. Their cron routes inject these transaction functions into the workers; neither store calls an RPC.
+
+Migrations remain in `packages/setup/supabase/migrations` for reproducible schema history. Existing projection and integrity triggers maintain cache relationships. Historical RPCs remain available for older deployments during rollout; current application routes use repository code.
 
 ## Verification
 
@@ -47,6 +49,9 @@ pnpm exec tsx tests/wealth.integration.ts
 pnpm exec tsx tests/income.integration.ts
 pnpm exec tsx tests/stripe.integration.ts
 pnpm exec tsx tests/transactions.integration.ts
+pnpm exec tsx tests/queues.integration.ts
 ```
 
 The integration test creates isolated owners inside a transaction, checks ownership, idempotency, decimal precision and chronological guards, then rolls back all fixture data. It does not contact financial providers or change existing portfolios.
+
+Queue verification also temporarily locks the consumer lease and quota rows inside its rollback transaction. Run it away from active imports to avoid briefly delaying a worker.
