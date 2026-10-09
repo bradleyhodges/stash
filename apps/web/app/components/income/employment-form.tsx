@@ -14,6 +14,7 @@ import {
     Field,
     FormGrid,
     FormSection,
+    fieldNumber,
     fieldText,
     MoneyField,
     OptionalFields,
@@ -31,7 +32,7 @@ export const payFrequencies: Record<PayFrequency, string> = {
     "4w": "Every four weeks",
 };
 export const optionalNumber = (form: FormData, key: string) =>
-    fieldText(form, key) === "" ? null : Number(fieldText(form, key));
+    fieldText(form, key) === "" ? null : fieldNumber(form, key);
 export const optionalText = (form: FormData, key: string) =>
     fieldText(form, key) || null;
 
@@ -225,6 +226,7 @@ export function EmploymentForm({
             >
                 <FormGrid>
                     <MoneyField
+                        allowCents={false}
                         name="annualSalary"
                         label="Annual salary before tax"
                         required={false}

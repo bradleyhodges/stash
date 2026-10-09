@@ -217,6 +217,15 @@ importers:
       '@heroui/styles':
         specifier: ^3.2.3
         version: 3.2.3(tailwind-merge@3.4.0)(tailwindcss@4.3.3)
+      '@maskito/core':
+        specifier: ^5.6.0
+        version: 5.6.0
+      '@maskito/kit':
+        specifier: ^5.6.0
+        version: 5.6.0(@maskito/core@5.6.0)
+      '@maskito/react':
+        specifier: ^5.6.0
+        version: 5.6.0(@maskito/core@5.6.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@react-pdf/renderer':
         specifier: ^4.5.1
         version: 4.5.1(react@19.2.8)
@@ -2727,6 +2736,21 @@ packages:
 
   '@maplibre/vt-pbf@4.3.2':
     resolution: {integrity: sha512-j6p0AdjvAR19Z3XaCysle7A4ZSo08tYOzxD0Y9NQylwPAkwJJeYub5b2eVucdeDh7erhv69DahoLOevDRERRUw==}
+
+  '@maskito/core@5.6.0':
+    resolution: {integrity: sha512-CchnaPiXWy4llMEsb6AG4o7CwlyS2j/1ttHQXo0FMnLhcA5OwlFgMpEb6gCZkUN5a0Bns8UTjm7eUpVBHRoqUQ==}
+
+  '@maskito/kit@5.6.0':
+    resolution: {integrity: sha512-QbOElQlC/fUlZG7KhNKDDTovXCp1hnm9BT6JzffW/y3hKEepDn3iWAbUxi4mHnQEkrWw24LWI1j8VENdlGgmbQ==}
+    peerDependencies:
+      '@maskito/core': ^5.6.0
+
+  '@maskito/react@5.6.0':
+    resolution: {integrity: sha512-X9S7cNSkQboQ54FMcCLXnsm0+MRBrQG9HRo1qlGOTVMgfzaCTDUcB/l4FlFQLVRfYvyw55KWxSLlvAmqXHE/IQ==}
+    peerDependencies:
+      '@maskito/core': ^5.6.0
+      react: '>=16.8'
+      react-dom: '>=16.8'
 
   '@modelcontextprotocol/sdk@1.31.0':
     resolution: {integrity: sha512-UvTMgnNlnIBO/22ob2RcVGDlcvOslQs8T59+FTGdA0L27a39fdGF/EDETNtDVK4DZGpwomlsYpRdA8UXcVL/pw==}
@@ -14194,6 +14218,18 @@ snapshots:
       '@mapbox/point-geometry': 1.1.0
       '@types/geojson': 7946.0.16
       pbf: 5.1.0
+
+  '@maskito/core@5.6.0': {}
+
+  '@maskito/kit@5.6.0(@maskito/core@5.6.0)':
+    dependencies:
+      '@maskito/core': 5.6.0
+
+  '@maskito/react@5.6.0(@maskito/core@5.6.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+    dependencies:
+      '@maskito/core': 5.6.0
+      react: 19.2.8
+      react-dom: 19.2.8(react@19.2.8)
 
   '@modelcontextprotocol/sdk@1.31.0(supports-color@10.2.2)(zod@3.25.76)':
     dependencies:

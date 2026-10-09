@@ -12,6 +12,8 @@ import {
 import {
     EntryDialog,
     Field,
+    fieldNumber,
+    MoneyField,
     OptionalFields,
 } from "../../app/components/wealth/form";
 
@@ -59,6 +61,28 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 describe("guided wealth forms", () => {
+    it("formats initial money and parses the displayed value on submit", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <MoneyField
+                        name="amount"
+                        label="Amount"
+                        defaultValue={123456.78}
+                    />
+                </form>,
+            ),
+        );
+        const form = element<HTMLFormElement>("form");
+        const input = element<HTMLInputElement>('input[name="amount"]');
+        expect(input.value).toBe("123,456.78");
+
+        input.value = "98,765.43";
+        const data = new FormData(form);
+        expect(data.get("amount")).toBe("98,765.43");
+        expect(fieldNumber(data, "amount")).toBe(98765.43);
+    });
+
     it("keeps collapsed optional values in the submitted form", async () => {
         await act(async () =>
             root.render(

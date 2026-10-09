@@ -1,5 +1,6 @@
 "use client";
 
+import { useMaskito } from "@maskito/react";
 import {
     Dialog,
     DialogContent,
@@ -27,6 +28,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@repo/design-system/components/select";
+import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown, IconPlus } from "@tabler/icons-react";
 import {
@@ -38,6 +40,7 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
+import { maskMoney, maskMoneyNoDecimal, parseMoney } from "@/lib/maskito";
 import motionStyles from "./form-motion.module.css";
 import { InfoPopover } from "./info-popover";
 
@@ -500,11 +503,12 @@ export const fieldText = (form: FormData, key: string) =>
     String(form.get(key) ?? "").trim();
 export const fieldNumber = (form: FormData, key: string) => {
     const value = fieldText(form, key);
-    if (!value || !Number.isFinite(Number(value)))
+    const number = parseMoney(value);
+    if (!value || !Number.isFinite(number))
         throw new Error(
             `Enter a valid ${key.replaceAll(/([A-Z])/g, " $1").toLowerCase()}.`,
         );
-    return Number(value);
+    return number;
 };
 
 /** Date-only inputs use the browser's local calendar rather than UTC slicing. */
@@ -513,16 +517,29 @@ export function today() {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function MoneyField(props: ComponentProps<typeof Field>) {
+export function MoneyField({
+    allowCents = true,
+    ...props
+}: { allowCents?: boolean } & ComponentProps<typeof Field>) {
+    const inputRef = useMaskito({
+        options: allowCents ? maskMoney : maskMoneyNoDecimal,
+    });
+
     return (
         <Field
-            type="number"
-            min="0"
-            max="999999999999"
-            step="0.01"
+            type="text"
             inputMode="decimal"
             required
             {...props}
+            ref={inputRef}
         />
     );
 }
+
+export const inputClassNames = cn(
+    "peer relative z-20 flex w-full min-w-0 text-black shadow-xs outline-none transition-[color,border-color,box-shadow,background-color] selection:bg-primary selection:text-primary-foreground file:inline-flex file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-slate-300/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
+    "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
+    "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+    "h-[inherit] rounded-xl border border-slate-300 bg-white transition-[border-color,box-shadow,background-color] duration-200 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+    font.inter.className,
+);
