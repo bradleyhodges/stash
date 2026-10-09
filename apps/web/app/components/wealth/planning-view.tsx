@@ -1,6 +1,11 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+} from "@repo/design-system/components/tabs";
 import {
     IconCalculator,
     IconChartLine,
@@ -25,31 +30,39 @@ export function PlanningView() {
             title="Planning"
             description="Explore your next financial decision with transparent assumptions and calculations. Scenario results are estimates, shown in Australian dollars."
         >
-            <nav
-                aria-label="Planning tools"
-                className="flex flex-wrap gap-2 border-kumo-line border-b pb-5"
+            <Tabs
+                value={tool}
+                onValueChange={(value) => setTool(value as typeof tool)}
+                className="min-w-0 gap-5"
             >
-                {TOOLS.map(({ id, label, Icon }) => (
-                    <Button
-                        key={id}
-                        variant={tool === id ? "primary" : "secondary"}
-                        aria-pressed={tool === id}
-                        icon={<Icon className="size-4" />}
-                        onClick={() => setTool(id)}
+                <div className="overflow-x-auto overflow-y-hidden border-kumo-line border-b pb-1">
+                    <TabsList
+                        aria-label="Planning tools"
+                        variant="line"
+                        className="h-11 w-max min-w-full justify-start gap-5 px-0"
                     >
-                        {label}
-                    </Button>
-                ))}
-            </nav>
-            <div hidden={tool !== "tax"}>
-                <PlanningTax />
-            </div>
-            <div hidden={tool !== "fire"}>
-                <PlanningFire />
-            </div>
-            <div hidden={tool !== "loan"}>
-                <PlanningLoan />
-            </div>
+                        {TOOLS.map(({ id, label, Icon }) => (
+                            <TabsTrigger
+                                key={id}
+                                value={id}
+                                className="h-full flex-none rounded-none px-1 after:bg-primary data-active:text-primary"
+                            >
+                                <Icon className="size-4" aria-hidden="true" />
+                                {label}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                </div>
+                <TabsContent value="tax" keepMounted>
+                    <PlanningTax />
+                </TabsContent>
+                <TabsContent value="fire" keepMounted>
+                    <PlanningFire />
+                </TabsContent>
+                <TabsContent value="loan" keepMounted>
+                    <PlanningLoan />
+                </TabsContent>
+            </Tabs>
         </Workspace>
     );
 }

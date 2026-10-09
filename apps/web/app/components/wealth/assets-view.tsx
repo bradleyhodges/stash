@@ -25,6 +25,7 @@ import {
     EntryDialog,
     Field,
     FormGrid,
+    FormSection,
     fieldNumber,
     fieldText,
     MoneyField,
@@ -233,6 +234,11 @@ function AssetDialog({
     return (
         <EntryDialog
             title={asset ? `Edit ${label.singular}` : `Add ${label.singular}`}
+            onOpen={() =>
+                setFinanceMode(
+                    asset?.liabilityIds.length ? "existing" : "outright",
+                )
+            }
             description="Keep the value and finance in one place. Creating a new loan here saves and links both records together."
             trigger={
                 asset ? (
@@ -288,64 +294,74 @@ function AssetDialog({
                 });
             }}
         >
-            <Field
-                name="name"
-                label="Name"
-                defaultValue={asset?.name}
-                placeholder={
-                    kind === "property"
-                        ? "e.g. Family home"
-                        : kind === "vehicle"
-                          ? "e.g. Kia Cerato"
-                          : "e.g. Gold bullion"
-                }
-                maxLength={160}
-                required
-            />
-            <FormGrid>
-                <MoneyField
-                    name="purchaseValue"
-                    label="Purchase value"
-                    defaultValue={asset?.purchaseValue}
-                />
-                <MoneyField
-                    name="currentValue"
-                    label="Current value"
-                    defaultValue={asset?.currentValue}
-                    readOnly={Boolean(asset)}
-                    hint={
-                        asset
-                            ? "Use Record value to add a dated valuation."
-                            : undefined
-                    }
-                />
-            </FormGrid>
-            <FormGrid>
+            <FormSection
+                title="Asset details"
+                description="Give it a recognisable name and record what you paid."
+            >
                 <Field
-                    name="valuationDate"
-                    label="Valuation date"
-                    type="date"
-                    max={today()}
-                    defaultValue={asset?.valuationDate ?? today()}
-                    readOnly={Boolean(asset)}
+                    name="name"
+                    label="Name"
+                    defaultValue={asset?.name}
+                    placeholder={
+                        kind === "property"
+                            ? "e.g. Family home"
+                            : kind === "vehicle"
+                              ? "e.g. Kia Cerato"
+                              : "e.g. Gold bullion"
+                    }
+                    maxLength={160}
                     required
                 />
-                <CurrencyField value={asset?.currency} />
-            </FormGrid>
-            {kind === "property" && (
-                <label className="flex items-center gap-2 text-sm">
-                    <input
-                        name="primaryResidence"
-                        type="checkbox"
-                        defaultChecked={asset?.isPrimaryResidence ?? true}
-                        className="size-4 accent-primary"
+                <FormGrid>
+                    <MoneyField
+                        name="purchaseValue"
+                        label="Purchase value"
+                        defaultValue={asset?.purchaseValue}
                     />
-                    This is my primary residence
-                </label>
-            )}
-            <div className="space-y-4 border-kumo-line border-t pt-4">
+                    <MoneyField
+                        name="currentValue"
+                        label="Current value"
+                        help="Use a realistic estimate of what the asset is worth today. Record the date of that estimate below. Stash saves valuation history instead of treating this as a live market price."
+                        defaultValue={asset?.currentValue}
+                        readOnly={Boolean(asset)}
+                        hint={
+                            asset
+                                ? "Use Record value to add a dated valuation."
+                                : undefined
+                        }
+                    />
+                </FormGrid>
+                <FormGrid>
+                    <Field
+                        name="valuationDate"
+                        label="Valuation date"
+                        type="date"
+                        max={today()}
+                        defaultValue={asset?.valuationDate ?? today()}
+                        readOnly={Boolean(asset)}
+                        required
+                    />
+                    <CurrencyField value={asset?.currency} />
+                </FormGrid>
+                {kind === "property" && (
+                    <label className="flex items-center gap-2 text-sm">
+                        <input
+                            name="primaryResidence"
+                            type="checkbox"
+                            defaultChecked={asset?.isPrimaryResidence ?? true}
+                            className="size-4 accent-primary"
+                        />
+                        This is my primary residence
+                    </label>
+                )}
+            </FormSection>
+            <FormSection
+                title="Finance"
+                description="Own it outright, link a loan, or create the loan as part of this setup."
+            >
                 <SelectField
                     label="How is it financed?"
+                    help="A linked loan is counted once in your liabilities. Creating one here saves the asset and loan together. For split mortgages, you can link up to four existing loans."
                     value={financeMode}
                     onChange={(event) =>
                         setFinanceMode(
@@ -413,7 +429,7 @@ function AssetDialog({
                         }
                     />
                 )}
-            </div>
+            </FormSection>
         </EntryDialog>
     );
 }

@@ -79,6 +79,7 @@ export function PlanningLoan() {
                     />
                     <PlanningNumber
                         label="Extra monthly payment (AUD)"
+                        help="An additional amount above the regular monthly payment. Compare the payoff date and interest with the baseline to see its effect. This does not schedule a real repayment."
                         value={extra}
                         onValueChange={(value) => {
                             setExtra(value);

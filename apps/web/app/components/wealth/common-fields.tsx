@@ -46,6 +46,7 @@ export function CurrencyField({
             maxLength={3}
             required
             hint={hint}
+            help="Use the currency of the account or asset, such as AUD, USD or GBP. Stash keeps currencies separate; it does not silently convert a foreign balance into Australian dollars."
         />
     );
 }
@@ -84,6 +85,7 @@ export function LoanFields({
                 <MoneyField
                     name="balance"
                     label="Current balance owing"
+                    help="Enter the amount still owed as a positive number, from your latest loan statement. This is different from the original amount you borrowed."
                     defaultValue={loan?.currentBalance ?? ""}
                 />
             </FormGrid>
@@ -96,6 +98,7 @@ export function LoanFields({
                 <Field
                     name="interestRate"
                     label="Annual interest rate (%)"
+                    help="Use the annual rate from your loan statement, rather than the comparison rate. Enter 6.24 for a rate of 6.24%."
                     type="number"
                     min="0"
                     max="100"
@@ -108,6 +111,7 @@ export function LoanFields({
                 <MoneyField
                     name="payment"
                     label="Scheduled payment"
+                    help="Enter the repayment for one selected period. This helps with planning; entering it does not record a payment or transfer money."
                     defaultValue={loan?.minimumPayment ?? 0}
                 />
                 <FrequencyField value={loan?.frequency} />

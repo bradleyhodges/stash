@@ -182,6 +182,7 @@ export function PlanningFire() {
                         {portfolioSource === "manual" ? (
                             <PlanningNumber
                                 label="Accessible portfolio (AUD)"
+                                help="Include savings and investments you can use before accessing super. Exclude your home unless this scenario explicitly assumes selling it, and keep super in its separate field."
                                 value={portfolio}
                                 onValueChange={setPortfolio}
                                 hint="Investments and available cash you can use before accessing super. Account for debt and assets you do not intend to sell."
@@ -242,6 +243,7 @@ export function PlanningFire() {
                         />
                         <PlanningNumber
                             label="Expected nominal return (%/year)"
+                            help="Nominal return is the growth assumption before adjusting for inflation. This model then accounts for your inflation assumption. Enter a return after investment fees and taxes."
                             min="-20"
                             max="30"
                             value={settings.expectedReturn}
@@ -260,6 +262,7 @@ export function PlanningFire() {
                         />
                         <PlanningNumber
                             label="Withdrawal rate (%/year)"
+                            help="The target portfolio is based on annual spending divided by this rate. For example, 4% implies a target of 25 times yearly spending. This is a scenario assumption, not a guarantee."
                             min="0.1"
                             max="20"
                             value={settings.withdrawalRate}

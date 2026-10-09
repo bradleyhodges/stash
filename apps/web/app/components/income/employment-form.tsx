@@ -13,8 +13,10 @@ import {
     EntryDialog,
     Field,
     FormGrid,
+    FormSection,
     fieldText,
     MoneyField,
+    OptionalFields,
     SelectField,
     today,
 } from "../wealth/form";
@@ -150,101 +152,116 @@ export function EmploymentForm({
                 );
             }}
         >
-            <Field
-                name="legalName"
-                label="Employer name"
-                required
-                maxLength={160}
-                defaultValue={
-                    employer?.legalName ?? employment?.employerName ?? ""
-                }
-            />
-            <FormGrid>
-                <SelectField
-                    name="type"
-                    label="Employment type"
-                    defaultValue={employment?.type ?? "full"}
-                >
-                    {Object.entries({
-                        full: "Full time",
-                        part: "Part time",
-                        casual: "Casual",
-                        contractor: "Contractor",
-                        subcontractor: "Subcontractor",
-                        temp: "Temporary",
-                        intern: "Intern",
-                        other: "Other",
-                    }).map(([value, label]) => (
-                        <option key={value} value={value}>
-                            {label}
-                        </option>
-                    ))}
-                </SelectField>
-                <SelectField
-                    name="status"
-                    label="Status"
-                    defaultValue={employment?.status ?? "employed"}
-                >
-                    {Object.entries({
-                        employed: "Employed",
-                        waiting_start: "Starting soon",
-                        resigned: "Resigned",
-                        terminated: "Ended",
-                        long_leave: "Extended leave",
-                        other: "Other",
-                    }).map(([value, label]) => (
-                        <option key={value} value={value}>
-                            {label}
-                        </option>
-                    ))}
-                </SelectField>
-            </FormGrid>
-            <FormGrid>
-                <Field
-                    name="startDate"
-                    label="Start date"
-                    type="date"
-                    required
-                    defaultValue={employment?.startDate ?? today()}
-                />
-                <CurrencyField
-                    value={employment?.currency}
-                    hint="Three-letter currency code. Income totals are kept separate by currency."
-                />
-            </FormGrid>
-            <FormGrid>
-                <MoneyField
-                    name="annualSalary"
-                    label="Annual salary before tax"
-                    required={false}
-                    defaultValue={employment?.annualSalary ?? ""}
-                    hint="Base pay excluding employer super and bonus."
-                />
-                <MoneyField
-                    name="netPay"
-                    label="Take-home pay per pay cycle"
-                    required={false}
-                    defaultValue={employment?.netPay ?? ""}
-                    hint="The regular amount that reaches your account."
-                />
-            </FormGrid>
-            <SelectField
-                name="payFrequency"
-                label="Pay cycle"
-                defaultValue={employment?.payFrequency ?? "2w"}
+            <FormSection
+                title="Your employer"
+                description="Start with the organisation you work for and your employment dates."
             >
-                {Object.entries(payFrequencies).map(([value, label]) => (
-                    <option key={value} value={value}>
-                        {label}
-                    </option>
-                ))}
-            </SelectField>
-            <AccountField state={state} value={employment?.linkedAccountId} />
-            <MoreIncomeChoices choices={choices} />
-            <details className="space-y-4">
-                <summary className="cursor-pointer font-medium text-sm">
-                    Pay dates, bonus and employer details
-                </summary>
+                <Field
+                    name="legalName"
+                    label="Employer name"
+                    required
+                    maxLength={160}
+                    defaultValue={
+                        employer?.legalName ?? employment?.employerName ?? ""
+                    }
+                />
+                <FormGrid>
+                    <SelectField
+                        name="type"
+                        label="Employment type"
+                        defaultValue={employment?.type ?? "full"}
+                    >
+                        {Object.entries({
+                            full: "Full time",
+                            part: "Part time",
+                            casual: "Casual",
+                            contractor: "Contractor",
+                            subcontractor: "Subcontractor",
+                            temp: "Temporary",
+                            intern: "Intern",
+                            other: "Other",
+                        }).map(([value, label]) => (
+                            <option key={value} value={value}>
+                                {label}
+                            </option>
+                        ))}
+                    </SelectField>
+                    <SelectField
+                        name="status"
+                        label="Status"
+                        defaultValue={employment?.status ?? "employed"}
+                    >
+                        {Object.entries({
+                            employed: "Employed",
+                            waiting_start: "Starting soon",
+                            resigned: "Resigned",
+                            terminated: "Ended",
+                            long_leave: "Extended leave",
+                            other: "Other",
+                        }).map(([value, label]) => (
+                            <option key={value} value={value}>
+                                {label}
+                            </option>
+                        ))}
+                    </SelectField>
+                </FormGrid>
+                <FormGrid>
+                    <Field
+                        name="startDate"
+                        label="Start date"
+                        type="date"
+                        required
+                        defaultValue={employment?.startDate ?? today()}
+                    />
+                    <CurrencyField
+                        value={employment?.currency}
+                        hint="Three-letter currency code. Income totals are kept separate by currency."
+                    />
+                </FormGrid>
+            </FormSection>
+            <FormSection
+                title="Regular pay"
+                description="These are expected amounts. Actual deposits are tracked separately under Receipts."
+            >
+                <FormGrid>
+                    <MoneyField
+                        name="annualSalary"
+                        label="Annual salary before tax"
+                        required={false}
+                        defaultValue={employment?.annualSalary ?? ""}
+                        hint="Base pay excluding employer super and bonus."
+                        help="Enter the annual base salary from your contract, before tax. Exclude employer superannuation and bonus payments, which have their own fields under Additional details."
+                    />
+                    <MoneyField
+                        name="netPay"
+                        label="Take-home pay per pay cycle"
+                        required={false}
+                        defaultValue={employment?.netPay ?? ""}
+                        hint="The regular amount that reaches your account."
+                        help="Use the net amount on a normal payslip for the pay cycle selected below. You can leave this blank if you are unsure and explore an estimate in Planning & tax."
+                    />
+                </FormGrid>
+                <SelectField
+                    name="payFrequency"
+                    label="Pay cycle"
+                    defaultValue={employment?.payFrequency ?? "2w"}
+                >
+                    {Object.entries(payFrequencies).map(([value, label]) => (
+                        <option key={value} value={value}>
+                            {label}
+                        </option>
+                    ))}
+                </SelectField>
+                <AccountField
+                    state={state}
+                    value={employment?.linkedAccountId}
+                />
+                <MoreIncomeChoices choices={choices} />
+            </FormSection>
+            <OptionalFields
+                title="Additional details"
+                description="Pay dates, bonus, superannuation and employer information. All optional."
+            >
                 <FormGrid>
                     <SelectField
                         name="payDayOfWeek"
@@ -374,7 +391,7 @@ export function EmploymentForm({
                         defaultValue={employment?.endDate ?? ""}
                     />
                 </FormGrid>
-            </details>
+            </OptionalFields>
         </EntryDialog>
     );
 }

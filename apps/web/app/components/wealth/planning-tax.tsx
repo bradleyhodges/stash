@@ -95,6 +95,7 @@ export function PlanningTax() {
                     />
                     <PlanningNumber
                         label="Salary sacrifice to super (AUD/year)"
+                        help="Enter the annual amount of salary redirected to super before income tax. This is separate from compulsory employer super and reduces cash pay in this scenario."
                         value={input.salarySacrifice}
                         onValueChange={(value) =>
                             update("salarySacrifice", value)

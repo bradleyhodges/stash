@@ -11,6 +11,7 @@ import {
     EntryDialog,
     Field,
     FormGrid,
+    FormSection,
     fieldNumber,
     fieldText,
     MoneyField,
@@ -85,67 +86,78 @@ export function RentalForm({
                 );
             }}
         >
-            <Field
-                name="name"
-                label="Rental name"
-                required
-                maxLength={160}
-                defaultValue={rental?.name}
-                placeholder="e.g. Main residence tenancy"
-            />
-            <SelectField
-                name="propertyId"
-                label="Property"
-                required
-                defaultValue={rental?.propertyId ?? ""}
+            <FormSection
+                title="Rental agreement"
+                description="Link this income to the property it belongs to."
             >
-                <option value="" disabled>
-                    Choose a property
-                </option>
-                {properties.map((property) => (
-                    <option value={property.id} key={property.id}>
-                        {property.name} · {property.currency}
+                <Field
+                    name="name"
+                    label="Rental name"
+                    required
+                    maxLength={160}
+                    defaultValue={rental?.name}
+                    placeholder="e.g. Main residence tenancy"
+                />
+                <SelectField
+                    name="propertyId"
+                    label="Property"
+                    required
+                    defaultValue={rental?.propertyId ?? ""}
+                >
+                    <option value="" disabled>
+                        Choose a property
                     </option>
-                ))}
-            </SelectField>
-            <FormGrid>
-                <MoneyField
-                    name="amount"
-                    label="Expected rent per cycle"
-                    defaultValue={rental?.amount}
-                />
-                <CurrencyField
-                    value={rental?.currency}
-                    hint="Use the property's currency. Income totals are kept separate by currency."
-                />
-            </FormGrid>
-            <FormGrid>
-                <FrequencyField value={rental?.frequency} />
-                <Field
-                    name="nextDue"
-                    label="Next rent due"
-                    type="date"
-                    required
-                    defaultValue={rental?.nextDue ?? today()}
-                />
-            </FormGrid>
-            <AccountField state={state} value={rental?.linkedAccountId} />
-            <MoreIncomeChoices choices={choices} />
-            <FormGrid>
-                <Field
-                    name="startDate"
-                    label="Agreement starts"
-                    type="date"
-                    required
-                    defaultValue={rental?.startDate ?? today()}
-                />
-                <Field
-                    name="endDate"
-                    label="Agreement ends (optional)"
-                    type="date"
-                    defaultValue={rental?.endDate ?? ""}
-                />
-            </FormGrid>
+                    {properties.map((property) => (
+                        <option value={property.id} key={property.id}>
+                            {property.name} · {property.currency}
+                        </option>
+                    ))}
+                </SelectField>
+            </FormSection>
+            <FormSection
+                title="Rent schedule"
+                description="Set the expected amount and when the next payment is due."
+            >
+                <FormGrid>
+                    <MoneyField
+                        name="amount"
+                        label="Expected rent per cycle"
+                        help="Enter rent for one payment cycle before Stripe fees. For example, $550 paid weekly is entered as 550 with Weekly selected. Payments are matched separately from this expected schedule."
+                        defaultValue={rental?.amount}
+                    />
+                    <CurrencyField
+                        value={rental?.currency}
+                        hint="Use the property's currency. Income totals are kept separate by currency."
+                    />
+                </FormGrid>
+                <FormGrid>
+                    <FrequencyField value={rental?.frequency} />
+                    <Field
+                        name="nextDue"
+                        label="Next rent due"
+                        type="date"
+                        required
+                        defaultValue={rental?.nextDue ?? today()}
+                    />
+                </FormGrid>
+                <AccountField state={state} value={rental?.linkedAccountId} />
+                <MoreIncomeChoices choices={choices} />
+                <FormGrid>
+                    <Field
+                        name="startDate"
+                        label="Agreement starts"
+                        type="date"
+                        required
+                        defaultValue={rental?.startDate ?? today()}
+                    />
+                    <Field
+                        name="endDate"
+                        label="Agreement ends (optional)"
+                        type="date"
+                        defaultValue={rental?.endDate ?? ""}
+                    />
+                </FormGrid>
+            </FormSection>
         </EntryDialog>
     );
 }

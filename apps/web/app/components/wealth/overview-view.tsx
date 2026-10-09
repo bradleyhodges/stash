@@ -100,21 +100,25 @@ export function OverviewView() {
                                     : "Net worth",
                                 value: money(data.summary.netWorth),
                                 detail: "AUD · includes superannuation",
+                                help: "Net worth is the latest saved value of your assets plus superannuation, less liabilities. Linked debts are counted once. Foreign currencies are excluded until currency conversion is available.",
                             },
                             {
                                 label: "Assets",
                                 value: money(data.summary.assets),
                                 detail: "Cash, investments and other assets",
+                                help: "Includes positive bank balances and the latest recorded values of properties, vehicles, holdings and other assets. Superannuation is shown separately.",
                             },
                             {
                                 label: "Liabilities",
                                 value: money(data.summary.liabilities),
                                 detail: "Linked debts counted once",
+                                help: "Includes bank debt and manually tracked loans. Linking an asset to a loan keeps that debt from being counted again as part of the asset.",
                             },
                             {
                                 label: "Superannuation",
                                 value: money(data.summary.super),
                                 detail: "Shown separately from accessible assets",
+                                help: "Super is included in net worth but is separated from accessible assets used for near-term spending and early-retirement planning.",
                             },
                         ]}
                     />
@@ -130,10 +134,11 @@ export function OverviewView() {
                             valuation dates before relying on these totals.
                         </Notice>
                     )}
-                    <div className="grid gap-10 xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,1fr)]">
+                    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,1fr)]">
                         <Section
                             title="Net worth over time"
                             description="Recorded snapshots · AUD"
+                            help="A snapshot preserves balances on a specific date. The chart connects complete AUD snapshots; it does not invent values for missing months. Record snapshots regularly to build a reliable history."
                             actions={
                                 <TextLink href="/history">
                                     View history

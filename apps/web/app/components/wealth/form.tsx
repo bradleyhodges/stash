@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Dialog,
     DialogContent,
@@ -10,9 +9,15 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
+import {
+    FieldGroup,
+    FieldLegend,
+    FieldSet,
+} from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import { NativeSelect } from "@repo/design-system/components/native-select";
-import { IconPlus } from "@tabler/icons-react";
+import { IconChevronDown, IconPlus } from "@tabler/icons-react";
 import {
     type ComponentProps,
     type ReactElement,
@@ -22,6 +27,7 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
+import { InfoPopover } from "./info-popover";
 
 /** Keeps a request key stable after a failed save, making a network retry safe. */
 export function EntryDialog({
@@ -70,12 +76,23 @@ export function EntryDialog({
                     )
                 }
             />
-            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-                <DialogHeader>
+            <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+                <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 <form
+                    onInvalidCapture={(event) => {
+                        // Reveal optional controls before native validation focuses them.
+                        if (!(event.target instanceof HTMLElement)) return;
+                        let disclosure = event.target.closest("details");
+                        while (disclosure) {
+                            disclosure.open = true;
+                            disclosure =
+                                disclosure.parentElement?.closest("details") ??
+                                null;
+                        }
+                    }}
                     onSubmit={async (event) => {
                         event.preventDefault();
                         if (pending) return;
@@ -96,20 +113,25 @@ export function EntryDialog({
                             setPending(false);
                         }
                     }}
-                    className="space-y-5"
+                    className="flex min-h-0 flex-col"
                 >
-                    <fieldset
-                        disabled={pending}
-                        className="space-y-5 disabled:opacity-70"
-                    >
-                        {children}
-                    </fieldset>
-                    {error && (
-                        <p role="alert" className="text-destructive text-sm">
-                            {error}
-                        </p>
-                    )}
-                    <DialogFooter>
+                    <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+                        <fieldset
+                            disabled={pending}
+                            className="space-y-5 disabled:opacity-70"
+                        >
+                            {children}
+                        </fieldset>
+                        {error && (
+                            <p
+                                role="alert"
+                                className="text-destructive text-sm"
+                            >
+                                {error}
+                            </p>
+                        )}
+                    </div>
+                    <DialogFooter className="shrink-0 border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
                         <Button
                             type="button"
                             variant="secondary"
@@ -135,14 +157,22 @@ export function EntryDialog({
 export function Field({
     label,
     hint,
+    help,
     ...props
-}: ComponentProps<typeof Input> & { label: string; hint?: string }) {
+}: ComponentProps<typeof Input> & {
+    label: string;
+    hint?: string;
+    help?: string;
+}) {
     const id = useId();
     return (
         <div className="space-y-1.5">
-            <label htmlFor={id} className="font-medium text-sm">
-                {label}
-            </label>
+            <div className="flex min-h-7 items-center gap-1">
+                <label htmlFor={id} className="font-medium text-sm">
+                    {label}
+                </label>
+                {help && <InfoPopover title={label}>{help}</InfoPopover>}
+            </div>
             <Input
                 id={id}
                 aria-describedby={hint ? `${id}-hint` : undefined}
@@ -163,15 +193,23 @@ export function Field({
 export function SelectField({
     label,
     hint,
+    help,
     children,
     ...props
-}: ComponentProps<typeof NativeSelect> & { label: string; hint?: string }) {
+}: ComponentProps<typeof NativeSelect> & {
+    label: string;
+    hint?: string;
+    help?: string;
+}) {
     const id = useId();
     return (
         <div className="space-y-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
-            <label htmlFor={id} className="font-medium text-sm">
-                {label}
-            </label>
+            <div className="flex min-h-7 items-center gap-1">
+                <label htmlFor={id} className="font-medium text-sm">
+                    {label}
+                </label>
+                {help && <InfoPopover title={label}>{help}</InfoPopover>}
+            </div>
             <NativeSelect
                 id={id}
                 aria-describedby={hint ? `${id}-hint` : undefined}
@@ -193,6 +231,62 @@ export function SelectField({
 
 export function FormGrid({ children }: { children: ReactNode }) {
     return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
+}
+
+/** Semantic groups keep a long form scannable without adding another save step. */
+export function FormSection({
+    title,
+    description,
+    children,
+}: {
+    title: string;
+    description?: string;
+    children: ReactNode;
+}) {
+    return (
+        <FieldSet className="min-w-0 gap-3 border-0 p-0">
+            <FieldLegend className="mb-0 text-sm" variant="label">
+                {title}
+            </FieldLegend>
+            {description && (
+                <p className="text-kumo-subtle text-xs leading-5">
+                    {description}
+                </p>
+            )}
+            <FieldGroup className="gap-4">{children}</FieldGroup>
+        </FieldSet>
+    );
+}
+
+/** Native disclosure retains successful form controls while collapsed. */
+export function OptionalFields({
+    title,
+    description,
+    children,
+}: {
+    title: string;
+    description: string;
+    children: ReactNode;
+}) {
+    return (
+        <details className="group rounded-lg border border-kumo-line">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                <span>
+                    <span className="block font-medium text-sm">{title}</span>
+                    <span className="mt-1 block text-kumo-subtle text-xs leading-5">
+                        {description}
+                    </span>
+                </span>
+                <IconChevronDown
+                    className="size-4 shrink-0 text-kumo-subtle group-open:rotate-180"
+                    aria-hidden="true"
+                />
+            </summary>
+            <div className="space-y-4 border-kumo-line border-t p-4">
+                {children}
+            </div>
+        </details>
+    );
 }
 
 export const fieldText = (form: FormData, key: string) =>

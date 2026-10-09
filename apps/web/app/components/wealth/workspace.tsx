@@ -1,9 +1,15 @@
 "use client";
 
+import {
+    Frame,
+    FrameHeader,
+    FramePanel,
+} from "@repo/design-system/components/frame";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { InfoPopover } from "./info-popover";
 
 /** Shared page structure keeps finance screens consistent with the portal shell. */
 export function Workspace({
@@ -18,13 +24,13 @@ export function Workspace({
     children: ReactNode;
 }) {
     return (
-        <div className="mx-auto w-full max-w-[1280px] space-y-8 px-5 py-8 sm:px-8 lg:py-12">
+        <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-6 px-4 py-6 sm:px-7 lg:py-8">
             <header className="flex flex-wrap items-start justify-between gap-4">
                 <div className="max-w-2xl">
-                    <h1 className="font-semibold text-3xl tracking-tight">
+                    <h1 className="font-semibold text-2xl tracking-tight">
                         {title}
                     </h1>
-                    <p className="mt-2 text-kumo-subtle text-sm leading-6">
+                    <p className="mt-1.5 text-kumo-subtle text-sm leading-6">
                         {description}
                     </p>
                 </div>
@@ -42,13 +48,28 @@ export function Workspace({
 export function Metrics({
     items,
 }: {
-    items: { label: string; value: ReactNode; detail?: string }[];
+    items: {
+        label: string;
+        value: ReactNode;
+        detail?: string;
+        help?: string;
+    }[];
 }) {
     return (
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-6 border-kumo-line border-y py-6 lg:flex lg:justify-between">
+        <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-kumo-line bg-background lg:flex">
             {items.map((item) => (
-                <div key={item.label} className="min-w-0">
-                    <dt className="text-kumo-subtle text-sm">{item.label}</dt>
+                <div
+                    key={item.label}
+                    className="min-w-0 flex-1 border-kumo-line p-4 last:odd:col-span-2 even:border-l lg:border-l lg:p-5 lg:first:border-l-0 max-lg:[&:nth-child(n+3)]:border-t"
+                >
+                    <dt className="flex min-h-7 items-center gap-1 text-kumo-subtle text-sm">
+                        {item.label}
+                        {item.help && (
+                            <InfoPopover title={item.label}>
+                                {item.help}
+                            </InfoPopover>
+                        )}
+                    </dt>
                     <dd className="mt-2 font-semibold text-2xl tabular-nums tracking-tight">
                         {item.value}
                     </dd>
@@ -68,26 +89,37 @@ export function Section({
     description,
     actions,
     children,
+    help,
 }: {
     title: string;
     description?: string;
     actions?: ReactNode;
     children: ReactNode;
+    help?: string;
 }) {
     return (
-        <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 className="font-semibold text-base">{title}</h2>
-                    {description && (
-                        <p className="mt-1 text-kumo-subtle text-sm">
-                            {description}
-                        </p>
-                    )}
-                </div>
-                {actions}
-            </div>
-            {children}
+        <section className="min-w-0">
+            <Frame className="rounded-lg border border-kumo-line bg-kumo-tint/30 p-0">
+                <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+                    <div>
+                        <div className="flex items-center gap-1">
+                            <h2 className="font-semibold text-sm">{title}</h2>
+                            {help && (
+                                <InfoPopover title={title}>{help}</InfoPopover>
+                            )}
+                        </div>
+                        {description && (
+                            <p className="mt-1 max-w-3xl text-kumo-subtle text-xs leading-5">
+                                {description}
+                            </p>
+                        )}
+                    </div>
+                    {actions}
+                </FrameHeader>
+                <FramePanel className="min-w-0 space-y-4 rounded-t-none rounded-b-lg border-0 border-kumo-line border-t p-4 shadow-none before:hidden sm:p-5">
+                    {children}
+                </FramePanel>
+            </Frame>
         </section>
     );
 }
