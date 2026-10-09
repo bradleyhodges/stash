@@ -10,11 +10,13 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import { IconRefresh } from "@tabler/icons-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BalanceBreakdown } from "./balance-breakdown";
 import { BankLogo } from "./bank-logo";
+import { OverviewCashFlow } from "./cash-flow-panel";
 import { EntryDialog, today } from "./form";
 import { NetWorthChart } from "./net-worth-chart";
 import { ToneBadge } from "./wealth-visuals";
@@ -31,6 +33,7 @@ import {
 export function OverviewView() {
     const query = useWealth();
     const save = useWealthCommand();
+    const cache = useQueryClient();
     const data = query.data;
     return (
         <Workspace
@@ -43,7 +46,14 @@ export function OverviewView() {
                         className="min-w-28 justify-center"
                         loading={query.isFetching}
                         icon={<IconRefresh className="size-4" />}
-                        onClick={() => void query.refetch()}
+                        onClick={() =>
+                            void Promise.all([
+                                query.refetch(),
+                                cache.invalidateQueries({
+                                    queryKey: ["transactions", "insights"],
+                                }),
+                            ])
+                        }
                     >
                         Refresh
                     </Button>
@@ -127,6 +137,7 @@ export function OverviewView() {
                             accounts={data.pagination.accounts.total}
                         />
                     </div>
+                    <OverviewCashFlow />
                     <Section
                         title="Accounts at a glance"
                         description={`Latest saved balances · ${Math.min(6, data.accounts.length)} of ${data.pagination.accounts.total} accounts`}

@@ -1,4 +1,5 @@
 "use client";
+import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/transactions/client";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { TransactionInsights } from "./cash-flow-panel";
 import { CollectionFooter } from "./collection-footer";
 import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
 import {
@@ -35,8 +37,8 @@ export function TransactionsView() {
         page: 1,
         search: "",
         account: params.get("account") ?? "",
-        from: "",
-        to: "",
+        from: params.get("from") ?? currentFlowMonth().from,
+        to: params.get("to") ?? currentFlowMonth().to,
     });
     // Options arrive after the query; controlled selection preserves account deep links.
     const [account, setAccount] = useState(filters.account);
@@ -49,8 +51,8 @@ export function TransactionsView() {
             actions={<TextLink href="/rules">Manage rules</TextLink>}
         >
             <Section
-                title="Transaction activity"
-                description="Filter by account, description or date. Open a transaction to review its category."
+                title="Explore your activity"
+                description="Start with this month, or choose a period. Filters apply to the charts and transaction list."
                 help="Transactions are read from the saved bank-feed data. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
             >
                 <form
@@ -87,12 +89,35 @@ export function TransactionsView() {
                             </option>
                         ))}
                     </SelectField>
-                    <Field label="From" name="from" type="date" />
-                    <Field label="To" name="to" type="date" />
+                    <Field
+                        label="From"
+                        name="from"
+                        type="date"
+                        defaultValue={filters.from}
+                    />
+                    <Field
+                        label="To"
+                        name="to"
+                        type="date"
+                        defaultValue={filters.to}
+                    />
                     <Button type="submit" variant="secondary">
                         Apply
                     </Button>
                 </form>
+            </Section>
+            <TransactionInsights
+                filters={{
+                    from: filters.from,
+                    to: filters.to,
+                    account: filters.account,
+                    search: filters.search,
+                }}
+            />
+            <Section
+                title="Transaction activity"
+                description="Open a transaction to review its category. The list includes transfers, pending items and all currencies."
+            >
                 {!data ? (
                     <LoadState
                         error={query.error}

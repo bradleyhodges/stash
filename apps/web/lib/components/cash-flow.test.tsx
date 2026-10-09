@@ -1,0 +1,142 @@
+import {
+    aggregateCashFlow,
+    type CashFlow,
+} from "@repo/database/transactions/cash-flow";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import {
+    OverviewCashFlow,
+    TransactionInsights,
+} from "../../app/components/wealth/cash-flow-panel";
+
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "font-inter" } },
+}));
+vi.mock("next/dynamic", () => ({
+    default: () => () => <div data-chart="true" />,
+}));
+const mocks = vi.hoisted(() => ({ flow: vi.fn(), refetch: vi.fn() }));
+vi.mock("@/lib/transactions/client", () => ({ useCashFlow: mocks.flow }));
+const filters = {
+    from: "2026-10-01",
+    to: "2026-10-09",
+    account: "",
+    search: "",
+};
+const coverage: CashFlow["coverage"] = {
+    transfers: 2,
+    ignored: 1,
+    unavailable: 0,
+    excludedCurrencies: ["USD"],
+    excludedCurrencyCount: 1,
+    latestObservation: "2026-10-09T00:00:00Z",
+};
+const flow = aggregateCashFlow(
+    [
+        { date: "2026-10-02", cents: 10000, category: "", source: "other" },
+        {
+            date: "2026-10-02",
+            cents: -5000,
+            category: "Groceries",
+            source: "other",
+        },
+    ],
+    filters,
+    coverage,
+);
+let root: Root, container: HTMLDivElement;
+beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+});
+beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.flow.mockReturnValue({ data: flow, refetch: mocks.refetch });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+describe("cash-flow chart states", () => {
+    it("shows an exact-value alternative and makes the unmatched-credit basis visible", async () => {
+        await act(async () => root.render(<OverviewCashFlow />));
+        expect(container.textContent).toContain("Other credits");
+        expect(container.textContent).toContain(
+            "not attributed to employment or rent",
+        );
+        expect(container.querySelector("summary")?.textContent).toBe(
+            "View exact amounts",
+        );
+        expect(container.textContent).toContain(
+            "2 transfers · 1 ignored receipts · 1 transactions in USD",
+        );
+        expect(container.querySelector('a[href="/income"]')).not.toBeNull();
+        const select = container.querySelector<HTMLSelectElement>("select");
+        if (!select) throw new Error("Period select missing");
+        await act(async () => {
+            select.value = "90d";
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        const passed = mocks.flow.mock.calls.at(-1)?.[0];
+        expect(
+            (Date.parse(passed.to) - Date.parse(passed.from)) / 86400000,
+        ).toBe(89);
+    });
+    it("uses empty-state guidance instead of a zero-value chart", async () => {
+        mocks.flow.mockReturnValue({
+            data: aggregateCashFlow([], filters, coverage),
+        });
+        await act(async () =>
+            root.render(<TransactionInsights filters={filters} />),
+        );
+        expect(container.textContent).toContain("No matching cash flow");
+        expect(container.querySelector("[data-chart]")).toBeNull();
+    });
+    it("keeps unbounded table queries available while explaining chart bounds", async () => {
+        await act(async () =>
+            root.render(
+                <TransactionInsights filters={{ ...filters, from: "" }} />,
+            ),
+        );
+        expect(container.textContent).toContain(
+            "The transaction list can still show a wider period",
+        );
+        expect(container.querySelector("[data-chart]")).toBeNull();
+    });
+    it("shows retryable errors without rendering old figures", async () => {
+        mocks.flow.mockReturnValue({
+            error: new Error("Narrow the period"),
+            refetch: mocks.refetch,
+        });
+        await act(async () =>
+            root.render(<TransactionInsights filters={filters} />),
+        );
+        expect(container.textContent).toContain("Narrow the period");
+        expect(container.textContent).not.toContain("$100.00");
+        const retry = [...container.querySelectorAll("button")].find((b) =>
+            /try again|retry/i.test(b.textContent ?? ""),
+        );
+        expect(retry).toBeDefined();
+        await act(async () => retry?.click());
+        expect(mocks.refetch).toHaveBeenCalledOnce();
+    });
+});

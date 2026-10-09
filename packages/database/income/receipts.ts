@@ -265,6 +265,31 @@ export async function readIncomeReceipts(
             ? bankCandidates(db, user, q)
             : stripeCandidates(db, user, q),
     ]);
+    const receipts = await classifyIncomeCandidates(db, user, candidates, c);
+    const page = pageRows(receipts, q.page, q.limit);
+    return {
+        receipts: page.rows,
+        pagination: page.pagination,
+        totals: receiptTotals(receipts),
+        filter: {
+            from: q.from,
+            to: q.to,
+            provider: q.provider,
+            currency: q.currency ?? null,
+            mode: q.mode,
+        },
+    };
+}
+
+/** Reuse the same owned assignment and rule classification for receipts and cash-flow reporting. */
+export async function classifyIncomeCandidates(
+    db: SupabaseClient,
+    user: string,
+    candidates: ReceiptCandidate[],
+    knownContext?: Awaited<ReturnType<typeof incomeContext>>,
+) {
+    if (!candidates.length) return [];
+    const c = knownContext ?? (await incomeContext(db, user));
     const assignments = await assignmentsByIds(
         db,
         user,
@@ -313,7 +338,7 @@ export async function readIncomeReceipts(
             );
     }
     const rules = c.rules.map(ruleDto);
-    const receipts = candidates
+    return candidates
         .map((r) => classifyReceipt(r, rules, assigned, targets))
         .sort((a, b) =>
             a.date === b.date
@@ -324,17 +349,4 @@ export async function readIncomeReceipts(
                   ? -1
                   : 1,
         );
-    const page = pageRows(receipts, q.page, q.limit);
-    return {
-        receipts: page.rows,
-        pagination: page.pagination,
-        totals: receiptTotals(receipts),
-        filter: {
-            from: q.from,
-            to: q.to,
-            provider: q.provider,
-            currency: q.currency ?? null,
-            mode: q.mode,
-        },
-    };
 }

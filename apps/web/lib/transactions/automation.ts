@@ -1,9 +1,5 @@
 import type { Budget, Frequency } from "../wealth/types";
-import type {
-    RecurringSuggestion,
-    Transaction,
-    TransactionRule,
-} from "./types";
+import type { RecurringSuggestion, Transaction } from "./types";
 
 const DAY = 86_400_000;
 export const annualPeriods: Record<Frequency, number> = {
@@ -82,35 +78,7 @@ export function budgetOccurrences(budgets: Budget[], from: string, to: string) {
     return result.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** First matching rule wins; manual annotations always win over all rules. */
-export function applyRules(
-    transaction: Transaction,
-    rules: TransactionRule[],
-): Transaction {
-    if (transaction.categorisedBy === "you") return transaction;
-    const haystack =
-        `${transaction.merchant} ${transaction.description}`.toLocaleLowerCase(
-            "en-AU",
-        );
-    const rule = rules.find(
-        (candidate) =>
-            candidate.enabled &&
-            haystack.includes(candidate.pattern.toLocaleLowerCase("en-AU")) &&
-            (candidate.direction === "any" ||
-                (transaction.amount !== null &&
-                    (candidate.direction === "income"
-                        ? transaction.amount > 0
-                        : transaction.amount < 0))),
-    );
-    return rule
-        ? {
-              ...transaction,
-              category: rule.category,
-              isTransfer: rule.isTransfer,
-              categorisedBy: "rule",
-          }
-        : transaction;
-}
+export { applyRules } from "@repo/database/transactions/classification";
 
 const median = (numbers: number[]) => {
     const sorted = [...numbers].sort((a, b) => a - b);

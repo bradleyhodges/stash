@@ -42,6 +42,14 @@ Stripe connection changes are in `stripe/connections.ts`. `stripe/store.ts` owns
 
 Transaction annotations, rule changes and recurring-payment decisions live in `transactions/write.ts`. Recurring suggestions are derived from cached owned receipts by `apps/web/lib/transactions/server.ts`; accepting one writes its budget and decision in one transaction.
 
+## Cash-flow charts
+
+`GET /api/transactions/insights?from=YYYY-MM-DD&to=YYYY-MM-DD` accepts optional `account` and literal description `search` filters. It requires a session, rejects ownership parameters, returns private/no-store JSON and accepts at most 366 days. `transactions/insights.ts` queries the saved bank feed with both account and connection ownership checks. It fetches complete pages up to 10,000 records and returns an explicit 422 if the period exceeds that bound; totals are never silently truncated to the visible transaction page.
+
+`transactions/cash-flow.ts` owns the response contract, exact-cent aggregation, Monday-based time buckets, category grouping and balanced Sankey projection. `transactions/classification.ts` applies the same manual-first category rules as the transaction list. Income attribution reuses `classifyIncomeCandidates` in `income/receipts.ts`. Transfers, ignored receipts, unavailable amounts and non-AUD currencies are excluded with coverage counts. Only posted bank activity is included; Stripe receipts stay separate to avoid adding a receipt and its bank payout twice. Unmatched credits, refunds and borrowing remain **Other credits**, never assumed to be salary. Report dates use the same Perth calendar as Income. Surplus/shortfall is a flow difference, not a measured balance change or investment return.
+
+Overview uses a Sankey with a mobile amount-list alternative. Transactions uses adaptive daily/weekly/monthly bars and a category doughnut, with exact-value disclosures and an explicit reporting basis. UI code is in `apps/web/app/components/wealth/cash-flow-panel.tsx` and `cash-flow-plots.tsx`. Chart code loads on demand, decorative motion respects reduced-motion preferences, and data shapes do not animate from zero.
+
 Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, `redbark/queue.ts` and `redbark/pages.ts`. Merchant identification quotas, retries and image caching live in `merchants/claim.ts` and `merchants/write.ts`. Their cron routes inject these transaction functions into the workers; neither store calls an RPC.
 
 Notification settings, roles, delivery leases and cached digest calculations live in `packages/notifications/repository`. See [notification setup](../../docs/notifications.md).
