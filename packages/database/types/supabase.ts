@@ -70,6 +70,62 @@ export type Database = {
                     },
                 ];
             };
+            application_audit: {
+                Row: {
+                    action: string;
+                    actor: string | null;
+                    created_at: string;
+                    id: string;
+                    target: string | null;
+                };
+                Insert: {
+                    action: string;
+                    actor?: string | null;
+                    created_at?: string;
+                    id?: string;
+                    target?: string | null;
+                };
+                Update: {
+                    action?: string;
+                    actor?: string | null;
+                    created_at?: string;
+                    id?: string;
+                    target?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "application_audit_actor_fkey";
+                        columns: ["actor"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            application_settings: {
+                Row: {
+                    config: Json;
+                    id: boolean;
+                    secrets: Json;
+                    updated_at: string;
+                    version: number;
+                };
+                Insert: {
+                    config?: Json;
+                    id?: boolean;
+                    secrets?: Json;
+                    updated_at?: string;
+                    version?: number;
+                };
+                Update: {
+                    config?: Json;
+                    id?: boolean;
+                    secrets?: Json;
+                    updated_at?: string;
+                    version?: number;
+                };
+                Relationships: [];
+            };
             asset_valuation: {
                 Row: {
                     asset_id: string;
@@ -927,6 +983,143 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            notification_delivery: {
+                Row: {
+                    attempts: number;
+                    available_at: string;
+                    channel: string;
+                    completed_at: string | null;
+                    created_at: string;
+                    dedupe_key: string;
+                    device_id: string | null;
+                    error_code: string | null;
+                    event: string;
+                    id: string;
+                    lease_token: string | null;
+                    lease_until: string | null;
+                    payload: Json;
+                    provider_id: string | null;
+                    status: string;
+                    user: string;
+                };
+                Insert: {
+                    attempts?: number;
+                    available_at?: string;
+                    channel: string;
+                    completed_at?: string | null;
+                    created_at?: string;
+                    dedupe_key: string;
+                    device_id?: string | null;
+                    error_code?: string | null;
+                    event: string;
+                    id?: string;
+                    lease_token?: string | null;
+                    lease_until?: string | null;
+                    payload: Json;
+                    provider_id?: string | null;
+                    status?: string;
+                    user: string;
+                };
+                Update: {
+                    attempts?: number;
+                    available_at?: string;
+                    channel?: string;
+                    completed_at?: string | null;
+                    created_at?: string;
+                    dedupe_key?: string;
+                    device_id?: string | null;
+                    error_code?: string | null;
+                    event?: string;
+                    id?: string;
+                    lease_token?: string | null;
+                    lease_until?: string | null;
+                    payload?: Json;
+                    provider_id?: string | null;
+                    status?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "notification_delivery_device_id_fkey";
+                        columns: ["device_id"];
+                        isOneToOne: false;
+                        referencedRelation: "push_subscription";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "notification_delivery_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            notification_job: {
+                Row: {
+                    failures: number;
+                    id: boolean;
+                    last_finished_at: string | null;
+                    last_started_at: string | null;
+                    processed: number;
+                    status: string;
+                };
+                Insert: {
+                    failures?: number;
+                    id?: boolean;
+                    last_finished_at?: string | null;
+                    last_started_at?: string | null;
+                    processed?: number;
+                    status?: string;
+                };
+                Update: {
+                    failures?: number;
+                    id?: boolean;
+                    last_finished_at?: string | null;
+                    last_started_at?: string | null;
+                    processed?: number;
+                    status?: string;
+                };
+                Relationships: [];
+            };
+            notification_preference: {
+                Row: {
+                    config: Json;
+                    discord_webhook: string | null;
+                    enabled_at: string;
+                    next_scan_at: string;
+                    updated_at: string;
+                    user: string;
+                    version: number;
+                };
+                Insert: {
+                    config?: Json;
+                    discord_webhook?: string | null;
+                    enabled_at?: string;
+                    next_scan_at?: string;
+                    updated_at?: string;
+                    user: string;
+                    version?: number;
+                };
+                Update: {
+                    config?: Json;
+                    discord_webhook?: string | null;
+                    enabled_at?: string;
+                    next_scan_at?: string;
+                    updated_at?: string;
+                    user?: string;
+                    version?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "notification_preference_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: true;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             other_asset: {
                 Row: {
                     created_at: string;
@@ -1132,6 +1325,44 @@ export type Database = {
                     },
                     {
                         foreignKeyName: "property_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            push_subscription: {
+                Row: {
+                    created_at: string;
+                    endpoint_hash: string;
+                    id: string;
+                    label: string;
+                    last_used_at: string | null;
+                    subscription: string;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    endpoint_hash: string;
+                    id?: string;
+                    label: string;
+                    last_used_at?: string | null;
+                    subscription: string;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    endpoint_hash?: string;
+                    id?: string;
+                    label?: string;
+                    last_used_at?: string | null;
+                    subscription?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "push_subscription_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -2657,6 +2888,32 @@ export type Database = {
                     },
                 ];
             };
+            user_role: {
+                Row: {
+                    role: string;
+                    updated_at: string;
+                    user: string;
+                };
+                Insert: {
+                    role?: string;
+                    updated_at?: string;
+                    user: string;
+                };
+                Update: {
+                    role?: string;
+                    updated_at?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "user_role_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: true;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             vehicle: {
                 Row: {
                     added_value_accessories: number | null;
@@ -3466,6 +3723,10 @@ export type Database = {
             };
         };
         Functions: {
+            application_admin_command: {
+                Args: { p_action: string; p_actor: string; p_data: Json };
+                Returns: undefined;
+            };
             bytea_to_numeric: { Args: { b: string }; Returns: number };
             generate_ulid: { Args: { prefix?: string }; Returns: string };
             income_candidates: {
@@ -3547,6 +3808,97 @@ export type Database = {
                 Returns: string;
             };
             merchant_safe_label: { Args: { value: string }; Returns: string };
+            notification_claim: {
+                Args: never;
+                Returns: {
+                    attempts: number;
+                    available_at: string;
+                    channel: string;
+                    completed_at: string | null;
+                    created_at: string;
+                    dedupe_key: string;
+                    device_id: string | null;
+                    error_code: string | null;
+                    event: string;
+                    id: string;
+                    lease_token: string | null;
+                    lease_until: string | null;
+                    payload: Json;
+                    provider_id: string | null;
+                    status: string;
+                    user: string;
+                }[];
+                SetofOptions: {
+                    from: "*";
+                    to: "notification_delivery";
+                    isOneToOne: false;
+                    isSetofReturn: true;
+                };
+            };
+            notification_digest: {
+                Args: { p_month: string; p_user: string };
+                Returns: Json;
+            };
+            notification_enqueue: {
+                Args: {
+                    p_channel: string;
+                    p_device?: string;
+                    p_event: string;
+                    p_key: string;
+                    p_payload: Json;
+                    p_user: string;
+                };
+                Returns: boolean;
+            };
+            notification_finish: {
+                Args: {
+                    p_code?: string;
+                    p_id: string;
+                    p_lease: string;
+                    p_provider?: string;
+                    p_retry_seconds?: number;
+                    p_status: string;
+                };
+                Returns: undefined;
+            };
+            notification_large_purchases: {
+                Args: { p_day: string; p_threshold: number; p_user: string };
+                Returns: Json;
+            };
+            notification_prune: { Args: never; Returns: undefined };
+            notification_schedule_claim: {
+                Args: never;
+                Returns: {
+                    config: Json;
+                    discord_webhook: string | null;
+                    enabled_at: string;
+                    next_scan_at: string;
+                    updated_at: string;
+                    user: string;
+                    version: number;
+                }[];
+                SetofOptions: {
+                    from: "*";
+                    to: "notification_preference";
+                    isOneToOne: false;
+                    isSetofReturn: true;
+                };
+            };
+            notification_spending: {
+                Args: { p_from: string; p_to: string; p_user: string };
+                Returns: {
+                    amount: number;
+                    category: string;
+                    currency: string;
+                    day: string;
+                    merchant: string;
+                    observed_at: string;
+                }[];
+            };
+            notification_user_command: {
+                Args: { p_action: string; p_data: Json; p_user: string };
+                Returns: undefined;
+            };
             redbark_consumer: {
                 Args: { p_action: string; p_data?: Json; p_owner: string };
                 Returns: Json;
@@ -3723,6 +4075,786 @@ export type Database = {
             [_ in never]: never;
         };
     };
+    realtime: {
+        Tables: {
+            messages: {
+                Row: {
+                    binary_payload: string | null;
+                    event: string | null;
+                    extension: string;
+                    id: string;
+                    inserted_at: string;
+                    payload: Json | null;
+                    private: boolean | null;
+                    skip_broadcast: boolean;
+                    topic: string;
+                    updated_at: string;
+                };
+                Insert: {
+                    binary_payload?: string | null;
+                    event?: string | null;
+                    extension: string;
+                    id?: string;
+                    inserted_at?: string;
+                    payload?: Json | null;
+                    private?: boolean | null;
+                    skip_broadcast?: boolean;
+                    topic: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    binary_payload?: string | null;
+                    event?: string | null;
+                    extension?: string;
+                    id?: string;
+                    inserted_at?: string;
+                    payload?: Json | null;
+                    private?: boolean | null;
+                    skip_broadcast?: boolean;
+                    topic?: string;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            schema_migrations: {
+                Row: {
+                    inserted_at: string | null;
+                    version: number;
+                };
+                Insert: {
+                    inserted_at?: string | null;
+                    version: number;
+                };
+                Update: {
+                    inserted_at?: string | null;
+                    version?: number;
+                };
+                Relationships: [];
+            };
+            subscription: {
+                Row: {
+                    action_filter: string | null;
+                    claims: Json;
+                    claims_role: unknown;
+                    created_at: string;
+                    entity: unknown;
+                    filters: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
+                    id: number;
+                    selected_columns: string[] | null;
+                    subscription_id: string;
+                };
+                Insert: {
+                    action_filter?: string | null;
+                    claims: Json;
+                    claims_role?: unknown;
+                    created_at?: string;
+                    entity: unknown;
+                    filters?: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
+                    id?: never;
+                    selected_columns?: string[] | null;
+                    subscription_id: string;
+                };
+                Update: {
+                    action_filter?: string | null;
+                    claims?: Json;
+                    claims_role?: unknown;
+                    created_at?: string;
+                    entity?: unknown;
+                    filters?: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
+                    id?: never;
+                    selected_columns?: string[] | null;
+                    subscription_id?: string;
+                };
+                Relationships: [];
+            };
+        };
+        Views: {
+            [_ in never]: never;
+        };
+        Functions: {
+            apply_rls: {
+                Args: { max_record_bytes?: number; wal: Json };
+                Returns: Database["realtime"]["CompositeTypes"]["wal_rls"][];
+                SetofOptions: {
+                    from: "*";
+                    to: "wal_rls";
+                    isOneToOne: false;
+                    isSetofReturn: true;
+                };
+            };
+            authorize: {
+                Args: {
+                    claims: string;
+                    headers: string;
+                    read_extensions: string[];
+                    role_name: string;
+                    sub: string;
+                    topic_name: string;
+                    write_extensions: string[];
+                };
+                Returns: Record<string, unknown>;
+            };
+            broadcast_changes: {
+                Args: {
+                    event_name: string;
+                    level?: string;
+                    new: Record<string, unknown>;
+                    old: Record<string, unknown>;
+                    operation: string;
+                    table_name: string;
+                    table_schema: string;
+                    topic_name: string;
+                };
+                Returns: undefined;
+            };
+            build_prepared_statement_sql: {
+                Args: {
+                    columns: Database["realtime"]["CompositeTypes"]["wal_column"][];
+                    entity: unknown;
+                    prepared_statement_name: string;
+                };
+                Returns: string;
+            };
+            cast: { Args: { type_: unknown; val: string }; Returns: Json };
+            check_equality_op:
+                | {
+                      Args: {
+                          op: Database["realtime"]["Enums"]["equality_op"];
+                          type_: unknown;
+                          val_1: string;
+                          val_2: string;
+                      };
+                      Returns: boolean;
+                  }
+                | {
+                      Args: {
+                          negate: boolean;
+                          op: Database["realtime"]["Enums"]["equality_op"];
+                          type_: unknown;
+                          val_1: string;
+                          val_2: string;
+                      };
+                      Returns: boolean;
+                  };
+            is_visible_through_filters: {
+                Args: {
+                    columns: Database["realtime"]["CompositeTypes"]["wal_column"][];
+                    filters: Database["realtime"]["CompositeTypes"]["user_defined_filter"][];
+                };
+                Returns: boolean;
+            };
+            list_changes: {
+                Args: {
+                    max_changes: number;
+                    max_record_bytes: number;
+                    publication: unknown;
+                    slot_name: unknown;
+                };
+                Returns: {
+                    errors: string[];
+                    is_rls_enabled: boolean;
+                    slot_changes_count: number;
+                    subscription_ids: string[];
+                    wal: Json;
+                }[];
+            };
+            list_changes_sync: {
+                Args: {
+                    max_changes: number;
+                    max_record_bytes: number;
+                    publication: unknown;
+                    slot_name: unknown;
+                };
+                Returns: {
+                    errors: string[];
+                    is_rls_enabled: boolean;
+                    slot_changes_count: number;
+                    subscription_ids: string[];
+                    wal: Json;
+                }[];
+            };
+            quote_wal2json: { Args: { entity: unknown }; Returns: string };
+            send: {
+                Args: {
+                    event: string;
+                    payload: Json;
+                    private?: boolean;
+                    topic: string;
+                };
+                Returns: undefined;
+            };
+            send_binary: {
+                Args: {
+                    event: string;
+                    payload: string;
+                    private?: boolean;
+                    topic: string;
+                };
+                Returns: undefined;
+            };
+            settled_changes: {
+                Args: {
+                    max_changes: number;
+                    opts: string[];
+                    slot_name: unknown;
+                };
+                Returns: {
+                    data: string;
+                    lsn: unknown;
+                    xid: unknown;
+                }[];
+            };
+            to_regrole: { Args: { role_name: string }; Returns: unknown };
+            topic: { Args: never; Returns: string };
+            wal2json_escape_identifier: {
+                Args: { name: string };
+                Returns: string;
+            };
+        };
+        Enums: {
+            action: "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE" | "ERROR";
+            equality_op:
+                | "eq"
+                | "neq"
+                | "lt"
+                | "lte"
+                | "gt"
+                | "gte"
+                | "in"
+                | "like"
+                | "ilike"
+                | "is"
+                | "match"
+                | "imatch"
+                | "isdistinct";
+        };
+        CompositeTypes: {
+            user_defined_filter: {
+                column_name: string | null;
+                op: Database["realtime"]["Enums"]["equality_op"] | null;
+                value: string | null;
+                negate: boolean | null;
+            };
+            wal_column: {
+                name: string | null;
+                type_name: string | null;
+                type_oid: unknown;
+                value: Json | null;
+                is_pkey: boolean | null;
+                is_selectable: boolean | null;
+            };
+            wal_rls: {
+                wal: Json | null;
+                is_rls_enabled: boolean | null;
+                subscription_ids: string[] | null;
+                errors: string[] | null;
+            };
+        };
+    };
+    storage: {
+        Tables: {
+            buckets: {
+                Row: {
+                    allowed_mime_types: string[] | null;
+                    avif_autodetection: boolean | null;
+                    created_at: string | null;
+                    file_size_limit: number | null;
+                    id: string;
+                    lifecycle_configuration: Json | null;
+                    lifecycle_configuration_generation: string | null;
+                    name: string;
+                    owner: string | null;
+                    owner_id: string | null;
+                    public: boolean | null;
+                    type: Database["storage"]["Enums"]["buckettype"];
+                    updated_at: string | null;
+                    versioning_status: string;
+                };
+                Insert: {
+                    allowed_mime_types?: string[] | null;
+                    avif_autodetection?: boolean | null;
+                    created_at?: string | null;
+                    file_size_limit?: number | null;
+                    id: string;
+                    lifecycle_configuration?: Json | null;
+                    lifecycle_configuration_generation?: string | null;
+                    name: string;
+                    owner?: string | null;
+                    owner_id?: string | null;
+                    public?: boolean | null;
+                    type?: Database["storage"]["Enums"]["buckettype"];
+                    updated_at?: string | null;
+                    versioning_status?: string;
+                };
+                Update: {
+                    allowed_mime_types?: string[] | null;
+                    avif_autodetection?: boolean | null;
+                    created_at?: string | null;
+                    file_size_limit?: number | null;
+                    id?: string;
+                    lifecycle_configuration?: Json | null;
+                    lifecycle_configuration_generation?: string | null;
+                    name?: string;
+                    owner?: string | null;
+                    owner_id?: string | null;
+                    public?: boolean | null;
+                    type?: Database["storage"]["Enums"]["buckettype"];
+                    updated_at?: string | null;
+                    versioning_status?: string;
+                };
+                Relationships: [];
+            };
+            buckets_analytics: {
+                Row: {
+                    created_at: string;
+                    deleted_at: string | null;
+                    format: string;
+                    id: string;
+                    name: string;
+                    type: Database["storage"]["Enums"]["buckettype"];
+                    updated_at: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    format?: string;
+                    id?: string;
+                    name: string;
+                    type?: Database["storage"]["Enums"]["buckettype"];
+                    updated_at?: string;
+                };
+                Update: {
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    format?: string;
+                    id?: string;
+                    name?: string;
+                    type?: Database["storage"]["Enums"]["buckettype"];
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            buckets_vectors: {
+                Row: {
+                    created_at: string;
+                    id: string;
+                    type: Database["storage"]["Enums"]["buckettype"];
+                    updated_at: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    id: string;
+                    type?: Database["storage"]["Enums"]["buckettype"];
+                    updated_at?: string;
+                };
+                Update: {
+                    created_at?: string;
+                    id?: string;
+                    type?: Database["storage"]["Enums"]["buckettype"];
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            migrations: {
+                Row: {
+                    executed_at: string | null;
+                    hash: string;
+                    id: number;
+                    name: string;
+                };
+                Insert: {
+                    executed_at?: string | null;
+                    hash: string;
+                    id: number;
+                    name: string;
+                };
+                Update: {
+                    executed_at?: string | null;
+                    hash?: string;
+                    id?: number;
+                    name?: string;
+                };
+                Relationships: [];
+            };
+            objects: {
+                Row: {
+                    archived_at: string | null;
+                    bucket_id: string | null;
+                    created_at: string | null;
+                    id: string;
+                    is_delete_marker: boolean;
+                    is_versioned: boolean;
+                    last_accessed_at: string | null;
+                    metadata: Json | null;
+                    name: string | null;
+                    owner: string | null;
+                    owner_id: string | null;
+                    path_tokens: string[] | null;
+                    updated_at: string | null;
+                    user_metadata: Json | null;
+                    version: string | null;
+                };
+                Insert: {
+                    archived_at?: string | null;
+                    bucket_id?: string | null;
+                    created_at?: string | null;
+                    id?: string;
+                    is_delete_marker?: boolean;
+                    is_versioned?: boolean;
+                    last_accessed_at?: string | null;
+                    metadata?: Json | null;
+                    name?: string | null;
+                    owner?: string | null;
+                    owner_id?: string | null;
+                    path_tokens?: string[] | null;
+                    updated_at?: string | null;
+                    user_metadata?: Json | null;
+                    version?: string | null;
+                };
+                Update: {
+                    archived_at?: string | null;
+                    bucket_id?: string | null;
+                    created_at?: string | null;
+                    id?: string;
+                    is_delete_marker?: boolean;
+                    is_versioned?: boolean;
+                    last_accessed_at?: string | null;
+                    metadata?: Json | null;
+                    name?: string | null;
+                    owner?: string | null;
+                    owner_id?: string | null;
+                    path_tokens?: string[] | null;
+                    updated_at?: string | null;
+                    user_metadata?: Json | null;
+                    version?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "objects_bucketId_fkey";
+                        columns: ["bucket_id"];
+                        isOneToOne: false;
+                        referencedRelation: "buckets";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            s3_multipart_uploads: {
+                Row: {
+                    bucket_id: string;
+                    created_at: string;
+                    id: string;
+                    in_progress_size: number;
+                    key: string;
+                    metadata: Json | null;
+                    owner_id: string | null;
+                    upload_signature: string;
+                    user_metadata: Json | null;
+                    version: string;
+                };
+                Insert: {
+                    bucket_id: string;
+                    created_at?: string;
+                    id: string;
+                    in_progress_size?: number;
+                    key: string;
+                    metadata?: Json | null;
+                    owner_id?: string | null;
+                    upload_signature: string;
+                    user_metadata?: Json | null;
+                    version: string;
+                };
+                Update: {
+                    bucket_id?: string;
+                    created_at?: string;
+                    id?: string;
+                    in_progress_size?: number;
+                    key?: string;
+                    metadata?: Json | null;
+                    owner_id?: string | null;
+                    upload_signature?: string;
+                    user_metadata?: Json | null;
+                    version?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "s3_multipart_uploads_bucket_id_fkey";
+                        columns: ["bucket_id"];
+                        isOneToOne: false;
+                        referencedRelation: "buckets";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            s3_multipart_uploads_parts: {
+                Row: {
+                    bucket_id: string;
+                    created_at: string;
+                    etag: string;
+                    id: string;
+                    key: string;
+                    owner_id: string | null;
+                    part_number: number;
+                    size: number;
+                    upload_id: string;
+                    version: string;
+                };
+                Insert: {
+                    bucket_id: string;
+                    created_at?: string;
+                    etag: string;
+                    id?: string;
+                    key: string;
+                    owner_id?: string | null;
+                    part_number: number;
+                    size?: number;
+                    upload_id: string;
+                    version: string;
+                };
+                Update: {
+                    bucket_id?: string;
+                    created_at?: string;
+                    etag?: string;
+                    id?: string;
+                    key?: string;
+                    owner_id?: string | null;
+                    part_number?: number;
+                    size?: number;
+                    upload_id?: string;
+                    version?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "s3_multipart_uploads_parts_bucket_id_fkey";
+                        columns: ["bucket_id"];
+                        isOneToOne: false;
+                        referencedRelation: "buckets";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "s3_multipart_uploads_parts_upload_id_fkey";
+                        columns: ["upload_id"];
+                        isOneToOne: false;
+                        referencedRelation: "s3_multipart_uploads";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            vector_indexes: {
+                Row: {
+                    bucket_id: string;
+                    created_at: string;
+                    data_type: string;
+                    dimension: number;
+                    distance_metric: string;
+                    id: string;
+                    metadata_configuration: Json | null;
+                    name: string;
+                    updated_at: string;
+                };
+                Insert: {
+                    bucket_id: string;
+                    created_at?: string;
+                    data_type: string;
+                    dimension: number;
+                    distance_metric: string;
+                    id?: string;
+                    metadata_configuration?: Json | null;
+                    name: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    bucket_id?: string;
+                    created_at?: string;
+                    data_type?: string;
+                    dimension?: number;
+                    distance_metric?: string;
+                    id?: string;
+                    metadata_configuration?: Json | null;
+                    name?: string;
+                    updated_at?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "vector_indexes_bucket_id_fkey";
+                        columns: ["bucket_id"];
+                        isOneToOne: false;
+                        referencedRelation: "buckets_vectors";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+        };
+        Views: {
+            [_ in never]: never;
+        };
+        Functions: {
+            allow_any_operation: {
+                Args: { expected_operations: string[] };
+                Returns: boolean;
+            };
+            allow_only_operation: {
+                Args: { expected_operation: string };
+                Returns: boolean;
+            };
+            can_insert_object: {
+                Args: {
+                    bucketid: string;
+                    metadata: Json;
+                    name: string;
+                    owner: string;
+                };
+                Returns: undefined;
+            };
+            extension: { Args: { name: string }; Returns: string };
+            filename: { Args: { name: string }; Returns: string };
+            foldername: { Args: { name: string }; Returns: string[] };
+            get_common_prefix: {
+                Args: { p_delimiter: string; p_key: string; p_prefix: string };
+                Returns: string;
+            };
+            get_size_by_bucket: {
+                Args: { delete_markers?: string; noncurrent_versions?: string };
+                Returns: {
+                    bucket_id: string;
+                    size: number;
+                }[];
+            };
+            list_multipart_uploads_with_delimiter: {
+                Args: {
+                    bucket_id: string;
+                    delimiter_param: string;
+                    max_keys?: number;
+                    next_key_token?: string;
+                    next_upload_token?: string;
+                    prefix_param: string;
+                    raw_prefix_param?: string;
+                };
+                Returns: {
+                    created_at: string;
+                    id: string;
+                    key: string;
+                }[];
+            };
+            list_objects_with_delimiter: {
+                Args: {
+                    _bucket_id: string;
+                    delete_markers?: string;
+                    delimiter_param: string;
+                    max_keys?: number;
+                    next_token?: string;
+                    next_token_archived_at?: string;
+                    next_token_version?: string;
+                    noncurrent_versions?: string;
+                    prefix_param: string;
+                    sort_order?: string;
+                    start_after?: string;
+                };
+                Returns: {
+                    archived_at: string;
+                    created_at: string;
+                    id: string;
+                    is_delete_marker: boolean;
+                    is_versioned: boolean;
+                    last_accessed_at: string;
+                    metadata: Json;
+                    name: string;
+                    updated_at: string;
+                    version: string;
+                }[];
+            };
+            operation: { Args: never; Returns: string };
+            search: {
+                Args: {
+                    bucketname: string;
+                    delete_markers?: string;
+                    levels?: number;
+                    limits?: number;
+                    noncurrent_versions?: string;
+                    offsets?: number;
+                    prefix: string;
+                    search?: string;
+                    sortcolumn?: string;
+                    sortorder?: string;
+                };
+                Returns: {
+                    archived_at: string;
+                    created_at: string;
+                    id: string;
+                    is_delete_marker: boolean;
+                    is_versioned: boolean;
+                    last_accessed_at: string;
+                    metadata: Json;
+                    name: string;
+                    updated_at: string;
+                    version: string;
+                }[];
+            };
+            search_by_timestamp: {
+                Args: {
+                    delete_markers?: string;
+                    noncurrent_versions?: string;
+                    p_bucket_id: string;
+                    p_level: number;
+                    p_limit: number;
+                    p_prefix: string;
+                    p_sort_column: string;
+                    p_sort_column_after: string;
+                    p_sort_order: string;
+                    p_start_after: string;
+                    p_start_after_version?: string;
+                };
+                Returns: {
+                    archived_at: string;
+                    created_at: string;
+                    id: string;
+                    is_delete_marker: boolean;
+                    is_versioned: boolean;
+                    key: string;
+                    last_accessed_at: string;
+                    metadata: Json;
+                    name: string;
+                    updated_at: string;
+                    version: string;
+                }[];
+            };
+            search_v2: {
+                Args: {
+                    bucket_name: string;
+                    delete_markers?: string;
+                    levels?: number;
+                    limits?: number;
+                    noncurrent_versions?: string;
+                    prefix: string;
+                    sort_column?: string;
+                    sort_column_after?: string;
+                    sort_order?: string;
+                    start_after?: string;
+                    start_after_archived_at?: string;
+                    start_after_is_continuation?: boolean;
+                    start_after_version?: string;
+                };
+                Returns: {
+                    archived_at: string;
+                    created_at: string;
+                    id: string;
+                    is_delete_marker: boolean;
+                    is_versioned: boolean;
+                    key: string;
+                    last_accessed_at: string;
+                    metadata: Json;
+                    name: string;
+                    updated_at: string;
+                    version: string;
+                }[];
+            };
+        };
+        Enums: {
+            buckettype: "STANDARD" | "ANALYTICS" | "VECTOR";
+        };
+        CompositeTypes: {
+            [_ in never]: never;
+        };
+    };
 };
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
@@ -3887,6 +5019,31 @@ export const Constants = {
                 "percent",
             ],
             salary_frequency: ["m", "x2m", "2m", "w", "2w", "4w"],
+        },
+    },
+    realtime: {
+        Enums: {
+            action: ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "ERROR"],
+            equality_op: [
+                "eq",
+                "neq",
+                "lt",
+                "lte",
+                "gt",
+                "gte",
+                "in",
+                "like",
+                "ilike",
+                "is",
+                "match",
+                "imatch",
+                "isdistinct",
+            ],
+        },
+    },
+    storage: {
+        Enums: {
+            buckettype: ["STANDARD", "ANALYTICS", "VECTOR"],
         },
     },
 } as const;

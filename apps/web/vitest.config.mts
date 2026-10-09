@@ -20,5 +20,9 @@ export default defineConfig({
             ),
         },
     },
-    test: { include: ["lib/{wealth,transactions,finance,income}/*.test.ts"] },
+    test: {
+        include: [
+            "lib/{wealth,transactions,finance,income,notifications}/*.test.ts",
+        ],
+    },
 });

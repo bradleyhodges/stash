@@ -1,8 +1,6 @@
 {
     "extends": "@repo/typescript-config/nextjs.json",
-    "compilerOptions": {
-        "baseUrl": "."
-    },
-    "include": ["./*.ts", "./*.tsx"],
+    "compilerOptions": { "types": ["node", "react"] },
+    "include": ["./**/*.ts", "./**/*.tsx"],
     "exclude": ["node_modules"]
 }

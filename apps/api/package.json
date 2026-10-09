@@ -18,6 +18,7 @@
         "@repo/database": "workspace:*",
         "@repo/design-system": "workspace:*",
         "@repo/next-config": "workspace:*",
+        "@repo/notifications": "workspace:*",
         "@repo/observability": "workspace:*",
         "@repo/redbark": "workspace:*",
         "@sentry/nextjs": "^10.59.0",

@@ -1,0 +1,319 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { renderNotification } from "@repo/email/notification";
+import {
+    calendarParts,
+    type Digest,
+    priorMonth,
+    wealthChange,
+} from "@repo/notifications/digest";
+import { emailProps } from "@repo/notifications/message";
+import { billIsDue } from "@repo/notifications/recurrence";
+import {
+    adminCommand,
+    discordUrl,
+    notificationCommand,
+    preferencesSchema,
+    pushEndpoint,
+    settingsSchema,
+} from "@repo/notifications/schemas";
+import { seal, unseal } from "@repo/notifications/secrets";
+import { deliver, responseResult } from "@repo/notifications/transport";
+
+const snapshot = {
+    date: "2026-08-31",
+    value: 100,
+    incomplete: false,
+    excludedCurrencies: [],
+};
+const digest: Digest = {
+    month: "2026-09-01",
+    end: "2026-09-30",
+    currency: "AUD",
+    spend: 125,
+    previousSpend: 100,
+    count: 1,
+    accountCount: 1,
+    excludedCurrencies: [],
+    unknownAmounts: 0,
+    observedAt: null,
+    opening: snapshot,
+    closing: { ...snapshot, date: "2026-09-30", value: 150 },
+    categories: [{ name: "Groceries", amount: 125 }],
+    merchants: [{ name: "Store", amount: 125 }],
+    purchases: [{ name: "Store", amount: 125, date: "2026-09-09" }],
+};
+const app = settingsSchema.parse({
+    applicationUrl: "https://stash.example.com",
+    emailFrom: "stash@example.com",
+});
+describe("notification privacy and validation", () => {
+    it("defaults every personal channel and global provider to off", () => {
+        const p = preferencesSchema.parse({});
+        expect([p.email, p.push, p.discord, p.sms]).toEqual([[], [], [], []]);
+        expect(app.emailEnabled).toBe(false);
+        expect(app.smsEnabled).toBe(false);
+    });
+    it("rejects role escalation, extra secret fields and unsupported events", () => {
+        expect(
+            notificationCommand.safeParse({ action: "role", role: "admin" })
+                .success,
+        ).toBe(false);
+        expect(
+            notificationCommand.safeParse({
+                action: "preferences",
+                version: 0,
+                preferences: { role: "admin" },
+            }).success,
+        ).toBe(false);
+        expect(
+            adminCommand.safeParse({
+                action: "settings",
+                version: 0,
+                settings: { secrets: {} },
+            }).success,
+        ).toBe(false);
+        expect(
+            preferencesSchema.safeParse({
+                sms: ["monthly_digest"],
+                phone: "+61412345678",
+            }).success,
+        ).toBe(false);
+    });
+    it("requires SMS destinations and bounded supported notification URLs", () => {
+        expect(preferencesSchema.safeParse({ sms: ["bill_due"] }).success).toBe(
+            false,
+        );
+        for (const url of [
+            "http://127.0.0.1/push",
+            "https://fcm.googleapis.com.evil.test/x",
+            "https://user:secret@fcm.googleapis.com/x",
+            "https://fcm.googleapis.com:8443/x",
+        ])
+            expect(pushEndpoint.safeParse(url).success).toBe(false);
+        expect(
+            pushEndpoint.safeParse("https://web.push.apple.com/a").success,
+        ).toBe(true);
+        expect(
+            discordUrl.safeParse(
+                "https://discord.com.evil.test/api/webhooks/x/y",
+            ).success,
+        ).toBe(false);
+        expect(
+            settingsSchema.safeParse({ applicationUrl: "javascript:alert(1)" })
+                .success,
+        ).toBe(false);
+        expect(
+            settingsSchema.safeParse({ timezone: "not/a/timezone" }).success,
+        ).toBe(false);
+    });
+    it("binds encrypted credentials to the provider and owner and detects tampering", () => {
+        const key = Buffer.alloc(32, 9).toString("base64");
+        const sealed = seal("private-token", "discord:alice", key);
+        expect(sealed).not.toContain("private-token");
+        expect(unseal(sealed, "discord:alice", key)).toBe("private-token");
+        expect(() => unseal(sealed, "discord:bob", key)).toThrow();
+        expect(() =>
+            unseal(`${sealed.slice(0, -4)}AAAA`, "discord:alice", key),
+        ).toThrow();
+    });
+});
+describe("digest accuracy", () => {
+    it("only reports a change from complete month-end snapshots", () => {
+        expect(wealthChange(digest)).toBe(50);
+        expect(wealthChange({ ...digest, opening: null })).toBeNull();
+        expect(
+            wealthChange({
+                ...digest,
+                closing: { ...snapshot, date: "2026-09-29" },
+            }),
+        ).toBeNull();
+        expect(
+            wealthChange({
+                ...digest,
+                closing: { ...snapshot, date: digest.end, incomplete: true },
+            }),
+        ).toBeNull();
+        expect(
+            wealthChange({
+                ...digest,
+                opening: { ...snapshot, excludedCurrencies: ["USD"] },
+            }),
+        ).toBeNull();
+    });
+    it("handles local month boundaries and year rollovers", () => {
+        expect(
+            calendarParts(new Date("2026-09-30T16:00:00Z"), "Australia/Perth"),
+        ).toEqual({ date: "2026-10-01", day: 1, hour: 0 });
+        expect(priorMonth("2026-01-01")).toBe("2025-12-01");
+    });
+    it("keeps month-end and leap-day bill anchors", () => {
+        expect(
+            billIsDue("2026-01-31", "month", "2026-02-28", "2026-02-28"),
+        ).toBe(true);
+        expect(
+            billIsDue("2024-02-29", "year", "2026-02-28", "2026-02-28"),
+        ).toBe(true);
+        expect(
+            billIsDue("2026-01-30", "month", "2026-03-30", "2026-03-30"),
+        ).toBe(true);
+        expect(
+            billIsDue("2026-10-12", "week", "2026-10-09", "2026-10-11"),
+        ).toBe(false);
+    });
+    it("escapes merchant content and includes coverage and preference links", async () => {
+        const props = emailProps(app, {
+            title: "Your month",
+            body: "Review",
+            path: "/dashboard",
+            digest: {
+                ...digest,
+                merchants: [{ name: "<script>alert(1)</script>", amount: 125 }],
+            },
+        });
+        const { html, text } = await renderNotification(props);
+        expect(html).not.toContain("<script>alert");
+        expect(html).toContain("&lt;script&gt;");
+        expect(text).toContain(
+            "Transfers, pending payments and refunds are excluded",
+        );
+        expect(html).toContain(
+            "https://stash.example.com/settings/notifications",
+        );
+    });
+});
+describe("delivery safety", () => {
+    it("retries explicit rate limiting but not ambiguous provider failures", () => {
+        expect(responseResult(429, "120")).toMatchObject({
+            status: "pending",
+            retrySeconds: 120,
+        });
+        expect(responseResult(429, "120.5").retrySeconds).toBe(121);
+        expect(responseResult(429, "999999").retrySeconds).toBe(86400);
+        expect(responseResult(500).status).toBe("uncertain");
+        expect(responseResult(403).status).toBe("failed");
+        expect(responseResult(202).status).toBe("accepted");
+    });
+    it("defers expired work without contacting any provider", async () => {
+        const request = vi.fn(),
+            push = vi.fn();
+        for (const channel of ["push", "email", "discord", "sms"] as const) {
+            expect(
+                await deliver(
+                    {
+                        id: "a",
+                        channel,
+                        app,
+                        payload: {
+                            title: "Review",
+                            body: "Open Stash",
+                            path: "/bills",
+                        },
+                        recipient: "",
+                        credential: "",
+                    },
+                    AbortSignal.abort(),
+                    { request, push },
+                ),
+            ).toEqual({
+                status: "pending",
+                code: "delivery_deferred",
+                retrySeconds: 60,
+            });
+        }
+        expect(request).not.toHaveBeenCalled();
+        expect(push).not.toHaveBeenCalled();
+    });
+    it("cleans expired push subscriptions without retaining raw provider errors", async () => {
+        const result = await deliver(
+            {
+                id: "a",
+                channel: "push",
+                app,
+                payload: {
+                    title: "Update",
+                    body: "Review in Stash",
+                    path: "/bills",
+                },
+                recipient: JSON.stringify({
+                    endpoint: "https://fcm.googleapis.com/x",
+                    keys: { p256dh: "A".repeat(87), auth: "A".repeat(22) },
+                }),
+                credential: "",
+                pushPrivateKey: "private",
+            },
+            new AbortController().signal,
+            {
+                request: vi.fn(),
+                push: vi.fn().mockRejectedValue({
+                    statusCode: 410,
+                    endpoint: "sensitive",
+                }),
+            },
+        );
+        expect(result).toEqual({
+            status: "cancelled",
+            code: "device_expired",
+            expiredDevice: true,
+        });
+    });
+    it("blocks mentions, redirects and financial payloads in Discord", async () => {
+        const request = vi
+            .fn()
+            .mockResolvedValue(new Response(null, { status: 204 }));
+        await deliver(
+            {
+                id: "a",
+                channel: "discord",
+                app,
+                payload: {
+                    title: "Review",
+                    body: "Open Stash",
+                    path: "/transactions",
+                    digest,
+                },
+                recipient: `https://discord.com/api/webhooks/${"1".repeat(18)}/${"a".repeat(60)}`,
+                credential: "",
+            },
+            new AbortController().signal,
+            { request, push: vi.fn() },
+        );
+        const init = request.mock.calls[0][1];
+        expect(init.redirect).toBe("error");
+        expect(JSON.parse(init.body).allowed_mentions).toEqual({ parse: [] });
+        expect(init.body).not.toContain("125");
+    });
+    it("encodes Twilio requests and never retries an unknown outcome", async () => {
+        const request = vi
+            .fn()
+            .mockRejectedValue(new Error("sensitive provider body"));
+        const result = await deliver(
+            {
+                id: "a",
+                channel: "sms",
+                app: {
+                    ...app,
+                    twilioAccountSid: `AC${"a".repeat(32)}`,
+                    twilioFrom: "+61412345678",
+                },
+                payload: {
+                    title: "Review",
+                    body: "Open Stash",
+                    path: "/bills",
+                },
+                recipient: "+61487654321",
+                credential: "private",
+            },
+            new AbortController().signal,
+            { request, push: vi.fn() },
+        );
+        expect(result).toEqual({
+            status: "uncertain",
+            code: "delivery_response_missing",
+        });
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0][1].body.get("To")).toBe("+61487654321");
+    });
+});

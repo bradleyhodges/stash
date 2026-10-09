@@ -137,13 +137,14 @@ async function bankCandidates(
     });
 }
 /** Bound URL sizes and query concurrency for composite-identity receipt annotations. */
-async function assignmentsByIds<
+export async function assignmentsByIds<
     T extends "transaction_annotation" | "income_assignment",
 >(
     db: SupabaseClient,
     user: string,
     table: T,
     values: string[],
+    signal?: AbortSignal,
 ): Promise<Tables<T>[]> {
     const ids = [...new Set(values)],
         batches: string[][] = [];
@@ -165,6 +166,7 @@ async function assignmentsByIds<
     await Promise.all(
         Array.from({ length: Math.min(4, batches.length) }, async () => {
             while (index < batches.length) {
+                signal?.throwIfAborted();
                 const current = index++;
                 // The allowlist contains two tables with the same owner and transaction identity columns.
                 const fetchPage = (from: number, to: number) =>
@@ -179,7 +181,7 @@ async function assignmentsByIds<
                               .order("connection_id")
                               .order("provider")
                               .range(from, to)
-                              .abortSignal(queryTimeout())
+                              .abortSignal(queryTimeout(signal))
                         : db
                               .from("transaction_annotation")
                               .select("*")
@@ -189,7 +191,7 @@ async function assignmentsByIds<
                               .order("account_id")
                               .order("user_redbark_id")
                               .range(from, to)
-                              .abortSignal(queryTimeout());
+                              .abortSignal(queryTimeout(signal));
                 results[current] = (await collectRows<
                     | Tables<"transaction_annotation">
                     | Tables<"income_assignment">

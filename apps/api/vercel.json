@@ -5,6 +5,7 @@
         { "path": "/cron/redbark/consumer/drain", "schedule": "*/5 * * * *" },
         { "path": "/cron/merchants", "schedule": "2-59/5 * * * *" },
         { "path": "/cron/wealth", "schedule": "15 * * * *" },
-        { "path": "/cron/stripe", "schedule": "*/5 * * * *" }
+        { "path": "/cron/stripe", "schedule": "*/5 * * * *" },
+        { "path": "/cron/notifications", "schedule": "*/5 * * * *" }
     ]
 }

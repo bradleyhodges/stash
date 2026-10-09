@@ -54,6 +54,10 @@ export default function PreferencesPage() {
                         <dt className="text-kumo-subtle">Email</dt>
                         <dd>{user?.user?.email ?? "Not provided"}</dd>
                     </dl>
+                    <div className="flex flex-wrap gap-5 text-sm">
+                        <TextLink href="/settings/notifications">Notifications and monthly digest</TextLink>
+                        {user?.user?.role === "admin" && <TextLink href="/settings/application">Application settings</TextLink>}
+                    </div>
                 </Section>
                 <Section
                     title="Your finances"

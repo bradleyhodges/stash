@@ -1,0 +1,99 @@
+import { adminCommand, notificationCommand } from "@repo/notifications/schemas";
+import {
+    NotificationError,
+    readAdminSettings,
+    readUserSettings,
+    updateAdminSettings,
+    updateUserSettings,
+} from "@repo/notifications/store";
+import { type NextRequest, NextResponse } from "next/server";
+import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
+import {
+    readWealthJson,
+    validWealthCsrf,
+    validWealthOrigin,
+    WealthAccessError,
+} from "@/lib/wealth/security";
+import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
+
+export const privateHeaders = {
+    "Cache-Control": "private, no-store",
+    Vary: "Cookie",
+};
+export function notificationFailure(error: unknown) {
+    if (
+        error instanceof NotificationError ||
+        error instanceof WealthAccessError
+    )
+        return NextResponse.json(
+            { error: error.message },
+            { status: error.status, headers: privateHeaders },
+        );
+    reportWealthFailure("notifications");
+    return NextResponse.json(
+        { error: "Notification settings are temporarily unavailable" },
+        { status: 503, headers: privateHeaders },
+    );
+}
+export function notificationRoute(admin: boolean) {
+    return {
+        async GET(request: NextRequest) {
+            try {
+                const id = await requireWealthUser();
+                const page = Number(
+                    request.nextUrl.searchParams.get("page") ?? 1,
+                );
+                if (!Number.isInteger(page) || page < 1 || page > 10000)
+                    throw new NotificationError("Choose a valid page");
+                return NextResponse.json(
+                    admin
+                        ? await readAdminSettings(id, page)
+                        : await readUserSettings(id),
+                    { headers: privateHeaders },
+                );
+            } catch (error) {
+                return notificationFailure(error);
+            }
+        },
+        async POST(request: NextRequest) {
+            try {
+                const id = await requireWealthUser();
+                if (
+                    !validWealthOrigin(request) ||
+                    !validWealthCsrf(
+                        request.cookies.get(CSRF_COOKIE_NAME)?.value,
+                        request.headers.get(PORTAL_CSRF_HEADER),
+                    )
+                )
+                    throw new NotificationError(
+                        "Reload this page and try again",
+                        403,
+                    );
+                const body = await readWealthJson(request);
+                if (admin) {
+                    const input = adminCommand.safeParse(body);
+                    if (!input.success)
+                        throw new NotificationError(
+                            input.error.issues[0]?.message ??
+                                "Check the settings",
+                        );
+                    await updateAdminSettings(id, input.data);
+                } else {
+                    const input = notificationCommand.safeParse(body);
+                    if (!input.success)
+                        throw new NotificationError(
+                            input.error.issues[0]?.message ??
+                                "Check your notification settings",
+                        );
+                    await updateUserSettings(id, input.data);
+                }
+                return NextResponse.json(
+                    { success: true },
+                    { headers: privateHeaders },
+                );
+            } catch (error) {
+                return notificationFailure(error);
+            }
+        },
+    };
+}

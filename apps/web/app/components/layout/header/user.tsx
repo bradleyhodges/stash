@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Avatar,
     AvatarFallback,
@@ -15,7 +14,13 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
-import { IconLogout, IconSettings } from "@tabler/icons-react";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    IconBell,
+    IconLogout,
+    IconSettings,
+    IconShield,
+} from "@tabler/icons-react";
 import Link from "next/link";
 import { useUser } from "@/app/context/user/useUser";
 
@@ -75,6 +80,20 @@ export const HeaderUser = () => {
                             <IconSettings size={16} aria-hidden="true" />
                             <span>Preferences</span>
                         </DropdownMenuItem>
+                        <DropdownMenuItem
+                            render={<Link href="/settings/notifications" />}
+                        >
+                            <IconBell size={16} aria-hidden="true" />
+                            <span>Notifications</span>
+                        </DropdownMenuItem>
+                        {user.user?.role === "admin" && (
+                            <DropdownMenuItem
+                                render={<Link href="/settings/application" />}
+                            >
+                                <IconShield size={16} aria-hidden="true" />
+                                <span>Application settings</span>
+                            </DropdownMenuItem>
+                        )}
                     </DropdownMenuGroup>
 
                     <DropdownMenuSeparator />

@@ -39,18 +39,8 @@ const AuthenticatedSubroutesLayout = async ({
         (await cookies()).get(TIME_ZONE_COOKIE)?.value,
     );
 
-    // Remove the password and redbark api keys from the user object
-    const {
-        password,
-        redbark_api_key,
-        ...userWithoutPasswordAndRedbarkApiKeys
-    } = user;
-
     return (
-        <UserProvider
-            session={session}
-            user={userWithoutPasswordAndRedbarkApiKeys}
-        >
+        <UserProvider session={session} user={user}>
             <TimeZoneProvider initialZone={zoneHint}>
                 <AuthenticatedLayout>{children}</AuthenticatedLayout>
             </TimeZoneProvider>

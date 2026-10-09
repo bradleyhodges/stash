@@ -9,7 +9,10 @@ export class DomainError extends Error {
         super(message);
     }
 }
-export const queryTimeout = () => AbortSignal.timeout(15_000);
+export const queryTimeout = (signal?: AbortSignal) =>
+    signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+        : AbortSignal.timeout(15_000);
 export function queryData<T>(result: {
     data: T;
     error: Pick<PostgrestError, "code"> | null;

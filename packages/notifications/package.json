@@ -1,0 +1,21 @@
+{
+    "name": "@repo/notifications",
+    "version": "0.0.0",
+    "private": true,
+    "scripts": {
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+    },
+    "dependencies": {
+        "@repo/database": "workspace:*",
+        "@repo/email": "workspace:*",
+        "server-only": "^0.0.1",
+        "web-push": "3.6.7",
+        "zod": "^4.4.3"
+    },
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/node": "26.1.2",
+        "@types/web-push": "3.6.4",
+        "typescript": "^7.0.2"
+    }
+}

@@ -1,0 +1,180 @@
+import "server-only";
+import { sendNotificationEmail } from "@repo/email/notification";
+import webpush from "web-push";
+import { z } from "zod/v4";
+import { emailProps, type Payload } from "./message";
+import {
+    type ApplicationSettings,
+    type Channel,
+    discordUrl,
+    subscriptionSchema,
+} from "./schemas";
+
+export interface DeliveryResult {
+    status: "accepted" | "pending" | "failed" | "uncertain" | "cancelled";
+    code?: string;
+    provider?: string;
+    retrySeconds?: number;
+    expiredDevice?: boolean;
+}
+export function responseResult(
+    status: number,
+    retryAfter: string | null = null,
+): DeliveryResult {
+    if (status >= 200 && status < 300) return { status: "accepted" };
+    if (status === 429)
+        return {
+            status: "pending",
+            code: "provider_rate_limited",
+            retrySeconds: Math.max(
+                60,
+                Math.min(86400, Math.ceil(Number(retryAfter) || 60)),
+            ),
+        };
+    if (status >= 500)
+        return { status: "uncertain", code: "provider_response_uncertain" };
+    return {
+        status: "failed",
+        code:
+            status === 401 || status === 403
+                ? "provider_credentials_rejected"
+                : "provider_request_rejected",
+    };
+}
+export interface DeliveryInput {
+    id: string;
+    channel: Channel;
+    app: ApplicationSettings;
+    payload: Payload;
+    recipient: string;
+    credential: string;
+    pushPrivateKey?: string;
+}
+export interface TransportDependencies {
+    request: typeof fetch;
+    push: typeof webpush.sendNotification;
+}
+/** Only fixed provider hosts are contacted; redirects are never followed. */
+export async function deliver(
+    input: DeliveryInput,
+    signal: AbortSignal,
+    deps: TransportDependencies = {
+        request: fetch,
+        push: webpush.sendNotification,
+    },
+): Promise<DeliveryResult> {
+    if (signal.aborted)
+        return {
+            status: "pending",
+            code: "delivery_deferred",
+            retrySeconds: 60,
+        };
+    const combined = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+    const { app, payload } = input;
+    let response: Response;
+    try {
+        if (input.channel === "push") {
+            const subscription = subscriptionSchema.parse(
+                JSON.parse(input.recipient),
+            );
+            await deps.push(
+                subscription,
+                JSON.stringify({
+                    title: app.title,
+                    body: payload.body,
+                    path: payload.path,
+                    tag: input.id,
+                }),
+                {
+                    vapidDetails: {
+                        subject: app.vapidSubject,
+                        publicKey: app.vapidPublicKey,
+                        privateKey: input.pushPrivateKey ?? "",
+                    },
+                    timeout: 10_000,
+                    TTL: 3600,
+                    urgency: "normal",
+                    topic: input.id.replaceAll("-", "").slice(0, 32),
+                },
+            );
+            return { status: "accepted" };
+        }
+        if (input.channel === "email") {
+            const recipient = z.email().safeParse(input.recipient);
+            if (!recipient.success)
+                return { status: "failed", code: "email_address_missing" };
+            response = await sendNotificationEmail(
+                {
+                    token: input.credential,
+                    from: app.emailFrom,
+                    to: recipient.data,
+                    id: input.id,
+                    props: emailProps(app, payload),
+                    signal: combined,
+                },
+                deps.request,
+            );
+        } else if (input.channel === "discord") {
+            const url = discordUrl.parse(input.recipient);
+            response = await deps.request(`${url}?wait=true`, {
+                method: "POST",
+                redirect: "error",
+                signal: combined,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    username: app.title.slice(0, 80),
+                    content: `${payload.title}\n${payload.body}\n${new URL(payload.path, app.applicationUrl).href}`,
+                    allowed_mentions: { parse: [] },
+                }),
+            });
+        } else {
+            if (!/^\+[1-9]\d{7,14}$/.test(input.recipient))
+                return { status: "failed", code: "phone_number_missing" };
+            response = await deps.request(
+                `https://api.twilio.com/2010-04-01/Accounts/${app.twilioAccountSid}/Messages.json`,
+                {
+                    method: "POST",
+                    redirect: "error",
+                    signal: combined,
+                    headers: {
+                        Authorization: `Basic ${Buffer.from(`${app.twilioAccountSid}:${input.credential}`).toString("base64")}`,
+                        "Content-Type": "application/x-www-form-urlencoded",
+                    },
+                    body: new URLSearchParams({
+                        To: input.recipient,
+                        From: app.twilioFrom,
+                        Body: `Stash: ${payload.body} ${new URL(payload.path, app.applicationUrl).href}`,
+                        ValidityPeriod: "3600",
+                    }),
+                },
+            );
+        }
+        const result = responseResult(
+            response.status,
+            response.headers.get("retry-after"),
+        );
+        // Provider response bodies can contain addresses, message contents or secrets. Do not log them.
+        await response.body?.cancel();
+        return result;
+    } catch (error) {
+        if (error instanceof z.ZodError || error instanceof SyntaxError)
+            return { status: "failed", code: "destination_invalid" };
+        if (
+            input.channel === "push" &&
+            typeof error === "object" &&
+            error !== null &&
+            "statusCode" in error &&
+            typeof error.statusCode === "number"
+        ) {
+            if (error.statusCode === 404 || error.statusCode === 410)
+                return {
+                    status: "cancelled",
+                    code: "device_expired",
+                    expiredDevice: true,
+                };
+            return responseResult(error.statusCode);
+        }
+        // The request may have reached the provider. Blind retries could duplicate paid SMS.
+        return { status: "uncertain", code: "delivery_response_missing" };
+    }
+}
