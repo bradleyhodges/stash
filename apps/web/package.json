@@ -55,6 +55,7 @@
         "nextjs-toploader": "^3.9.17",
         "node-device-detector": "^2.2.6",
         "pako": "^3.0.1",
+        "parse-domain": "^8.4.0",
         "react": "19.2.8",
         "react-country-flag": "^3.1.0",
         "react-day-picker": "^10.0.2",

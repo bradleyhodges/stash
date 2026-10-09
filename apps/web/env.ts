@@ -29,8 +29,11 @@ export const env = createEnv({
     },
     client: {
         // NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string(),
+        NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: z.string().trim().min(1).optional(),
     },
     runtimeEnv: {
         SECRET_HEALTHCHECK_AUTH_KEY: process.env.SECRET_HEALTHCHECK_AUTH_KEY,
+        NEXT_PUBLIC_BRANDFETCH_CLIENT_ID:
+            process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID,
     },
 });

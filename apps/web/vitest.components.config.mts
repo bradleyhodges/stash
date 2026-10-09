@@ -5,6 +5,7 @@ export default defineConfig({
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },
     resolve: {
         alias: {
+            "@": fileURLToPath(new URL("./", import.meta.url)),
             "@repo/design-system": fileURLToPath(
                 new URL("../../packages/design-system", import.meta.url),
             ),
