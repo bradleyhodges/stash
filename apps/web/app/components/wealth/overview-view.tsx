@@ -1,13 +1,5 @@
 "use client";
 
-import {
-    Area,
-    EvilAreaChart,
-    Grid,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from "@repo/design-system/components/evilcharts/charts/area-chart";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
@@ -17,17 +9,15 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
-import {
-    IconArrowUpRight,
-    IconBuildingBank,
-    IconChartLine,
-    IconHome,
-    IconRefresh,
-} from "@tabler/icons-react";
-import Link from "next/link";
+import { IconRefresh } from "@tabler/icons-react";
+import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { BalanceBreakdown } from "./balance-breakdown";
+import { BankLogo } from "./bank-logo";
 import { EntryDialog, today } from "./form";
+import { NetWorthChart } from "./net-worth-chart";
+import { ToneBadge } from "./wealth-visuals";
 import {
     EmptyState,
     LoadState,
@@ -42,14 +32,6 @@ export function OverviewView() {
     const query = useWealth();
     const save = useWealthCommand();
     const data = query.data;
-    const history =
-        data?.snapshots
-            .filter((item) => item.currency === "AUD" && !item.incomplete)
-            .sort((a, b) => a.date.localeCompare(b.date))
-            .map((item) => ({
-                date: item.date,
-                value: item.assets + item.super - item.liabilities,
-            })) ?? [];
     return (
         <Workspace
             title="Your money, in view"
@@ -58,6 +40,7 @@ export function OverviewView() {
                 <>
                     <Button
                         variant="secondary"
+                        className="min-w-28 justify-center"
                         loading={query.isFetching}
                         icon={<IconRefresh className="size-4" />}
                         onClick={() => void query.refetch()}
@@ -135,111 +118,19 @@ export function OverviewView() {
                         </Notice>
                     )}
                     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,1fr)]">
-                        <Section
-                            title="Net worth over time"
-                            description="Recorded snapshots · AUD"
-                            help="A snapshot preserves balances on a specific date. The chart connects complete AUD snapshots; it does not invent values for missing months. Record snapshots regularly to build a reliable history."
-                            actions={
-                                <TextLink href="/history">
-                                    View history
-                                </TextLink>
-                            }
-                        >
-                            {history.length > 1 ? (
-                                <EvilAreaChart
-                                    data={history}
-                                    config={{
-                                        value: {
-                                            label: "Net worth",
-                                            colors: {
-                                                light: ["#114df7"],
-                                                dark: ["#5b87ff"],
-                                            },
-                                        },
-                                    }}
-                                    className="h-64 w-full"
-                                    curveType="linear"
-                                >
-                                    <Grid />
-                                    <XAxis
-                                        dataKey="date"
-                                        tickFormatter={(value: string) =>
-                                            dateLabel(value)
-                                        }
-                                    />
-                                    <YAxis
-                                        tickFormatter={(value: number) =>
-                                            `$${Math.round(value / 1000)}k`
-                                        }
-                                    />
-                                    <Tooltip />
-                                    <Area dataKey="value" variant="gradient" />
-                                </EvilAreaChart>
-                            ) : (
-                                <EmptyState
-                                    title={
-                                        history.length
-                                            ? "Your first snapshot is recorded"
-                                            : "Your story starts here"
-                                    }
-                                    description="Record a snapshot to preserve today’s net worth. Your trend appears once you have at least two recorded dates."
-                                />
-                            )}
-                        </Section>
-                        <Section
-                            title="Build your picture"
-                            description="Everything works together."
-                        >
-                            <div className="divide-y divide-kumo-line">
-                                {[
-                                    {
-                                        href: "/accounts",
-                                        icon: IconBuildingBank,
-                                        title: "Bank accounts",
-                                        text: `${data.pagination.accounts.total} cached accounts · check balances and freshness`,
-                                    },
-                                    {
-                                        href: "/property",
-                                        icon: IconHome,
-                                        title: "Assets and property",
-                                        text: "Add what you own and link its finance",
-                                    },
-                                    {
-                                        href: "/planning",
-                                        icon: IconChartLine,
-                                        title: "Plan ahead",
-                                        text: "Explore take-home pay, loan payoff and FIRE",
-                                    },
-                                ].map((item) => (
-                                    <Link
-                                        key={item.href}
-                                        href={item.href}
-                                        className="group flex items-start gap-3 py-5 focus-visible:outline-2 focus-visible:outline-primary"
-                                    >
-                                        <item.icon
-                                            className="mt-0.5 size-5 text-kumo-subtle"
-                                            aria-hidden="true"
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                            <h3 className="font-medium text-sm group-hover:text-primary">
-                                                {item.title}
-                                            </h3>
-                                            <p className="mt-1 text-kumo-subtle text-xs leading-5">
-                                                {item.text}
-                                            </p>
-                                        </div>
-                                        <IconArrowUpRight
-                                            className="size-4 text-kumo-subtle"
-                                            aria-hidden="true"
-                                        />
-                                    </Link>
-                                ))}
-                            </div>
-                        </Section>
+                        <NetWorthChart
+                            snapshots={data.snapshots}
+                            partial={data.pagination.snapshots.hasMore}
+                        />
+                        <BalanceBreakdown
+                            summary={data.summary}
+                            accounts={data.pagination.accounts.total}
+                        />
                     </div>
                     <Section
                         title="Accounts at a glance"
-                        description="Read from your synchronised bank-feed cache."
+                        description={`Latest saved balances · ${Math.min(6, data.accounts.length)} of ${data.pagination.accounts.total} accounts`}
+                        className="space-y-0 p-1!"
                         actions={
                             <TextLink href="/accounts">All accounts</TextLink>
                         }
@@ -249,7 +140,7 @@ export function OverviewView() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Account</TableHead>
-                                        <TableHead>Institution</TableHead>
+                                        <TableHead>Balance status</TableHead>
                                         <TableHead>Last observed</TableHead>
                                         <TableHead className="text-right">
                                             Balance
@@ -261,12 +152,48 @@ export function OverviewView() {
                                         .slice(0, 6)
                                         .map((account) => (
                                             <TableRow key={account.id}>
-                                                <TableCell className="font-medium">
-                                                    {account.name}
+                                                <TableCell>
+                                                    <div className="flex items-center gap-3 py-1">
+                                                        <BankLogo
+                                                            src={
+                                                                account.institutionLogo
+                                                            }
+                                                        />
+                                                        <div>
+                                                            <p className="font-medium">
+                                                                {account.name}
+                                                            </p>
+                                                            <p className="mt-1 text-kumo-subtle text-xs">
+                                                                {account.institution ??
+                                                                    "Institution not supplied"}{" "}
+                                                                ·{" "}
+                                                                {accountTypeLabel(
+                                                                    account.type,
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                    </div>
                                                 </TableCell>
-                                                <TableCell className="text-kumo-subtle">
-                                                    {account.institution ??
-                                                        "Not supplied"}
+                                                <TableCell>
+                                                    <ToneBadge
+                                                        tone={
+                                                            accountHealth(
+                                                                account,
+                                                            ) === "recent"
+                                                                ? "green"
+                                                                : "amber"
+                                                        }
+                                                    >
+                                                        {accountHealth(
+                                                            account,
+                                                        ) === "recent"
+                                                            ? "Recent observation"
+                                                            : accountHealth(
+                                                                    account,
+                                                                ) === "older"
+                                                              ? "Older observation"
+                                                              : "Unavailable"}
+                                                    </ToneBadge>
                                                 </TableCell>
                                                 <TableCell>
                                                     {dateLabel(

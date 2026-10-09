@@ -12,6 +12,7 @@ const account = (
 ): BankAccount => ({
     id,
     name: id,
+    number: null,
     type: "bank",
     currency,
     balance,

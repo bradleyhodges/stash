@@ -71,6 +71,7 @@ export async function captureSnapshot(
             id: a.id,
             name: a.name ?? "Bank account",
             type: a.type ?? "unknown",
+            number: a.account_number ?? null,
             currency,
             balance: fromMinorUnits(b?.current_amount ?? null, currency),
             institution: a.institution_name,

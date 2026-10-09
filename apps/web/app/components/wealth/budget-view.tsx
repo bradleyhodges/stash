@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import {
     Table,
     TableBody,
@@ -9,61 +10,101 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
-import { IconArchive, IconPencil } from "@tabler/icons-react";
+
+import { Tabs } from "@repo/design-system/components/tabs";
+
+import {
+    IconArchive,
+    IconChevronRight,
+    IconPencil,
+    IconSearch,
+    IconWallet,
+} from "@tabler/icons-react";
+
 import { useState } from "react";
+
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
+
 import { dateLabel, money } from "@/lib/wealth/format";
+
+import {
+    budgetGroups,
+    FREQUENCY_LABELS,
+    monthlyAmount,
+} from "@/lib/wealth/presentation";
+
 import type { Budget, Frequency } from "@/lib/wealth/types";
+
+import { BudgetInsights } from "./budget-insights";
+
 import { CollectionFooter } from "./collection-footer";
+
 import { CurrencyField, FrequencyField } from "./common-fields";
+
 import {
     EntryDialog,
     Field,
     FormGrid,
     fieldNumber,
     fieldText,
+    ListSelectField,
     MoneyField,
     SelectField,
     today,
 } from "./form";
+
+import { ViewTabsList, ViewTabsPanel } from "./view-tabs";
+
+import styles from "./wealth-visuals.module.css";
+
 import {
     EmptyState,
     LoadState,
-    Metrics,
     Notice,
     Section,
     TextLink,
     Workspace,
 } from "./workspace";
 
-export const ANNUAL_PERIODS: Record<Frequency, number> = {
-    week: 52,
-    fortnight: 26,
-    month: 12,
-    quarter: 4,
-    year: 1,
-};
-
 export function BudgetView() {
     const [page, setPage] = useState(1);
-    const [direction, setDirection] = useState<"expense" | "income">("expense");
+
+    const [direction, setDirection] = useState<Budget["direction"]>("expense");
+
+    const [search, setSearch] = useState("");
+
+    const [frequency, setFrequency] = useState("all");
+
     const query = useWealth(page);
+
     const data = query.data;
-    const monthly = (type: Budget["direction"]) =>
-        data?.budgets
-            .filter(
-                (item) => item.currency === "AUD" && item.direction === type,
-            )
-            .reduce(
-                (sum, item) =>
-                    sum + (item.amount * ANNUAL_PERIODS[item.frequency]) / 12,
-                0,
-            ) ?? 0;
+
+    const items =
+        data?.budgets.filter((item) => item.direction === direction) ?? [];
+
+    const filtered = items.filter(
+        (item) =>
+            item.name
+                .toLocaleLowerCase()
+                .includes(search.trim().toLocaleLowerCase()) &&
+            (frequency === "all" || item.frequency === frequency),
+    );
+
+    const groups = budgetGroups(filtered);
+
+    const hasFilters = search.length > 0 || frequency !== "all";
+
+    const resetFilters = () => {
+        setSearch("");
+        setFrequency("all");
+    };
+
     return (
         <Workspace
             title="Budget"
-            description="Give every recurring cost and income a place. Convert different payment cycles into one clear monthly plan."
-            actions={<BudgetDialog />}
+            icon={<IconWallet aria-hidden="true" />}
+            description="A clear monthly plan for the money coming in and going out."
+            actions={<BudgetDialog direction={direction} />}
         >
             {!data ? (
                 <LoadState
@@ -72,156 +113,261 @@ export function BudgetView() {
                 />
             ) : (
                 <>
-                    <Metrics
-                        items={[
-                            {
-                                label: "Planned monthly income",
-                                value: money(monthly("income")),
-                            },
-                            {
-                                label: "Planned monthly spending",
-                                value: money(monthly("expense")),
-                            },
-                            {
-                                label: "Planned monthly surplus",
-                                value: money(
-                                    monthly("income") - monthly("expense"),
-                                ),
-                                detail: "AUD · average using 52 weeks or 26 fortnights a year",
-                            },
-                        ]}
+                    <BudgetInsights
+                        items={data.budgets}
+                        partial={
+                            data.pagination.budgets.total > data.budgets.length
+                        }
                     />
-                    {data.pagination.budgets.total >
-                        data.pagination.budgets.limit && (
-                        <Notice>
-                            These budget totals cover this page. More items are
-                            available below.
-                        </Notice>
-                    )}
                     <Section
                         title="Your plan"
+                        description="Grouped by payment frequency. Open a group to see the details."
                         actions={
                             <TextLink href="/bills">
                                 Open bills calendar
                             </TextLink>
                         }
+                        className="space-y-0! p-0!"
                     >
-                        <div
-                            className="flex gap-5 border-kumo-line border-b"
-                            role="group"
-                            aria-label="Budget direction"
+                        <Tabs
+                            value={direction}
+                            onValueChange={(value) => {
+                                setDirection(value as Budget["direction"]);
+                                resetFilters();
+                            }}
                         >
-                            {(["expense", "income"] as const).map((value) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    aria-pressed={direction === value}
-                                    aria-controls="budget-items"
-                                    onClick={() => setDirection(value)}
-                                    className={`border-b-2 px-1 pb-3 font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary ${direction === value ? "border-primary text-primary" : "border-transparent text-kumo-subtle"}`}
-                                >
-                                    {value === "expense"
-                                        ? "Spending"
-                                        : "Income"}
-                                </button>
-                            ))}
-                        </div>
-                        <div id="budget-items">
-                            {data.budgets.filter(
-                                (item) => item.direction === direction,
-                            ).length ? (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Item</TableHead>
-                                            <TableHead>Payment</TableHead>
-                                            <TableHead>
-                                                Monthly equivalent
-                                            </TableHead>
-                                            <TableHead>Next due</TableHead>
-                                            <TableHead>
-                                                <span className="sr-only">
-                                                    Actions
-                                                </span>
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {data.budgets
-                                            .filter(
-                                                (item) =>
-                                                    item.direction ===
-                                                    direction,
-                                            )
-                                            .map((item) => (
-                                                <TableRow key={item.id}>
-                                                    <TableCell className="font-medium">
-                                                        {item.name}
-                                                    </TableCell>
-                                                    <TableCell className="tabular-nums">
-                                                        {money(
-                                                            item.amount,
-                                                            item.currency,
-                                                        )}{" "}
-                                                        / {item.frequency}
-                                                    </TableCell>
-                                                    <TableCell className="tabular-nums">
-                                                        {money(
-                                                            (item.amount *
-                                                                ANNUAL_PERIODS[
-                                                                    item
-                                                                        .frequency
-                                                                ]) /
-                                                                12,
-                                                            item.currency,
-                                                        )}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {dateLabel(
-                                                            item.nextDue,
-                                                        )}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <div className="flex justify-end gap-1">
-                                                            <BudgetDialog
-                                                                budget={item}
-                                                            />
-                                                            <ArchiveBudget
-                                                                budget={item}
-                                                            />
-                                                        </div>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                    </TableBody>
-                                </Table>
-                            ) : (
-                                <EmptyState
-                                    title={
-                                        direction === "expense"
-                                            ? "Start with your regular expenses"
-                                            : "Add your regular income"
+                            <div className="px-4">
+                                <ViewTabsList
+                                    label="Budget direction"
+                                    items={[
+                                        { value: "expense", label: "Spending" },
+
+                                        { value: "income", label: "Income" },
+                                    ]}
+                                />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b p-4">
+                                <Field
+                                    name="budgetSearch"
+                                    label="Search budget items"
+                                    showLabel={false}
+                                    type="search"
+                                    placeholder="Search your plan…"
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
                                     }
-                                    description={
-                                        direction === "expense"
-                                            ? "Rent, insurance, subscriptions and groceries all fit here. Add them at the frequency you actually pay."
-                                            : "Track salary, rental income and regular side income at the frequency you receive it."
-                                    }
-                                    action={
-                                        <BudgetDialog direction={direction} />
+                                    containerClassName="min-w-40 flex-1 sm:max-w-80"
+                                    className="pl-9"
+                                    icon={
+                                        <IconSearch
+                                            className="pointer-events-none absolute top-2.5 left-3 size-4 text-kumo-subtle"
+                                            aria-hidden="true"
+                                        />
                                     }
                                 />
-                            )}
-                        </div>
+                                <ListSelectField
+                                    label="Payment frequency"
+                                    showLabel={false}
+                                    value={frequency}
+                                    onValueChange={(value) =>
+                                        setFrequency(String(value))
+                                    }
+                                    items={[
+                                        {
+                                            value: "all",
+                                            label: "All frequencies",
+                                        },
+                                        ...Object.entries(FREQUENCY_LABELS).map(
+                                            ([value, label]) => ({
+                                                value,
+                                                label,
+                                            }),
+                                        ),
+                                    ]}
+                                    containerClassName="min-w-40"
+                                />
+                                {hasFilters && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={resetFilters}
+                                    >
+                                        Clear filters
+                                    </Button>
+                                )}
+                                <span
+                                    className="text-kumo-subtle text-xs tabular-nums sm:ml-auto"
+                                    role="status"
+                                >
+                                    {filtered.length} of {items.length} items on
+                                    this page
+                                </span>
+                            </div>
+                            <ViewTabsPanel value={direction}>
+                                {groups.length ? (
+                                    <div className="space-y-2 p-2">
+                                        {groups.map((group) => (
+                                            <details
+                                                key={group.key}
+                                                open
+                                                className="group overflow-hidden rounded-lg border border-kumo-line"
+                                            >
+                                                <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-2 bg-kumo-tint/50 px-3 py-3 text-sm focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+                                                    <IconChevronRight
+                                                        aria-hidden="true"
+                                                        className={`${styles.chevron} size-4 shrink-0 text-kumo-subtle group-open:rotate-90`}
+                                                    />
+                                                    <span className="font-semibold">
+                                                        {
+                                                            FREQUENCY_LABELS[
+                                                                group.frequency
+                                                            ]
+                                                        }
+                                                    </span>
+                                                    <span className="rounded border border-kumo-line bg-background px-1.5 text-kumo-subtle text-xs tabular-nums">
+                                                        {group.items.length}
+                                                    </span>
+                                                    <span className="text-kumo-subtle text-xs">
+                                                        {group.currency}
+                                                    </span>
+                                                    <span className="ml-auto text-right text-xs">
+                                                        <span className="font-medium tabular-nums">
+                                                            {money(
+                                                                group.monthly,
+                                                                group.currency,
+                                                            )}
+                                                        </span>
+                                                        <span className="text-kumo-subtle">
+                                                            {" "}
+                                                            / month
+                                                        </span>
+                                                    </span>
+                                                </summary>
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>
+                                                                Item
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Each payment
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Monthly
+                                                                equivalent
+                                                            </TableHead>
+                                                            <TableHead>
+                                                                Schedule anchor
+                                                            </TableHead>
+                                                            <TableHead>
+                                                                <span className="sr-only">
+                                                                    Actions
+                                                                </span>
+                                                            </TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {group.items.map(
+                                                            (item) => (
+                                                                <TableRow
+                                                                    key={
+                                                                        item.id
+                                                                    }
+                                                                >
+                                                                    <TableCell className="min-w-40 font-medium">
+                                                                        {
+                                                                            item.name
+                                                                        }
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right tabular-nums">
+                                                                        {money(
+                                                                            item.amount,
+                                                                            item.currency,
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right tabular-nums">
+                                                                        {money(
+                                                                            monthlyAmount(
+                                                                                item,
+                                                                            ),
+                                                                            item.currency,
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="whitespace-nowrap text-kumo-subtle">
+                                                                        {dateLabel(
+                                                                            item.nextDue,
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <div className="flex justify-end gap-1">
+                                                                            <BudgetDialog
+                                                                                budget={
+                                                                                    item
+                                                                                }
+                                                                            />
+                                                                            <ArchiveBudget
+                                                                                budget={
+                                                                                    item
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ),
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </details>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <EmptyState
+                                        title={
+                                            hasFilters
+                                                ? "No matching budget items"
+                                                : direction === "expense"
+                                                  ? "Start with your regular expenses"
+                                                  : "Add your regular income"
+                                        }
+                                        description={
+                                            hasFilters
+                                                ? "Try another name or payment frequency. Your plan totals above still include every item on this page."
+                                                : direction === "expense"
+                                                  ? "Rent, insurance, subscriptions and groceries all fit here. Add them at the frequency you actually pay."
+                                                  : "Plan for salary, rental income and regular side income at the frequency you receive it."
+                                        }
+                                        action={
+                                            hasFilters ? (
+                                                <Button
+                                                    variant="secondary"
+                                                    onClick={resetFilters}
+                                                >
+                                                    Clear filters
+                                                </Button>
+                                            ) : (
+                                                <BudgetDialog
+                                                    direction={direction}
+                                                />
+                                            )
+                                        }
+                                    />
+                                )}
+                            </ViewTabsPanel>
+                        </Tabs>
                         <CollectionFooter
                             {...data.pagination.budgets}
-                            onPage={setPage}
+                            onPage={(value) => {
+                                setPage(value);
+                                resetFilters();
+                            }}
                         />
                     </Section>
                     <Notice>
                         Planned amounts are separate from actual bank
-                        transactions. Review transaction suggestions to turn a
-                        recurring payment into a budget item.
+                        transactions. The schedule anchor is the date your
+                        recurring schedule starts; open the bills calendar for
+                        upcoming payments.
                     </Notice>
                 </>
             )}
@@ -231,12 +377,15 @@ export function BudgetView() {
 
 export function BudgetDialog({
     budget,
+
     direction = "expense",
 }: {
     budget?: Budget;
+
     direction?: Budget["direction"];
 }) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             title={budget ? "Edit budget item" : "Add budget item"}
@@ -254,21 +403,31 @@ export function BudgetDialog({
             onSubmit={(form, requestId) => {
                 const input = {
                     name: fieldText(form, "name"),
+
                     direction: fieldText(
                         form,
+
                         "direction",
                     ) as Budget["direction"],
+
                     amount: fieldNumber(form, "amount"),
+
                     currency: fieldText(form, "currency"),
+
                     frequency: fieldText(form, "frequency") as Frequency,
+
                     nextDue: fieldText(form, "nextDue"),
                 };
+
                 return save(
                     budget
                         ? {
                               action: "budget.update",
+
                               id: budget.id,
+
                               budget: input,
+
                               requestId,
                           }
                         : { action: "budget.create", budget: input, requestId },
@@ -316,6 +475,7 @@ export function BudgetDialog({
 
 function ArchiveBudget({ budget }: { budget: Budget }) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             title={`Archive ${budget.name}`}

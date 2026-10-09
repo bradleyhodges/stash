@@ -1,56 +1,240 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconArchive, IconPencil } from "@tabler/icons-react";
+
+import {
+    IconArchive,
+    IconPencil,
+    IconSearch,
+    IconTarget,
+} from "@tabler/icons-react";
+
 import { useState } from "react";
+
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
-import { dateLabel, money } from "@/lib/wealth/format";
+
+import { goalProgress } from "@/lib/wealth/presentation";
+
 import type { Goal } from "@/lib/wealth/types";
+
 import { CollectionFooter } from "./collection-footer";
+
 import { CurrencyField } from "./common-fields";
+
 import {
     EntryDialog,
     Field,
     FormGrid,
     fieldNumber,
     fieldText,
+    ListSelectField,
     MoneyField,
+    today,
 } from "./form";
-import { EmptyState, LoadState, Notice, Workspace } from "./workspace";
+
+import { GoalProgressCard } from "./goal-progress-card";
+
+import {
+    EmptyState,
+    LoadState,
+    Metrics,
+    Notice,
+    Section,
+    Workspace,
+} from "./workspace";
 
 export function GoalsView() {
     const [page, setPage] = useState(1);
+
+    const [search, setSearch] = useState("");
+
+    const [status, setStatus] = useState("all");
+
     const query = useWealth(page);
+
+    const data = query.data;
+
+    const asOf = today();
+
+    const goals = data?.goals ?? [];
+
+    const filtered = goals.filter(
+        (goal) =>
+            goal.name
+                .toLocaleLowerCase()
+                .includes(search.trim().toLocaleLowerCase()) &&
+            (status === "all" || goalProgress(goal, asOf).status === status),
+    );
+
+    const completed = goals.filter(
+        (goal) => goalProgress(goal, asOf).status === "complete",
+    ).length;
+
+    const hasFilters = search.length > 0 || status !== "all";
+
+    const resetFilters = () => {
+        setSearch("");
+        setStatus("all");
+    };
+
+    const partial = data ? data.pagination.goals.total > goals.length : false;
+
     return (
         <Workspace
             title="Savings goals"
+            icon={<IconTarget aria-hidden="true" />}
             description="Make room for what’s next, from an emergency fund to a house deposit."
             actions={<GoalDialog />}
         >
-            {!query.data ? (
+            {!data ? (
                 <LoadState
                     error={query.error}
                     retry={() => void query.refetch()}
                 />
             ) : (
                 <>
-                    {query.data.goals.length ? (
-                        <div className="divide-y divide-kumo-line">
-                            {query.data.goals.map((goal) => (
-                                <GoalRow key={goal.id} goal={goal} />
-                            ))}
-                        </div>
-                    ) : (
-                        <EmptyState
-                            title="Give your savings a purpose"
-                            description="Set a target, record what you’ve set aside, and see your progress without counting those savings twice in your net worth."
-                            action={<GoalDialog />}
+                    {goals.length > 0 && (
+                        <Metrics
+                            items={[
+                                {
+                                    label: partial
+                                        ? "Goals on this page"
+                                        : "Your goals",
+                                    value: goals.length,
+                                },
+
+                                {
+                                    label: "Still saving",
+                                    value: goals.length - completed,
+                                    detail: "Targets with money left to set aside",
+                                },
+
+                                {
+                                    label: "Targets reached",
+                                    value: completed,
+                                    detail: "Saved amount covers the target",
+                                },
+                            ]}
                         />
                     )}
-                    <CollectionFooter
-                        {...query.data.pagination.goals}
-                        onPage={setPage}
-                    />
+                    <Section
+                        title="Your next milestones"
+                        description={
+                            partial
+                                ? "Progress for the goals on this page."
+                                : "Track what you’ve set aside, at your own pace."
+                        }
+                        help="Saved amounts are the amounts you record for each goal. Target dates are reminders, not savings forecasts. These amounts are already part of your accounts and do not increase net worth."
+                        className="space-y-0! p-0!"
+                    >
+                        {goals.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b p-4">
+                                <Field
+                                    name="goalSearch"
+                                    label="Search savings goals"
+                                    showLabel={false}
+                                    type="search"
+                                    placeholder="Find a goal…"
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                    containerClassName="min-w-40 flex-1 sm:max-w-80"
+                                    className="pl-9"
+                                    icon={
+                                        <IconSearch
+                                            className="pointer-events-none absolute top-2.5 left-3 size-4 text-kumo-subtle"
+                                            aria-hidden="true"
+                                        />
+                                    }
+                                />
+                                <ListSelectField
+                                    label="Goal status"
+                                    showLabel={false}
+                                    value={status}
+                                    onValueChange={(value) =>
+                                        setStatus(String(value))
+                                    }
+                                    items={[
+                                        { value: "all", label: "All goals" },
+                                        {
+                                            value: "active",
+                                            label: "In progress",
+                                        },
+                                        {
+                                            value: "complete",
+                                            label: "Target reached",
+                                        },
+                                        {
+                                            value: "overdue",
+                                            label: "Past target date",
+                                        },
+                                    ]}
+                                    containerClassName="min-w-40"
+                                />
+                                {hasFilters && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={resetFilters}
+                                    >
+                                        Clear filters
+                                    </Button>
+                                )}
+                                <span
+                                    role="status"
+                                    className="text-kumo-subtle text-xs tabular-nums sm:ml-auto"
+                                >
+                                    {filtered.length} of {goals.length} goals on
+                                    this page
+                                </span>
+                            </div>
+                        )}
+                        {filtered.length ? (
+                            <div className="grid gap-4 p-3 sm:p-4 xl:grid-cols-2">
+                                {filtered.map((goal) => (
+                                    <GoalProgressCard
+                                        key={goal.id}
+                                        goal={goal}
+                                        asOf={asOf}
+                                        actions={<GoalActions goal={goal} />}
+                                    />
+                                ))}
+                            </div>
+                        ) : (
+                            <EmptyState
+                                title={
+                                    hasFilters
+                                        ? "No goals match these filters"
+                                        : "Give your savings a purpose"
+                                }
+                                description={
+                                    hasFilters
+                                        ? "Try a different name or status to find the goal you’re looking for."
+                                        : "Set a target, record what you’ve set aside, and see your progress without counting those savings twice in your net worth."
+                                }
+                                action={
+                                    hasFilters ? (
+                                        <Button
+                                            variant="secondary"
+                                            onClick={resetFilters}
+                                        >
+                                            Clear filters
+                                        </Button>
+                                    ) : (
+                                        <GoalDialog />
+                                    )
+                                }
+                            />
+                        )}
+                        <CollectionFooter
+                            {...data.pagination.goals}
+                            onPage={(value) => {
+                                setPage(value);
+                                resetFilters();
+                            }}
+                        />
+                    </Section>
                     <Notice>
                         Goals earmark savings you already hold. They don’t
                         create additional assets or move money between accounts.
@@ -61,73 +245,37 @@ export function GoalsView() {
     );
 }
 
-function GoalRow({ goal }: { goal: Goal }) {
+function GoalActions({ goal }: { goal: Goal }) {
     const save = useWealthCommand();
-    const progress =
-        goal.targetAmount > 0
-            ? Math.min(100, (goal.savedAmount / goal.targetAmount) * 100)
-            : 0;
+
     return (
-        <section className="grid gap-5 py-6 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-            <div>
-                <h2 className="font-semibold">{goal.name}</h2>
-                <p className="mt-1 text-kumo-subtle text-sm">
-                    {goal.targetDate
-                        ? `Target ${dateLabel(goal.targetDate)}`
-                        : "No deadline set"}
-                </p>
-            </div>
-            <div>
-                <div className="mb-2 flex justify-between gap-4 text-sm tabular-nums">
-                    <span className="font-medium">
-                        {money(goal.savedAmount, goal.currency)}
-                    </span>
-                    <span className="text-kumo-subtle">
-                        of {money(goal.targetAmount, goal.currency)}
-                    </span>
-                </div>
-                <progress
-                    value={progress}
-                    max={100}
-                    aria-label={`${goal.name} progress`}
-                    className="h-1.5 w-full overflow-hidden [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-kumo-tint [&::-webkit-progress-value]:bg-primary"
-                />
-                <p className="mt-1 text-kumo-subtle text-xs">
-                    {progress.toFixed(0)}% saved ·{" "}
-                    {money(
-                        Math.max(0, goal.targetAmount - goal.savedAmount),
-                        goal.currency,
-                    )}{" "}
-                    to go
-                </p>
-            </div>
-            <div className="flex gap-1">
-                <GoalDialog goal={goal} />
-                <EntryDialog
-                    title={`Archive ${goal.name}`}
-                    description="Remove this goal from your active list. Your bank balances are unchanged."
-                    submitLabel="Archive goal"
-                    trigger={
-                        <Button
-                            variant="ghost"
-                            shape="square"
-                            aria-label={`Archive ${goal.name}`}
-                            icon={<IconArchive className="size-4" />}
-                        />
-                    }
-                    onSubmit={(_, requestId) =>
-                        save({ action: "goal.archive", id: goal.id, requestId })
-                    }
-                >
-                    <p className="text-sm">{goal.name}</p>
-                </EntryDialog>
-            </div>
-        </section>
+        <>
+            <GoalDialog goal={goal} />
+            <EntryDialog
+                title={`Archive ${goal.name}`}
+                description="Remove this goal from your active list. Your bank balances are unchanged."
+                submitLabel="Archive goal"
+                trigger={
+                    <Button
+                        variant="ghost"
+                        shape="square"
+                        aria-label={`Archive ${goal.name}`}
+                        icon={<IconArchive className="size-4" />}
+                    />
+                }
+                onSubmit={(_, requestId) =>
+                    save({ action: "goal.archive", id: goal.id, requestId })
+                }
+            >
+                <p className="text-sm">{goal.name}</p>
+            </EntryDialog>
+        </>
     );
 }
 
 function GoalDialog({ goal }: { goal?: Goal }) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             title={goal ? "Update savings goal" : "Add savings goal"}
@@ -145,17 +293,25 @@ function GoalDialog({ goal }: { goal?: Goal }) {
             onSubmit={(form, requestId) => {
                 const input = {
                     name: fieldText(form, "name"),
+
                     currency: fieldText(form, "currency"),
+
                     targetAmount: fieldNumber(form, "targetAmount"),
+
                     savedAmount: fieldNumber(form, "savedAmount"),
+
                     targetDate: fieldText(form, "targetDate") || null,
                 };
+
                 return save(
                     goal
                         ? {
                               action: "goal.update",
+
                               id: goal.id,
+
                               goal: input,
+
                               requestId,
                           }
                         : { action: "goal.create", goal: input, requestId },

@@ -6,6 +6,7 @@ const now = Date.parse("2026-10-09T12:00:00Z");
 const account = (overrides: Partial<BankAccount> = {}): BankAccount => ({
     id: "1",
     name: "Savings",
+    number: null,
     type: "Savings",
     currency: "AUD",
     balance: 0,
