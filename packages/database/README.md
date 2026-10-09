@@ -31,6 +31,8 @@ Income response fields and reference pagination live in `income/read.ts`; cached
 
 Stripe connection changes are in `stripe/connections.ts`. `stripe/store.ts` owns atomic cache batches, cursor checkpoints and worker leases. `stripe/client.ts` is the only Stripe API reader; `stripe/sync.ts` coordinates imports. Page reads never contact Stripe. Amount conversion is provider-specific in `stripe/money.ts`.
 
+Transaction annotations, rule changes and recurring-payment decisions live in `transactions/write.ts`. Recurring suggestions are derived from cached owned receipts by `apps/web/lib/transactions/server.ts`; accepting one writes its budget and decision in one transaction.
+
 Migrations remain in `packages/setup/supabase/migrations` for reproducible schema history. Historical RPC definitions there are migration history, not the source for new wealth or income behaviour. Other API domains are being migrated separately.
 
 ## Verification
@@ -44,6 +46,7 @@ $env:NODE_OPTIONS='--conditions=react-server'
 pnpm exec tsx tests/wealth.integration.ts
 pnpm exec tsx tests/income.integration.ts
 pnpm exec tsx tests/stripe.integration.ts
+pnpm exec tsx tests/transactions.integration.ts
 ```
 
 The integration test creates isolated owners inside a transaction, checks ownership, idempotency, decimal precision and chronological guards, then rolls back all fixture data. It does not contact financial providers or change existing portfolios.

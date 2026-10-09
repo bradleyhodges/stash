@@ -4,10 +4,13 @@ import {
     createSupabaseServiceClient,
     type Database as DatabaseSchema,
 } from "@repo/database";
+import { DomainError } from "@repo/database/query";
+import { writeTransaction } from "@repo/database/transactions/write";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
 import { applyRules, detectRecurring } from "./automation";
 import { fromMinorUnits } from "./money";
 import type {
+    RecurringSuggestion,
     SuggestionState,
     Transaction,
     TransactionCommand,
@@ -387,88 +390,44 @@ export async function updateTransactions(
     userId: string,
     command: TransactionCommand,
 ) {
-    const db = await createSupabaseServiceClient();
-    if (command.action === "annotate") {
-        checked(
-            await db
-                .rpc("stash_annotate_transaction", {
-                    p_user: userId,
-                    p_connection: command.connectionId,
-                    p_account: command.accountId,
-                    p_transaction: command.transactionId,
-                    p_category: command.category,
-                    p_note: command.note,
-                    p_transfer: command.isTransfer,
-                })
-                .abortSignal(timeout()),
-            "annotate",
-        );
-    } else if (command.action === "rule.save") {
-        const { rule } = command;
-        checked(
-            await db
-                .rpc("stash_save_rule", {
-                    p_user: userId,
-                    p_id: rule.id,
-                    p_name: rule.name,
-                    p_pattern: rule.pattern,
-                    p_category: rule.category,
-                    p_direction: rule.direction,
-                    p_transfer: rule.isTransfer,
-                    p_enabled: rule.enabled,
-                })
-                .abortSignal(timeout()),
-            "rule_save",
-        );
-    } else if (command.action === "rule.delete") {
-        checked(
-            await db
-                .from("transaction_rule")
-                .delete()
-                .eq("user", userId)
-                .eq("id", command.id)
-                .abortSignal(timeout()),
-            "rule_delete",
-        );
-    } else {
-        const existing = checked(
-            await db
-                .from("recurring_decision")
-                .select("decision")
-                .eq("user", userId)
-                .eq("group_key", command.key)
-                .abortSignal(timeout())
-                .maybeSingle(),
-            "decision_check",
-        );
-        if (existing) return { success: true };
-        const suggestion = (await readSuggestions(userId)).suggestions.find(
-            (row) => row.key === command.key,
-        );
-        if (!suggestion)
-            throw new WealthAccessError(
-                "This suggestion has changed. Refresh to review the latest payments",
-                409,
+    try {
+        let suggestion: RecurringSuggestion | undefined;
+        if (
+            command.action === "recurring.accept" ||
+            command.action === "recurring.dismiss"
+        ) {
+            const db = await createSupabaseServiceClient();
+            const existing = checked(
+                await db
+                    .from("recurring_decision")
+                    .select("decision")
+                    .eq("user", userId)
+                    .eq("group_key", command.key)
+                    .abortSignal(timeout())
+                    .maybeSingle(),
+                "decision_check",
             );
-        checked(
-            await db
-                .rpc("stash_decide_recurring", {
-                    p_user: userId,
-                    p_key: command.key,
-                    p_decision:
-                        command.action === "recurring.accept"
-                            ? "accepted"
-                            : "dismissed",
-                    p_name: suggestion.name.slice(0, 120),
-                    p_direction: suggestion.direction,
-                    p_amount: suggestion.amount,
-                    p_currency: suggestion.currency,
-                    p_frequency: suggestion.frequency,
-                    p_due: suggestion.nextDue,
-                })
-                .abortSignal(timeout()),
-            "decision",
+            if (existing) return { success: true };
+            suggestion = (await readSuggestions(userId)).suggestions.find(
+                (row) => row.key === command.key,
+            );
+        }
+        return await writeTransaction(userId, command, suggestion);
+    } catch (error) {
+        if (error instanceof WealthAccessError) throw error;
+        if (error instanceof DomainError)
+            throw new WealthAccessError(error.message, error.status);
+        const code =
+            error &&
+            typeof error === "object" &&
+            "code" in error &&
+            typeof error.code === "string"
+                ? error.code
+                : undefined;
+        reportWealthFailure("transactions_update", code);
+        throw new WealthAccessError(
+            "Your transaction update could not be completed. Please try again",
+            503,
         );
     }
-    return { success: true };
 }
