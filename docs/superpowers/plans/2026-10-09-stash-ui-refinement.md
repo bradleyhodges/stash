@@ -16,3 +16,16 @@ User-authorised refinement of the existing portal, informed by Redbark and the s
 - No generated financial values, provider calls on reads, or financial data mutations for visual testing.
 - Existing native optional-field disclosure retains controls in the form so collapsed values are submitted.
 - Expanded receipt details expose the existing assignment/rule actions without changing attribution precedence.
+
+## Verification completed
+
+- `pnpm --filter web test`: 121 domain/API tests and 29 component tests passed. New coverage includes receipt date boundaries and classification, combined account filters and freshness, preserving collapsed form values and revealing invalid optional fields.
+- `pnpm --filter web typecheck`: passed. The production build also completed its TypeScript check.
+- Scoped Biome check: all 23 changed TypeScript files passed. `git diff --check` passed.
+- `STASH_NEXT_DIST_DIR=.next-verify-ui-refinement next build` from `apps/web`: passed. The existing `metadataBase` warning remains; deployment metadata was outside this UI change.
+- Chrome at desktop and 390 x 844: verified account group expansion by keyboard, combined search/type filters, account activity links and the selected account after asynchronous loading, receipt review empty states, expanded attribution actions, rejected excessive custom date ranges, planning values retained across tabs, form scrolling with persistent actions, optional-field retention, and Escape/return-focus behaviour for help inside a dialog.
+- Existing financial records were not changed for browser testing. Provider connections and sync endpoints were not invoked.
+
+## Scope of the result
+
+The account search/status filters and receipt review filters operate on the loaded page and are labelled accordingly. Date/provider receipt totals cover the complete selected period, independently of page filters. The completed shadcn migration supplies the extension components; unrelated palette and application-layout edits remain outside these commits.

@@ -23,6 +23,7 @@ import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
 import {
     EmptyState,
     LoadState,
+    Section,
     Status,
     TextLink,
     Workspace,
@@ -37,6 +38,8 @@ export function TransactionsView() {
         from: "",
         to: "",
     });
+    // Options arrive after the query; controlled selection preserves account deep links.
+    const [account, setAccount] = useState(filters.account);
     const query = useTransactions(filters);
     const data = query.data;
     return (
@@ -45,166 +48,184 @@ export function TransactionsView() {
             description="See where your money goes. Refine a category once, then let a rule handle similar payments."
             actions={<TextLink href="/rules">Manage rules</TextLink>}
         >
-            <form
-                className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1fr_1fr_auto]"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    const form = new FormData(event.currentTarget);
-                    setFilters({
-                        page: 1,
-                        search: fieldText(form, "search"),
-                        account: fieldText(form, "account"),
-                        from: fieldText(form, "from"),
-                        to: fieldText(form, "to"),
-                    });
-                }}
+            <Section
+                title="Transaction activity"
+                description="Filter by account, description or date. Open a transaction to review its category."
+                help="Transactions are read from the saved bank-feed data. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
             >
-                <Field
-                    label="Search description"
-                    name="search"
-                    type="search"
-                    maxLength={100}
-                    placeholder="Search your transactions"
-                />
-                <SelectField
-                    label="Account"
-                    name="account"
-                    defaultValue={filters.account}
+                <form
+                    className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1fr_1fr_auto]"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const form = new FormData(event.currentTarget);
+                        setFilters({
+                            page: 1,
+                            search: fieldText(form, "search"),
+                            account: fieldText(form, "account"),
+                            from: fieldText(form, "from"),
+                            to: fieldText(form, "to"),
+                        });
+                    }}
                 >
-                    <option value="">All accounts</option>
-                    {data?.accounts.map((account) => (
-                        <option key={account.id} value={account.id}>
-                            {account.name}
-                        </option>
-                    ))}
-                </SelectField>
-                <Field label="From" name="from" type="date" />
-                <Field label="To" name="to" type="date" />
-                <Button type="submit" variant="secondary">
-                    Apply
-                </Button>
-            </form>
-            {!data ? (
-                <LoadState
-                    error={query.error}
-                    retry={() => void query.refetch()}
-                />
-            ) : (
-                <>
-                    <div className="flex flex-wrap justify-between gap-3 text-kumo-subtle text-sm">
-                        <span>{data.total.toLocaleString()} transactions</span>
-                        <span>Bank feed · last synchronised records</span>
-                    </div>
-                    {data.transactions.length ? (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>
-                                        Merchant / description
-                                    </TableHead>
-                                    <TableHead>Account</TableHead>
-                                    <TableHead>Category</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead className="text-right">
-                                        Amount
-                                    </TableHead>
-                                    <TableHead>
-                                        <span className="sr-only">Review</span>
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {data.transactions.map((row) => (
-                                    <TableRow
-                                        key={`${row.connectionId}:${row.accountId}:${row.id}`}
-                                    >
-                                        <TableCell>
-                                            <div className="flex max-w-sm items-center gap-3">
-                                                <MerchantLogo
-                                                    transaction={row}
-                                                />
-                                                <div className="min-w-0">
-                                                    <div
-                                                        className="truncate font-medium"
-                                                        title={
-                                                            row.merchant ||
-                                                            row.description
-                                                        }
-                                                    >
-                                                        {row.merchant ||
-                                                            row.description ||
-                                                            "Transaction"}
-                                                    </div>
-                                                    {row.merchant && (
+                    <Field
+                        label="Search description"
+                        name="search"
+                        type="search"
+                        maxLength={100}
+                        placeholder="Search your transactions"
+                    />
+                    <SelectField
+                        label="Account"
+                        name="account"
+                        value={account}
+                        onChange={(event) => setAccount(event.target.value)}
+                    >
+                        <option value="">All accounts</option>
+                        {data?.accounts.map((account) => (
+                            <option key={account.id} value={account.id}>
+                                {account.name}
+                            </option>
+                        ))}
+                    </SelectField>
+                    <Field label="From" name="from" type="date" />
+                    <Field label="To" name="to" type="date" />
+                    <Button type="submit" variant="secondary">
+                        Apply
+                    </Button>
+                </form>
+                {!data ? (
+                    <LoadState
+                        error={query.error}
+                        retry={() => void query.refetch()}
+                    />
+                ) : (
+                    <>
+                        <div className="flex flex-wrap justify-between gap-3 text-kumo-subtle text-sm">
+                            <span>
+                                {data.total.toLocaleString()} transactions
+                            </span>
+                            <span>Bank feed · last synchronised records</span>
+                        </div>
+                        {data.transactions.length ? (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>
+                                            Merchant / description
+                                        </TableHead>
+                                        <TableHead>Account</TableHead>
+                                        <TableHead>Category</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead className="text-right">
+                                            Amount
+                                        </TableHead>
+                                        <TableHead>
+                                            <span className="sr-only">
+                                                Review
+                                            </span>
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {data.transactions.map((row) => (
+                                        <TableRow
+                                            key={`${row.connectionId}:${row.accountId}:${row.id}`}
+                                        >
+                                            <TableCell>
+                                                <div className="flex max-w-sm items-center gap-3">
+                                                    <MerchantLogo
+                                                        transaction={row}
+                                                    />
+                                                    <div className="min-w-0">
                                                         <div
-                                                            className="mt-1 truncate text-kumo-subtle text-xs"
+                                                            className="truncate font-medium"
                                                             title={
+                                                                row.merchant ||
                                                                 row.description
                                                             }
                                                         >
-                                                            {row.description}
+                                                            {row.merchant ||
+                                                                row.description ||
+                                                                "Transaction"}
                                                         </div>
-                                                    )}
-                                                    {row.status !==
-                                                        "posted" && (
-                                                        <Status tone="warning">
-                                                            {row.status}
-                                                        </Status>
-                                                    )}
+                                                        {row.merchant && (
+                                                            <div
+                                                                className="mt-1 truncate text-kumo-subtle text-xs"
+                                                                title={
+                                                                    row.description
+                                                                }
+                                                            >
+                                                                {
+                                                                    row.description
+                                                                }
+                                                            </div>
+                                                        )}
+                                                        {row.status !==
+                                                            "posted" && (
+                                                            <Status tone="warning">
+                                                                {row.status}
+                                                            </Status>
+                                                        )}
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-kumo-subtle">
-                                            {row.accountName}
-                                        </TableCell>
-                                        <TableCell>
-                                            <div>
-                                                {row.isTransfer
-                                                    ? "Transfer"
-                                                    : row.category}
-                                            </div>
-                                            <div className="mt-1 text-kumo-subtle text-xs">
-                                                {row.categorisedBy === "you"
-                                                    ? "Your category"
-                                                    : row.categorisedBy ===
-                                                        "rule"
-                                                      ? "Rule applied"
-                                                      : "Bank category"}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            {dateLabel(row.date?.slice(0, 10))}
-                                        </TableCell>
-                                        <TableCell
-                                            className={`text-right font-medium tabular-nums ${(row.amount ?? 0) > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}
-                                        >
-                                            {money(row.amount, row.currency)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <ReviewTransaction
-                                                transaction={row}
-                                            />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    ) : (
-                        <EmptyState
-                            title="No transactions match"
-                            description="Try a different account or date range. New bank records appear after your next successful sync."
+                                            </TableCell>
+                                            <TableCell className="text-kumo-subtle">
+                                                {row.accountName}
+                                            </TableCell>
+                                            <TableCell>
+                                                <div>
+                                                    {row.isTransfer
+                                                        ? "Transfer"
+                                                        : row.category}
+                                                </div>
+                                                <div className="mt-1 text-kumo-subtle text-xs">
+                                                    {row.categorisedBy === "you"
+                                                        ? "Your category"
+                                                        : row.categorisedBy ===
+                                                            "rule"
+                                                          ? "Rule applied"
+                                                          : "Bank category"}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                {dateLabel(
+                                                    row.date?.slice(0, 10),
+                                                )}
+                                            </TableCell>
+                                            <TableCell
+                                                className={`text-right font-medium tabular-nums ${(row.amount ?? 0) > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+                                            >
+                                                {money(
+                                                    row.amount,
+                                                    row.currency,
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                <ReviewTransaction
+                                                    transaction={row}
+                                                />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                            <EmptyState
+                                title="No transactions match"
+                                description="Try a different account or date range. New bank records appear after your next successful sync."
+                            />
+                        )}
+                        <CollectionFooter
+                            page={data.page}
+                            total={data.total}
+                            hasMore={data.page * data.limit < data.total}
+                            onPage={(page) =>
+                                setFilters((current) => ({ ...current, page }))
+                            }
                         />
-                    )}
-                    <CollectionFooter
-                        page={data.page}
-                        total={data.total}
-                        hasMore={data.page * data.limit < data.total}
-                        onPage={(page) =>
-                            setFilters((current) => ({ ...current, page }))
-                        }
-                    />
-                </>
-            )}
+                    </>
+                )}
+            </Section>
         </Workspace>
     );
 }

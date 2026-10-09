@@ -3,43 +3,58 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
     TableBody,
-    TableCell,
     TableHead,
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
 import { useState } from "react";
-import { useIncomeCommand, useIncomeReceipts } from "@/lib/income/client";
+import { useIncomeReceipts } from "@/lib/income/client";
+import {
+    filterReceipts,
+    type ReceiptPeriod,
+    type ReceiptReview,
+    receiptKey,
+    receiptPeriod,
+} from "@/lib/income/receipt-view";
+import { incomeReceiptQuerySchema } from "@/lib/income/schemas";
 import type { IncomeState } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { CollectionFooter } from "../wealth/collection-footer";
-import { EntryDialog, Field, SelectField, today } from "../wealth/form";
+import { Field, fieldText, SelectField, today } from "../wealth/form";
 import {
     EmptyState,
     LoadState,
+    Metrics,
     Notice,
     Section,
-    Status,
 } from "../wealth/workspace";
-import { IncomeRuleForm, ReceiptAssignment } from "./rules";
+import { ReceiptRow } from "./receipt-row";
+
 export function Receipts({ state }: { state: IncomeState }) {
     const current = today();
-    const [from, setFrom] = useState(`${current.slice(0, 7)}-01`);
-    const [to, setTo] = useState(current);
+    const [period, setPeriod] = useState<ReceiptPeriod>("month");
+    const [dates, setDates] = useState(() => receiptPeriod("month", current));
+    const [dateError, setDateError] = useState<string | null>(null);
     const [provider, setProvider] = useState<"bank" | "stripe">("bank");
     const [mode, setMode] = useState<"live" | "test">("live");
     const [page, setPage] = useState(1);
-    const query = useIncomeReceipts(from, to, provider, page, mode);
-    const save = useIncomeCommand();
+    const [search, setSearch] = useState("");
+    const [review, setReview] = useState<ReceiptReview>("all");
+    const query = useIncomeReceipts(dates.from, dates.to, provider, page, mode);
+    const rows = filterReceipts(query.data?.receipts ?? [], search, review);
+    const resetReview = () => {
+        setSearch("");
+        setReview("all");
+    };
     return (
         <Section
             title="Received payments"
-            description="Compare actual receipts with your expected income. Provider totals are shown separately to avoid counting bank deposits and Stripe payouts twice."
+            description="Check incoming payments, resolve unmatched receipts and teach Stash what to recognise next."
+            help="Bank and Stripe totals are separate so a Stripe payment and its bank payout are not counted twice. Net receipts include fees and reversals. These totals cover every receipt in the date range, including amounts not yet attributed to income."
         >
             {query.data && query.error && (
                 <Notice>
-                    The latest receipt refresh failed. Showing the last loaded
-                    records.{" "}
+                    The refresh failed. Showing the last loaded records.{" "}
                     <Button
                         variant="ghost"
                         onClick={() => void query.refetch()}
@@ -48,63 +63,122 @@ export function Receipts({ state }: { state: IncomeState }) {
                     </Button>
                 </Notice>
             )}
-            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+            <div className="grid items-end gap-3 sm:grid-cols-3">
                 <SelectField
-                    label="Provider"
+                    label="Payment source"
                     value={provider}
                     onChange={(event) => {
-                        setProvider(event.target.value as "bank" | "stripe");
+                        setProvider(event.target.value as typeof provider);
                         setMode("live");
                         setPage(1);
+                        resetReview();
                     }}
                 >
                     <option value="bank">Bank feeds</option>
                     <option value="stripe">Stripe</option>
                 </SelectField>
-                <Field
-                    label="From"
-                    type="date"
-                    required
-                    value={from}
-                    max={to}
+                <SelectField
+                    label="Period"
+                    value={period}
                     onChange={(event) => {
-                        setFrom(event.target.value);
+                        const next = event.target.value as ReceiptPeriod;
+                        setPeriod(next);
+                        const nextDates =
+                            next === "custom"
+                                ? dates
+                                : receiptPeriod(next, current);
+                        setDates(nextDates);
+                        setDateError(null);
                         setPage(1);
+                        resetReview();
                     }}
-                />
-                <Field
-                    label="To"
-                    type="date"
-                    required
-                    value={to}
-                    min={from}
-                    onChange={(event) => {
-                        setTo(event.target.value);
-                        setPage(1);
-                    }}
-                />
-            </div>
-            {provider === "stripe" && (
-                <div className="mb-6 max-w-xs">
+                >
+                    <option value="month">This month</option>
+                    <option value="previous-month">Last month</option>
+                    <option value="90-days">Last 90 days</option>
+                    <option value="custom">Custom dates</option>
+                </SelectField>
+                {provider === "stripe" && (
                     <SelectField
                         label="Stripe mode"
                         value={mode}
                         onChange={(event) => {
-                            setMode(event.target.value as "live" | "test");
+                            setMode(event.target.value as typeof mode);
                             setPage(1);
+                            resetReview();
                         }}
+                        help="Live and test receipts are kept separate. Test receipts are simulated payments and do not contribute to live income."
                     >
                         <option value="live">Live payments</option>
                         <option value="test">Test payments</option>
                     </SelectField>
-                    {mode === "test" && (
-                        <p className="mt-2 text-kumo-subtle text-xs">
-                            Test payments are simulated and excluded from live
-                            income.
+                )}
+            </div>
+            {period === "custom" && (
+                <form
+                    key={`${dates.from}:${dates.to}`}
+                    className="space-y-2"
+                    onChange={() => setDateError(null)}
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const form = new FormData(event.currentTarget);
+                        const nextDates = {
+                            from: fieldText(form, "from"),
+                            to: fieldText(form, "to"),
+                        };
+                        const parsed = incomeReceiptQuerySchema.safeParse({
+                            view: "receipts",
+                            ...nextDates,
+                            provider,
+                            mode,
+                        });
+                        if (!parsed.success) {
+                            setDateError(
+                                parsed.error.issues[0]?.message ??
+                                    "Choose valid start and end dates.",
+                            );
+                            return;
+                        }
+                        setDateError(null);
+                        setDates(nextDates);
+                        setPage(1);
+                        resetReview();
+                    }}
+                >
+                    <div className="grid items-end gap-3 sm:max-w-2xl sm:grid-cols-[1fr_1fr_auto]">
+                        <Field
+                            label="From"
+                            name="from"
+                            type="date"
+                            required
+                            defaultValue={dates.from}
+                        />
+                        <Field
+                            label="To"
+                            name="to"
+                            type="date"
+                            required
+                            defaultValue={dates.to}
+                        />
+                        <Button type="submit" variant="secondary">
+                            Apply dates
+                        </Button>
+                    </div>
+                    {dateError && (
+                        <p role="alert" className="text-destructive text-sm">
+                            {dateError}
                         </p>
                     )}
-                </div>
+                </form>
             )}
+            <p className="text-kumo-subtle text-xs">
+                {dateLabel(dates.from)} – {dateLabel(dates.to)} ·{" "}
+                {provider === "bank"
+                    ? "Settled bank deposits"
+                    : mode === "live"
+                      ? "Live Stripe receipts"
+                      : "Simulated Stripe receipts"}
+            </p>
             {!query.data ? (
                 <LoadState
                     error={query.error}
@@ -113,41 +187,104 @@ export function Receipts({ state }: { state: IncomeState }) {
             ) : (
                 <>
                     {query.data.totals.map((total) => (
-                        <div key={total.currency} className="mb-6 space-y-2">
-                            <div className="grid grid-cols-2 gap-4 border-kumo-line border-y py-4 sm:grid-cols-4">
-                                {[
-                                    ["Receipts", total.received],
-                                    ["Refunds & reversals", total.refunds],
-                                    ["Fees", total.fees],
-                                    ["Net receipts", total.net],
-                                ].map(([label, value]) => (
-                                    <div key={String(label)}>
-                                        <div className="text-kumo-subtle text-xs">
-                                            {label} · {total.currency}
-                                        </div>
-                                        <div className="mt-2 font-medium text-xl tabular-nums">
-                                            {total.unavailable
-                                                ? "Incomplete"
-                                                : money(
-                                                      Number(value),
-                                                      total.currency,
-                                                  )}
-                                        </div>
-                                    </div>
-                                ))}
+                        <div key={total.currency} className="space-y-3">
+                            <Metrics
+                                items={[
+                                    {
+                                        label: `Receipts · ${total.currency}`,
+                                        value: total.unavailable
+                                            ? "Incomplete"
+                                            : money(
+                                                  total.received,
+                                                  total.currency,
+                                              ),
+                                    },
+                                    {
+                                        label: "Refunds & reversals",
+                                        value: total.unavailable
+                                            ? "Incomplete"
+                                            : money(
+                                                  total.refunds,
+                                                  total.currency,
+                                              ),
+                                    },
+                                    {
+                                        label: "Fees",
+                                        value: total.unavailable
+                                            ? "Incomplete"
+                                            : money(total.fees, total.currency),
+                                    },
+                                    {
+                                        label: "Net receipts",
+                                        value: total.unavailable
+                                            ? "Incomplete"
+                                            : money(total.net, total.currency),
+                                        help: "The provider's net amount after fees, refunds and reversals. This is a receipt total, not taxable income or profit.",
+                                    },
+                                ]}
+                            />
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-kumo-subtle text-xs">
+                                <span>
+                                    {total.count} receipts in this period
+                                </span>
+                                <span>{total.unassigned} unassigned</span>
+                                <span>{total.ambiguous} need review</span>
+                                {total.unavailable > 0 && (
+                                    <span>
+                                        {total.unavailable} unavailable amounts
+                                    </span>
+                                )}
                             </div>
-                            <p className="text-kumo-subtle text-xs">
-                                {total.count} receipts · {total.unassigned}{" "}
-                                unassigned · {total.ambiguous} need review
-                                {total.unavailable
-                                    ? ` · ${total.unavailable} have an unavailable amount`
-                                    : ""}
-                                . Totals cover this date range, including
-                                receipts awaiting attribution.
-                            </p>
                         </div>
                     ))}
-                    {query.data.receipts.length ? (
+                    {query.data.receipts.length > 0 && (
+                        <>
+                            <div className="grid items-end gap-3 border-kumo-line border-t pt-4 sm:grid-cols-[minmax(180px,1fr)_220px]">
+                                <Field
+                                    label="Search this page"
+                                    type="search"
+                                    placeholder="Description, account, source or customer…"
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                />
+                                <SelectField
+                                    label="Attribution on this page"
+                                    value={review}
+                                    onChange={(event) =>
+                                        setReview(
+                                            event.target.value as ReceiptReview,
+                                        )
+                                    }
+                                >
+                                    <option value="all">All receipts</option>
+                                    <option value="review">
+                                        Unassigned or needs review
+                                    </option>
+                                    <option value="matched">
+                                        Matched to income
+                                    </option>
+                                </SelectField>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-kumo-subtle text-xs">
+                                <span role="status">
+                                    {rows.length} of{" "}
+                                    {query.data.receipts.length} receipts on
+                                    this page · Expand a receipt to review it
+                                </span>
+                                {(search || review !== "all") && (
+                                    <Button
+                                        variant="ghost"
+                                        onClick={resetReview}
+                                    >
+                                        Clear review filters
+                                    </Button>
+                                )}
+                            </div>
+                        </>
+                    )}
+                    {rows.length ? (
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -157,149 +294,52 @@ export function Receipts({ state }: { state: IncomeState }) {
                                         Gross
                                     </TableHead>
                                     <TableHead className="text-right">
-                                        Fee
-                                    </TableHead>
-                                    <TableHead className="text-right">
                                         Net
-                                    </TableHead>
-                                    <TableHead>
-                                        <span className="sr-only">Actions</span>
                                     </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {query.data.receipts.map((row) => (
-                                    <TableRow
-                                        key={`${row.source.provider}:${row.source.connectionId}:${row.source.provider === "bank" ? row.source.accountId : ""}:${row.source.transactionId}`}
-                                    >
-                                        <TableCell>
-                                            <div
-                                                className="max-w-64 truncate font-medium"
-                                                title={row.description}
-                                            >
-                                                {row.description || "Receipt"}
-                                            </div>
-                                            <div className="mt-1 text-kumo-subtle text-xs">
-                                                {dateLabel(
-                                                    row.date.slice(0, 10),
-                                                )}{" "}
-                                                · {row.accountName}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div>
-                                                {row.targetName ??
-                                                    (row.classification ===
-                                                    "ambiguous"
-                                                        ? "Several rules match"
-                                                        : row.classification ===
-                                                            "transfer"
-                                                          ? "Transfer"
-                                                          : row.classification ===
-                                                              "ignored"
-                                                            ? "Ignored"
-                                                            : "Not attributed")}
-                                            </div>
-                                            <div className="mt-1">
-                                                <Status
-                                                    tone={
-                                                        row.classification ===
-                                                        "ambiguous"
-                                                            ? "warning"
-                                                            : row.classification ===
-                                                                    "automatic" ||
-                                                                row.classification ===
-                                                                    "manual"
-                                                              ? "good"
-                                                              : "neutral"
-                                                    }
-                                                >
-                                                    {row.classification}
-                                                </Status>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {row.amount === null
-                                                ? "Unavailable"
-                                                : money(
-                                                      row.amount,
-                                                      row.currency,
-                                                  )}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {row.fee === null
-                                                ? "—"
-                                                : money(row.fee, row.currency)}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {row.net === null
-                                                ? "Unavailable"
-                                                : money(row.net, row.currency)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex justify-end gap-1">
-                                                <ReceiptAssignment
-                                                    state={state}
-                                                    receipt={row}
-                                                />
-                                                <IncomeRuleForm
-                                                    state={state}
-                                                    receipt={row}
-                                                />
-                                                {[
-                                                    "manual",
-                                                    "ignored",
-                                                    "transfer",
-                                                ].includes(
-                                                    row.classification,
-                                                ) && (
-                                                    <EntryDialog
-                                                        title="Restore automatic matching"
-                                                        description="Remove your manual attribution so the current matching rules can apply again."
-                                                        trigger={
-                                                            <Button variant="ghost">
-                                                                Reset
-                                                            </Button>
-                                                        }
-                                                        onSubmit={(
-                                                            _,
-                                                            requestId,
-                                                        ) =>
-                                                            save({
-                                                                action: "receipt.clear",
-                                                                source: row.source,
-                                                                requestId,
-                                                            })
-                                                        }
-                                                    >
-                                                        <p className="text-sm">
-                                                            {row.description}
-                                                        </p>
-                                                    </EntryDialog>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
+                                {rows.map((row) => (
+                                    <ReceiptRow
+                                        key={receiptKey(row)}
+                                        row={row}
+                                        state={state}
+                                    />
                                 ))}
                             </TableBody>
                         </Table>
                     ) : (
                         <EmptyState
-                            title="No receipts in this period"
+                            title={
+                                query.data.receipts.length
+                                    ? "No receipts match these review filters"
+                                    : "No receipts in this period"
+                            }
                             description={
-                                provider === "stripe"
-                                    ? mode === "test"
-                                        ? "No cached test payments match these dates. Live payments are shown separately."
-                                        : "Choose a different date range or check the import status in the Stripe section."
-                                    : "Cached, settled deposits will appear here. Try a different date range or check your bank feed."
+                                query.data.receipts.length
+                                    ? "Clear the page filters or move to another page. Period totals above are unchanged."
+                                    : provider === "stripe"
+                                      ? "Choose another period or check the import status in the Stripe tab."
+                                      : "Settled bank deposits appear here after synchronisation. Try another period."
+                            }
+                            action={
+                                query.data.receipts.length ? (
+                                    <Button
+                                        variant="secondary"
+                                        onClick={resetReview}
+                                    >
+                                        Clear review filters
+                                    </Button>
+                                ) : undefined
                             }
                         />
                     )}
                     <CollectionFooter
-                        page={query.data.pagination.page}
-                        total={query.data.pagination.total}
-                        hasMore={query.data.pagination.hasMore}
-                        onPage={setPage}
+                        {...query.data.pagination}
+                        onPage={(next) => {
+                            setPage(next);
+                            resetReview();
+                        }}
                     />
                 </>
             )}
