@@ -250,41 +250,109 @@
     :root {
         /* Custom shadcn light palette (authoritative). */
         --background: oklch(1 0 0);
-        --foreground: oklch(0.145 0 0);
-        --card: oklch(1 0 0);
-        --card-foreground: oklch(0.145 0 0);
+        --foreground: oklch(0.1884 0.0128 248.5103);
+        --card: oklch(0.9784 0.0011 197.1387);
+        --card-foreground: oklch(0.1884 0.0128 248.5103);
         --popover: oklch(1 0 0);
-        --popover-foreground: oklch(0.145 0 0);
+        --popover-foreground: oklch(0.1884 0.0128 248.5103);
         --primary: oklch(0.52 0.25 264.54);
-        --primary-foreground: oklch(0.97 0.014 254.604);
-        --secondary: oklch(0.967 0.001 286.375);
-        --secondary-foreground: oklch(0.21 0.006 285.885);
-        --muted: oklch(0.97 0 0);
-        --muted-foreground: oklch(0.556 0 0);
-        --accent: oklch(0.97 0 0);
-        --accent-foreground: oklch(0.205 0 0);
-        --destructive: oklch(0.577 0.245 27.325);
-        --border: oklch(0.922 0 0);
-        --input: oklch(0.922 0 0);
-        --ring: oklch(0.708 0 0);
-        --chart-1: oklch(0.809 0.105 251.813);
-        --chart-2: oklch(0.623 0.214 259.815);
-        --chart-3: oklch(0.546 0.245 262.881);
-        --chart-4: oklch(0.488 0.243 264.376);
-        --chart-5: oklch(0.424 0.199 265.638);
-        --radius: 0.625rem;
-        --sidebar: oklch(0.985 0 0);
-        --sidebar-foreground: oklch(0.145 0 0);
-        --sidebar-primary: oklch(51.778% 0.24937 264.561);
-        --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-        --sidebar-accent: oklch(0.97 0 0);
-        --sidebar-accent-foreground: oklch(0.205 0 0);
-        --sidebar-border: oklch(0.922 0 0);
-        --sidebar-ring: oklch(0.708 0 0);
+        --primary-foreground: oklch(1 0 0);
+        --secondary: oklch(0.1884 0.0128 248.5103);
+        --secondary-foreground: oklch(1 0 0);
+        --muted: oklch(0.9222 0.0013 286.3737);
+        --muted-foreground: oklch(0.1884 0.0128 248.5103);
+        --accent: oklch(0.9392 0.0166 250.8453);
+        --accent-foreground: oklch(0.52 0.25 264.54);
+        --destructive: oklch(0.6188 0.2376 25.7658);
+        --border: oklch(0.9317 0.0118 231.6594);
+        --input: oklch(0.9809 0.0025 228.7836);
+        --ring: oklch(0.52 0.25 264.54);
+        --chart-1: oklch(0.52 0.25 264.54);
+        --chart-2: oklch(0.6907 0.1554 160.3454);
+        --chart-3: oklch(0.8214 0.16 82.5337);
+        --chart-4: oklch(0.7064 0.1822 151.7125);
+        --chart-5: oklch(0.5919 0.2186 10.5826);
+        --radius: 1.3rem;
+        --sidebar: oklch(0.9784 0.0011 197.1387);
+        --sidebar-foreground: oklch(0.1884 0.0128 248.5103);
+        --sidebar-primary: oklch(0.52 0.25 264.54);
+        --sidebar-primary-foreground: oklch(1 0 0);
+        --sidebar-accent: oklch(0.9392 0.0166 250.8453);
+        --sidebar-accent-foreground: oklch(0.52 0.25 264.54);
+        --sidebar-border: oklch(0.9271 0.0101 238.5177);
+        --sidebar-ring: oklch(0.52 0.25 264.54);
+        --destructive-foreground: oklch(1 0 0);
+        --font-sans: Open Sans, sans-serif;
+        --font-serif: Georgia, serif;
+        --font-mono: Menlo, monospace;
+        --spacing: 0.25rem;
+        --shadow-2xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+        --shadow-xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+        --shadow-sm:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 1px 2px -2px hsl(0 0% 0% / 0.1);
+        --shadow:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 1px 2px -2px hsl(0 0% 0% / 0.1);
+        --shadow-md:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 2px 4px -2px hsl(0 0% 0% / 0.1);
+        --shadow-lg:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 4px 6px -2px hsl(0 0% 0% / 0.1);
+        --shadow-xl:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 8px 10px -2px hsl(0 0% 0% / 0.1);
+        --shadow-2xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.25);
+        --tracking-normal: 0em;
 
         /* Non-shadcn package tokens retained from the original stylesheet. */
         --bg-muted: oklch(0.97 0.01 247.86);
         --link: #086fff;
+        --info: var(--color-blue-500);
+        --info-foreground: var(--color-blue-700);
+        --success: var(--color-emerald-500);
+        --success-foreground: var(--color-emerald-700);
+        --warning: var(--color-amber-500);
+        --warning-foreground: var(--color-amber-700);
+    }
+
+    .dark,
+    [data-theme="force-dark"],
+    [data-theme="dark"] {
+        --background: oklch(0 0 0);
+        --foreground: oklch(0.9328 0.0025 228.7857);
+        --card: oklch(0.2097 0.008 274.5332);
+        --card-foreground: oklch(0.8853 0 0);
+        --popover: oklch(0 0 0);
+        --popover-foreground: oklch(0.9328 0.0025 228.7857);
+        --primary: oklch(0.52 0.25 264.54);
+        --primary-foreground: oklch(1 0 0);
+        --secondary: oklch(0.9622 0.0035 219.5331);
+        --secondary-foreground: oklch(0.1884 0.0128 248.5103);
+        --muted: oklch(0.209 0 0);
+        --muted-foreground: oklch(0.5637 0.0078 247.9662);
+        --accent: oklch(0.1928 0.0331 242.5459);
+        --accent-foreground: oklch(0.52 0.25 264.54);
+        --destructive: oklch(0.6188 0.2376 25.7658);
+        --border: oklch(0.2674 0.0047 248.0045);
+        --input: oklch(0.302 0.0288 244.8244);
+        --ring: oklch(0.52 0.25 264.54);
+        --chart-1: oklch(0.52 0.25 264.54);
+        --chart-2: oklch(0.6907 0.1554 160.3454);
+        --chart-3: oklch(0.8214 0.16 82.5337);
+        --chart-4: oklch(0.7064 0.1822 151.7125);
+        --chart-5: oklch(0.5919 0.2186 10.5826);
+        --sidebar: oklch(0.2097 0.008 274.5332);
+        --sidebar-foreground: oklch(0.8853 0 0);
+        --sidebar-primary: oklch(0.52 0.25 264.54);
+        --sidebar-primary-foreground: oklch(1 0 0);
+        --sidebar-accent: oklch(0.1928 0.0331 242.5459);
+        --sidebar-accent-foreground: oklch(0.52 0.25 264.54);
+        --sidebar-border: oklch(0.3795 0.022 240.5943);
+        --sidebar-ring: oklch(0.52 0.25 264.54);
+        --destructive-foreground: oklch(1 0 0);
+        --radius: 1.3rem;
         --font-sans:
             "Inter", var(--font-alliance), var(--font-fs-me), -apple-system,
             BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
@@ -294,13 +362,25 @@
         --font-mono:
             "Geist Mono", "Geist Mono Fallback", ui-monospace, SFMono-Regular,
             Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-        --destructive-foreground: var(--color-red-700);
-        --info: var(--color-blue-500);
-        --info-foreground: var(--color-blue-700);
-        --success: var(--color-emerald-500);
-        --success-foreground: var(--color-emerald-700);
-        --warning: var(--color-amber-500);
-        --warning-foreground: var(--color-amber-700);
+        --spacing: 0.25rem;
+        --shadow-2xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+        --shadow-xs: 0px 4px 8px -1px hsl(0 0% 0% / 0.05);
+        --shadow-sm:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 1px 2px -2px hsl(0 0% 0% / 0.1);
+        --shadow:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 1px 2px -2px hsl(0 0% 0% / 0.1);
+        --shadow-md:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 2px 4px -2px hsl(0 0% 0% / 0.1);
+        --shadow-lg:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 4px 6px -2px hsl(0 0% 0% / 0.1);
+        --shadow-xl:
+            0px 4px 8px -1px hsl(0 0% 0% / 0.1),
+            0px 8px 10px -2px hsl(0 0% 0% / 0.1);
+        --shadow-2xl: 0px 4px 8px -1px hsl(0 0% 0% / 0.25);
     }
 }
 
@@ -349,9 +429,46 @@
         --color-success-foreground: var(--success-foreground);
         --color-warning: var(--warning);
         --color-warning-foreground: var(--warning-foreground);
-        /* Original package-specific colours, intentionally unchanged. */
         --color-kumo-muted: oklch(0.97 0.01 247.86);
         --color-link: oklch(62.3% 0.214 259.815);
+
+        --font-sans:
+            "Inter", var(--font-alliance), var(--font-fs-me), -apple-system,
+            BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
+        --font-serif:
+            "Geist", "Geist Fallback", ui-serif, Georgia, Cambria,
+            "Times New Roman", Times, serif;
+        --font-mono:
+            "Geist Mono", "Geist Mono Fallback", ui-monospace, SFMono-Regular,
+            Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        --font-heading: var(--font-heading);
+
+        --radius: 1.3rem;
+        --radius-sm: calc(var(--radius) * 0.6);
+        --radius-md: calc(var(--radius) * 0.8);
+        --radius-lg: var(--radius);
+        --radius-xl: calc(var(--radius) * 1.4);
+        --radius-2xl: calc(var(--radius) * 1.8);
+        --radius-3xl: calc(var(--radius) * 2.2);
+        --radius-4xl: calc(var(--radius) * 2.6);
+
+        --tracking-normal: var(--tracking-normal);
+        --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
+        --tracking-tight: calc(var(--tracking-normal) - 0.025em);
+        --tracking-wide: calc(var(--tracking-normal) + 0.025em);
+        --tracking-wider: calc(var(--tracking-normal) + 0.05em);
+        --tracking-widest: calc(var(--tracking-normal) + 0.1em);
+
+        --shadow-2xs: var(--shadow-2xs);
+        --shadow-xs: var(--shadow-xs);
+        --shadow-sm: var(--shadow-sm);
+        --shadow: var(--shadow);
+        --shadow-md: var(--shadow-md);
+        --shadow-lg: var(--shadow-lg);
+        --shadow-xl: var(--shadow-xl);
+        --shadow-2xl: var(--shadow-2xl);
+
+        --spacing: var(--spacing);
     }
 }
 
@@ -402,40 +519,12 @@
     --warning-foreground: var(--color-amber-400);
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-    font-family: var(--font-figtree), var(--font-sans);
-}
-
-.font-sans {
-    font-family:
-        "Inter", var(--font-alliance), var(--font-fs-me), -apple-system,
-        BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
-}
-
 .border-ring {
     @apply border-[#2b7fff];
 }
 
 .cover {
     @apply pointer-events-none absolute inset-0 top-0 right-0 bottom-0 left-0 z-10 size-full overflow-hidden select-none;
-}
-
-body {
-    font-size: 1rem;
-    text-size-adjust: 100%;
-    line-height: 1.75;
-    color: var(--foreground);
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizelegibility;
-    font-weight: 400;
-    font-style: normal;
-    font-variant: normal;
-    font-stretch: normal;
 }
 
 /* This layer is by next-forge */
@@ -507,19 +596,6 @@ body {
 
 .content-padding-xl {
     @apply px-8 py-6 xl:px-12 xl:py-12;
-}
-
-.text-body {
-    @apply text-lg leading-6 font-normal antialiased;
-    letter-spacing: 0.009rem;
-}
-
-.font-adelphi {
-    font-family: "adelphi-pe-variable", sans-serif;
-    font-variation-settings:
-        "wght" 900,
-        "opsz" 18,
-        "slnt" -9;
 }
 
 @layer utilities {
@@ -669,4 +745,44 @@ body {
 
 .font-medium {
     font-weight: 500;
+}
+
+@layer utilities {
+    body {
+        font-size: 1rem;
+        text-size-adjust: 100%;
+        line-height: 1.75;
+        color: var(--foreground);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizelegibility;
+        font-weight: 400;
+        font-style: normal;
+        font-variant: normal;
+        font-stretch: normal;
+    }
+
+    button,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        font-family: var(--font-figtree), var(--font-sans);
+    }
+
+    .font-sans {
+        font-family:
+            "Inter", var(--font-alliance), var(--font-fs-me), -apple-system,
+            BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
+    }
+
+    .typeset-app {
+        --typeset-font-body: var(--font-geist);
+        --typeset-font-heading: var(--font-figtree);
+        --typeset-font-mono: var(--font-geist-mono);
+        --typeset-size: 15px;
+        --typeset-leading: 1.6;
+        --typeset-flow: 1.25em;
+    }
 }

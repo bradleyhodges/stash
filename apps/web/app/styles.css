@@ -306,24 +306,26 @@ body {
         "Inter Variable", ui-sans-serif, system-ui, sans-serif,
         "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
         "Noto Color Emoji";
-    font-size: 16px;
+    font-size: 1em;
     font-display: swap;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: none;
-}
-
-html,
-button {
-    font-family: var(--font-sans);
-    --tw-leading: 1.5;
     --tw-font-weight: var(--font-weight-normal);
-    line-height: 1.5;
     font-weight: var(--font-weight-normal);
+    --tw-leading: 1.5;
+    line-height: 1.5;
     --tw-tracking: -0.01em;
     letter-spacing: -0.01em;
-    -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "calt";
+}
+
+button {
+    font-family: var(--font-figtree), var(--font-sans);
+    --tw-leading: 1.5;
+    --tw-font-weight: var(--font-weight-bold);
+    line-height: 1.5;
+    font-weight: var(--font-weight-bold);
 }
 
 /* The shared base forces light controls; keep native inputs and scrollbars in sync. */
