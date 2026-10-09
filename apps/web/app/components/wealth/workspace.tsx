@@ -1,11 +1,13 @@
 "use client";
 
+import { Badge } from "@repo/design-system/components/badge";
 import {
     Frame,
     FrameHeader,
     FramePanel,
 } from "@repo/design-system/components/frame";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -16,32 +18,41 @@ import { WorkspaceSkeleton } from "./workspace-skeleton";
 /** Shared page structure keeps finance screens consistent with the portal shell. */
 export function Workspace({
     title,
+    icon,
     description,
     actions,
     children,
 }: {
     title: string;
+    icon?: ReactNode;
     description: string;
     actions?: ReactNode;
     children: ReactNode;
 }) {
     return (
-        <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-6 px-4 py-6 sm:px-7 lg:py-8">
-            <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-6 px-4 py-6 sm:px-7 lg:py-12">
+            <header className="flex flex-wrap items-center justify-between gap-4 lg:mb-10">
                 <div className="max-w-2xl">
-                    <h1 className="font-semibold text-2xl tracking-tight">
-                        {title}
+                    <h1 className="flex items-center gap-2.5 font-bold text-2xl leading-tight tracking-tight">
+                        {icon && (
+                            <span className="flex size-6 items-center justify-center">
+                                {icon}
+                            </span>
+                        )}
+                        <span>{title}</span>
                     </h1>
-                    <p className="mt-1.5 text-kumo-subtle text-sm leading-6">
+                    <p className="mt-1 text-[#1f293799] text-base leading-5">
                         {description}
                     </p>
                 </div>
+
                 {actions && (
                     <div className="flex flex-wrap items-center gap-2">
                         {actions}
                     </div>
                 )}
             </header>
+
             {children}
         </div>
     );
@@ -66,7 +77,7 @@ export function Metrics({
                     key={item.label}
                     className="min-w-0 flex-1 border-kumo-line p-4 last:odd:col-span-2 even:border-l lg:border-l lg:p-5 lg:first:border-l-0 max-lg:[&:nth-child(n+3)]:border-t"
                 >
-                    <dt className="flex min-h-7 items-center gap-1 text-kumo-subtle text-sm">
+                    <dt className="flex min-h-3 items-center gap-1 text-kumo-subtle text-sm">
                         {item.label}
                         {item.help && (
                             <InfoPopover title={item.label}>
@@ -74,9 +85,11 @@ export function Metrics({
                             </InfoPopover>
                         )}
                     </dt>
+
                     <dd className="mt-2 font-semibold text-2xl tabular-nums tracking-tight">
                         {item.value}
                     </dd>
+
                     {item.detail && (
                         <p className="mt-1 text-kumo-subtle text-xs leading-5">
                             {item.detail}
@@ -93,34 +106,45 @@ export function Section({
     description,
     actions,
     children,
+    className,
     help,
 }: {
     title: string;
     description?: string;
     actions?: ReactNode;
     children: ReactNode;
+    className?: string;
     help?: string;
 }) {
     return (
         <section className={`${styles.section} min-w-0`}>
-            <Frame className="rounded-lg border border-kumo-line bg-kumo-tint/30 p-0">
-                <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+            <Frame className="rounded-lg border border-kumo-line bg-kumo-tint p-0">
+                <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
                     <div>
-                        <div className="flex items-center gap-1">
-                            <h2 className="font-semibold text-sm">{title}</h2>
+                        <div className="flex items-center gap-0.5">
+                            <h2 className="font-semibold text-base">{title}</h2>
+
                             {help && (
                                 <InfoPopover title={title}>{help}</InfoPopover>
                             )}
                         </div>
+
                         {description && (
                             <p className="mt-1 max-w-3xl text-kumo-subtle text-xs leading-5">
                                 {description}
                             </p>
                         )}
                     </div>
+
                     {actions}
                 </FrameHeader>
-                <FramePanel className="min-w-0 space-y-4 rounded-t-none rounded-b-lg border-0 border-kumo-line border-t p-4 shadow-none before:hidden sm:p-5">
+
+                <FramePanel
+                    className={cn(
+                        "min-w-0 space-y-4 rounded-lg border-0 border-kumo-line border-t p-4 shadow-none before:hidden sm:p-5",
+                        className,
+                    )}
+                >
                     {children}
                 </FramePanel>
             </Frame>
@@ -206,19 +230,48 @@ export function TextLink({
 export function Status({
     children,
     tone = "neutral",
+    className,
 }: {
     children: ReactNode;
     tone?: "neutral" | "good" | "warning";
+    className?: string;
 }) {
     return (
-        <span
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs ${tone === "good" ? "text-emerald-700 dark:text-emerald-400" : tone === "warning" ? "text-amber-700 dark:text-amber-400" : "text-kumo-subtle"}`}
+        <Badge
+            className={cn(
+                "flex items-center gap-1.5",
+                tone === "good"
+                    ? "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300"
+                    : tone === "warning"
+                      ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                      : "bg-kumo-tint/60 text-kumo-subtle",
+                className,
+            )}
         >
-            <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-current"
-            />
-            {children}
-        </span>
+            <span className="relative flex size-1.5">
+                <span
+                    className={cn(
+                        "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
+                        tone === "good"
+                            ? "bg-green-400"
+                            : tone === "warning"
+                              ? "bg-amber-400"
+                              : "bg-primary",
+                    )}
+                ></span>
+                <span
+                    className={cn(
+                        "relative inline-flex size-1.5 rounded-full",
+                        tone === "good"
+                            ? "bg-green-500"
+                            : tone === "warning"
+                              ? "bg-amber-500"
+                              : "bg-primary",
+                    )}
+                />
+            </span>
+
+            <span className="font-medium text-xs leading-none">{children}</span>
+        </Badge>
     );
 }

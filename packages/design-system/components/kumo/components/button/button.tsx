@@ -116,6 +116,7 @@ export function Button({
                 animate
                     ? "transition-[scale_200ms_ease-out] hover:-translate-y-0.5 hover:shadow-md focus:translate-y-0 focus:scale-95"
                     : "transition-all",
+                "font-[600]! font-figtree tracking-[0.005em]!",
                 className,
             )}
             disabled={loading || disabled}

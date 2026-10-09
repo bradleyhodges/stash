@@ -17,6 +17,17 @@ import {
 import { Input } from "@repo/design-system/components/input";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { NativeSelect } from "@repo/design-system/components/native-select";
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectLabel,
+    type SelectRootProps,
+    SelectTrigger,
+    SelectValue,
+} from "@repo/design-system/components/select";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown, IconPlus } from "@tabler/icons-react";
 import {
     type ComponentProps,
@@ -162,26 +173,59 @@ export function Field({
     label,
     hint,
     help,
+    showLabel = true,
+    icon,
+    className,
+    containerClassName,
     ...props
 }: ComponentProps<typeof Input> & {
     label: string;
     hint?: string;
     help?: string;
+    showLabel?: boolean;
+    icon?: ReactNode;
+    className?: string;
+    containerClassName?: string;
 }) {
     const id = useId();
     return (
-        <div className="space-y-1.5">
-            <div className="flex min-h-7 items-center gap-1">
-                <label htmlFor={id} className="font-medium text-sm">
+        <div
+            className={cn(
+                "relative",
+                showLabel && "space-y-1.5",
+                containerClassName,
+            )}
+        >
+            <div
+                className={cn(
+                    "flex items-center gap-1",
+                    showLabel ? "min-h-3" : "h-0!",
+                )}
+            >
+                <label
+                    htmlFor={id}
+                    className={cn(
+                        "font-medium text-sm",
+                        !showLabel && "sr-only",
+                    )}
+                >
                     {label}
                 </label>
-                {help && <InfoPopover title={label}>{help}</InfoPopover>}
+
+                {showLabel && help && (
+                    <InfoPopover title={label}>{help}</InfoPopover>
+                )}
             </div>
+
+            {icon && icon}
+
             <Input
                 id={id}
                 aria-describedby={hint ? `${id}-hint` : undefined}
+                className={className}
                 {...props}
             />
+
             {hint && (
                 <p
                     id={`${id}-hint`}
@@ -194,25 +238,60 @@ export function Field({
     );
 }
 
-export function SelectField({
-    label,
-    hint,
-    help,
-    children,
-    ...props
-}: ComponentProps<typeof NativeSelect> & {
+type SelectFieldHelp = {
     label: string;
     hint?: string;
     help?: string;
-}) {
+    showLabel?: boolean;
+};
+type ListSelectFieldProps = ComponentProps<typeof Select> &
+    SelectFieldHelp & {
+        groupLabel?: string;
+        items: { label: string; value: string }[];
+    };
+type NativeSelectFieldProps = ComponentProps<typeof NativeSelect> &
+    SelectFieldHelp & { items?: never };
+
+/** Keep native form controls compatible while list-based fields adopt the new Select API. */
+export function SelectField(
+    props: ListSelectFieldProps | NativeSelectFieldProps,
+) {
+    return props.items ? (
+        <ListSelectField {...props} />
+    ) : (
+        <NativeSelectField {...(props as NativeSelectFieldProps)} />
+    );
+}
+
+function NativeSelectField({
+    label,
+    hint,
+    help,
+    showLabel = true,
+    children,
+    ...props
+}: NativeSelectFieldProps) {
     const id = useId();
     return (
         <div className="space-y-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
-            <div className="flex min-h-7 items-center gap-1">
-                <label htmlFor={id} className="font-medium text-sm">
+            <div
+                className={cn(
+                    "flex items-center gap-1",
+                    showLabel ? "min-h-3" : "h-0",
+                )}
+            >
+                <label
+                    htmlFor={id}
+                    className={cn(
+                        "font-medium text-sm",
+                        !showLabel && "sr-only",
+                    )}
+                >
                     {label}
                 </label>
-                {help && <InfoPopover title={label}>{help}</InfoPopover>}
+                {showLabel && help && (
+                    <InfoPopover title={label}>{help}</InfoPopover>
+                )}
             </div>
             <NativeSelect
                 id={id}
@@ -221,6 +300,128 @@ export function SelectField({
             >
                 {children}
             </NativeSelect>
+            {hint && (
+                <p
+                    id={`${id}-hint`}
+                    className="text-kumo-subtle text-xs leading-5"
+                >
+                    {hint}
+                </p>
+            )}
+        </div>
+    );
+}
+
+export function ListSelectField({
+    label,
+    hint,
+    help,
+    showLabel = true,
+    items,
+    icon,
+    groupLabel,
+    replacePlaceholderValue,
+    onValueChange,
+    containerClassName,
+    className,
+    ...props
+}: ComponentProps<typeof Select> & {
+    label: string;
+    hint?: string;
+    help?: string;
+    showLabel?: boolean;
+    icon?: ReactNode;
+    groupLabel?: string;
+    replacePlaceholderValue?: string;
+    items: { label: string; value: string }[];
+    containerClassName?: string;
+    className?: string;
+}) {
+    const id = useId();
+
+    const valueChangeHandler: SelectRootProps<unknown>["onValueChange"] = (
+        value,
+        eventDetails,
+    ) => {
+        if (value === "" && replacePlaceholderValue !== undefined) {
+            return onValueChange?.(replacePlaceholderValue, eventDetails);
+        }
+        return onValueChange?.(value, eventDetails);
+    };
+
+    return (
+        <div
+            className={cn(
+                "[&_[data-slot=native-select-wrapper]]:w-full",
+                showLabel && "space-y-1.5",
+                containerClassName,
+            )}
+        >
+            <div
+                className={cn(
+                    "flex items-center gap-1",
+                    showLabel ? "min-h-3" : "h-0!",
+                )}
+            >
+                <label
+                    htmlFor={id}
+                    className={cn(
+                        "font-medium text-sm",
+                        !showLabel && "sr-only",
+                    )}
+                >
+                    {label}
+                </label>
+
+                {showLabel && help && (
+                    <InfoPopover title={label}>{help}</InfoPopover>
+                )}
+            </div>
+
+            <Select
+                id={id}
+                aria-describedby={hint ? `${id}-hint` : undefined}
+                items={items}
+                onValueChange={valueChangeHandler}
+                {...props}
+            >
+                <SelectTrigger
+                    className={cn(
+                        "w-full max-w-48 font-semibold text-base data-placeholder:font-medium! data-placeholder:text-gray-500",
+                        className,
+                    )}
+                >
+                    {icon && icon}
+                    <SelectValue className="text-base" />
+                </SelectTrigger>
+
+                <SelectContent>
+                    {groupLabel ? (
+                        <SelectGroup>
+                            <SelectLabel>{groupLabel}</SelectLabel>
+
+                            {items.map((item) => (
+                                <SelectItem
+                                    key={`${id}-${item.value}`}
+                                    value={item.value}
+                                >
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectGroup>
+                    ) : (
+                        items.map((item) => (
+                            <SelectItem
+                                key={`${id}-${item.value}`}
+                                value={item.value}
+                            >
+                                {item.label}
+                            </SelectItem>
+                        ))
+                    )}
+                </SelectContent>
+            </Select>
+
             {hint && (
                 <p
                     id={`${id}-hint`}

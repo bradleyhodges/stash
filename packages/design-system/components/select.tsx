@@ -8,6 +8,8 @@ import {
     SelectTrigger as BaseSelectTrigger,
 } from "./ui/select";
 
+export type { SelectRootProps } from "@base-ui/react/select";
+
 export * from "./ui/select";
 
 export function SelectItem({

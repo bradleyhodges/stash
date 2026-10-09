@@ -77,6 +77,7 @@ export interface BankAccount {
     name: string;
     type: string;
     currency: string;
+    number: string | null;
     balance: number | null;
     institution: string | null;
     institutionLogo?: string | null;

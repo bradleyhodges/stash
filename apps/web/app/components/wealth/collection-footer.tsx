@@ -7,29 +7,38 @@ export function CollectionFooter({
     total,
     hasMore,
     onPage,
+    visible,
 }: {
     page: number;
     total: number;
     hasMore: boolean;
     onPage: (page: number) => void;
+    visible?: number;
 }) {
     if (page === 1 && !hasMore)
         return (
-            <p className="text-kumo-subtle text-xs tabular-nums">
+            <p className="flex items-center gap-2 p-4 pt-2! text-kumo-subtle text-xs tabular-nums sm:p-5">
                 {total} {total === 1 ? "record" : "records"}
+                {visible && visible !== total && (
+                    <span role="status">({visible} visible)</span>
+                )}
             </p>
         );
+
     return (
         <nav
             aria-label="Pagination"
-            className="flex flex-wrap items-center justify-between gap-3 text-sm"
+            className="flex flex-wrap items-center justify-between gap-3 p-4 pt-0! text-sm sm:p-5"
         >
             <p
                 aria-live="polite"
                 aria-atomic="true"
-                className="text-kumo-subtle tabular-nums"
+                className="flex items-center gap-2 text-kumo-subtle tabular-nums"
             >
                 Page {page} · {total} records
+                {visible && visible !== total && (
+                    <span role="status">({visible} visible)</span>
+                )}
             </p>
             <div className="flex gap-2">
                 <Button

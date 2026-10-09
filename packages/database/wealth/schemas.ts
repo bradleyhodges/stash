@@ -343,6 +343,7 @@ export const wealthStateSchema = z.object({
         z.object({
             id,
             name: z.string(),
+            number: z.string().nullable(),
             type: z.string(),
             currency: z.string(),
             balance: numeric.nullable(),

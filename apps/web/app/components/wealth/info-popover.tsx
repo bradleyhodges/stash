@@ -24,10 +24,11 @@ export function InfoPopover({
             <PopoverTrigger
                 type="button"
                 aria-label={`About ${title.toLowerCase()}`}
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-kumo-subtle hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-2 focus-visible:outline-primary"
+                className="-m-3 ml-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-kumo-subtle transition-all hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-2 focus-visible:outline-primary"
             >
                 <IconInfoCircle className="size-4" aria-hidden="true" />
             </PopoverTrigger>
+
             <PopoverContent
                 align="start"
                 className="z-[60] w-80 max-w-[calc(100vw-2rem)] gap-2 p-4"
