@@ -30,7 +30,13 @@ export function FrequencyField({ value = "month" }: { value?: Frequency }) {
     );
 }
 
-export function CurrencyField({ value = "AUD" }: { value?: string }) {
+export function CurrencyField({
+    value = "AUD",
+    hint = "Three-letter currency code. Reports currently total AUD only.",
+}: {
+    value?: string;
+    hint?: string;
+}) {
     return (
         <Field
             name="currency"
@@ -39,7 +45,7 @@ export function CurrencyField({ value = "AUD" }: { value?: string }) {
             pattern="[A-Z]{3}"
             maxLength={3}
             required
-            hint="Three-letter currency code. Reports currently total AUD only."
+            hint={hint}
         />
     );
 }

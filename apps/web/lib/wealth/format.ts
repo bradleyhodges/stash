@@ -2,6 +2,7 @@
 export function money(amount: number | null | undefined, currency = "AUD") {
     if (amount === null || amount === undefined || !Number.isFinite(amount))
         return "Not available";
+    if (!/^[A-Z]{3}$/i.test(currency)) return "Not available";
     return new Intl.NumberFormat("en-AU", {
         style: "currency",
         currency,

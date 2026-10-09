@@ -1,0 +1,152 @@
+"use client";
+import {
+    useInfiniteQuery,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
+import { useCsrf } from "@/app/context/csrf-provider";
+import type {
+    IncomeCommand,
+    IncomeError,
+    IncomeReceipts,
+    IncomeState,
+} from "./types";
+
+async function read<T>(url: string, signal: AbortSignal): Promise<T> {
+    const response = await fetch(url, { signal, cache: "no-store" });
+    if (!response.ok) {
+        const failure = (await response
+            .json()
+            .catch(() => null)) as IncomeError | null;
+        throw new Error(
+            response.status === 401
+                ? "Sign in again to view your income."
+                : failure?.error ||
+                      "Income information is temporarily unavailable.",
+        );
+    }
+    return response.json() as Promise<T>;
+}
+export function useIncome(page = 1, watchStripe = false) {
+    return useQuery({
+        queryKey: ["income", "config", page],
+        queryFn: ({ signal }) =>
+            read<IncomeState>(`/api/income?page=${page}`, signal),
+        staleTime: 30_000,
+        // Observe durable job progress from Stash's cache, never from Stripe.
+        refetchInterval: watchStripe ? 15_000 : false,
+        retry: false,
+    });
+}
+
+/** Form references paginate independently from the visible configuration table. */
+export function useIncomeChoices(state: IncomeState) {
+    const query = useInfiniteQuery({
+        queryKey: ["income", "choices"],
+        queryFn: ({ signal, pageParam }) =>
+            read<IncomeState>(`/api/income?page=${pageParam}`, signal),
+        initialPageParam: 1,
+        initialData:
+            state.pagination.employments.page === 1
+                ? { pages: [state], pageParams: [1] }
+                : undefined,
+        getNextPageParam: (last) =>
+            Object.values(last.pagination).some((page) => page.hasMore)
+                ? last.pagination.employments.page + 1
+                : undefined,
+        staleTime: 30_000,
+        retry: false,
+    });
+    const pages = [...(query.data?.pages ?? []), state];
+    const merge = <T extends { id: string }>(
+        pick: (page: IncomeState["references"]) => T[],
+    ) => [
+        ...new Map(
+            pages
+                .flatMap((page) => [...pick(page), ...pick(page.references)])
+                .map((row) => [row.id, row]),
+        ).values(),
+    ];
+    return {
+        state: {
+            ...state,
+            employments: merge((page) => page.employments),
+            employers: merge((page) => page.employers),
+            rentals: merge((page) => page.rentals),
+            accounts: [
+                ...new Map(
+                    pages
+                        .flatMap((page) => [
+                            ...page.accounts,
+                            ...page.references.accounts,
+                        ])
+                        .map((row) => [`${row.connectionId}:${row.id}`, row]),
+                ).values(),
+            ],
+            properties: merge((page) => page.properties),
+            stripeConnections: merge((page) => page.stripeConnections),
+        },
+        hasMore: query.hasNextPage ?? true,
+        pending: query.isFetching,
+        error: query.error,
+        load: () => void query.fetchNextPage(),
+    };
+}
+export function useIncomeReceipts(
+    from: string,
+    to: string,
+    provider: "bank" | "stripe",
+    page = 1,
+    mode: "live" | "test" = "live",
+) {
+    return useQuery({
+        queryKey: ["income", "receipts", from, to, provider, page, mode],
+        queryFn: ({ signal }) =>
+            read<IncomeReceipts>(
+                `/api/income?view=receipts&from=${from}&to=${to}&provider=${provider}&mode=${mode}&page=${page}&limit=50`,
+                signal,
+            ),
+        staleTime: 30_000,
+        retry: false,
+    });
+}
+export type StripeCommand =
+    | { action: "connect"; key?: string }
+    | { action: "sync" | "disconnect"; connectionId: string };
+export function useIncomeCommand() {
+    const { csrfToken } = useCsrf();
+    const cache = useQueryClient();
+    return async (command: IncomeCommand | StripeCommand) => {
+        if (!csrfToken) throw new Error("Reload the page before saving.");
+        const stripe = ["connect", "sync", "disconnect"].includes(
+            command.action,
+        );
+        const response = await fetch(
+            stripe ? "/api/income/stripe" : "/api/income",
+            {
+                method: "POST",
+                cache: "no-store",
+                headers: {
+                    "Content-Type": "application/json",
+                    "x-portal-csrf-token": csrfToken,
+                },
+                body: JSON.stringify(command),
+            },
+        );
+        if (!response.ok) {
+            const failure = (await response
+                .json()
+                .catch(() => null)) as IncomeError | null;
+            throw new Error(
+                (failure?.fieldErrors &&
+                    Object.values(failure.fieldErrors).flat()[0]) ||
+                    failure?.error ||
+                    "Unable to save. Try again shortly.",
+            );
+        }
+        await Promise.all([
+            cache.invalidateQueries({ queryKey: ["income"] }),
+            cache.invalidateQueries({ queryKey: ["transactions"] }),
+        ]);
+    };
+}

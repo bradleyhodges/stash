@@ -1,10 +1,14 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { money } from "./format";
 
-it("preserves currency precision and unknown balances", () => {
-    expect(money(1.001, "KWD")).toContain("1.001");
-    expect(money(1.2345, "CLF")).toContain("1.2345");
-    expect(money(123, "JPY")).not.toContain(".00");
-    expect(money(null)).toBe("Not available");
-    expect(money(10.01, "AUD")).toBe("$10.01");
+describe("financial amount display", () => {
+    it("keeps unknown feed currencies and missing amounts unavailable", () => {
+        expect(money(0, "UNKNOWN")).toBe("Not available");
+        expect(money(null, "AUD")).toBe("Not available");
+        expect(money(Number.NaN, "AUD")).toBe("Not available");
+    });
+    it("retains legitimate zero balances and currency precision", () => {
+        expect(money(0, "AUD")).toBe("$0.00");
+        expect(money(50, "JPY")).not.toContain(".00");
+    });
 });

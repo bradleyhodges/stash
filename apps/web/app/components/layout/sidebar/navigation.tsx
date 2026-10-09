@@ -9,6 +9,7 @@ import {
 } from "@repo/design-system/components/kumo/components/sidebar";
 import {
     IconArrowsExchange,
+    IconBriefcase,
     IconBuildingBank,
     IconBuildingEstate,
     IconCalendarMonth,
@@ -39,6 +40,7 @@ const sections = [
                 icon: IconArrowsExchange,
             },
             { title: "Budget", href: "/budget", icon: IconChartPie },
+            { title: "Income", href: "/income", icon: IconBriefcase },
             {
                 title: "Bills calendar",
                 href: "/bills",

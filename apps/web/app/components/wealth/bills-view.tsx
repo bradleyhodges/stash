@@ -2,6 +2,8 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useState } from "react";
+import { calendarWeek } from "@/lib/income/calendar";
+import { useIncome } from "@/lib/income/client";
 import { budgetOccurrences } from "@/lib/transactions/automation";
 import {
     useSuggestions,
@@ -24,11 +26,16 @@ import {
 export function BillsView() {
     const [offset, setOffset] = useState(0);
     const query = useWealth();
+    const income = useIncome();
     const suggestions = useSuggestions();
     const now = new Date();
     const start = new Date(now.getFullYear(), now.getMonth() + offset, 1, 12);
     const year = start.getFullYear();
     const month = start.getMonth();
+    const week = calendarWeek(
+        income.data?.preferences.startOfWeek ?? 0,
+        start.getDay(),
+    );
     const days = new Date(year, month + 1, 0).getDate();
     const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
     const occurrences = budgetOccurrences(
@@ -53,6 +60,13 @@ export function BillsView() {
                 />
             ) : (
                 <>
+                    {income.error && (
+                        <Notice>
+                            Your calendar preference could not be loaded. The
+                            week is shown from Monday until it becomes
+                            available.
+                        </Notice>
+                    )}
                     {query.data.pagination.budgets.hasMore && (
                         <Notice>
                             The calendar shows the first 100 budget items.
@@ -97,23 +111,15 @@ export function BillsView() {
                     >
                         <div className="hidden md:block">
                             <div className="grid grid-cols-7 border-kumo-line border-b text-kumo-subtle text-xs">
-                                {[
-                                    "Mon",
-                                    "Tue",
-                                    "Wed",
-                                    "Thu",
-                                    "Fri",
-                                    "Sat",
-                                    "Sun",
-                                ].map((day) => (
+                                {week.labels.map((day) => (
                                     <div key={day} className="p-3">
                                         {day}
                                     </div>
                                 ))}
                             </div>
                             <div className="grid grid-cols-7">
-                                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-                                    .slice(0, (start.getDay() + 6) % 7)
+                                {week.labels
+                                    .slice(0, week.leadingDays)
                                     .map((weekday) => (
                                         <div
                                             key={weekday}

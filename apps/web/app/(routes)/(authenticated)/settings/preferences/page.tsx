@@ -2,6 +2,7 @@
 
 import { useTheme } from "@repo/design-system/providers/theme";
 import { useSyncExternalStore } from "react";
+import { WeekPreference } from "@/app/components/income/week-preference";
 import { SelectField } from "@/app/components/wealth/form";
 import {
     Section,
@@ -40,6 +41,12 @@ export default function PreferencesPage() {
                         </SelectField>
                     </div>
                 </Section>
+                <Section
+                    title="Calendar"
+                    description="Choose the first day shown in your bills calendar."
+                >
+                    <WeekPreference />
+                </Section>
                 <Section title="Your account">
                     <dl className="grid grid-cols-[110px_1fr] gap-3 py-3 text-sm">
                         <dt className="text-kumo-subtle">Name</dt>
@@ -57,6 +64,7 @@ export default function PreferencesPage() {
                             Bank connections and balances
                         </TextLink>
                         <TextLink href="/rules">Transaction rules</TextLink>
+                        <TextLink href="/income">Income and Stripe</TextLink>
                         <TextLink href="/planning">
                             Planning assumptions
                         </TextLink>
