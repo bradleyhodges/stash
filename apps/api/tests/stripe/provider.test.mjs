@@ -82,6 +82,19 @@ test("refunds preserve their signed gross, fee and net amounts", async () => {
     assert.equal(result.complete, true);
 });
 
+test("retains all 50 supported metadata fields for attribution", async () => {
+    const metadata = Object.fromEntries(
+        Array.from({ length: 50 }, (_, i) => [`field${i}`, `value${i}`]),
+    );
+    const result = await createStripeReader(key, async () =>
+        Response.json({
+            data: [{ ...row, source: { ...row.source, metadata } }],
+            has_more: false,
+        }),
+    ).list(0, 1800000000, null);
+    assert.deepEqual(result.rows[0].metadata, metadata);
+});
+
 for (const [name, data] of [
     ["inconsistent ledger", { data: [{ ...row, net: 1 }], has_more: false }],
     ["empty infinite pagination", { data: [], has_more: true }],

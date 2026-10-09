@@ -6,7 +6,10 @@ const integer = z.number().int().safe();
 const source = z.object({
     id: identifier,
     customer: z.union([identifier, z.object({ id: identifier })]).nullish(),
-    metadata: z.record(z.string().max(40), z.string().max(500)).optional(),
+    metadata: z
+        .record(z.string().max(40), z.string().max(500))
+        .refine((value) => Object.keys(value).length <= 50)
+        .optional(),
     description: z.string().max(5000).nullable().optional(),
 });
 const transaction = z
@@ -81,9 +84,7 @@ function shape(row: z.infer<typeof transaction>): StripeCacheRow {
             typeof expanded?.customer === "string"
                 ? expanded.customer
                 : (expanded?.customer?.id ?? null),
-        metadata: Object.fromEntries(
-            Object.entries(expanded?.metadata ?? {}).slice(0, 40),
-        ),
+        metadata: expanded?.metadata ?? {},
     };
 }
 
