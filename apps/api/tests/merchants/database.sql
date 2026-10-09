@@ -7,9 +7,14 @@ DECLARE mid uuid; owner_id uuid:=gen_random_uuid(); other_id uuid:=gen_random_uu
 BEGIN
  INSERT INTO public.merchant(lookup_key,merchant_name,descriptor,country_code) VALUES('test:'||gen_random_uuid(),'Fixture','Fixture AUS','AU') RETURNING id INTO mid;
  INSERT INTO public.merchant_enrichment_job(merchant_id) VALUES(mid);
+ ASSERT public.merchant_enrichment('claim',owner_id,'{"only_logos":true}')='null'::jsonb,'image-only pass never dispatches identification';
  result:=public.merchant_enrichment('claim',owner_id);
  ASSERT result->>'id'=mid::text,'claim';
  ASSERT result->>'researchAttempt'='0','initial research pass';
+ INSERT INTO public.merchant_provider_usage(provider,period,used) VALUES('openai',(now() AT TIME ZONE 'UTC')::date,500) ON CONFLICT(provider,period) DO UPDATE SET used=500;
+ ASSERT public.merchant_enrichment('reserve',owner_id,jsonb_build_object('id',mid,'provider','openai'))='false'::jsonb,'normal daily cap retained';
+ ASSERT public.merchant_enrichment('reserve',owner_id,jsonb_build_object('id',mid,'provider','openai','daily_cap',5000))='true'::jsonb,'operator backfill cap';
+ ASSERT (SELECT used=501 FROM public.merchant_provider_usage WHERE provider='openai' AND period=(now() AT TIME ZONE 'UTC')::date),'backfill never resets usage';
  PERFORM public.merchant_enrichment('research',owner_id,jsonb_build_object('id',mid));
  result:=public.merchant_enrichment('claim',owner_id);
  ASSERT result->>'researchAttempt'='1','deeper research persisted';
@@ -52,6 +57,23 @@ BEGIN
  PERFORM public.merchant_enrichment('claim',owner_id);
  PERFORM public.merchant_enrichment('complete',owner_id,jsonb_build_object('id',mid,'logo_url','https://cdn.brandfetch.io/domain/example.com?c=public-client','code','logo_cache_not_authorized'));
  ASSERT (SELECT identity->>'logo_url'='https://cdn.brandfetch.io/domain/example.com?c=public-client' FROM public.merchant WHERE id=mid),'logo metadata retained';
+ UPDATE public.merchant SET identity=NULL WHERE id=mid;
+ UPDATE public.merchant_enrichment_job SET state='idle',available_at=now()-interval '1 second',research_attempt=1 WHERE merchant_id=mid;
+ result:=public.merchant_enrichment('claim',owner_id);
+ ASSERT result->>'id'=mid::text AND result->>'stage'='identify' AND result->>'researchAttempt'='0','monthly retry without another ingest';
+ ASSERT (SELECT last_attempted_at=now() FROM public.merchant_enrichment_job WHERE merchant_id=mid),'attempt timestamp';
+ PERFORM public.merchant_enrichment('negative',owner_id,jsonb_build_object('id',mid));
+ ASSERT (SELECT last_completed_at=now() AND available_at>=((date_trunc('month',now() AT TIME ZONE 'UTC')+interval '1 month') AT TIME ZONE 'UTC') FROM public.merchant_enrichment_job WHERE merchant_id=mid),'completion and monthly retry recorded';
+ PERFORM public.merchant_enrichment('prepare_backfill',owner_id);
+ ASSERT (SELECT state='pending' AND stage='identify' AND research_attempt=0 FROM public.merchant_enrichment_job WHERE merchant_id=mid),'full backfill preparation';
+END $$;
+DO $$
+DECLARE samples timestamptz[];
+BEGIN
+ SELECT array_agg(public.merchant_next_retry_at('2026-10-09T00:00:00Z')) INTO samples FROM generate_series(1,1000);
+ ASSERT (SELECT bool_and(t>='2026-11-01T00:00:00Z' AND t<'2026-12-01T00:00:00Z') FROM unnest(samples) t),'retry always in following UTC month';
+ ASSERT (SELECT count(DISTINCT date_trunc('day',t AT TIME ZONE 'UTC'))>20 FROM unnest(samples) t),'retry load distributed across month';
+ ASSERT NOT has_function_privilege('anon','public.merchant_next_retry_at(timestamptz)','EXECUTE'),'retry helper private';
 END $$;
 DO $$
 DECLARE first_id uuid; second_id uuid; t record; iteration integer:=0;

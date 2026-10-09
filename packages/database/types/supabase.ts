@@ -154,6 +154,8 @@ export type Database = {
                 Row: {
                     attempts: number;
                     available_at: string;
+                    last_attempted_at: string | null;
+                    last_completed_at: string | null;
                     last_error: string | null;
                     lease_until: string | null;
                     merchant_id: string;
@@ -166,6 +168,8 @@ export type Database = {
                 Insert: {
                     attempts?: number;
                     available_at?: string;
+                    last_attempted_at?: string | null;
+                    last_completed_at?: string | null;
                     last_error?: string | null;
                     lease_until?: string | null;
                     merchant_id: string;
@@ -178,6 +182,8 @@ export type Database = {
                 Update: {
                     attempts?: number;
                     available_at?: string;
+                    last_attempted_at?: string | null;
+                    last_completed_at?: string | null;
                     last_error?: string | null;
                     lease_until?: string | null;
                     merchant_id?: string;
@@ -1231,6 +1237,10 @@ export type Database = {
             merchant_enrichment: {
                 Args: { p_action: string; p_data?: Json; p_owner: string };
                 Returns: Json;
+            };
+            merchant_next_retry_at: {
+                Args: { base_time: string };
+                Returns: string;
             };
             merchant_safe_label: { Args: { value: string }; Returns: string };
             redbark_consumer: {

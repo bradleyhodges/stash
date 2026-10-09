@@ -18,9 +18,7 @@ const configuration = z.object({
     BRANDFETCH_API_KEY: z.string().min(1),
     BRANDFETCH_CLIENT_ID: z.string().min(1),
     MERCHANT_OPENAI_MODEL: z.string().min(1).default("gpt-5.4-mini"),
-    BRANDFETCH_LOGO_CACHE_AUTHORIZED: z
-        .enum(["true", "false"])
-        .default("false"),
+    BRANDFETCH_LOGO_CACHE_AUTHORIZED: z.enum(["true", "false"]).default("true"),
     SUPABASE_SECRET_KEY: z.string().startsWith("sb_secret_"),
     SUPABASE_URL: z.url().refine((value) => {
         const url = new URL(value);

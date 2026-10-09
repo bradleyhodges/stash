@@ -220,6 +220,27 @@ export function createProviders(
             signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]),
         });
         if (!response.ok) {
+            if (response.status === 429) {
+                let quotaExhausted = false;
+                try {
+                    const value: unknown = JSON.parse(
+                        (await bodyBytes(response, 1_048_576)).toString("utf8"),
+                    );
+                    const error = record(record(value)?.error);
+                    quotaExhausted =
+                        error?.type === "insufficient_quota" ||
+                        error?.code === "insufficient_quota" ||
+                        error?.code === "credit_balance_exhausted";
+                } catch {
+                    /* A malformed rate-limit response must still stop dispatch. */
+                }
+                throw new EnrichmentError(
+                    quotaExhausted
+                        ? "provider_insufficient_quota"
+                        : "provider_http_429",
+                    true,
+                );
+            }
             await response.body?.cancel();
             throw new EnrichmentError(
                 `provider_http_${response.status}`,
@@ -375,45 +396,61 @@ export function createProviders(
         },
         async logo(identity: Identity, signal: AbortSignal) {
             if (!config.logoCaching) return null;
-            let host = domain(identity.domain);
-            if (!host && identity.brand) {
-                const search = new URL(
-                    `https://api.brandfetch.io/v2/search/${encodeURIComponent(identity.brand)}`,
+            const identifiedDomain = domain(identity.domain);
+            const query = identifiedDomain ?? identity.brand;
+            if (!query) return null;
+            const search = new URL(
+                `https://api.brandfetch.io/v2/search/${encodeURIComponent(query)}`,
+            );
+            search.searchParams.set("c", config.clientId);
+            const matches = await json(search.toString(), {}, signal);
+            if (!Array.isArray(matches)) return null;
+            const exact = matches.map(record).filter((item) => {
+                const host = domain(item?.domain);
+                return (
+                    host &&
+                    (identifiedDomain
+                        ? host === identifiedDomain
+                        : typeof item?.name === "string" &&
+                          item.name.trim().toLowerCase() ===
+                              identity.brand?.trim().toLowerCase())
                 );
-                search.searchParams.set("c", config.clientId);
-                const matches = await json(search.toString(), {}, signal);
-                if (Array.isArray(matches)) {
-                    const exact = matches
-                        .map(record)
-                        .filter(
-                            (item) =>
-                                typeof item?.name === "string" &&
-                                item.name.trim().toLowerCase() ===
-                                    identity.brand?.trim().toLowerCase(),
-                        );
-                    const hosts = new Set(
-                        exact
-                            .map((item) => domain(item?.domain))
-                            .filter(Boolean),
-                    );
-                    if (hosts.size === 1) host = [...hosts][0] ?? null;
-                }
+            });
+            const hosts = new Set(exact.map((item) => domain(item?.domain)));
+            if (hosts.size !== 1) return null;
+            const match = exact.find((item) => typeof item?.icon === "string");
+            if (!match || typeof match.icon !== "string") return null;
+            let url: URL;
+            try {
+                url = new URL(match.icon);
+            } catch {
+                throw new EnrichmentError("invalid_logo_url");
             }
+            if (
+                url.protocol !== "https:" ||
+                url.hostname !== "cdn.brandfetch.io" ||
+                url.port ||
+                url.username ||
+                url.password
+            )
+                throw new EnrichmentError("invalid_logo_url");
+            // Use the asset URL issued by Brand Search; never fabricate credentials or follow redirects.
+            // Suppress generated lettermarks so a missing logo remains an explicit cache miss.
+            url.pathname = url.pathname.replace(
+                "/fallback/lettermark/",
+                "/fallback/404/",
+            );
+            const host = domain(match.domain);
             if (!host) return null;
-            const url = new URL(`https://cdn.brandfetch.io/domain/${host}`);
-            for (const [key, value] of Object.entries({
-                c: config.clientId,
-                type: "icon",
-                w: "128",
-                h: "128",
-                fallback: "404",
-            }))
-                url.searchParams.set(key, value);
             const response = await request(url, {
                 cache: "no-store",
-                redirect: "error",
+                redirect: "manual",
                 signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
             });
+            if (response.headers.get("x-bf-error") === "automated_traffic") {
+                await response.body?.cancel();
+                throw new EnrichmentError("logo_automated_traffic", true);
+            }
             if (response.status === 404) {
                 await response.body?.cancel();
                 return null;

@@ -20,8 +20,8 @@ new transactions automatically. No external requests occur inside ingestion.
   the worker and recover through leases instead of replaying provider calls.
 - Successful identity data stays fresh for one calendar year. Future ingestion
   queues expired identities; the existing identity remains available indefinitely
-  during outages or low-confidence refreshes. Negative results retry only after
-  30 days and another ingest. Model confidence is a heuristic, not a calibrated
+  during outages or low-confidence refreshes. Unidentified merchants automatically retry at a randomized instant in the
+  following UTC calendar month, without another ingest. Model confidence is a heuristic, not a calibrated
   probability; acceptance additionally requires API-provided web-search evidence.
 - Shared tables are service-only with RLS and revoked anonymous/authenticated
   access. Never return the descriptor, lookup key, or queue records to clients.
@@ -62,8 +62,11 @@ No automatic paid upgrade, payment flow, Brand API lookup or HTTP retry is used.
 `merchant_logo` stores real image bytes (`bytea`), media type, SHA-256, domain and
 timestamps separately from identity records so normal transaction reads remain
 small. Downloads are bounded to 256 KiB and 15 seconds, raster-only, checked by
-signature and media type, with redirects rejected. Search accepts only one exact
-brand-name match when an identified domain is unavailable.
+signature and media type, with redirects rejected. Brand Search resolves an
+exact identified domain (or one unambiguous exact brand name when no domain is
+known). Downloads use the CDN asset URL issued by that response, restricted to
+HTTPS on cdn.brandfetch.io. Generated lettermarks are disabled; missing artwork
+remains an explicit cache miss.
 
 The web application serves `/api/merchants/<merchant_id>/logo` from database
 bytes, with session authentication and an active owned-transaction check before
@@ -72,25 +75,12 @@ there are no provider calls or credentials in browser responses. Use a normal
 `<img>` with this same-origin URL; do not pass it through a public image optimizer.
 Missing/expired images return 404 so the application can show a name/initials.
 
-**Brandfetch's free Logo API explicitly requires hotlinking and disallows
-programmatic downloads/caching without a custom agreement.** Accordingly,
-downloads default to disabled. After obtaining that arrangement, set
-`BRANDFETCH_LOGO_CACHE_AUTHORIZED=true`. To immediately revisit existing
-identified merchants after enabling it, service-side operators can run:
-
-```sql
-update public.merchant_enrichment_job j
-set stage='logo', state='pending', attempts=0, available_at=now()
-from public.merchant m
-where m.id=j.merchant_id and m.identity is not null and j.state='idle';
-```
-
-Image retention is separate from the one-year identity lifetime: bytes expire
-after 30 days and are removed by the worker; reads never serve expired bytes.
-The worker queues replacements without repeating OpenAI identification. Verify
-the custom agreement's permitted retention before enabling downloads. No logo
-requests are made on the default configuration. The private cache infrastructure
-is implemented, but free-tier credentials alone do not enable image population.
+Private downloads are enabled under the confirmed caching agreement. Set
+`BRANDFETCH_LOGO_CACHE_AUTHORIZED=false` to disable them explicitly. Image bytes
+expire after 30 days; the worker refreshes images independently of identity data.
+The configured client successfully retrieves Search-issued asset URLs. A CDN
+`x-bf-error: automated_traffic` response produces `logo_automated_traffic` and
+stops downloads; redirects are never followed or disguised as image data.
 
 ## Operations and verification
 
@@ -129,7 +119,7 @@ node --conditions=react-server apps/api/scripts/enrich-merchants.mjs --named-onl
 
 Omit `--named-only` to include descriptor-only records. Each round is bounded to
 240 seconds and all runs share the database budgets. The command loads apps/api/.env,
-resumes durable jobs, and prints aggregate counts only. It exits on provider failures;
+resumes durable jobs, and prints aggregate counts only. It exits on blocking provider failures;
 inspect job last_error and rerun after recovery. No usage counters are reset.
 
 `logoBlocked` and `logo_cache_not_authorized` explicitly identify disabled private
@@ -138,3 +128,24 @@ reference where a domain is known; this is metadata, not stored image bytes. The
 private image endpoint still serves only database bytes and never silently redirects
 the browser to a third party. Brandfetch client IDs in these links are public IDs,
 not the private Brandfetch API key.
+
+For an authorized full production pass, including descriptor-only records:
+
+```sh
+node --conditions=react-server apps/api/scripts/enrich-merchants.mjs --prepare --daily-cap=5000 --rounds=50
+```
+
+`--prepare` queues missing identities and images, preserving existing data and
+usage counters. Use it once at the start, then resume without it. The optional
+operator daily cap is bounded to 5,000 OpenAI requests; normal cron remains at
+500. Brandfetch Transaction retains its strict 100/month cap. If image access is
+blocked, `--skip-logos` lets the identity pass continue while image jobs remain
+queued for recovery. Attempt and completion timestamps support coverage audits.
+
+Use `--only-logos` to drain image jobs without spending OpenAI credits. Operator
+concurrency defaults to three and can be set from 1 to 12 with `--concurrency=N`;
+reduce it if a provider throttles requests. Transient failures retain their
+database backoff while other jobs continue. `stopReason` distinguishes blocking
+errors and exhausted budgets. OpenAI credit exhaustion is reported as
+`provider_insufficient_quota`; it defers the job without consuming an identification
+failure attempt. Replenish credits before resuming the identity pass.

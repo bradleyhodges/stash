@@ -4,6 +4,7 @@ import {
     bodyBytes,
     createProviders,
     domain,
+    EnrichmentError,
     imageType,
     parseIdentification,
     validAbn,
@@ -39,6 +40,89 @@ const candidate = {
     attempts: 0,
 };
 const signal = AbortSignal.timeout(10_000);
+function searchLogo() {
+    return Response.json([
+        {
+            name: "Example",
+            domain: "example.com",
+            icon: "https://cdn.brandfetch.io/fixture/w/128/h/128/fallback/lettermark/icon.webp?c=issued-client",
+        },
+    ]);
+}
+test("credit exhaustion and malformed rate limits stop provider dispatch", async () => {
+    for (const body of [
+        JSON.stringify({
+            error: {
+                code: "credit_balance_exhausted",
+                type: "insufficient_quota",
+            },
+        }),
+        "not json",
+    ]) {
+        const providers = createProviders(
+            config,
+            async () => new Response(body, { status: 429 }),
+        );
+        await assert.rejects(
+            providers.identify(candidate, AbortSignal.timeout(1000)),
+            (error) =>
+                error.stop === true &&
+                error.code ===
+                    (body === "not json"
+                        ? "provider_http_429"
+                        : "provider_insufficient_quota"),
+        );
+    }
+});
+test("search asset URLs cannot escape the CDN or mismatch the identified domain", async () => {
+    for (const icon of [
+        "http://cdn.brandfetch.io/icon.webp",
+        "https://cdn.brandfetch.io.evil.test/icon",
+        "https://user:password@cdn.brandfetch.io/icon",
+        "https://cdn.brandfetch.io:8443/icon",
+    ]) {
+        const providers = createProviders(config, async () =>
+            Response.json([{ domain: "example.com", icon }]),
+        );
+        await assert.rejects(
+            providers.logo(identity, AbortSignal.timeout(1000)),
+            /invalid_logo_url/,
+        );
+    }
+    const providers = createProviders(config, async () =>
+        Response.json([
+            {
+                name: "Example",
+                domain: "other.example",
+                icon: "https://cdn.brandfetch.io/icon",
+            },
+        ]),
+    );
+    assert.equal(
+        await providers.logo(identity, AbortSignal.timeout(1000)),
+        null,
+    );
+});
+test("logo access restrictions are explicit and redirects are never followed", async () => {
+    const providers = createProviders(config, async (_url, options) => {
+        if (String(_url).startsWith("https://api.brandfetch.io/"))
+            return searchLogo();
+        assert.equal(options.redirect, "manual");
+        return new Response(null, {
+            status: 302,
+            headers: {
+                "x-bf-error": "automated_traffic",
+                location:
+                    "https://docs.brandfetch.com/docs/logo-link/guidelines",
+            },
+        });
+    });
+    await assert.rejects(
+        providers.logo(identity, AbortSignal.timeout(1000)),
+        (error) =>
+            error.code === "logo_automated_traffic" && error.stop === true,
+    );
+});
 const result = {
     result: "OK",
     confidence: 0.9,
@@ -185,9 +269,11 @@ test("logo cache rejects HTML and SVG, checks signatures, and stores binary once
     assert.equal(imageType(Buffer.from("<svg>bad</svg>")), null);
     const bytes = Buffer.from("RIFF0000WEBPtest");
     const providers = createProviders(config, async (url, init) => {
+        if (String(url).startsWith("https://api.brandfetch.io/"))
+            return searchLogo();
         assert.equal(url.hostname, "cdn.brandfetch.io");
-        assert.equal(init.redirect, "error");
-        assert.equal(url.searchParams.get("fallback"), "404");
+        assert.equal(init.redirect, "manual");
+        assert.ok(url.pathname.includes("/fallback/404/"));
         return new Response(bytes, {
             headers: { "content-type": "image/webp" },
         });
@@ -195,12 +281,12 @@ test("logo cache rejects HTML and SVG, checks signatures, and stores binary once
     const logo = await providers.logo(identity, signal);
     assert.equal(logo.base64, bytes.toString("base64"));
     assert.equal(logo.sha256.length, 64);
-    const invalid = createProviders(
-        config,
-        async () =>
-            new Response("<html>not an image</html>", {
-                headers: { "content-type": "image/webp" },
-            }),
+    const invalid = createProviders(config, async (url) =>
+        String(url).startsWith("https://api.brandfetch.io/")
+            ? searchLogo()
+            : new Response("<html>not an image</html>", {
+                  headers: { "content-type": "image/webp" },
+              }),
     );
     await assert.rejects(invalid.logo(identity, signal), /invalid_logo/);
 });
@@ -380,6 +466,33 @@ test("budget exhaustion prevents provider requests", async () => {
         signal,
     );
     assert.equal(result.deferred, 1);
+});
+test("exhausted provider credits defer work without consuming identification retries", async () => {
+    const store = storeFor([{ ...candidate }]);
+    const result = await enrich(
+        store,
+        {
+            identify: async () => {
+                throw new EnrichmentError("provider_insufficient_quota", true);
+            },
+            fallback: async () => assert.fail(),
+            logo: async () => assert.fail(),
+        },
+        signal,
+    );
+    assert.equal(result.stopReason, "provider_insufficient_quota");
+    assert.ok(
+        store.actions.some(
+            ([action, data]) =>
+                action === "defer" &&
+                data.code === "provider_insufficient_quota",
+        ),
+    );
+    assert.ok(
+        !store.actions.some(
+            ([action]) => action === "retry" || action === "fallback",
+        ),
+    );
 });
 
 test("bounded parallel drain overlaps independent merchant requests", async () => {

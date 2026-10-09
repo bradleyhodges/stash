@@ -25,6 +25,7 @@ export async function enrich(
         deferred: 0,
         failed: 0,
         fallbackRequests: 0,
+        stopReason: null as string | null,
     };
     let claimed = 0;
     let stopped = false;
@@ -54,6 +55,7 @@ export async function enrich(
                             code: "openai_daily_limit",
                         });
                         result.deferred++;
+                        result.stopReason = "openai_daily_limit";
                         stopped = true;
                         break;
                     }
@@ -136,13 +138,17 @@ export async function enrich(
                     error instanceof EnrichmentError
                         ? error.code
                         : "enrichment_failed";
-                await store.call("retry", { ...data, code });
+                await store.call(
+                    code === "provider_insufficient_quota" ? "defer" : "retry",
+                    { ...data, code },
+                );
                 result.failed++;
                 if (
                     signal.aborted ||
                     (error instanceof EnrichmentError && error.stop)
                 ) {
                     stopped = true;
+                    result.stopReason = code;
                     break;
                 }
             }
@@ -150,7 +156,7 @@ export async function enrich(
     }
     const settled = await Promise.allSettled(
         Array.from(
-            { length: Math.max(1, Math.min(3, Math.floor(concurrency))) },
+            { length: Math.max(1, Math.min(12, Math.floor(concurrency))) },
             drain,
         ),
     );

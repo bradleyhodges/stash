@@ -16,6 +16,22 @@ const rounds = Number(
 if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50)
     throw new Error("rounds must be between 1 and 50");
 const onlyNamed = process.argv.includes("--named-only");
+const skipLogos = process.argv.includes("--skip-logos");
+const onlyLogos = process.argv.includes("--only-logos");
+if (skipLogos && onlyLogos) throw new Error("Choose only one logo filter");
+const concurrency = Number(
+    process.argv
+        .find((arg) => arg.startsWith("--concurrency="))
+        ?.split("=")[1] ?? 3,
+);
+if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 12)
+    throw new Error("concurrency must be between 1 and 12");
+const dailyCap = Number(
+    process.argv.find((arg) => arg.startsWith("--daily-cap="))?.split("=")[1] ??
+        500,
+);
+if (!Number.isInteger(dailyCap) || dailyCap < 1 || dailyCap > 5000)
+    throw new Error("daily-cap must be between 1 and 5000");
 for (const key of [
     "OPENAI_API_KEY",
     "BRANDFETCH_API_KEY",
@@ -34,12 +50,14 @@ const providers = createProviders({
     brandfetchKey: process.env.BRANDFETCH_API_KEY,
     clientId: process.env.BRANDFETCH_CLIENT_ID,
     model: process.env.MERCHANT_OPENAI_MODEL ?? "gpt-5.4-mini",
-    logoCaching: process.env.BRANDFETCH_LOGO_CACHE_AUTHORIZED === "true",
+    logoCaching: process.env.BRANDFETCH_LOGO_CACHE_AUTHORIZED !== "false",
 });
 const controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
 process.once("SIGTERM", () => controller.abort());
 try {
+    if (process.argv.includes("--prepare"))
+        await createStore(db, randomUUID()).call("prepare_backfill");
     for (
         let round = 1;
         round <= rounds && !controller.signal.aborted;
@@ -51,19 +69,26 @@ try {
                 store.call(
                     action,
                     action === "claim"
-                        ? { ...data, only_named: onlyNamed }
-                        : data,
+                        ? {
+                              ...data,
+                              only_named: onlyNamed,
+                              skip_logos: skipLogos,
+                              only_logos: onlyLogos,
+                          }
+                        : action === "reserve"
+                          ? { ...data, daily_cap: dailyCap }
+                          : data,
                 ),
         };
         const result = await enrich(
             filtered,
             providers,
             AbortSignal.any([controller.signal, AbortSignal.timeout(240_000)]),
-            60,
-            3,
+            concurrency * 20,
+            concurrency,
         );
         console.log(JSON.stringify({ round, ...result }));
-        if (result.failed) {
+        if (result.stopReason) {
             process.exitCode = 1;
             break;
         }
