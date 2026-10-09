@@ -52,8 +52,22 @@ export interface FifoResult {
 }
 interface OpenLot {
     trade: FifoTrade;
-    units: number;
+    units: bigint;
     unitCost: number;
+}
+
+/** Number's decimal representation is the input contract; exact counters preserve mixed-scale lots. */
+function decimalUnits(value: number): {
+    coefficient: bigint;
+    decimals: number;
+} {
+    const [mantissa, exponent = "0"] = value.toString().split("e");
+    const fraction = mantissa.split(".")[1] ?? "";
+    const decimals = fraction.length - Number(exponent);
+    const coefficient = BigInt(mantissa.replace(".", ""));
+    return decimals < 0
+        ? { coefficient: coefficient * 10n ** BigInt(-decimals), decimals: 0 }
+        : { coefficient, decimals };
 }
 
 /** Complete history only. Sort dates ascending; caller order explicitly resolves trades on the same day.
@@ -102,6 +116,17 @@ export function calculateFifo(
                 "Trade value exceeds the supported calculation range.",
             );
     }
+    const unitParts = trades.map((trade) => decimalUnits(trade.units));
+    const decimals = Math.max(0, ...unitParts.map((parts) => parts.decimals));
+    const factor = 10n ** BigInt(decimals);
+    const quantities = new Map(
+        trades.map((trade, index) => [
+            trade.id,
+            unitParts[index].coefficient *
+                10n ** BigInt(decimals - unitParts[index].decimals),
+        ]),
+    );
+    const toUnits = (quantity: bigint) => Number(quantity) / Number(factor);
     const holdings = new Map<string, OpenLot[]>();
     const sales: FifoSale[] = [];
     for (const trade of [...trades].sort((left, right) =>
@@ -109,32 +134,39 @@ export function calculateFifo(
     )) {
         const open = holdings.get(trade.holdingId) ?? [];
         holdings.set(trade.holdingId, open);
+        const quantity = quantities.get(trade.id) as bigint;
         if (trade.side === "buy") {
             open.push({
                 trade,
-                units: trade.units,
+                units: quantity,
                 unitCost:
                     (trade.units * trade.price + trade.fees) / trade.units,
             });
             continue;
         }
-        const available = open.reduce((sum, lot) => sum + lot.units, 0);
-        // A machine-precision tolerance accommodates arithmetic such as 0.1 + 0.2 only.
-        const tolerance =
-            Number.EPSILON * Math.max(available, trade.units) * 16;
-        if (trade.units - available > tolerance)
+        const available = open.reduce((sum, lot) => sum + lot.units, 0n);
+        // Only a near-equal oversell gets numeric-input tolerance; unrelated inventory cannot enlarge it.
+        const tolerance = Number.EPSILON * trade.units * 4;
+        if (quantity > available && toUnits(quantity - available) > tolerance)
             throw new RangeError(
                 `Trade ${trade.id} sells more units than the recorded acquisitions.`,
             );
         const netProceeds = trade.units * trade.price - trade.fees;
-        let required = Math.min(trade.units, available);
+        let required = quantity < available ? quantity : available;
+        let allocatedProceeds = 0;
         const lots: FifoLot[] = [];
         for (const lot of open) {
-            if (required <= 0) break;
-            const units = Math.min(required, lot.units);
-            if (units <= 0) continue;
+            if (required === 0n) break;
+            const matched = required < lot.units ? required : lot.units;
+            if (matched === 0n) continue;
+            const units = toUnits(matched);
             const costBase = units * lot.unitCost;
-            const proceeds = netProceeds * (units / trade.units);
+            // The final match receives the residual so lot proceeds reconcile to the disposal total.
+            const proceeds =
+                matched === required
+                    ? netProceeds - allocatedProceeds
+                    : netProceeds * (units / trade.units);
+            allocatedProceeds += proceeds;
             lots.push({
                 acquisitionId: lot.trade.id,
                 acquired: lot.trade.date,
@@ -147,9 +179,8 @@ export function calculateFifo(
                     trade.date,
                 ),
             });
-            lot.units -= units;
-            required -= units;
-            if (required <= tolerance) required = 0;
+            lot.units -= matched;
+            required -= matched;
         }
         const costBase = lots.reduce((sum, lot) => sum + lot.costBase, 0);
         sales.push({
@@ -191,9 +222,9 @@ export function calculateFifo(
         remaining: [...holdings].map(([holdingId, lots]) => ({
             holdingId,
             currency: currencies.get(holdingId) as string,
-            units: lots.reduce((sum, lot) => sum + lot.units, 0),
+            units: toUnits(lots.reduce((sum, lot) => sum + lot.units, 0n)),
             costBase: lots.reduce(
-                (sum, lot) => sum + lot.units * lot.unitCost,
+                (sum, lot) => sum + toUnits(lot.units) * lot.unitCost,
                 0,
             ),
         })),

@@ -219,6 +219,133 @@ const sell: FifoTrade = {
     date: "2025-02-03",
 };
 describe("FIFO lot accounting", () => {
+    it("preserves a fractional residual after matching a very large disposal", () => {
+        const acquisitions: FifoTrade[] = [
+            {
+                ...buy,
+                id: "small",
+                units: 1e-8,
+                price: 1,
+                fees: 0,
+                date: "2024-01-01",
+            },
+            {
+                ...buy,
+                id: "large",
+                units: 1e12,
+                price: 1e-6,
+                fees: 0,
+                date: "2024-01-02",
+            },
+        ];
+        const disposal: FifoTrade = {
+            ...sell,
+            id: "largeSale",
+            units: 1e12,
+            price: 1e-6,
+            fees: 0,
+            date: "2024-01-03",
+        };
+        expect(
+            calculateFifo([...acquisitions, disposal], {
+                historyComplete: true,
+            }).remaining[0].units,
+        ).toBe(1e-8);
+        const result = calculateFifo(
+            [
+                ...acquisitions,
+                disposal,
+                {
+                    ...disposal,
+                    id: "residualSale",
+                    units: 1e-8,
+                    date: "2024-01-04",
+                },
+            ],
+            { historyComplete: true },
+        );
+        expect(result.remaining[0].units).toBe(0);
+        expect(result.sales[1].lots[0].acquisitionId).toBe("large");
+        expect(result.sales[1].lots[0].units).toBe(1e-8);
+    });
+    it("limits oversell tolerance to the submitted sale even at tiny scales", () => {
+        expect(() =>
+            calculateFifo(
+                [
+                    { ...buy, units: 1e-8, fees: 0 },
+                    { ...sell, units: 1.00000001e-8, fees: 0 },
+                ],
+                { historyComplete: true },
+            ),
+        ).toThrow(/more units/);
+        const result = calculateFifo(
+            [
+                { ...buy, units: 0.3, fees: 0 },
+                { ...sell, units: 0.1 + 0.2, fees: 0 },
+            ],
+            { historyComplete: true },
+        );
+        expect(result.remaining[0].units).toBe(0);
+        expect(result.sales[0].lots[0].netProceeds).toBe(
+            result.sales[0].netProceeds,
+        );
+    });
+    it("matches a small sale across lots even when later inventory is enormous", () => {
+        const result = calculateFifo(
+            [
+                {
+                    ...buy,
+                    id: "small",
+                    units: 1e-8,
+                    price: 1,
+                    fees: 0,
+                    date: "2024-01-01",
+                },
+                {
+                    ...buy,
+                    id: "expensive",
+                    units: 0.001,
+                    price: 1e6,
+                    fees: 0,
+                    date: "2024-01-02",
+                },
+                {
+                    ...buy,
+                    id: "large",
+                    units: 1e12,
+                    price: 1e-6,
+                    fees: 0,
+                    date: "2024-01-03",
+                },
+                {
+                    ...sell,
+                    id: "sale",
+                    units: 0.001,
+                    price: 1e6,
+                    fees: 0,
+                    date: "2024-01-04",
+                },
+            ],
+            { historyComplete: true },
+        );
+        const sale = result.sales[0];
+        expect(sale.lots).toHaveLength(2);
+        expect(sale.lots[1].units).toBeCloseTo(0.00099999, 12);
+        expect(sale.costBase).toBeCloseTo(999.99000001, 8);
+        expect(sale.netProceeds).toBe(1000);
+        expect(sale.gain).toBeCloseTo(0.00999999, 8);
+        expect(sale.lots.reduce((sum, lot) => sum + lot.units, 0)).toBeCloseTo(
+            0.001,
+            12,
+        );
+        expect(sale.lots.reduce((sum, lot) => sum + lot.gain, 0)).toBeCloseTo(
+            sale.gain,
+            8,
+        );
+        expect(
+            result.summary[0].capitalGains - result.summary[0].capitalLosses,
+        ).toBeCloseTo(result.summary[0].realisedGain, 8);
+    });
     it("allocates fractional acquisition and disposal brokerage across lots", () => {
         const result = calculateFifo(
             [

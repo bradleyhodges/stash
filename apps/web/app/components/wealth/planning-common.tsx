@@ -132,8 +132,7 @@ export function PlanningChart({
                 className="w-full text-kumo-subtle"
             >
                 <title id={titleId}>
-                    {label}; {points.length} projected points from {first} to{" "}
-                    {last}. Detailed values are in the projection table.
+                    {`${label}; ${points.length} projected points from ${first} to ${last}. Detailed values are in the projection table.`}
                 </title>
                 {[0, 0.5, 1].map((fraction) => (
                     <g key={fraction}>
