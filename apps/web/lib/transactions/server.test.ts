@@ -1,0 +1,265 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+const mocks = vi.hoisted(() => ({ client: vi.fn(), report: vi.fn() }));
+vi.mock("@repo/database", () => ({
+    createSupabaseServiceClient: mocks.client,
+}));
+vi.mock("../wealth/server", async () => ({
+    ...(await vi.importActual<typeof import("../wealth/security")>(
+        "../wealth/security",
+    )),
+    reportWealthFailure: mocks.report,
+}));
+const { readSuggestions, readTransactions } = await import("./server");
+
+type Row = Record<string, unknown>;
+type Filter = { column: string; operator: string; value: unknown };
+type Call = { table: string; filters: Filter[]; urlBytes: number };
+
+function cacheFixture(feed: Row[], annotations: Row[] = []) {
+    const calls: Call[] = [];
+    let activeLookups = 0;
+    let maxActiveLookups = 0;
+    const tables: Record<string, Row[]> = {
+        user_redbark: [{ id: "connection", user: "owner" }],
+        redbark_account: [
+            {
+                id: "account",
+                name: "Everyday",
+                user_redbark_id: "connection",
+                user: "owner",
+                deleted_at: null,
+            },
+        ],
+        transaction_rule: [],
+        redbark_transaction: feed,
+        transaction_annotation: annotations,
+        redbark_category: [],
+        merchant: [
+            ...new Set(feed.map((row) => row.merchant_id).filter(Boolean)),
+        ].map((id) => ({ id, merchant_name: `Merchant ${id}` })),
+        recurring_decision: [],
+    };
+    const from = vi.fn((table: string) => {
+        const filters: Filter[] = [];
+        let start = 0;
+        let end = Infinity;
+        const query = {
+            select: vi.fn(() => query),
+            eq: vi.fn((column: string, value: unknown) => {
+                filters.push({ column, operator: "eq", value });
+                return query;
+            }),
+            is: vi.fn((column: string, value: unknown) => {
+                filters.push({ column, operator: "is", value });
+                return query;
+            }),
+            in: vi.fn((column: string, value: unknown[]) => {
+                filters.push({ column, operator: "in", value });
+                return query;
+            }),
+            gte: vi.fn((column: string, value: unknown) => {
+                filters.push({ column, operator: "gte", value });
+                return query;
+            }),
+            lt: vi.fn((column: string, value: unknown) => {
+                filters.push({ column, operator: "lt", value });
+                return query;
+            }),
+            order: vi.fn(() => query),
+            limit: vi.fn((limit: number) => {
+                end = limit - 1;
+                return query;
+            }),
+            range: vi.fn((from: number, to: number) => {
+                start = from;
+                end = to;
+                return query;
+            }),
+            abortSignal: vi.fn(async () => {
+                const params = new URLSearchParams();
+                for (const filter of filters)
+                    params.append(
+                        filter.column,
+                        filter.operator === "in"
+                            ? `in.(${(filter.value as unknown[]).join(",")})`
+                            : `${filter.operator}.${filter.value}`,
+                    );
+                const urlBytes = params.toString().length + 200;
+                calls.push({ table, filters, urlBytes });
+                const lookup = [
+                    "transaction_annotation",
+                    "merchant",
+                    "redbark_category",
+                ].includes(table);
+                if (lookup) {
+                    activeLookups++;
+                    maxActiveLookups = Math.max(
+                        maxActiveLookups,
+                        activeLookups,
+                    );
+                }
+                await new Promise<void>((resolve) => queueMicrotask(resolve));
+                if (lookup) activeLookups--;
+                if (urlBytes > 16_000)
+                    return {
+                        data: null,
+                        error: { code: "", message: "Bad Request" },
+                        count: null,
+                    };
+                const matching = (tables[table] ?? []).filter((row) =>
+                    filters.every((filter) => {
+                        if (filter.operator === "in")
+                            return (filter.value as unknown[]).includes(
+                                row[filter.column],
+                            );
+                        if (filter.operator === "lt")
+                            return (
+                                String(row[filter.column]) <
+                                String(filter.value)
+                            );
+                        if (filter.operator === "gte")
+                            return (
+                                String(row[filter.column]) >=
+                                String(filter.value)
+                            );
+                        return row[filter.column] === filter.value;
+                    }),
+                );
+                return {
+                    data: matching.slice(start, end + 1),
+                    error: null,
+                    count: matching.length,
+                };
+            }),
+        };
+        return query;
+    });
+    mocks.client.mockResolvedValue({ from });
+    return {
+        calls,
+        get maxActiveLookups() {
+            return maxActiveLookups;
+        },
+    };
+}
+
+function transaction(
+    index: number,
+    id = `transaction-${String(index).padStart(5, "0")}-${"x".repeat(64)}`,
+): Row {
+    return {
+        id,
+        user_redbark_id: "connection",
+        account_id: "account",
+        date: "2026-10-01",
+        description: "Cached payment",
+        merchant_name: null,
+        merchant_id: "merchant",
+        amount: -10000,
+        currency: "AUD",
+        status: "posted",
+        category_id: null,
+        deleted_at: null,
+    };
+}
+
+describe("bounded transaction cache lookups", () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it("loads a full recurring scan page without oversized annotation URLs", async () => {
+        const fixture = cacheFixture(
+            Array.from({ length: 500 }, (_, index) => transaction(index)),
+        );
+        await expect(readSuggestions("owner")).resolves.toMatchObject({
+            sampleSize: 500,
+            limited: false,
+        });
+        const lookups = fixture.calls.filter(
+            (call) => call.table === "transaction_annotation",
+        );
+        expect(lookups.length).toBeGreaterThan(1);
+        expect(lookups.every((call) => call.urlBytes < 8000)).toBe(true);
+        expect(fixture.maxActiveLookups).toBeLessThanOrEqual(4);
+        const merchants = fixture.calls.filter(
+            (call) => call.table === "merchant",
+        );
+        expect(merchants).toHaveLength(1);
+        expect(
+            merchants[0].filters.find((filter) => filter.operator === "in")
+                ?.value,
+        ).toEqual(["merchant"]);
+    });
+
+    it("budgets encoded identifier bytes and retains annotation ownership and values", async () => {
+        const feed = Array.from({ length: 50 }, (_, index) =>
+            transaction(index, `${index}-${"界".repeat(120)}`),
+        );
+        const annotations = feed.map((row) => ({
+            user: "owner",
+            user_redbark_id: "connection",
+            account_id: "account",
+            transaction_id: row.id,
+            category: "Utilities",
+            note: "My note",
+            is_transfer: true,
+        }));
+        const fixture = cacheFixture(feed, annotations);
+        const result = await readTransactions("owner", {
+            page: 1,
+            search: "",
+            account: "",
+            from: "2026-10-01",
+            to: "2026-10-01",
+        });
+        expect(result.transactions).toHaveLength(50);
+        expect(
+            result.transactions.every(
+                (row) =>
+                    row.category === "Utilities" &&
+                    row.note === "My note" &&
+                    row.isTransfer &&
+                    row.categorisedBy === "you",
+            ),
+        ).toBe(true);
+        const lookups = fixture.calls.filter(
+            (call) => call.table === "transaction_annotation",
+        );
+        expect(lookups.length).toBeGreaterThan(1);
+        expect(
+            lookups.every(
+                (call) =>
+                    call.urlBytes < 8000 &&
+                    call.filters.some(
+                        (filter) =>
+                            filter.column === "user" &&
+                            filter.value === "owner",
+                    ),
+            ),
+        ).toBe(true);
+    });
+
+    it("does not request merchants when cached transactions have no merchant IDs", async () => {
+        const fixture = cacheFixture([
+            {
+                ...transaction(0),
+                merchant_id: null,
+                merchant_name: "Cached merchant",
+            },
+        ]);
+        const result = await readTransactions("owner", {
+            page: 1,
+            search: "",
+            account: "",
+            from: "",
+            to: "",
+        });
+        expect(result.transactions[0].merchant).toBe("Cached merchant");
+        expect(fixture.calls.some((call) => call.table === "merchant")).toBe(
+            false,
+        );
+    });
+});

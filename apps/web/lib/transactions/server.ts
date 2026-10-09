@@ -1,6 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { createSupabaseServiceClient } from "@repo/database";
+import {
+    createSupabaseServiceClient,
+    type Database as DatabaseSchema,
+} from "@repo/database";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
 import { applyRules, detectRecurring } from "./automation";
 import { fromMinorUnits } from "./money";
@@ -95,6 +98,45 @@ type FeedRow = {
     status: string | null;
     category_id: string | null;
 };
+
+const LOOKUP_IDS = 50;
+const LOOKUP_BYTES = 6000;
+const LOOKUP_CONCURRENCY = 4;
+
+/** PostgREST filters are URL-encoded; bound both count and bytes before the gateway. */
+function lookupBatches(values: string[]): string[][] {
+    const batches: string[][] = [];
+    let batch: string[] = [];
+    let bytes = 0;
+    for (const value of new Set(values)) {
+        const quoted = /[,()]/.test(value) ? `"${value}"` : value;
+        // Includes extra parameter overhead, conservatively budgeting delimiters too.
+        const size = new URLSearchParams({ value: quoted }).toString().length;
+        if (size > LOOKUP_BYTES) {
+            reportWealthFailure(
+                "transactions_lookup_bounds",
+                "reference_too_long",
+            );
+            throw new WealthAccessError(
+                "Your transaction information could not be updated or loaded. Please try again",
+                503,
+            );
+        }
+        if (
+            batch.length &&
+            (batch.length >= LOOKUP_IDS || bytes + size > LOOKUP_BYTES)
+        ) {
+            batches.push(batch);
+            batch = [];
+            bytes = 0;
+        }
+        batch.push(value);
+        bytes += size;
+    }
+    if (batch.length) batches.push(batch);
+    return batches;
+}
+
 async function shape(
     db: Database,
     userId: string,
@@ -102,60 +144,89 @@ async function shape(
     ctx: Awaited<ReturnType<typeof context>>,
 ): Promise<Transaction[]> {
     if (!rows.length) return [];
-    const [annotationsResult, categoriesResult, merchantsResult] =
-        await Promise.all([
-            db
-                .from("transaction_annotation")
-                .select("*")
-                .eq("user", userId)
-                .in(
-                    "transaction_id",
-                    rows.map((row) => row.id),
-                )
-                .limit(1000)
-                .abortSignal(timeout()),
-            db
+    const annotations = new Map<
+        string,
+        DatabaseSchema["public"]["Tables"]["transaction_annotation"]["Row"]
+    >();
+    const categories = new Map<string, string | null>();
+    const merchants = new Map<string, string | null>();
+    const lookups: (() => Promise<void>)[] = [];
+    const annotationGroups = new Map<
+        string,
+        { connection: string; account: string; ids: string[] }
+    >();
+    for (const row of rows) {
+        const key = JSON.stringify([row.user_redbark_id, row.account_id]);
+        const group = annotationGroups.get(key) ?? {
+            connection: row.user_redbark_id,
+            account: row.account_id,
+            ids: [],
+        };
+        group.ids.push(row.id);
+        annotationGroups.set(key, group);
+    }
+    for (const group of annotationGroups.values()) {
+        for (const ids of lookupBatches(group.ids)) {
+            lookups.push(async () => {
+                const result = await db
+                    .from("transaction_annotation")
+                    .select("*")
+                    .eq("user", userId)
+                    .eq("user_redbark_id", group.connection)
+                    .eq("account_id", group.account)
+                    .in("transaction_id", ids)
+                    .limit(ids.length)
+                    .abortSignal(timeout());
+                for (const row of checked(result, "annotations") ?? [])
+                    annotations.set(
+                        JSON.stringify([
+                            row.user_redbark_id,
+                            row.account_id,
+                            row.transaction_id,
+                        ]),
+                        row,
+                    );
+            });
+        }
+    }
+    for (const ids of lookupBatches(ctx.connections)) {
+        lookups.push(async () => {
+            const result = await db
                 .from("redbark_category")
                 .select("id,user_redbark_id,name")
-                .in("user_redbark_id", ctx.connections)
+                .in("user_redbark_id", ids)
                 .is("deleted_at", null)
                 .limit(1000)
-                .abortSignal(timeout()),
-            db
+                .abortSignal(timeout());
+            for (const row of checked(result, "categories") ?? [])
+                categories.set(
+                    JSON.stringify([row.user_redbark_id, row.id]),
+                    row.name,
+                );
+        });
+    }
+    for (const ids of lookupBatches(
+        rows.flatMap((row) => (row.merchant_id ? [row.merchant_id] : [])),
+    )) {
+        lookups.push(async () => {
+            const result = await db
                 .from("merchant")
                 .select("id,merchant_name")
-                .in(
-                    "id",
-                    rows.flatMap((row) =>
-                        row.merchant_id ? [row.merchant_id] : [],
-                    ),
-                )
-                .limit(1000)
-                .abortSignal(timeout()),
-        ]);
-    const annotations = new Map(
-        (checked(annotationsResult, "annotations") ?? []).map((row) => [
-            JSON.stringify([
-                row.user_redbark_id,
-                row.account_id,
-                row.transaction_id,
-            ]),
-            row,
-        ]),
-    );
-    const categories = new Map(
-        (checked(categoriesResult, "categories") ?? []).map((row) => [
-            JSON.stringify([row.user_redbark_id, row.id]),
-            row.name,
-        ]),
-    );
+                .in("id", ids)
+                .limit(ids.length)
+                .abortSignal(timeout());
+            for (const row of checked(result, "merchants") ?? [])
+                merchants.set(row.id, row.merchant_name);
+        });
+    }
+    // Share one concurrency budget across all enrichment families, including empty lists.
+    for (let offset = 0; offset < lookups.length; offset += LOOKUP_CONCURRENCY)
+        await Promise.all(
+            lookups
+                .slice(offset, offset + LOOKUP_CONCURRENCY)
+                .map((lookup) => lookup()),
+        );
     const accounts = new Map(ctx.accounts.map((row) => [row.id, row.name]));
-    const merchants = new Map(
-        (checked(merchantsResult, "merchants") ?? []).map((row) => [
-            row.id,
-            row.merchant_name,
-        ]),
-    );
     return rows.map((row) => {
         const annotation = annotations.get(
             JSON.stringify([row.user_redbark_id, row.account_id, row.id]),
