@@ -1,19 +1,13 @@
 import { keys as auth } from "@repo/auth/keys";
 import { keys as database } from "@repo/database/keys";
 import { keys as observability } from "@repo/observability/keys";
-import { keys as redbark } from "@repo/redbark/keys";
 import { keys as security } from "@repo/security/keys";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod/v4";
 
 export const env = createEnv({
-    extends: [auth(), database(), observability(), security(), redbark()],
+    extends: [auth(), database(), observability(), security()],
     server: {
-        REDBARK_API_URL: z
-            .url()
-            .startsWith("https://api.redbark.com")
-            .default("https://api.redbark.com/v2/")
-            .optional(),
         // SECRET_XERO_API_SECRET: z.string(),
         // SECRET_XERO_API_TENANT_ID: z.string(),
         // SECRET_CLOUDFLARE_WAF_BYPASS_HEADER_KEY: z.string(),
@@ -37,7 +31,6 @@ export const env = createEnv({
         // NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string(),
     },
     runtimeEnv: {
-        REDBARK_API_URL: process.env.REDBARK_API_URL,
         SECRET_HEALTHCHECK_AUTH_KEY: process.env.SECRET_HEALTHCHECK_AUTH_KEY,
     },
 });

@@ -8,6 +8,8 @@ Build an Australian personal-finance application from the existing Stash portal 
 
 Extend the existing Next.js application, NextAuth identity, Supabase database, Redbark ingestion and merchant enrichment. Financial data is accessible only through authenticated server code. NextAuth users are not Supabase Auth users: browser database roles have no financial-table access. Server repositories derive the owner from the verified session and constrain every read and mutation. Atomic operations use service-only invoker functions with explicit ownership predicates, fixed search paths, idempotency, and database constraints.
 
+Portal reads use the cached Supabase Redbark tables; direct Redbark requests belong only in synchronisation workflows. Show cache freshness. This was explicitly reinforced by the user during implementation.
+
 Preserve existing property, vehicle and liability tables. Supplement these with valuation and payment ledgers, budgets, investment trades and distributions, super balances/contributions, savings goals, planning assumptions, and net-worth snapshots. Monetary database values use decimal columns. All linked records must belong to the same owner. Bank data stays authoritative and user categorisation is an overlay, surviving feed refreshes.
 
 ## Reviewable stages

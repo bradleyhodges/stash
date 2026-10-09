@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import {
+    applyRules,
+    budgetOccurrences,
+    detectRecurring,
+    occurrenceDate,
+} from "./automation";
+import type { Transaction, TransactionRule } from "./types";
+
+const transaction = (date: string, amount = -100): Transaction => ({
+    id: date,
+    connectionId: "connection",
+    accountId: "account",
+    accountName: "Everyday",
+    merchant: "Electricity Co",
+    merchantId: "merchant",
+    date,
+    description: "ELECTRICITY",
+    amount,
+    currency: "AUD",
+    status: "posted",
+    category: "Uncategorised",
+    note: "",
+    isTransfer: false,
+    categorisedBy: "bank",
+});
+const rule: TransactionRule = {
+    id: "1",
+    name: "Utilities",
+    pattern: "electricity",
+    category: "Utilities",
+    direction: "expense",
+    isTransfer: false,
+    enabled: true,
+};
+describe("calendar recurrence", () => {
+    it("keeps month-end and leap-year anchors without accumulating drift", () => {
+        expect(occurrenceDate("2024-01-31", "month", 1)).toBe("2024-02-29");
+        expect(occurrenceDate("2024-01-31", "month", 2)).toBe("2024-03-31");
+        expect(occurrenceDate("2024-02-29", "year", 1)).toBe("2025-02-28");
+        expect(occurrenceDate("2024-01-30", "month", 2)).toBe("2024-03-30");
+    });
+    it("projects an old weekly schedule into only the requested month", () => {
+        const rows = budgetOccurrences(
+            [
+                {
+                    id: "bill",
+                    name: "Rent",
+                    amount: 100,
+                    currency: "AUD",
+                    direction: "expense",
+                    frequency: "week",
+                    nextDue: "2020-01-01",
+                },
+            ],
+            "2026-10-01",
+            "2026-10-31",
+        );
+        expect(rows.map((row) => row.date)).toEqual([
+            "2026-10-07",
+            "2026-10-14",
+            "2026-10-21",
+            "2026-10-28",
+        ]);
+    });
+});
+describe("categorisation", () => {
+    it("uses first matching direction-aware rule but never overrides a person", () => {
+        expect(applyRules(transaction("2026-01-01"), [rule]).category).toBe(
+            "Utilities",
+        );
+        expect(
+            applyRules(transaction("2026-01-01", 100), [rule]).category,
+        ).toBe("Uncategorised");
+        expect(
+            applyRules(
+                {
+                    ...transaction("2026-01-01"),
+                    category: "Mine",
+                    categorisedBy: "you",
+                },
+                [rule],
+            ).category,
+        ).toBe("Mine");
+    });
+});
+describe("recurring suggestions", () => {
+    const rows = ["2026-07-31", "2026-08-31", "2026-09-30"].map((date) =>
+        transaction(date),
+    );
+    it("detects a monthly bill and retains its month-end anchor", () => {
+        const result = detectRecurring(rows, "2026-10-09");
+        expect(result).toHaveLength(1);
+        expect(result[0].nextDue).toBe("2026-10-31");
+        expect(result[0].frequency).toBe("month");
+    });
+    it("does not mistake irregular shopping, transfers, stale or pending payments for bills", () => {
+        expect(
+            detectRecurring(
+                rows.map((row, i) => ({ ...row, amount: -20 * (i + 1) })),
+                "2026-10-09",
+            ),
+        ).toHaveLength(0);
+        expect(
+            detectRecurring(
+                rows.map((row) => ({ ...row, isTransfer: true })),
+                "2026-10-09",
+            ),
+        ).toHaveLength(0);
+        expect(
+            detectRecurring(
+                rows.map((row) => ({ ...row, status: "pending" })),
+                "2026-10-09",
+            ),
+        ).toHaveLength(0);
+        expect(detectRecurring(rows, "2027-10-09")).toHaveLength(0);
+    });
+    it("keeps accounts, currencies and direction separate", () => {
+        expect(
+            detectRecurring(
+                rows.map((row, i) => ({ ...row, currency: i ? "AUD" : "USD" })),
+                "2026-10-09",
+            ),
+        ).toHaveLength(0);
+        expect(
+            detectRecurring(
+                rows.map((row, i) => ({ ...row, accountId: String(i) })),
+                "2026-10-09",
+            ),
+        ).toHaveLength(0);
+        expect(
+            detectRecurring(
+                rows.map((row, i) => ({ ...row, amount: i ? -100 : 100 })),
+                "2026-10-09",
+            ),
+        ).toHaveLength(0);
+    });
+    it("does not silently round payments with sub-cent precision into budgets", () => {
+        expect(
+            detectRecurring(
+                rows.map((row) => ({
+                    ...row,
+                    currency: "KWD",
+                    amount: -10.123,
+                })),
+                "2026-10-09",
+            ),
+        ).toHaveLength(0);
+    });
+});

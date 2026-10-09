@@ -1,95 +1,82 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
-    addError,
-    type JSONAPIResponseProps,
-    respond,
-} from "@bradleyhodges/jsonapi";
-import { getSession } from "@repo/auth";
-import { createSupabaseServiceClient } from "@repo/database";
-import { captureSentryException } from "@repo/observability/error";
-import type { TransactionList } from "@repo/redbark/types";
-// import { arcjet } from "@repo/security";
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
-import * as z from "zod/v4";
-import { apiPreflight } from "@/app/utils/apiPreflight";
-import { useRedbark } from "@/lib/redbark";
+    transactionCommand,
+    transactionFilters,
+} from "@/lib/transactions/schemas";
+import {
+    readSuggestions,
+    readTransactions,
+    updateTransactions,
+} from "@/lib/transactions/server";
+import {
+    readWealthJson,
+    validWealthCsrf,
+    WealthAccessError,
+} from "@/lib/wealth/security";
+import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
 export const runtime = "nodejs";
-
-// const formSchema = z.object({
-//     firstName: z.string().min(1, "First name is required"),
-//     lastName: z.string().min(1, "Last name is required"),
-//     email: z.any().optional(),
-//     contactPhone: z.string().min(1, "Contact phone is required"),
-//     avatar: z
-//         .union([z.string(), z.null()])
-//         .optional()
-//         .transform((val) => {
-//             if (!val || typeof val !== "string") return undefined;
-//             try {
-//                 return imagePayloadSchema.parse(JSON.parse(val));
-//             } catch {
-//                 return undefined;
-//             }
-//         }),
-// });
-
-export type SuccessfulResponse = JSONAPIResponseProps<TransactionList["data"]>;
-
-export const POST = async (request: NextRequest) => {
-    // Initialise the Redbark client
-    const redbark = useRedbark();
-
-    // Run preflight validation
-    const preflight = await apiPreflight({
-        request,
-        arcjet: undefined,
-        // params: formSchema,
-    });
-
-    if (preflight instanceof NextResponse) return preflight;
-
-    const { params } = preflight;
-
-    // Authenticate user
-    const user = await getSession();
-    if (!user) {
-        addError(
-            {
-                status: 401,
-                title: "Unauthorized",
-                detail: "You must be logged in to utilise this endpoint",
-            },
-            // @ts-expect-error - jsonapi library types
-            request,
+const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
+function failure(error: unknown) {
+    if (error instanceof WealthAccessError)
+        return NextResponse.json(
+            { error: error.message },
+            { status: error.status, headers },
         );
-        return respond({
-            // @ts-expect-error - jsonapi library types
-            request,
-            status: 401,
-            success: false,
+    reportWealthFailure("transactions_request");
+    return NextResponse.json(
+        { error: "Transactions are temporarily unavailable" },
+        { status: 503, headers },
+    );
+}
+export async function GET(request: NextRequest) {
+    try {
+        const user = await requireWealthUser();
+        if (request.nextUrl.searchParams.get("view") === "suggestions")
+            return NextResponse.json(await readSuggestions(user), { headers });
+        const parsed = transactionFilters.safeParse(
+            Object.fromEntries(request.nextUrl.searchParams),
+        );
+        if (!parsed.success)
+            return NextResponse.json(
+                { error: "Check the search filters and date range" },
+                { status: 400, headers },
+            );
+        return NextResponse.json(await readTransactions(user, parsed.data), {
+            headers,
         });
+    } catch (error) {
+        return failure(error);
     }
-
-    // // Initialise the Supabase server (database) client
-    // const supabase = await createSupabaseServiceClient();
-
-    // List the most current transactions for the account
-    const transactions = await redbark.listTransactions({
-        query: {
-            // TODO: Automate this to get the account from the user's profile
-            account: "acct_2fg4Wo0iSm9bGe512EInDx",
-            limit: 100,
-            from: "2026-10-01",
-        },
-    });
-
-    // Respond with the success status
-    return respond({
-        data: transactions.data,
-        // @ts-expect-error - jsonapi library types
-        request,
-        status: 200,
-        success: true,
-    });
-};
+}
+export async function POST(request: NextRequest) {
+    try {
+        const user = await requireWealthUser();
+        const origin = request.headers.get("origin");
+        if (
+            (origin && origin !== request.nextUrl.origin) ||
+            !validWealthCsrf(
+                request.cookies.get(CSRF_COOKIE_NAME)?.value,
+                request.headers.get(PORTAL_CSRF_HEADER),
+            )
+        )
+            return NextResponse.json(
+                { error: "Reload the page and try again" },
+                { status: 403, headers },
+            );
+        const parsed = transactionCommand.safeParse(
+            await readWealthJson(request),
+        );
+        if (!parsed.success)
+            return NextResponse.json(
+                { error: "Check the required fields and try again" },
+                { status: 400, headers },
+            );
+        return NextResponse.json(await updateTransactions(user, parsed.data), {
+            headers,
+        });
+    } catch (error) {
+        return failure(error);
+    }
+}

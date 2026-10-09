@@ -1,0 +1,67 @@
+"use client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCsrf } from "@/app/context/csrf-provider";
+import type {
+    SuggestionState,
+    TransactionCommand,
+    TransactionState,
+} from "./types";
+
+async function load<T>(url: string, signal: AbortSignal): Promise<T> {
+    const response = await fetch(url, { signal, cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok)
+        throw new Error(body.error || "Unable to load transactions");
+    return body as T;
+}
+export function useTransactions(
+    filters: {
+        page?: number;
+        search?: string;
+        account?: string;
+        from?: string;
+        to?: string;
+    } = {},
+) {
+    const params = new URLSearchParams(
+        Object.entries(filters).map(([key, value]) => [key, String(value)]),
+    );
+    return useQuery({
+        queryKey: ["transactions", params.toString()],
+        queryFn: ({ signal }) =>
+            load<TransactionState>(`/api/transactions?${params}`, signal),
+        staleTime: 30_000,
+        retry: false,
+    });
+}
+export function useSuggestions() {
+    return useQuery({
+        queryKey: ["recurring"],
+        queryFn: ({ signal }) =>
+            load<SuggestionState>("/api/transactions?view=suggestions", signal),
+        staleTime: 120_000,
+        retry: false,
+    });
+}
+export function useTransactionCommand() {
+    const { csrfToken } = useCsrf();
+    const query = useQueryClient();
+    return async (command: TransactionCommand) => {
+        const response = await fetch("/api/transactions", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "x-portal-csrf-token": csrfToken ?? "",
+            },
+            body: JSON.stringify(command),
+        });
+        const body = await response.json();
+        if (!response.ok)
+            throw new Error(body.error || "Unable to save your changes");
+        await Promise.all([
+            query.invalidateQueries({ queryKey: ["transactions"] }),
+            query.invalidateQueries({ queryKey: ["recurring"] }),
+            query.invalidateQueries({ queryKey: ["wealth"] }),
+        ]);
+    };
+}
