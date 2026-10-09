@@ -1,3 +1,4 @@
+import { env } from "@/env.ts";
 import { authorized } from "./auth.ts";
 
 export interface HandlerDependencies {
@@ -16,17 +17,20 @@ export async function handle(
     enqueue: boolean,
     deps: HandlerDependencies,
 ): Promise<Response> {
+    const isDeployedToVercel = env.VERCEL_URL !== undefined;
     const headers = { "Cache-Control": "no-store" };
-    if (!deps.secret || deps.secret.length < 16)
-        return Response.json(
-            { error: "cron_not_configured" },
-            { status: 503, headers },
-        );
-    if (!authorized(request, deps.secret))
-        return Response.json(
-            { error: "unauthorized" },
-            { status: 401, headers },
-        );
+    if (isDeployedToVercel) {
+        if (!deps.secret || deps.secret.length < 16)
+            return Response.json(
+                { error: "cron_not_configured" },
+                { status: 503, headers },
+            );
+        if (!authorized(request, deps.secret))
+            return Response.json(
+                { error: "unauthorized" },
+                { status: 401, headers },
+            );
+    }
     const controller = new AbortController();
     const cancel = () => controller.abort();
     request.signal.addEventListener("abort", cancel, { once: true });

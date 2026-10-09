@@ -2,20 +2,24 @@ import { DesignSystemProvider } from "@repo/design-system";
 import { font, fonts } from "@repo/design-system/fonts";
 import { cn } from "cnfast";
 import type { ReactNode } from "react";
+import { Toaster } from "sonner";
 import { ActivateTextTruncateScroll } from "@/lib/activateTextTruncateScroll";
 import { ErrorBoundary } from "./components/error-boundary";
 import { HapticFeedbackBridge } from "./components/haptics/haptic-feedback-bridge";
 import { CsrfProvider } from "./context/csrf-provider";
 import { TanstackProvider } from "./providers/tanstack";
+import { getCsrfToken } from "./utils/csrf";
 
 import "./styles.css";
-import { Toaster } from "sonner";
 
 type RootLayoutProperties = {
     readonly children: ReactNode;
 };
 
 const RootLayout = async ({ children }: RootLayoutProperties) => {
+    // Get the CSRF token
+    const csrfToken = await getCsrfToken();
+
     return (
         <html
             lang="en"
@@ -34,7 +38,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
                 data-theme="light"
             >
                 <TanstackProvider>
-                    <CsrfProvider csrfToken={null}>
+                    <CsrfProvider csrfToken={csrfToken}>
                         <DesignSystemProvider>
                             <HapticFeedbackBridge />
                             <ErrorBoundary>{children}</ErrorBoundary>

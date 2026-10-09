@@ -111,6 +111,231 @@ export type Database = {
                     },
                 ];
             };
+            employer: {
+                Row: {
+                    au_abn: string | null;
+                    created_at: string;
+                    deleted_at: string | null;
+                    domain: string | null;
+                    id: string;
+                    legal_name: string | null;
+                    modified_at: string | null;
+                };
+                Insert: {
+                    au_abn?: string | null;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    domain?: string | null;
+                    id?: string;
+                    legal_name?: string | null;
+                    modified_at?: string | null;
+                };
+                Update: {
+                    au_abn?: string | null;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    domain?: string | null;
+                    id?: string;
+                    legal_name?: string | null;
+                    modified_at?: string | null;
+                };
+                Relationships: [];
+            };
+            employment: {
+                Row: {
+                    annual_bonus_amount: number | null;
+                    annual_bonus_pay_frequency:
+                        | Database["public"]["Enums"]["money_frequency"]
+                        | null;
+                    annual_bonus_percent: number | null;
+                    annual_salary: number | null;
+                    au_super_percent: number | null;
+                    au_tax_no_taxfree_threshold: boolean;
+                    created_at: string;
+                    deleted_at: string | null;
+                    employer: string | null;
+                    end_date: string | null;
+                    id: string;
+                    linked_pay_account: string | null;
+                    modified_at: string | null;
+                    net_pay: number | null;
+                    pay_currency: string;
+                    pay_day_of_month: number | null;
+                    pay_day_of_week: number | null;
+                    pay_frequency: Database["public"]["Enums"]["salary_frequency"];
+                    resign_date: string | null;
+                    start_date: string;
+                    status: Database["public"]["Enums"]["employment_status"];
+                    type: Database["public"]["Enums"]["employment_type"];
+                    user: string;
+                };
+                Insert: {
+                    annual_bonus_amount?: number | null;
+                    annual_bonus_pay_frequency?:
+                        | Database["public"]["Enums"]["money_frequency"]
+                        | null;
+                    annual_bonus_percent?: number | null;
+                    annual_salary?: number | null;
+                    au_super_percent?: number | null;
+                    au_tax_no_taxfree_threshold?: boolean;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    employer?: string | null;
+                    end_date?: string | null;
+                    id?: string;
+                    linked_pay_account?: string | null;
+                    modified_at?: string | null;
+                    net_pay?: number | null;
+                    pay_currency?: string;
+                    pay_day_of_month?: number | null;
+                    pay_day_of_week?: number | null;
+                    pay_frequency: Database["public"]["Enums"]["salary_frequency"];
+                    resign_date?: string | null;
+                    start_date: string;
+                    status: Database["public"]["Enums"]["employment_status"];
+                    type: Database["public"]["Enums"]["employment_type"];
+                    user: string;
+                };
+                Update: {
+                    annual_bonus_amount?: number | null;
+                    annual_bonus_pay_frequency?:
+                        | Database["public"]["Enums"]["money_frequency"]
+                        | null;
+                    annual_bonus_percent?: number | null;
+                    annual_salary?: number | null;
+                    au_super_percent?: number | null;
+                    au_tax_no_taxfree_threshold?: boolean;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    employer?: string | null;
+                    end_date?: string | null;
+                    id?: string;
+                    linked_pay_account?: string | null;
+                    modified_at?: string | null;
+                    net_pay?: number | null;
+                    pay_currency?: string;
+                    pay_day_of_month?: number | null;
+                    pay_day_of_week?: number | null;
+                    pay_frequency?: Database["public"]["Enums"]["salary_frequency"];
+                    resign_date?: string | null;
+                    start_date?: string;
+                    status?: Database["public"]["Enums"]["employment_status"];
+                    type?: Database["public"]["Enums"]["employment_type"];
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "employment_employer_fkey";
+                        columns: ["employer"];
+                        isOneToOne: false;
+                        referencedRelation: "employer";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "employment_linked_pay_account_fkey";
+                        columns: ["linked_pay_account"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "employment_linked_pay_account_fkey";
+                        columns: ["linked_pay_account"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "employment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            liability: {
+                Row: {
+                    accelarated_payment_rate: number;
+                    created_at: string;
+                    deleted_at: string | null;
+                    id: string;
+                    interest_freq: number;
+                    interest_rate_annum: number | null;
+                    linked_account: string | null;
+                    min_payment_amount: number | null;
+                    min_payment_freq:
+                        | Database["public"]["Enums"]["money_frequency"]
+                        | null;
+                    modified_at: string | null;
+                    name: string | null;
+                    start_balance: number;
+                    start_date: string | null;
+                    type: Database["public"]["Enums"]["liability_type"];
+                    user: string;
+                };
+                Insert: {
+                    accelarated_payment_rate?: number;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    id?: string;
+                    interest_freq?: number;
+                    interest_rate_annum?: number | null;
+                    linked_account?: string | null;
+                    min_payment_amount?: number | null;
+                    min_payment_freq?:
+                        | Database["public"]["Enums"]["money_frequency"]
+                        | null;
+                    modified_at?: string | null;
+                    name?: string | null;
+                    start_balance: number;
+                    start_date?: string | null;
+                    type: Database["public"]["Enums"]["liability_type"];
+                    user: string;
+                };
+                Update: {
+                    accelarated_payment_rate?: number;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    id?: string;
+                    interest_freq?: number;
+                    interest_rate_annum?: number | null;
+                    linked_account?: string | null;
+                    min_payment_amount?: number | null;
+                    min_payment_freq?:
+                        | Database["public"]["Enums"]["money_frequency"]
+                        | null;
+                    modified_at?: string | null;
+                    name?: string | null;
+                    start_balance?: number;
+                    start_date?: string | null;
+                    type?: Database["public"]["Enums"]["liability_type"];
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "liability_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "liability_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "liability_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             merchant: {
                 Row: {
                     country_code: string | null;
@@ -258,6 +483,117 @@ export type Database = {
                     used?: number;
                 };
                 Relationships: [];
+            };
+            property: {
+                Row: {
+                    address_city: string | null;
+                    address_line_1: string | null;
+                    address_line_2: string | null;
+                    address_postcode: string | null;
+                    address_state: string | null;
+                    au_realestate_property_id: string | null;
+                    created_at: string;
+                    current_value: number;
+                    deleted_at: string | null;
+                    id: string;
+                    is_manage_value: boolean | null;
+                    is_primary_residence: boolean;
+                    loan1_linked_liability: string | null;
+                    loan2_linked_liability: string | null;
+                    loan3_linked_liability: string | null;
+                    loan4_linked_liability: string | null;
+                    modified_at: string | null;
+                    move_in_date: string | null;
+                    move_out_date: string | null;
+                    name: string | null;
+                    purchase_value: number;
+                    user: string;
+                };
+                Insert: {
+                    address_city?: string | null;
+                    address_line_1?: string | null;
+                    address_line_2?: string | null;
+                    address_postcode?: string | null;
+                    address_state?: string | null;
+                    au_realestate_property_id?: string | null;
+                    created_at?: string;
+                    current_value: number;
+                    deleted_at?: string | null;
+                    id?: string;
+                    is_manage_value?: boolean | null;
+                    is_primary_residence?: boolean;
+                    loan1_linked_liability?: string | null;
+                    loan2_linked_liability?: string | null;
+                    loan3_linked_liability?: string | null;
+                    loan4_linked_liability?: string | null;
+                    modified_at?: string | null;
+                    move_in_date?: string | null;
+                    move_out_date?: string | null;
+                    name?: string | null;
+                    purchase_value: number;
+                    user: string;
+                };
+                Update: {
+                    address_city?: string | null;
+                    address_line_1?: string | null;
+                    address_line_2?: string | null;
+                    address_postcode?: string | null;
+                    address_state?: string | null;
+                    au_realestate_property_id?: string | null;
+                    created_at?: string;
+                    current_value?: number;
+                    deleted_at?: string | null;
+                    id?: string;
+                    is_manage_value?: boolean | null;
+                    is_primary_residence?: boolean;
+                    loan1_linked_liability?: string | null;
+                    loan2_linked_liability?: string | null;
+                    loan3_linked_liability?: string | null;
+                    loan4_linked_liability?: string | null;
+                    modified_at?: string | null;
+                    move_in_date?: string | null;
+                    move_out_date?: string | null;
+                    name?: string | null;
+                    purchase_value?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "property_loan1_linked_liability_fkey";
+                        columns: ["loan1_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "property_loan2_linked_liability_fkey";
+                        columns: ["loan2_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "property_loan3_linked_liability_fkey";
+                        columns: ["loan3_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "property_loan4_linked_liability_fkey";
+                        columns: ["loan4_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "property_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
             };
             redbark_account: {
                 Row: {
@@ -1071,6 +1407,95 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            user_preferences: {
+                Row: {
+                    asset_alloc_cash: number;
+                    asset_alloc_crypto: number;
+                    asset_alloc_etf: number;
+                    asset_alloc_securities: number;
+                    assumed_securities_market_return: number;
+                    au_capital_gains_long_term_tax_rate: number | null;
+                    au_capital_gains_short_term_tax_rate: number | null;
+                    au_income_tax_rate:
+                        | Database["public"]["Enums"]["au_tax_brackets"]
+                        | null;
+                    au_medicare_exemption: Database["public"]["Enums"]["au_medicare_exemption_type"];
+                    au_mls_surcharge_payable: boolean;
+                    au_tax_nonresident: boolean;
+                    au_tax_working_holiday_maker: boolean;
+                    cash_savings_target: number | null;
+                    crypto_pricing_source:
+                        | Database["public"]["Enums"]["crypto_price_source"]
+                        | null;
+                    crypto_trans_fee: number | null;
+                    emergency_fund_months: number | null;
+                    eoy_cash_goal: number | null;
+                    modified_at: string;
+                    start_of_week: number;
+                    user: string;
+                };
+                Insert: {
+                    asset_alloc_cash?: number;
+                    asset_alloc_crypto?: number;
+                    asset_alloc_etf?: number;
+                    asset_alloc_securities?: number;
+                    assumed_securities_market_return?: number;
+                    au_capital_gains_long_term_tax_rate?: number | null;
+                    au_capital_gains_short_term_tax_rate?: number | null;
+                    au_income_tax_rate?:
+                        | Database["public"]["Enums"]["au_tax_brackets"]
+                        | null;
+                    au_medicare_exemption?: Database["public"]["Enums"]["au_medicare_exemption_type"];
+                    au_mls_surcharge_payable?: boolean;
+                    au_tax_nonresident?: boolean;
+                    au_tax_working_holiday_maker?: boolean;
+                    cash_savings_target?: number | null;
+                    crypto_pricing_source?:
+                        | Database["public"]["Enums"]["crypto_price_source"]
+                        | null;
+                    crypto_trans_fee?: number | null;
+                    emergency_fund_months?: number | null;
+                    eoy_cash_goal?: number | null;
+                    modified_at?: string;
+                    start_of_week?: number;
+                    user: string;
+                };
+                Update: {
+                    asset_alloc_cash?: number;
+                    asset_alloc_crypto?: number;
+                    asset_alloc_etf?: number;
+                    asset_alloc_securities?: number;
+                    assumed_securities_market_return?: number;
+                    au_capital_gains_long_term_tax_rate?: number | null;
+                    au_capital_gains_short_term_tax_rate?: number | null;
+                    au_income_tax_rate?:
+                        | Database["public"]["Enums"]["au_tax_brackets"]
+                        | null;
+                    au_medicare_exemption?: Database["public"]["Enums"]["au_medicare_exemption_type"];
+                    au_mls_surcharge_payable?: boolean;
+                    au_tax_nonresident?: boolean;
+                    au_tax_working_holiday_maker?: boolean;
+                    cash_savings_target?: number | null;
+                    crypto_pricing_source?:
+                        | Database["public"]["Enums"]["crypto_price_source"]
+                        | null;
+                    crypto_trans_fee?: number | null;
+                    emergency_fund_months?: number | null;
+                    eoy_cash_goal?: number | null;
+                    modified_at?: string;
+                    start_of_week?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "user_preferences_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: true;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             user_redbark: {
                 Row: {
                     account_id: string;
@@ -1126,6 +1551,105 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "user_redbark_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            vehicle: {
+                Row: {
+                    added_value_accessories: number | null;
+                    average_annual_kms: number | null;
+                    build_year: number | null;
+                    colour: string | null;
+                    condition: number | null;
+                    created_at: string;
+                    current_value: number;
+                    deleted_at: string | null;
+                    garaging_state: string | null;
+                    id: string;
+                    insurance_linked_budget: string | null;
+                    is_manage_value: boolean | null;
+                    loan_linked_liability: string | null;
+                    make: string | null;
+                    model: string | null;
+                    model_year: number | null;
+                    modified_at: string | null;
+                    name: string | null;
+                    purchase_value: number;
+                    registration_linked_budget: string | null;
+                    registration_number: string | null;
+                    registration_state: string | null;
+                    servicing_linked_budget: string | null;
+                    user: string;
+                    vin: string | null;
+                };
+                Insert: {
+                    added_value_accessories?: number | null;
+                    average_annual_kms?: number | null;
+                    build_year?: number | null;
+                    colour?: string | null;
+                    condition?: number | null;
+                    created_at?: string;
+                    current_value: number;
+                    deleted_at?: string | null;
+                    garaging_state?: string | null;
+                    id?: string;
+                    insurance_linked_budget?: string | null;
+                    is_manage_value?: boolean | null;
+                    loan_linked_liability?: string | null;
+                    make?: string | null;
+                    model?: string | null;
+                    model_year?: number | null;
+                    modified_at?: string | null;
+                    name?: string | null;
+                    purchase_value: number;
+                    registration_linked_budget?: string | null;
+                    registration_number?: string | null;
+                    registration_state?: string | null;
+                    servicing_linked_budget?: string | null;
+                    user: string;
+                    vin?: string | null;
+                };
+                Update: {
+                    added_value_accessories?: number | null;
+                    average_annual_kms?: number | null;
+                    build_year?: number | null;
+                    colour?: string | null;
+                    condition?: number | null;
+                    created_at?: string;
+                    current_value?: number;
+                    deleted_at?: string | null;
+                    garaging_state?: string | null;
+                    id?: string;
+                    insurance_linked_budget?: string | null;
+                    is_manage_value?: boolean | null;
+                    loan_linked_liability?: string | null;
+                    make?: string | null;
+                    model?: string | null;
+                    model_year?: number | null;
+                    modified_at?: string | null;
+                    name?: string | null;
+                    purchase_value?: number;
+                    registration_linked_budget?: string | null;
+                    registration_number?: string | null;
+                    registration_state?: string | null;
+                    servicing_linked_budget?: string | null;
+                    user?: string;
+                    vin?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "vehicle_loan_linked_liability_fkey";
+                        columns: ["loan_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -1257,7 +1781,41 @@ export type Database = {
             to_base32: { Args: { n: number; width: number }; Returns: string };
         };
         Enums: {
-            [_ in never]: never;
+            au_medicare_exemption_type: "none" | "full" | "half";
+            au_tax_brackets: "0" | "15" | "30" | "37" | "45";
+            crypto_price_source: "coinmarketcap" | "coingecko";
+            employment_status:
+                | "employed"
+                | "waiting_start"
+                | "resigned"
+                | "terminated"
+                | "long_leave"
+                | "other";
+            employment_type:
+                | "full"
+                | "casual"
+                | "part"
+                | "contractor"
+                | "subcontractor"
+                | "temp"
+                | "intern"
+                | "other";
+            liability_type:
+                | "car"
+                | "credit_card"
+                | "telephone"
+                | "loan"
+                | "tax"
+                | "bill"
+                | "other";
+            money_frequency:
+                | "annum"
+                | "month"
+                | "fortnight"
+                | "week"
+                | "day"
+                | "percent";
+            salary_frequency: "m" | "x2m" | "2m" | "w" | "2w" | "4w";
         };
         CompositeTypes: {
             [_ in never]: never;
@@ -2167,7 +2725,47 @@ export type CompositeTypes<
 
 export const Constants = {
     public: {
-        Enums: {},
+        Enums: {
+            au_medicare_exemption_type: ["none", "full", "half"],
+            au_tax_brackets: ["0", "15", "30", "37", "45"],
+            crypto_price_source: ["coinmarketcap", "coingecko"],
+            employment_status: [
+                "employed",
+                "waiting_start",
+                "resigned",
+                "terminated",
+                "long_leave",
+                "other",
+            ],
+            employment_type: [
+                "full",
+                "casual",
+                "part",
+                "contractor",
+                "subcontractor",
+                "temp",
+                "intern",
+                "other",
+            ],
+            liability_type: [
+                "car",
+                "credit_card",
+                "telephone",
+                "loan",
+                "tax",
+                "bill",
+                "other",
+            ],
+            money_frequency: [
+                "annum",
+                "month",
+                "fortnight",
+                "week",
+                "day",
+                "percent",
+            ],
+            salary_frequency: ["m", "x2m", "2m", "w", "2w", "4w"],
+        },
     },
     realtime: {
         Enums: {

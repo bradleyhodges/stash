@@ -1,4 +1,8 @@
-import { IconPasswordUser, IconUsersGroup } from "@tabler/icons-react";
+import {
+    IconCreditCardHand,
+    IconPasswordUser,
+    IconUsersGroup,
+} from "@tabler/icons-react";
 import { CogIcon, MailsIcon, ToolCaseIcon, UsersIcon } from "lucide-react";
 
 export const routes: Record<string, Route> = {
@@ -25,86 +29,86 @@ export const routes: Record<string, Route> = {
         name: "Home",
         breadcrumb: "Home",
     },
-    users: {
-        path: "/users",
-        name: "Business Users & Directory",
-        breadcrumb: "Business Users & Directory",
-        icon: IconPasswordUser,
+    transactions: {
+        path: "/transactions",
+        name: "Transactions",
+        breadcrumb: "Transactions",
+        icon: IconCreditCardHand,
         children: {
-            manageUser: {
-                path: "/users/:id",
-                name: "Manage User",
-                breadcrumb: "Manage User",
+            viewTransaction: {
+                path: "/transaction/:id",
+                name: "View Transaction",
+                breadcrumb: "View Transaction",
             },
         },
     },
-    teams: {
-        path: "/teams",
-        name: "Teams",
-        breadcrumb: "Teams",
-        icon: IconUsersGroup,
-        children: {
-            manageTeam: {
-                path: "/teams/:id",
-                name: "Manage Team",
-                breadcrumb: "Manage Team",
-            },
-        },
-    },
-    iam: {
-        path: "/iam",
-        name: "Identity & Access Management",
-        breadcrumb: "Identity & Access Management",
-        icon: UsersIcon,
-        children: {
-            index: {
-                path: "/iam/overview",
-                name: "Overview",
-                breadcrumb: "Overview",
-            },
-            provisioning: {
-                path: "/iam/provisioning",
-                name: "Workforce User Provisioning",
-                breadcrumb: "Workforce User Provisioning",
-            },
-            termination: {
-                path: "/iam/termination",
-                name: "Workforce User Termination",
-                breadcrumb: "Workforce User Termination",
-            },
-        },
-    },
-    distributionGroups: {
-        path: "/distribution-groups",
-        name: "Distribution Groups",
-        breadcrumb: "Mail-Enabled Universal Distribution Groups",
-        icon: MailsIcon,
-        children: {
-            index: {
-                path: "/distribution-groups",
-                name: "All Groups",
-                breadcrumb: "All Groups",
-            },
-            createGroup: {
-                path: "/distribution-groups/create-group",
-                name: "Create Group",
-                breadcrumb: "Create Group",
-            },
-        },
-    },
-    toolbox: {
-        path: "/toolbox",
-        name: "Toolbox",
-        breadcrumb: "Toolbox",
-        icon: ToolCaseIcon,
-        children: {
-            registration: {
-                path: "/toolbox/registration",
-                name: "Bob UPN Reservation Tool",
-                breadcrumb: "Bob UPN Reservation Tool",
-            },
-        },
-    },
+    // teams: {
+    //     path: "/teams",
+    //     name: "Teams",
+    //     breadcrumb: "Teams",
+    //     icon: IconUsersGroup,
+    //     children: {
+    //         manageTeam: {
+    //             path: "/teams/:id",
+    //             name: "Manage Team",
+    //             breadcrumb: "Manage Team",
+    //         },
+    //     },
+    // },
+    // iam: {
+    //     path: "/iam",
+    //     name: "Identity & Access Management",
+    //     breadcrumb: "Identity & Access Management",
+    //     icon: UsersIcon,
+    //     children: {
+    //         index: {
+    //             path: "/iam/overview",
+    //             name: "Overview",
+    //             breadcrumb: "Overview",
+    //         },
+    //         provisioning: {
+    //             path: "/iam/provisioning",
+    //             name: "Workforce User Provisioning",
+    //             breadcrumb: "Workforce User Provisioning",
+    //         },
+    //         termination: {
+    //             path: "/iam/termination",
+    //             name: "Workforce User Termination",
+    //             breadcrumb: "Workforce User Termination",
+    //         },
+    //     },
+    // },
+    // distributionGroups: {
+    //     path: "/distribution-groups",
+    //     name: "Distribution Groups",
+    //     breadcrumb: "Mail-Enabled Universal Distribution Groups",
+    //     icon: MailsIcon,
+    //     children: {
+    //         index: {
+    //             path: "/distribution-groups",
+    //             name: "All Groups",
+    //             breadcrumb: "All Groups",
+    //         },
+    //         createGroup: {
+    //             path: "/distribution-groups/create-group",
+    //             name: "Create Group",
+    //             breadcrumb: "Create Group",
+    //         },
+    //     },
+    // },
+    // toolbox: {
+    //     path: "/toolbox",
+    //     name: "Toolbox",
+    //     breadcrumb: "Toolbox",
+    //     icon: ToolCaseIcon,
+    //     children: {
+    //         registration: {
+    //             path: "/toolbox/registration",
+    //             name: "Bob UPN Reservation Tool",
+    //             breadcrumb: "Bob UPN Reservation Tool",
+    //         },
+    //     },
+    // },
 };
 
 export type Route = {

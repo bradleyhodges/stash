@@ -1,4 +1,4 @@
-import { signIn } from "@repo/auth/client";
+import type { Database } from "@repo/database";
 import { createSupabaseServiceClient } from "@repo/database";
 import type {
     GetServerSidePropsContext,
@@ -14,6 +14,26 @@ import { ZodError } from "zod";
 import { verifyPassword } from "./crypto";
 import { keys as env } from "./keys";
 import { signInSchema } from "./schema";
+
+export type SessionUser = Omit<
+    Database["public"]["Tables"]["User"]["Row"],
+    "password"
+>;
+
+declare module "next-auth" {
+    /**
+     * Returned by `auth`, `useSession`, `getSession` and received as a prop on the `SessionProvider` React Context
+     */
+    interface Session {
+        user: SessionUser &
+            /**
+             * By default, TypeScript merges new interface properties and overwrites existing ones.
+             * In this case, the default session user properties will be overwritten,
+             * with the new ones defined above. To keep the default session user properties,
+             * you need to add them back into the newly declared interface.
+             */ DefaultSession["user"];
+    }
+}
 
 const authPages = {
     signIn: "/auth",
@@ -73,7 +93,12 @@ export const config = {
                     let user = null;
 
                     // logic to verify if the user exists
-                    user = await getUserFromDb(credentials.username);
+                    user = (await getUserFromDb(username)) as Omit<
+                        Awaited<ReturnType<typeof getUserFromDb>>,
+                        "password"
+                    > & {
+                        password?: string | null | undefined;
+                    };
 
                     if (!user) {
                         // No user found, so this is their first attempt to login
@@ -83,18 +108,19 @@ export const config = {
 
                     // Verify the user's password
                     if (
-                        !(await verifyPassword(
-                            credentials?.password,
-                            user?.passwordHash ?? "",
-                        ))
+                        !(await verifyPassword(password, user?.password ?? ""))
                     ) {
                         // No user found, so this is their first attempt to login
                         // Optionally, this is also the place you could do a user registration
                         throw new Error("Invalid credentials.");
                     }
 
-                    // return user object with their profile data
-                    return user;
+                    // Remove the password from the user object
+                    user.password = undefined;
+                    delete user.password;
+
+                    // Return the user object without the password
+                    return user as unknown as SessionUser;
                 } catch (error) {
                     if (error instanceof ZodError) {
                         // Return `null` to indicate that the credentials are invalid
@@ -105,13 +131,10 @@ export const config = {
             },
         }),
     ],
-
     session: {
         strategy: "jwt",
     },
-
     pages: authPages,
-
     callbacks: {
         redirect({ url, baseUrl }) {
             return getRedirectUrl(url, baseUrl);
@@ -142,13 +165,7 @@ const getUserFromDb = async (username: string) => {
     }
 
     // Return the user data
-    return {
-        id: data.id,
-        username: data.username,
-        name: data.name,
-        email: data.email,
-        passwordHash: data.password,
-    };
+    return data;
 };
 
 /**

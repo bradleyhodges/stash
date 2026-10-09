@@ -10,7 +10,7 @@ import {
     SidebarMenuSub,
     SidebarResizeHandle,
 } from "@repo/design-system/components/kumo/components/sidebar";
-import { IconPasswordUser } from "@tabler/icons-react";
+import { IconCreditCardHand, IconPasswordUser } from "@tabler/icons-react";
 import {
     CogIcon,
     HouseIcon,
@@ -39,56 +39,56 @@ const standaloneLinks: StandaloneNavigationItem[] = [
         position: "bottom",
     },
     {
-        title: "Business Users & Directory",
-        href: routes.users.path,
-        icon: IconPasswordUser,
+        title: "Transactions",
+        href: routes.transactions.path,
+        icon: IconCreditCardHand,
     },
 ];
 
 const navigation: NavigationSection[] = [
-    {
-        title: "Identity & Access Management",
-        icon: UsersIcon,
-        items: [
-            {
-                title: "Overview",
-                href: routes.iam.children?.index?.path ?? routes.iam.path,
-            },
-            {
-                title: "Workforce User Provisioning",
-                href:
-                    routes.iam.children?.provisioning?.path ?? routes.iam.path,
-            },
-            {
-                title: "Workforce User Termination",
-                href: routes.iam.children?.termination?.path ?? routes.iam.path,
-            },
-        ],
-    },
-    {
-        title: "Email Distribution Groups",
-        icon: MailsIcon,
-        items: [
-            {
-                title: "All Groups",
-                href:
-                    routes.distributionGroups.children?.index?.path ??
-                    routes.distributionGroups.path,
-            },
-        ],
-    },
-    {
-        title: "Toolbox",
-        icon: ToolCaseIcon,
-        items: [
-            {
-                title: "Bob UPN Reservation Tool",
-                href:
-                    routes.toolbox.children?.registration?.path ??
-                    routes.toolbox.path,
-            },
-        ],
-    },
+    // {
+    //     title: "Identity & Access Management",
+    //     icon: UsersIcon,
+    //     items: [
+    //         {
+    //             title: "Overview",
+    //             href: routes.iam.children?.index?.path ?? routes.iam.path,
+    //         },
+    //         {
+    //             title: "Workforce User Provisioning",
+    //             href:
+    //                 routes.iam.children?.provisioning?.path ?? routes.iam.path,
+    //         },
+    //         {
+    //             title: "Workforce User Termination",
+    //             href: routes.iam.children?.termination?.path ?? routes.iam.path,
+    //         },
+    //     ],
+    // },
+    // {
+    //     title: "Email Distribution Groups",
+    //     icon: MailsIcon,
+    //     items: [
+    //         {
+    //             title: "All Groups",
+    //             href:
+    //                 routes.distributionGroups.children?.index?.path ??
+    //                 routes.distributionGroups.path,
+    //         },
+    //     ],
+    // },
+    // {
+    //     title: "Toolbox",
+    //     icon: ToolCaseIcon,
+    //     items: [
+    //         {
+    //             title: "Bob UPN Reservation Tool",
+    //             href:
+    //                 routes.toolbox.children?.registration?.path ??
+    //                 routes.toolbox.path,
+    //         },
+    //     ],
+    // },
 ];
 
 type StandaloneNavigationItem = Omit<NavigationItem, "children"> & {

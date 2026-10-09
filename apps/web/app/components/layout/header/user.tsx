@@ -24,9 +24,7 @@ export const HeaderUser = () => {
 
     if (!user) return null;
 
-    const initials = `${user.employee.FirstName?.charAt(0) ?? ""}${
-        user.employee.LastName?.charAt(0) ?? ""
-    }`;
+    const initials = user?.user?.name?.charAt(0) ?? "";
 
     return (
         <div className="flex flex-row items-center gap-2">
@@ -41,8 +39,8 @@ export const HeaderUser = () => {
                     >
                         <Avatar className="relative z-10 size-8 rounded-full">
                             <AvatarImage
-                                src={user?.employee?.Avatar ?? undefined}
-                                alt={`${user?.employee?.FirstName} ${user?.employee?.LastName}`}
+                                src={user?.user?.image ?? undefined}
+                                alt={`${user?.user?.name}`}
                             />
 
                             <AvatarFallback className="rounded-lg">
@@ -58,12 +56,11 @@ export const HeaderUser = () => {
                 >
                     <DropdownMenuLabel className="flex min-w-0 flex-col gap-1 px-3 py-2">
                         <span className="truncate font-medium text-kumo-default text-sm">
-                            {user?.employee?.FirstName}{" "}
-                            {user?.employee?.LastName}
+                            {user?.user?.name}{" "}
                         </span>
 
                         <span className="truncate font-normal text-kumo-subtle text-xs">
-                            {user?.employee?.WorkEmail}
+                            {user?.user?.email}
                         </span>
                     </DropdownMenuLabel>
 

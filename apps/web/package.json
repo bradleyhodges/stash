@@ -12,6 +12,7 @@
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
+        "@arcjet/ip": "1.9.1",
         "@bradleyhodges/jsonapi": "^7.2.5",
         "@bradleyhodges/sfsymbols": "^7.0.4",
         "@bradleyhodges/sfsymbols-react": "^7.0.4",
@@ -32,6 +33,7 @@
         "@tanstack/react-query": "^5.101.4",
         "cn": "^0.4.0",
         "cnfast": "^0.1.0",
+        "currency.js": "^2.0.4",
         "dayjs": "^1.11.21",
         "framer-motion": "^12.43.0",
         "libphonenumber-js": "^1.13.10",

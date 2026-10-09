@@ -1,6 +1,15 @@
 import { middleware as authMiddleware } from "@repo/auth";
 import { noseconeMiddleware, noseconeOptions } from "@repo/security/middleware";
 import type { NextFetchEvent, NextProxy, NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { resolveDeferredLaunchProxyRewrite } from "@/app/utils/deferred-launch-proxy";
+import {
+    CSRF_COOKIE_NAME,
+    CSRF_COOKIE_OPTIONS,
+    PORTAL_CSRF_HEADER,
+    resolvePortalCsrfToken,
+} from "@/lib/auth/csrf-token";
+import { applyPortalContentSecurityPolicyReportOnly } from "@/lib/content-security-policy";
 
 // Initialise the security headers middleware
 const securityHeaders = noseconeMiddleware(noseconeOptions);
@@ -32,9 +41,29 @@ const applyPrivateNoStoreHeaders = (response: Response) => {
 
 const applyMissingHeaders = (response: Response, fallback: Response) => {
     fallback.headers.forEach((value, key) => {
-        if (!response.headers.has(key)) {
-            response.headers.set(key, value);
+        if (
+            response.headers.has(key) ||
+            key.toLowerCase().startsWith("x-middleware-")
+        ) {
+            return;
         }
+
+        response.headers.set(key, value);
+    });
+};
+
+const applyPortalCsrfCookie = (
+    response: Response,
+    request: NextRequest,
+    token: string,
+) => {
+    if (!(response instanceof NextResponse)) {
+        return;
+    }
+
+    response.cookies.set(CSRF_COOKIE_NAME, token, {
+        ...CSRF_COOKIE_OPTIONS,
+        secure: request.nextUrl.protocol === "https:",
     });
 };
 
@@ -58,11 +87,59 @@ const runAuthMiddleware = authMiddleware as unknown as (
 ) => ReturnType<NextProxy>;
 
 export const proxy: NextProxy = async (request, event) => {
-    const [securityResponse, authResult] = await Promise.all([
+    const { token: csrfToken } = resolvePortalCsrfToken(
+        request.cookies.get(CSRF_COOKIE_NAME)?.value,
+    );
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set(PORTAL_CSRF_HEADER, csrfToken);
+
+    const [noseconeResponse, authResult] = await Promise.all([
         securityHeaders(),
         runAuthMiddleware(request, event),
     ]);
-    const response = resolveResponse(authResult, securityResponse);
+    const securityResponse = NextResponse.next({
+        request: {
+            headers: requestHeaders,
+        },
+    });
+
+    noseconeResponse.headers.forEach((value, key) => {
+        if (key.toLowerCase() === "x-middleware-next") {
+            return;
+        }
+
+        securityResponse.headers.set(key, value);
+    });
+
+    const deferredLaunchRewrite = resolveDeferredLaunchProxyRewrite(
+        request.nextUrl.pathname,
+    );
+
+    if (deferredLaunchRewrite) {
+        const response = rewriteToSecurityPage(
+            request,
+            deferredLaunchRewrite.pathname,
+            deferredLaunchRewrite.status,
+            requestHeaders,
+        );
+        applySecurityHeadersToRewrite(securityResponse, response);
+        applyPrivateNoStoreHeaders(response);
+        applyPortalCsrfCookie(response, request, csrfToken);
+
+        return response;
+    }
+
+    const response = await Promise.resolve(
+        resolveResponse(authResult, securityResponse),
+    ).then(async (response) => {
+        if (shouldApplyPrivateNoStore(request.nextUrl.pathname)) {
+            applyPrivateNoStoreHeaders(response as NextResponse);
+        }
+
+        applyLaunchSecurityHeaders(response as NextResponse);
+
+        return response;
+    });
 
     if (shouldApplyPrivateNoStore(request.nextUrl.pathname)) {
         applyPrivateNoStoreHeaders(response);
@@ -79,6 +156,7 @@ export const proxy: NextProxy = async (request, event) => {
 
     // Drop the "x-powered-by" header
     response.headers.delete("x-powered-by");
+    applyPortalCsrfCookie(response, request, csrfToken);
 
     return response;
 };
@@ -94,4 +172,43 @@ export const config = {
         // Always run for API routes
         "/(api|trpc)(.*)",
     ],
+};
+
+const rewriteToSecurityPage = (
+    request: NextRequest,
+    pathname: string,
+    status: number,
+    requestHeaders?: Headers,
+) =>
+    NextResponse.rewrite(new URL(pathname, request.url), {
+        request: requestHeaders ? { headers: requestHeaders } : undefined,
+        status,
+    });
+
+const rewriteToAutomatedTrafficPage = (request: NextRequest) =>
+    rewriteToSecurityPage(request, "/error-pages/automated-traffic", 403);
+
+const copyResponseHeaders = (source: NextResponse, target: NextResponse) => {
+    source.headers.forEach((value, key) => {
+        const normalizedKey = key.toLowerCase();
+
+        if (
+            normalizedKey !== "set-cookie" &&
+            !normalizedKey.startsWith("x-middleware-")
+        ) {
+            target.headers.set(key, value);
+        }
+    });
+};
+
+const applyLaunchSecurityHeaders = (response: NextResponse) => {
+    applyPortalContentSecurityPolicyReportOnly(response);
+};
+
+const applySecurityHeadersToRewrite = (
+    source: NextResponse,
+    target: NextResponse,
+) => {
+    copyResponseHeaders(source, target);
+    applyLaunchSecurityHeaders(target);
 };

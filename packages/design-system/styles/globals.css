@@ -7,10 +7,9 @@
 @source "../components/kumo/**/*.{js,jsx,ts,tsx}";
 @source "../**/*.{ts,tsx}";
 
-@custom-variant dark (&:where(
-    [data-theme="force-dark"],
-    [data-theme="force-dark"] *
-));
+@custom-variant dark (
+    &:where([data-theme="force-dark"], [data-theme="force-dark"] *)
+);
 
 @theme inline {
     --color-kumo-muted: var(--color-neutral-100, oklch(87% 0 0));
@@ -331,19 +330,20 @@
     .maplibregl-popup-tip {
         @apply hidden!;
     }
-  .maplibregl-ctrl-attrib {
-    @apply bg-background! text-muted-foreground! border-border! rounded-md! border! shadow-sm!;
+    .maplibregl-ctrl-attrib {
+        @apply bg-background! text-muted-foreground! border-border! rounded-md! border! shadow-sm!;
     }
-  .maplibregl-ctrl-attrib a {
-    @apply text-muted-foreground!;
+    .maplibregl-ctrl-attrib a {
+        @apply text-muted-foreground!;
     }
-  .maplibregl-ctrl-attrib a:hover {
-    @apply text-foreground!;
+    .maplibregl-ctrl-attrib a:hover {
+        @apply text-foreground!;
     }
-  .maplibregl-ctrl-attrib-button {
-    @apply bg-transparent! dark:invert;
+    .maplibregl-ctrl-attrib-button {
+        @apply bg-transparent! dark:invert;
     }
 }
+
 @layer base {
     :root {
         --background: oklch(1 0 0);
@@ -487,6 +487,15 @@
     --success-foreground: var(--color-emerald-400);
     --warning: var(--color-amber-500);
     --warning-foreground: var(--color-amber-400);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-figtree), var(--font-sans);
 }
 
 .font-sans {

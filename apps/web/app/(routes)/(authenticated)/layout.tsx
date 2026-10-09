@@ -1,3 +1,4 @@
+import type { Session } from "@repo/auth";
 import { getSession } from "@repo/auth";
 import { TimeZoneProvider } from "@repo/design-system/components/time/timezone-provider";
 import {
@@ -9,7 +10,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AuthenticatedLayout } from "@/app/components/layout";
 import { UserProvider } from "@/app/context/user/provider";
-import { getEmployeeFromId } from "@/app/utils/getEmployeeFromId";
+import { getUserFromSession } from "@/app/utils/getUserFromSession";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +24,11 @@ const AuthenticatedSubroutesLayout = async ({
     // Get the current session
     const session = await getSession();
 
-    // Get the current user's employee information
-    // TODO: Replace with the actual user's ID
-    const employee = await getEmployeeFromId("675");
+    // Get the current user's information
+    const user = await getUserFromSession(session as Session);
 
     // If the user is not logged in, redirect to the login page
-    if (!session) {
+    if (!session || !user) {
         return redirect("/auth");
     }
 
@@ -39,8 +39,18 @@ const AuthenticatedSubroutesLayout = async ({
         (await cookies()).get(TIME_ZONE_COOKIE)?.value,
     );
 
+    // Remove the password and redbark api keys from the user object
+    const {
+        password,
+        redbark_api_key,
+        ...userWithoutPasswordAndRedbarkApiKeys
+    } = user;
+
     return (
-        <UserProvider session={session} employee={employee}>
+        <UserProvider
+            session={session}
+            user={userWithoutPasswordAndRedbarkApiKeys}
+        >
             <TimeZoneProvider initialZone={zoneHint}>
                 <AuthenticatedLayout>{children}</AuthenticatedLayout>
             </TimeZoneProvider>

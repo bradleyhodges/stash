@@ -24,7 +24,8 @@ export const useApi = <T>(
     const { path, queryKeyPath } = toApiPath(url);
 
     return useQuery({
-        queryKey: [queryKeyPath, ...queryKey],
+        queryKey: [queryKeyPath, csrfToken, ...queryKey],
+        enabled: Boolean(csrfToken),
         queryFn: async () => {
             const headers = new Headers(options.headers);
 
@@ -32,8 +33,8 @@ export const useApi = <T>(
                 headers.set("Content-Type", "application/json");
             }
 
-            if (!headers.has("X-CSRF-Token")) {
-                headers.set("X-CSRF-Token", csrfToken ?? "");
+            if (csrfToken && !headers.has("X-CSRF-Token")) {
+                headers.set("X-CSRF-Token", csrfToken);
             }
 
             const response = await fetch(path, {

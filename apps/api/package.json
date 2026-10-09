@@ -3,7 +3,7 @@
     "private": true,
     "portless": "api.stash",
     "scripts": {
-        "dev": "vercel env pull && portless run next dev --turbopack",
+        "dev": "portless run next dev --turbopack",
         "prebuild": "pnpm --workspace-root run images:optimize -- --scope apps/api",
         "build": "next build",
         "start": "next start",

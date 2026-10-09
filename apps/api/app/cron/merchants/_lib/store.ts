@@ -17,7 +17,11 @@ export function createStore(
                         p_data: JSON.parse(JSON.stringify(data)) as Json,
                     })
                     .abortSignal(AbortSignal.timeout(15_000));
-                if (error)
+                if (error) {
+                    console.error(
+                        "Failed to create merchant enrichment store:",
+                        error,
+                    );
                     throw new EnrichmentError(
                         error.message === "lease_lost"
                             ? "database_lease_lost"
@@ -26,6 +30,7 @@ export function createStore(
                               : "database_operation_failed",
                         true,
                     );
+                }
                 return result;
             } catch (error) {
                 if (error instanceof EnrichmentError) throw error;

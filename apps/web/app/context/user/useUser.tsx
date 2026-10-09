@@ -2,7 +2,7 @@
 
 import type { Session } from "@repo/auth";
 import { use } from "react";
-import type { Employee } from "@/app/utils/getEmployeeFromId";
+import type { User } from "@/app/utils/getUserFromSession";
 import { UserContext } from "./context";
 
 export const useUser = () => {
@@ -12,6 +12,6 @@ export const useUser = () => {
 
     return {
         session: context.session as NonNullable<Session>,
-        employee: context.employee as NonNullable<Employee>,
+        user: context.user as NonNullable<User> | null,
     };
 };

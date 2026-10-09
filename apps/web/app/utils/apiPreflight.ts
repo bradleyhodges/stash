@@ -7,7 +7,6 @@ import { cache } from "react";
 import type { z } from "zod/v4";
 import { shouldRequireCsrf } from "@/app/utils/apiPreflightCsrfPolicy";
 import { validateCsrfToken } from "@/app/utils/csrf";
-import { recordPortalSecurityEvent } from "@/lib/auth/security-events";
 
 export const apiPreflight = async <
     TSchema extends z.Schema | undefined = undefined,
@@ -18,7 +17,7 @@ export const apiPreflight = async <
     requireCsrf,
 }: {
     request: NextRequest;
-    arcjet: ArcjetType;
+    arcjet: ArcjetType | undefined;
     params?: TSchema;
     requireCsrf?: boolean;
 }): Promise<ApiPreflightReturn<TSchema>> => {
@@ -31,13 +30,16 @@ export const apiPreflight = async <
     const req = request.clone() as NextRequest;
 
     // Read the cloned body and run Arcjet in parallel; neither result depends on the other.
-    const [requestBody, decision] = await Promise.all([
+    const [
+        requestBody,
+        // , decision
+    ] = await Promise.all([
         getRequestBody(req),
-        getArcjetDecision(request, arcjet),
+        // getArcjetDecision(request, arcjet),
     ]);
 
-    // If the return type is a NextResponse, return it straight away
-    if (decision instanceof NextResponse) return decision;
+    // // If the return type is a NextResponse, return it straight away
+    // if (decision instanceof NextResponse) return decision;
 
     const csrfRequired = shouldRequireCsrf({
         method: request.method,
@@ -51,15 +53,15 @@ export const apiPreflight = async <
 
         // If the CSRF token is not valid, return a 400 error
         if (!csrfToken || !(await validateCsrfToken(csrfToken))) {
-            await recordPortalSecurityEvent({
-                eventType: "security.csrf_denied",
-                outcome: "denied",
-                actorType: "api",
-                request,
-                metadata: {
-                    reason: csrfToken ? "invalid_token" : "missing_token",
-                },
-            });
+            // await recordPortalSecurityEvent({
+            //     eventType: "security.csrf_denied",
+            //     outcome: "denied",
+            //     actorType: "api",
+            //     request,
+            //     metadata: {
+            //         reason: csrfToken ? "invalid_token" : "missing_token",
+            //     },
+            // });
 
             return NextResponse.json(
                 {
@@ -133,23 +135,23 @@ export const apiPreflight = async <
         method: request.method,
         path: request.nextUrl.pathname,
         ip_address: ipAddress,
-        country: decision.ip.country,
-        region: decision.ip.region,
-        city: decision.ip.city,
-        timezone: decision.ip.timezone,
-        asn: decision.ip.asn,
-        asn_name: decision.ip.asnName,
-        service: decision.ip.service,
+        // country: decision.ip.country,
+        // region: decision.ip.region,
+        // city: decision.ip.city,
+        // timezone: decision.ip.timezone,
+        // asn: decision.ip.asn,
+        // asn_name: decision.ip.asnName,
+        // service: decision.ip.service,
     });
 
     // Everything passed – return structured information to the caller
     return {
         // `parsedParams` is only defined when we had a schema
         params: parsedParams as ApiPreflightSuccess<TSchema>["params"],
-        arcjet: decision,
+        // arcjet: decision,
         ip: {
             ip_address: ipAddress,
-            ...decision.ip,
+            // ...decision.ip,
         },
         req: {
             ...req,
@@ -160,114 +162,114 @@ export const apiPreflight = async <
     } satisfies ApiPreflightSuccess<TSchema>;
 };
 
-const getArcjetDecision = async (request: NextRequest, arcjet: ArcjetType) => {
-    // Run the Arcjet security middleware
-    const decision = await arcjet.protect(request);
+// const getArcjetDecision = async (request: NextRequest, arcjet: ArcjetType) => {
+//     // Run the Arcjet security middleware
+//     const decision = await arcjet.protect(request);
 
-    // If the request is denied, return a 403 error
-    if (decision.isDenied() && process.env.NODE_ENV !== "development") {
-        // Check if the reason is that the request is rate limited
-        if (decision.reason.isRateLimit()) {
-            await recordPortalSecurityEvent({
-                eventType: "security.rate_limit_denied",
-                outcome: "denied",
-                actorType: "api",
-                request,
-                metadata: {
-                    reason: "rate_limit",
-                },
-            });
+//     // If the request is denied, return a 403 error
+//     if (decision.isDenied() && process.env.NODE_ENV !== "development") {
+//         // Check if the reason is that the request is rate limited
+//         if (decision.reason.isRateLimit()) {
+//             // await recordPortalSecurityEvent({
+//             //     eventType: "security.rate_limit_denied",
+//             //     outcome: "denied",
+//             //     actorType: "api",
+//             //     request,
+//             //     metadata: {
+//             //         reason: "rate_limit",
+//             //     },
+//             // });
 
-            // Return a 429 error
-            return NextResponse.json(
-                {
-                    meta: {
-                        success: false,
-                    },
-                    errors: [
-                        {
-                            status: 429,
-                            code: "0x801129AF",
-                            title: "You've made too many requests in a short period of time and are now being rate limited.",
-                            detail: "Please try again later.",
-                            source: {
-                                pointer: "/",
-                            },
-                        },
-                    ],
-                },
-                { status: 429 },
-            );
-        }
+//             // Return a 429 error
+//             return NextResponse.json(
+//                 {
+//                     meta: {
+//                         success: false,
+//                     },
+//                     errors: [
+//                         {
+//                             status: 429,
+//                             code: "0x801129AF",
+//                             title: "You've made too many requests in a short period of time and are now being rate limited.",
+//                             detail: "Please try again later.",
+//                             source: {
+//                                 pointer: "/",
+//                             },
+//                         },
+//                     ],
+//                 },
+//                 { status: 429 },
+//             );
+//         }
 
-        // Check if the reason is that the request is blocked due to the presence of a bot
-        if (decision.reason.isBot()) {
-            await recordPortalSecurityEvent({
-                eventType: "security.bot_denied",
-                outcome: "denied",
-                actorType: "api",
-                request,
-                metadata: {
-                    reason: "bot",
-                },
-            });
+//         // Check if the reason is that the request is blocked due to the presence of a bot
+//         if (decision.reason.isBot()) {
+//             // await recordPortalSecurityEvent({
+//             //     eventType: "security.bot_denied",
+//             //     outcome: "denied",
+//             //     actorType: "api",
+//             //     request,
+//             //     metadata: {
+//             //         reason: "bot",
+//             //     },
+//             // });
 
-            // Return a 403 error
-            return NextResponse.json(
-                {
-                    meta: {
-                        success: false,
-                    },
-                    errors: [
-                        {
-                            status: 403,
-                            code: "0x8011F578",
-                            title: "Your request was rejected by a security appliance as your traffic pattern was identified as automated or orchestrated. This resource is not available to bots.",
-                            detail: "If you believe this is an error, please contact Advena.",
-                            source: {
-                                pointer: "/",
-                            },
-                        },
-                    ],
-                },
-                { status: 403 },
-            );
-        }
+//             // Return a 403 error
+//             return NextResponse.json(
+//                 {
+//                     meta: {
+//                         success: false,
+//                     },
+//                     errors: [
+//                         {
+//                             status: 403,
+//                             code: "0x8011F578",
+//                             title: "Your request was rejected by a security appliance as your traffic pattern was identified as automated or orchestrated. This resource is not available to bots.",
+//                             detail: "If you believe this is an error, please contact Advena.",
+//                             source: {
+//                                 pointer: "/",
+//                             },
+//                         },
+//                     ],
+//                 },
+//                 { status: 403 },
+//             );
+//         }
 
-        await recordPortalSecurityEvent({
-            eventType: "security.request_denied",
-            outcome: "denied",
-            actorType: "api",
-            request,
-            metadata: {
-                reason: "arcjet",
-            },
-        });
+//         // await recordPortalSecurityEvent({
+//         //     eventType: "security.request_denied",
+//         //     outcome: "denied",
+//         //     actorType: "api",
+//         //     request,
+//         //     metadata: {
+//         //         reason: "arcjet",
+//         //     },
+//         // });
 
-        return NextResponse.json(
-            {
-                meta: {
-                    success: false,
-                },
-                errors: [
-                    {
-                        status: 403,
-                        code: "0x8011392D",
-                        title: "Your request was automatically rejected for security reasons.",
-                        detail: "Please try again later or contact Advena if you believe this is an error.",
-                        source: {
-                            pointer: "/",
-                        },
-                    },
-                ],
-            },
-            { status: 403 },
-        );
-    }
+//         return NextResponse.json(
+//             {
+//                 meta: {
+//                     success: false,
+//                 },
+//                 errors: [
+//                     {
+//                         status: 403,
+//                         code: "0x8011392D",
+//                         title: "Your request was automatically rejected for security reasons.",
+//                         detail: "Please try again later or contact Advena if you believe this is an error.",
+//                         source: {
+//                             pointer: "/",
+//                         },
+//                     },
+//                 ],
+//             },
+//             { status: 403 },
+//         );
+//     }
 
-    // Otherwise, we're good to go! Return the decision
-    return decision;
-};
+//     // Otherwise, we're good to go! Return the decision
+//     return decision;
+// };
 
 const getCsrfToken = async (
     request: NextRequest,
@@ -317,7 +319,7 @@ export type ApiPreflightSuccess<
     /**
      * The Arcjet decision object that can be inspected for additional security metadata.
      */
-    arcjet: Awaited<ReturnType<ArcjetType["protect"]>>;
+    // arcjet: Awaited<ReturnType<ArcjetType["protect"]>>;
     /**
      * Best-effort resolved IP address for the caller.
      */

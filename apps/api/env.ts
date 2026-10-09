@@ -7,9 +7,13 @@ import { z } from "zod/v4";
 
 export const env = createEnv({
     extends: [auth(), database(), observability(), security()],
-    server: { SECRET_HEALTHCHECK_AUTH_KEY: z.string().min(16).optional() },
+    server: {
+        SECRET_HEALTHCHECK_AUTH_KEY: z.string().min(16).optional(),
+        VERCEL_URL: z.string().optional(),
+    },
     client: {},
     runtimeEnv: {
         SECRET_HEALTHCHECK_AUTH_KEY: process.env.SECRET_HEALTHCHECK_AUTH_KEY,
+        VERCEL_URL: process.env.VERCEL_URL,
     },
 });
