@@ -14,13 +14,13 @@ export function WeekPreference() {
             <LoadState error={query.error} retry={() => void query.refetch()} />
         );
     return (
-        <div className="max-w-xs space-y-2 pt-3">
+        <div className="max-w-sm space-y-2">
             <SelectField
                 label="Week starts on"
                 value={query.data.preferences.startOfWeek}
                 disabled={pending}
-                onChange={async (event) => {
-                    const startOfWeek = Number(event.target.value);
+                onValueChange={async (value) => {
+                    const startOfWeek = Number(value);
                     setPending(true);
                     setError(null);
                     try {

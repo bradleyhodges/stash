@@ -49,7 +49,6 @@ export function Receipts({ state }: { state: IncomeState }) {
     return (
         <Section
             title="Received payments"
-            description="Check incoming payments, resolve unmatched receipts and teach Stash what to recognise next."
             help="Bank and Stripe totals are separate so a Stripe payment and its bank payout are not counted twice. Net receipts include fees and reversals. These totals cover every receipt in the date range, including amounts not yet attributed to income."
         >
             {query.data && query.error && (
@@ -67,8 +66,8 @@ export function Receipts({ state }: { state: IncomeState }) {
                 <SelectField
                     label="Payment source"
                     value={provider}
-                    onChange={(event) => {
-                        setProvider(event.target.value as typeof provider);
+                    onValueChange={(value) => {
+                        setProvider(value as typeof provider);
                         setMode("live");
                         setPage(1);
                         resetReview();
@@ -80,8 +79,8 @@ export function Receipts({ state }: { state: IncomeState }) {
                 <SelectField
                     label="Period"
                     value={period}
-                    onChange={(event) => {
-                        const next = event.target.value as ReceiptPeriod;
+                    onValueChange={(value) => {
+                        const next = value as ReceiptPeriod;
                         setPeriod(next);
                         const nextDates =
                             next === "custom"
@@ -102,8 +101,8 @@ export function Receipts({ state }: { state: IncomeState }) {
                     <SelectField
                         label="Stripe mode"
                         value={mode}
-                        onChange={(event) => {
-                            setMode(event.target.value as typeof mode);
+                        onValueChange={(value) => {
+                            setMode(value as typeof mode);
                             setPage(1);
                             resetReview();
                         }}
@@ -171,7 +170,7 @@ export function Receipts({ state }: { state: IncomeState }) {
                     )}
                 </form>
             )}
-            <p className="text-kumo-subtle text-xs">
+            <p className="text-kumo-subtle text-sm">
                 {dateLabel(dates.from)} – {dateLabel(dates.to)} ·{" "}
                 {provider === "bank"
                     ? "Settled bank deposits"
@@ -223,7 +222,7 @@ export function Receipts({ state }: { state: IncomeState }) {
                                     },
                                 ]}
                             />
-                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-kumo-subtle text-xs">
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-kumo-subtle text-sm">
                                 <span>
                                     {total.count} receipts in this period
                                 </span>
@@ -252,10 +251,8 @@ export function Receipts({ state }: { state: IncomeState }) {
                                 <SelectField
                                     label="Attribution on this page"
                                     value={review}
-                                    onChange={(event) =>
-                                        setReview(
-                                            event.target.value as ReceiptReview,
-                                        )
+                                    onValueChange={(value) =>
+                                        setReview(value as ReceiptReview)
                                     }
                                 >
                                     <option value="all">All receipts</option>
@@ -267,7 +264,7 @@ export function Receipts({ state }: { state: IncomeState }) {
                                     </option>
                                 </SelectField>
                             </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-kumo-subtle text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-kumo-subtle text-sm">
                                 <span role="status">
                                     {rows.length} of{" "}
                                     {query.data.receipts.length} receipts on

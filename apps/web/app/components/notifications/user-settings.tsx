@@ -26,7 +26,7 @@ import {
     registerPush,
     unsubscribeCurrentPush,
 } from "@/lib/notifications/push";
-import { Field, FormGrid } from "../wealth/form";
+import { Field, FormGrid, NumberField } from "../wealth/form";
 import { Section, TextLink, Workspace } from "../wealth/workspace";
 import { channelDetails, DeliveryHistory, ToggleRow } from "./shared";
 
@@ -35,6 +35,7 @@ export function UserNotificationSettings() {
     const [tab, setTab] = useState("email");
     return (
         <Workspace
+            refined
             title="Notifications"
             description="A little less checking. The updates that matter, where you want them."
             actions={
@@ -179,7 +180,7 @@ function Preferences({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4 text-sm">
                 <div>
                     <strong>Your monthly perspective</strong>
-                    <p className="mt-1 text-kumo-subtle text-xs">
+                    <p className="mt-1 text-kumo-subtle text-sm">
                         See the email with your cached data before opting in.
                         Previewing sends nothing.
                     </p>
@@ -201,7 +202,7 @@ function Preferences({
                                     <TabsTrigger key={channel} value={channel}>
                                         <Icon className="size-4" />
                                         {channelDetails[channel].title}
-                                        <span className="ml-1 text-kumo-subtle text-xs">
+                                        <span className="ml-1 text-kumo-subtle text-sm">
                                             {prefs[channel].length}
                                         </span>
                                     </TabsTrigger>
@@ -213,11 +214,9 @@ function Preferences({
                         <TabsContent key={channel} value={channel} keepMounted>
                             <Section
                                 title={channelDetails[channel].title}
-                                description={
-                                    channelDetails[channel].description
-                                }
+                                help={channelDetails[channel].description}
                                 actions={
-                                    <span className="rounded-md border border-kumo-line px-2 py-1 text-xs">
+                                    <span className="rounded-md border border-kumo-line px-2 py-1 text-sm">
                                         {state.providers[channel]
                                             ? "Available"
                                             : "Not enabled by admin"}
@@ -323,11 +322,11 @@ function Preferences({
                                                         {device.label}
                                                         {device.endpoint_hash ===
                                                             currentHash && (
-                                                            <span className="ml-2 text-primary text-xs">
+                                                            <span className="ml-2 text-primary text-sm">
                                                                 This browser
                                                             </span>
                                                         )}
-                                                        <p className="mt-1 text-kumo-subtle text-xs">
+                                                        <p className="mt-1 text-kumo-subtle text-sm">
                                                             Added{" "}
                                                             {new Date(
                                                                 device.created_at,
@@ -418,7 +417,7 @@ function Preferences({
                                             channel
                                         ].title.toLowerCase()}
                                     </Button>
-                                    <span className="text-kumo-subtle text-xs">
+                                    <span className="text-kumo-subtle text-sm">
                                         Uses saved details. One test every ten
                                         minutes; SMS charges may apply.
                                     </span>
@@ -429,7 +428,6 @@ function Preferences({
                 </Tabs>
                 <Section
                     title="Timing and amounts"
-                    description="Shared across your channels. Alerts never include amounts or merchant names on your lock screen."
                     help="Bank reporting dates and digest month boundaries use Australia/Perth, consistent with Income. The delivery hour uses your time zone."
                 >
                     <FormGrid>
@@ -441,32 +439,41 @@ function Preferences({
                             }
                             hint="For example, Australia/Perth"
                         />
-                        <Field
+                        <NumberField
                             label="Large purchase threshold (AUD)"
-                            type="number"
                             min="1"
                             max="10000000"
-                            step="1"
+                            decimals={0}
                             required
                             value={prefs.largePurchaseAmount}
-                            onChange={(e) =>
+                            onInput={(e) =>
                                 setPrefs({
                                     ...prefs,
-                                    largePurchaseAmount: Number(e.target.value),
+                                    largePurchaseAmount: Number(
+                                        e.currentTarget.value.replaceAll(
+                                            ",",
+                                            "",
+                                        ),
+                                    ),
                                 })
                             }
                         />
-                        <Field
+                        <NumberField
+                            decimals={0}
                             label="Bill reminder lead time (days)"
-                            type="number"
                             min="0"
                             max="14"
                             required
                             value={prefs.billLeadDays}
-                            onChange={(e) =>
+                            onInput={(e) =>
                                 setPrefs({
                                     ...prefs,
-                                    billLeadDays: Number(e.target.value),
+                                    billLeadDays: Number(
+                                        e.currentTarget.value.replaceAll(
+                                            ",",
+                                            "",
+                                        ),
+                                    ),
                                 })
                             }
                         />
@@ -490,7 +497,7 @@ function Preferences({
             </form>
             <Section
                 title="Delivery history"
-                description="Recent attempts. Accepted means the provider received the request; it does not confirm that you read or received the message."
+                help="Recent attempts. Accepted means the provider received the request; it does not confirm that you read or received the message."
             >
                 <DeliveryHistory rows={state.history ?? []} />
             </Section>

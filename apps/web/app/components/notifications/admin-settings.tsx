@@ -14,7 +14,13 @@ import {
     useApplicationSettings,
     useSettingsMutation,
 } from "@/lib/notifications/client";
-import { Field, FormGrid, OptionalFields, SelectField } from "../wealth/form";
+import {
+    Field,
+    FormGrid,
+    NumberField,
+    OptionalFields,
+    SelectField,
+} from "../wealth/form";
 import { Section, TextLink, Workspace } from "../wealth/workspace";
 import { channelDetails, DeliveryHistory, ToggleRow } from "./shared";
 
@@ -24,6 +30,7 @@ export function ApplicationSettings() {
     const query = useApplicationSettings(page);
     return (
         <Workspace
+            refined
             title="Application settings"
             description="A single home for the settings shared by everyone in Stash."
             actions={
@@ -118,12 +125,12 @@ function Settings({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4">
                 <div className="text-sm">
                     <strong>Administrator access</strong>
-                    <p className="mt-1 text-kumo-subtle text-xs">
+                    <p className="mt-1 text-kumo-subtle text-sm">
                         Provider settings apply to everyone. Each person chooses
                         their own channels and alerts.
                     </p>
                 </div>
-                <span className="rounded-md border border-kumo-line bg-background px-2 py-1 text-xs">
+                <span className="rounded-md border border-kumo-line bg-background px-2 py-1 text-sm">
                     Credentials{" "}
                     {state.encryptionReady
                         ? "encrypted at rest"
@@ -152,7 +159,7 @@ function Settings({
                     >
                         <Section
                             title="Application identity"
-                            description="The name and URL used in notification messages."
+                            help="The name and URL used in notification messages."
                         >
                             <FormGrid>
                                 <Field
@@ -184,7 +191,7 @@ function Settings({
                         </Section>
                         <Section
                             title="Monthly digest schedule"
-                            description="A review of the previous calendar month, sent only to people who have opted in."
+                            help="A review of the previous calendar month, sent only to people who have opted in."
                         >
                             <FormGrid>
                                 <Field
@@ -197,30 +204,40 @@ function Settings({
                                         })
                                     }
                                 />
-                                <Field
+                                <NumberField
+                                    decimals={0}
                                     label="Day of the month"
-                                    type="number"
                                     min={1}
                                     max={28}
                                     value={settings.digestDay}
-                                    onChange={(e) =>
+                                    onInput={(e) =>
                                         setSettings({
                                             ...settings,
-                                            digestDay: Number(e.target.value),
+                                            digestDay: Number(
+                                                e.currentTarget.value.replaceAll(
+                                                    ",",
+                                                    "",
+                                                ),
+                                            ),
                                         })
                                     }
                                     help="Day 2 leaves time for month-end bank transactions to settle. Late data may still change totals. The job catches up later in the same month if the selected day is missed."
                                 />
-                                <Field
+                                <NumberField
+                                    decimals={0}
                                     label="Delivery hour (0–23)"
-                                    type="number"
                                     min={0}
                                     max={23}
                                     value={settings.digestHour}
-                                    onChange={(e) =>
+                                    onInput={(e) =>
                                         setSettings({
                                             ...settings,
-                                            digestHour: Number(e.target.value),
+                                            digestHour: Number(
+                                                e.currentTarget.value.replaceAll(
+                                                    ",",
+                                                    "",
+                                                ),
+                                            ),
                                         })
                                     }
                                     hint="In each person’s delivery time zone; also used for daily bill and purchase alerts."
@@ -229,7 +246,7 @@ function Settings({
                         </Section>
                         <Section
                             title="Connections and financial preferences"
-                            description="Bank accounts, Stripe credentials, transaction rules and planning assumptions belong to each person. Configure your own here."
+                            help="Bank accounts, Stripe credentials, transaction rules and planning assumptions belong to each person. Configure your own here."
                         >
                             <div className="flex flex-wrap gap-5 text-sm">
                                 <TextLink href="/accounts">
@@ -267,7 +284,7 @@ function Settings({
                                 <Section
                                     key={channel}
                                     title={channelDetails[channel].title}
-                                    description={
+                                    help={
                                         channel === "email"
                                             ? "Deliver alerts and the monthly digest through Resend."
                                             : channel === "push"
@@ -364,7 +381,7 @@ function Settings({
                                                 <p className="font-medium text-sm">
                                                     Push signing keys
                                                 </p>
-                                                <p className="text-kumo-subtle text-xs leading-5">
+                                                <p className="text-kumo-subtle text-sm leading-5">
                                                     {state.credentials.push
                                                         ? "Keys are configured. Keeping the same pair preserves existing browser subscriptions."
                                                         : "Generate a signing pair once before enabling browser notifications. The private key stays encrypted on the server."}
@@ -471,7 +488,7 @@ function Settings({
                                 </Section>
                             );
                         })}
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-kumo-subtle text-sm">
                             Save provider settings first, then send a test to
                             your own saved destination from{" "}
                             <TextLink href="/settings/notifications">
@@ -507,13 +524,12 @@ function Settings({
                 <TabsContent value="users">
                     <Section
                         title="People and permissions"
-                        description="Users manage their own finances. Administrators can also configure providers, view delivery status and manage roles. Roles do not grant access to another person’s financial records."
                         help="Every admin request checks the current role in the database. Role changes take effect without signing out. Stash protects the last administrator from being demoted."
                     >
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[600px] text-left text-sm">
                                 <thead>
-                                    <tr className="text-kumo-subtle text-xs">
+                                    <tr className="text-kumo-subtle text-sm">
                                         <th className="pb-3">Person</th>
                                         <th className="pb-3">Role</th>
                                         <th className="pb-3 text-right">
@@ -531,7 +547,7 @@ function Settings({
                                                 <strong className="font-medium">
                                                     {user.name ?? user.username}
                                                 </strong>
-                                                <p className="mt-1 text-kumo-subtle text-xs">
+                                                <p className="mt-1 text-kumo-subtle text-sm">
                                                     {user.email}
                                                 </p>
                                             </td>
@@ -542,11 +558,10 @@ function Settings({
                                                         roles[user.id] ??
                                                         user.role
                                                     }
-                                                    onChange={(e) =>
+                                                    onValueChange={(value) =>
                                                         setRoles({
                                                             ...roles,
-                                                            [user.id]: e.target
-                                                                .value as
+                                                            [user.id]: value as
                                                                 | "admin"
                                                                 | "user",
                                                         })
@@ -591,7 +606,7 @@ function Settings({
                                 </tbody>
                             </table>
                         </div>
-                        <div className="flex items-center justify-between text-kumo-subtle text-xs">
+                        <div className="flex items-center justify-between text-kumo-subtle text-sm">
                             <span>
                                 {state.userCount} people · Page {page}
                             </span>
@@ -617,11 +632,11 @@ function Settings({
                 <TabsContent value="activity" className="space-y-6">
                     <Section
                         title="Notification processing"
-                        description="Scheduled every five minutes by the API application. Each run processes a bounded batch. Self-hosted installations must configure the authenticated scheduler."
+                        help="Scheduled every five minutes by the API application. Each run processes a bounded batch. Self-hosted installations must configure the authenticated scheduler."
                     >
                         <div className="grid gap-4 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4 sm:grid-cols-3">
                             <div>
-                                <p className="text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle text-sm">
                                     Last run
                                 </p>
                                 <p className="mt-1 font-medium">
@@ -635,7 +650,7 @@ function Settings({
                                 </p>
                             </div>
                             <div>
-                                <p className="text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle text-sm">
                                     Finished
                                 </p>
                                 <p className="mt-1 text-sm">
@@ -647,7 +662,7 @@ function Settings({
                                 </p>
                             </div>
                             <div>
-                                <p className="text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle text-sm">
                                     Messages processed · issues
                                 </p>
                                 <p className="mt-1 text-sm">
@@ -665,13 +680,13 @@ function Settings({
                     </Section>
                     <Section
                         title="Recent deliveries"
-                        description="Latest 50 attempts across the application. Message contents and recipients stay private."
+                        help="Latest 50 attempts across the application. Message contents and recipients stay private."
                     >
                         <DeliveryHistory rows={state.history ?? []} />
                     </Section>
                     <Section
                         title="Settings activity"
-                        description="Recent settings and role changes. Credentials are never written to this log."
+                        help="Recent settings and role changes. Credentials are never written to this log."
                     >
                         <div className="divide-y divide-kumo-line">
                             {state.audit?.length ? (
@@ -687,7 +702,7 @@ function Settings({
                                                   ? "User role updated"
                                                   : "Application settings updated"}
                                         </span>
-                                        <time className="text-kumo-subtle text-xs">
+                                        <time className="text-kumo-subtle text-sm">
                                             {new Date(
                                                 row.created_at,
                                             ).toLocaleString()}

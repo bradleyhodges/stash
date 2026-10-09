@@ -1,4 +1,9 @@
 "use client";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/collapsible";
 
 import {
     Table,
@@ -66,14 +71,14 @@ export function PlanningTax() {
         <div className="space-y-8">
             <Section
                 title="Salary & tax"
-                description="Annual liability estimate for an adult Australian resident. The monthly figure is an annual average, not a payslip withholding amount."
+                help="Annual liability estimate for an adult Australian resident. The monthly figure is an annual average, not a payslip withholding amount."
             >
                 <FormGrid>
                     <SelectField
                         label="Financial year"
                         value={input.year}
-                        onChange={(event) =>
-                            update("year", event.target.value as TaxYear)
+                        onValueChange={(value) =>
+                            update("year", value as TaxYear)
                         }
                     >
                         <option value="2026-27">
@@ -158,7 +163,7 @@ export function PlanningTax() {
                     checked={input.hospitalCoverFullYear}
                     onChange={(value) => update("hospitalCoverFullYear", value)}
                 />
-                <p className="text-kumo-subtle text-xs leading-5">
+                <p className="text-kumo-subtle text-sm leading-5">
                     Medicare levy surcharge is outside this model. Cash earnings
                     are limited to $200,000 and contributions to the standard
                     annual cap.{" "}
@@ -225,33 +230,36 @@ export function PlanningTax() {
                     </Section>
                 </>
             )}
-            <details className="border-kumo-line border-t pt-5">
-                <summary className="cursor-pointer font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary">
+            <Collapsible className="border-kumo-line border-t pt-5">
+                <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary">
                     Official sources & calculation version
-                </summary>
-                <div className="mt-4 space-y-3 text-kumo-subtle text-xs leading-6">
-                    <p>
-                        {TAX_RULES_VERSION} · rules reviewed 9 October 2026.
-                        Estimates apply the resident brackets, non-refundable
-                        LITO, single Medicare phase-in and marginal HELP rates.
-                        No proposed tax changes are assumed.
-                    </p>
-                    <ul className="grid gap-1 sm:grid-cols-2">
-                        {TAX_SOURCES.map((source) => (
-                            <li key={source.url}>
-                                <a
-                                    className="text-primary underline-offset-4 hover:underline"
-                                    href={source.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
-                                    {source.title}
-                                </a>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            </details>
+                </CollapsibleTrigger>
+                <CollapsibleContent keepMounted>
+                    <div className="mt-4 space-y-3 text-kumo-subtle text-sm leading-6">
+                        <p>
+                            {TAX_RULES_VERSION} · rules reviewed 9 October 2026.
+                            Estimates apply the resident brackets,
+                            non-refundable LITO, single Medicare phase-in and
+                            marginal HELP rates. No proposed tax changes are
+                            assumed.
+                        </p>
+                        <ul className="grid gap-1 sm:grid-cols-2">
+                            {TAX_SOURCES.map((source) => (
+                                <li key={source.url}>
+                                    <a
+                                        className="text-primary underline-offset-4 hover:underline"
+                                        href={source.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        {source.title}
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </CollapsibleContent>
+            </Collapsible>
             <PlanningLots />
         </div>
     );

@@ -1,6 +1,7 @@
 "use client";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type {
     IncomeReceipt,
@@ -51,7 +52,7 @@ export function TargetField({
             name="target"
             required
             value={selected}
-            onChange={(event) => setSelected(event.target.value)}
+            onValueChange={(value) => setSelected(value)}
         >
             <option value="" disabled>
                 Choose an income source
@@ -96,6 +97,7 @@ export function IncomeRuleForm({
     rule?: IncomeRule;
     receipt?: IncomeReceipt;
 }) {
+    const checkboxId = useId();
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
     const [provider, setProvider] = useState<"bank" | "stripe">(
@@ -205,8 +207,8 @@ export function IncomeRuleForm({
                 <SelectField
                     label="Receipt provider"
                     value={provider}
-                    onChange={(event) => {
-                        const next = event.target.value as "bank" | "stripe";
+                    onValueChange={(value) => {
+                        const next = value as "bank" | "stripe";
                         setProvider(next);
                         setSelectedConnection(null);
                         setSelectedAccount(null);
@@ -219,8 +221,8 @@ export function IncomeRuleForm({
                 <SelectField
                     label="Match on"
                     value={field}
-                    onChange={(event) =>
-                        setField(event.target.value as IncomeRuleInput["field"])
+                    onValueChange={(value) =>
+                        setField(value as IncomeRuleInput["field"])
                     }
                 >
                     <option value="description">Description</option>
@@ -285,8 +287,8 @@ export function IncomeRuleForm({
                 label="Connection"
                 name="connectionId"
                 value={selectedConnection ?? ""}
-                onChange={(event) => {
-                    setSelectedConnection(event.target.value || null);
+                onValueChange={(value) => {
+                    setSelectedConnection(value || null);
                     setSelectedAccount(null);
                 }}
             >
@@ -333,9 +335,7 @@ export function IncomeRuleForm({
                     label="Bank account"
                     name="accountId"
                     value={selectedAccount ?? ""}
-                    onChange={(event) =>
-                        setSelectedAccount(event.target.value || null)
-                    }
+                    onValueChange={(value) => setSelectedAccount(value || null)}
                 >
                     <option value="">Any account</option>
                     {selectedAccount &&
@@ -368,9 +368,12 @@ export function IncomeRuleForm({
                 targetName={receipt?.targetName}
             />
             <MoreIncomeChoices choices={choices} />
-            <label className="flex items-center gap-2 text-sm">
-                <input
-                    type="checkbox"
+            <label
+                htmlFor={`${checkboxId}-1`}
+                className="flex items-center gap-2 text-sm"
+            >
+                <Checkbox
+                    id={`${checkboxId}-1`}
                     name="enabled"
                     defaultChecked={rule?.enabled ?? true}
                 />

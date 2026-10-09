@@ -13,6 +13,7 @@ import {
     fieldNumber,
     fieldText,
     MoneyField,
+    NumberField,
     OptionalFields,
     SelectField,
 } from "./form";
@@ -96,24 +97,24 @@ export function VehicleIdentityFields({ value }: { value?: VehicleDetails }) {
                 />
             </FormGrid>
             <FormGrid>
-                <Field
+                <NumberField
+                    grouped={false}
                     name="modelYear"
                     label="Model year"
-                    type="number"
                     min={1885}
                     max={2100}
-                    step={1}
+                    decimals={0}
                     placeholder="e.g. 2024"
                     defaultValue={value?.modelYear ?? ""}
                     help="The year used by the manufacturer to identify this model. It can differ from the year the vehicle was built."
                 />
-                <Field
+                <NumberField
+                    grouped={false}
                     name="buildYear"
                     label="Build year"
-                    type="number"
                     min={1885}
                     max={2100}
-                    step={1}
+                    decimals={0}
                     defaultValue={value?.buildYear ?? ""}
                     help="The year the vehicle was manufactured, usually shown on its build plate. Leave blank if you’re unsure."
                 />
@@ -124,10 +125,7 @@ export function VehicleIdentityFields({ value }: { value?: VehicleDetails }) {
 
 export function VehicleAdditionalFields({ value }: { value?: VehicleDetails }) {
     return (
-        <OptionalFields
-            title="Registration & vehicle details"
-            description="Number plate, VIN, condition, kilometres and accessories."
-        >
+        <OptionalFields title="Registration & vehicle details">
             <FormGrid>
                 <Field
                     name="registrationNumber"
@@ -181,13 +179,12 @@ export function VehicleAdditionalFields({ value }: { value?: VehicleDetails }) {
                 </SelectField>
             </FormGrid>
             <FormGrid>
-                <Field
+                <NumberField
                     name="averageAnnualKms"
                     label="Average kilometres per year"
-                    type="number"
                     min={0}
                     max={1_000_000}
-                    step={1}
+                    decimals={0}
                     defaultValue={value?.averageAnnualKms ?? ""}
                     hint="Estimated annual travel, not the current odometer reading."
                 />
@@ -261,10 +258,7 @@ export function PropertyAdditionalFields({
     value?: PropertyDetails;
 }) {
     return (
-        <OptionalFields
-            title="Occupancy & property reference"
-            description="Your move dates and an optional realestate.com.au property ID."
-        >
+        <OptionalFields title="Occupancy & property reference">
             <FormGrid>
                 <Field
                     name="moveInDate"

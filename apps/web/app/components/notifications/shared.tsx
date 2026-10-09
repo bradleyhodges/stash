@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import type { Channel } from "@repo/notifications/schemas";
 import {
     IconBell,
@@ -6,6 +7,7 @@ import {
     IconMail,
     IconMessage,
 } from "@tabler/icons-react";
+import { useId } from "react";
 import { InfoPopover } from "../wealth/info-popover";
 
 export const channelDetails = {
@@ -48,21 +50,25 @@ export function ToggleRow({
     disabled?: boolean;
     help?: string;
 }) {
+    const checkboxId = useId();
     return (
         <div className="flex items-start justify-between gap-5 border-kumo-line border-b py-4 last:border-0">
             <div>
                 <div className="flex items-center gap-1">
-                    <label className="flex cursor-pointer items-start gap-3 font-medium text-sm">
-                        <input
-                            type="checkbox"
+                    <label
+                        htmlFor={checkboxId}
+                        className="flex cursor-pointer items-start gap-3 font-medium text-sm"
+                    >
+                        <Checkbox
+                            id={checkboxId}
                             checked={checked}
-                            onChange={(e) => onChange(e.target.checked)}
+                            onCheckedChange={(checked) => onChange(checked)}
                             disabled={disabled}
-                            className="mt-0.5 size-4 accent-primary"
+                            className="mt-0.5 size-4"
                         />
                         <span>
                             {label}
-                            <span className="mt-1 block max-w-xl font-normal text-kumo-subtle text-xs leading-5">
+                            <span className="mt-1 block max-w-xl font-normal text-kumo-subtle text-sm leading-5">
                                 {description}
                             </span>
                         </span>
@@ -117,7 +123,7 @@ export function DeliveryHistory({
     return rows.length ? (
         <div className="overflow-x-auto">
             <table className="w-full min-w-[540px] text-left text-sm">
-                <thead className="text-kumo-subtle text-xs">
+                <thead className="text-kumo-subtle text-sm">
                     <tr>
                         <th className="pb-3 font-medium">Notification</th>
                         <th className="pb-3 font-medium">Channel</th>
@@ -144,13 +150,13 @@ export function DeliveryHistory({
                                     {labels[row.status] ?? row.status}
                                 </span>
                                 {row.error_code && (
-                                    <p className="mt-1 text-kumo-subtle text-xs leading-5">
+                                    <p className="mt-1 text-kumo-subtle text-sm leading-5">
                                         {reasons[row.error_code] ??
                                             "Delivery needs attention."}
                                     </p>
                                 )}
                             </td>
-                            <td className="py-3 text-kumo-subtle text-xs">
+                            <td className="py-3 text-kumo-subtle text-sm">
                                 {new Date(row.created_at).toLocaleString()}
                             </td>
                         </tr>

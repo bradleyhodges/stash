@@ -122,7 +122,7 @@ export function PlanningFire() {
         <div className="space-y-8">
             <Section
                 title="Financial independence"
-                description="Project an accessible investment portfolio in today's dollars. Your target is annual spending divided by the chosen withdrawal rate."
+                help="Project an accessible investment portfolio in today's dollars. Your target is annual spending divided by the chosen withdrawal rate."
                 actions={
                     <div className="flex flex-wrap gap-2">
                         <Button
@@ -157,9 +157,7 @@ export function PlanningFire() {
                         <SelectField
                             label="Accessible portfolio source"
                             value={portfolioSource}
-                            onChange={(event) =>
-                                setPortfolioSource(event.target.value)
-                            }
+                            onValueChange={(value) => setPortfolioSource(value)}
                             hint="Primary residence, vehicles and super are excluded from accessible FIRE assets."
                         >
                             <option value="manual">
@@ -195,7 +193,7 @@ export function PlanningFire() {
                                 <p className="py-2 font-semibold tabular-nums">
                                     {money(data?.summary.investable)}
                                 </p>
-                                <p className="text-kumo-subtle text-xs leading-5">
+                                <p className="text-kumo-subtle text-sm leading-5">
                                     Assets before debt, based on recorded
                                     balances and prices. Switch to a manual
                                     amount to deduct debt or unavailable assets.
@@ -400,7 +398,7 @@ export function PlanningFire() {
                     />
                     <Section
                         title={`At age ${settings.retirementAge}`}
-                        description={`Accessible portfolio ${money(result.atTargetAge.accessible)}${settings.includeSuper ? `; super shown separately ${money(result.atTargetAge.super)}` : ""}. All values are in today's dollars.`}
+                        help={`Accessible portfolio ${money(result.atTargetAge.accessible)}${settings.includeSuper ? `; super shown separately ${money(result.atTargetAge.super)}` : ""}. All values are in today's dollars.`}
                     >
                         <Table>
                             <TableHeader>
@@ -461,7 +459,7 @@ export function PlanningFire() {
                             </TableBody>
                         </Table>
                     </Section>
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-kumo-subtle text-sm">
                         Saving stores income, spending, ages and percentage
                         assumptions only. Manual portfolio and super amounts
                         remain a local scenario.

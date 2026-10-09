@@ -6,7 +6,7 @@ import type {
     RentalIncome,
     RentalInput,
 } from "@/lib/income/types";
-import { CurrencyField, FrequencyField } from "../wealth/common-fields";
+import { CurrencyField, RecurringAmount } from "../wealth/common-fields";
 import {
     EntryDialog,
     Field,
@@ -14,7 +14,6 @@ import {
     FormSection,
     fieldNumber,
     fieldText,
-    MoneyField,
     SelectField,
     today,
 } from "../wealth/form";
@@ -46,7 +45,6 @@ export function RentalForm({
     return (
         <EntryDialog
             title={rental ? "Edit rental income" : "Add rental income"}
-            description="Link expected rent to a property. Receipts are matched from your bank or Stripe cache using the rules you choose."
             trigger={
                 rental ? (
                     <Button variant="ghost">Edit</Button>
@@ -86,10 +84,7 @@ export function RentalForm({
                 );
             }}
         >
-            <FormSection
-                title="Rental agreement"
-                description="Link this income to the property it belongs to."
-            >
+            <FormSection title="Rental agreement">
                 <Field
                     name="name"
                     label="Rental name"
@@ -114,24 +109,18 @@ export function RentalForm({
                     ))}
                 </SelectField>
             </FormSection>
-            <FormSection
-                title="Rent schedule"
-                description="Set the expected amount and when the next payment is due."
-            >
+            <FormSection title="Rent schedule">
                 <FormGrid>
-                    <MoneyField
+                    <RecurringAmount
                         name="amount"
-                        label="Expected rent per cycle"
+                        label="Rent"
+                        frequency={rental?.frequency}
                         help="Enter rent for one payment cycle before Stripe fees. For example, $550 paid weekly is entered as 550 with Weekly selected. Payments are matched separately from this expected schedule."
                         defaultValue={rental?.amount}
                     />
-                    <CurrencyField
-                        value={rental?.currency}
-                        hint="Use the property's currency. Income totals are kept separate by currency."
-                    />
+                    <CurrencyField value={rental?.currency} />
                 </FormGrid>
                 <FormGrid>
-                    <FrequencyField value={rental?.frequency} />
                     <Field
                         name="nextDue"
                         label="Next rent due"

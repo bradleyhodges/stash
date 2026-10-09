@@ -2,6 +2,11 @@
 
 import { useMaskito } from "@maskito/react";
 import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/collapsible";
+import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -17,7 +22,6 @@ import {
 } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { NativeSelect } from "@repo/design-system/components/native-select";
 import {
     Select,
     SelectContent,
@@ -32,17 +36,27 @@ import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown, IconPlus } from "@tabler/icons-react";
 import {
+    Children,
     type ComponentProps,
+    createContext,
+    isValidElement,
     type ReactElement,
     type ReactNode,
+    useCallback,
+    useContext,
     useId,
+    useMemo,
     useRef,
     useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { maskMoney, maskMoneyNoDecimal, parseMoney } from "@/lib/maskito";
+import { numberMask, numericValidity, parseMoney } from "@/lib/maskito";
+import { DateInput } from "./date-input";
 import motionStyles from "./form-motion.module.css";
 import { InfoPopover } from "./info-popover";
+
+const FormCurrency = createContext("AUD");
 
 /** Keeps a request key stable after a failed save, making a network retry safe. */
 export function EntryDialog({
@@ -55,7 +69,7 @@ export function EntryDialog({
     onOpen,
 }: {
     title: string;
-    description: string;
+    description?: string;
     trigger?: ReactElement;
     children: ReactNode;
     submitLabel?: string;
@@ -66,6 +80,12 @@ export function EntryDialog({
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const requestId = useRef("");
+    const [currency, setCurrency] = useState("AUD");
+    const readCurrency = useCallback((form: HTMLFormElement | null) => {
+        if (!form) return;
+        const value = String(new FormData(form).get("currency") ?? "AUD");
+        if (/^[A-Z]{3}$/.test(value)) setCurrency(value);
+    }, []);
     return (
         <Dialog
             open={open}
@@ -94,21 +114,14 @@ export function EntryDialog({
             <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
                 <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
                     <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>{description}</DialogDescription>
+                    {description && (
+                        <DialogDescription>{description}</DialogDescription>
+                    )}
                 </DialogHeader>
                 <form
+                    ref={readCurrency}
+                    onChange={(event) => readCurrency(event.currentTarget)}
                     aria-busy={pending}
-                    onInvalidCapture={(event) => {
-                        // Reveal optional controls before native validation focuses them.
-                        if (!(event.target instanceof HTMLElement)) return;
-                        let disclosure = event.target.closest("details");
-                        while (disclosure) {
-                            disclosure.open = true;
-                            disclosure =
-                                disclosure.parentElement?.closest("details") ??
-                                null;
-                        }
-                    }}
                     onSubmit={async (event) => {
                         event.preventDefault();
                         if (pending) return;
@@ -131,12 +144,14 @@ export function EntryDialog({
                     }}
                     className="flex min-h-0 flex-col"
                 >
-                    <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+                    <div className="min-h-0 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
                         <fieldset
                             disabled={pending}
-                            className="space-y-5 disabled:opacity-70"
+                            className="space-y-6 disabled:opacity-70"
                         >
-                            {children}
+                            <FormCurrency value={currency}>
+                                {children}
+                            </FormCurrency>
                         </fieldset>
                         {error && (
                             <p
@@ -172,6 +187,18 @@ export function EntryDialog({
     );
 }
 
+type FieldControl = { id: string; "aria-describedby"?: string };
+type FieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
+    onValueChange?: (value: string) => void;
+    label: string;
+    hint?: string;
+    help?: string;
+    showLabel?: boolean;
+    icon?: ReactNode;
+    containerClassName?: string;
+    children?: ReactNode | ((control: FieldControl) => ReactNode);
+};
+
 export function Field({
     label,
     hint,
@@ -180,17 +207,13 @@ export function Field({
     icon,
     className,
     containerClassName,
+    children,
+    id: providedId,
     ...props
-}: ComponentProps<typeof Input> & {
-    label: string;
-    hint?: string;
-    help?: string;
-    showLabel?: boolean;
-    icon?: ReactNode;
-    className?: string;
-    containerClassName?: string;
-}) {
-    const id = useId();
+}: FieldProps) {
+    const generatedId = useId();
+    const id = providedId ?? generatedId;
+    const control = { id, "aria-describedby": hint ? `${id}-hint` : undefined };
     return (
         <div
             className={cn(
@@ -202,7 +225,7 @@ export function Field({
             <div
                 className={cn(
                     "flex items-center gap-1",
-                    showLabel ? "min-h-3" : "h-0!",
+                    showLabel ? "min-h-7" : "h-0!",
                 )}
             >
                 <label
@@ -222,17 +245,31 @@ export function Field({
 
             {icon && icon}
 
-            <Input
-                id={id}
-                aria-describedby={hint ? `${id}-hint` : undefined}
-                className={className}
-                {...props}
-            />
+            {children ? (
+                typeof children === "function" ? (
+                    children(control)
+                ) : (
+                    children
+                )
+            ) : props.type === "date" ? (
+                <DateInput
+                    {...props}
+                    {...control}
+                    label={label}
+                    className={className}
+                />
+            ) : (
+                <Input
+                    {...control}
+                    className={cn("h-11 text-[16px]!", className)}
+                    {...props}
+                />
+            )}
 
             {hint && (
                 <p
                     id={`${id}-hint`}
-                    className="text-kumo-subtle text-xs leading-5"
+                    className="text-kumo-subtle text-sm leading-5"
                 >
                     {hint}
                 </p>
@@ -247,71 +284,79 @@ type SelectFieldHelp = {
     help?: string;
     showLabel?: boolean;
 };
-type ListSelectFieldProps = ComponentProps<typeof Select> &
+type Choice = { label: string; value: string; disabled?: boolean };
+type SelectFieldProps = Omit<
+    SelectRootProps<string>,
+    "children" | "items" | "value" | "defaultValue" | "onValueChange"
+> &
     SelectFieldHelp & {
-        groupLabel?: string;
-        items: { label: string; value: string }[];
+        children?: ReactNode;
+        items?: Choice[];
+        className?: string;
+        value?: string | number | null;
+        defaultValue?: string | number | null;
+        onValueChange?: (value: string) => void;
     };
-type NativeSelectFieldProps = ComponentProps<typeof NativeSelect> &
-    SelectFieldHelp & { items?: never };
 
-/** Keep native form controls compatible while list-based fields adopt the new Select API. */
-export function SelectField(
-    props: ListSelectFieldProps | NativeSelectFieldProps,
-) {
-    return props.items ? (
-        <ListSelectField {...props} />
-    ) : (
-        <NativeSelectField {...(props as NativeSelectFieldProps)} />
-    );
+function optionText(children: ReactNode): string {
+    return Children.toArray(children)
+        .map((child) =>
+            isValidElement<{ children?: ReactNode }>(child)
+                ? optionText(child.props.children)
+                : String(child),
+        )
+        .join("");
 }
 
-function NativeSelectField({
-    label,
-    hint,
-    help,
-    showLabel = true,
+/** Option declarations are data only; every visible control uses the shared Select. */
+function optionChoices(children: ReactNode): Choice[] {
+    return Children.toArray(children).flatMap((child) => {
+        if (
+            !isValidElement<{
+                children?: ReactNode;
+                value?: string | number;
+                disabled?: boolean;
+                label?: string;
+            }>(child)
+        )
+            return [];
+        if (child.type === "option")
+            return [
+                {
+                    label:
+                        child.props.label ?? optionText(child.props.children),
+                    value: String(
+                        child.props.value ?? optionText(child.props.children),
+                    ),
+                    disabled: child.props.disabled,
+                },
+            ];
+        return optionChoices(child.props.children);
+    });
+}
+
+export function SelectField({
     children,
+    items,
+    defaultValue,
+    value,
+    onValueChange,
     ...props
-}: NativeSelectFieldProps) {
-    const id = useId();
+}: SelectFieldProps) {
+    const choices = items ?? optionChoices(children);
     return (
-        <div className="space-y-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
-            <div
-                className={cn(
-                    "flex items-center gap-1",
-                    showLabel ? "min-h-3" : "h-0",
-                )}
-            >
-                <label
-                    htmlFor={id}
-                    className={cn(
-                        "font-medium text-sm",
-                        !showLabel && "sr-only",
-                    )}
-                >
-                    {label}
-                </label>
-                {showLabel && help && (
-                    <InfoPopover title={label}>{help}</InfoPopover>
-                )}
-            </div>
-            <NativeSelect
-                id={id}
-                aria-describedby={hint ? `${id}-hint` : undefined}
-                {...props}
-            >
-                {children}
-            </NativeSelect>
-            {hint && (
-                <p
-                    id={`${id}-hint`}
-                    className="text-kumo-subtle text-xs leading-5"
-                >
-                    {hint}
-                </p>
-            )}
-        </div>
+        <ListSelectField
+            {...props}
+            items={choices}
+            value={value === undefined ? undefined : String(value ?? "")}
+            onValueChange={(next) => onValueChange?.(next ?? "")}
+            defaultValue={
+                defaultValue === undefined || defaultValue === null
+                    ? (choices.find((choice) => !choice.disabled)?.value ??
+                      null)
+                    : String(defaultValue)
+            }
+        />
     );
 }
 
@@ -328,7 +373,7 @@ export function ListSelectField({
     containerClassName,
     className,
     ...props
-}: ComponentProps<typeof Select> & {
+}: SelectRootProps<string> & {
     label: string;
     hint?: string;
     help?: string;
@@ -336,13 +381,13 @@ export function ListSelectField({
     icon?: ReactNode;
     groupLabel?: string;
     replacePlaceholderValue?: string;
-    items: { label: string; value: string }[];
+    items: Choice[];
     containerClassName?: string;
     className?: string;
 }) {
     const id = useId();
 
-    const valueChangeHandler: SelectRootProps<unknown>["onValueChange"] = (
+    const valueChangeHandler: SelectRootProps<string>["onValueChange"] = (
         value,
         eventDetails,
     ) => {
@@ -355,7 +400,7 @@ export function ListSelectField({
     return (
         <div
             className={cn(
-                "[&_[data-slot=native-select-wrapper]]:w-full",
+                "relative",
                 showLabel && "space-y-1.5",
                 containerClassName,
             )}
@@ -363,7 +408,7 @@ export function ListSelectField({
             <div
                 className={cn(
                     "flex items-center gap-1",
-                    showLabel ? "min-h-3" : "h-0!",
+                    showLabel ? "min-h-7" : "h-0!",
                 )}
             >
                 <label
@@ -381,31 +426,33 @@ export function ListSelectField({
                 )}
             </div>
 
-            <Select
-                id={id}
-                aria-describedby={hint ? `${id}-hint` : undefined}
+            <Select<string>
                 items={items}
                 onValueChange={valueChangeHandler}
                 {...props}
             >
                 <SelectTrigger
+                    id={id}
+                    aria-describedby={hint ? `${id}-hint` : undefined}
                     className={cn(
-                        "w-full max-w-48 font-semibold text-base data-placeholder:font-medium! data-placeholder:text-gray-500",
+                        "h-11! w-full min-w-0 font-medium text-[16px]! data-placeholder:text-muted-foreground",
                         className,
                     )}
                 >
                     {icon && icon}
-                    <SelectValue className="text-base" />
+                    <SelectValue className="text-[16px]" />
                 </SelectTrigger>
 
-                <SelectContent>
+                <SelectContent position="popper">
                     {groupLabel ? (
                         <SelectGroup>
                             <SelectLabel>{groupLabel}</SelectLabel>
 
                             {items.map((item) => (
                                 <SelectItem
+                                    className="min-h-10 px-3 text-[15px]"
                                     key={`${id}-${item.value}`}
+                                    disabled={item.disabled}
                                     value={item.value}
                                 >
                                     {item.label}
@@ -415,7 +462,9 @@ export function ListSelectField({
                     ) : (
                         items.map((item) => (
                             <SelectItem
+                                className="min-h-10 px-3 text-[15px]"
                                 key={`${id}-${item.value}`}
+                                disabled={item.disabled}
                                 value={item.value}
                             >
                                 {item.label}
@@ -428,7 +477,7 @@ export function ListSelectField({
             {hint && (
                 <p
                     id={`${id}-hint`}
-                    className="text-kumo-subtle text-xs leading-5"
+                    className="text-kumo-subtle text-sm leading-5"
                 >
                     {hint}
                 </p>
@@ -452,12 +501,15 @@ export function FormSection({
     children: ReactNode;
 }) {
     return (
-        <FieldSet className="min-w-0 gap-3 border-0 p-0">
-            <FieldLegend className="mb-0 text-sm" variant="label">
+        <FieldSet className="min-w-0 gap-4 border-0 p-0">
+            <FieldLegend
+                className="mb-3 font-semibold text-[16px]"
+                variant="label"
+            >
                 {title}
             </FieldLegend>
             {description && (
-                <p className="text-kumo-subtle text-xs leading-5">
+                <p className="text-kumo-subtle text-sm leading-5">
                     {description}
                 </p>
             )}
@@ -466,36 +518,45 @@ export function FormSection({
     );
 }
 
-/** Native disclosure retains successful form controls while collapsed. */
+/** Keep optional inputs mounted and reveal them before validation moves focus. */
 export function OptionalFields({
     title,
     description,
     children,
 }: {
     title: string;
-    description: string;
+    description?: string;
     children: ReactNode;
 }) {
+    const [open, setOpen] = useState(false);
     return (
-        <details
+        <Collapsible
+            open={open}
+            onOpenChange={setOpen}
+            onInvalidCapture={() => flushSync(() => setOpen(true))}
             className={`${motionStyles.disclosure} group rounded-lg border border-kumo-line`}
         >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+            <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                 <span>
-                    <span className="block font-medium text-sm">{title}</span>
-                    <span className="mt-1 block text-kumo-subtle text-xs leading-5">
-                        {description}
-                    </span>
+                    <span className="block font-medium text-base">{title}</span>
+                    {description && (
+                        <span className="mt-1 block text-kumo-subtle text-sm leading-5">
+                            {description}
+                        </span>
+                    )}
                 </span>
                 <IconChevronDown
-                    className="size-4 shrink-0 text-kumo-subtle group-open:rotate-180"
+                    className="size-4 shrink-0 text-kumo-subtle group-data-open:rotate-180"
                     aria-hidden="true"
                 />
-            </summary>
-            <div className="space-y-4 border-kumo-line border-t p-4">
+            </CollapsibleTrigger>
+            <CollapsibleContent
+                keepMounted
+                className="space-y-4 border-kumo-line border-t p-4"
+            >
                 {children}
-            </div>
-        </details>
+            </CollapsibleContent>
+        </Collapsible>
     );
 }
 
@@ -519,20 +580,143 @@ export function today() {
 
 export function MoneyField({
     allowCents = true,
+    currency: explicitCurrency,
     ...props
-}: { allowCents?: boolean } & ComponentProps<typeof Field>) {
-    const inputRef = useMaskito({
-        options: allowCents ? maskMoney : maskMoneyNoDecimal,
-    });
+}: {
+    allowCents?: boolean;
+    currency?: string;
+    children?: ReactNode;
+    topLevelClassName?: string;
+} & Omit<FieldProps, "children">) {
+    const formCurrency = useContext(FormCurrency);
+    const currency = explicitCurrency ?? formCurrency;
+    const symbol =
+        new Intl.NumberFormat("en-AU", { style: "currency", currency })
+            .formatToParts(0)
+            .find((part) => part.type === "currency")?.value ?? currency;
+    return (
+        <NumberField
+            required
+            min={0}
+            decimals={allowCents ? 2 : 0}
+            prefix={symbol}
+            {...props}
+        />
+    );
+}
 
+/** A masked amount can carry a related unit or schedule without losing either label. */
+export function NumberField({
+    label,
+    hint,
+    help,
+    showLabel,
+    containerClassName,
+    icon,
+    className,
+    children,
+    topLevelClassName,
+    prefix,
+    suffix,
+    decimals = 2,
+    grouped = true,
+    min,
+    max,
+    onInput,
+    ...props
+}: Omit<FieldProps, "children" | "type"> & {
+    children?: ReactNode;
+    topLevelClassName?: string;
+    prefix?: string;
+    suffix?: string;
+    decimals?: number;
+    grouped?: boolean;
+}) {
+    const options = useMemo(
+        () => numberMask(decimals, grouped),
+        [decimals, grouped],
+    );
+    const maskedRef = useMaskito({ options });
+    const inputRef = useCallback(
+        (input: HTMLInputElement | null) => {
+            maskedRef(input);
+            input?.setCustomValidity(
+                numericValidity(input.value, label, min, max),
+            );
+        },
+        [maskedRef, label, min, max],
+    );
     return (
         <Field
-            type="text"
-            inputMode="decimal"
-            required
-            {...props}
-            ref={inputRef}
-        />
+            label={label}
+            hint={hint}
+            help={help}
+            showLabel={showLabel}
+            containerClassName={containerClassName}
+            icon={icon}
+            id={props.id}
+        >
+            {(control) => (
+                <div
+                    className={cn(
+                        "relative flex min-w-0 items-stretch",
+                        topLevelClassName,
+                    )}
+                >
+                    <div className="relative min-w-0 flex-1">
+                        <Input
+                            {...props}
+                            {...control}
+                            type="text"
+                            inputMode={decimals ? "decimal" : "numeric"}
+                            className={cn(
+                                "peer h-11 text-[16px]! tabular-nums",
+                                prefix &&
+                                    (prefix.length > 1 ? "ps-14" : "ps-7"),
+                                suffix && "pe-14",
+                                children &&
+                                    "rounded-e-none shadow-none focus-visible:relative focus-visible:z-10",
+                                className,
+                            )}
+                            ref={inputRef}
+                            onInput={(event) => {
+                                const input = event.currentTarget;
+                                input.setCustomValidity(
+                                    numericValidity(
+                                        input.value,
+                                        label,
+                                        min,
+                                        max,
+                                    ),
+                                );
+                                onInput?.(event);
+                            }}
+                        />
+                        {prefix && (
+                            <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground peer-disabled:opacity-50"
+                            >
+                                {prefix}
+                            </span>
+                        )}
+                        {suffix && (
+                            <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-muted-foreground peer-disabled:opacity-50"
+                            >
+                                {suffix}
+                            </span>
+                        )}
+                    </div>
+                    {children && (
+                        <div className="-ms-px max-w-[52%] shrink-0 [&_button]:h-11 [&_button]:rounded-s-none [&_button]:shadow-none [&_select]:h-11 [&_select]:rounded-s-none [&_select]:shadow-none">
+                            {children}
+                        </div>
+                    )}
+                </div>
+            )}
+        </Field>
     );
 }
 

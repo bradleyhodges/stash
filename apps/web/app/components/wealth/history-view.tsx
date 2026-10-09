@@ -23,6 +23,7 @@ export function HistoryView() {
     const data = query.data;
     return (
         <Workspace
+            refined
             title="History"
             description="A dated record of your net worth, valuations and repayments."
         >

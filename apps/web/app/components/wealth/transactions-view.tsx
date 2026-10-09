@@ -1,5 +1,6 @@
 "use client";
 import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
@@ -12,7 +13,7 @@ import {
 import { IconBuildingStore, IconPencil } from "@tabler/icons-react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
     useTransactionCommand,
     useTransactions,
@@ -46,6 +47,7 @@ export function TransactionsView() {
     const data = query.data;
     return (
         <Workspace
+            refined
             title="Transactions"
             description="See where your money goes. Refine a category once, then let a rule handle similar payments."
             actions={<TextLink href="/rules">Manage rules</TextLink>}
@@ -80,7 +82,7 @@ export function TransactionsView() {
                         label="Account"
                         name="account"
                         value={account}
-                        onChange={(event) => setAccount(event.target.value)}
+                        onValueChange={(value) => setAccount(value)}
                     >
                         <option value="">All accounts</option>
                         {data?.accounts.map((account) => (
@@ -175,7 +177,7 @@ export function TransactionsView() {
                                                         </div>
                                                         {row.merchant && (
                                                             <div
-                                                                className="mt-1 truncate text-kumo-subtle text-xs"
+                                                                className="mt-1 truncate text-kumo-subtle text-sm"
                                                                 title={
                                                                     row.description
                                                                 }
@@ -203,7 +205,7 @@ export function TransactionsView() {
                                                         ? "Transfer"
                                                         : row.category}
                                                 </div>
-                                                <div className="mt-1 text-kumo-subtle text-xs">
+                                                <div className="mt-1 text-kumo-subtle text-sm">
                                                     {row.categorisedBy === "you"
                                                         ? "Your category"
                                                         : row.categorisedBy ===
@@ -279,6 +281,7 @@ function MerchantLogo({ transaction }: { transaction: Transaction }) {
     );
 }
 function ReviewTransaction({ transaction: row }: { transaction: Transaction }) {
+    const checkboxId = useId();
     const save = useTransactionCommand();
     return (
         <EntryDialog
@@ -319,12 +322,15 @@ function ReviewTransaction({ transaction: row }: { transaction: Transaction }) {
                     maxLength={1000}
                 />
             </FormGrid>
-            <label className="flex items-center gap-2 text-sm">
-                <input
-                    type="checkbox"
+            <label
+                htmlFor={`${checkboxId}-1`}
+                className="flex items-center gap-2 text-sm"
+            >
+                <Checkbox
+                    id={`${checkboxId}-1`}
                     name="transfer"
                     defaultChecked={row.isTransfer}
-                    className="size-4 accent-primary"
+                    className="size-4"
                 />
                 This is a transfer between my accounts
             </label>

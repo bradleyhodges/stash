@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
@@ -9,6 +10,7 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
+import { useId } from "react";
 import {
     useTransactionCommand,
     useTransactions,
@@ -21,6 +23,7 @@ export function RulesView() {
     const query = useTransactions();
     return (
         <Workspace
+            refined
             title="Transaction rules"
             description="Turn a familiar merchant or description into a category automatically."
             actions={<RuleDialog />}
@@ -51,7 +54,7 @@ export function RulesView() {
                                 </TableCell>
                                 <TableCell>
                                     {rule.pattern}
-                                    <div className="mt-1 text-kumo-subtle text-xs">
+                                    <div className="mt-1 text-kumo-subtle text-sm">
                                         {rule.direction === "any"
                                             ? "Money in or out"
                                             : rule.direction}
@@ -95,6 +98,7 @@ export function RulesView() {
     );
 }
 function RuleDialog({ rule }: { rule?: TransactionRule }) {
+    const checkboxId = useId();
     const save = useTransactionCommand();
     return (
         <EntryDialog
@@ -162,17 +166,23 @@ function RuleDialog({ rule }: { rule?: TransactionRule }) {
                     <option value="expense">Money out</option>
                 </SelectField>
             </FormGrid>
-            <label className="flex items-center gap-2 text-sm">
-                <input
-                    type="checkbox"
+            <label
+                htmlFor={`${checkboxId}-1`}
+                className="flex items-center gap-2 text-sm"
+            >
+                <Checkbox
+                    id={`${checkboxId}-1`}
                     name="transfer"
                     defaultChecked={rule?.isTransfer}
                 />
                 Mark matching transactions as transfers
             </label>
-            <label className="flex items-center gap-2 text-sm">
-                <input
-                    type="checkbox"
+            <label
+                htmlFor={`${checkboxId}-2`}
+                className="flex items-center gap-2 text-sm"
+            >
+                <Checkbox
+                    id={`${checkboxId}-2`}
                     name="enabled"
                     defaultChecked={rule?.enabled ?? true}
                 />

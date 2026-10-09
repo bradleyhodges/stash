@@ -1,6 +1,7 @@
 "use client";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type {
     Employment,
@@ -16,21 +17,30 @@ import {
     FormSection,
     fieldNumber,
     fieldText,
+    ListSelectField,
     MoneyField,
+    NumberField,
     OptionalFields,
     SelectField,
     today,
 } from "../wealth/form";
 import { MoreIncomeChoices } from "./choices";
 
-export const payFrequencies: Record<PayFrequency, string> = {
-    m: "Monthly",
-    x2m: "Twice a month",
-    "2m": "Every two months",
-    w: "Weekly",
-    "2w": "Fortnightly",
-    "4w": "Every four weeks",
+export const payFrequencies: Record<
+    Exclude<PayFrequency, "x2m" | "4w">,
+    string
+> = {
+    w: "weekly",
+    "2w": "fortnightly",
+    m: "monthly",
+    "2m": "bi-monthly",
 };
+export const payFrequencyLabel = (frequency: PayFrequency) =>
+    frequency === "x2m"
+        ? "Twice a month"
+        : frequency === "4w"
+          ? "Every four weeks"
+          : payFrequencies[frequency];
 export const optionalNumber = (form: FormData, key: string) =>
     fieldText(form, key) === "" ? null : fieldNumber(form, key);
 export const optionalText = (form: FormData, key: string) =>
@@ -49,8 +59,8 @@ export function AccountField({
             label="Receiving bank account"
             name="linkedAccountId"
             value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-            hint="Use an account in the same currency. Matching rules can restrict receipts to this account."
+            onValueChange={(value) => setSelected(value)}
+            help="Use an account in the same currency. Matching rules can restrict receipts to this account."
         >
             <option value="">Any account / not linked</option>
             {selected &&
@@ -76,6 +86,7 @@ export function EmploymentForm({
     state: IncomeState;
     employment?: Employment;
 }) {
+    const checkboxId = useId();
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
     const save = useIncomeCommand();
@@ -85,7 +96,6 @@ export function EmploymentForm({
     return (
         <EntryDialog
             title={employment ? "Edit employment" : "Add employment"}
-            description="Keep your pay and employer details together. Use matching rules to recognise deposits from this job."
             trigger={
                 employment ? <Button variant="ghost">Edit</Button> : undefined
             }
@@ -153,10 +163,7 @@ export function EmploymentForm({
                 );
             }}
         >
-            <FormSection
-                title="Your employer"
-                description="Start with the organisation you work for and your employment dates."
-            >
+            <FormSection title="Your employer">
                 <Field
                     name="legalName"
                     label="Employer name"
@@ -214,16 +221,10 @@ export function EmploymentForm({
                         required
                         defaultValue={employment?.startDate ?? today()}
                     />
-                    <CurrencyField
-                        value={employment?.currency}
-                        hint="Three-letter currency code. Income totals are kept separate by currency."
-                    />
+                    <CurrencyField value={employment?.currency} />
                 </FormGrid>
             </FormSection>
-            <FormSection
-                title="Regular pay"
-                description="These are expected amounts. Actual deposits are tracked separately under Receipts."
-            >
+            <FormSection title="Regular pay">
                 <FormGrid>
                     <MoneyField
                         allowCents={false}
@@ -231,39 +232,48 @@ export function EmploymentForm({
                         label="Annual salary before tax"
                         required={false}
                         defaultValue={employment?.annualSalary ?? ""}
-                        hint="Base pay excluding employer super and bonus."
                         help="Enter the annual base salary from your contract, before tax. Exclude employer superannuation and bonus payments, which have their own fields under Additional details."
                     />
                     <MoneyField
                         name="netPay"
-                        label="Take-home pay per pay cycle"
+                        label="Take-home pay"
                         required={false}
                         defaultValue={employment?.netPay ?? ""}
-                        hint="The regular amount that reaches your account."
-                        help="Use the net amount on a normal payslip for the pay cycle selected below. You can leave this blank if you are unsure and explore an estimate in Planning & tax."
-                    />
+                        help="Use the net amount on a normal payslip for the selected pay cycle. You can leave this blank if you are unsure and explore an estimate in Planning & tax."
+                    >
+                        <ListSelectField
+                            name="payFrequency"
+                            label="Pay cycle"
+                            showLabel={false}
+                            defaultValue={employment?.payFrequency ?? "2w"}
+                            items={Object.entries({
+                                ...payFrequencies,
+                                ...(employment &&
+                                !(employment.payFrequency in payFrequencies)
+                                    ? {
+                                          [employment.payFrequency]:
+                                              payFrequencyLabel(
+                                                  employment.payFrequency,
+                                              ),
+                                      }
+                                    : {}),
+                            }).map(([value, label]) => ({
+                                label,
+                                value,
+                            }))}
+                            className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
+                        />
+                    </MoneyField>
                 </FormGrid>
-                <SelectField
-                    name="payFrequency"
-                    label="Pay cycle"
-                    defaultValue={employment?.payFrequency ?? "2w"}
-                >
-                    {Object.entries(payFrequencies).map(([value, label]) => (
-                        <option key={value} value={value}>
-                            {label}
-                        </option>
-                    ))}
-                </SelectField>
+
                 <AccountField
                     state={state}
                     value={employment?.linkedAccountId}
                 />
                 <MoreIncomeChoices choices={choices} />
             </FormSection>
-            <OptionalFields
-                title="Additional details"
-                description="Pay dates, bonus, superannuation and employer information. All optional."
-            >
+
+            <OptionalFields title="Additional details">
                 <FormGrid>
                     <SelectField
                         name="payDayOfWeek"
@@ -285,23 +295,21 @@ export function EmploymentForm({
                             </option>
                         ))}
                     </SelectField>
-                    <Field
+                    <NumberField
                         name="payDayOfMonth"
                         label="Pay day of month"
-                        type="number"
                         min="1"
                         max="31"
-                        step="1"
+                        decimals={0}
                         defaultValue={employment?.payDayOfMonth ?? ""}
                     />
                 </FormGrid>
-                <Field
+                <NumberField
                     name="secondPayDayOfMonth"
                     label="Second monthly pay day"
-                    type="number"
                     min="1"
                     max="31"
-                    step="1"
+                    decimals={0}
                     defaultValue={employment?.secondPayDayOfMonth ?? ""}
                     hint="For twice-monthly pay, such as the 15th and 30th."
                 />
@@ -333,31 +341,32 @@ export function EmploymentForm({
                     </SelectField>
                 </FormGrid>
                 <FormGrid>
-                    <Field
+                    <NumberField
                         name="annualBonusPercent"
                         label="Bonus (%)"
-                        type="number"
+                        suffix="%"
                         min="0"
                         max="100"
-                        step="0.01"
                         defaultValue={employment?.annualBonusPercent ?? ""}
                     />
-                    <Field
+                    <NumberField
                         name="superPercent"
                         label="Employer super (%)"
-                        type="number"
+                        suffix="%"
                         min="0"
                         max="100"
-                        step="0.01"
                         defaultValue={
                             employment ? (employment.superPercent ?? "") : 12
                         }
                     />
                 </FormGrid>
-                <label className="flex items-center gap-2 text-sm">
-                    <input
+                <label
+                    htmlFor={`${checkboxId}-1`}
+                    className="flex items-center gap-2 text-sm"
+                >
+                    <Checkbox
+                        id={`${checkboxId}-1`}
                         name="claimTaxFreeThreshold"
-                        type="checkbox"
                         defaultChecked={
                             employment?.claimTaxFreeThreshold ?? true
                         }

@@ -22,15 +22,22 @@ export function Workspace({
     description,
     actions,
     children,
+    refined = false,
 }: {
     title: string;
     icon?: ReactNode;
-    description: string;
+    description?: string;
+    refined?: boolean;
     actions?: ReactNode;
     children: ReactNode;
 }) {
     return (
-        <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-6 px-4 py-6 sm:px-7 lg:py-12">
+        <div
+            className={cn(
+                "mx-auto w-full min-w-0 max-w-[1440px] space-y-6 px-4 py-6 sm:px-7 lg:py-12",
+                refined && styles.refined,
+            )}
+        >
             <header className="flex flex-wrap items-center justify-between gap-4 lg:mb-10">
                 <div className="max-w-2xl">
                     <h1 className="flex items-center gap-2.5 font-bold text-2xl leading-tight tracking-tight">
@@ -41,9 +48,11 @@ export function Workspace({
                         )}
                         <span>{title}</span>
                     </h1>
-                    <p className="mt-1 text-[#1f293799] text-base leading-5">
-                        {description}
-                    </p>
+                    {description && (
+                        <p className="mt-1 text-[#1f293799] text-base leading-5">
+                            {description}
+                        </p>
+                    )}
                 </div>
 
                 {actions && (

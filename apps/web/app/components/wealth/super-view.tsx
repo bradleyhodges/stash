@@ -41,6 +41,7 @@ export function SuperView() {
     const data = query.data;
     return (
         <Workspace
+            refined
             title="Superannuation"
             description="Keep your retirement savings visible, with dated balances and a separate contribution record."
             actions={<SuperDialog />}
@@ -71,7 +72,7 @@ export function SuperView() {
                     />
                     <Section
                         title="Your super accounts"
-                        description="Use a current statement balance, including investment returns, fees and insurance."
+                        help="Use a current statement balance, including investment returns, fees and insurance."
                     >
                         {data.superAccounts.length ? (
                             <Table>
@@ -130,7 +131,7 @@ export function SuperView() {
                     </Section>
                     <Section
                         title="Contributions"
-                        description="Employer, salary sacrifice and personal contributions are kept distinct."
+                        help="Employer, salary sacrifice and personal contributions are kept distinct."
                     >
                         {data.superContributions.length ? (
                             <Table>

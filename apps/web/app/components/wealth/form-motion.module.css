@@ -1,17 +1,17 @@
-.disclosure > summary {
+.disclosure > [data-slot="collapsible-trigger"] {
     border-radius: inherit;
     transition: background-color 150ms ease-out;
 }
 
-.disclosure > summary:hover {
+.disclosure > [data-slot="collapsible-trigger"]:hover {
     background-color: var(--color-kumo-tint);
 }
 
-.disclosure > summary > svg {
+.disclosure > [data-slot="collapsible-trigger"] > svg {
     transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.disclosure[open] > div,
+.disclosure[data-open] > [data-slot="collapsible-content"],
 .reveal {
     opacity: 1;
     transform: translateY(0);
@@ -22,7 +22,7 @@
 
 /* Controls remain mounted and usable; motion only introduces newly revealed content. */
 @starting-style {
-    .disclosure[open] > div,
+    .disclosure[data-open] > [data-slot="collapsible-content"],
     .reveal {
         opacity: 0;
         transform: translateY(4px);
@@ -30,9 +30,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .disclosure > summary,
-    .disclosure > summary > svg,
-    .disclosure[open] > div,
+    .disclosure > [data-slot="collapsible-trigger"],
+    .disclosure > [data-slot="collapsible-trigger"] > svg,
+    .disclosure[data-open] > [data-slot="collapsible-content"],
     .reveal {
         transition: none;
         transform: none;

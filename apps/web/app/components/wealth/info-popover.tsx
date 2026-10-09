@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
 import {
     Popover,
     PopoverContent,
@@ -24,7 +25,7 @@ export function InfoPopover({
             <PopoverTrigger
                 type="button"
                 aria-label={`About ${title.toLowerCase()}`}
-                className="-m-3 ml-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-kumo-subtle transition-all hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-2 focus-visible:outline-primary"
+                className="relative -my-1 ml-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-kumo-subtle transition-[background-color,color] after:absolute after:-inset-1.5 after:content-[''] hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-2 focus-visible:outline-primary"
             >
                 <IconInfoCircle className="size-4" aria-hidden="true" />
             </PopoverTrigger>
@@ -37,14 +38,16 @@ export function InfoPopover({
                     <PopoverTitle className="font-semibold">
                         {title}
                     </PopoverTitle>
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="icon"
                         type="button"
                         onClick={() => setOpen(false)}
                         aria-label="Close explanation"
-                        className="inline-flex size-6 shrink-0 items-center justify-center rounded text-kumo-subtle hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-primary"
+                        className="-my-2 -mr-2 size-10 shrink-0 text-kumo-subtle"
                     >
                         <IconX className="size-4" aria-hidden="true" />
-                    </button>
+                    </Button>
                 </div>
                 <PopoverDescription className="text-kumo-subtle text-sm leading-6">
                     {children}

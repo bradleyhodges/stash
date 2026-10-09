@@ -81,6 +81,7 @@ export function GoalsView() {
 
     return (
         <Workspace
+            refined
             title="Savings goals"
             icon={<IconTarget aria-hidden="true" />}
             description="Make room for what’s next, from an emergency fund to a house deposit."
@@ -183,7 +184,7 @@ export function GoalsView() {
                                 )}
                                 <span
                                     role="status"
-                                    className="text-kumo-subtle text-xs tabular-nums sm:ml-auto"
+                                    className="text-kumo-subtle text-sm tabular-nums sm:ml-auto"
                                 >
                                     {filtered.length} of {goals.length} goals on
                                     this page
@@ -279,7 +280,6 @@ function GoalDialog({ goal }: { goal?: Goal }) {
     return (
         <EntryDialog
             title={goal ? "Update savings goal" : "Add savings goal"}
-            description="Keep your saved amount up to date as you set money aside."
             trigger={
                 goal ? (
                     <Button

@@ -24,6 +24,7 @@ import {
     fieldNumber,
     fieldText,
     MoneyField,
+    NumberField,
     SelectField,
     today,
 } from "./form";
@@ -46,6 +47,7 @@ export function InvestmentsView() {
     const data = query.data;
     return (
         <Workspace
+            refined
             title="Investments"
             description="Shares, ETFs and other holdings, with every trade and distribution kept on record."
             actions={<TradeDialog />}
@@ -108,7 +110,7 @@ export function InvestmentsView() {
                         <ViewTabsPanel value="holdings">
                             <Section
                                 title="Your portfolio"
-                                description="Price dates make older valuations visible. Trades record activity; a valuation updates the current price."
+                                help="Price dates make older valuations visible. Trades record activity; a valuation updates the current price."
                             >
                                 {data.holdings.length ? (
                                     <Table>
@@ -139,7 +141,7 @@ export function InvestmentsView() {
                                                         <div className="font-medium">
                                                             {holding.symbol}
                                                         </div>
-                                                        <p className="mt-1 text-kumo-subtle text-xs">
+                                                        <p className="mt-1 text-kumo-subtle text-sm">
                                                             {holding.name} ·{" "}
                                                             {holding.type}
                                                         </p>
@@ -273,7 +275,7 @@ export function InvestmentsView() {
                         <ViewTabsPanel value="dividends">
                             <Section
                                 title="Dividends and distributions"
-                                description="Cash received, withholding and franking credits remain separate."
+                                help="Cash received, withholding and franking credits remain separate."
                             >
                                 <Table>
                                     <TableHeader>
@@ -427,21 +429,19 @@ function TradeDialog({ holding }: { holding?: Holding }) {
                 />
             </FormGrid>
             <FormGrid>
-                <Field
+                <NumberField
                     name="units"
                     label="Units"
-                    type="number"
-                    step="0.00000001"
+                    decimals={8}
                     min="0.00000001"
                     max="1000000000"
                     inputMode="decimal"
                     required
                 />
-                <Field
+                <NumberField
                     name="price"
                     label="Price per unit"
-                    type="number"
-                    step="0.00000001"
+                    decimals={8}
                     min="0.00000001"
                     inputMode="decimal"
                     required
@@ -481,12 +481,11 @@ function PriceDialog({ holding }: { holding: Holding }) {
             }
         >
             <FormGrid>
-                <Field
+                <NumberField
                     name="price"
                     label="Price per unit"
-                    type="number"
                     min="0"
-                    step="0.00000001"
+                    decimals={8}
                     defaultValue={holding.currentPrice}
                     required
                 />

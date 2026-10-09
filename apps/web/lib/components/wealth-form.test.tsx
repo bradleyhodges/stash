@@ -9,13 +9,18 @@ import {
     it,
     vi,
 } from "vitest";
+import { AssetLoanSelector } from "../../app/components/wealth/asset-loan-links";
 import {
     EntryDialog,
     Field,
     fieldNumber,
+    ListSelectField,
     MoneyField,
+    NumberField,
     OptionalFields,
+    SelectField,
 } from "../../app/components/wealth/form";
+import type { Liability } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
@@ -61,6 +66,204 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 describe("guided wealth forms", () => {
+    it("limits a property to four loan portions and retains unavailable existing links", async () => {
+        const loans: Liability[] = Array.from({ length: 5 }, (_, i) => ({
+            id: `loan-${i}`,
+            name: `Portion ${i + 1}`,
+            type: "mortgage",
+            currency: "AUD",
+            startBalance: 100,
+            currentBalance: 90,
+            interestRate: 6,
+            minimumPayment: 10,
+            frequency: "month",
+            linkedAccountId: null,
+            balanceSource: "manual",
+            effectiveBalance: 90,
+            bankObservedAt: null,
+            bankFreshness: null,
+        }));
+        await act(async () =>
+            root.render(
+                <form>
+                    <AssetLoanSelector
+                        loans={loans}
+                        initialIds={["unavailable"]}
+                        limit={4}
+                    />
+                </form>,
+            ),
+        );
+        expect(
+            new FormData(element<HTMLFormElement>("form")).getAll(
+                "liabilityIds",
+            ),
+        ).toEqual(["unavailable"]);
+        const choices = Array.from(
+            container.querySelectorAll<HTMLElement>('[role="checkbox"]'),
+        );
+        for (const choice of choices.slice(1, 4))
+            await act(async () => choice.click());
+        expect(container.textContent).toContain("4 of 4 loans linked");
+        expect(choices[4].getAttribute("aria-disabled")).toBe("true");
+        expect(
+            new FormData(element<HTMLFormElement>("form")).getAll(
+                "liabilityIds",
+            ),
+        ).toEqual(["unavailable", "loan-0", "loan-1", "loan-2"]);
+        expect(container.textContent).not.toContain("Combined debt");
+        await act(async () => choices[0].click());
+        expect(choices[4].getAttribute("aria-disabled")).not.toBe("true");
+        expect(container.textContent).toContain("Combined debt $270.00");
+    });
+
+    it("uses a custom select while preserving empty options and numeric defaults", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <SelectField name="loan" label="Loan" defaultValue="">
+                        <option value="">No linked loan</option>
+                        <option value="fixed">Fixed portion</option>
+                    </SelectField>
+                    <SelectField
+                        name="weekday"
+                        label="Week starts"
+                        defaultValue={0}
+                    >
+                        <option value={0}>Monday</option>
+                        <option value={6}>Sunday</option>
+                    </SelectField>
+                </form>,
+            ),
+        );
+        expect(container.querySelector("select")).toBeNull();
+        const form = element<HTMLFormElement>("form");
+        expect(new FormData(form).get("loan")).toBe("");
+        expect(new FormData(form).get("weekday")).toBe("0");
+        expect(container.textContent).toContain("No linked loan");
+        expect(container.textContent).toContain("Monday");
+    });
+
+    it("shows a typed date and submits ISO dates without a native date control", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <Field
+                        type="date"
+                        name="date"
+                        label="Valuation date"
+                        required
+                        defaultValue="2026-10-09"
+                    />
+                </form>,
+            ),
+        );
+        expect(container.querySelector('input[type="date"]')).toBeNull();
+        const input = element<HTMLInputElement>('input[type="text"]');
+        expect(input.value).toBe("09/10/2026");
+        const form = element<HTMLFormElement>("form");
+        expect(new FormData(form).get("date")).toBe("2026-10-09");
+        await act(async () => {
+            input.value = "31/02/2026";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(form.checkValidity()).toBe(false);
+        expect(new FormData(form).get("date")).toBe("");
+        await act(async () => {
+            input.value = "28/02/2026";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(form.checkValidity()).toBe(true);
+        expect(new FormData(form).get("date")).toBe("2026-02-28");
+    });
+
+    it("associates compound amount and schedule labels with separate controls", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <MoneyField label="Rent" name="rent" defaultValue={550}>
+                        <ListSelectField
+                            label="Rent frequency"
+                            name="frequency"
+                            showLabel={false}
+                            defaultValue="week"
+                            items={[{ label: "Weekly", value: "week" }]}
+                        />
+                    </MoneyField>
+                </form>,
+            ),
+        );
+        const input = element<HTMLInputElement>('input[name="rent"]');
+        expect(
+            document.querySelector(`label[for="${input.id}"]`)?.textContent,
+        ).toBe("Rent");
+        expect(input.required).toBe(true);
+        const trigger = element<HTMLButtonElement>(
+            '[data-slot="select-trigger"]',
+        );
+        expect(
+            document.querySelector(`label[for="${trigger.id}"]`)?.textContent,
+        ).toBe("Rent frequency");
+        expect(
+            new FormData(element<HTMLFormElement>("form")).get("frequency"),
+        ).toBe("week");
+    });
+
+    it("rejects a repayment above the balance instead of silently clamping it", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <MoneyField
+                        label="Principal"
+                        name="principal"
+                        max={100}
+                        defaultValue={120}
+                    />
+                </form>,
+            ),
+        );
+        const input = element<HTMLInputElement>('input[name="principal"]');
+        expect(input.value).toBe("120");
+        expect(input.checkValidity()).toBe(false);
+        expect(input.validationMessage).toContain("100");
+        await act(async () => {
+            input.value = "90";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(input.checkValidity()).toBe(true);
+    });
+
+    it("keeps an optional numeric field blank, including a zero value when supplied", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <NumberField
+                        label="Super"
+                        name="super"
+                        min={0}
+                        max={100}
+                        suffix="%"
+                        defaultValue=""
+                    />
+                    <MoneyField
+                        label="Bonus"
+                        name="bonus"
+                        required={false}
+                        defaultValue={0}
+                    />
+                </form>,
+            ),
+        );
+        expect(element<HTMLInputElement>('input[name="super"]').value).toBe("");
+        expect(element<HTMLFormElement>("form").checkValidity()).toBe(true);
+        expect(
+            fieldNumber(
+                new FormData(element<HTMLFormElement>("form")),
+                "bonus",
+            ),
+        ).toBe(0);
+    });
+
     it("formats initial money and parses the displayed value on submit", async () => {
         await act(async () =>
             root.render(
@@ -100,16 +303,22 @@ describe("guided wealth forms", () => {
                 </form>,
             ),
         );
-        const details = element<HTMLDetailsElement>("details");
-        expect(details.open).toBe(false);
+        const trigger = element<HTMLButtonElement>(
+            '[data-slot="collapsible-trigger"]',
+        );
+        expect(trigger.getAttribute("aria-expanded")).toBe("false");
         expect(
             new FormData(element<HTMLFormElement>("form")).get("domain"),
         ).toBe("example.com.au");
-        await act(async () => element<HTMLElement>("summary").click());
+        await act(async () =>
+            element<HTMLElement>('[data-slot="collapsible-trigger"]').click(),
+        );
         const input = element<HTMLInputElement>('input[name="domain"]');
         input.value = "updated.example.com.au";
-        await act(async () => element<HTMLElement>("summary").click());
-        expect(details.open).toBe(false);
+        await act(async () =>
+            element<HTMLElement>('[data-slot="collapsible-trigger"]').click(),
+        );
+        expect(trigger.getAttribute("aria-expanded")).toBe("false");
         expect(
             new FormData(element<HTMLFormElement>("form")).get("domain"),
         ).toBe("updated.example.com.au");
@@ -142,13 +351,21 @@ describe("guided wealth forms", () => {
         await act(async () =>
             element<HTMLButtonElement>('[data-slot="dialog-trigger"]').click(),
         );
-        expect(element<HTMLDetailsElement>("details").open).toBe(false);
+        expect(
+            element<HTMLButtonElement>(
+                '[data-slot="collapsible-trigger"]',
+            ).getAttribute("aria-expanded"),
+        ).toBe("false");
         await act(async () => {
             expect(element<HTMLFormElement>("form").checkValidity()).toBe(
                 false,
             );
         });
-        expect(element<HTMLDetailsElement>("details").open).toBe(true);
+        expect(
+            element<HTMLButtonElement>(
+                '[data-slot="collapsible-trigger"]',
+            ).getAttribute("aria-expanded"),
+        ).toBe("true");
         expect(save).not.toHaveBeenCalled();
     });
 });

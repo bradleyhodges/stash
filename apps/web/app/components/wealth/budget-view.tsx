@@ -1,4 +1,9 @@
 "use client";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/collapsible";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 
@@ -39,7 +44,7 @@ import { BudgetInsights } from "./budget-insights";
 
 import { CollectionFooter } from "./collection-footer";
 
-import { CurrencyField, FrequencyField } from "./common-fields";
+import { CurrencyField, RecurringAmount } from "./common-fields";
 
 import {
     EntryDialog,
@@ -48,7 +53,6 @@ import {
     fieldNumber,
     fieldText,
     ListSelectField,
-    MoneyField,
     SelectField,
     today,
 } from "./form";
@@ -101,6 +105,7 @@ export function BudgetView() {
 
     return (
         <Workspace
+            refined
             title="Budget"
             icon={<IconWallet aria-hidden="true" />}
             description="A clear monthly plan for the money coming in and going out."
@@ -197,7 +202,7 @@ export function BudgetView() {
                                     </Button>
                                 )}
                                 <span
-                                    className="text-kumo-subtle text-xs tabular-nums sm:ml-auto"
+                                    className="text-kumo-subtle text-sm tabular-nums sm:ml-auto"
                                     role="status"
                                 >
                                     {filtered.length} of {items.length} items on
@@ -208,15 +213,15 @@ export function BudgetView() {
                                 {groups.length ? (
                                     <div className="space-y-2 p-2">
                                         {groups.map((group) => (
-                                            <details
+                                            <Collapsible
                                                 key={group.key}
-                                                open
+                                                defaultOpen
                                                 className="group overflow-hidden rounded-lg border border-kumo-line"
                                             >
-                                                <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-2 bg-kumo-tint/50 px-3 py-3 text-sm focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+                                                <CollapsibleTrigger className="flex min-h-10 min-h-14 w-full cursor-pointer list-none flex-wrap items-center gap-2 bg-kumo-tint/50 px-3 py-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
                                                     <IconChevronRight
                                                         aria-hidden="true"
-                                                        className={`${styles.chevron} size-4 shrink-0 text-kumo-subtle group-open:rotate-90`}
+                                                        className={`${styles.chevron} size-4 shrink-0 text-kumo-subtle group-data-open:rotate-90`}
                                                     />
                                                     <span className="font-semibold">
                                                         {
@@ -225,13 +230,13 @@ export function BudgetView() {
                                                             ]
                                                         }
                                                     </span>
-                                                    <span className="rounded border border-kumo-line bg-background px-1.5 text-kumo-subtle text-xs tabular-nums">
+                                                    <span className="rounded border border-kumo-line bg-background px-1.5 text-kumo-subtle text-sm tabular-nums">
                                                         {group.items.length}
                                                     </span>
-                                                    <span className="text-kumo-subtle text-xs">
+                                                    <span className="text-kumo-subtle text-sm">
                                                         {group.currency}
                                                     </span>
-                                                    <span className="ml-auto text-right text-xs">
+                                                    <span className="ml-auto text-right text-sm">
                                                         <span className="font-medium tabular-nums">
                                                             {money(
                                                                 group.monthly,
@@ -243,82 +248,85 @@ export function BudgetView() {
                                                             / month
                                                         </span>
                                                     </span>
-                                                </summary>
-                                                <Table>
-                                                    <TableHeader>
-                                                        <TableRow>
-                                                            <TableHead>
-                                                                Item
-                                                            </TableHead>
-                                                            <TableHead className="text-right">
-                                                                Each payment
-                                                            </TableHead>
-                                                            <TableHead className="text-right">
-                                                                Monthly
-                                                                equivalent
-                                                            </TableHead>
-                                                            <TableHead>
-                                                                Schedule anchor
-                                                            </TableHead>
-                                                            <TableHead>
-                                                                <span className="sr-only">
-                                                                    Actions
-                                                                </span>
-                                                            </TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                        {group.items.map(
-                                                            (item) => (
-                                                                <TableRow
-                                                                    key={
-                                                                        item.id
-                                                                    }
-                                                                >
-                                                                    <TableCell className="min-w-40 font-medium">
-                                                                        {
-                                                                            item.name
+                                                </CollapsibleTrigger>
+                                                <CollapsibleContent keepMounted>
+                                                    <Table>
+                                                        <TableHeader>
+                                                            <TableRow>
+                                                                <TableHead>
+                                                                    Item
+                                                                </TableHead>
+                                                                <TableHead className="text-right">
+                                                                    Each payment
+                                                                </TableHead>
+                                                                <TableHead className="text-right">
+                                                                    Monthly
+                                                                    equivalent
+                                                                </TableHead>
+                                                                <TableHead>
+                                                                    Schedule
+                                                                    anchor
+                                                                </TableHead>
+                                                                <TableHead>
+                                                                    <span className="sr-only">
+                                                                        Actions
+                                                                    </span>
+                                                                </TableHead>
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            {group.items.map(
+                                                                (item) => (
+                                                                    <TableRow
+                                                                        key={
+                                                                            item.id
                                                                         }
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right tabular-nums">
-                                                                        {money(
-                                                                            item.amount,
-                                                                            item.currency,
-                                                                        )}
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right tabular-nums">
-                                                                        {money(
-                                                                            monthlyAmount(
-                                                                                item,
-                                                                            ),
-                                                                            item.currency,
-                                                                        )}
-                                                                    </TableCell>
-                                                                    <TableCell className="whitespace-nowrap text-kumo-subtle">
-                                                                        {dateLabel(
-                                                                            item.nextDue,
-                                                                        )}
-                                                                    </TableCell>
-                                                                    <TableCell>
-                                                                        <div className="flex justify-end gap-1">
-                                                                            <BudgetDialog
-                                                                                budget={
-                                                                                    item
-                                                                                }
-                                                                            />
-                                                                            <ArchiveBudget
-                                                                                budget={
-                                                                                    item
-                                                                                }
-                                                                            />
-                                                                        </div>
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            ),
-                                                        )}
-                                                    </TableBody>
-                                                </Table>
-                                            </details>
+                                                                    >
+                                                                        <TableCell className="min-w-40 font-medium">
+                                                                            {
+                                                                                item.name
+                                                                            }
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {money(
+                                                                                item.amount,
+                                                                                item.currency,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {money(
+                                                                                monthlyAmount(
+                                                                                    item,
+                                                                                ),
+                                                                                item.currency,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="whitespace-nowrap text-kumo-subtle">
+                                                                            {dateLabel(
+                                                                                item.nextDue,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <div className="flex justify-end gap-1">
+                                                                                <BudgetDialog
+                                                                                    budget={
+                                                                                        item
+                                                                                    }
+                                                                                />
+                                                                                <ArchiveBudget
+                                                                                    budget={
+                                                                                        item
+                                                                                    }
+                                                                                />
+                                                                            </div>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                ),
+                                                            )}
+                                                        </TableBody>
+                                                    </Table>
+                                                </CollapsibleContent>
+                                            </Collapsible>
                                         ))}
                                     </div>
                                 ) : (
@@ -389,7 +397,6 @@ export function BudgetDialog({
     return (
         <EntryDialog
             title={budget ? "Edit budget item" : "Add budget item"}
-            description="Use the amount and frequency you pay or receive. The calendar uses your next due date as its anchor."
             trigger={
                 budget ? (
                     <Button
@@ -451,15 +458,16 @@ export function BudgetDialog({
                     <option value="expense">Expense</option>
                     <option value="income">Income</option>
                 </SelectField>
-                <MoneyField
+                <RecurringAmount
                     name="amount"
-                    label="Amount each time"
+                    label="Amount"
+                    frequency={budget?.frequency}
                     defaultValue={budget?.amount}
                     min="0.01"
                 />
             </FormGrid>
             <FormGrid>
-                <FrequencyField value={budget?.frequency} />
+                <CurrencyField value={budget?.currency} />
                 <Field
                     name="nextDue"
                     label="Next due date"
@@ -468,7 +476,6 @@ export function BudgetDialog({
                     required
                 />
             </FormGrid>
-            <CurrencyField value={budget?.currency} />
         </EntryDialog>
     );
 }

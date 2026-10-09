@@ -42,6 +42,7 @@ export function LiabilitiesView() {
     const data = query.data;
     return (
         <Workspace
+            refined
             title="Liabilities"
             description="See what you owe, track principal and interest, and plan your next repayment."
             actions={data && <LoanDialog accounts={data.accounts} />}
@@ -77,7 +78,7 @@ export function LiabilitiesView() {
                     />
                     <Section
                         title="Your loans and credit"
-                        description="Follow the balance in your cached bank feed, or track repayments manually using your lender’s statement."
+                        help="Follow the balance in your cached bank feed, or track repayments manually using your lender’s statement."
                     >
                         {data.liabilities.length ? (
                             <Table>
@@ -102,7 +103,7 @@ export function LiabilitiesView() {
                                                 <div className="font-medium">
                                                     {loan.name}
                                                 </div>
-                                                <p className="mt-1 text-kumo-subtle text-xs">
+                                                <p className="mt-1 text-kumo-subtle text-sm">
                                                     {loan.type === "credit"
                                                         ? "Credit card"
                                                         : loan.type ===
@@ -116,7 +117,7 @@ export function LiabilitiesView() {
                                                     loan.effectiveBalance,
                                                     loan.currency,
                                                 )}
-                                                <p className="mt-1 text-kumo-subtle text-xs">
+                                                <p className="mt-1 text-kumo-subtle text-sm">
                                                     {loan.balanceSource ===
                                                     "bank"
                                                         ? `Bank feed · ${loan.bankFreshness ?? "unavailable"} · ${dateLabel(loan.bankObservedAt)}`
@@ -203,7 +204,6 @@ function LoanDialog({
     return (
         <EntryDialog
             title={loan ? "Edit liability" : "Add liability"}
-            description="Use the balance and repayment details from your latest statement."
             trigger={
                 loan ? (
                     <Button

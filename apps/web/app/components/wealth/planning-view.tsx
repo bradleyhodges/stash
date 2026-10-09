@@ -23,6 +23,7 @@ export function PlanningView() {
     const [tool, setTool] = useState<(typeof TOOLS)[number]["id"]>("tax");
     return (
         <Workspace
+            refined
             title="Planning"
             description="Explore your next financial decision with transparent assumptions and calculations. Scenario results are estimates, shown in Australian dollars."
         >

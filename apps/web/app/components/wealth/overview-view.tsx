@@ -37,6 +37,7 @@ export function OverviewView() {
     const data = query.data;
     return (
         <Workspace
+            refined
             title="Your money, in view"
             description="A clear picture of what you own, what you owe, and where you’re heading."
             actions={
@@ -174,7 +175,7 @@ export function OverviewView() {
                                                             <p className="font-medium">
                                                                 {account.name}
                                                             </p>
-                                                            <p className="mt-1 text-kumo-subtle text-xs">
+                                                            <p className="mt-1 text-kumo-subtle text-sm">
                                                                 {account.institution ??
                                                                     "Institution not supplied"}{" "}
                                                                 ·{" "}
@@ -228,7 +229,7 @@ export function OverviewView() {
                             />
                         )}
                     </Section>
-                    <p className="text-kumo-subtle text-xs leading-5">
+                    <p className="text-kumo-subtle text-sm leading-5">
                         Figures use the latest saved values. A refreshed page
                         reads the cache; bank synchronisation runs separately.
                     </p>

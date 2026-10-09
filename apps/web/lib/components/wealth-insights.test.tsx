@@ -119,18 +119,24 @@ function button(text: string) {
 describe("wealth insight interactions", () => {
     it("filters budget details without changing the monthly plan totals and can recover from no matches", async () => {
         await act(async () => root.render(<BudgetView />));
-        expect(container.querySelectorAll("details")).toHaveLength(2);
+        expect(
+            container.querySelectorAll('[data-slot="collapsible"]'),
+        ).toHaveLength(2);
         expect(container.textContent).toContain("$2,790.00");
         await search("budgetSearch", "insurance");
-        expect(container.querySelectorAll("details")).toHaveLength(1);
-        expect(container.querySelector("details")?.textContent).toContain(
-            "Yearly",
-        );
+        expect(
+            container.querySelectorAll('[data-slot="collapsible"]'),
+        ).toHaveLength(1);
+        expect(
+            container.querySelector('[data-slot="collapsible"]')?.textContent,
+        ).toContain("Yearly");
         expect(container.textContent).toContain("$2,790.00");
         await search("budgetSearch", "no match");
         expect(container.textContent).toContain("No matching budget items");
         await act(async () => button("Clear filters").click());
-        expect(container.querySelectorAll("details")).toHaveLength(2);
+        expect(
+            container.querySelectorAll('[data-slot="collapsible"]'),
+        ).toHaveLength(2);
         const income =
             container.querySelector<HTMLButtonElement>(
                 '[role="tab"][data-state="inactive"]',

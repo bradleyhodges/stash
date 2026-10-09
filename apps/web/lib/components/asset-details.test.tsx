@@ -108,7 +108,11 @@ describe("asset detail forms", () => {
                 </form>,
             ),
         );
-        expect(document.querySelector("details")?.open).toBe(false);
+        expect(
+            document
+                .querySelector('[data-slot="collapsible-trigger"]')
+                ?.getAttribute("aria-expanded"),
+        ).toBe("false");
         expect(readAssetDetails(new FormData(form()), "vehicle")).toEqual({
             vehicle,
         });
@@ -139,9 +143,20 @@ describe("asset detail forms", () => {
         expect(data).not.toHaveProperty("registrationBudgetId");
         expect(data?.modelYear).toBeNull();
         expect(data?.addedValueAccessories).toBeNull();
-        expect(
-            document.querySelectorAll('select[name="condition"] option'),
-        ).toHaveLength(11);
+        expect(new FormData(form()).get("condition")).toBe("");
+        await act(async () =>
+            element<HTMLButtonElement>(
+                '[data-slot="collapsible-trigger"]',
+            ).click(),
+        );
+        const label = Array.from(document.querySelectorAll("label")).find(
+            (node) => node.textContent === "Condition",
+        );
+        if (!label?.htmlFor) throw new Error("Condition label missing");
+        await act(async () =>
+            element<HTMLButtonElement>(`[id="${label.htmlFor}"]`).click(),
+        );
+        expect(document.querySelectorAll('[role="option"]')).toHaveLength(11);
     });
     it("round trips property addresses and dates, including a postcode starting with zero", async () => {
         await act(async () =>

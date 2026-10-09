@@ -55,7 +55,7 @@ export function PlanningLoan() {
         <div className="space-y-8">
             <Section
                 title="Loan payoff"
-                description="Model a fixed rate loan with monthly repayments, and see the effect of an extra payment."
+                help="Model a fixed rate loan with monthly repayments, and see the effect of an extra payment."
             >
                 <FormGrid>
                     <PlanningNumber
@@ -176,7 +176,7 @@ export function PlanningLoan() {
                     {result.schedule.length > 0 && (
                         <Section
                             title="Repayment schedule"
-                            description={`Month ${result.schedule[(activePage - 1) * 12].month}–${result.schedule[Math.min(activePage * 12, result.schedule.length) - 1].month} of ${result.schedule.length}.`}
+                            help={`Month ${result.schedule[(activePage - 1) * 12].month}–${result.schedule[Math.min(activePage * 12, result.schedule.length) - 1].month} of ${result.schedule.length}.`}
                         >
                             <Table>
                                 <TableHeader>

@@ -83,19 +83,24 @@ describe("cash-flow chart states", () => {
         expect(container.textContent).toContain(
             "not attributed to employment or rent",
         );
-        expect(container.querySelector("summary")?.textContent).toBe(
-            "View exact amounts",
-        );
+        expect(
+            container.querySelector('[data-slot="collapsible-trigger"]')
+                ?.textContent,
+        ).toBe("View exact amounts");
         expect(container.textContent).toContain(
             "2 transfers · 1 ignored receipts · 1 transactions in USD",
         );
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
-        const select = container.querySelector<HTMLSelectElement>("select");
+        const select = container.querySelector<HTMLButtonElement>(
+            '[data-slot="select-trigger"]',
+        );
         if (!select) throw new Error("Period select missing");
-        await act(async () => {
-            select.value = "90d";
-            select.dispatchEvent(new Event("change", { bubbles: true }));
-        });
+        await act(async () => select.click());
+        const option = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="option"]'),
+        ).find((node) => node.textContent?.includes("90"));
+        if (!option) throw new Error("90 day option missing");
+        await act(async () => option.click());
         const passed = mocks.flow.mock.calls.at(-1)?.[0];
         expect(
             (Date.parse(passed.to) - Date.parse(passed.from)) / 86400000,

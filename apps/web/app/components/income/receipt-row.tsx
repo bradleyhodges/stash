@@ -1,4 +1,9 @@
 "use client";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/collapsible";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { TableCell, TableRow } from "@repo/design-system/components/table";
 import { IconChevronDown } from "@tabler/icons-react";
@@ -142,13 +147,15 @@ export function ReceiptRow({
                                     </div>
                                 </dl>
                                 {Object.keys(row.metadata).length > 0 && (
-                                    <details>
-                                        <summary className="cursor-pointer text-kumo-link text-xs">
+                                    <Collapsible>
+                                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left text-kumo-link text-xs">
                                             Payment metadata
-                                        </summary>
-                                        <dl className="mt-3 space-y-2 text-xs">
-                                            {Object.entries(row.metadata).map(
-                                                ([key, value]) => (
+                                        </CollapsibleTrigger>
+                                        <CollapsibleContent keepMounted>
+                                            <dl className="mt-3 space-y-2 text-xs">
+                                                {Object.entries(
+                                                    row.metadata,
+                                                ).map(([key, value]) => (
                                                     <div
                                                         key={key}
                                                         className="grid grid-cols-2 gap-3"
@@ -160,10 +167,10 @@ export function ReceiptRow({
                                                             {value}
                                                         </dd>
                                                     </div>
-                                                ),
-                                            )}
-                                        </dl>
-                                    </details>
+                                                ))}
+                                            </dl>
+                                        </CollapsibleContent>
+                                    </Collapsible>
                                 )}
                             </div>
                             <div className="space-y-3 border-kumo-line lg:border-l lg:pl-5">

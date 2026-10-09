@@ -1,12 +1,15 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import type { Frequency, Liability, LiabilityInput } from "@/lib/wealth/types";
 import {
     Field,
     FormGrid,
     fieldNumber,
     fieldText,
+    ListSelectField,
     MoneyField,
+    NumberField,
     SelectField,
 } from "./form";
 
@@ -30,9 +33,32 @@ export function FrequencyField({ value = "month" }: { value?: Frequency }) {
     );
 }
 
+/** Keep the payment amount and its period together while preserving both form values. */
+export function RecurringAmount({
+    frequency = "month",
+    frequencyName = "frequency",
+    ...props
+}: ComponentProps<typeof MoneyField> & {
+    frequency?: Frequency;
+    frequencyName?: string;
+}) {
+    return (
+        <MoneyField {...props}>
+            <ListSelectField
+                name={frequencyName}
+                label={`${props.label} frequency`}
+                showLabel={false}
+                defaultValue={frequency}
+                items={FREQUENCIES}
+                className="text-muted-foreground"
+            />
+        </MoneyField>
+    );
+}
+
 export function CurrencyField({
     value = "AUD",
-    hint = "Three-letter currency code. Reports currently total AUD only.",
+    hint,
 }: {
     value?: string;
     hint?: string;
@@ -44,6 +70,12 @@ export function CurrencyField({
             defaultValue={value}
             pattern="[A-Z]{3}"
             maxLength={3}
+            autoCapitalize="characters"
+            onInput={(event) => {
+                event.currentTarget.value = event.currentTarget.value
+                    .toUpperCase()
+                    .replace(/[^A-Z]/g, "");
+            }}
             required
             hint={hint}
             help="Use the currency of the account or asset, such as AUD, USD or GBP. Stash keeps currencies separate; it does not silently convert a foreign balance into Australian dollars."
@@ -95,27 +127,25 @@ export function LoanFields({
                     label="Original amount borrowed"
                     defaultValue={loan?.startBalance ?? ""}
                 />
-                <Field
+                <NumberField
                     name="interestRate"
-                    label="Annual interest rate (%)"
+                    label="Interest rate"
                     help="Use the annual rate from your loan statement, rather than the comparison rate. Enter 6.24 for a rate of 6.24%."
-                    type="number"
+                    suffix="% p.a."
+                    decimals={3}
                     min="0"
                     max="100"
-                    step="0.001"
                     defaultValue={loan?.interestRate ?? 0}
                     required
                 />
             </FormGrid>
-            <FormGrid>
-                <MoneyField
-                    name="payment"
-                    label="Scheduled payment"
-                    help="Enter the repayment for one selected period. This helps with planning; entering it does not record a payment or transfer money."
-                    defaultValue={loan?.minimumPayment ?? 0}
-                />
-                <FrequencyField value={loan?.frequency} />
-            </FormGrid>
+            <RecurringAmount
+                name="payment"
+                label="Scheduled payment"
+                help="Enter the repayment for one selected period. This helps with planning; entering it does not record a payment or transfer money."
+                defaultValue={loan?.minimumPayment ?? 0}
+                frequency={loan?.frequency}
+            />
         </div>
     );
 }

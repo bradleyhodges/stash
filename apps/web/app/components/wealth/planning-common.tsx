@@ -1,33 +1,42 @@
 "use client";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 
 import type { ComponentProps } from "react";
 import { useId } from "react";
 import { money } from "@/lib/wealth/format";
-import { Field } from "./form";
+import { NumberField } from "./form";
 
 /** Blank numeric controls remain blank and block a scenario instead of silently becoming zero. */
 export function PlanningNumber({
     value,
+    label,
+    step,
     onValueChange,
     ...props
-}: Omit<ComponentProps<typeof Field>, "value" | "onChange"> & {
+}: Omit<
+    ComponentProps<typeof NumberField>,
+    "value" | "onChange" | "onValueChange"
+> & {
     value: number;
     onValueChange: (value: number) => void;
 }) {
     return (
-        <Field
-            type="number"
-            step="0.01"
+        <NumberField
+            decimals={String(step) === "1" ? 0 : 2}
+            prefix={label.includes("AUD") ? "$" : undefined}
+            suffix={label.endsWith("(%)") ? "%" : undefined}
+            label={label.replace(/\s*\((AUD|%)\)$/, "")}
+            grouped={String(step) !== "1"}
             min="0"
             max="1000000000000"
             inputMode="decimal"
             {...props}
             value={Number.isFinite(value) ? value : ""}
-            onChange={(event) =>
+            onInput={(event) =>
                 onValueChange(
-                    event.target.value === ""
+                    event.currentTarget.value === ""
                         ? Number.NaN
-                        : Number(event.target.value),
+                        : Number(event.currentTarget.value.replaceAll(",", "")),
                 )
             }
         />
@@ -51,13 +60,12 @@ export function PlanningCheck({
             htmlFor={id}
             className="flex items-start gap-3 text-sm leading-6"
         >
-            <input
+            <Checkbox
                 id={id}
-                type="checkbox"
-                className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-primary"
+                className="mt-1 size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-primary"
                 checked={checked}
                 disabled={disabled}
-                onChange={(event) => onChange(event.target.checked)}
+                onCheckedChange={(checked) => onChange(checked)}
             />
             <span>{label}</span>
         </label>

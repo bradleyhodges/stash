@@ -1,34 +1,37 @@
 "use client";
 
+import { Checkbox } from "@repo/design-system/components/checkbox";
+
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
+
 import { IconArchive, IconPencil, IconTrendingUp } from "@tabler/icons-react";
-import { useState } from "react";
+
+import { useId, useState } from "react";
+
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
-import { dateLabel, money } from "@/lib/wealth/format";
+
+import { money } from "@/lib/wealth/format";
+
 import type {
     Asset,
     AssetKind,
     FinanceInput,
     Liability,
 } from "@/lib/wealth/types";
+import { AssetCard } from "./asset-card";
 import {
-    assetIdentity,
     PropertyAdditionalFields,
     PropertyAddressFields,
     readAssetDetails,
     VehicleAdditionalFields,
     VehicleIdentityFields,
 } from "./asset-detail-fields";
+import { AssetLoanLinks } from "./asset-loan-links";
+
 import { CollectionFooter } from "./collection-footer";
+
 import { CurrencyField, LoanFields, readLoan } from "./common-fields";
+
 import {
     EntryDialog,
     Field,
@@ -40,13 +43,15 @@ import {
     SelectField,
     today,
 } from "./form";
+
 import motionStyles from "./form-motion.module.css";
+
 import { VehicleCostFields } from "./vehicle-cost-fields";
+
 import {
     EmptyState,
     LoadState,
     Metrics,
-    Notice,
     Section,
     Workspace,
 } from "./workspace";
@@ -54,18 +59,26 @@ import {
 const LABELS = {
     property: {
         title: "Property",
+
         singular: "property",
+
         description: "Your properties, their value, and the loans behind them.",
     },
+
     vehicle: {
         title: "Vehicles",
+
         singular: "vehicle",
+
         description:
             "Keep vehicle values and finance together, from purchase to your final repayment.",
     },
+
     other: {
         title: "Other assets",
+
         singular: "asset",
+
         description:
             "Track the things you own, including precious metals, collectibles and other valuables.",
     },
@@ -73,15 +86,21 @@ const LABELS = {
 
 export function AssetsView({ kind }: { kind: AssetKind }) {
     const [page, setPage] = useState(1);
+
     const query = useWealth(page);
+
     const data = query.data;
+
     const label = LABELS[kind];
+
     const assets = data?.assets.filter((asset) => asset.kind === kind) ?? [];
+
     const local = assets.filter((asset) => asset.currency === "AUD");
+
     return (
         <Workspace
+            refined
             title={label.title}
-            description={label.description}
             actions={
                 data && (
                     <AssetDialog kind={kind} liabilities={data.liabilities} />
@@ -98,35 +117,47 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
                     <Metrics
                         items={[
                             {
-                                label: "Current value on this page",
+                                label: "Recorded value",
+
+                                detail: "Shown assets · AUD",
+
                                 value: money(
                                     local.reduce(
                                         (sum, asset) =>
                                             sum + asset.currentValue,
+
                                         0,
                                     ),
                                 ),
                             },
+
                             {
-                                label: "Purchase value on this page",
+                                label: "Purchase value",
+
+                                detail: "Shown assets · AUD",
+
                                 value: money(
                                     local.reduce(
                                         (sum, asset) =>
                                             sum + asset.purchaseValue,
+
                                         0,
                                     ),
                                 ),
                             },
+
                             {
-                                label: "Assets on this page",
+                                label: "Assets shown",
+
                                 value: assets.length,
+
                                 detail: "AUD totals · other currencies shown per asset",
                             },
                         ]}
                     />
                     <Section
                         title={`Your ${kind === "property" ? "properties" : kind === "vehicle" ? "vehicles" : "assets"}`}
-                        description="Values are recorded estimates. Update them whenever you have a new valuation."
+                        help="Values are dated estimates, not live prices. Value change compares your estimate with the purchase price; it excludes running costs, loans and income."
                     >
                         {assets.length === 0 ? (
                             <EmptyState
@@ -140,92 +171,44 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
                                 }
                             />
                         ) : (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Name</TableHead>
-                                        <TableHead>Purchase value</TableHead>
-                                        <TableHead>Current value</TableHead>
-                                        <TableHead>Finance</TableHead>
-                                        <TableHead>Valued on</TableHead>
-                                        <TableHead>
-                                            <span className="sr-only">
-                                                Actions
-                                            </span>
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {assets.map((asset) => (
-                                        <TableRow key={asset.id}>
-                                            <TableCell>
-                                                <div className="font-medium">
-                                                    {asset.name}
-                                                </div>
-                                                {assetIdentity(asset) && (
-                                                    <div className="mt-1 max-w-sm text-kumo-subtle text-xs">
-                                                        {assetIdentity(asset)}
-                                                    </div>
-                                                )}
-                                                <div className="mt-1 text-kumo-subtle text-xs">
-                                                    {asset.isPrimaryResidence
-                                                        ? "Primary residence"
-                                                        : asset.currency}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="tabular-nums">
-                                                {money(
-                                                    asset.purchaseValue,
-                                                    asset.currency,
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="font-medium tabular-nums">
-                                                {money(
-                                                    asset.currentValue,
-                                                    asset.currency,
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {asset.liabilityIds.length
-                                                    ? `${asset.liabilityIds.length} linked ${asset.liabilityIds.length === 1 ? "loan" : "loans"}`
-                                                    : "Owned outright"}
-                                            </TableCell>
-                                            <TableCell className="text-kumo-subtle">
-                                                {dateLabel(asset.valuationDate)}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex justify-end gap-1">
-                                                    <ValueDialog
-                                                        asset={asset}
-                                                    />
-                                                    <AssetDialog
-                                                        kind={kind}
-                                                        asset={asset}
-                                                        liabilities={
-                                                            data.liabilities
-                                                        }
-                                                    />
-                                                    <ArchiveAsset
-                                                        asset={asset}
-                                                    />
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                            <div
+                                className={`grid gap-4 ${assets.length > 1 ? "xl:grid-cols-2" : ""}`}
+                            >
+                                {assets.map((asset) => (
+                                    <AssetCard
+                                        key={asset.id}
+                                        asset={asset}
+                                        loans={data.liabilities}
+                                        actions={
+                                            <>
+                                                <ValueDialog asset={asset} />
+                                                <AssetDialog
+                                                    kind={kind}
+                                                    asset={asset}
+                                                    liabilities={
+                                                        data.liabilities
+                                                    }
+                                                />
+                                                <ArchiveAsset asset={asset} />
+                                            </>
+                                        }
+                                    />
+                                ))}
+                            </div>
                         )}
-                        <CollectionFooter
-                            {...data.pagination.assets}
-                            onPage={setPage}
-                        />
+                        {data.pagination.assets.hasMore || page > 1 ? (
+                            <>
+                                <p className="text-muted-foreground text-sm">
+                                    {assets.length} {label.title.toLowerCase()}{" "}
+                                    shown · pages include all asset types
+                                </p>
+                                <CollectionFooter
+                                    {...data.pagination.assets}
+                                    onPage={setPage}
+                                />
+                            </>
+                        ) : null}
                     </Section>
-                    <Notice>
-                        Property and vehicle prices aren’t automatically
-                        estimated. Recording a value keeps its date and history,
-                        so an older estimate never appears to be a live market
-                        price.
-                    </Notice>
                 </>
             )}
         </Workspace>
@@ -234,18 +217,26 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
 
 function AssetDialog({
     kind,
+
     asset,
+
     liabilities,
 }: {
     kind: AssetKind;
+
     asset?: Asset;
+
     liabilities: Liability[];
 }) {
+    const checkboxId = useId();
     const save = useWealthCommand();
+
     const label = LABELS[kind];
+
     const [financeMode, setFinanceMode] = useState<FinanceInput["mode"]>(
         asset?.liabilityIds.length ? "existing" : "outright",
     );
+
     return (
         <EntryDialog
             title={asset ? `Edit ${label.singular}` : `Add ${label.singular}`}
@@ -254,7 +245,6 @@ function AssetDialog({
                     asset?.liabilityIds.length ? "existing" : "outright",
                 )
             }
-            description="Keep the value and finance in one place. Creating a new loan here saves and links both records together."
             trigger={
                 asset ? (
                     <Button
@@ -267,45 +257,62 @@ function AssetDialog({
             }
             onSubmit={async (form, requestId) => {
                 const currency = fieldText(form, "currency");
+
                 const input = {
                     kind,
+
                     name: fieldText(form, "name"),
+
                     currency,
+
                     purchaseValue: fieldNumber(form, "purchaseValue"),
+
                     currentValue:
                         asset?.currentValue ??
                         fieldNumber(form, "currentValue"),
+
                     valuationDate: asset
                         ? asset.valuationDate
                         : fieldText(form, "valuationDate"),
+
                     isPrimaryResidence: form.get("primaryResidence") === "on",
+
                     ...readAssetDetails(form, kind),
                 };
-                const liabilityIds = [
-                    ...form.getAll("liabilityIds").map(String).filter(Boolean),
-                    ...(asset?.liabilityIds.filter(
-                        (id) => !liabilities.some((loan) => loan.id === id),
-                    ) ?? []),
-                ];
+
+                const liabilityIds = form
+                    .getAll("liabilityIds")
+                    .map(String)
+                    .filter(Boolean);
+
                 if (asset)
                     return save({
                         action: "asset.update",
+
                         id: asset.id,
+
                         asset: input,
+
                         liabilityIds:
                             financeMode === "outright" ? [] : liabilityIds,
+
                         requestId,
                     });
+
                 const finance: FinanceInput =
                     financeMode === "new"
                         ? { mode: "new", liability: readLoan(form, currency) }
                         : financeMode === "existing"
                           ? { mode: "existing", liabilityIds }
                           : { mode: "outright" };
+
                 return save({
                     action: "asset.create",
+
                     asset: input,
+
                     finance,
+
                     requestId,
                 });
             }}
@@ -318,7 +325,6 @@ function AssetDialog({
                           ? "Property details"
                           : "Asset details"
                 }
-                description="Give it a recognisable name. Add the details you know; optional fields can be completed later."
             >
                 <Field
                     name="name"
@@ -347,10 +353,7 @@ function AssetDialog({
             {kind === "property" && (
                 <PropertyAdditionalFields value={asset?.property} />
             )}
-            <FormSection
-                title="Value"
-                description="Record what you paid and the date of your current estimate."
-            >
+            <FormSection title="Value">
                 <FormGrid>
                     <MoneyField
                         name="purchaseValue"
@@ -383,29 +386,27 @@ function AssetDialog({
                     <CurrencyField value={asset?.currency} />
                 </FormGrid>
                 {kind === "property" && (
-                    <label className="flex items-center gap-2 text-sm">
-                        <input
+                    <label
+                        htmlFor={`${checkboxId}-1`}
+                        className="flex items-center gap-2 text-sm"
+                    >
+                        <Checkbox
+                            id={`${checkboxId}-1`}
                             name="primaryResidence"
-                            type="checkbox"
                             defaultChecked={asset?.isPrimaryResidence ?? true}
-                            className="size-4 accent-primary"
+                            className="size-4"
                         />
                         This is my primary residence
                     </label>
                 )}
             </FormSection>
-            <FormSection
-                title="Finance"
-                description="Own it outright, link a loan, or create the loan as part of this setup."
-            >
+            <FormSection title="Finance">
                 <SelectField
                     label="How is it financed?"
                     help="A linked loan is counted once in your liabilities. Creating one here saves the asset and loan together. For split mortgages, you can link up to four existing loans."
                     value={financeMode}
-                    onChange={(event) =>
-                        setFinanceMode(
-                            event.target.value as FinanceInput["mode"],
-                        )
+                    onValueChange={(value) =>
+                        setFinanceMode(value as FinanceInput["mode"])
                     }
                 >
                     <option value="outright">Owned outright</option>
@@ -414,47 +415,11 @@ function AssetDialog({
                 </SelectField>
                 {financeMode === "existing" && (
                     <div className={`${motionStyles.reveal} space-y-3`}>
-                        <p className="text-kumo-subtle text-sm">
-                            {kind === "property"
-                                ? "Select up to four loans for mortgage splits."
-                                : "Select one loan."}
-                        </p>
-                        {liabilities.length ? (
-                            liabilities.map((loan) => (
-                                <label
-                                    key={loan.id}
-                                    className="flex items-center justify-between gap-3 text-sm"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <input
-                                            type={
-                                                kind === "property"
-                                                    ? "checkbox"
-                                                    : "radio"
-                                            }
-                                            name="liabilityIds"
-                                            value={loan.id}
-                                            defaultChecked={asset?.liabilityIds.includes(
-                                                loan.id,
-                                            )}
-                                            className="size-4 accent-primary"
-                                        />
-                                        {loan.name}
-                                    </span>
-                                    <span className="text-kumo-subtle">
-                                        {money(
-                                            loan.effectiveBalance,
-                                            loan.currency,
-                                        )}
-                                    </span>
-                                </label>
-                            ))
-                        ) : (
-                            <p className="text-kumo-subtle text-sm">
-                                No loans yet. Choose “Create a loan now” when
-                                adding an asset, or add one under Liabilities.
-                            </p>
-                        )}
+                        <AssetLoanLinks
+                            loans={liabilities}
+                            initialIds={asset?.liabilityIds ?? []}
+                            limit={kind === "property" ? 4 : 1}
+                        />
                     </div>
                 )}
                 {financeMode === "new" && (
@@ -478,10 +443,11 @@ function AssetDialog({
 
 function ValueDialog({ asset }: { asset: Asset }) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             title="Record a valuation"
-            description={`Update ${asset.name} in ${asset.currency}. Previous valuations remain in the history.`}
+            description={asset.name}
             trigger={
                 <Button
                     variant="ghost"
@@ -493,10 +459,15 @@ function ValueDialog({ asset }: { asset: Asset }) {
             onSubmit={(form, requestId) =>
                 save({
                     action: "asset.value",
+
                     id: asset.id,
+
                     kind: asset.kind,
+
                     value: fieldNumber(form, "value"),
+
                     date: fieldText(form, "date"),
+
                     requestId,
                 })
             }
@@ -505,6 +476,7 @@ function ValueDialog({ asset }: { asset: Asset }) {
                 <MoneyField
                     name="value"
                     label={`Current value (${asset.currency})`}
+                    currency={asset.currency}
                     defaultValue={asset.currentValue}
                 />
                 <Field
@@ -522,6 +494,7 @@ function ValueDialog({ asset }: { asset: Asset }) {
 
 function ArchiveAsset({ asset }: { asset: Asset }) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             title={`Archive ${asset.name}`}
@@ -538,8 +511,11 @@ function ArchiveAsset({ asset }: { asset: Asset }) {
             onSubmit={(_, requestId) =>
                 save({
                     action: "asset.archive",
+
                     id: asset.id,
+
                     kind: asset.kind,
+
                     requestId,
                 })
             }

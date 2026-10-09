@@ -27,7 +27,7 @@ import {
     TextLink,
     Workspace,
 } from "../wealth/workspace";
-import { EmploymentForm, payFrequencies } from "./employment-form";
+import { EmploymentForm, payFrequencyLabel } from "./employment-form";
 import { Receipts } from "./receipts";
 import { RentalForm } from "./rental-form";
 import { IncomeRuleForm } from "./rules";
@@ -83,6 +83,7 @@ export function IncomeView() {
             : null;
     return (
         <Workspace
+            refined
             title="Income"
             description="See where your money comes from. Set up your employment and rentals, then connect incoming payments to the right source."
             actions={
@@ -159,7 +160,6 @@ export function IncomeView() {
                             {section === "employment" && (
                                 <Section
                                     title="Your employment"
-                                    description="Expected salary and take-home pay are separate from the receipts that actually arrive."
                                     help="Add one record for each job. Enter gross annual base pay and, if known, the net amount received per pay cycle. Matching rules link actual bank deposits to that employer."
                                     actions={<EmploymentForm state={state} />}
                                 >
@@ -195,7 +195,7 @@ export function IncomeView() {
                                                                     {row.employerName ??
                                                                         "Employer not set"}
                                                                 </div>
-                                                                <div className="mt-1 text-kumo-subtle text-xs">
+                                                                <div className="mt-1 text-kumo-subtle text-sm">
                                                                     Since{" "}
                                                                     {dateLabel(
                                                                         row.startDate,
@@ -208,12 +208,9 @@ export function IncomeView() {
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell>
-                                                                {
-                                                                    payFrequencies[
-                                                                        row
-                                                                            .payFrequency
-                                                                    ]
-                                                                }
+                                                                {payFrequencyLabel(
+                                                                    row.payFrequency,
+                                                                )}
                                                             </TableCell>
                                                             <TableCell className="text-right tabular-nums">
                                                                 {row.annualSalary ===
@@ -278,7 +275,7 @@ export function IncomeView() {
                             {section === "rental" && (
                                 <Section
                                     title="Rental income"
-                                    description="Link rental agreements to the properties you track in Stash."
+                                    help="Link rental agreements to the properties you track in Stash."
                                     actions={<RentalForm state={state} />}
                                 >
                                     {state.rentals.length ? (
@@ -366,7 +363,7 @@ export function IncomeView() {
                             {section === "rules" && (
                                 <Section
                                     title="Automatic attribution"
-                                    description="Match salary and rent using a description, Stripe customer ID or metadata. Manual tags always take precedence."
+                                    help="Match salary and rent using a description, Stripe customer ID or metadata. Manual tags always take precedence."
                                     actions={<IncomeRuleForm state={state} />}
                                 >
                                     {state.rules.length ? (
@@ -380,7 +377,7 @@ export function IncomeView() {
                                                         <div className="font-medium text-sm">
                                                             {row.name}
                                                         </div>
-                                                        <p className="mt-1 text-kumo-subtle text-xs">
+                                                        <p className="mt-1 text-kumo-subtle text-sm">
                                                             {row.provider ===
                                                             "bank"
                                                                 ? "Bank"

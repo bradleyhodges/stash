@@ -8,6 +8,11 @@ import {
     currentFlowMonth,
     leadingCategories,
 } from "@repo/database/transactions/cash-flow";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/collapsible";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
@@ -248,7 +253,7 @@ export function OverviewCashFlow() {
                     label="Cash-flow period"
                     showLabel={false}
                     value={period}
-                    onChange={(event) => setPeriod(event.target.value)}
+                    onValueChange={(value) => setPeriod(value)}
                 >
                     <option value="month">This month</option>
                     <option value="last">Last month</option>
@@ -276,14 +281,16 @@ export function OverviewCashFlow() {
                     <div className="md:hidden">
                         <FlowDetails flow={flow} />
                     </div>
-                    <details className="hidden rounded-lg bg-kumo-tint/40 p-3 text-sm md:block">
-                        <summary className="cursor-pointer rounded font-medium focus-visible:outline-2 focus-visible:outline-primary">
+                    <Collapsible className="hidden rounded-lg bg-kumo-tint/40 p-3 text-sm md:block">
+                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left font-medium focus-visible:outline-2 focus-visible:outline-primary">
                             View exact amounts
-                        </summary>
-                        <div className="pt-4">
-                            <FlowDetails flow={flow} />
-                        </div>
-                    </details>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent keepMounted>
+                            <div className="pt-4">
+                                <FlowDetails flow={flow} />
+                            </div>
+                        </CollapsibleContent>
+                    </Collapsible>
                     {flow.net < 0 && (
                         <p className="text-kumo-subtle text-xs">
                             The shortfall balances this diagram. It does not
@@ -370,53 +377,57 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
                                 </div>
                             </div>
                             <CashFlowTrend flow={flow} />
-                            <details className="mt-3 text-xs">
-                                <summary className="cursor-pointer rounded text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
+                            <Collapsible className="mt-3 text-xs">
+                                <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
                                     View period totals
-                                </summary>
-                                <div className="mt-3 max-h-64 overflow-auto">
-                                    <table className="w-full min-w-[480px] text-left tabular-nums [&_td]:px-2 [&_th]:px-2">
-                                        <thead>
-                                            <tr>
-                                                <th className="py-2">Period</th>
-                                                <th className="text-right">
-                                                    In
-                                                </th>
-                                                <th className="text-right">
-                                                    Out
-                                                </th>
-                                                <th className="text-right">
-                                                    Net
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {flow.points.map((p) => (
-                                                <tr
-                                                    key={p.date}
-                                                    className="border-kumo-line border-t"
-                                                >
-                                                    <td className="py-2">
-                                                        {dateLabel(p.date)}
-                                                        {p.end !== p.date
-                                                            ? ` – ${dateLabel(p.end)}`
-                                                            : ""}
-                                                    </td>
-                                                    <td className="text-right">
-                                                        {money(p.inflow)}
-                                                    </td>
-                                                    <td className="text-right">
-                                                        {money(p.outflow)}
-                                                    </td>
-                                                    <td className="text-right">
-                                                        {money(p.net)}
-                                                    </td>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent keepMounted>
+                                    <div className="mt-3 max-h-64 overflow-auto">
+                                        <table className="w-full min-w-[480px] text-left tabular-nums [&_td]:px-2 [&_th]:px-2">
+                                            <thead>
+                                                <tr>
+                                                    <th className="py-2">
+                                                        Period
+                                                    </th>
+                                                    <th className="text-right">
+                                                        In
+                                                    </th>
+                                                    <th className="text-right">
+                                                        Out
+                                                    </th>
+                                                    <th className="text-right">
+                                                        Net
+                                                    </th>
                                                 </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </details>
+                                            </thead>
+                                            <tbody>
+                                                {flow.points.map((p) => (
+                                                    <tr
+                                                        key={p.date}
+                                                        className="border-kumo-line border-t"
+                                                    >
+                                                        <td className="py-2">
+                                                            {dateLabel(p.date)}
+                                                            {p.end !== p.date
+                                                                ? ` – ${dateLabel(p.end)}`
+                                                                : ""}
+                                                        </td>
+                                                        <td className="text-right">
+                                                            {money(p.inflow)}
+                                                        </td>
+                                                        <td className="text-right">
+                                                            {money(p.outflow)}
+                                                        </td>
+                                                        <td className="text-right">
+                                                            {money(p.net)}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </CollapsibleContent>
+                            </Collapsible>
                         </div>
                         <div className="min-w-0">
                             <h3 className="font-medium text-sm">
@@ -472,19 +483,21 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
                                         )}
                                     </ol>
                                     {flow.categories.length > 6 && (
-                                        <details className="mt-4 text-xs">
-                                            <summary className="cursor-pointer rounded text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
+                                        <Collapsible className="mt-4 text-xs">
+                                            <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
                                                 View all{" "}
                                                 {flow.categories.length}{" "}
                                                 categories
-                                            </summary>
-                                            <div className="pt-4">
-                                                <FlowList
-                                                    title="Spending by category"
-                                                    rows={flow.categories}
-                                                />
-                                            </div>
-                                        </details>
+                                            </CollapsibleTrigger>
+                                            <CollapsibleContent keepMounted>
+                                                <div className="pt-4">
+                                                    <FlowList
+                                                        title="Spending by category"
+                                                        rows={flow.categories}
+                                                    />
+                                                </div>
+                                            </CollapsibleContent>
+                                        </Collapsible>
                                     )}
                                 </>
                             ) : (

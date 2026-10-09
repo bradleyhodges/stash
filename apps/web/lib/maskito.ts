@@ -27,3 +27,30 @@ export const maskMoney = withInitialCalibration({
 
 export const parseMoney = (value: string) =>
     Number(value.replaceAll(moneyNumberParams.thousandSeparator, ""));
+
+/** Format numbers without clamping stored values; range errors remain visible. */
+export const numberMask = (decimals: number, grouped = true) =>
+    withInitialCalibration({
+        thousandSeparator: grouped ? "," : "",
+        decimalSeparator: ".",
+        minusSign: "-",
+        maximumFractionDigits: decimals,
+    });
+
+/** Text masks need the range checks that native number inputs normally provide. */
+export function numericValidity(
+    value: string,
+    label: string,
+    min?: string | number,
+    max?: string | number,
+) {
+    if (!value.trim()) return "";
+    const number = parseMoney(value);
+    if (!Number.isFinite(number))
+        return `Enter a valid ${label.toLowerCase()}.`;
+    if (min !== undefined && number < Number(min))
+        return `Enter ${Number(min).toLocaleString("en-AU")} or more.`;
+    if (max !== undefined && number > Number(max))
+        return `Enter ${Number(max).toLocaleString("en-AU")} or less.`;
+    return "";
+}

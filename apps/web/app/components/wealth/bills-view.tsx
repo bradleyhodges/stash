@@ -13,10 +13,11 @@ import type { RecurringSuggestion } from "@/lib/transactions/types";
 import { useWealth } from "@/lib/wealth/client";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BudgetDialog } from "./budget-view";
-import { EntryDialog } from "./form";
+import { EntryDialog, today } from "./form";
 import {
     EmptyState,
     LoadState,
+    Metrics,
     Notice,
     Section,
     TextLink,
@@ -48,11 +49,7 @@ export function BillsView() {
         year: "numeric",
     }).format(start);
     return (
-        <Workspace
-            title="Bills calendar"
-            description="Know what’s coming in and going out. Build your calendar from regular payments or add items yourself."
-            actions={<BudgetDialog />}
-        >
+        <Workspace refined title="Bills calendar" actions={<BudgetDialog />}>
             {!query.data ? (
                 <LoadState
                     error={query.error}
@@ -74,6 +71,52 @@ export function BillsView() {
                             <TextLink href="/budget">Budget</TextLink>.
                         </Notice>
                     )}
+                    <Metrics
+                        items={[
+                            {
+                                label: "Planned outgoings",
+                                value: money(
+                                    occurrences
+                                        .filter(
+                                            (row) =>
+                                                row.budget.direction ===
+                                                    "expense" &&
+                                                row.budget.currency === "AUD",
+                                        )
+                                        .reduce(
+                                            (sum, row) =>
+                                                sum + row.budget.amount,
+                                            0,
+                                        ),
+                                ),
+                                detail: `${title} · AUD`,
+                            },
+                            {
+                                label: "Expected income",
+                                value: money(
+                                    occurrences
+                                        .filter(
+                                            (row) =>
+                                                row.budget.direction ===
+                                                    "income" &&
+                                                row.budget.currency === "AUD",
+                                        )
+                                        .reduce(
+                                            (sum, row) =>
+                                                sum + row.budget.amount,
+                                            0,
+                                        ),
+                                ),
+                                detail: `${title} · AUD`,
+                            },
+                            {
+                                label: "Scheduled payments",
+                                value: occurrences.length,
+                                detail: "All currencies · from your budget",
+                                help: "Planned dates are not payment confirmations. The calendar uses your saved budget schedules; totals include AUD only.",
+                            },
+                        ]}
+                    />
                     <Section
                         title={title}
                         actions={
@@ -110,7 +153,7 @@ export function BillsView() {
                         }
                     >
                         <div className="hidden md:block">
-                            <div className="grid grid-cols-7 border-kumo-line border-b text-kumo-subtle text-xs">
+                            <div className="grid grid-cols-7 border-kumo-line border-b text-kumo-subtle text-sm">
                                 {week.labels.map((day) => (
                                     <div key={day} className="p-3">
                                         {day}
@@ -131,9 +174,16 @@ export function BillsView() {
                                     return (
                                         <div
                                             key={date}
-                                            className="min-h-28 space-y-2 border-kumo-line border-b p-3"
+                                            className={`min-h-28 space-y-2 border-kumo-line border-r border-b p-3 ${date === today() ? "bg-primary/5" : ""}`}
                                         >
-                                            <div className="text-kumo-subtle text-xs">
+                                            <div
+                                                aria-current={
+                                                    date === today()
+                                                        ? "date"
+                                                        : undefined
+                                                }
+                                                className={`flex size-7 items-center justify-center rounded-full text-sm ${date === today() ? "bg-primary font-semibold text-white" : "text-kumo-subtle"}`}
+                                            >
                                                 {i + 1}
                                             </div>
                                             {occurrences
@@ -143,7 +193,7 @@ export function BillsView() {
                                                 .map((row) => (
                                                     <div
                                                         key={row.id}
-                                                        className={`border-l-2 pl-2 text-xs leading-5 ${row.budget.direction === "income" ? "border-emerald-500" : "border-primary"}`}
+                                                        className={`border-l-2 pl-2 text-sm leading-5 ${row.budget.direction === "income" ? "border-emerald-500" : "border-primary"}`}
                                                     >
                                                         <div
                                                             className="truncate font-medium"
@@ -209,7 +259,7 @@ export function BillsView() {
                     </Section>
                     <Section
                         title="Suggested regular payments"
-                        description="Review the pattern before adding it. No money is moved and no bill is paid automatically."
+                        help="Review the pattern before adding it. No money is moved and no bill is paid automatically."
                     >
                         {!suggestions.data ? (
                             <LoadState
@@ -230,7 +280,7 @@ export function BillsView() {
                                                         <div className="font-medium text-sm">
                                                             {row.name}
                                                         </div>
-                                                        <div className="mt-1 text-kumo-subtle text-xs">
+                                                        <div className="mt-1 text-kumo-subtle text-sm">
                                                             {row.occurrences}{" "}
                                                             similar{" "}
                                                             {row.direction ===
@@ -247,7 +297,7 @@ export function BillsView() {
                                                                 row.currency,
                                                             )}{" "}
                                                             / {row.frequency}
-                                                            <div className="mt-1 text-kumo-subtle text-xs">
+                                                            <div className="mt-1 text-kumo-subtle text-sm">
                                                                 Next estimated{" "}
                                                                 {dateLabel(
                                                                     row.nextDue,
@@ -272,7 +322,7 @@ export function BillsView() {
                                         description="Suggestions appear after at least three settled payments with a consistent amount and schedule. Your accepted and dismissed suggestions stay out of this list."
                                     />
                                 )}
-                                <p className="text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle text-sm">
                                     Based on{" "}
                                     {suggestions.data.sampleSize.toLocaleString()}{" "}
                                     cached transactions

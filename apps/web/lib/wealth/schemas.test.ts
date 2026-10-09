@@ -116,6 +116,27 @@ describe("wealth validation", () => {
             }).success,
         ).toBe(false);
     });
+    it("accepts four distinct property loans and rejects a fifth on create and update", () => {
+        for (const count of [4, 5]) {
+            const liabilityIds = Array.from(
+                { length: count },
+                (_, i) => `loan-${i}`,
+            );
+            const created = wealthCommandSchema.safeParse({
+                ...create,
+                finance: { mode: "existing", liabilityIds },
+            });
+            const updated = wealthCommandSchema.safeParse({
+                action: "asset.update",
+                id: "property",
+                asset,
+                liabilityIds,
+                requestId,
+            });
+            expect(created.success).toBe(count === 4);
+            expect(updated.success).toBe(count === 4);
+        }
+    });
     it("bounds contribution tax and distribution withholding", () => {
         expect(
             wealthCommandSchema.safeParse({

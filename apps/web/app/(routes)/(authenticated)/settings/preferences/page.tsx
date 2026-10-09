@@ -22,17 +22,17 @@ export default function PreferencesPage() {
     );
     const user = useUser();
     return (
-        <Workspace title="Preferences" description="Make Stash feel at home.">
-            <div className="max-w-2xl space-y-10">
+        <Workspace refined title="Preferences">
+            <div className="grid items-start gap-6 lg:grid-cols-2">
                 <Section
                     title="Appearance"
-                    description="Choose how Stash looks on this device."
+                    help="Choose how Stash looks on this device. Your theme follows this browser."
                 >
-                    <div className="max-w-xs pt-3">
+                    <div className="max-w-sm">
                         <SelectField
                             label="Colour theme"
                             value={mounted ? (theme ?? "system") : "system"}
-                            onChange={(event) => setTheme(event.target.value)}
+                            onValueChange={(value) => setTheme(value)}
                             disabled={!mounted}
                         >
                             <option value="system">Use device setting</option>
@@ -43,27 +43,33 @@ export default function PreferencesPage() {
                 </Section>
                 <Section
                     title="Calendar"
-                    description="Choose the first day shown in your bills calendar."
+                    help="Choose the first day shown in your bills calendar."
                 >
                     <WeekPreference />
                 </Section>
                 <Section title="Your account">
-                    <dl className="grid grid-cols-[110px_1fr] gap-3 py-3 text-sm">
+                    <dl className="grid grid-cols-[110px_1fr] gap-3 text-base">
                         <dt className="text-kumo-subtle">Name</dt>
                         <dd>{user?.user?.name ?? "Not provided"}</dd>
                         <dt className="text-kumo-subtle">Email</dt>
                         <dd>{user?.user?.email ?? "Not provided"}</dd>
                     </dl>
                     <div className="flex flex-wrap gap-5 text-sm">
-                        <TextLink href="/settings/notifications">Notifications and monthly digest</TextLink>
-                        {user?.user?.role === "admin" && <TextLink href="/settings/application">Application settings</TextLink>}
+                        <TextLink href="/settings/notifications">
+                            Notifications and monthly digest
+                        </TextLink>
+                        {user?.user?.role === "admin" && (
+                            <TextLink href="/settings/application">
+                                Application settings
+                            </TextLink>
+                        )}
                     </div>
                 </Section>
                 <Section
                     title="Your finances"
-                    description="Reports currently total Australian dollars. Each record keeps its own currency, and other currencies are shown separately."
+                    help="Reports currently total Australian dollars. Each record keeps its own currency, and other currencies are shown separately."
                 >
-                    <div className="flex flex-wrap gap-5 py-3 text-sm">
+                    <div className="grid gap-4 sm:grid-cols-2">
                         <TextLink href="/accounts">
                             Bank connections and balances
                         </TextLink>

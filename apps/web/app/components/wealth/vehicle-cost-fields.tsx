@@ -26,10 +26,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
         retry: false,
     });
     return (
-        <OptionalFields
-            title="Running-cost budgets"
-            description="Link your existing registration, insurance and servicing expenses."
-        >
+        <OptionalFields title="Running-cost budgets">
             <p className="text-kumo-subtle text-xs leading-5">
                 Choose expense budgets in the vehicle’s currency. Linking keeps
                 the records associated; it does not create another expense or
