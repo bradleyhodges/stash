@@ -91,7 +91,7 @@ export const SidebarNavigation = () => {
                                 active={active === item.href}
                                 icon={item.icon}
                                 href={item.href}
-                                className="[&[data-active=true]>svg]:text-primary!"
+                                className="dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
                             >
                                 {item.title}
                             </SidebarMenuButton>

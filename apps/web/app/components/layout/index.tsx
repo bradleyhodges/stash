@@ -39,8 +39,8 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                     resizable={false}
                 >
                     <Sidebar className="group/sidebar peer/sidebar-rail relative! top-(--preview-banner-height,0px) z-50 mt-20 flex h-[calc(100vh-var(--preview-banner-height,0))] w-[310px]! data-[resizing=true]:animate-none data-[resizing=true]:transition-none data-[resizing=true]:duration-0 data-[resizing=true]:**:animate-none! data-[resizing=true]:**:transition-none! data-[resizing=true]:**:duration-0! md:mt-0 print:hidden">
-                        <div className="fixed top-0 left-0 h-full w-[310px]! flex-col overflow-visible border-color border-r bg-surface-secondary">
-                            <SidebarHeader className="hidden h-14.5 items-center justify-between border-color border-b px-6 md:flex">
+                        <div className="fixed top-0 left-0 h-full w-[310px]! flex-col overflow-visible border-kumo-line border-r bg-kumo-elevated">
+                            <SidebarHeader className="hidden h-14.5 items-center justify-between border-kumo-line border-b px-6 md:flex">
                                 <div className="flex items-center gap-1">
                                     <Image
                                         src={IconColour}
@@ -66,14 +66,14 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                     </Sidebar>
 
                     <div className="flex min-h-[calc(100vh-56px)] min-w-0 flex-col transition-[margin-right] duration-300">
-                        <header className="sticky top-(--preview-banner-height,0px) z-20 flex shrink-0 flex-col items-center border-color border-b bg-surface-secondary/60 backdrop-blur-sm md:h-14.5">
-                            <div className="flex w-full items-center justify-between gap-8 px-4 py-1 sm:px-6">
-                                <div className="mr-5 flex flex-row items-center gap-2 md:hidden">
+                        <header className="sticky top-(--preview-banner-height,0px) z-20 flex shrink-0 flex-col items-center border-kumo-line border-b bg-kumo-elevated/95 backdrop-blur-sm md:h-14.5">
+                            <div className="flex w-full items-center justify-between gap-3 px-4 py-1 sm:gap-8 sm:px-6">
+                                <div className="flex shrink-0 flex-row items-center gap-2 md:hidden">
                                     <SidebarTrigger
                                         data-haptic="light"
-                                        className="-ml-2"
+                                        className="-ml-2 size-10 shrink-0 justify-center"
                                     >
-                                        <IconMenu2 className="size-5" />
+                                        <IconMenu2 className="size-5 shrink-0" />
                                     </SidebarTrigger>
 
                                     <Image
@@ -85,7 +85,7 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                                     />
                                 </div>
 
-                                <div className="flex w-full grow items-center gap-8">
+                                <div className="hidden min-w-0 grow items-center gap-8 md:flex">
                                     <div className="hidden shrink-0 md:block">
                                         <HeaderBreadcrumbs />
                                     </div>
@@ -107,7 +107,7 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                         </header>
 
                         <main
-                            className="h-full w-full grow bg-bg-secondary shadow-[0_100px_var(--color-bg-secondary)]"
+                            className="h-full w-full grow bg-kumo-base text-kumo-default"
                             style={{
                                 minHeight: "calc(-58px + 100vh)",
                             }}

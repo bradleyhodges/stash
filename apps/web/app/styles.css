@@ -5,6 +5,8 @@
 @import "@repo/design-system/styles/globals.css";
 @import "@repo/design-system/components/kumo/styles/kumo.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /** ============= This app's primary/secondary colours ============= **/
 
 @layer theme {
@@ -34,6 +36,43 @@
     --primary-foreground: oklch(0.985 0 0); /* --color-zinc-50 */
     --secondary: oklch(0.967 0.001 286.375); /* --color-zinc-100 */
     --secondary-foreground: oklch(0.21 0.006 285.885); /* --color-zinc-900 */
+}
+
+/* One palette across the portal shell, shadcn dialogs and Kumo controls. */
+:root[data-mode="dark"] {
+    --background: #10131c;
+    --foreground: #eef1f9;
+    --card: #171c28;
+    --card-foreground: #eef1f9;
+    --popover: #1b2130;
+    --popover-foreground: #eef1f9;
+    --muted: #202737;
+    --muted-foreground: #a5aec1;
+    --accent: #222c40;
+    --accent-foreground: #eef1f9;
+    --border: #30394b;
+    --input: #404b62;
+    --sidebar: #171c28;
+    --sidebar-foreground: #eef1f9;
+    --sidebar-accent: #222c40;
+    --sidebar-accent-foreground: #eef1f9;
+    --sidebar-border: #30394b;
+    --color-kumo-base: #10131c;
+    --color-kumo-elevated: #171c28;
+    --color-kumo-recessed: #0d1018;
+    --color-kumo-overlay: #1b2130;
+    --color-kumo-tint: #222c40;
+    --color-kumo-control: #202737;
+    --color-kumo-line: #30394b;
+    --color-kumo-hairline: #293244;
+    --text-color-kumo-default: #eef1f9;
+    --text-color-kumo-subtle: #a5aec1;
+}
+
+:root,
+:root[data-mode="dark"] {
+    --color-kumo-brand: #114df7;
+    --color-kumo-brand-hover: #0d3dcc;
 }
 
 /** ============= Other Styles ============= **/
@@ -80,10 +119,7 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
-    --color-kumo-brand: light-dark(
-        #114df7,
-        #114df7
-    );
+    --color-kumo-brand: light-dark(#114df7, #114df7);
     --color-kumo-brand-hover: light-dark(
         var(--color-blue-700, oklch(48.8% 0.243 264.376)),
         var(--color-blue-700, oklch(48.8% 0.243 264.376))
@@ -237,10 +273,7 @@
     --color-surface-secondary: #fafafa;
     /* --color-kumo-elevated: #ffffff; */
 
-    --color-kumo-brand: light-dark(
-        #114df7,
-        #114df7
-    );
+    --color-kumo-brand: light-dark(#114df7, #114df7);
     --color-kumo-brand-hover: light-dark(
         var(--color-blue-700, oklch(48.8% 0.243 264.376)),
         var(--color-blue-700, oklch(48.8% 0.243 264.376))
@@ -291,4 +324,9 @@ button {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "calt";
+}
+
+/* The shared base forces light controls; keep native inputs and scrollbars in sync. */
+:root[data-mode="dark"] * {
+    color-scheme: dark;
 }
