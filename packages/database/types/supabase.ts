@@ -260,6 +260,7 @@ export type Database = {
                     id: string;
                     legal_name: string | null;
                     modified_at: string | null;
+                    user: string | null;
                 };
                 Insert: {
                     au_abn?: string | null;
@@ -269,6 +270,7 @@ export type Database = {
                     id?: string;
                     legal_name?: string | null;
                     modified_at?: string | null;
+                    user?: string | null;
                 };
                 Update: {
                     au_abn?: string | null;
@@ -278,8 +280,17 @@ export type Database = {
                     id?: string;
                     legal_name?: string | null;
                     modified_at?: string | null;
+                    user?: string | null;
                 };
-                Relationships: [];
+                Relationships: [
+                    {
+                        foreignKeyName: "employer_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
             };
             employment: {
                 Row: {
@@ -301,6 +312,7 @@ export type Database = {
                     net_pay: number | null;
                     pay_currency: string;
                     pay_day_of_month: number | null;
+                    pay_day_of_month_2: number | null;
                     pay_day_of_week: number | null;
                     pay_frequency: Database["public"]["Enums"]["salary_frequency"];
                     resign_date: string | null;
@@ -328,6 +340,7 @@ export type Database = {
                     net_pay?: number | null;
                     pay_currency?: string;
                     pay_day_of_month?: number | null;
+                    pay_day_of_month_2?: number | null;
                     pay_day_of_week?: number | null;
                     pay_frequency: Database["public"]["Enums"]["salary_frequency"];
                     resign_date?: string | null;
@@ -355,6 +368,7 @@ export type Database = {
                     net_pay?: number | null;
                     pay_currency?: string;
                     pay_day_of_month?: number | null;
+                    pay_day_of_month_2?: number | null;
                     pay_day_of_week?: number | null;
                     pay_frequency?: Database["public"]["Enums"]["salary_frequency"];
                     resign_date?: string | null;
@@ -376,6 +390,13 @@ export type Database = {
                         columns: ["linked_pay_account"];
                         isOneToOne: false;
                         referencedRelation: "bank_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "employment_linked_pay_account_fkey";
+                        columns: ["linked_pay_account"];
+                        isOneToOne: false;
+                        referencedRelation: "income_account_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -441,6 +462,141 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "holding_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_assignment: {
+                Row: {
+                    account_id: string;
+                    connection_id: string;
+                    provider: string;
+                    target_id: string | null;
+                    target_type: string;
+                    transaction_id: string;
+                    updated_at: string;
+                    user: string;
+                };
+                Insert: {
+                    account_id?: string;
+                    connection_id: string;
+                    provider: string;
+                    target_id?: string | null;
+                    target_type: string;
+                    transaction_id: string;
+                    updated_at?: string;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string;
+                    connection_id?: string;
+                    provider?: string;
+                    target_id?: string | null;
+                    target_type?: string;
+                    transaction_id?: string;
+                    updated_at?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "income_assignment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_request: {
+                Row: {
+                    command: Json;
+                    created_at: string;
+                    request_id: string;
+                    result: Json;
+                    user: string;
+                };
+                Insert: {
+                    command: Json;
+                    created_at?: string;
+                    request_id: string;
+                    result: Json;
+                    user: string;
+                };
+                Update: {
+                    command?: Json;
+                    created_at?: string;
+                    request_id?: string;
+                    result?: Json;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "income_request_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_rule: {
+                Row: {
+                    account_id: string | null;
+                    connection_id: string | null;
+                    created_at: string;
+                    deleted_at: string | null;
+                    enabled: boolean;
+                    field: string;
+                    id: string;
+                    match: string;
+                    metadata_key: string | null;
+                    name: string;
+                    pattern: string;
+                    provider: string;
+                    target_id: string | null;
+                    target_type: string;
+                    user: string;
+                };
+                Insert: {
+                    account_id?: string | null;
+                    connection_id?: string | null;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    enabled?: boolean;
+                    field: string;
+                    id?: string;
+                    match: string;
+                    metadata_key?: string | null;
+                    name: string;
+                    pattern: string;
+                    provider: string;
+                    target_id?: string | null;
+                    target_type: string;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string | null;
+                    connection_id?: string | null;
+                    created_at?: string;
+                    deleted_at?: string | null;
+                    enabled?: boolean;
+                    field?: string;
+                    id?: string;
+                    match?: string;
+                    metadata_key?: string | null;
+                    name?: string;
+                    pattern?: string;
+                    provider?: string;
+                    target_id?: string | null;
+                    target_type?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "income_rule_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -536,6 +692,13 @@ export type Database = {
                         columns: ["linked_account"];
                         isOneToOne: false;
                         referencedRelation: "bank_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "liability_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "income_account_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -1760,6 +1923,104 @@ export type Database = {
                     },
                 ];
             };
+            rental_income: {
+                Row: {
+                    amount: number;
+                    created_at: string;
+                    currency: string;
+                    deleted_at: string | null;
+                    end_date: string | null;
+                    frequency: string;
+                    id: string;
+                    linked_account: string | null;
+                    name: string;
+                    next_due: string;
+                    property_id: string;
+                    start_date: string;
+                    user: string;
+                };
+                Insert: {
+                    amount: number;
+                    created_at?: string;
+                    currency: string;
+                    deleted_at?: string | null;
+                    end_date?: string | null;
+                    frequency: string;
+                    id?: string;
+                    linked_account?: string | null;
+                    name: string;
+                    next_due: string;
+                    property_id: string;
+                    start_date: string;
+                    user: string;
+                };
+                Update: {
+                    amount?: number;
+                    created_at?: string;
+                    currency?: string;
+                    deleted_at?: string | null;
+                    end_date?: string | null;
+                    frequency?: string;
+                    id?: string;
+                    linked_account?: string | null;
+                    name?: string;
+                    next_due?: string;
+                    property_id?: string;
+                    start_date?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "rental_income_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "bank_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "rental_income_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "income_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "rental_income_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "rental_income_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "rental_income_property_id_fkey";
+                        columns: ["property_id"];
+                        isOneToOne: false;
+                        referencedRelation: "income_property_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "rental_income_property_id_fkey";
+                        columns: ["property_id"];
+                        isOneToOne: false;
+                        referencedRelation: "property";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "rental_income_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             Session: {
                 Row: {
                     createdAt: string;
@@ -1786,6 +2047,169 @@ export type Database = {
                     {
                         foreignKeyName: "Session_userId_fkey";
                         columns: ["userId"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            stripe_attempt: {
+                Row: {
+                    created_at: string;
+                    id: string;
+                    kind: string;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    id?: string;
+                    kind: string;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    id?: string;
+                    kind?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "stripe_attempt_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            stripe_connection: {
+                Row: {
+                    account_id: string;
+                    disabled_at: string | null;
+                    failure_count: number;
+                    id: string;
+                    last_error_code: string | null;
+                    last_success_at: string | null;
+                    lease_token: string | null;
+                    lease_until: string | null;
+                    livemode: boolean;
+                    name: string;
+                    next_sync_at: string;
+                    sync_cursor: string | null;
+                    sync_from: number;
+                    sync_until: number | null;
+                    user: string;
+                };
+                Insert: {
+                    account_id: string;
+                    disabled_at?: string | null;
+                    failure_count?: number;
+                    id?: string;
+                    last_error_code?: string | null;
+                    last_success_at?: string | null;
+                    lease_token?: string | null;
+                    lease_until?: string | null;
+                    livemode: boolean;
+                    name: string;
+                    next_sync_at?: string;
+                    sync_cursor?: string | null;
+                    sync_from?: number;
+                    sync_until?: number | null;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string;
+                    disabled_at?: string | null;
+                    failure_count?: number;
+                    id?: string;
+                    last_error_code?: string | null;
+                    last_success_at?: string | null;
+                    lease_token?: string | null;
+                    lease_until?: string | null;
+                    livemode?: boolean;
+                    name?: string;
+                    next_sync_at?: string;
+                    sync_cursor?: string | null;
+                    sync_from?: number;
+                    sync_until?: number | null;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "stripe_connection_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            stripe_transaction: {
+                Row: {
+                    amount: number;
+                    connection_id: string;
+                    currency: string;
+                    customer_id: string | null;
+                    date: string;
+                    description: string;
+                    fee: number;
+                    id: string;
+                    metadata: Json;
+                    net: number;
+                    observed_at: string;
+                    reporting_category: string;
+                    source_id: string | null;
+                    status: string;
+                    type: string;
+                    user: string;
+                };
+                Insert: {
+                    amount: number;
+                    connection_id: string;
+                    currency: string;
+                    customer_id?: string | null;
+                    date: string;
+                    description: string;
+                    fee: number;
+                    id: string;
+                    metadata?: Json;
+                    net: number;
+                    observed_at?: string;
+                    reporting_category: string;
+                    source_id?: string | null;
+                    status: string;
+                    type: string;
+                    user: string;
+                };
+                Update: {
+                    amount?: number;
+                    connection_id?: string;
+                    currency?: string;
+                    customer_id?: string | null;
+                    date?: string;
+                    description?: string;
+                    fee?: number;
+                    id?: string;
+                    metadata?: Json;
+                    net?: number;
+                    observed_at?: string;
+                    reporting_category?: string;
+                    source_id?: string | null;
+                    status?: string;
+                    type?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "stripe_transaction_user_connection_id_fkey";
+                        columns: ["user", "connection_id"];
+                        isOneToOne: false;
+                        referencedRelation: "stripe_connection";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "stripe_transaction_user_fkey";
+                        columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
@@ -2681,6 +3105,146 @@ export type Database = {
                     },
                 ];
             };
+            income_account_dto: {
+                Row: {
+                    data: Json | null;
+                    deleted_at: string | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_employer_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [];
+            };
+            income_employment_dto: {
+                Row: {
+                    data: Json | null;
+                    deleted_at: string | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "employment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_property_dto: {
+                Row: {
+                    data: Json | null;
+                    deleted_at: string | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    deleted_at?: string | null;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    deleted_at?: string | null;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "property_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_rental_dto: {
+                Row: {
+                    data: Json | null;
+                    deleted_at: string | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "rental_income_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_rule_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "income_rule_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            income_stripe_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: never;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: never;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "stripe_connection_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             liability_dto: {
                 Row: {
                     data: Json | null;
@@ -2904,6 +3468,76 @@ export type Database = {
         Functions: {
             bytea_to_numeric: { Args: { b: string }; Returns: number };
             generate_ulid: { Args: { prefix?: string }; Returns: string };
+            income_candidates: {
+                Args: {
+                    p_currency: string;
+                    p_from: string;
+                    p_mode: string;
+                    p_provider: string;
+                    p_to: string;
+                    p_user: string;
+                };
+                Returns: {
+                    account_id: string;
+                    account_name: string;
+                    amount: number;
+                    connection_id: string;
+                    currency: string;
+                    customer_id: string;
+                    description: string;
+                    fee: number;
+                    kind: string;
+                    metadata: Json;
+                    net: number;
+                    observed_at: string;
+                    provider: string;
+                    provider_account: string;
+                    receipt_date: string;
+                    transaction_id: string;
+                }[];
+            };
+            income_checked_amount: { Args: { p_value: Json }; Returns: number };
+            income_command: {
+                Args: { p_command: Json; p_user: string };
+                Returns: Json;
+            };
+            income_receipt_date: { Args: { p_value: string }; Returns: string };
+            income_receipts: {
+                Args: {
+                    p_currency?: string;
+                    p_from: string;
+                    p_limit?: number;
+                    p_mode?: string;
+                    p_page?: number;
+                    p_provider?: string;
+                    p_to: string;
+                    p_user: string;
+                };
+                Returns: Json;
+            };
+            income_require_owner: {
+                Args: { p_user: string };
+                Returns: undefined;
+            };
+            income_save_employer: {
+                Args: { p_data: Json; p_user: string };
+                Returns: string;
+            };
+            income_state: {
+                Args: { p_limit?: number; p_page?: number; p_user: string };
+                Returns: Json;
+            };
+            income_target_accepts: {
+                Args: {
+                    p_account: string;
+                    p_currency: string;
+                    p_id: string;
+                    p_provider: string;
+                    p_type: string;
+                    p_user: string;
+                };
+                Returns: boolean;
+            };
             merchant_enrichment: {
                 Args: { p_action: string; p_data?: Json; p_owner: string };
                 Returns: Json;
@@ -2961,6 +3595,68 @@ export type Database = {
                     p_transfer: boolean;
                     p_user: string;
                 };
+                Returns: undefined;
+            };
+            stripe_authorize_attempt: {
+                Args: { p_user: string };
+                Returns: undefined;
+            };
+            stripe_cache_rows: {
+                Args: {
+                    p_connection: string;
+                    p_lease: string;
+                    p_pending_only?: boolean;
+                    p_transactions: Json;
+                };
+                Returns: undefined;
+            };
+            stripe_checkpoint: {
+                Args: {
+                    p_complete?: boolean;
+                    p_connection: string;
+                    p_cursor?: string;
+                    p_lease: string;
+                    p_transactions: Json;
+                };
+                Returns: undefined;
+            };
+            stripe_claim: { Args: { p_limit?: number }; Returns: Json };
+            stripe_connect: {
+                Args: {
+                    p_account_id: string;
+                    p_encrypted_key: string;
+                    p_livemode: boolean;
+                    p_name: string;
+                    p_user: string;
+                };
+                Returns: string;
+            };
+            stripe_disconnect: {
+                Args: { p_connection: string; p_user: string };
+                Returns: undefined;
+            };
+            stripe_fail: {
+                Args: { p_code: string; p_connection: string; p_lease: string };
+                Returns: undefined;
+            };
+            stripe_major: {
+                Args: { p_amount: number; p_currency: string };
+                Returns: number;
+            };
+            stripe_refresh_pending: {
+                Args: {
+                    p_connection: string;
+                    p_lease: string;
+                    p_transactions: Json;
+                };
+                Returns: undefined;
+            };
+            stripe_release: {
+                Args: { p_connection: string; p_lease: string };
+                Returns: undefined;
+            };
+            stripe_request_sync: {
+                Args: { p_connection: string; p_user: string };
                 Returns: undefined;
             };
             to_base32: { Args: { n: number; width: number }; Returns: string };
