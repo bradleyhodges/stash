@@ -57,15 +57,13 @@ describe("wealth authenticated owner", () => {
             requestId: "66b60f01-2c29-481b-826f-92b91f701b30",
             date: "2026-10-09",
         } as const;
-        const abortSignal = vi
-            .fn()
-            .mockResolvedValue({
-                data: null,
-                error: {
-                    code: "P0001",
-                    message: "Principal exceeds the remaining balance",
-                },
-            });
+        const abortSignal = vi.fn().mockResolvedValue({
+            data: null,
+            error: {
+                code: "P0001",
+                message: "Principal exceeds the remaining balance",
+            },
+        });
         mocks.client.mockResolvedValue({ rpc: vi.fn(() => ({ abortSignal })) });
         await expect(
             executeWealthCommand("owner", command),
