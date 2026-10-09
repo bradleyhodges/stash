@@ -14,7 +14,6 @@ import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
 import { HeaderUser } from "./header/user";
-import { AppSwitcher } from "./sidebar/app-switcher";
 import { SidebarNavigation } from "./sidebar/navigation";
 import { SidebarState } from "./sidebar/sidebar-state";
 

@@ -9,27 +9,29 @@ import { keys } from "./keys";
 
 const arcjetKey = keys().SECRET_ARCJET_APIKEY;
 
-export const arcjet = _arcjet({
-    // Get your site key from https://app.arcjet.com
-    key: arcjetKey,
-    // Identify the user by their IP address
-    characteristics: ["ip.src"],
-    rules: [
-        // Protect against common attacks with Arcjet Shield
-        shield({
-            // Will block requests. Use "DRY_RUN" to log only
-            mode: "LIVE",
-        }),
-        // Other rules are added in different routes
-    ],
-});
+export const arcjet = arcjetKey
+    ? _arcjet({
+          // Get your site key from https://app.arcjet.com
+          key: arcjetKey,
+          // Identify the user by their IP address
+          characteristics: ["ip.src"],
+          rules: [
+              // Protect against common attacks with Arcjet Shield
+              shield({
+                  // Will block requests. Use "DRY_RUN" to log only
+                  mode: "LIVE",
+              }),
+              // Other rules are added in different routes
+          ],
+      })
+    : null;
 export * from "@arcjet/next";
 
 export const secure = async (
     allow: (ArcjetWellKnownBot | ArcjetBotCategory)[],
     sourceRequest?: Request,
 ) => {
-    if (!arcjetKey) {
+    if (!arcjet) {
         return;
     }
 

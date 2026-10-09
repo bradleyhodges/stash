@@ -1,7 +1,6 @@
 "use client";
 
 import * as MapLibreGL from "maplibre-gl";
-// @ts-expect-error - no types for maplibre-gl.css
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { cn } from "cnfast";

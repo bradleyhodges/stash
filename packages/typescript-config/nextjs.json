@@ -9,6 +9,7 @@
         "module": "ESNext",
         "moduleResolution": "Bundler",
         "allowJs": true,
+        "allowImportingTsExtensions": true,
         "jsx": "preserve",
         "noEmit": true,
         "paths": {
