@@ -8,12 +8,7 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
-import {
-    Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-} from "@repo/design-system/components/tabs";
+import { Tabs } from "@repo/design-system/components/tabs";
 import { useState } from "react";
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
 import type { IncomeCommand } from "@/lib/income/types";
@@ -21,6 +16,7 @@ import { dateLabel, money } from "@/lib/wealth/format";
 import { CollectionFooter } from "../wealth/collection-footer";
 import { EntryDialog } from "../wealth/form";
 import { InfoPopover } from "../wealth/info-popover";
+import { ViewTabsList, ViewTabsPanel } from "../wealth/view-tabs";
 import {
     EmptyState,
     LoadState,
@@ -141,29 +137,14 @@ export function IncomeView() {
                 }}
                 className="min-w-0 gap-5"
             >
-                <div className="overflow-x-auto overflow-y-hidden border-kumo-line border-b pb-1">
-                    <TabsList
-                        aria-label="Income sections"
-                        variant="line"
-                        className="h-11 w-max min-w-full justify-start gap-5 rounded-none px-0"
-                    >
-                        {Object.entries(sections).map(([key, label]) => (
-                            <TabsTrigger
-                                key={key}
-                                value={key}
-                                className="h-full flex-none rounded-none px-1 after:bg-primary data-active:text-primary"
-                            >
-                                {label}
-                                {key === "employment" && state
-                                    ? ` (${state.pagination.employments.total})`
-                                    : key === "rental" && state
-                                      ? ` (${state.pagination.rentals.total})`
-                                      : ""}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </div>
-                <TabsContent
+                <ViewTabsList
+                    label="Income sections"
+                    items={Object.entries(sections).map(([key, label]) => ({
+                        value: key,
+                        label: `${label}${key === "employment" && state ? ` (${state.pagination.employments.total})` : key === "rental" && state ? ` (${state.pagination.rentals.total})` : ""}`,
+                    }))}
+                />
+                <ViewTabsPanel
                     key={section}
                     value={section}
                     className="space-y-5"
@@ -467,7 +448,7 @@ export function IncomeView() {
                             )}
                         </>
                     )}
-                </TabsContent>
+                </ViewTabsPanel>
             </Tabs>
         </Workspace>
     );

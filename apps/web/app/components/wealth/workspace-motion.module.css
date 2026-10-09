@@ -1,0 +1,103 @@
+.section,
+.metrics > div,
+.panel:not([data-hidden]) {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+        opacity 180ms ease-out,
+        transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.metrics > div:nth-child(2) {
+    transition-delay: 35ms;
+}
+.metrics > div:nth-child(3) {
+    transition-delay: 70ms;
+}
+.metrics > div:nth-child(n + 4) {
+    transition-delay: 105ms;
+}
+
+/* Exit immediately so the old panel never pushes the new content down. */
+.panel[data-ending-style] {
+    display: none;
+    transition: none;
+}
+
+@starting-style {
+    .section,
+    .metrics > div,
+    .panel:not([data-hidden]) {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
+.tabScroller {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    border-bottom: 1px solid var(--color-kumo-line);
+    padding: 3px 3px 1px;
+}
+
+.tabScroller .tabList {
+    min-width: 100%;
+    width: max-content;
+    height: 44px;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 0;
+}
+
+.tabList .tab {
+    height: 44px;
+    flex: none;
+    border-radius: 4px;
+    padding-inline: 8px;
+    scroll-margin-inline: 12px;
+    transition:
+        color 150ms ease-out,
+        background-color 150ms ease-out,
+        box-shadow 150ms ease-out;
+}
+
+.tabList .tab[data-active] {
+    color: var(--color-primary);
+}
+
+.tabList .tab::after {
+    inset-inline: 8px;
+    bottom: 0;
+    background: var(--color-primary);
+    opacity: 0;
+    transform: scaleX(0.65);
+    transform-origin: center;
+    transition:
+        transform 180ms cubic-bezier(0.2, 0, 0, 1),
+        opacity 150ms ease-out;
+}
+
+.tabList .tab[data-active]::after {
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+@media (hover: hover) {
+    .tabList .tab:hover {
+        background-color: var(--color-kumo-tint);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .section,
+    .metrics > div,
+    .panel:not([data-hidden]),
+    .tabList .tab,
+    .tabList .tab::after {
+        transition: none;
+        transition-delay: 0ms;
+        transform: none;
+    }
+}

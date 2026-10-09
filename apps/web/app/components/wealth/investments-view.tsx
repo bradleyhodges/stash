@@ -9,6 +9,7 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+import { Tabs } from "@repo/design-system/components/tabs";
 import { IconCash, IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
@@ -26,6 +27,7 @@ import {
     SelectField,
     today,
 } from "./form";
+import { ViewTabsList, ViewTabsPanel } from "./view-tabs";
 import {
     EmptyState,
     LoadState,
@@ -87,242 +89,252 @@ export function InvestmentsView() {
                             },
                         ]}
                     />
-                    <div className="flex gap-5 border-kumo-line border-b">
-                        {(["holdings", "trades", "dividends"] as const).map(
-                            (value) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    aria-pressed={value === view}
-                                    onClick={() => setView(value)}
-                                    className={`border-b-2 px-1 pb-3 font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary ${view === value ? "border-primary text-primary" : "border-transparent text-kumo-subtle"}`}
-                                >
-                                    {value === "holdings"
-                                        ? "Holdings"
-                                        : value === "trades"
-                                          ? "Trades"
-                                          : "Dividends & distributions"}
-                                </button>
-                            ),
-                        )}
-                    </div>
-                    {view === "holdings" && (
-                        <Section
-                            title="Your portfolio"
-                            description="Price dates make older valuations visible. Trades record activity; a valuation updates the current price."
-                        >
-                            {data.holdings.length ? (
+                    <Tabs
+                        value={view}
+                        onValueChange={(value) => setView(value as typeof view)}
+                        className="min-w-0 gap-5"
+                    >
+                        <ViewTabsList
+                            label="Investment records"
+                            items={[
+                                { value: "holdings", label: "Holdings" },
+                                { value: "trades", label: "Trades" },
+                                {
+                                    value: "dividends",
+                                    label: "Dividends & distributions",
+                                },
+                            ]}
+                        />
+                        <ViewTabsPanel value="holdings">
+                            <Section
+                                title="Your portfolio"
+                                description="Price dates make older valuations visible. Trades record activity; a valuation updates the current price."
+                            >
+                                {data.holdings.length ? (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Holding</TableHead>
+                                                <TableHead>Units</TableHead>
+                                                <TableHead>
+                                                    Recorded price
+                                                </TableHead>
+                                                <TableHead>
+                                                    Market value
+                                                </TableHead>
+                                                <TableHead>
+                                                    Price date
+                                                </TableHead>
+                                                <TableHead>
+                                                    <span className="sr-only">
+                                                        Actions
+                                                    </span>
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {data.holdings.map((holding) => (
+                                                <TableRow key={holding.id}>
+                                                    <TableCell>
+                                                        <div className="font-medium">
+                                                            {holding.symbol}
+                                                        </div>
+                                                        <p className="mt-1 text-kumo-subtle text-xs">
+                                                            {holding.name} ·{" "}
+                                                            {holding.type}
+                                                        </p>
+                                                    </TableCell>
+                                                    <TableCell className="tabular-nums">
+                                                        {holding.units.toLocaleString(
+                                                            "en-AU",
+                                                            {
+                                                                maximumFractionDigits: 8,
+                                                            },
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="tabular-nums">
+                                                        {money(
+                                                            holding.currentPrice,
+                                                            holding.currency,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="font-medium tabular-nums">
+                                                        {money(
+                                                            holding.currentPrice *
+                                                                holding.units,
+                                                            holding.currency,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {dateLabel(
+                                                            holding.priceDate,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex justify-end gap-1">
+                                                            <TradeDialog
+                                                                holding={
+                                                                    holding
+                                                                }
+                                                            />
+                                                            <PriceDialog
+                                                                holding={
+                                                                    holding
+                                                                }
+                                                            />
+                                                            <DividendDialog
+                                                                holding={
+                                                                    holding
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                ) : (
+                                    <EmptyState
+                                        title="Start with your first trade"
+                                        description="Record purchases and sales, including brokerage. Fractional units are supported, and holdings are calculated from your trade history."
+                                        action={<TradeDialog />}
+                                    />
+                                )}
+                                <CollectionFooter
+                                    {...data.pagination.holdings}
+                                    onPage={setPage}
+                                />
+                            </Section>
+                        </ViewTabsPanel>
+                        <ViewTabsPanel value="trades">
+                            <Section title="Trade history">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
+                                            <TableHead>Date</TableHead>
                                             <TableHead>Holding</TableHead>
+                                            <TableHead>Side</TableHead>
                                             <TableHead>Units</TableHead>
-                                            <TableHead>
-                                                Recorded price
-                                            </TableHead>
-                                            <TableHead>Market value</TableHead>
-                                            <TableHead>Price date</TableHead>
-                                            <TableHead>
-                                                <span className="sr-only">
-                                                    Actions
-                                                </span>
-                                            </TableHead>
+                                            <TableHead>Price</TableHead>
+                                            <TableHead>Fees</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {data.holdings.map((holding) => (
-                                            <TableRow key={holding.id}>
-                                                <TableCell>
-                                                    <div className="font-medium">
-                                                        {holding.symbol}
-                                                    </div>
-                                                    <p className="mt-1 text-kumo-subtle text-xs">
-                                                        {holding.name} ·{" "}
-                                                        {holding.type}
-                                                    </p>
-                                                </TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    {holding.units.toLocaleString(
-                                                        "en-AU",
-                                                        {
-                                                            maximumFractionDigits: 8,
-                                                        },
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="tabular-nums">
-                                                    {money(
-                                                        holding.currentPrice,
-                                                        holding.currency,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="font-medium tabular-nums">
-                                                    {money(
-                                                        holding.currentPrice *
-                                                            holding.units,
-                                                        holding.currency,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {dateLabel(
-                                                        holding.priceDate,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <div className="flex justify-end gap-1">
-                                                        <TradeDialog
-                                                            holding={holding}
-                                                        />
-                                                        <PriceDialog
-                                                            holding={holding}
-                                                        />
-                                                        <DividendDialog
-                                                            holding={holding}
-                                                        />
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
+                                        {data.trades.map((trade) => {
+                                            return (
+                                                <TableRow key={trade.id}>
+                                                    <TableCell>
+                                                        {dateLabel(trade.date)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {trade.holdingName}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {trade.side === "buy"
+                                                            ? "Buy"
+                                                            : "Sell"}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {trade.units.toLocaleString(
+                                                            "en-AU",
+                                                            {
+                                                                maximumFractionDigits: 8,
+                                                            },
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {money(
+                                                            trade.price,
+                                                            trade.currency,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {money(
+                                                            trade.fees,
+                                                            trade.currency,
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
                                     </TableBody>
                                 </Table>
-                            ) : (
-                                <EmptyState
-                                    title="Start with your first trade"
-                                    description="Record purchases and sales, including brokerage. Fractional units are supported, and holdings are calculated from your trade history."
-                                    action={<TradeDialog />}
+                                {!data.trades.length && (
+                                    <p className="py-6 text-kumo-subtle text-sm">
+                                        No trades recorded.
+                                    </p>
+                                )}
+                                <CollectionFooter
+                                    {...data.pagination.trades}
+                                    onPage={setPage}
                                 />
-                            )}
-                            <CollectionFooter
-                                {...data.pagination.holdings}
-                                onPage={setPage}
-                            />
-                        </Section>
-                    )}
-                    {view === "trades" && (
-                        <Section title="Trade history">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Holding</TableHead>
-                                        <TableHead>Side</TableHead>
-                                        <TableHead>Units</TableHead>
-                                        <TableHead>Price</TableHead>
-                                        <TableHead>Fees</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {data.trades.map((trade) => {
-                                        return (
-                                            <TableRow key={trade.id}>
-                                                <TableCell>
-                                                    {dateLabel(trade.date)}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {trade.holdingName}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {trade.side === "buy"
-                                                        ? "Buy"
-                                                        : "Sell"}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {trade.units.toLocaleString(
-                                                        "en-AU",
-                                                        {
-                                                            maximumFractionDigits: 8,
-                                                        },
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {money(
-                                                        trade.price,
-                                                        trade.currency,
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {money(
-                                                        trade.fees,
-                                                        trade.currency,
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        );
-                                    })}
-                                </TableBody>
-                            </Table>
-                            {!data.trades.length && (
-                                <p className="py-6 text-kumo-subtle text-sm">
-                                    No trades recorded.
-                                </p>
-                            )}
-                            <CollectionFooter
-                                {...data.pagination.trades}
-                                onPage={setPage}
-                            />
-                        </Section>
-                    )}
-                    {view === "dividends" && (
-                        <Section
-                            title="Dividends and distributions"
-                            description="Cash received, withholding and franking credits remain separate."
-                        >
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Payment date</TableHead>
-                                        <TableHead>Holding</TableHead>
-                                        <TableHead>
-                                            Gross distribution
-                                        </TableHead>
-                                        <TableHead>Withheld</TableHead>
-                                        <TableHead>Franking credits</TableHead>
-                                        <TableHead>Cash received</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {data.dividends.map((item) => {
-                                        const amount = (value: number) =>
-                                            money(value, item.currency);
-                                        return (
-                                            <TableRow key={item.id}>
-                                                <TableCell>
-                                                    {dateLabel(item.date)}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {item.holdingName}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {amount(item.amount)}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {amount(item.withheld)}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {amount(item.franking)}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {amount(
-                                                        item.amount -
-                                                            item.withheld,
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        );
-                                    })}
-                                </TableBody>
-                            </Table>
-                            {!data.dividends.length && (
-                                <p className="py-6 text-kumo-subtle text-sm">
-                                    Record a distribution from the actions
-                                    beside a holding.
-                                </p>
-                            )}
-                            <CollectionFooter
-                                {...data.pagination.dividends}
-                                onPage={setPage}
-                            />
-                        </Section>
-                    )}
+                            </Section>
+                        </ViewTabsPanel>
+                        <ViewTabsPanel value="dividends">
+                            <Section
+                                title="Dividends and distributions"
+                                description="Cash received, withholding and franking credits remain separate."
+                            >
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Payment date</TableHead>
+                                            <TableHead>Holding</TableHead>
+                                            <TableHead>
+                                                Gross distribution
+                                            </TableHead>
+                                            <TableHead>Withheld</TableHead>
+                                            <TableHead>
+                                                Franking credits
+                                            </TableHead>
+                                            <TableHead>Cash received</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {data.dividends.map((item) => {
+                                            const amount = (value: number) =>
+                                                money(value, item.currency);
+                                            return (
+                                                <TableRow key={item.id}>
+                                                    <TableCell>
+                                                        {dateLabel(item.date)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {item.holdingName}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {amount(item.amount)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {amount(item.withheld)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {amount(item.franking)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {amount(
+                                                            item.amount -
+                                                                item.withheld,
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                                {!data.dividends.length && (
+                                    <p className="py-6 text-kumo-subtle text-sm">
+                                        Record a distribution from the actions
+                                        beside a holding.
+                                    </p>
+                                )}
+                                <CollectionFooter
+                                    {...data.pagination.dividends}
+                                    onPage={setPage}
+                                />
+                            </Section>
+                        </ViewTabsPanel>
+                    </Tabs>
                     <Notice>
                         Prices are manually recorded, not a live market feed.
                         For dividend reinvestment, record the distribution and

@@ -1,11 +1,6 @@
 "use client";
 
-import {
-    Tabs,
-    TabsContent,
-    TabsList,
-    TabsTrigger,
-} from "@repo/design-system/components/tabs";
+import { Tabs } from "@repo/design-system/components/tabs";
 import {
     IconCalculator,
     IconChartLine,
@@ -15,6 +10,7 @@ import { useState } from "react";
 import { PlanningFire } from "./planning-fire";
 import { PlanningLoan } from "./planning-loan";
 import { PlanningTax } from "./planning-tax";
+import { ViewTabsList, ViewTabsPanel } from "./view-tabs";
 import { Workspace } from "./workspace";
 
 const TOOLS = [
@@ -35,33 +31,23 @@ export function PlanningView() {
                 onValueChange={(value) => setTool(value as typeof tool)}
                 className="min-w-0 gap-5"
             >
-                <div className="overflow-x-auto overflow-y-hidden border-kumo-line border-b pb-1">
-                    <TabsList
-                        aria-label="Planning tools"
-                        variant="line"
-                        className="h-11 w-max min-w-full justify-start gap-5 px-0"
-                    >
-                        {TOOLS.map(({ id, label, Icon }) => (
-                            <TabsTrigger
-                                key={id}
-                                value={id}
-                                className="h-full flex-none rounded-none px-1 after:bg-primary data-active:text-primary"
-                            >
-                                <Icon className="size-4" aria-hidden="true" />
-                                {label}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </div>
-                <TabsContent value="tax" keepMounted>
+                <ViewTabsList
+                    label="Planning tools"
+                    items={TOOLS.map(({ id, label, Icon }) => ({
+                        value: id,
+                        label,
+                        icon: <Icon className="size-4" aria-hidden="true" />,
+                    }))}
+                />
+                <ViewTabsPanel value="tax" keepMounted>
                     <PlanningTax />
-                </TabsContent>
-                <TabsContent value="fire" keepMounted>
+                </ViewTabsPanel>
+                <ViewTabsPanel value="fire" keepMounted>
                     <PlanningFire />
-                </TabsContent>
-                <TabsContent value="loan" keepMounted>
+                </ViewTabsPanel>
+                <ViewTabsPanel value="loan" keepMounted>
                     <PlanningLoan />
-                </TabsContent>
+                </ViewTabsPanel>
             </Tabs>
         </Workspace>
     );

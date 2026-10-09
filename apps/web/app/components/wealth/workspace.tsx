@@ -10,6 +10,8 @@ import { IconAlertCircle, IconRefresh } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { InfoPopover } from "./info-popover";
+import styles from "./workspace-motion.module.css";
+import { WorkspaceSkeleton } from "./workspace-skeleton";
 
 /** Shared page structure keeps finance screens consistent with the portal shell. */
 export function Workspace({
@@ -56,7 +58,9 @@ export function Metrics({
     }[];
 }) {
     return (
-        <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-kumo-line bg-background lg:flex">
+        <dl
+            className={`${styles.metrics} grid grid-cols-2 overflow-hidden rounded-lg border border-kumo-line bg-background lg:flex`}
+        >
             {items.map((item) => (
                 <div
                     key={item.label}
@@ -98,7 +102,7 @@ export function Section({
     help?: string;
 }) {
     return (
-        <section className="min-w-0">
+        <section className={`${styles.section} min-w-0`}>
             <Frame className="rounded-lg border border-kumo-line bg-kumo-tint/30 p-0">
                 <FrameHeader className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
                     <div>
@@ -179,24 +183,7 @@ export function LoadState({
                 </Button>
             </div>
         );
-    return (
-        <div
-            role="status"
-            aria-label="Loading financial information"
-            className="space-y-8 py-6"
-        >
-            <div className="grid grid-cols-3 gap-8">
-                {[1, 2, 3].map((key) => (
-                    <div
-                        key={key}
-                        className="h-20 animate-pulse bg-kumo-tint"
-                    />
-                ))}
-            </div>
-            <div className="h-60 animate-pulse bg-kumo-tint" />
-            <span className="sr-only">Loading your financial information…</span>
-        </div>
-    );
+    return <WorkspaceSkeleton />;
 }
 
 export function TextLink({
