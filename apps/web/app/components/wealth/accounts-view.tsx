@@ -9,7 +9,6 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import {
-    IconBuildingBank,
     IconChevronDown,
     IconRefresh,
 } from "@tabler/icons-react";
@@ -22,6 +21,7 @@ import {
 } from "@/lib/wealth/account-view";
 import { useWealth } from "@/lib/wealth/client";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { BankLogo } from "./bank-logo";
 import { CollectionFooter } from "./collection-footer";
 import { Field, SelectField } from "./form";
 import {
@@ -249,10 +249,7 @@ export function AccountsView() {
                                                             className={`size-4 shrink-0 text-kumo-subtle ${collapsed.includes(institution) ? "-rotate-90" : ""}`}
                                                             aria-hidden="true"
                                                         />
-                                                        <IconBuildingBank
-                                                            className="size-4 text-kumo-subtle"
-                                                            aria-hidden="true"
-                                                        />
+                                                        <BankLogo src={rows.find((account) => account.institutionLogo)?.institutionLogo} />
                                                         <span className="font-semibold">
                                                             {institution}
                                                         </span>

@@ -1,6 +1,9 @@
 import "server-only";
 import { getSession } from "@repo/auth";
-import { createSupabaseServiceClient, type Json } from "@repo/database";
+import { createSupabaseServiceClient } from "@repo/database";
+import { DomainError } from "@repo/database/query";
+import { readWealth } from "@repo/database/wealth/read";
+import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
 import { wealthStateSchema } from "./schemas";
 import { WealthAccessError } from "./security";
@@ -45,15 +48,16 @@ export async function readWealthState(
     page = 1,
     limit = 100,
 ): Promise<WealthState> {
-    const db = await createSupabaseServiceClient();
-    const { data, error } = await db
-        .rpc("wealth_state", { p_user: userId, p_page: page, p_limit: limit })
-        .abortSignal(AbortSignal.timeout(15_000));
-    if (error) {
-        reportWealthFailure("read", error.code);
+    let data: WealthState;
+    try {
+        data = await readWealth(userId, page, limit);
+    } catch (error) {
+        reportWealthFailure("read");
         throw new WealthAccessError(
-            "Your finances could not be loaded. Try again shortly",
-            503,
+            error instanceof DomainError
+                ? error.message
+                : "Your finances could not be loaded. Try again shortly",
+            error instanceof DomainError ? error.status : 503,
         );
     }
     const parsed = wealthStateSchema.safeParse(data);
@@ -67,80 +71,31 @@ export async function readWealthState(
     return parsed.data;
 }
 
-const safeDatabaseMessages = new Set([
-    "Invalid balance source",
-    "Choose a bank account for automatic balances",
-    "Linked account is unavailable or uses another currency",
-    "This bank account is already linked to a liability",
-    "Bank balances already include payments; view the linked account activity",
-    "Use at most eight decimal places",
-    "Balances and currency cannot change after payments; record a payment instead",
-    "Currency cannot change while linked to an asset",
-    "Unlink this liability from its assets before archiving",
-    "Principal exceeds the remaining balance",
-    "Payment date precedes a recorded payment",
-    "Valuation date precedes the current valuation",
-    "Recorded values and currency cannot change; add a valuation instead",
-    "Too many linked liabilities",
-    "Linked record is unavailable or uses another currency",
-    "Linked record is unavailable",
-    "Record is unavailable",
-    "Buy units before recording a sale",
-    "Trade details must match the holding",
-    "Trade date precedes a recorded trade",
-    "Sale exceeds the units held",
-    "Currency cannot change after contributions",
-    "Balance date precedes the current balance",
-    "Current snapshots must use today",
-    "Record is unavailable or date precedes the current record",
-    "Request key was already used with different data",
-    "Too many updates; wait a minute and try again",
-]);
-
 export async function executeWealthCommand(
     userId: string,
     command: WealthCommand,
 ): Promise<WealthResult> {
-    const db = await createSupabaseServiceClient();
-    const { data, error } = await db
-        .rpc("wealth_command", {
-            p_user: userId,
-            p_command: command as unknown as Json,
-        })
-        .abortSignal(AbortSignal.timeout(15_000));
-    if (error) {
-        if (error.code === "P0001" && safeDatabaseMessages.has(error.message))
-            throw new WealthAccessError(
-                error.message,
-                error.message.startsWith("Too many") ? 429 : 409,
-            );
-        if (
-            error.code === "23514" ||
-            error.code === "23502" ||
-            error.code === "22003"
-        )
+    try {
+        return await writeWealth(userId, command);
+    } catch (error) {
+        if (error instanceof DomainError)
+            throw new WealthAccessError(error.message, error.status);
+        const code =
+            error &&
+            typeof error === "object" &&
+            "code" in error &&
+            typeof error.code === "string"
+                ? error.code
+                : "unknown";
+        if (["23514", "23502", "22003"].includes(code))
             throw new WealthAccessError(
                 "Check the amounts and required fields",
                 400,
             );
-        reportWealthFailure("command", error.code);
+        reportWealthFailure("command", code);
         throw new WealthAccessError(
             "Your update could not be completed. Retry using the same request",
             503,
         );
     }
-    if (
-        !data ||
-        typeof data !== "object" ||
-        Array.isArray(data) ||
-        data.success !== true ||
-        typeof data.id !== "string"
-    ) {
-        reportWealthFailure("validate_command_response");
-        throw new WealthAccessError(
-            "The update result could not be verified. Retry using the same request",
-            503,
-        );
-    }
-    return { success: true, id: data.id };
 }

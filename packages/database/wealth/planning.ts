@@ -1,0 +1,84 @@
+import "server-only";
+import { requireRow, type Transaction } from "../transaction";
+import type { WealthCommand } from "./types";
+
+export async function writeBudget(
+    sql: Transaction,
+    user: string,
+    command: Extract<WealthCommand, { action: `budget.${string}` }>,
+) {
+    if (command.action === "budget.archive")
+        return requireRow(
+            await sql<
+                { id: string }[]
+            >`update public.budget set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+        ).id;
+    const b = command.budget,
+        values = {
+            name: b.name,
+            direction: b.direction,
+            amount: b.amount,
+            currency: b.currency,
+            frequency: b.frequency,
+            next_due: b.nextDue,
+        };
+    return requireRow(
+        command.action === "budget.create"
+            ? await sql<
+                  { id: string }[]
+              >`insert into public.budget ${sql({ ...values, user })} returning id`
+            : await sql<
+                  { id: string }[]
+              >`update public.budget set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+    ).id;
+}
+
+export async function writeGoal(
+    sql: Transaction,
+    user: string,
+    command: Extract<WealthCommand, { action: `goal.${string}` }>,
+) {
+    if (command.action === "goal.archive")
+        return requireRow(
+            await sql<
+                { id: string }[]
+            >`update public.wealth_goal set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+        ).id;
+    const g = command.goal,
+        values = {
+            name: g.name,
+            currency: g.currency,
+            target_amount: g.targetAmount,
+            saved_amount: g.savedAmount,
+            target_date: g.targetDate,
+        };
+    return requireRow(
+        command.action === "goal.create"
+            ? await sql<
+                  { id: string }[]
+              >`insert into public.wealth_goal ${sql({ ...values, user })} returning id`
+            : await sql<
+                  { id: string }[]
+              >`update public.wealth_goal set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+    ).id;
+}
+
+export async function savePlanning(
+    sql: Transaction,
+    user: string,
+    command: Extract<WealthCommand, { action: "planning.save" }>,
+) {
+    const p = command.settings,
+        values = {
+            annual_income: p.annualIncome,
+            annual_expenses: p.annualExpenses,
+            retirement_age: p.retirementAge,
+            current_age: p.currentAge,
+            expected_return: p.expectedReturn,
+            inflation: p.inflation,
+            withdrawal_rate: p.withdrawalRate,
+            include_super: p.includeSuper,
+        };
+    await sql`insert into public.wealth_planning ${sql({ ...values, user })} on conflict("user") do update set ${sql(values)},updated_at=now()`;
+    return user;
+}

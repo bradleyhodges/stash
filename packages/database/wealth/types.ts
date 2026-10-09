@@ -1,0 +1,302 @@
+/** Public financial DTOs. Amounts are decimal numbers; currency stays explicit. */
+export type AssetKind = "property" | "vehicle" | "other";
+export type Frequency = "week" | "fortnight" | "month" | "quarter" | "year";
+export type LiabilityKind =
+    | "mortgage"
+    | "vehicle"
+    | "personal"
+    | "credit"
+    | "other";
+export type InvestmentKind =
+    | "share"
+    | "etf"
+    | "crypto"
+    | "managed-fund"
+    | "other";
+
+export interface Asset {
+    id: string;
+    kind: AssetKind;
+    name: string;
+    currency: string;
+    purchaseValue: number;
+    currentValue: number;
+    valuationDate: string | null;
+    liabilityIds: string[];
+    isPrimaryResidence: boolean;
+}
+export interface Liability {
+    id: string;
+    name: string;
+    type: LiabilityKind;
+    currency: string;
+    startBalance: number;
+    currentBalance: number;
+    interestRate: number;
+    minimumPayment: number;
+    frequency: Frequency;
+    linkedAccountId: string | null;
+    balanceSource: "manual" | "bank";
+    effectiveBalance: number | null;
+    bankObservedAt: string | null;
+    bankFreshness: string | null;
+}
+export interface BankAccount {
+    id: string;
+    name: string;
+    type: string;
+    currency: string;
+    balance: number | null;
+    institution: string | null;
+    institutionLogo?: string | null;
+    freshness: string | null;
+    observedAt: string | null;
+}
+export interface Budget {
+    id: string;
+    name: string;
+    direction: "income" | "expense";
+    amount: number;
+    currency: string;
+    frequency: Frequency;
+    nextDue: string;
+}
+export interface Holding {
+    id: string;
+    symbol: string;
+    name: string;
+    type: InvestmentKind;
+    currency: string;
+    units: number;
+    currentPrice: number;
+    priceDate: string | null;
+}
+export interface Trade {
+    id: string;
+    holdingId: string;
+    holdingName: string;
+    currency: string;
+    side: "buy" | "sell";
+    units: number;
+    price: number;
+    fees: number;
+    date: string;
+}
+export interface Dividend {
+    id: string;
+    holdingId: string;
+    holdingName: string;
+    currency: string;
+    amount: number;
+    franking: number;
+    withheld: number;
+    date: string;
+}
+export interface LiabilityPayment {
+    id: string;
+    liabilityId: string;
+    liabilityName: string;
+    currency: string;
+    principal: number;
+    interest: number;
+    fees: number;
+    date: string;
+}
+export interface Valuation {
+    id: string;
+    assetId: string;
+    assetName: string;
+    currency: string;
+    kind: AssetKind;
+    value: number;
+    date: string;
+}
+export interface SuperAccount {
+    id: string;
+    name: string;
+    currency: string;
+    balance: number;
+    balanceDate: string;
+}
+export interface SuperContribution {
+    id: string;
+    accountId: string;
+    accountName: string;
+    currency: string;
+    type: "employer" | "salary-sacrifice" | "personal";
+    amount: number;
+    tax: number;
+    date: string;
+}
+export interface Goal {
+    id: string;
+    name: string;
+    currency: string;
+    targetAmount: number;
+    savedAmount: number;
+    targetDate: string | null;
+}
+export interface Snapshot {
+    id: string;
+    date: string;
+    currency: string;
+    assets: number;
+    liabilities: number;
+    super: number;
+    excludedCurrencies: string[];
+    incomplete: boolean;
+}
+export interface PlanningSettings {
+    annualIncome: number;
+    annualExpenses: number;
+    retirementAge: number;
+    currentAge: number;
+    expectedReturn: number;
+    inflation: number;
+    withdrawalRate: number;
+    includeSuper: boolean;
+}
+export const DEFAULT_PLANNING_SETTINGS: PlanningSettings = {
+    annualIncome: 0,
+    annualExpenses: 0,
+    retirementAge: 60,
+    currentAge: 30,
+    expectedReturn: 7,
+    inflation: 2.5,
+    withdrawalRate: 4,
+    includeSuper: false,
+};
+export type WealthCollection =
+    | "assets"
+    | "liabilities"
+    | "accounts"
+    | "budgets"
+    | "holdings"
+    | "trades"
+    | "dividends"
+    | "superAccounts"
+    | "superContributions"
+    | "goals"
+    | "snapshots"
+    | "liabilityPayments"
+    | "valuations";
+export interface WealthSummary {
+    /** AUD totals across all active records, independent of pagination. */
+    assets: number;
+    liabilities: number;
+    super: number;
+    netWorth: number;
+    investable: number;
+    excludedCurrencies: string[];
+    incomplete: boolean;
+    missingBalances: number;
+}
+export interface WealthState {
+    assets: Asset[];
+    liabilities: Liability[];
+    accounts: BankAccount[];
+    budgets: Budget[];
+    holdings: Holding[];
+    trades: Trade[];
+    dividends: Dividend[];
+    superAccounts: SuperAccount[];
+    superContributions: SuperContribution[];
+    goals: Goal[];
+    snapshots: Snapshot[];
+    liabilityPayments: LiabilityPayment[];
+    valuations: Valuation[];
+    planning: PlanningSettings;
+    reportingCurrency: "AUD";
+    summary: WealthSummary;
+    /** Each collection is paged independently by GET ?page=1&limit=100. */
+    pagination: Record<
+        WealthCollection,
+        { page: number; limit: number; total: number; hasMore: boolean }
+    >;
+}
+
+export type AssetInput = Omit<Asset, "id" | "liabilityIds">;
+export type LiabilityInput = Omit<
+    Liability,
+    "id" | "effectiveBalance" | "bankObservedAt" | "bankFreshness"
+>;
+export type BudgetInput = Omit<Budget, "id">;
+export type GoalInput = Omit<Goal, "id">;
+export type FinanceInput =
+    | { mode: "outright" }
+    | { mode: "existing"; liabilityIds: string[] }
+    | { mode: "new"; liability: LiabilityInput };
+/** Every mutation has a caller-generated UUID key; retries must reuse the same key/body. */
+export type WealthCommand = { requestId: string } & (
+    | { action: "asset.create"; asset: AssetInput; finance: FinanceInput }
+    | {
+          action: "asset.update";
+          id: string;
+          asset: AssetInput;
+          liabilityIds: string[];
+      }
+    | { action: "asset.archive"; id: string; kind: AssetKind }
+    | {
+          action: "asset.value";
+          id: string;
+          kind: AssetKind;
+          value: number;
+          date: string;
+      }
+    | { action: "liability.create"; liability: LiabilityInput }
+    | { action: "liability.update"; id: string; liability: LiabilityInput }
+    | { action: "liability.archive"; id: string }
+    | {
+          action: "liability.payment";
+          id: string;
+          principal: number;
+          interest: number;
+          fees: number;
+          date: string;
+      }
+    | { action: "budget.create"; budget: BudgetInput }
+    | { action: "budget.update"; id: string; budget: BudgetInput }
+    | { action: "budget.archive"; id: string }
+    | {
+          action: "investment.trade";
+          holdingId?: string;
+          symbol: string;
+          name: string;
+          type: InvestmentKind;
+          currency: string;
+          side: "buy" | "sell";
+          units: number;
+          price: number;
+          fees: number;
+          date: string;
+      }
+    | { action: "investment.price"; id: string; price: number; date: string }
+    | {
+          action: "investment.dividend";
+          holdingId: string;
+          amount: number;
+          franking: number;
+          withheld: number;
+          date: string;
+      }
+    | { action: "super.create"; account: Omit<SuperAccount, "id"> }
+    | { action: "super.update"; id: string; account: Omit<SuperAccount, "id"> }
+    | {
+          action: "super.contribution";
+          accountId: string;
+          type: SuperContribution["type"];
+          amount: number;
+          tax: number;
+          date: string;
+      }
+    | { action: "goal.create"; goal: GoalInput }
+    | { action: "goal.update"; id: string; goal: GoalInput }
+    | { action: "goal.archive"; id: string }
+    | { action: "planning.save"; settings: PlanningSettings }
+    | { action: "snapshot.create"; date: string }
+);
+export type WealthResult = { success: true; id?: string };
+export type WealthError = {
+    error: string;
+    fieldErrors?: Record<string, string[]>;
+};

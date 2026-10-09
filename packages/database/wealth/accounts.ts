@@ -1,0 +1,47 @@
+import "server-only";
+import { fromMinorUnits } from "../money";
+import { collectRows, queryTimeout } from "../query";
+import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import type { BankAccount } from "./types";
+
+/** Accounts page source. Add cached institution/account display fields here, not in SQL RPCs. */
+export async function readBankAccounts(
+    userId: string,
+    db?: SupabaseClient,
+): Promise<BankAccount[]> {
+    const client = db ?? (await createSupabaseServiceClient());
+    const accounts = await collectRows((from, to) =>
+        client
+            .from("redbark_account")
+            .select(
+                "id,name,type,currency,institution_name,institution_logo,user_redbark_id,user_redbark!redbark_account_owner_fkey!inner(user),redbark_balance!redbark_balance_user_redbark_id_account_id_fkey(current_amount,currency,freshness,observed_at,deleted_at)",
+            )
+            .eq("user", userId)
+            .eq("user_redbark.user", userId)
+            .is("deleted_at", null)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+    );
+    return accounts.map((row) => {
+        const balance = row.redbark_balance?.deleted_at
+            ? null
+            : row.redbark_balance;
+        const currency = (
+            balance?.currency ??
+            row.currency ??
+            "UNKNOWN"
+        ).toUpperCase();
+        return {
+            id: row.id,
+            name: row.name ?? "Bank account",
+            type: row.type ?? "unknown",
+            currency,
+            balance: fromMinorUnits(balance?.current_amount ?? null, currency),
+            institution: row.institution_name,
+            institutionLogo: row.institution_logo,
+            freshness: balance?.freshness ?? null,
+            observedAt: balance?.observed_at ?? null,
+        };
+    });
+}

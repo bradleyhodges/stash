@@ -1,5 +1,5 @@
 import "server-only";
-import { createSupabaseServiceClient } from "@repo/database";
+import { captureDailySnapshots } from "@repo/database/wealth/jobs";
 import { captureSentryException } from "@repo/observability/error";
 import { handle } from "../redbark/consumer/_lib/handler.ts";
 
@@ -16,15 +16,7 @@ export function GET(request: Request) {
         failureMessage:
             "Wealth snapshot job failed; inspect wealth_snapshot_job",
         async run(_enqueue, signal) {
-            const db = await createSupabaseServiceClient();
-            const { data, error } = await db
-                .rpc("wealth_capture_daily_snapshots", { p_limit: 100 })
-                .abortSignal(signal);
-            if (error)
-                throw new Error(`Wealth snapshot job failed: ${error.code}`);
-            if (!data || typeof data !== "object" || Array.isArray(data))
-                throw new Error("Invalid snapshot job result");
-            return data;
+            return captureDailySnapshots(signal);
         },
         report() {
             captureSentryException(

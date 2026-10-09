@@ -10,7 +10,7 @@ export default defineConfig({
                 new URL("../../packages/auth/index.ts", import.meta.url),
             ),
             "@repo/database": fileURLToPath(
-                new URL("../../packages/database/index.ts", import.meta.url),
+                new URL("../../packages/database/", import.meta.url),
             ),
             "@repo/observability/error": fileURLToPath(
                 new URL(

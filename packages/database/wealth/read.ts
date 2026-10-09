@@ -1,0 +1,453 @@
+import "server-only";
+import { collectRows, pageRows, queryData, queryTimeout } from "../query";
+import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
+import { readBankAccounts } from "./accounts";
+import { calculateWealthSummary } from "./summary";
+import {
+    type Asset,
+    type BankAccount,
+    DEFAULT_PLANNING_SETTINGS,
+    type Frequency,
+    type Holding,
+    type Liability,
+    type WealthState,
+} from "./types";
+
+const defined = (value: string | null): value is string => value !== null;
+export function propertyAsset(row: Tables<"property">): Asset {
+    return {
+        id: row.id,
+        kind: "property",
+        name: row.name ?? "Property",
+        currency: row.currency,
+        purchaseValue: row.wealth_purchase_value ?? row.purchase_value,
+        currentValue: row.wealth_current_value ?? row.current_value,
+        valuationDate: row.valuation_date,
+        liabilityIds: [
+            row.loan1_linked_liability,
+            row.loan2_linked_liability,
+            row.loan3_linked_liability,
+            row.loan4_linked_liability,
+        ].filter(defined),
+        isPrimaryResidence: row.is_primary_residence,
+    };
+}
+export function vehicleAsset(row: Tables<"vehicle">): Asset {
+    return {
+        id: row.id,
+        kind: "vehicle",
+        name: row.name ?? "Vehicle",
+        currency: row.currency,
+        purchaseValue: row.wealth_purchase_value ?? row.purchase_value,
+        currentValue: row.wealth_current_value ?? row.current_value,
+        valuationDate: row.valuation_date,
+        liabilityIds: [row.loan_linked_liability].filter(defined),
+        isPrimaryResidence: false,
+    };
+}
+export function otherAsset(row: Tables<"other_asset">): Asset {
+    return {
+        id: row.id,
+        kind: "other",
+        name: row.name,
+        currency: row.currency,
+        purchaseValue: row.purchase_value,
+        currentValue: row.current_value,
+        valuationDate: row.valuation_date,
+        liabilityIds: [row.linked_liability].filter(defined),
+        isPrimaryResidence: false,
+    };
+}
+export function liabilityDto(
+    row: Tables<"liability">,
+    accounts: BankAccount[],
+): Liability {
+    const bank = accounts.find((a) => a.id === row.linked_account);
+    const currentBalance = row.current_balance ?? row.start_balance;
+    return {
+        id: row.id,
+        name: row.name ?? "Liability",
+        type: (row.wealth_type ??
+            { car: "vehicle", credit_card: "credit", loan: "personal" }[
+                row.type as "car" | "credit_card" | "loan"
+            ] ??
+            "other") as Liability["type"],
+        currency: row.currency,
+        startBalance: row.wealth_start_balance ?? row.start_balance,
+        currentBalance,
+        interestRate: row.wealth_interest_rate ?? row.interest_rate_annum ?? 0,
+        minimumPayment:
+            row.wealth_minimum_payment ?? row.min_payment_amount ?? 0,
+        frequency: (row.wealth_frequency ??
+            (row.min_payment_freq === "annum"
+                ? "year"
+                : row.min_payment_freq === "week"
+                  ? "week"
+                  : row.min_payment_freq === "fortnight"
+                    ? "fortnight"
+                    : "month")) as Frequency,
+        linkedAccountId: row.linked_account,
+        balanceSource: row.balance_source as "manual" | "bank",
+        effectiveBalance:
+            row.balance_source === "bank"
+                ? bank?.currency === row.currency && bank.balance !== null
+                    ? Math.max(-bank.balance, 0)
+                    : null
+                : currentBalance,
+        bankFreshness: bank?.freshness ?? null,
+        bankObservedAt: bank?.observedAt ?? null,
+    };
+}
+/** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */
+export async function readPortfolio(userId: string, db: SupabaseClient) {
+    const [properties, vehicles, others, debts, accounts, holdings, supers] =
+        await Promise.all([
+            collectRows((a, b) =>
+                db
+                    .from("property")
+                    .select("*")
+                    .eq("user", userId)
+                    .order("id", { ascending: false })
+                    .range(a, b)
+                    .abortSignal(queryTimeout()),
+            ),
+            collectRows((a, b) =>
+                db
+                    .from("vehicle")
+                    .select("*")
+                    .eq("user", userId)
+                    .order("id", { ascending: false })
+                    .range(a, b)
+                    .abortSignal(queryTimeout()),
+            ),
+            collectRows((a, b) =>
+                db
+                    .from("other_asset")
+                    .select("*")
+                    .eq("user", userId)
+                    .order("id", { ascending: false })
+                    .range(a, b)
+                    .abortSignal(queryTimeout()),
+            ),
+            collectRows((a, b) =>
+                db
+                    .from("liability")
+                    .select("*")
+                    .eq("user", userId)
+                    .order("id", { ascending: false })
+                    .range(a, b)
+                    .abortSignal(queryTimeout()),
+            ),
+            readBankAccounts(userId, db),
+            collectRows((a, b) =>
+                db
+                    .from("holding")
+                    .select("*")
+                    .eq("user", userId)
+                    .order("id", { ascending: false })
+                    .range(a, b)
+                    .abortSignal(queryTimeout()),
+            ),
+            collectRows((a, b) =>
+                db
+                    .from("super_account")
+                    .select("*")
+                    .eq("user", userId)
+                    .order("id", { ascending: false })
+                    .range(a, b)
+                    .abortSignal(queryTimeout()),
+            ),
+        ]);
+    return portfolioFromRows(
+        properties,
+        vehicles,
+        others,
+        debts,
+        accounts,
+        holdings,
+        supers,
+    );
+}
+export function portfolioFromRows(
+    properties: Tables<"property">[],
+    vehicles: Tables<"vehicle">[],
+    others: Tables<"other_asset">[],
+    debts: Tables<"liability">[],
+    accounts: BankAccount[],
+    holdings: Tables<"holding">[],
+    supers: Tables<"super_account">[],
+) {
+    const allAssets = [
+        ...properties.map(propertyAsset),
+        ...vehicles.map(vehicleAsset),
+        ...others.map(otherAsset),
+    ];
+    const assets = [
+        ...properties.filter((a) => !a.deleted_at).map(propertyAsset),
+        ...vehicles.filter((a) => !a.deleted_at).map(vehicleAsset),
+        ...others.filter((a) => !a.deleted_at).map(otherAsset),
+    ].sort((a, b) => b.id.localeCompare(a.id));
+    const liabilities = debts
+        .filter((l) => !l.deleted_at)
+        .map((l) => liabilityDto(l, accounts));
+    const holdingDtos: Holding[] = holdings.map((h) => ({
+        id: h.id,
+        symbol: h.symbol,
+        name: h.name,
+        type: h.type as Holding["type"],
+        currency: h.currency,
+        units: h.units,
+        currentPrice: h.current_price,
+        priceDate: h.price_date,
+    }));
+    const superAccounts = supers.map((s) => ({
+        id: s.id,
+        name: s.name,
+        currency: s.currency,
+        balance: s.balance,
+        balanceDate: s.balance_date,
+    }));
+    return {
+        assets,
+        allAssets,
+        liabilities,
+        allLiabilities: debts,
+        accounts,
+        holdings: holdingDtos,
+        superAccounts,
+    };
+}
+
+/** Public wealth DTO composition is deliberately visible here; no database DTO views or RPCs. */
+export async function readWealth(
+    userId: string,
+    page = 1,
+    limit = 100,
+): Promise<WealthState> {
+    const db = await createSupabaseServiceClient();
+    const from = (page - 1) * limit,
+        to = page * limit - 1;
+    const [
+        portfolio,
+        budgets,
+        goals,
+        trades,
+        dividends,
+        contributions,
+        payments,
+        valuations,
+        snapshots,
+        planning,
+    ] = await Promise.all([
+        readPortfolio(userId, db),
+        db
+            .from("budget")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .is("deleted_at", null)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("wealth_goal")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .is("deleted_at", null)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("trade")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("dividend")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("super_contribution")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("liability_payment")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("asset_valuation")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("wealth_snapshot")
+            .select("*", { count: "exact" })
+            .eq("user", userId)
+            .order("id", { ascending: false })
+            .range(from, to)
+            .abortSignal(queryTimeout()),
+        db
+            .from("wealth_planning")
+            .select("*")
+            .eq("user", userId)
+            .abortSignal(queryTimeout())
+            .maybeSingle(),
+    ]);
+    const assets = pageRows(portfolio.assets, page, limit),
+        liabilities = pageRows(portfolio.liabilities, page, limit),
+        accounts = pageRows(portfolio.accounts, page, limit),
+        holdings = pageRows(portfolio.holdings, page, limit),
+        superAccounts = pageRows(portfolio.superAccounts, page, limit);
+    const meta = (result: { count: number | null }) => ({
+        page,
+        limit,
+        total: result.count ?? 0,
+        hasMore: page * limit < (result.count ?? 0),
+    });
+    const p = queryData(planning);
+    const holdingContext = (id: string) => {
+        const h = portfolio.holdings.find((h) => h.id === id);
+        return {
+            holdingId: id,
+            holdingName: h?.name ?? "Investment",
+            currency: h?.currency ?? "UNKNOWN",
+        };
+    };
+    return {
+        assets: assets.rows,
+        liabilities: liabilities.rows,
+        accounts: accounts.rows,
+        holdings: holdings.rows,
+        superAccounts: superAccounts.rows,
+        budgets: (queryData(budgets) ?? []).map((b) => ({
+            id: b.id,
+            name: b.name,
+            direction: b.direction as "income" | "expense",
+            amount: b.amount,
+            currency: b.currency,
+            frequency: b.frequency as Frequency,
+            nextDue: b.next_due,
+        })),
+        goals: (queryData(goals) ?? []).map((g) => ({
+            id: g.id,
+            name: g.name,
+            currency: g.currency,
+            targetAmount: g.target_amount,
+            savedAmount: g.saved_amount,
+            targetDate: g.target_date,
+        })),
+        trades: (queryData(trades) ?? []).map((t) => ({
+            id: t.id,
+            ...holdingContext(t.holding_id),
+            side: t.side as "buy" | "sell",
+            units: t.units,
+            price: t.price,
+            fees: t.fees,
+            date: t.date,
+        })),
+        dividends: (queryData(dividends) ?? []).map((d) => ({
+            id: d.id,
+            ...holdingContext(d.holding_id),
+            amount: d.amount,
+            franking: d.franking,
+            withheld: d.withheld,
+            date: d.date,
+        })),
+        superContributions: (queryData(contributions) ?? []).map((c) => {
+            const a = portfolio.superAccounts.find(
+                (a) => a.id === c.account_id,
+            );
+            return {
+                id: c.id,
+                accountId: c.account_id,
+                accountName: a?.name ?? "Superannuation",
+                currency: a?.currency ?? "UNKNOWN",
+                type: c.type as "employer" | "salary-sacrifice" | "personal",
+                amount: c.amount,
+                tax: c.tax,
+                date: c.date,
+            };
+        }),
+        liabilityPayments: (queryData(payments) ?? []).map((p) => {
+            const l = portfolio.allLiabilities.find(
+                (l) => l.id === p.liability_id,
+            );
+            return {
+                id: p.id,
+                liabilityId: p.liability_id,
+                liabilityName: l?.name ?? "Liability",
+                currency: l?.currency ?? "UNKNOWN",
+                principal: p.principal,
+                interest: p.interest,
+                fees: p.fees,
+                date: p.date,
+            };
+        }),
+        valuations: (queryData(valuations) ?? []).map((v) => {
+            const a = portfolio.allAssets.find(
+                (a) => a.id === v.asset_id && a.kind === v.kind,
+            );
+            return {
+                id: v.id,
+                assetId: v.asset_id,
+                assetName: a?.name ?? "Asset",
+                currency: a?.currency ?? "UNKNOWN",
+                kind: v.kind as Asset["kind"],
+                value: v.value,
+                date: v.date,
+            };
+        }),
+        snapshots: (queryData(snapshots) ?? []).map((s) => ({
+            id: s.id,
+            date: s.date,
+            currency: s.currency,
+            assets: s.assets,
+            liabilities: s.liabilities,
+            super: s.super,
+            excludedCurrencies: s.excluded_currencies,
+            incomplete: s.incomplete,
+        })),
+        planning: p
+            ? {
+                  annualIncome: p.annual_income,
+                  annualExpenses: p.annual_expenses,
+                  retirementAge: p.retirement_age,
+                  currentAge: p.current_age,
+                  expectedReturn: p.expected_return,
+                  inflation: p.inflation,
+                  withdrawalRate: p.withdrawal_rate,
+                  includeSuper: p.include_super,
+              }
+            : DEFAULT_PLANNING_SETTINGS,
+        reportingCurrency: "AUD",
+        summary: calculateWealthSummary(portfolio),
+        pagination: {
+            assets: assets.pagination,
+            liabilities: liabilities.pagination,
+            accounts: accounts.pagination,
+            holdings: holdings.pagination,
+            superAccounts: superAccounts.pagination,
+            budgets: meta(budgets),
+            goals: meta(goals),
+            trades: meta(trades),
+            dividends: meta(dividends),
+            superContributions: meta(contributions),
+            liabilityPayments: meta(payments),
+            valuations: meta(valuations),
+            snapshots: meta(snapshots),
+        },
+    };
+}
