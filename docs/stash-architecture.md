@@ -25,7 +25,7 @@ Manual wealth records are a separate ledger. Recording a property, vehicle or ot
 
 Domain tables use singular names: `property`, `vehicle`, `other_asset`, `liability`, `liability_payment`, `asset_valuation`, `budget`, `holding`, `trade`, `dividend`, `super_account` and `super_contribution`. Read views follow their domain, such as `liability_payment_dto` and `super_account_dto`; cached account reporting uses `bank_account_dto`.
 
-The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`, `wealth_planning`, `wealth_goal`) and their shared command/job infrastructure (`wealth_request`, `wealth_snapshot_job`). The `wealth_state`, `wealth_command` and `wealth_summary` RPCs remain the cross-domain API boundary. Historical migrations keep their original names; a later rename migration preserves existing records, ownership and grants. Compatibility columns added alongside pre-existing property/vehicle/liability fields retain their names to avoid colliding with the original schema.
+The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`, `wealth_planning`, `wealth_goal`) and their shared command/job infrastructure (`wealth_request`, `wealth_snapshot_job`). Application reads and business rules now live in `packages/database/wealth`; Supabase service-client queries read the tables directly, and the application-side PostgreSQL helper keeps related writes atomic. Historical migrations keep their original names; a later rename migration preserves existing records, ownership and grants. Compatibility columns added alongside pre-existing property/vehicle/liability fields retain their names to avoid colliding with the original schema.
 
 ## Maintainer map
 
@@ -43,8 +43,11 @@ The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`,
 | Merchant artwork | `apps/web/app/api/merchants/[id]/logo/route.ts` | Authenticated, ownership-checked access to cached bytes; no provider call |
 | Bank synchronization | `apps/api/app/cron/redbark/consumer/` | Scheduled enqueue/drain, durable jobs, resource projection and aggregate health |
 | Merchant worker | `apps/api/app/cron/merchants/` | Independent identity/logo enrichment, budgets, leases and provider error handling |
-| Daily snapshots | `apps/api/app/cron/wealth/route.ts` | Authorized bounded invocation of the private snapshot function |
-| Database | `packages/setup/supabase/migrations/`, `packages/setup/supabase/tests/` | Additive schema changes, service-only functions/views and rollback assertions |
+| Daily snapshots | `apps/api/app/cron/wealth/route.ts`, `packages/database/wealth/jobs.ts` | Authorized bounded capture using application-side transactions |
+| Domain queries and writes | `packages/database/wealth/`, `income/`, `transactions/`, `stripe/`, `redbark/`, `merchants/` | Direct cache queries, owner checks and atomic application transactions |
+| Notifications and administration | `packages/notifications/`, `apps/web/app/components/notifications/` | Roles, settings, scheduling, delivery and cached monthly digests |
+| Email | `packages/email/notification.tsx`, `templates/notification.tsx` | HTML/plain-text rendering and Resend delivery |
+| Database migrations | `packages/setup/supabase/migrations/`, `packages/database/tests/` | Schema history and rollback integration tests |
 | Database client/types | `packages/database/keys.ts`, `server.ts`, `types/supabase.ts` | Environment validation, server service client and generated schema contracts |
 | App verification | `apps/web/vitest.config.mts`, `apps/api/tests/`, app package scripts | Focused tests and type checks; `STASH_NEXT_DIST_DIR` isolates build output |
 
@@ -52,7 +55,7 @@ The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`,
 
 Stash financial ownership uses the **text ID from `public."User"`**, carried as NextAuth's verified JWT subject and exposed as `session.user.id`. It is not Supabase Auth's `auth.uid()` and must not be cast to a UUID. Financial APIs verify that the signed subject still exists in `User`; they do not resolve ownership from a request parameter or email fallback.
 
-Server code creates a Supabase service client. Because that role bypasses RLS, every read and write still constrains ownership explicitly. Financial tables, cache tables and operational queues have RLS enabled with browser roles denied access. Service-only `SECURITY INVOKER` functions use fixed empty search paths and enforce owner/link constraints. Browser Supabase credentials do not authorize direct financial-table access.
+Server code creates a Supabase service client. Because that role bypasses RLS, every read and write still constrains ownership explicitly. Financial tables, cache tables and operational queues have RLS enabled with browser roles denied access. Repository query modules enforce owner/link constraints; parameterized PostgreSQL transactions serialize conflicting writes. Historical service-only RPCs remain available for older deployments during rollout; current routes do not call them. Browser Supabase credentials do not authorize direct financial-table access.
 
 `GET /api/wealth?page=1&limit=100` returns a validated `WealthState`. Each collection has its own pagination metadata; supported page sizes are 1–200. Summary totals come from all active owned rows, independently of the displayed page. `POST /api/wealth` accepts only a validated `WealthCommand`. Its caller-generated UUID request key makes an exact retry safe; reusing a key for a different body is rejected. Multi-record creation and ledger mutations are transactional.
 
@@ -86,14 +89,17 @@ Shared app validation lives in `packages/auth/keys.ts`, `packages/database/keys.
 | `NEXT_PUBLIC_SUPABASE_URL` | Shared database clients | HTTPS project URL; `SUPABASE_URL` is the supported fallback |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Shared database validation/client | `sb_publishable_…` key; supported fallback name is `NEXT_PUBLIC_SUPABASE_ANON_KEY`, with the same validated key format |
 | `SUPABASE_SECRET_KEY` | Server database access | `sb_secret_…` backend key; never expose through a public variable or client response |
+| `DATABASE_URL` | Web and API server transactions | Supabase transaction pooler URL; prepared statements disabled, bounded pool, verified TLS. Never expose to the browser. See [database guide](../packages/database/README.md). |
+| `DATABASE_SSL_CA` | PostgreSQL TLS | Optional PEM root for a different deployment; defaults to the bundled public Supabase root |
 | `CRON_SECRET` | Scheduled API endpoints | Secret sent only as `Authorization: Bearer <CRON_SECRET>`; use at least 16 characters |
-| `STASH_INTEGRATION_ENCRYPTION_KEY` | Web and API servers | Same stable base64-encoded 32-byte key for encrypting user Stripe credentials; required only when connecting/importing Stripe |
+| `STASH_INTEGRATION_ENCRYPTION_KEY` | Web and API servers | Same stable base64-encoded 32-byte key for Stripe and notification credentials; required when storing or decrypting integration secrets |
 | `REDBARK_API_KEY` | Redbark consumer | Server credential for one configured upstream account; required resource scopes must be provisioned |
 | `REDBARK_API_BASE_URL` | Redbark consumer | Optional; defaults to `https://api.redbark.com/v2`; route validation permits only that v2 origin/path |
 | `OPENAI_API_KEY` | Merchant worker | Server provider credential |
 | `BRANDFETCH_API_KEY`, `BRANDFETCH_CLIENT_ID` | Merchant worker | Provider key and client ID |
 | `MERCHANT_OPENAI_MODEL` | Merchant worker | Optional model override; current configured default is `gpt-5.4-mini` |
 | `BRANDFETCH_LOGO_CACHE_AUTHORIZED` | Merchant worker | `true`/`false`, currently defaults to `true`; set false when image caching is not authorized |
+| `RESEND_TOKEN` | Notification email | Optional server-only fallback when no encrypted admin-configured Resend key is stored |
 | `STASH_NEXT_DIST_DIR` | Both app Next.js configurations | Optional output directory; defaults to `.next` |
 
 The shared keys also define optional Sentry/Better Stack settings, `SECRET_ARCJET_APIKEY` and `NEXT_PUBLIC_SUPABASE_PASSKEYS_ENABLED`. The app env files define optional `SECRET_HEALTHCHECK_AUTH_KEY`; consult the actual key files before enabling a feature. No key value belongs in source, screenshots or this documentation. Verification still reports the existing NextAuth `NEXTAUTH_URL` warning and the Next.js `metadataBase` warning; canonical origin/metadata configuration needs attention for a release.
@@ -113,10 +119,11 @@ Merchant enrichment is an external-processing feature already separate from tran
 | `GET /cron/merchants` | `2-59/5 * * * *` | Independent enrichment drain |
 | `GET /cron/wealth` | `15 * * * *` | Bounded daily snapshot capture |
 | `GET /cron/stripe` | `*/5 * * * *` | Resume cached Stripe history and refresh pending receipts |
+| `GET /cron/notifications` | `*/5 * * * *` | Schedule opted-in events and process durable notification deliveries |
 
 Every scheduler request must carry the exact bearer header. Query-string secrets are not accepted. Unauthorized calls do not create credentialed clients or touch the database. The shared Redbark/wealth handler rejects a missing/short cron secret, cancels work at its time budget, reports recorded failures and returns no-store aggregate results: 401 unauthorized, 503 failure/configuration errors, 202 pending work, or 200 complete/idle/busy outcomes. Merchant work uses the same header comparator and its own failure response handling.
 
-The wealth route has a 45-second work budget and invokes `wealth_capture_daily_snapshots(p_limit: 100)`. That function accepts batches of 1–500, uses a transaction advisory lock and processes eligible owners in bounded order. It captures current cached totals for the **Australia/Perth date**, not reconstructed historical prices. Owners already captured that day are skipped. Failed owners wait at least 30 minutes before another attempt; one owner's failure does not erase other successful captures.
+The wealth route has a 45-second work budget and calls `captureDailySnapshots(signal, 100)` in `packages/database/wealth/jobs.ts`. That function accepts batches of 1–500 and uses per-owner repeatable-read transactions with row locks and savepoints. Eligible owners are processed in bounded order; workers skip owners already locked by another worker. It captures current cached totals for the **Australia/Perth date**, not reconstructed historical prices. Owners already captured that day are skipped. Failed owners wait at least 30 minutes before another attempt; one owner's failure does not erase other successful captures.
 
 `wealth_snapshot_job` is private service-only operational state. For each owner it records `last_attempt_at`, `snapshot_date`, `status` (`complete` or `failed`) and an SQLSTATE `error_code`. It contains no browser-facing queue controls. Operators should inspect failed statuses alongside the cron response and safe telemetry. A job can complete with an incomplete snapshot when source values are missing or stale; `wealth_snapshot.incomplete` and excluded currencies remain part of the record. Manual capture also uses today's Perth date and can update that day's available totals. No provider is refreshed by either path.
 
@@ -130,11 +137,15 @@ Redbark ingestion and merchant enrichment have their own durable health, leases,
 
 `stripe_connection` and `stripe_transaction` hold provider identity, cached ledger rows and durable job state. Existing `user_preferences.stripe_api_key` holds encrypted credentials after connection verification; only the service role can access that column/table. No secret appears in state DTOs. See [Stripe integration](stripe-integration.md) for provisioning, permissions, fixed provider API version, cache/lease behaviour, failure handling and limits.
 
+## Notifications and administration
+
+Administrators configure global delivery providers, notification identity, digest timing and roles at `/settings/application`. Users choose events, destinations and devices at `/settings/notifications`. The monthly HTML preview never sends a message. Configuration and delivery rules live in TypeScript under `packages/notifications`; they use cached bank tables and recorded wealth snapshots. See [notification setup and operations](notifications.md) for provisioning, privacy, delivery states and limits.
+
 ## Validation and release limits
 
 The README contains the exact application test, type-check and isolated-build commands used for verification. The web suite covers wealth API/ownership/validation, transaction transformations/recurrence, planning boundaries and chart server rendering. Redbark and merchant tests exercise their worker contracts separately. Focused checks passed; this does not assert that every legacy repository check or external provider scenario is covered.
 
-The following rollback files passed against the existing Supabase project. To reproduce through `psql`, configure an authorized PostgreSQL connection to the intended migrated project first, then run from the repository root:
+Current application-side rollback suites and exact commands are listed in the [database guide](../packages/database/README.md#verification). They cover the migrated TypeScript transaction paths. The following older SQL suites verify historical migrations and compatibility functions; they are retained for rollout comparisons and passed against the existing Supabase project. To reproduce through `psql`, configure an authorized PostgreSQL connection to the intended migrated project first, then run from the repository root:
 
 ```powershell
 psql --set=ON_ERROR_STOP=1 --file=packages/setup/supabase/tests/wealth_integration.sql
