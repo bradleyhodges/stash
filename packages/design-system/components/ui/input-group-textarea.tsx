@@ -1,6 +1,6 @@
 "use client";
 
-import { Textarea } from "@repo/design-system/components/ui/textarea";
+import { Textarea } from "@repo/design-system/components/textarea";
 import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
 

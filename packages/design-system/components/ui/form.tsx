@@ -1,6 +1,6 @@
 "use client";
 
-import { Label } from "@repo/design-system/components/ui/label";
+import { Label } from "@repo/design-system/components/label";
 import { cn } from "@repo/design-system/lib/utils";
 import type { Label as LabelPrimitive } from "radix-ui";
 import { Slot } from "radix-ui";

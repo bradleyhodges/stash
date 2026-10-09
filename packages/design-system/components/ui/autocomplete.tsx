@@ -1,8 +1,8 @@
 "use client";
 
 import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomplete";
-import { Input } from "@repo/design-system/components/ui/input";
-import { ScrollArea } from "@repo/design-system/components/ui/scroll-area";
+import { Input } from "@repo/design-system/components/input";
+import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import { ChevronsUpDownIcon, XIcon } from "lucide-react";
 

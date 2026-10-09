@@ -11,7 +11,7 @@ import {
     CommandList,
     CommandSeparator,
     CommandShortcut,
-} from "@repo/design-system/components/ui/command";
+} from "@repo/design-system/components/command";
 import { IconSearch } from "@tabler/icons-react";
 import {
     CalculatorIcon,

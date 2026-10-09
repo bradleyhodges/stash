@@ -1,7 +1,7 @@
 "use client";
 
 import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field";
-import { Label } from "@repo/design-system/components/ui/label";
+import { Label } from "@repo/design-system/components/label";
 import { cn } from "@repo/design-system/lib/utils";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import * as React from "react";

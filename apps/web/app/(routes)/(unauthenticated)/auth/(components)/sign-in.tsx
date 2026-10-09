@@ -2,20 +2,20 @@
 
 import { signIn } from "@repo/auth/client";
 import { signInSchema } from "@repo/auth/schema";
-import { Button } from "@repo/design-system/components/ui/button";
+import { Button } from "@repo/design-system/components/button";
 import {
     Card,
     CardContent,
     CardDescription,
     CardHeader,
     CardTitle,
-} from "@repo/design-system/components/ui/card";
+} from "@repo/design-system/components/card";
 import {
     Field,
     FieldGroup,
     FieldLabel,
-} from "@repo/design-system/components/ui/field";
-import { Input } from "@repo/design-system/components/ui/input";
+} from "@repo/design-system/components/field";
+import { Input } from "@repo/design-system/components/input";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "cn";
 import { ZodError } from "zod";

@@ -7,7 +7,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@repo/design-system/components/ui/table";
+} from "@repo/design-system/components/table";
 import { useState } from "react";
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
 import type { IncomeCommand } from "@/lib/income/types";

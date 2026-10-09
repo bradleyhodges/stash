@@ -1,6 +1,6 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { Separator } from "@repo/design-system/components/ui/separator";
+import { Separator } from "@repo/design-system/components/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import type * as React from "react";
 import { type GroupVariantProps, groupVariants } from "./group.variants";

@@ -8,7 +8,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@repo/design-system/components/ui/table";
+} from "@repo/design-system/components/table";
 import { useState } from "react";
 import { type LoanScenario, projectLoanPayoff } from "@/lib/finance/loan";
 import { money } from "@/lib/wealth/format";

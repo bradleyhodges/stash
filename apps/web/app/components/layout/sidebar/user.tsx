@@ -4,7 +4,7 @@ import {
     Avatar,
     AvatarFallback,
     AvatarImage,
-} from "@repo/design-system/components/ui/avatar";
+} from "@repo/design-system/components/avatar";
 import { useUser } from "@/app/context/user/useUser";
 
 export const SidebarUser = () => {

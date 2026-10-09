@@ -5,7 +5,7 @@ import {
     Avatar,
     AvatarFallback,
     AvatarImage,
-} from "@repo/design-system/components/ui/avatar";
+} from "@repo/design-system/components/avatar";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -14,7 +14,7 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
-} from "@repo/design-system/components/ui/dropdown-menu";
+} from "@repo/design-system/components/dropdown-menu";
 import { IconLogout, IconSettings } from "@tabler/icons-react";
 import Link from "next/link";
 import { useUser } from "@/app/context/user/useUser";

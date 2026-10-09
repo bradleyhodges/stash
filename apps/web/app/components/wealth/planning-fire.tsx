@@ -8,7 +8,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@repo/design-system/components/ui/table";
+} from "@repo/design-system/components/table";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { projectFire } from "@/lib/finance/fire";

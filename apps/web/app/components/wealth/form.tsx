@@ -9,9 +9,9 @@ import {
     DialogHeader,
     DialogTitle,
     DialogTrigger,
-} from "@repo/design-system/components/ui/dialog";
-import { Input } from "@repo/design-system/components/ui/input";
-import { NativeSelect } from "@repo/design-system/components/ui/native-select";
+} from "@repo/design-system/components/dialog";
+import { Input } from "@repo/design-system/components/input";
+import { NativeSelect } from "@repo/design-system/components/native-select";
 import { IconPlus } from "@tabler/icons-react";
 import {
     type ComponentProps,

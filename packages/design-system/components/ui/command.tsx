@@ -1,20 +1,21 @@
 "use client";
 
+import * as React from "react";
+import { Command as CommandPrimitive } from "cmdk";
+import { cn } from "cn";
+
 import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogHeader,
     DialogTitle,
-} from "@repo/design-system/components/ui/dialog";
+} from "@repo/design-system/components/dialog";
 import {
     InputGroup,
     InputGroupAddon,
-} from "@repo/design-system/components/ui/input-group";
-import { IconCheck, IconSearch } from "@tabler/icons-react";
-import { Command as CommandPrimitive } from "cmdk";
-import { cn } from "cn";
-import * as React from "react";
+} from "@repo/design-system/components/input-group";
+import { IconSearch, IconCheck } from "@tabler/icons-react";
 
 function Command({
     className,
@@ -185,11 +186,11 @@ function CommandShortcut({
 export {
     Command,
     CommandDialog,
+    CommandInput,
+    CommandList,
     CommandEmpty,
     CommandGroup,
-    CommandInput,
     CommandItem,
-    CommandList,
-    CommandSeparator,
     CommandShortcut,
+    CommandSeparator,
 };

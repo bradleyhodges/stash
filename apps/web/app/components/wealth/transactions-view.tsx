@@ -7,7 +7,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@repo/design-system/components/ui/table";
+} from "@repo/design-system/components/table";
 import { IconBuildingStore, IconPencil } from "@tabler/icons-react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/ui/button";
+import { Button } from "@repo/design-system/components/button";
 import { fonts } from "@repo/design-system/fonts";
 import { captureSentryException } from "@repo/observability/error";
 import { useEffect, useState } from "react";

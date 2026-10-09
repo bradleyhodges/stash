@@ -10,7 +10,8 @@
         "analyze": "ANALYZE=true npm run build",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false",
-        "test": "vitest run"
+        "test": "vitest run && vitest run --config vitest.components.config.mts",
+        "test:components": "vitest run --config vitest.components.config.mts"
     },
     "dependencies": {
         "@arcjet/ip": "1.9.1",

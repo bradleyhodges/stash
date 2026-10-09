@@ -1,6 +1,6 @@
 "use client";
 
-import { Input } from "@repo/design-system/components/ui/input";
+import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
 

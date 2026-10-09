@@ -8,7 +8,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@repo/design-system/components/ui/table";
+} from "@repo/design-system/components/table";
 import { IconRefresh } from "@tabler/icons-react";
 import { useState } from "react";
 import { useWealth } from "@/lib/wealth/client";

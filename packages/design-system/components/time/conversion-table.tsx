@@ -7,7 +7,7 @@ import {
     conversionRows,
     shouldOfferConversion,
 } from "../../lib/time/conversion";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 
 /**
  * Rendered inside the tooltip's portal, so none of this work happens until the
@@ -66,7 +66,7 @@ export type ConversionTooltipProps = {
 /**
  * Explains how an instant reads elsewhere, but only when it reads differently
  * somewhere the reader cares about. Unambiguous timestamps are handed straight
- * back, so they never pay for any of Radix's machinery.
+ * back, so they never pay for any of the tooltip's machinery.
  */
 export const ConversionTooltip = ({
     context,
@@ -79,7 +79,7 @@ export const ConversionTooltip = ({
 
     return (
         <Tooltip>
-            <TooltipTrigger asChild>{children}</TooltipTrigger>
+            <TooltipTrigger render={children} />
 
             <TooltipContent className="px-3 py-2">
                 <ConversionTable context={context} locale={locale} />

@@ -8,7 +8,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@repo/design-system/components/ui/table";
+} from "@repo/design-system/components/table";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { calculateFifo, type FifoTrade } from "@/lib/finance/fifo";

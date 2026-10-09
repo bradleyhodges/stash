@@ -7,7 +7,7 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@repo/design-system/components/ui/table";
+} from "@repo/design-system/components/table";
 import { useState } from "react";
 import { useWealth } from "@/lib/wealth/client";
 import { dateLabel, money } from "@/lib/wealth/format";
