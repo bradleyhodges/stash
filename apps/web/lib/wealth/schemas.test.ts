@@ -18,6 +18,35 @@ const create = {
     finance: { mode: "outright" },
 };
 describe("wealth validation", () => {
+    it("rejects silent rounding of trade units and prices", () => {
+        const trade = {
+            action: "investment.trade",
+            requestId,
+            symbol: "TEST",
+            name: "Test",
+            type: "etf",
+            currency: "AUD",
+            side: "buy",
+            units: 1,
+            price: 10,
+            fees: 0,
+            date: "2026-10-09",
+        };
+        for (const units of [1.000000004, 0.000000001, 1.000000009]) {
+            expect(
+                wealthCommandSchema.safeParse({ ...trade, units }).success,
+            ).toBe(false);
+        }
+        for (const units of [0.00000001, 1.23456789, 999999999]) {
+            expect(
+                wealthCommandSchema.safeParse({ ...trade, units }).success,
+            ).toBe(true);
+        }
+        expect(
+            wealthCommandSchema.safeParse({ ...trade, price: 1.000000004 })
+                .success,
+        ).toBe(false);
+    });
     it("accepts concrete workflows and rejects caller-supplied ownership", () => {
         expect(wealthCommandSchema.safeParse(create).success).toBe(true);
         expect(

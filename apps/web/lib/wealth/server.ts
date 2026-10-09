@@ -68,6 +68,12 @@ export async function readWealthState(
 }
 
 const safeDatabaseMessages = new Set([
+    "Invalid balance source",
+    "Choose a bank account for automatic balances",
+    "Linked account is unavailable or uses another currency",
+    "This bank account is already linked to a liability",
+    "Bank balances already include payments; view the linked account activity",
+    "Use at most eight decimal places",
     "Balances and currency cannot change after payments; record a payment instead",
     "Currency cannot change while linked to an asset",
     "Unlink this liability from its assets before archiving",

@@ -264,6 +264,7 @@ export type Database = {
             liability: {
                 Row: {
                     accelarated_payment_rate: number;
+                    balance_source: string;
                     created_at: string;
                     currency: string;
                     current_balance: number | null;
@@ -290,6 +291,7 @@ export type Database = {
                 };
                 Insert: {
                     accelarated_payment_rate?: number;
+                    balance_source?: string;
                     created_at?: string;
                     currency?: string;
                     current_balance?: number | null;
@@ -316,6 +318,7 @@ export type Database = {
                 };
                 Update: {
                     accelarated_payment_rate?: number;
+                    balance_source?: string;
                     created_at?: string;
                     currency?: string;
                     current_balance?: number | null;

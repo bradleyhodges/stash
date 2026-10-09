@@ -19,7 +19,15 @@ const money = z
         "Use at most two decimal places",
     );
 const rate = z.number().finite().min(0).max(100);
-const precise = z.number().finite().min(0).max(1_000_000_000);
+const precise = z
+    .number()
+    .finite()
+    .min(0)
+    .max(1_000_000_000)
+    .refine(
+        (value) => Number(value.toFixed(8)) === value,
+        "Use at most eight decimal places",
+    );
 const kind = z.enum(["property", "vehicle", "other"]);
 const frequency = z.enum(["week", "fortnight", "month", "quarter", "year"]);
 const investmentType = z.enum([
@@ -55,6 +63,7 @@ const liability = z.strictObject({
     minimumPayment: money,
     frequency,
     linkedAccountId: id.nullable(),
+    balanceSource: z.enum(["manual", "bank"]).default("manual"),
 });
 const budget = z.strictObject({
     name,
@@ -258,7 +267,14 @@ const numeric = z.number().finite();
 /** Validate the shaped RPC result before it crosses into the client. */
 export const wealthStateSchema = z.object({
     assets: z.array(asset.extend({ id, liabilityIds: links })),
-    liabilities: z.array(liability.extend({ id })),
+    liabilities: z.array(
+        liability.extend({
+            id,
+            effectiveBalance: numeric.nullable(),
+            bankObservedAt: z.string().nullable(),
+            bankFreshness: z.string().nullable(),
+        }),
+    ),
     accounts: z.array(
         z.object({
             id,

@@ -36,6 +36,10 @@ export interface Liability {
     minimumPayment: number;
     frequency: Frequency;
     linkedAccountId: string | null;
+    balanceSource: "manual" | "bank";
+    effectiveBalance: number | null;
+    bankObservedAt: string | null;
+    bankFreshness: string | null;
 }
 export interface BankAccount {
     id: string;
@@ -211,7 +215,10 @@ export interface WealthState {
 }
 
 export type AssetInput = Omit<Asset, "id" | "liabilityIds">;
-export type LiabilityInput = Omit<Liability, "id">;
+export type LiabilityInput = Omit<
+    Liability,
+    "id" | "effectiveBalance" | "bankObservedAt" | "bankFreshness"
+>;
 export type BudgetInput = Omit<Budget, "id">;
 export type GoalInput = Omit<Goal, "id">;
 export type FinanceInput =
