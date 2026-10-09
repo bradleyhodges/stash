@@ -1,8 +1,15 @@
 import { createSupabaseServiceClient } from "@repo/database";
+import { DomainError } from "@repo/database/query";
 import {
     createStripeReader,
     StripeReadError,
 } from "@repo/database/stripe/client";
+import {
+    authorizeStripeAttempt,
+    connectStripe,
+    disconnectStripe,
+    requestStripeSync,
+} from "@repo/database/stripe/connections";
 import {
     decryptStripeKey,
     encryptStripeKey,
@@ -63,16 +70,7 @@ export async function POST(request: NextRequest) {
                     "The administrator must configure STASH_INTEGRATION_ENCRYPTION_KEY before connecting Stripe",
                     503,
                 );
-            const gate = await db
-                .rpc("stripe_authorize_attempt", { p_user: user })
-                .abortSignal(AbortSignal.timeout(10_000));
-            if (gate.error)
-                throw new WealthAccessError(
-                    gate.error.code === "P0001"
-                        ? "Too many connection attempts. Wait a minute and try again"
-                        : "Connection verification is temporarily unavailable",
-                    gate.error.code === "P0001" ? 429 : 503,
-                );
+            await authorizeStripeAttempt(user);
             let key = command.key;
             if (!key) {
                 const stored = await db
@@ -104,40 +102,20 @@ export async function POST(request: NextRequest) {
             ]);
             const account = await provider.account(signal);
             await provider.list(0, Math.floor(Date.now() / 1000), null, signal);
-            const result = await db
-                .rpc("stripe_connect", {
-                    p_user: user,
-                    p_account_id: account.id,
-                    p_name: account.name,
-                    p_livemode: account.livemode,
-                    p_encrypted_key: encryptStripeKey(key, user),
-                })
-                .abortSignal(AbortSignal.timeout(10_000));
-            if (result.error) {
-                reportWealthFailure("stripe_connect", result.error.code);
-                throw new WealthAccessError(
-                    "Unable to save the connection. Please try again",
-                    503,
-                );
-            }
+            await connectStripe(user, {
+                accountId: account.id,
+                name: account.name,
+                livemode: account.livemode,
+                encryptedKey: encryptStripeKey(key, user),
+            });
         } else {
-            const result = await db
-                .rpc(
-                    command.action === "sync"
-                        ? "stripe_request_sync"
-                        : "stripe_disconnect",
-                    { p_user: user, p_connection: command.connectionId },
-                )
-                .abortSignal(AbortSignal.timeout(10_000));
-            if (result.error)
-                throw new WealthAccessError(
-                    "The connection is unavailable or already being updated. Refresh and try again",
-                    409,
-                );
+            if (command.action === "sync")
+                await requestStripeSync(user, command.connectionId);
+            else await disconnectStripe(user, command.connectionId);
         }
         return NextResponse.json({ success: true }, { headers });
     } catch (error) {
-        if (error instanceof WealthAccessError)
+        if (error instanceof WealthAccessError || error instanceof DomainError)
             return NextResponse.json(
                 { error: error.message },
                 { status: error.status, headers },

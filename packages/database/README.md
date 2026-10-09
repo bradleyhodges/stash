@@ -25,7 +25,13 @@ Set server-only `DATABASE_URL` in both web and API environments to the Supabase 
 
 `inTransaction` uses transaction-local statement, lock and idle timeouts, because poolers do not accept these as startup parameters. `lockOwner` serializes writes for one owner. Existing advisory locks are retained during rolling upgrades. Request IDs and the original result are stored in the same transaction as ledger changes. Retry the same body with the same request ID after an uncertain response. Snapshot transactions use repeatable-read isolation so a provider refresh cannot split the captured portfolio across different observations.
 
-Migrations remain in `packages/setup/supabase/migrations` for reproducible schema history. Historical RPC definitions there are migration history, not the source for new wealth behaviour. Other API domains are being migrated separately.
+## Income and Stripe
+
+Income response fields and reference pagination live in `income/read.ts`; cached receipt selection is in `income/receipts.ts`. `income/matching.ts` contains attribution, ambiguity, date conversion and currency totals. `income/write.ts` owns employer, employment, rental, rule and assignment writes. `income/validation.ts` makes ownership and linked-account currency requirements explicit.
+
+Stripe connection changes are in `stripe/connections.ts`. `stripe/store.ts` owns atomic cache batches, cursor checkpoints and worker leases. `stripe/client.ts` is the only Stripe API reader; `stripe/sync.ts` coordinates imports. Page reads never contact Stripe. Amount conversion is provider-specific in `stripe/money.ts`.
+
+Migrations remain in `packages/setup/supabase/migrations` for reproducible schema history. Historical RPC definitions there are migration history, not the source for new wealth or income behaviour. Other API domains are being migrated separately.
 
 ## Verification
 
@@ -36,6 +42,8 @@ To compare cached read responses and verify atomic writes against the configured
 ```powershell
 $env:NODE_OPTIONS='--conditions=react-server'
 pnpm exec tsx tests/wealth.integration.ts
+pnpm exec tsx tests/income.integration.ts
+pnpm exec tsx tests/stripe.integration.ts
 ```
 
 The integration test creates isolated owners inside a transaction, checks ownership, idempotency, decimal precision and chronological guards, then rolls back all fixture data. It does not contact financial providers or change existing portfolios.

@@ -1,0 +1,338 @@
+import "server-only";
+import { fromMinorUnits } from "../money";
+import { collectRows, pageRows, queryTimeout } from "../query";
+import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { stripeMajor } from "../stripe/money";
+import type { Tables } from "../types/supabase";
+import {
+    classifyReceipt,
+    type ReceiptCandidate,
+    receiptDate,
+    receiptTotals,
+    sourceKey,
+    type TargetDetails,
+    targetKey,
+} from "./matching";
+import { incomeContext, ruleDto } from "./read";
+import { incomeReceiptQuerySchema } from "./schemas";
+import type { IncomeReceipts, IncomeTarget } from "./types";
+
+export interface ReceiptQuery {
+    from: string;
+    to: string;
+    provider: "bank" | "stripe";
+    currency?: string;
+    mode: "live" | "test";
+    page: number;
+    limit: number;
+}
+const addDays = (day: string, days: number) =>
+    new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000)
+        .toISOString()
+        .slice(0, 10);
+async function bankCandidates(
+    db: SupabaseClient,
+    user: string,
+    q: ReceiptQuery,
+): Promise<ReceiptCandidate[]> {
+    const [rows, rules] = await Promise.all([
+        collectRows((from, to) => {
+            let query = db
+                .from("redbark_transaction")
+                .select(
+                    "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
+                )
+                .eq("redbark_account.user", user)
+                .eq("user_redbark.user", user)
+                .is("redbark_account.deleted_at", null)
+                .is("deleted_at", null)
+                .eq("status", "posted")
+                .gt("amount", 0)
+                .gte("date", addDays(q.from, -1))
+                .lt("date", addDays(q.to, 2))
+                .order("date")
+                .order("user_redbark_id")
+                .order("account_id")
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout());
+            if (q.currency) query = query.ilike("currency", q.currency);
+            return query;
+        }),
+        collectRows(
+            (from, to) =>
+                db
+                    .from("transaction_rule")
+                    .select(
+                        "id,pattern,enabled,direction,is_transfer,created_at",
+                    )
+                    .eq("user", user)
+                    .order("created_at")
+                    .order("id")
+                    .range(from, to)
+                    .abortSignal(queryTimeout()),
+            200,
+        ),
+    ]);
+    const annotations = await assignmentsByIds(
+        db,
+        user,
+        "transaction_annotation",
+        rows.map((r) => r.id),
+    );
+    const annotationMap = new Map(
+        annotations.map((a) => [
+            JSON.stringify([a.user_redbark_id, a.account_id, a.transaction_id]),
+            a,
+        ]),
+    );
+    return rows.flatMap((r) => {
+        const date = receiptDate(r.date);
+        if (!date || date < q.from || date > q.to) return [];
+        const description = r.description ?? "",
+            amount = fromMinorUnits(r.amount, r.currency);
+        const text =
+            `${r.merchant?.merchant_name ?? r.merchant_name ?? ""} ${description}`.toLowerCase();
+        const rule = rules.find(
+            (rule) =>
+                rule.enabled &&
+                (rule.direction === "any" ||
+                    (rule.direction === "income" &&
+                        amount !== null &&
+                        amount > 0)) &&
+                text.includes(rule.pattern.toLowerCase()),
+        );
+        const annotation = annotationMap.get(
+            JSON.stringify([r.user_redbark_id, r.account_id, r.id]),
+        );
+        if (
+            annotation?.is_transfer ??
+            rule?.is_transfer ??
+            (!r.redbark_category?.deleted_at &&
+                /transfer/i.test(r.redbark_category?.name ?? ""))
+        )
+            return [];
+        return [
+            {
+                source: {
+                    provider: "bank" as const,
+                    connectionId: r.user_redbark_id,
+                    accountId: r.account_id,
+                    transactionId: r.id,
+                },
+                providerAccount: r.account_id,
+                accountName: r.redbark_account.name ?? "Bank account",
+                date,
+                description,
+                customerId: null,
+                metadata: {},
+                currency: (r.currency ?? "UNKNOWN").toUpperCase(),
+                amount,
+                fee: 0,
+                net: amount,
+                kind: "income" as const,
+                observedAt: r.observed_at,
+            },
+        ];
+    });
+}
+/** Bound URL sizes and query concurrency for composite-identity receipt annotations. */
+async function assignmentsByIds<
+    T extends "transaction_annotation" | "income_assignment",
+>(
+    db: SupabaseClient,
+    user: string,
+    table: T,
+    values: string[],
+): Promise<Tables<T>[]> {
+    const ids = [...new Set(values)],
+        batches: string[][] = [];
+    let batch: string[] = [],
+        bytes = 0;
+    for (const id of ids) {
+        const size = encodeURIComponent(id).length + 3;
+        if (batch.length && (batch.length >= 40 || bytes + size > 4500)) {
+            batches.push(batch);
+            batch = [];
+            bytes = 0;
+        }
+        batch.push(id);
+        bytes += size;
+    }
+    if (batch.length) batches.push(batch);
+    const results: Tables<T>[][] = [];
+    let index = 0;
+    await Promise.all(
+        Array.from({ length: Math.min(4, batches.length) }, async () => {
+            while (index < batches.length) {
+                const current = index++;
+                // The allowlist contains two tables with the same owner and transaction identity columns.
+                const fetchPage = (from: number, to: number) =>
+                    table === "income_assignment"
+                        ? db
+                              .from("income_assignment")
+                              .select("*")
+                              .eq("user", user)
+                              .in("transaction_id", batches[current])
+                              .order("transaction_id")
+                              .order("account_id")
+                              .order("connection_id")
+                              .order("provider")
+                              .range(from, to)
+                              .abortSignal(queryTimeout())
+                        : db
+                              .from("transaction_annotation")
+                              .select("*")
+                              .eq("user", user)
+                              .in("transaction_id", batches[current])
+                              .order("transaction_id")
+                              .order("account_id")
+                              .order("user_redbark_id")
+                              .range(from, to)
+                              .abortSignal(queryTimeout());
+                results[current] = (await collectRows<
+                    | Tables<"transaction_annotation">
+                    | Tables<"income_assignment">
+                >(fetchPage)) as Tables<T>[];
+            }
+        }),
+    );
+    return results.flat();
+}
+async function stripeCandidates(
+    db: SupabaseClient,
+    user: string,
+    q: ReceiptQuery,
+): Promise<ReceiptCandidate[]> {
+    const rows = await collectRows((from, to) => {
+        let query = db
+            .from("stripe_transaction")
+            .select("*,stripe_connection!inner(user,account_id,name,livemode)")
+            .eq("user", user)
+            .eq("stripe_connection.user", user)
+            .eq("stripe_connection.livemode", q.mode === "live")
+            .eq("status", "available")
+            .gte("date", `${q.from}T00:00:00+08:00`)
+            .lt("date", `${addDays(q.to, 1)}T00:00:00+08:00`)
+            .or(
+                "and(type.in.(charge,payment),amount.gt.0),and(type.in.(refund,payment_refund,payment_failure_refund,payment_reversal,stripe_fee),amount.lt.0)",
+            )
+            .order("date")
+            .order("connection_id")
+            .order("id")
+            .range(from, to)
+            .abortSignal(queryTimeout());
+        if (q.currency) query = query.eq("currency", q.currency);
+        return query;
+    });
+    return rows.map((r) => ({
+        source: {
+            provider: "stripe",
+            connectionId: r.connection_id,
+            transactionId: r.id,
+        },
+        providerAccount: r.stripe_connection.account_id,
+        accountName: r.stripe_connection.name,
+        date: receiptDate(r.date) ?? "",
+        description: r.description,
+        customerId: r.customer_id,
+        metadata: r.metadata as Record<string, string>,
+        currency: r.currency,
+        amount: stripeMajor(r.amount, r.currency),
+        fee: stripeMajor(r.fee, r.currency),
+        net: stripeMajor(r.net, r.currency),
+        kind:
+            r.type === "stripe_fee"
+                ? "fee"
+                : r.amount < 0
+                  ? "refund"
+                  : "income",
+        observedAt: r.observed_at,
+    }));
+}
+/** Reads only cached receipts. Matching and totals are explicit application functions. */
+export async function readIncomeReceipts(
+    user: string,
+    query: ReceiptQuery,
+): Promise<IncomeReceipts> {
+    const q = incomeReceiptQuerySchema.parse({ ...query, view: "receipts" }),
+        db = await createSupabaseServiceClient();
+    const [c, candidates] = await Promise.all([
+        incomeContext(db, user),
+        q.provider === "bank"
+            ? bankCandidates(db, user, q)
+            : stripeCandidates(db, user, q),
+    ]);
+    const assignments = await assignmentsByIds(
+        db,
+        user,
+        "income_assignment",
+        candidates.map((r) => r.source.transactionId),
+    );
+    const targets = new Map<string, TargetDetails>();
+    for (const e of c.employmentDtos)
+        targets.set(targetKey("employment", e.id), {
+            currency: e.currency,
+            account: e.linkedAccountId,
+            name: e.employerName,
+        });
+    for (const r of c.rentalDtos)
+        targets.set(targetKey("rental", r.id), {
+            currency: r.currency,
+            account: r.linkedAccountId,
+            name: r.name,
+        });
+    const assigned = new Map<string, IncomeTarget>();
+    for (const a of assignments) {
+        if (a.provider !== "bank" && a.provider !== "stripe") continue;
+        const target: IncomeTarget | null =
+            a.target_type === "transfer" || a.target_type === "ignore"
+                ? { type: a.target_type }
+                : a.target_type === "employment" || a.target_type === "rental"
+                  ? { type: a.target_type, id: a.target_id ?? "" }
+                  : null;
+        if (target)
+            assigned.set(
+                sourceKey(
+                    a.provider === "bank"
+                        ? {
+                              provider: "bank",
+                              connectionId: a.connection_id,
+                              accountId: a.account_id,
+                              transactionId: a.transaction_id,
+                          }
+                        : {
+                              provider: "stripe",
+                              connectionId: a.connection_id,
+                              transactionId: a.transaction_id,
+                          },
+                ),
+                target,
+            );
+    }
+    const rules = c.rules.map(ruleDto);
+    const receipts = candidates
+        .map((r) => classifyReceipt(r, rules, assigned, targets))
+        .sort((a, b) =>
+            a.date === b.date
+                ? sourceKey(a.source) < sourceKey(b.source)
+                    ? -1
+                    : 1
+                : a.date > b.date
+                  ? -1
+                  : 1,
+        );
+    const page = pageRows(receipts, q.page, q.limit);
+    return {
+        receipts: page.rows,
+        pagination: page.pagination,
+        totals: receiptTotals(receipts),
+        filter: {
+            from: q.from,
+            to: q.to,
+            provider: q.provider,
+            currency: q.currency ?? null,
+            mode: q.mode,
+        },
+    };
+}

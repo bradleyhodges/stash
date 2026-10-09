@@ -1,66 +1,57 @@
+import { DomainError } from "@repo/database/query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({
-    client: vi.fn(),
+    state: vi.fn(),
+    receipts: vi.fn(),
+    write: vi.fn(),
     report: vi.fn(),
-    rpc: vi.fn(),
-    abort: vi.fn(),
 }));
-vi.mock("@repo/database", () => ({
-    createSupabaseServiceClient: mocks.client,
+vi.mock("@repo/database/income/read", () => ({ readIncomeState: mocks.state }));
+vi.mock("@repo/database/income/receipts", () => ({
+    readIncomeReceipts: mocks.receipts,
 }));
+vi.mock("@repo/database/income/write", () => ({ writeIncome: mocks.write }));
 vi.mock("../wealth/server", () => ({ reportWealthFailure: mocks.report }));
-const { executeIncomeCommand, readIncomeReceipts, readIncomeState } =
+const { executeIncomeCommand, readIncomeState, readIncomeReceipts } =
     await import("./server");
-describe("income service repository", () => {
-    beforeEach(() => {
-        vi.resetAllMocks();
-        mocks.client.mockResolvedValue({ rpc: mocks.rpc });
-        mocks.rpc.mockReturnValue({ abortSignal: mocks.abort });
-    });
-    it("sends authenticated owner and exact retry body, bounds network time", async () => {
+describe("income repository boundary", () => {
+    beforeEach(() => vi.resetAllMocks());
+    it("passes the authenticated owner and original retry body to the transaction", async () => {
         const command = {
             requestId: "07589a4a-ec61-4667-9679-51c8ddfa84a1",
             action: "preference.weekStart",
             startOfWeek: 0,
         } as const;
-        mocks.abort.mockResolvedValue({
-            data: { success: true, id: "owner" },
-            error: null,
-        });
+        mocks.write.mockResolvedValue({ success: true, id: "owner" });
         await expect(executeIncomeCommand("owner", command)).resolves.toEqual({
             success: true,
             id: "owner",
         });
-        expect(mocks.rpc).toHaveBeenCalledWith("income_command", {
-            p_user: "owner",
-            p_command: command,
-        });
-        expect(mocks.abort).toHaveBeenCalledWith(expect.any(AbortSignal));
+        expect(mocks.write).toHaveBeenCalledWith("owner", command);
     });
-    it("exposes only approved errors and reports only safe codes", async () => {
-        mocks.abort.mockResolvedValue({
-            data: null,
-            error: { code: "P0001", message: "Too many income updates" },
-        });
+    it("exposes domain errors and sanitizes database diagnostics", async () => {
+        mocks.state.mockRejectedValue(
+            new DomainError("Too many income updates", 429),
+        );
         await expect(readIncomeState("owner")).rejects.toMatchObject({
             status: 429,
         });
         expect(mocks.report).not.toHaveBeenCalled();
-        mocks.abort.mockResolvedValue({
-            data: null,
-            error: { code: "XX000", message: "raw secret SQL" },
+        mocks.state.mockRejectedValue({
+            code: "XX000",
+            message: "raw secret SQL",
         });
         await expect(readIncomeState("owner")).rejects.toMatchObject({
             status: 503,
         });
         expect(mocks.report).toHaveBeenCalledWith("income_state", "XX000");
     });
-    it("rejects invalid outputs instead of returning unverified finance data", async () => {
-        mocks.abort.mockResolvedValue({
-            data: { receipts: [], totals: [{ net: "not money" }] },
-            error: null,
+    it("rejects unverified response amounts", async () => {
+        mocks.receipts.mockResolvedValue({
+            receipts: [],
+            totals: [{ net: "not money" }],
         });
         await expect(
             readIncomeReceipts("owner", {
