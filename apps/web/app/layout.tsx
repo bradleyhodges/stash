@@ -22,6 +22,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
     return (
         <html
             lang="en"
+            data-scroll-behavior="smooth"
             className={cn(
                 fonts,
                 "size-full overflow-x-hidden scroll-smooth bg-kumo-base",
