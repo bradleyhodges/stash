@@ -1,12 +1,14 @@
 "use client";
-import type { BudgetPlan } from "@repo/database/budget/types";
-import { useQuery } from "@tanstack/react-query";
+import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+import type { BudgetPlanCommand } from "@repo/database/budget/schemas";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCsrf } from "@/app/context/csrf-provider";
 
 /** Current local date is shared by Budget, Bills and Planning through a single query key. */
 export function useBudgetPlan() {
     const now = new Date();
     const asOf = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    return useQuery<BudgetPlan, Error>({
+    return useQuery<AllocationPlan, Error>({
         queryKey: ["budget-plan", asOf],
         queryFn: async ({ signal }) => {
             const response = await fetch(`/api/budget/plan?asOf=${asOf}`, {
@@ -19,9 +21,32 @@ export function useBudgetPlan() {
                         ? "Sign in again to view your plan."
                         : "Your plan could not be loaded. Try again shortly.",
                 );
-            return response.json() as Promise<BudgetPlan>;
+            return response.json() as Promise<AllocationPlan>;
         },
         staleTime: 30_000,
         retry: false,
     });
+}
+
+export function useBudgetPlanCommand() {
+    const { csrfToken } = useCsrf();
+    const cache = useQueryClient();
+    return async (command: BudgetPlanCommand) => {
+        if (!csrfToken)
+            throw new Error("Reload the page to refresh your session");
+        const response = await fetch("/api/budget/plan", {
+            method: "POST",
+            cache: "no-store",
+            headers: {
+                "Content-Type": "application/json",
+                "x-portal-csrf-token": csrfToken,
+            },
+            body: JSON.stringify(command),
+        });
+        const body = await response.json();
+        if (!response.ok)
+            throw new Error(body.error ?? "Unable to save your allocation");
+        await cache.invalidateQueries({ queryKey: ["budget-plan"] });
+        return body as { success: true; id: string };
+    };
 }

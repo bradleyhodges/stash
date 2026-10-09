@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DomainError } from "@repo/database/query";
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "../auth/csrf-token";
 
 const mocks = vi.hoisted(() => ({
     user: vi.fn(),
     read: vi.fn(),
+    write: vi.fn(),
     report: vi.fn(),
 }));
 vi.mock("@/lib/wealth/server", () => ({
@@ -10,7 +14,10 @@ vi.mock("@/lib/wealth/server", () => ({
     reportWealthFailure: mocks.report,
 }));
 vi.mock("@repo/database/budget/read", () => ({ readBudgetPlan: mocks.read }));
-const { GET } = await import("../../app/api/budget/plan/route");
+vi.mock("@repo/database/budget/write", () => ({
+    writeBudgetPlan: mocks.write,
+}));
+const { GET, POST } = await import("../../app/api/budget/plan/route");
 const { WealthAccessError } = await import("./security");
 const request = (query = "asOf=2026-10-09") =>
     new Request(`https://stash.test/api/budget/plan?${query}`);
@@ -50,5 +57,74 @@ describe("budget plan API", () => {
         expect(response.status).toBe(503);
         expect(await response.text()).not.toContain("sensitive");
         expect(mocks.report).toHaveBeenCalledWith("budget_plan");
+    });
+});
+
+describe("budget allocation mutations", () => {
+    afterEach(() => vi.unstubAllEnvs());
+    const token = "a".repeat(128);
+    const body = {
+        action: "assignment.save",
+        requestId: "66f3424a-349c-459f-81d4-bbfc224a2c62",
+        assignment: {
+            sourceKey: "budget:bill",
+            category: "Utilities",
+            merchant: "Supplier",
+            accountId: null,
+            fundingSourceKey: null,
+        },
+    };
+    const post = (data: unknown = body, headers: Record<string, string> = {}) =>
+        new NextRequest("https://stash.test/api/budget/plan", {
+            method: "POST",
+            headers: {
+                origin: "https://stash.test",
+                "content-type": "application/json",
+                cookie: `${CSRF_COOKIE_NAME}=${token}`,
+                [PORTAL_CSRF_HEADER]: token,
+                ...headers,
+            },
+            body: JSON.stringify(data),
+        });
+    beforeEach(() => {
+        vi.resetAllMocks();
+        vi.stubEnv("STASH_PUBLIC_ORIGIN", "https://stash.test");
+        mocks.user.mockResolvedValue("owner");
+        mocks.write.mockResolvedValue({ success: true, id: "budget:bill" });
+    });
+    it("requires authentication and matching origin and CSRF", async () => {
+        mocks.user.mockRejectedValueOnce(new WealthAccessError("Sign in", 401));
+        expect((await POST(post())).status).toBe(401);
+        expect(
+            (await POST(post(body, { origin: "https://evil.test" }))).status,
+        ).toBe(403);
+        expect(
+            (await POST(post(body, { [PORTAL_CSRF_HEADER]: "b".repeat(128) })))
+                .status,
+        ).toBe(403);
+        expect(mocks.write).not.toHaveBeenCalled();
+    });
+    it("validates bounded JSON and uses only the session owner", async () => {
+        expect((await POST(post({ ...body, user: "other" }))).status).toBe(400);
+        expect((await POST(post({ huge: "x".repeat(17000) }))).status).toBe(
+            413,
+        );
+        const response = await POST(post());
+        expect(response.status).toBe(200);
+        expect(mocks.write).toHaveBeenCalledExactlyOnceWith("owner", body);
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+    });
+    it("reports safe validation errors and hides unexpected database diagnostics", async () => {
+        mocks.write.mockRejectedValueOnce(
+            new DomainError("Choose an available account", 400),
+        );
+        expect((await POST(post())).status).toBe(400);
+        mocks.write.mockRejectedValueOnce(
+            new Error("secret connection detail"),
+        );
+        const response = await POST(post());
+        expect(response.status).toBe(503);
+        expect(await response.text()).not.toContain("secret");
+        expect(mocks.report).toHaveBeenCalledWith("budget_allocation");
     });
 });

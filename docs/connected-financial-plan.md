@@ -11,6 +11,8 @@ Budget, Bills, Goals, financial-independence scenarios and bill reminders share 
 | Source inclusion, monthly averages and missing-data handling | `packages/database/budget/compose.ts` |
 | Calendar recurrence and schedule coverage | `packages/database/budget/schedule.ts` |
 | Shared client query | `apps/web/lib/wealth/budget-plan.ts` |
+| Categories, payment accounts, savings and per-pay set-asides | `packages/database/budget/allocations.ts` |
+| Validated, atomic planning changes | `packages/database/budget/schemas.ts`, `write.ts` |
 | Source forms and persisted schedule dates | Employment form; wealth `LoanFields`; income/wealth repositories |
 | Bill-reminder consumer | `packages/notifications/worker.ts` |
 
@@ -51,3 +53,27 @@ Fortnightly/four-weekly/two-monthly phase requires an anchor. A weekday or job s
 - Accounts remains unchanged. Concurrent input-component and API cron edits are excluded from this change.
 
 Payment dates remain optional: missing dates are surfaced in the calendar rather than inferred. Everyday spending and property tax/cost allowances must still be configured; the unallocated amount is not a guarantee of available savings. No live notification delivery or deployment was performed.
+
+## Account assignments and savings allocations
+
+Migration `20261009154535_budget_allocations.sql` adds `budget_assignment` and `budget_allocation`. It has been applied and recorded. Both tables have RLS enabled and direct access restricted to the service role; every application read/write checks ownership. The app transaction helper, owner lock and existing request ledger protect atomic updates and retries. No business-logic RPC was added.
+
+- The Budget table shows category, optional merchant/payee, account, payment frequency and monthly average. Search and source/category/account filters change the rows, not the complete plan totals. The adjacent allocation chart switches between categories and accounts, grouping small slices for readability while keeping exact values in its legend.
+- Employment and rent keep their receiving-account configuration in Income. Budget assignments add payment accounts for expenses and manual income. A loan's balance-tracking account is not assumed to pay its instalments. The user explicitly selects the debit account for each repayment. Account labels include the bank and masked ending; complete account numbers are not returned in this plan.
+- Cash savings, emergency fund, holiday and investment presets are available to configure. Users can also add custom allocations. Modes are a fixed monthly amount, a percentage of current monthly income, or the remaining income after commitments and other savings. Only one enabled allocation can receive the remainder.
+- A savings allocation can link to one active AUD goal. Contributions are capped at the goal's recorded remaining target and become zero when the target is reached. Each goal has at most one allocation; several allocations may use the same bank account. Planning a contribution never increases the goal's saved amount, creates an asset, or changes a bank balance.
+- Savings reduce `monthlyUnallocated`, not `monthlyExpenses`. Goals show the same available money and planned contributions. FIRE retains income minus consumption as its investment capacity; earmarking savings is not additional consumption. Existing wealth and source mutations invalidate the shared plan, including goal progress changes.
+- The per-pay plan divides shared expenses in proportion to active income. An expense can instead be funded entirely by a selected income source. Savings use each source's remaining positive capacity after those commitments. A source-specific shortfall remains visible; money is not silently borrowed from a different source. Rows are grouped by destination account, distinguishing **Keep here** from **Transfer**. Unassigned accounts retain their amounts in an explicit setup row.
+- Monthly fractional cents from annual bills are reconciled to the summary with largest-remainder apportionment. Each income source's total is converted to its pay frequency once, then distributed across destination rows to conserve cents. This is a regular set-aside estimate, not a schedule of exact bill dates. Weekly and fortnightly month lengths still require reviewing Bills and current balances.
+- Missing source amounts, unavailable linked goals and missing funding sources suppress claims of money being available. AUD is the supported allocation currency; foreign source values remain disclosed and excluded.
+
+The page only suggests transfers. It does not create standing orders, send money or assume the user's preferred destinations. Existing financial records were not assigned or changed automatically.
+
+### Allocation verification — 10 October 2026
+
+- `pnpm --filter web test`: 247 unit tests and 67 component tests passed (314 total). Coverage includes source/currency lifecycle, fixed/percentage/remainder savings, goal caps, explicit/shared funding, fractional cents, masked form submissions, account/goal ownership, request validation and cache refreshes.
+- `pnpm --filter web typecheck` and `pnpm --filter api typecheck`: passed.
+- `STASH_NEXT_DIST_DIR=.next-verify-polish pnpm --filter web exec next build`: passed. Existing `metadataBase` warnings remain.
+- From `packages/database`, `pnpm exec node --conditions=react-server --import tsx tests/budget-allocations.integration.ts`: passed. Exercises employment, rental, liability and manual budget assignments, cross-owner rejection, active/archived sources, currencies, goal links, uniqueness and idempotency. Confirms RLS/grants and rolls back all fixtures.
+- Browser checks: current income and loan data, category/account controls, uniquely identified accounts, account filtering with stable totals, preset setup, and the scrolling form at 390 × 844. Browser forms were cancelled without changing the user's finances.
+- Accounts page unchanged. Concurrent API cron and shared input edits are excluded from this commit.

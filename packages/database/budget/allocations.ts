@@ -1,0 +1,285 @@
+import type { Goal } from "../wealth/types";
+import type {
+    AllocationPlan,
+    BudgetAssignment,
+    PaydayPlan,
+    PlanAccount,
+    ResolvedAllocation,
+    RoutedEntry,
+    SavingsAllocation,
+    TransferDestination,
+} from "./allocation-types";
+import { ANNUAL_PAYMENTS } from "./schedule";
+import type { BudgetPlan } from "./types";
+
+const cents = (amount: number) => Math.round((amount + Number.EPSILON) * 100);
+/** Resolve planned savings without treating transfers as consumption or recorded goal progress. */
+export function allocateBudget(
+    plan: BudgetPlan,
+    assignments: BudgetAssignment[],
+    allocations: SavingsAllocation[],
+    accounts: PlanAccount[],
+    goals: Goal[],
+    incomeAccounts: Record<string, string | null> = {},
+): AllocationPlan {
+    const assigned = new Map(assignments.map((row) => [row.sourceKey, row]));
+    const entries: RoutedEntry[] = plan.entries.map((entry) => {
+        const assignment = assigned.get(entry.id);
+        return {
+            ...entry,
+            category:
+                assignment?.category ??
+                (entry.source === "liability"
+                    ? "Loan repayments"
+                    : entry.source === "employment"
+                      ? "Salary"
+                      : entry.source === "rental"
+                        ? "Rental income"
+                        : "Uncategorised"),
+            merchant: assignment?.merchant ?? "",
+            accountId:
+                entry.source === "employment" || entry.source === "rental"
+                    ? (incomeAccounts[entry.id] ?? null)
+                    : (assignment?.accountId ?? null),
+            fundingSourceKey:
+                entry.direction === "expense"
+                    ? (assignment?.fundingSourceKey ?? null)
+                    : null,
+        };
+    });
+    const resolved: ResolvedAllocation[] = allocations.map((allocation) => {
+        const goal = goals.find((g) => g.id === allocation.goalId);
+        const remaining = goal
+            ? Math.max(0, cents(goal.targetAmount) - cents(goal.savedAmount))
+            : null;
+        const issue =
+            allocation.goalId && goal?.currency !== "AUD"
+                ? "The linked goal is unavailable or uses another currency. Choose an active AUD goal."
+                : null;
+        const value =
+            allocation.mode === "fixed"
+                ? cents(allocation.amount)
+                : allocation.mode === "percent"
+                  ? Math.round(
+                        (cents(plan.monthlyIncome) * allocation.amount) / 100,
+                    )
+                  : 0;
+        return {
+            ...allocation,
+            goalName: goal?.name ?? null,
+            goalRemaining: remaining === null ? null : remaining / 100,
+            issue,
+            monthlyAmount: !allocation.enabled
+                ? 0
+                : issue || plan.incomplete
+                  ? null
+                  : Math.min(value, remaining ?? value) / 100,
+        };
+    });
+    const fixed = resolved.reduce(
+        (sum, a) => sum + cents(a.monthlyAmount ?? 0),
+        0,
+    );
+    const remainder = resolved.find((a) => a.enabled && a.mode === "remainder");
+    if (remainder && !remainder.issue && !plan.incomplete) {
+        const available = Math.max(
+            0,
+            cents(plan.monthlyAvailable ?? 0) - fixed,
+        );
+        remainder.monthlyAmount =
+            Math.min(
+                available,
+                remainder.goalRemaining === null
+                    ? available
+                    : cents(remainder.goalRemaining),
+            ) / 100;
+    }
+    const savings = resolved.reduce(
+        (sum, a) => sum + cents(a.monthlyAmount ?? 0),
+        0,
+    );
+    return {
+        ...plan,
+        entries,
+        accounts,
+        goals,
+        allocations: resolved,
+        monthlySavings: savings / 100,
+        monthlyUnallocated:
+            plan.monthlyAvailable === null ||
+            resolved.some((a) => a.enabled && a.issue)
+                ? null
+                : (cents(plan.monthlyAvailable) - savings) / 100,
+    };
+}
+
+/** Largest-remainder distribution keeps every monthly cent assigned exactly once across pay sources. */
+function splitCents(total: number, weights: number[]): number[] {
+    const sum = weights.reduce((a, b) => a + b, 0);
+    if (sum <= 0) return weights.map(() => 0);
+    const exact = weights.map((weight) => (total * weight) / sum);
+    const result = exact.map(Math.floor);
+    const order = exact
+        .map((value, index) => ({ index, remainder: value - result[index] }))
+        .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+    const spare = total - result.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < spare; i++) result[order[i].index]++;
+    return result;
+}
+
+/** Per-pay set-asides, not payment instructions: existing balances and bank execution are intentionally excluded. */
+export function paydayPlan(
+    plan: AllocationPlan,
+    incomeId: string,
+): PaydayPlan | null {
+    const incomes = plan.entries
+        .filter(
+            (e) =>
+                e.active &&
+                e.currency === "AUD" &&
+                e.direction === "income" &&
+                !e.issue &&
+                (e.amount ?? 0) > 0,
+        )
+        .sort((a, b) => a.id.localeCompare(b.id));
+    const incomeIndex = incomes.findIndex((e) => e.id === incomeId);
+    if (incomeIndex < 0) return null;
+    const income = incomes[incomeIndex];
+    const weights = incomes.map((e) => e.monthlyAmount ?? 0);
+    const issues: string[] = [];
+    let incomplete = plan.incomplete || plan.monthlyUnallocated === null;
+    if (incomplete)
+        issues.push(
+            "Complete the missing amounts or goal links before relying on this plan.",
+        );
+    if (plan.excludedCurrencies.length)
+        issues.push(
+            "This transfer plan includes AUD only. Other currencies need a separate plan.",
+        );
+    if (
+        !plan.accounts.some(
+            (a) => a.id === income.accountId && a.currency === "AUD",
+        )
+    )
+        issues.push("Choose the account that receives this income.");
+    const items: {
+        name: string;
+        accountId: string | null;
+        monthlyCents: number;
+        saving: boolean;
+    }[] = [];
+    const remaining = splitCents(
+        cents(weights.reduce((sum, value) => sum + value, 0)),
+        weights,
+    );
+    const expenses = plan.entries.filter(
+        (e) =>
+            e.active &&
+            e.direction === "expense" &&
+            e.currency === "AUD" &&
+            e.monthlyAmount !== null &&
+            !e.issue,
+    );
+    const expenseWeights = expenses.map((e) => e.monthlyAmount ?? 0);
+    // Annual bills can have fractional monthly cents; reconcile them to the same rounded summary once.
+    const expenseCents = splitCents(
+        cents(expenseWeights.reduce((sum, value) => sum + value, 0)),
+        expenseWeights,
+    );
+    for (const [expenseIndex, expense] of expenses.entries()) {
+        const amount = expenseCents[expenseIndex];
+        let shares = splitCents(amount, weights);
+        if (expense.fundingSourceKey) {
+            if (!incomes.some((e) => e.id === expense.fundingSourceKey)) {
+                incomplete = true;
+                issues.push(
+                    `${expense.name}: its funding income is unavailable. Reassign it before relying on these totals.`,
+                );
+                continue;
+            }
+            shares = incomes.map((e) =>
+                e.id === expense.fundingSourceKey ? amount : 0,
+            );
+        }
+        shares.forEach((value, index) => {
+            remaining[index] -= value;
+        });
+        if (shares[incomeIndex] > 0)
+            items.push({
+                name: expense.name,
+                accountId: expense.accountId,
+                monthlyCents: shares[incomeIndex],
+                saving: false,
+            });
+    }
+    const capacity = remaining.map((value) => Math.max(0, value));
+    const savingWeights = capacity.some((value) => value > 0)
+        ? capacity
+        : weights;
+    for (const allocation of plan.allocations.filter(
+        (a) => a.enabled && (a.monthlyAmount ?? 0) > 0,
+    )) {
+        const amount = splitCents(
+            cents(allocation.monthlyAmount ?? 0),
+            savingWeights,
+        )[incomeIndex];
+        if (amount > 0)
+            items.push({
+                name: allocation.name,
+                accountId: allocation.accountId,
+                monthlyCents: amount,
+                saving: true,
+            });
+    }
+    // Convert the combined amount once, then distribute rounding across its rows.
+    const totalMonthly = items.reduce((sum, i) => sum + i.monthlyCents, 0);
+    const perPayTotal = Math.round(
+        (totalMonthly * 12) / ANNUAL_PAYMENTS[income.frequency],
+    );
+    const perPay = splitCents(
+        perPayTotal,
+        items.map((i) => i.monthlyCents),
+    );
+    const grouped = new Map<string, TransferDestination>();
+    items.forEach((item, index) => {
+        const account = plan.accounts.find(
+            (a) => a.id === item.accountId && a.currency === "AUD",
+        );
+        const key = account?.id ?? "unassigned";
+        const destination = grouped.get(key) ?? {
+            accountId: account?.id ?? null,
+            accountName: account?.name ?? "Needs an account",
+            amount: 0,
+            expenseAmount: 0,
+            savingsAmount: 0,
+            items: [],
+        };
+        const amount = perPay[index] / 100;
+        destination.items.push({
+            name: item.name,
+            amount,
+            saving: item.saving,
+        });
+        destination.amount = (cents(destination.amount) + perPay[index]) / 100;
+        if (item.saving)
+            destination.savingsAmount =
+                (cents(destination.savingsAmount) + perPay[index]) / 100;
+        else
+            destination.expenseAmount =
+                (cents(destination.expenseAmount) + perPay[index]) / 100;
+        grouped.set(key, destination);
+    });
+    if (grouped.has("unassigned"))
+        issues.push(
+            "Some allocations need a payment or savings account. Their amounts remain included below.",
+        );
+    return {
+        income,
+        destinations: [...grouped.values()].sort((a, b) => b.amount - a.amount),
+        required: perPayTotal / 100,
+        unallocated: incomplete
+            ? null
+            : (cents(income.amount ?? 0) - perPayTotal) / 100,
+        issues: [...new Set(issues)],
+    };
+}

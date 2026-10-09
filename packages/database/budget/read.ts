@@ -5,6 +5,8 @@ import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import { readBankAccounts } from "../wealth/accounts";
 import { liabilityDto } from "../wealth/read";
 import type { Budget } from "../wealth/types";
+import type { SavingsAllocation } from "./allocation-types";
+import { allocateBudget } from "./allocations";
 import { composeBudgetPlan } from "./compose";
 
 /** Complete, owner-scoped plan. Only cached bank balances are read; no provider calls or RPCs. */
@@ -15,60 +17,98 @@ export async function readBudgetPlan(
     signal?: AbortSignal,
 ) {
     const client = db ?? (await createSupabaseServiceClient());
-    const [budgets, jobs, rentals, properties, debts, accounts] =
-        await Promise.all([
-            collectRows((from, to) =>
-                client
-                    .from("budget")
-                    .select("*")
-                    .eq("user", user)
-                    .is("deleted_at", null)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
-            ),
-            collectRows((from, to) =>
-                client
-                    .from("employment")
-                    .select("*")
-                    .eq("user", user)
-                    .is("deleted_at", null)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
-            ),
-            collectRows((from, to) =>
-                client
-                    .from("rental_income")
-                    .select("*")
-                    .eq("user", user)
-                    .is("deleted_at", null)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
-            ),
-            collectRows((from, to) =>
-                client
-                    .from("property")
-                    .select("id,name")
-                    .eq("user", user)
-                    .is("deleted_at", null)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
-            ),
-            collectRows((from, to) =>
-                client
-                    .from("liability")
-                    .select("*")
-                    .eq("user", user)
-                    .is("deleted_at", null)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
-            ),
-            readBankAccounts(user, client),
-        ]);
+    const [
+        budgets,
+        jobs,
+        rentals,
+        properties,
+        debts,
+        accounts,
+        assignments,
+        allocations,
+        goals,
+    ] = await Promise.all([
+        collectRows((from, to) =>
+            client
+                .from("budget")
+                .select("*")
+                .eq("user", user)
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+        collectRows((from, to) =>
+            client
+                .from("employment")
+                .select("*")
+                .eq("user", user)
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+        collectRows((from, to) =>
+            client
+                .from("rental_income")
+                .select("*")
+                .eq("user", user)
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+        collectRows((from, to) =>
+            client
+                .from("property")
+                .select("id,name")
+                .eq("user", user)
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+        collectRows((from, to) =>
+            client
+                .from("liability")
+                .select("*")
+                .eq("user", user)
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+        readBankAccounts(user, client),
+        collectRows((from, to) =>
+            client
+                .from("budget_assignment")
+                .select("*")
+                .eq("user", user)
+                .order("source_key")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+        collectRows((from, to) =>
+            client
+                .from("budget_allocation")
+                .select("*")
+                .eq("user", user)
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+        collectRows((from, to) =>
+            client
+                .from("wealth_goal")
+                .select("*")
+                .eq("user", user)
+                .is("deleted_at", null)
+                .order("id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
+    ]);
     // Shared employer names are only accessible through this owner's employment references.
     const ids = [
         ...new Set(jobs.flatMap((job) => (job.employer ? [job.employer] : []))),
@@ -106,7 +146,7 @@ export async function readBudgetPlan(
     const ownedProperties = new Map(
         properties.map((p) => [p.id, p.name ?? "Property"]),
     );
-    return composeBudgetPlan(
+    const plan = composeBudgetPlan(
         {
             budgets: budgets.map(
                 (b): Budget => ({
@@ -134,5 +174,66 @@ export async function readBudgetPlan(
             })),
         },
         asOf,
+    );
+    const incomeAccounts = Object.fromEntries([
+        ...jobs.map((job) => {
+            const dto = employmentDto(job, employers);
+            return [`employment:${dto.id}`, dto.linkedAccountId] as const;
+        }),
+        ...rentals.map((rent) => {
+            const dto = rentalDto(
+                rent,
+                ownedProperties.get(rent.property_id) ?? "Property",
+            );
+            return [`rental:${dto.id}`, dto.linkedAccountId] as const;
+        }),
+    ]);
+    return allocateBudget(
+        plan,
+        assignments.map((a) => ({
+            sourceKey: a.source_key,
+            category: a.category,
+            merchant: a.merchant,
+            accountId: a.account_id,
+            fundingSourceKey: a.funding_source_key,
+        })),
+        allocations.map(
+            (a): SavingsAllocation => ({
+                id: a.id,
+                name: a.name,
+                preset: a.preset as SavingsAllocation["preset"],
+                mode: a.mode as SavingsAllocation["mode"],
+                amount: a.amount,
+                accountId: a.account_id,
+                goalId: a.goal_id,
+                enabled: a.enabled,
+            }),
+        ),
+        accounts.map(({ id, name, currency, institution, type, number }) => {
+            // Distinguish similarly named accounts without exposing full account numbers in the plan.
+            const ending = number?.replace(/\D/g, "").slice(-4);
+            return {
+                id,
+                name: [
+                    name,
+                    institution,
+                    ending?.length === 4 ? `••${ending}` : null,
+                ]
+                    .filter(Boolean)
+                    .join(" · "),
+                currency,
+                institution,
+                type,
+            };
+        }),
+        goals.map((g) => ({
+            id: g.id,
+            name: g.name,
+            currency: g.currency,
+            targetAmount: g.target_amount,
+            savedAmount: g.saved_amount,
+            targetDate: g.target_date,
+        })),
+        incomeAccounts,
     );
 }

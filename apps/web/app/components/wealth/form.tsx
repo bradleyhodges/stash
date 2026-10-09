@@ -396,7 +396,7 @@ export function ListSelectField({
     containerClassName,
     className,
     ...props
-}: SelectRootProps<string> & {
+}: Omit<SelectRootProps<string>, "items"> & {
     label: string;
     hint?: string;
     help?: string;

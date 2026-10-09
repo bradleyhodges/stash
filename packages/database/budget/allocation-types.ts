@@ -1,0 +1,66 @@
+import type { BankAccount, Goal } from "../wealth/types";
+import type { BudgetPlan, PlanEntry } from "./types";
+
+export const SAVINGS_PRESETS = {
+    cash_savings: "Cash savings",
+    emergency_fund: "Emergency fund",
+    holiday: "Holiday savings",
+    investments: "Investment savings",
+    custom: "Custom allocation",
+} as const;
+export interface BudgetAssignment {
+    sourceKey: string;
+    category: string;
+    merchant: string;
+    accountId: string | null;
+    fundingSourceKey: string | null;
+}
+export interface SavingsAllocation {
+    id: string;
+    name: string;
+    preset: keyof typeof SAVINGS_PRESETS;
+    mode: "fixed" | "percent" | "remainder";
+    amount: number;
+    accountId: string | null;
+    goalId: string | null;
+    enabled: boolean;
+}
+export type PlanAccount = Pick<
+    BankAccount,
+    "id" | "name" | "currency" | "institution" | "type"
+>;
+export type RoutedEntry = PlanEntry & {
+    category: string;
+    merchant: string;
+    accountId: string | null;
+    fundingSourceKey: string | null;
+};
+export interface ResolvedAllocation extends SavingsAllocation {
+    monthlyAmount: number | null;
+    issue: string | null;
+    goalName: string | null;
+    goalRemaining: number | null;
+}
+export interface AllocationPlan extends BudgetPlan {
+    entries: RoutedEntry[];
+    accounts: PlanAccount[];
+    goals: Goal[];
+    allocations: ResolvedAllocation[];
+    monthlySavings: number;
+    monthlyUnallocated: number | null;
+}
+export interface TransferDestination {
+    accountId: string | null;
+    accountName: string;
+    amount: number;
+    expenseAmount: number;
+    savingsAmount: number;
+    items: { name: string; amount: number; saving: boolean }[];
+}
+export interface PaydayPlan {
+    income: RoutedEntry;
+    destinations: TransferDestination[];
+    required: number;
+    unallocated: number | null;
+    issues: string[];
+}

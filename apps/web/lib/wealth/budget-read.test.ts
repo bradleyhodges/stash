@@ -59,6 +59,23 @@ function client(tables: Record<string, Row[]>, fail?: string) {
 
 describe("connected plan service queries", () => {
     beforeEach(() => bank.mockClear());
+    it("disambiguates account names without returning their full numbers or balances", async () => {
+        bank.mockResolvedValueOnce([
+            {
+                id: "account",
+                name: "Savings",
+                currency: "AUD",
+                type: "SAVINGS",
+                institution: "Bank",
+                number: "123456789",
+                balance: 123456,
+            },
+        ]);
+        const plan = await readBudgetPlan("owner", "2026-10-09", client({}).db);
+        expect(plan.accounts[0].name).toBe("Savings · Bank · ••6789");
+        expect(plan.accounts[0]).not.toHaveProperty("number");
+        expect(plan.accounts[0]).not.toHaveProperty("balance");
+    });
     it("reads every page, scopes ownership, excludes archived sources and requires owned rental properties", async () => {
         const manual = {
             user: "owner",
@@ -135,5 +152,69 @@ describe("connected plan service queries", () => {
         await expect(readBudgetPlan("owner", "2026-10-09", db)).rejects.toThrow(
             "database_fixture_failure",
         );
+    });
+    it("scopes saved account assignments, allocations and goals to the owner", async () => {
+        const saving = {
+            id: "saving",
+            user: "owner",
+            deleted_at: null,
+            name: "My savings",
+            preset: "custom",
+            mode: "fixed",
+            amount: 20,
+            account_id: null,
+            goal_id: "goal",
+            enabled: true,
+        };
+        const goal = {
+            id: "goal",
+            user: "owner",
+            deleted_at: null,
+            name: "My goal",
+            currency: "AUD",
+            target_amount: 100,
+            saved_amount: 0,
+            target_date: null,
+        };
+        const { db } = client({
+            budget: [
+                {
+                    id: "bill",
+                    user: "owner",
+                    deleted_at: null,
+                    name: "Bill",
+                    direction: "expense",
+                    amount: 10,
+                    currency: "AUD",
+                    frequency: "month",
+                    next_due: "2026-10-01",
+                },
+            ],
+            budget_assignment: [
+                {
+                    user: "other",
+                    source_key: "budget:bill",
+                    category: "Private category",
+                    merchant: "Private",
+                    account_id: null,
+                    funding_source_key: null,
+                },
+            ],
+            budget_allocation: [
+                saving,
+                { ...saving, id: "foreign", user: "other" },
+                { ...saving, id: "archived", deleted_at: "2026-10-01" },
+            ],
+            wealth_goal: [
+                goal,
+                { ...goal, id: "foreign", user: "other" },
+                { ...goal, id: "archived", deleted_at: "2026-10-01" },
+            ],
+        });
+        const plan = await readBudgetPlan("owner", "2026-10-09", db);
+        expect(plan.allocations.map((a) => a.id)).toEqual(["saving"]);
+        expect(plan.goals.map((g) => g.id)).toEqual(["goal"]);
+        expect(plan.entries[0].category).toBe("Uncategorised");
+        expect(plan.entries[0].merchant).toBe("");
     });
 });

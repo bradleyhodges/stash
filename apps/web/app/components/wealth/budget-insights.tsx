@@ -1,33 +1,22 @@
-import type { BudgetPlan } from "@repo/database/budget/types";
+import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import {
     IconArrowDownLeft,
     IconArrowUpRight,
     IconScale,
 } from "@tabler/icons-react";
 import { money } from "@/lib/wealth/format";
+import { BudgetBreakdown } from "./budget-breakdown";
 import { ProgressTrack, ToneBadge } from "./wealth-visuals";
 import { Section } from "./workspace";
 
-export function BudgetInsights({ plan }: { plan: BudgetPlan }) {
+export function BudgetInsights({ plan }: { plan: AllocationPlan }) {
     const {
         monthlyIncome: income,
         monthlyExpenses: spending,
-        monthlyAvailable: surplus,
+        monthlyUnallocated: surplus,
     } = plan;
-    const expenses = plan.entries
-        .filter(
-            (entry) =>
-                entry.active &&
-                entry.currency === "AUD" &&
-                entry.direction === "expense" &&
-                entry.monthlyAmount !== null,
-        )
-        .sort((a, b) => (b.monthlyAmount ?? 0) - (a.monthlyAmount ?? 0));
-    const largest = expenses.slice(0, 4);
     const hasPlan = income > 0 || spending > 0;
-    const remainder = expenses
-        .slice(4)
-        .reduce((sum, item) => sum + (item.monthlyAmount ?? 0), 0);
+    const allocated = spending + plan.monthlySavings;
     const missing = plan.entries.filter(
         (entry) => entry.active && entry.currency === "AUD" && entry.issue,
     ).length;
@@ -35,8 +24,8 @@ export function BudgetInsights({ plan }: { plan: BudgetPlan }) {
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <Section
                 title="Your monthly balance"
-                description="Your current income and commitments · monthly average in AUD"
-                help="Includes take-home employment pay, rent, loan repayments and your budget items. Weekly amounts use 52 payments per year; fortnightly amounts use 26. Gross salary, bonuses and employer super are excluded. Upcoming sources join the totals on their start date. Filters do not change these totals."
+                description="Income, planned costs and savings · monthly average in AUD"
+                help="Includes take-home employment pay, rent, loan repayments and your budget items. Weekly amounts use 52 payments per year; fortnightly amounts use 26. Savings allocations are reserved separately from spending. Gross salary, bonuses and employer super are excluded. Upcoming sources join the totals on their start date. Filters do not change these totals."
             >
                 <div className="grid grid-cols-2 gap-5 border-kumo-line border-b pb-5">
                     <div>
@@ -63,6 +52,14 @@ export function BudgetInsights({ plan }: { plan: BudgetPlan }) {
                             {money(spending)}
                         </p>
                     </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-kumo-subtle">
+                        Reserved for savings
+                    </span>
+                    <strong className="tabular-nums">
+                        {money(plan.monthlySavings)}
+                    </strong>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -92,7 +89,7 @@ export function BudgetInsights({ plan }: { plan: BudgetPlan }) {
                     >
                         <IconScale className="size-3.5" aria-hidden="true" />
                         {surplus === null
-                            ? "Missing amounts"
+                            ? "Needs review"
                             : !hasPlan
                               ? "Ready to plan"
                               : (surplus ?? 0) < 0
@@ -105,20 +102,22 @@ export function BudgetInsights({ plan }: { plan: BudgetPlan }) {
                 {income > 0 && surplus !== null ? (
                     <>
                         <ProgressTrack
-                            value={(spending / income) * 100}
-                            label="Planned income allocated to spending"
+                            value={(allocated / income) * 100}
+                            label="Planned income allocated"
                             tone={(surplus ?? 0) < 0 ? "amber" : "blue"}
                         />
                         <p className="text-kumo-subtle text-sm tabular-nums">
-                            {((spending / income) * 100).toFixed(0)}% of planned
-                            income allocated to spending
+                            {((allocated / income) * 100).toFixed(0)}% of
+                            planned income allocated to costs and savings
                         </p>
                     </>
                 ) : (
                     <p className="text-kumo-subtle text-sm leading-5">
                         {missing
                             ? `${missing} linked ${missing === 1 ? "source needs" : "sources need"} an amount or status review. Known amounts are shown above; available money is hidden until these are resolved.`
-                            : "Configure take-home pay and rent in Income to compare them with your regular costs."}
+                            : plan.allocations.some((a) => a.enabled && a.issue)
+                              ? "Review the linked goals in your savings allocations. Available money is hidden until these are resolved."
+                              : "Configure take-home pay and rent in Income to compare them with your regular costs."}
                     </p>
                 )}
                 {!plan.entries.some(
@@ -140,60 +139,7 @@ export function BudgetInsights({ plan }: { plan: BudgetPlan }) {
                     </p>
                 )}
             </Section>
-            <Section
-                title="Where your plan goes"
-                description="Largest recurring expenses · monthly equivalent"
-                help="Ranks all current AUD loan repayments and planned expenses, including items linked to vehicles. Linked records are counted once. This shows your plan, not actual spending."
-            >
-                {largest.length ? (
-                    <div className="space-y-4">
-                        {largest.map((item) => (
-                            <div key={item.id} className="space-y-2">
-                                <div className="flex justify-between gap-4 text-sm">
-                                    <span
-                                        className="min-w-0 truncate"
-                                        title={item.name}
-                                    >
-                                        {item.name}
-                                    </span>
-                                    <span className="shrink-0 font-medium tabular-nums">
-                                        {money(item.monthlyAmount ?? 0)}
-                                    </span>
-                                </div>
-                                <ProgressTrack
-                                    value={
-                                        spending > 0
-                                            ? ((item.monthlyAmount ?? 0) /
-                                                  spending) *
-                                              100
-                                            : 0
-                                    }
-                                    label={`${item.name} share of planned spending`}
-                                    tone="blue"
-                                />
-                            </div>
-                        ))}
-                        {remainder > 0 && (
-                            <div className="flex justify-between gap-4 border-kumo-line border-t pt-3 text-kumo-subtle text-sm">
-                                <span>Other expenses</span>
-                                <span className="tabular-nums">
-                                    {money(remainder)}
-                                </span>
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    <div className="flex min-h-36 flex-col justify-center gap-2 text-sm">
-                        <p className="font-medium">
-                            Make the recurring costs visible
-                        </p>
-                        <p className="max-w-sm text-kumo-subtle leading-6">
-                            Add rent, bills or subscriptions below. Your largest
-                            planned costs will appear here.
-                        </p>
-                    </div>
-                )}
-            </Section>
+            <BudgetBreakdown plan={plan} />
         </div>
     );
 }

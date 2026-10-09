@@ -10,10 +10,12 @@ export function GoalProgressCard({
     goal,
     asOf,
     actions,
+    funding,
 }: {
     goal: Goal;
     asOf: string;
     actions?: ReactNode;
+    funding?: ReactNode;
 }) {
     const progress = goalProgress(goal, asOf);
     const tone =
@@ -79,6 +81,7 @@ export function GoalProgressCard({
                         </span>
                     </div>
                 </div>
+                {funding}
                 <p className="flex items-center gap-1.5 border-kumo-line border-t pt-3 text-kumo-subtle text-sm">
                     <IconCalendar className="size-3.5" aria-hidden="true" />
                     {goal.targetDate

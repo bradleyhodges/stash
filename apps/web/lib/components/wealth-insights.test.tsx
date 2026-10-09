@@ -1,3 +1,4 @@
+import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -69,15 +70,22 @@ vi.mock("@/lib/wealth/client", () => ({
     useWealthCommand: () => vi.fn(),
 }));
 vi.mock("@/lib/wealth/budget-plan", () => ({
+    useBudgetPlanCommand: () => vi.fn(),
     useBudgetPlan: () => ({
-        data: composeBudgetPlan(
-            {
-                budgets: budgetItems,
-                employments: [],
-                rentals: [],
-                liabilities: [],
-            },
-            "2026-10-09",
+        data: allocateBudget(
+            composeBudgetPlan(
+                {
+                    budgets: budgetItems,
+                    employments: [],
+                    rentals: [],
+                    liabilities: [],
+                },
+                "2026-10-09",
+            ),
+            [],
+            [],
+            [],
+            [],
         ),
     }),
 }));

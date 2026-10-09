@@ -1,8 +1,16 @@
 import { readBudgetPlan } from "@repo/database/budget/read";
+import { budgetPlanCommandSchema } from "@repo/database/budget/schemas";
+import { writeBudgetPlan } from "@repo/database/budget/write";
 import { DomainError } from "@repo/database/query";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
-import { WealthAccessError } from "@/lib/wealth/security";
+import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
+import {
+    readWealthJson,
+    validWealthCsrf,
+    validWealthOrigin,
+    WealthAccessError,
+} from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
 export const runtime = "nodejs";
@@ -32,6 +40,47 @@ export async function GET(request: Request) {
         return NextResponse.json(
             {
                 error: "Your plan could not be loaded. Your information has not changed.",
+            },
+            { status: 503, headers },
+        );
+    }
+}
+
+export async function POST(request: NextRequest) {
+    try {
+        const user = await requireWealthUser();
+        if (
+            !validWealthOrigin(request) ||
+            !validWealthCsrf(
+                request.cookies.get(CSRF_COOKIE_NAME)?.value,
+                request.headers.get(PORTAL_CSRF_HEADER),
+            )
+        )
+            return NextResponse.json(
+                { error: "Reload the page and try again" },
+                { status: 403, headers },
+            );
+        const parsed = budgetPlanCommandSchema.safeParse(
+            await readWealthJson(request),
+        );
+        if (!parsed.success)
+            return NextResponse.json(
+                { error: "Check the allocation fields" },
+                { status: 400, headers },
+            );
+        return NextResponse.json(await writeBudgetPlan(user, parsed.data), {
+            headers,
+        });
+    } catch (error) {
+        if (error instanceof WealthAccessError || error instanceof DomainError)
+            return NextResponse.json(
+                { error: error.message },
+                { status: error.status, headers },
+            );
+        reportWealthFailure("budget_allocation");
+        return NextResponse.json(
+            {
+                error: "Your allocation could not be saved. Retry using the same request.",
             },
             { status: 503, headers },
         );

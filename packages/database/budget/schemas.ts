@@ -1,0 +1,70 @@
+import { z } from "zod/v4";
+
+const sourceKey = z
+    .string()
+    .max(160)
+    .regex(/^(employment|rental|liability|budget):[a-zA-Z0-9_-]+$/);
+const accountId = z.string().min(1).max(128).nullable();
+const money = z
+    .number()
+    .finite()
+    .min(0)
+    .max(1_000_000_000)
+    .refine(
+        (v) => Math.abs(v * 100 - Math.round(v * 100)) < 0.0001,
+        "Use at most two decimal places",
+    );
+export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
+    z.strictObject({
+        action: z.literal("assignment.save"),
+        requestId: z.uuid(),
+        assignment: z.strictObject({
+            sourceKey,
+            category: z.string().trim().min(1).max(100),
+            merchant: z.string().trim().max(160),
+            accountId,
+            fundingSourceKey: sourceKey.nullable(),
+        }),
+    }),
+    z.strictObject({
+        action: z.literal("allocation.save"),
+        requestId: z.uuid(),
+        allocation: z
+            .strictObject({
+                id: z.uuid(),
+                name: z.string().trim().min(1).max(160),
+                preset: z.enum([
+                    "cash_savings",
+                    "emergency_fund",
+                    "holiday",
+                    "investments",
+                    "custom",
+                ]),
+                mode: z.enum(["fixed", "percent", "remainder"]),
+                amount: money,
+                accountId,
+                goalId: z.string().min(1).max(128).nullable(),
+                enabled: z.boolean(),
+            })
+            .superRefine((a, ctx) => {
+                if (a.mode === "percent" && a.amount > 100)
+                    ctx.addIssue({
+                        code: "custom",
+                        path: ["amount"],
+                        message: "Use a percentage between 0 and 100",
+                    });
+                if (a.mode === "remainder" && a.amount !== 0)
+                    ctx.addIssue({
+                        code: "custom",
+                        path: ["amount"],
+                        message: "Remaining income is calculated automatically",
+                    });
+            }),
+    }),
+    z.strictObject({
+        action: z.literal("allocation.archive"),
+        requestId: z.uuid(),
+        id: z.uuid(),
+    }),
+]);
+export type BudgetPlanCommand = z.infer<typeof budgetPlanCommandSchema>;

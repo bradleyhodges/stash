@@ -18,11 +18,8 @@ import { money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
 
 import type { Goal } from "@/lib/wealth/types";
-
 import { CollectionFooter } from "./collection-footer";
-
 import { CurrencyField } from "./common-fields";
-
 import {
     EntryDialog,
     Field,
@@ -33,6 +30,7 @@ import {
     MoneyField,
     today,
 } from "./form";
+import { GoalFunding } from "./goal-funding";
 
 import { GoalProgressCard } from "./goal-progress-card";
 
@@ -110,15 +108,15 @@ export function GoalsView() {
                                 ? "Plan unavailable"
                                 : !plan.data
                                   ? "Loading your plan…"
-                                  : plan.data.monthlyAvailable === null
+                                  : plan.data.monthlyUnallocated === null
                                     ? "Complete your budget"
-                                    : `${money(plan.data.monthlyAvailable)} / month`}
+                                    : `${money(plan.data.monthlyUnallocated)} / month`}
                         </p>
                         <p className="text-kumo-subtle text-sm leading-6">
-                            {plan.data?.monthlyAvailable !== null &&
-                            (plan.data?.monthlyAvailable ?? 0) < 0
+                            {plan.data?.monthlyUnallocated !== null &&
+                            (plan.data?.monthlyUnallocated ?? 0) < 0
                                 ? "Your planned commitments currently exceed your income. Review the shortfall before setting new saving targets."
-                                : "Income left after configured repayments and budget items. Include everyday spending first, then decide how to share this amount across your goals. This is not a separate allowance for each goal."}
+                                : "Income left after configured repayments, budget items and planned savings allocations. Include everyday spending first, then decide how to share this amount across your goals. This is not a separate allowance for each goal."}
                         </p>
                     </Section>
                     {goals.length > 0 && (
@@ -221,6 +219,15 @@ export function GoalsView() {
                                         goal={goal}
                                         asOf={asOf}
                                         actions={<GoalActions goal={goal} />}
+                                        funding={
+                                            plan.data &&
+                                            goal.currency === "AUD" ? (
+                                                <GoalFunding
+                                                    goal={goal}
+                                                    plan={plan.data}
+                                                />
+                                            ) : undefined
+                                        }
                                     />
                                 ))}
                             </div>

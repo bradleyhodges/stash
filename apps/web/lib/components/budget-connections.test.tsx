@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { useIncomeCommand } from "../income/client";
 import { useTransactionCommand } from "../transactions/client";
+import { useBudgetPlanCommand } from "../wealth/budget-plan";
 import { useWealthCommand } from "../wealth/client";
 
 vi.mock("@/app/context/csrf-provider", () => ({
@@ -13,7 +14,7 @@ beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("connected financial cache", () => {
-    it.each(["employment", "loan", "recurring"] as const)(
+    it.each(["employment", "loan", "recurring", "goal", "allocation"] as const)(
         "refreshes the shared plan after %s changes",
         async (action) => {
             const cache = new QueryClient({
@@ -41,24 +42,37 @@ describe("connected financial cache", () => {
             function Probe() {
                 const income = useIncomeCommand(),
                     wealth = useWealthCommand(),
+                    allocation = useBudgetPlanCommand(),
                     transactions = useTransactionCommand();
                 run = () =>
-                    action === "employment"
-                        ? income({
-                              action: "employment.archive",
+                    action === "allocation"
+                        ? allocation({
+                              action: "allocation.archive",
                               id: "fixture",
                               requestId: "fixture",
                           })
-                        : action === "loan"
+                        : action === "goal"
                           ? wealth({
-                                action: "liability.archive",
+                                action: "goal.archive",
                                 id: "fixture",
                                 requestId: "fixture",
                             })
-                          : transactions({
-                                action: "recurring.accept",
-                                key: "fixture",
-                            });
+                          : action === "employment"
+                            ? income({
+                                  action: "employment.archive",
+                                  id: "fixture",
+                                  requestId: "fixture",
+                              })
+                            : action === "loan"
+                              ? wealth({
+                                    action: "liability.archive",
+                                    id: "fixture",
+                                    requestId: "fixture",
+                                })
+                              : transactions({
+                                    action: "recurring.accept",
+                                    key: "fixture",
+                                });
                 return null;
             }
             const element = document.createElement("div");
@@ -75,11 +89,12 @@ describe("connected financial cache", () => {
                     await run?.();
                 });
                 expect(cache.getQueryState(keys[0])?.isInvalidated).toBe(true);
-                expect(
-                    cache.getQueryState(
-                        action === "employment" ? keys[2] : keys[1],
-                    )?.isInvalidated,
-                ).toBe(true);
+                if (action !== "allocation")
+                    expect(
+                        cache.getQueryState(
+                            action === "employment" ? keys[2] : keys[1],
+                        )?.isInvalidated,
+                    ).toBe(true);
             } finally {
                 await act(async () => root.unmount());
                 cache.clear();

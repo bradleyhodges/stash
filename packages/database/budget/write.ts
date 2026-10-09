@@ -1,0 +1,183 @@
+import "server-only";
+import { DomainError } from "../query";
+import {
+    inTransaction,
+    lockOwner,
+    requireRow,
+    type Transaction,
+} from "../transaction";
+import { type BudgetPlanCommand, budgetPlanCommandSchema } from "./schemas";
+
+async function source(sql: Transaction, user: string, key: string) {
+    const [kind, id] = key.split(":");
+    const tables = {
+        employment: "employment",
+        rental: "rental_income",
+        liability: "liability",
+        budget: "budget",
+    } as const;
+    if (!(kind in tables)) throw new DomainError("Choose an available source");
+    const table = tables[kind as keyof typeof tables];
+    const currency = kind === "employment" ? "pay_currency" : "currency";
+    const row = requireRow(
+        await sql<
+            { currency: string; direction?: string }[]
+        >`select ${sql(currency)} as currency${kind === "budget" ? sql`,direction` : sql``} from public.${sql(table)} where id=${id} and "user"=${user} and deleted_at is null`,
+        "This source is no longer available",
+    );
+    if (kind === "rental")
+        requireRow(
+            await sql`select r.id from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r.id=${id} and r."user"=${user}`,
+            "This rental property is no longer available",
+        );
+    return {
+        currency: row.currency,
+        direction:
+            kind === "budget"
+                ? row.direction
+                : kind === "liability"
+                  ? "expense"
+                  : "income",
+        kind,
+    };
+}
+async function account(
+    sql: Transaction,
+    user: string,
+    id: string | null,
+    currency: string,
+) {
+    if (!id) return;
+    const [row] = await sql<
+        { currency: string }[]
+    >`select coalesce(b.currency,a.currency,'UNKNOWN') as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a.id=${id} and a."user"=${user} and a.deleted_at is null`;
+    if (!row || row.currency !== currency)
+        throw new DomainError(
+            "Choose an available account in the same currency",
+        );
+}
+async function dispatch(
+    sql: Transaction,
+    user: string,
+    command: BudgetPlanCommand,
+) {
+    if (command.action === "assignment.save") {
+        const a = command.assignment;
+        const original = await source(sql, user, a.sourceKey);
+        if (
+            (original.kind === "employment" || original.kind === "rental") &&
+            a.accountId
+        )
+            throw new DomainError("Set the receiving account in Income");
+        await account(sql, user, a.accountId, original.currency);
+        if (a.fundingSourceKey) {
+            const funding = await source(sql, user, a.fundingSourceKey);
+            if (
+                original.direction !== "expense" ||
+                funding.direction !== "income" ||
+                funding.currency !== original.currency
+            )
+                throw new DomainError(
+                    "Choose income in the same currency to fund this expense",
+                );
+        }
+        await sql`insert into public.budget_assignment ${sql({ user, source_key: a.sourceKey, category: a.category, merchant: a.merchant, account_id: a.accountId, funding_source_key: a.fundingSourceKey })} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,updated_at=now()`;
+        return a.sourceKey;
+    }
+    if (command.action === "allocation.archive")
+        return requireRow(
+            await sql<
+                { id: string }[]
+            >`update public.budget_allocation set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+        ).id;
+    const a = command.allocation;
+    const existing = await sql<
+        { user: string; deleted_at: string | null }[]
+    >`select "user",deleted_at from public.budget_allocation where id=${a.id}`;
+    if (
+        existing.length &&
+        (existing[0].user !== user || existing[0].deleted_at)
+    )
+        throw new DomainError("Allocation is unavailable");
+    await account(sql, user, a.accountId, "AUD");
+    if (a.goalId)
+        requireRow(
+            await sql`select id from public.wealth_goal where id=${a.goalId} and "user"=${user} and currency='AUD' and deleted_at is null`,
+            "Choose an active goal in AUD",
+        );
+    if (
+        a.preset !== "custom" &&
+        (
+            await sql`select id from public.budget_allocation where "user"=${user} and preset=${a.preset} and id<>${a.id} and deleted_at is null`
+        ).length
+    )
+        throw new DomainError(
+            "This preset is already configured. Edit the existing allocation.",
+        );
+    if (
+        a.goalId &&
+        (
+            await sql`select id from public.budget_allocation where "user"=${user} and goal_id=${a.goalId} and id<>${a.id} and deleted_at is null`
+        ).length
+    )
+        throw new DomainError("This goal already has a budget allocation");
+    if (
+        a.mode === "remainder" &&
+        a.enabled &&
+        (
+            await sql`select id from public.budget_allocation where "user"=${user} and mode='remainder' and enabled and id<>${a.id} and deleted_at is null`
+        ).length
+    )
+        throw new DomainError(
+            "Only one allocation can receive the remaining income",
+        );
+    const values = {
+        name: a.name,
+        preset: a.preset,
+        mode: a.mode,
+        amount: a.amount,
+        account_id: a.accountId,
+        goal_id: a.goalId,
+        enabled: a.enabled,
+    };
+    await sql`insert into public.budget_allocation ${sql({ id: a.id, user, ...values })} on conflict(id) do update set ${sql(values)},updated_at=now() where budget_allocation."user"=${user}`;
+    return a.id;
+}
+/** Owner locking and the existing request ledger make duplicate form submits safe across domains. */
+export async function writeBudgetPlanInTransaction(
+    sql: Transaction,
+    user: string,
+    command: BudgetPlanCommand,
+) {
+    await lockOwner(sql, user);
+    const body = sql.json(JSON.parse(JSON.stringify(command)));
+    const [previous] = await sql<
+        { matches: boolean; result: { success: true; id: string } }[]
+    >`select command=${body} as matches,result from public.wealth_request where "user"=${user} and request_id=${command.requestId}`;
+    if (previous) {
+        if (!previous.matches)
+            throw new DomainError(
+                "Request key was already used with different data",
+            );
+        return previous.result;
+    }
+    const [rate] = await sql<
+        { count: number }[]
+    >`select count(*)::int as count from public.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
+    if (rate.count >= 60)
+        throw new DomainError("Too many updates; try again in a minute", 429);
+    const result = {
+        success: true as const,
+        id: await dispatch(sql, user, command),
+    };
+    await sql`insert into public.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+    return result;
+}
+export async function writeBudgetPlan(user: string, input: BudgetPlanCommand) {
+    const parsed = budgetPlanCommandSchema.safeParse(input);
+    if (!parsed.success)
+        throw new DomainError("Check the allocation fields", 400);
+    return inTransaction((sql) =>
+        writeBudgetPlanInTransaction(sql, user, parsed.data),
+    );
+}

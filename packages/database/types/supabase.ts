@@ -205,6 +205,78 @@ export type Database = {
                     },
                 ];
             };
+            budget_assignment: {
+                Row: {
+                    user: string;
+                    source_key: string;
+                    category: string;
+                    merchant: string;
+                    account_id: string | null;
+                    funding_source_key: string | null;
+                    updated_at: string;
+                };
+                Insert: {
+                    user: string;
+                    source_key: string;
+                    category: string;
+                    merchant?: string;
+                    account_id?: string | null;
+                    funding_source_key?: string | null;
+                    updated_at?: string;
+                };
+                Update: {
+                    user?: string;
+                    source_key?: string;
+                    category?: string;
+                    merchant?: string;
+                    account_id?: string | null;
+                    funding_source_key?: string | null;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            budget_allocation: {
+                Row: {
+                    id: string;
+                    user: string;
+                    name: string;
+                    preset: string;
+                    mode: string;
+                    amount: number;
+                    account_id: string | null;
+                    goal_id: string | null;
+                    enabled: boolean;
+                    deleted_at: string | null;
+                    updated_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    user: string;
+                    name: string;
+                    preset: string;
+                    mode: string;
+                    amount: number;
+                    account_id?: string | null;
+                    goal_id?: string | null;
+                    enabled?: boolean;
+                    deleted_at?: string | null;
+                    updated_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    user?: string;
+                    name?: string;
+                    preset?: string;
+                    mode?: string;
+                    amount?: number;
+                    account_id?: string | null;
+                    goal_id?: string | null;
+                    enabled?: boolean;
+                    deleted_at?: string | null;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
             budget: {
                 Row: {
                     amount: number;

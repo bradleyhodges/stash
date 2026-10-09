@@ -1,6 +1,10 @@
 "use client";
+import type {
+    AllocationPlan,
+    RoutedEntry,
+} from "@repo/database/budget/allocation-types";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import type { PlanEntry, PlanSource } from "@repo/database/budget/types";
+import type { PlanSource } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
@@ -22,7 +26,10 @@ import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Budget, Frequency } from "@/lib/wealth/types";
+import { BudgetAssignmentDialog } from "./budget-assignment";
 import { BudgetInsights } from "./budget-insights";
+import { BudgetPayday } from "./budget-payday";
+import { BudgetSavings } from "./budget-savings";
 import { CollectionFooter } from "./collection-footer";
 import { CurrencyField, RecurringAmount } from "./common-fields";
 import {
@@ -56,6 +63,8 @@ export function BudgetView() {
     const query = useBudgetPlan();
     const [search, setSearch] = useState("");
     const [source, setSource] = useState("all");
+    const [category, setCategory] = useState("all");
+    const [account, setAccount] = useState("all");
     const [page, setPage] = useState(1);
     const data = query.data;
     const entries =
@@ -65,15 +74,26 @@ export function BudgetView() {
     const filtered = entries.filter(
         (entry) =>
             (source === "all" || entry.source === source) &&
-            `${entry.name} ${entry.detail}`
+            (category === "all" || entry.category === category) &&
+            (account === "all" ||
+                (account === "unassigned"
+                    ? !data?.accounts.some((a) => a.id === entry.accountId)
+                    : entry.accountId === account)) &&
+            `${entry.name} ${entry.detail} ${entry.category} ${entry.merchant} ${data?.accounts.find((a) => a.id === entry.accountId)?.name ?? ""}`
                 .toLocaleLowerCase()
                 .includes(search.trim().toLocaleLowerCase()),
     );
     const visible = filtered.slice((page - 1) * 50, page * 50);
-    const hasFilters = search !== "" || source !== "all";
+    const hasFilters =
+        search !== "" ||
+        source !== "all" ||
+        category !== "all" ||
+        account !== "all";
     const reset = () => {
         setSearch("");
         setSource("all");
+        setCategory("all");
+        setAccount("all");
         setPage(1);
     };
     const linkedCount = entries.filter(
@@ -108,7 +128,7 @@ export function BudgetView() {
                     <BudgetInsights plan={data} />
                     <Section
                         title="One connected plan"
-                        description="Income and repayments update here when you change their original records."
+                        description="Income and repayments update from their original records. Organise each item by category and the account it uses."
                         actions={
                             <TextLink href="/bills">
                                 Open bills calendar
@@ -167,6 +187,56 @@ export function BudgetView() {
                                 ]}
                                 containerClassName="min-w-44"
                             />
+                            <ListSelectField
+                                label="Budget category"
+                                showLabel={false}
+                                value={category}
+                                onValueChange={(value) => {
+                                    setCategory(String(value));
+                                    setPage(1);
+                                }}
+                                items={[
+                                    { value: "all", label: "All categories" },
+                                    ...[
+                                        ...new Set(
+                                            entries.map((e) => e.category),
+                                        ),
+                                    ]
+                                        .sort()
+                                        .map((value) => ({
+                                            value,
+                                            label: value,
+                                        })),
+                                ]}
+                                containerClassName="min-w-44"
+                            />
+                            <ListSelectField
+                                label="Budget account"
+                                showLabel={false}
+                                value={account}
+                                onValueChange={(value) => {
+                                    setAccount(String(value));
+                                    setPage(1);
+                                }}
+                                items={[
+                                    { value: "all", label: "All accounts" },
+                                    {
+                                        value: "unassigned",
+                                        label: "Needs an account",
+                                    },
+                                    ...data.accounts
+                                        .filter((a) =>
+                                            entries.some(
+                                                (e) => e.accountId === a.id,
+                                            ),
+                                        )
+                                        .map((a) => ({
+                                            value: a.id,
+                                            label: a.name,
+                                        })),
+                                ]}
+                                containerClassName="min-w-44"
+                            />
                             {hasFilters && (
                                 <Button
                                     variant="ghost"
@@ -191,7 +261,8 @@ export function BudgetView() {
                                         <TableHead>
                                             Income or commitment
                                         </TableHead>
-                                        <TableHead>Source</TableHead>
+                                        <TableHead>Category</TableHead>
+                                        <TableHead>Account</TableHead>
                                         <TableHead className="text-right">
                                             Each payment
                                         </TableHead>
@@ -207,7 +278,11 @@ export function BudgetView() {
                                 </TableHeader>
                                 <TableBody>
                                     {visible.map((entry) => (
-                                        <PlanRow key={entry.id} entry={entry} />
+                                        <PlanRow
+                                            key={entry.id}
+                                            entry={entry}
+                                            plan={data}
+                                        />
                                     ))}
                                 </TableBody>
                             </Table>
@@ -247,6 +322,10 @@ export function BudgetView() {
                             onPage={setPage}
                         />
                     </Section>
+                    <div className="grid items-start gap-5 xl:grid-cols-2">
+                        <BudgetSavings plan={data} />
+                        <BudgetPayday plan={data} />
+                    </div>
                     <Notice>
                         Loan repayments include principal and interest. Rent is
                         shown before property costs and tax. Add those costs and
@@ -261,7 +340,13 @@ export function BudgetView() {
     );
 }
 
-function PlanRow({ entry }: { entry: PlanEntry }) {
+function PlanRow({
+    entry,
+    plan,
+}: {
+    entry: RoutedEntry;
+    plan: AllocationPlan;
+}) {
     return (
         <TableRow>
             <TableCell className="min-w-56 max-w-sm">
@@ -275,7 +360,10 @@ function PlanRow({ entry }: { entry: PlanEntry }) {
                     )}
                 </div>
                 <p className="mt-1 text-kumo-subtle text-sm leading-5">
-                    {entry.issue ?? entry.detail}
+                    {entry.issue ??
+                        (entry.merchant
+                            ? `${entry.merchant} · ${entry.detail}`
+                            : entry.detail)}
                 </p>
                 {!entry.schedule && !entry.issue && (
                     <p className="mt-1 text-kumo-subtle text-sm">
@@ -284,7 +372,19 @@ function PlanRow({ entry }: { entry: PlanEntry }) {
                 )}
             </TableCell>
             <TableCell className="text-kumo-subtle text-sm">
-                {sources[entry.source]}
+                {entry.category}
+                {sources[entry.source] !== entry.category && (
+                    <p className="mt-1 text-xs">{sources[entry.source]}</p>
+                )}
+            </TableCell>
+            <TableCell className="min-w-40 max-w-56 text-sm">
+                {plan.accounts.find(
+                    (a) =>
+                        a.id === entry.accountId &&
+                        a.currency === entry.currency,
+                )?.name ?? (
+                    <span className="text-kumo-subtle">Not assigned</span>
+                )}
             </TableCell>
             <TableCell className="whitespace-nowrap text-right tabular-nums">
                 {entry.amount === null
@@ -302,22 +402,25 @@ function PlanRow({ entry }: { entry: PlanEntry }) {
                     : `${entry.direction === "income" ? "+" : "−"}${money(entry.monthlyAmount, entry.currency)}`}
             </TableCell>
             <TableCell>
-                {entry.budget ? (
-                    <div className="flex justify-end gap-1">
-                        <BudgetDialog budget={entry.budget} />
-                        <ArchiveBudget budget={entry.budget} />
-                    </div>
-                ) : (
-                    <TextLink href={entry.href}>
-                        <span className="flex items-center gap-1 whitespace-nowrap">
-                            Manage
-                            <IconArrowUpRight
-                                className="size-3.5"
-                                aria-hidden="true"
-                            />
-                        </span>
-                    </TextLink>
-                )}
+                <div className="flex items-center justify-end gap-1">
+                    <BudgetAssignmentDialog entry={entry} plan={plan} />
+                    {entry.budget ? (
+                        <div className="flex justify-end gap-1">
+                            <BudgetDialog budget={entry.budget} />
+                            <ArchiveBudget budget={entry.budget} />
+                        </div>
+                    ) : (
+                        <TextLink href={entry.href}>
+                            <span className="flex items-center gap-1 whitespace-nowrap">
+                                Manage
+                                <IconArrowUpRight
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
+                            </span>
+                        </TextLink>
+                    )}
+                </div>
             </TableCell>
         </TableRow>
     );
