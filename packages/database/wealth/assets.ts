@@ -2,8 +2,56 @@ import "server-only";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
+import type { Tables } from "../types/supabase";
 import { saveLiability } from "./liabilities";
-import type { WealthCommand } from "./types";
+import type { PropertyDetails, VehicleDetails, WealthCommand } from "./types";
+
+const vehicleColumns = {
+    make: "make",
+    model: "model",
+    modelYear: "model_year",
+    buildYear: "build_year",
+    colour: "colour",
+    vin: "vin",
+    registrationNumber: "registration_number",
+    registrationState: "registration_state",
+    garagingState: "garaging_state",
+    averageAnnualKms: "average_annual_kms",
+    addedValueAccessories: "added_value_accessories",
+    condition: "condition",
+    registrationBudgetId: "registration_linked_budget",
+    insuranceBudgetId: "insurance_linked_budget",
+    servicingBudgetId: "servicing_linked_budget",
+} satisfies Record<keyof VehicleDetails, keyof Tables<"vehicle">>;
+const propertyColumns = {
+    addressLine1: "address_line_1",
+    addressLine2: "address_line_2",
+    addressCity: "address_city",
+    addressState: "address_state",
+    addressPostcode: "address_postcode",
+    moveInDate: "move_in_date",
+    moveOutDate: "move_out_date",
+    realestatePropertyId: "au_realestate_property_id",
+} satisfies Record<keyof PropertyDetails, keyof Tables<"property">>;
+
+/** Keep omitted fields intact for older callers; only explicit null clears a stored value. */
+function detailColumns<T extends object>(
+    data: Partial<T> | undefined,
+    mapping: Record<keyof T, string>,
+) {
+    const values: Record<string, string | number | null> = {};
+    if (!data) return values;
+    for (const key of Object.keys(mapping) as (keyof T)[]) {
+        const value: unknown = data[key];
+        if (
+            value === null ||
+            typeof value === "string" ||
+            typeof value === "number"
+        )
+            values[mapping[key]] = value;
+    }
+    return values;
+}
 
 type AssetCommand = Extract<WealthCommand, { action: `asset.${string}` }>;
 /** Asset and inline loan changes are one atomic operation, including the opening valuation. */
@@ -51,6 +99,50 @@ export async function writeAsset(
         return row.id;
     }
     const data = command.asset;
+    if (kind === "vehicle" && data.vehicle) {
+        const ids = [
+            ...new Set(
+                [
+                    data.vehicle.registrationBudgetId,
+                    data.vehicle.insuranceBudgetId,
+                    data.vehicle.servicingBudgetId,
+                ].filter((id): id is string => Boolean(id)),
+            ),
+        ];
+        if (ids.length) {
+            const budgets =
+                await sql`select id from public.budget where "user"=${user} and id in ${sql(ids)} and deleted_at is null and direction='expense' and currency=${data.currency}`;
+            if (budgets.length !== ids.length)
+                throw new DomainError(
+                    "Choose an active expense budget in the vehicle’s currency",
+                );
+        }
+    }
+    if (kind === "property" && data.property) {
+        const previous =
+            command.action === "asset.update"
+                ? requireRow(
+                      await sql<
+                          {
+                              move_in_date: string | null;
+                              move_out_date: string | null;
+                          }[]
+                      >`select move_in_date,move_out_date from public.property where id=${command.id} and "user"=${user}`,
+                  )
+                : null;
+        const moveIn =
+            data.property.moveInDate === undefined
+                ? previous?.move_in_date
+                : data.property.moveInDate;
+        const moveOut =
+            data.property.moveOutDate === undefined
+                ? previous?.move_out_date
+                : data.property.moveOutDate;
+        if (moveIn && moveOut && moveOut < moveIn)
+            throw new DomainError(
+                "Move-out date must be on or after move-in date",
+            );
+    }
     let links: string[] = [];
     if (command.action === "asset.update") {
         const history =
@@ -88,6 +180,11 @@ export async function writeAsset(
         name: data.name,
         currency: data.currency,
         valuation_date: data.valuationDate,
+        ...(kind === "vehicle"
+            ? detailColumns(data.vehicle, vehicleColumns)
+            : kind === "property"
+              ? detailColumns(data.property, propertyColumns)
+              : {}),
     };
     const values =
         kind === "other"

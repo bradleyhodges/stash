@@ -19,6 +19,14 @@ import type {
     FinanceInput,
     Liability,
 } from "@/lib/wealth/types";
+import {
+    assetIdentity,
+    PropertyAdditionalFields,
+    PropertyAddressFields,
+    readAssetDetails,
+    VehicleAdditionalFields,
+    VehicleIdentityFields,
+} from "./asset-detail-fields";
 import { CollectionFooter } from "./collection-footer";
 import { CurrencyField, LoanFields, readLoan } from "./common-fields";
 import {
@@ -32,6 +40,8 @@ import {
     SelectField,
     today,
 } from "./form";
+import motionStyles from "./form-motion.module.css";
+import { VehicleCostFields } from "./vehicle-cost-fields";
 import {
     EmptyState,
     LoadState,
@@ -152,6 +162,11 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
                                                 <div className="font-medium">
                                                     {asset.name}
                                                 </div>
+                                                {assetIdentity(asset) && (
+                                                    <div className="mt-1 max-w-sm text-kumo-subtle text-xs">
+                                                        {assetIdentity(asset)}
+                                                    </div>
+                                                )}
                                                 <div className="mt-1 text-kumo-subtle text-xs">
                                                     {asset.isPrimaryResidence
                                                         ? "Primary residence"
@@ -264,6 +279,7 @@ function AssetDialog({
                         ? asset.valuationDate
                         : fieldText(form, "valuationDate"),
                     isPrimaryResidence: form.get("primaryResidence") === "on",
+                    ...readAssetDetails(form, kind),
                 };
                 const liabilityIds = [
                     ...form.getAll("liabilityIds").map(String).filter(Boolean),
@@ -295,8 +311,14 @@ function AssetDialog({
             }}
         >
             <FormSection
-                title="Asset details"
-                description="Give it a recognisable name and record what you paid."
+                title={
+                    kind === "vehicle"
+                        ? "Vehicle details"
+                        : kind === "property"
+                          ? "Property details"
+                          : "Asset details"
+                }
+                description="Give it a recognisable name. Add the details you know; optional fields can be completed later."
             >
                 <Field
                     name="name"
@@ -312,6 +334,23 @@ function AssetDialog({
                     maxLength={160}
                     required
                 />
+                {kind === "vehicle" && (
+                    <VehicleIdentityFields value={asset?.vehicle} />
+                )}
+                {kind === "property" && (
+                    <PropertyAddressFields value={asset?.property} />
+                )}
+            </FormSection>
+            {kind === "vehicle" && (
+                <VehicleAdditionalFields value={asset?.vehicle} />
+            )}
+            {kind === "property" && (
+                <PropertyAdditionalFields value={asset?.property} />
+            )}
+            <FormSection
+                title="Value"
+                description="Record what you paid and the date of your current estimate."
+            >
                 <FormGrid>
                     <MoneyField
                         name="purchaseValue"
@@ -374,7 +413,7 @@ function AssetDialog({
                     {!asset && <option value="new">Create a loan now</option>}
                 </SelectField>
                 {financeMode === "existing" && (
-                    <div className="space-y-3">
+                    <div className={`${motionStyles.reveal} space-y-3`}>
                         <p className="text-kumo-subtle text-sm">
                             {kind === "property"
                                 ? "Select up to four loans for mortgage splits."
@@ -419,17 +458,20 @@ function AssetDialog({
                     </div>
                 )}
                 {financeMode === "new" && (
-                    <LoanFields
-                        type={
-                            kind === "property"
-                                ? "mortgage"
-                                : kind === "vehicle"
-                                  ? "vehicle"
-                                  : "other"
-                        }
-                    />
+                    <div className={motionStyles.reveal}>
+                        <LoanFields
+                            type={
+                                kind === "property"
+                                    ? "mortgage"
+                                    : kind === "vehicle"
+                                      ? "vehicle"
+                                      : "other"
+                            }
+                        />
+                    </div>
                 )}
             </FormSection>
+            {kind === "vehicle" && <VehicleCostFields value={asset?.vehicle} />}
         </EntryDialog>
     );
 }

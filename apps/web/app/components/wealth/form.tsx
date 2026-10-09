@@ -27,6 +27,7 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
+import motionStyles from "./form-motion.module.css";
 import { InfoPopover } from "./info-popover";
 
 /** Keeps a request key stable after a failed save, making a network retry safe. */
@@ -82,6 +83,7 @@ export function EntryDialog({
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 <form
+                    aria-busy={pending}
                     onInvalidCapture={(event) => {
                         // Reveal optional controls before native validation focuses them.
                         if (!(event.target instanceof HTMLElement)) return;
@@ -125,18 +127,19 @@ export function EntryDialog({
                         {error && (
                             <p
                                 role="alert"
-                                className="text-destructive text-sm"
+                                className={`${motionStyles.reveal} text-destructive text-sm`}
                             >
                                 {error}
                             </p>
                         )}
                     </div>
-                    <DialogFooter className="shrink-0 border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
+                    <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
                         <Button
                             type="button"
                             variant="secondary"
                             disabled={pending}
                             onClick={() => setOpen(false)}
+                            className="min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]"
                         >
                             Cancel
                         </Button>
@@ -144,8 +147,9 @@ export function EntryDialog({
                             type="submit"
                             variant="primary"
                             loading={pending}
+                            className="min-h-10 min-w-24 justify-center motion-safe:transition-transform motion-safe:active:scale-[0.96]"
                         >
-                            {submitLabel}
+                            {pending ? "Saving…" : submitLabel}
                         </Button>
                     </DialogFooter>
                 </form>
@@ -269,7 +273,9 @@ export function OptionalFields({
     children: ReactNode;
 }) {
     return (
-        <details className="group rounded-lg border border-kumo-line">
+        <details
+            className={`${motionStyles.disclosure} group rounded-lg border border-kumo-line`}
+        >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                 <span>
                     <span className="block font-medium text-sm">{title}</span>

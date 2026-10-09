@@ -22,6 +22,7 @@ async function main() {
             const normalized = {
                 ...direct,
                 accounts: direct.accounts.map(({ institutionLogo, ...a }) => a),
+                assets: direct.assets.map(({ vehicle, property, ...a }) => a),
             };
             assert.deepEqual(
                 normalized,

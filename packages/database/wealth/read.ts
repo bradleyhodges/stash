@@ -31,6 +31,16 @@ export function propertyAsset(row: Tables<"property">): Asset {
             row.loan4_linked_liability,
         ].filter(defined),
         isPrimaryResidence: row.is_primary_residence,
+        property: {
+            addressLine1: row.address_line_1,
+            addressLine2: row.address_line_2,
+            addressCity: row.address_city,
+            addressState: row.address_state,
+            addressPostcode: row.address_postcode,
+            moveInDate: row.move_in_date,
+            moveOutDate: row.move_out_date,
+            realestatePropertyId: row.au_realestate_property_id,
+        },
     };
 }
 export function vehicleAsset(row: Tables<"vehicle">): Asset {
@@ -44,6 +54,23 @@ export function vehicleAsset(row: Tables<"vehicle">): Asset {
         valuationDate: row.valuation_date,
         liabilityIds: [row.loan_linked_liability].filter(defined),
         isPrimaryResidence: false,
+        vehicle: {
+            make: row.make,
+            model: row.model,
+            modelYear: row.model_year,
+            buildYear: row.build_year,
+            colour: row.colour,
+            vin: row.vin,
+            registrationNumber: row.registration_number,
+            registrationState: row.registration_state,
+            garagingState: row.garaging_state,
+            averageAnnualKms: row.average_annual_kms,
+            addedValueAccessories: row.added_value_accessories,
+            condition: row.condition,
+            registrationBudgetId: row.registration_linked_budget,
+            insuranceBudgetId: row.insurance_linked_budget,
+            servicingBudgetId: row.servicing_linked_budget,
+        },
     };
 }
 export function otherAsset(row: Tables<"other_asset">): Asset {

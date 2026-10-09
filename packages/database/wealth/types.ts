@@ -24,6 +24,37 @@ export interface Asset {
     valuationDate: string | null;
     liabilityIds: string[];
     isPrimaryResidence: boolean;
+    vehicle?: VehicleDetails;
+    property?: PropertyDetails;
+}
+/** Existing vehicle columns, distinct from values and linked finance. */
+export interface VehicleDetails {
+    make: string | null;
+    model: string | null;
+    modelYear: number | null;
+    buildYear: number | null;
+    colour: string | null;
+    vin: string | null;
+    registrationNumber: string | null;
+    registrationState: string | null;
+    garagingState: string | null;
+    averageAnnualKms: number | null;
+    addedValueAccessories: number | null;
+    /** 1 = very poor; 10 = pristine, as new. */
+    condition: number | null;
+    registrationBudgetId: string | null;
+    insuranceBudgetId: string | null;
+    servicingBudgetId: string | null;
+}
+export interface PropertyDetails {
+    addressLine1: string | null;
+    addressLine2: string | null;
+    addressCity: string | null;
+    addressState: string | null;
+    addressPostcode: string | null;
+    moveInDate: string | null;
+    moveOutDate: string | null;
+    realestatePropertyId: string | null;
 }
 export interface Liability {
     id: string;
@@ -215,7 +246,14 @@ export interface WealthState {
     >;
 }
 
-export type AssetInput = Omit<Asset, "id" | "liabilityIds">;
+/** Omitted details are preserved on update; explicit null clears an optional field. */
+export type AssetInput = Omit<
+    Asset,
+    "id" | "liabilityIds" | "vehicle" | "property"
+> & {
+    vehicle?: Partial<VehicleDetails>;
+    property?: Partial<PropertyDetails>;
+};
 export type LiabilityInput = Omit<
     Liability,
     "id" | "effectiveBalance" | "bankObservedAt" | "bankFreshness"

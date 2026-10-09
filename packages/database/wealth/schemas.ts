@@ -44,6 +44,41 @@ const links = z
         (values) => new Set(values).size === values.length,
         "Select each liability once",
     );
+const optionalText = (max: number) =>
+    z
+        .string()
+        .trim()
+        .max(max)
+        .transform((value) => value || null)
+        .nullable();
+const year = z.number().int().min(1885).max(2100).nullable();
+const vehicleDetails = z.strictObject({
+    make: optionalText(100),
+    model: optionalText(160),
+    modelYear: year,
+    buildYear: year,
+    colour: optionalText(80),
+    vin: optionalText(32),
+    registrationNumber: optionalText(32),
+    registrationState: optionalText(80),
+    garagingState: optionalText(80),
+    averageAnnualKms: z.number().int().min(0).max(1_000_000).nullable(),
+    addedValueAccessories: money.nullable(),
+    condition: z.number().int().min(1).max(10).nullable(),
+    registrationBudgetId: id.nullable(),
+    insuranceBudgetId: id.nullable(),
+    servicingBudgetId: id.nullable(),
+});
+const propertyDetails = z.strictObject({
+    addressLine1: optionalText(240),
+    addressLine2: optionalText(240),
+    addressCity: optionalText(120),
+    addressState: optionalText(80),
+    addressPostcode: optionalText(20),
+    moveInDate: date.nullable(),
+    moveOutDate: date.nullable(),
+    realestatePropertyId: optionalText(100),
+});
 const asset = z.strictObject({
     kind,
     name,
@@ -52,6 +87,8 @@ const asset = z.strictObject({
     currentValue: money,
     valuationDate: date.nullable(),
     isPrimaryResidence: z.boolean(),
+    vehicle: vehicleDetails.partial().optional(),
+    property: propertyDetails.partial().optional(),
 });
 const liability = z.strictObject({
     name,
@@ -221,6 +258,26 @@ export const wealthCommandSchema = z
     ])
     .superRefine((command, context) => {
         if (
+            command.action === "asset.create" ||
+            command.action === "asset.update"
+        ) {
+            for (const detail of ["vehicle", "property"] as const) {
+                if (command.asset[detail] && command.asset.kind !== detail)
+                    context.addIssue({
+                        code: "custom",
+                        path: ["asset", detail],
+                        message: `These details only apply to ${detail} assets`,
+                    });
+            }
+            const p = command.asset.property;
+            if (p?.moveInDate && p.moveOutDate && p.moveOutDate < p.moveInDate)
+                context.addIssue({
+                    code: "custom",
+                    path: ["asset", "property", "moveOutDate"],
+                    message: "Move-out date must be on or after move-in date",
+                });
+        }
+        if (
             (command.action === "asset.create" ||
                 command.action === "asset.update") &&
             command.asset.kind !== "property"
@@ -264,9 +321,16 @@ export const wealthPaginationSchema = z.strictObject({
 });
 
 const numeric = z.number().finite();
-/** Validate the shaped RPC result before it crosses into the client. */
+/** Validate the shaped repository result before it crosses into the client. */
 export const wealthStateSchema = z.object({
-    assets: z.array(asset.extend({ id, liabilityIds: links })),
+    assets: z.array(
+        asset.extend({
+            id,
+            liabilityIds: links,
+            vehicle: vehicleDetails.optional(),
+            property: propertyDetails.optional(),
+        }),
+    ),
     liabilities: z.array(
         liability.extend({
             id,

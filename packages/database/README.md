@@ -10,6 +10,7 @@ Application behaviour belongs in TypeScript in this repository. Supabase service
 | Response fields, pagination and parent names in history | `wealth/read.ts` |
 | AUD totals, currency exclusions and freshness | `wealth/summary.ts` |
 | Assets, valuation history and inline finance | `wealth/assets.ts` |
+| Vehicle/property identity fields and owned running-cost budget options | `wealth/types.ts`, `wealth/schemas.ts`, `wealth/read.ts`, `wealth/assets.ts`, `wealth/asset-options.ts` |
 | Liabilities, linked accounts and payments | `wealth/liabilities.ts` |
 | Trades, dividends and super contributions | `wealth/investments.ts` |
 | Budgets, goals and planning settings | `wealth/planning.ts` |
@@ -18,6 +19,14 @@ Application behaviour belongs in TypeScript in this repository. Supabase service
 | Transaction routing, idempotency and request limits | `wealth/write.ts` |
 
 The web entry point is `apps/web/app/api/wealth/route.ts`. Its authentication/error adapter is `apps/web/lib/wealth/server.ts`. Bank logos come from `redbark_account.institution_logo` in the cached database. Reading the accounts page does not contact Redbark.
+
+## Asset form coverage
+
+Vehicle forms capture make/model, model/build year, colour, VIN/chassis number, registration and garaging regions, annual kilometres, accessories value, condition (1 = very poor; 10 = pristine/as new), and registration/insurance/servicing budget links. Property forms capture both address lines, suburb/city, state, postcode, move-in/out dates and the optional realestate.com.au property reference. Other assets and super accounts expose all current user-editable domain columns. IDs, owners, timestamps and archive markers are system-managed.
+
+The legacy `is_manage_value` column is preserved but deliberately has no editable UI: an automatic valuation provider is not implemented. Saving a property reference, condition or accessory value does not imply automatic valuation or add value twice. Rental configuration remains in Income. Optional detail keys omitted by an older client are preserved; explicit null clears them. Budget associations are checked for ownership, active expense status and matching currency inside the asset transaction. Form fields live in `apps/web/app/components/wealth/asset-detail-fields.tsx`; budget choices use `/api/wealth/asset-options`, independently of portfolio pagination.
+
+Run `pnpm exec tsx tests/asset-details.integration.ts` from this package with `NODE_OPTIONS=--conditions=react-server` for rollback-only persistence verification.
 
 ## Transactions
 
