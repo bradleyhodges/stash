@@ -7,6 +7,8 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 let nextConfig: NextConfig = withLogging({
     ...config,
+    distDir: process.env.STASH_NEXT_DIST_DIR || ".next",
+    typescript: { ignoreBuildErrors: false },
     outputFileTracingRoot: repoRoot,
     serverExternalPackages: [
         ...(config.serverExternalPackages ?? []),
