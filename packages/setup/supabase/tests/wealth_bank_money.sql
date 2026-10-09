@@ -1,3 +1,4 @@
+-- Requires 20261009110000_domain_table_names.sql; public wealth RPCs remain unchanged.
 begin;
 set local role service_role;
 do $$ declare

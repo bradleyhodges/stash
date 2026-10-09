@@ -1,3 +1,4 @@
+-- Requires 20261009110000_domain_table_names.sql; public wealth RPCs remain unchanged.
 -- Synthetic users only. Everything, including test records and requests, is rolled back.
 begin;
 set local role service_role;
@@ -43,7 +44,7 @@ begin
 
  command:=jsonb_build_object('action','liability.payment','requestId',gen_random_uuid(),'id',debt_id,'principal',100,'interest',10,'fees',2,'date',today);
  result:=public.wealth_command(owner_a,command); retry:=public.wealth_command(owner_a,command);
- if result<>retry or (select current_balance from public.liability where id=debt_id)<>900 or (select count(*) from public.wealth_liability_payment where "user"=owner_a)<>1 then raise exception 'FAIL payment retry'; end if;
+ if result<>retry or (select current_balance from public.liability where id=debt_id)<>900 or (select count(*) from public.liability_payment where "user"=owner_a)<>1 then raise exception 'FAIL payment retry'; end if;
  rejected:=false;
  begin perform public.wealth_command(owner_a,command||'{"principal":101}'::jsonb);
  exception when sqlstate 'P0001' then rejected:=true; end;
@@ -59,12 +60,12 @@ begin
 
  command:=jsonb_build_object('action','investment.trade','requestId',gen_random_uuid(),'symbol','TEST','name','Test holding','type','etf','currency','AUD','side','buy','units',2.5,'price',10,'fees',1,'date',today);
  result:=public.wealth_command(owner_a,command); retry:=public.wealth_command(owner_a,command);
- select id into holding_id from public.wealth_holding where "user"=owner_a;
- if result<>retry or (select units from public.wealth_holding where id=holding_id)<>2.5 then raise exception 'FAIL trade retry'; end if;
+ select id into holding_id from public.holding where "user"=owner_a;
+ if result<>retry or (select units from public.holding where id=holding_id)<>2.5 then raise exception 'FAIL trade retry'; end if;
  rejected:=false;
  begin perform public.wealth_command(owner_a,command||jsonb_build_object('requestId',gen_random_uuid(),'side','sell','units',3));
  exception when sqlstate 'P0001' then rejected:=true; end;
- if not rejected or (select units from public.wealth_holding where id=holding_id)<>2.5 then raise exception 'FAIL oversell'; end if;
+ if not rejected or (select units from public.holding where id=holding_id)<>2.5 then raise exception 'FAIL oversell'; end if;
  rejected:=false;
  begin perform public.wealth_command(owner_a,command||jsonb_build_object('requestId',gen_random_uuid(),'date',(current_date-1)::text));
  exception when sqlstate 'P0001' then rejected:=true; end;
@@ -74,11 +75,11 @@ begin
  exception when sqlstate 'P0001' then rejected:=true; end;
  if not rejected then raise exception 'FAIL cross-owner holding'; end if;
  perform public.wealth_command(owner_a,command||jsonb_build_object('requestId',gen_random_uuid(),'side','sell','units',0.5));
- if (select units from public.wealth_holding where id=holding_id)<>2 then raise exception 'FAIL fractional sale'; end if;
+ if (select units from public.holding where id=holding_id)<>2 then raise exception 'FAIL fractional sale'; end if;
  result:=public.wealth_command(owner_a,jsonb_build_object('action','super.create','requestId',gen_random_uuid(),'account',jsonb_build_object('name','Test super','currency','AUD','balance',500,'balanceDate',today))); super_id:=result->>'id';
  command:=jsonb_build_object('action','super.contribution','requestId',gen_random_uuid(),'accountId',super_id,'type','employer','amount',100,'tax',15,'date',today);
  result:=public.wealth_command(owner_a,command); retry:=public.wealth_command(owner_a,command);
- if result<>retry or (select balance from public.wealth_super_account where id=super_id)<>500 or (select count(*) from public.wealth_super_contribution where "user"=owner_a)<>1 then raise exception 'FAIL ledger-only super contribution'; end if;
+ if result<>retry or (select balance from public.super_account where id=super_id)<>500 or (select count(*) from public.super_contribution where "user"=owner_a)<>1 then raise exception 'FAIL ledger-only super contribution'; end if;
  rejected:=false;
  begin perform public.wealth_command(owner_b,command||jsonb_build_object('requestId',gen_random_uuid()));
  exception when sqlstate 'P0001' then rejected:=true; end;
@@ -96,7 +97,7 @@ begin
  rejected:=false;
  begin perform public.wealth_state('missing-owner'); exception when sqlstate 'P0001' then rejected:=true; end;
  if not rejected then raise exception 'FAIL missing user'; end if;
- if has_function_privilege('anon','public.wealth_command(text,jsonb)','execute') or has_function_privilege('authenticated','public.wealth_state(text,integer,integer)','execute') or has_table_privilege('anon','public.wealth_budget','select') then raise exception 'FAIL browser privileges'; end if;
+ if has_function_privilege('anon','public.wealth_command(text,jsonb)','execute') or has_function_privilege('authenticated','public.wealth_state(text,integer,integer)','execute') or has_table_privilege('anon','public.budget','select') then raise exception 'FAIL browser privileges'; end if;
  if not has_function_privilege('service_role','public.wealth_command(text,jsonb)','execute') then raise exception 'FAIL service role grant'; end if;
 end $$;
 rollback;

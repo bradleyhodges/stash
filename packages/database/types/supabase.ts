@@ -70,6 +70,44 @@ export type Database = {
                     },
                 ];
             };
+            asset_valuation: {
+                Row: {
+                    asset_id: string;
+                    created_at: string;
+                    date: string;
+                    id: string;
+                    kind: string;
+                    user: string;
+                    value: number;
+                };
+                Insert: {
+                    asset_id: string;
+                    created_at?: string;
+                    date: string;
+                    id?: string;
+                    kind: string;
+                    user: string;
+                    value: number;
+                };
+                Update: {
+                    asset_id?: string;
+                    created_at?: string;
+                    date?: string;
+                    id?: string;
+                    kind?: string;
+                    user?: string;
+                    value?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "asset_valuation_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             Authenticator: {
                 Row: {
                     counter: number;
@@ -108,6 +146,108 @@ export type Database = {
                         isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
+                    },
+                ];
+            };
+            budget: {
+                Row: {
+                    amount: number;
+                    created_at: string;
+                    currency: string;
+                    deleted_at: string | null;
+                    direction: string;
+                    frequency: string;
+                    id: string;
+                    name: string;
+                    next_due: string;
+                    user: string;
+                };
+                Insert: {
+                    amount: number;
+                    created_at?: string;
+                    currency?: string;
+                    deleted_at?: string | null;
+                    direction: string;
+                    frequency: string;
+                    id?: string;
+                    name: string;
+                    next_due: string;
+                    user: string;
+                };
+                Update: {
+                    amount?: number;
+                    created_at?: string;
+                    currency?: string;
+                    deleted_at?: string | null;
+                    direction?: string;
+                    frequency?: string;
+                    id?: string;
+                    name?: string;
+                    next_due?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "budget_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            dividend: {
+                Row: {
+                    amount: number;
+                    created_at: string;
+                    date: string;
+                    franking: number;
+                    holding_id: string;
+                    id: string;
+                    user: string;
+                    withheld: number;
+                };
+                Insert: {
+                    amount: number;
+                    created_at?: string;
+                    date: string;
+                    franking: number;
+                    holding_id: string;
+                    id?: string;
+                    user: string;
+                    withheld: number;
+                };
+                Update: {
+                    amount?: number;
+                    created_at?: string;
+                    date?: string;
+                    franking?: number;
+                    holding_id?: string;
+                    id?: string;
+                    user?: string;
+                    withheld?: number;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "dividend_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "dividend_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "holding";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "dividend_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "holding_dto";
+                        referencedColumns: ["user", "id"];
                     },
                 ];
             };
@@ -235,6 +375,13 @@ export type Database = {
                         foreignKeyName: "employment_linked_pay_account_fkey";
                         columns: ["linked_pay_account"];
                         isOneToOne: false;
+                        referencedRelation: "bank_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "employment_linked_pay_account_fkey";
+                        columns: ["linked_pay_account"];
+                        isOneToOne: false;
                         referencedRelation: "redbark_account";
                         referencedColumns: ["id"];
                     },
@@ -246,14 +393,54 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                     {
-                        foreignKeyName: "employment_linked_pay_account_fkey";
-                        columns: ["linked_pay_account"];
+                        foreignKeyName: "employment_user_fkey";
+                        columns: ["user"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_account_dto";
+                        referencedRelation: "User";
                         referencedColumns: ["id"];
                     },
+                ];
+            };
+            holding: {
+                Row: {
+                    created_at: string;
+                    currency: string;
+                    current_price: number;
+                    id: string;
+                    name: string;
+                    price_date: string | null;
+                    symbol: string;
+                    type: string;
+                    units: number;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    currency?: string;
+                    current_price: number;
+                    id?: string;
+                    name: string;
+                    price_date?: string | null;
+                    symbol: string;
+                    type: string;
+                    units?: number;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    currency?: string;
+                    current_price?: number;
+                    id?: string;
+                    name?: string;
+                    price_date?: string | null;
+                    symbol?: string;
+                    type?: string;
+                    units?: number;
+                    user?: string;
+                };
+                Relationships: [
                     {
-                        foreignKeyName: "employment_user_fkey";
+                        foreignKeyName: "holding_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -348,6 +535,13 @@ export type Database = {
                         foreignKeyName: "liability_linked_account_fkey";
                         columns: ["linked_account"];
                         isOneToOne: false;
+                        referencedRelation: "bank_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "liability_linked_account_fkey";
+                        columns: ["linked_account"];
+                        isOneToOne: false;
                         referencedRelation: "redbark_account";
                         referencedColumns: ["id"];
                     },
@@ -359,18 +553,66 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                     {
-                        foreignKeyName: "liability_linked_account_fkey";
-                        columns: ["linked_account"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_account_dto";
-                        referencedColumns: ["id"];
-                    },
-                    {
                         foreignKeyName: "liability_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
+                    },
+                ];
+            };
+            liability_payment: {
+                Row: {
+                    created_at: string;
+                    date: string;
+                    fees: number;
+                    id: string;
+                    interest: number;
+                    liability_id: string;
+                    principal: number;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    date: string;
+                    fees: number;
+                    id?: string;
+                    interest: number;
+                    liability_id: string;
+                    principal: number;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    date?: string;
+                    fees?: number;
+                    id?: string;
+                    interest?: number;
+                    liability_id?: string;
+                    principal?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "liability_payment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "liability_payment_user_liability_id_fkey";
+                        columns: ["user", "liability_id"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "liability_payment_user_liability_id_fkey";
+                        columns: ["user", "liability_id"];
+                        isOneToOne: false;
+                        referencedRelation: "liability_dto";
+                        referencedColumns: ["user", "id"];
                     },
                 ];
             };
@@ -522,6 +764,67 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            other_asset: {
+                Row: {
+                    created_at: string;
+                    currency: string;
+                    current_value: number;
+                    deleted_at: string | null;
+                    id: string;
+                    linked_liability: string | null;
+                    name: string;
+                    purchase_value: number;
+                    user: string;
+                    valuation_date: string | null;
+                };
+                Insert: {
+                    created_at?: string;
+                    currency?: string;
+                    current_value: number;
+                    deleted_at?: string | null;
+                    id?: string;
+                    linked_liability?: string | null;
+                    name: string;
+                    purchase_value: number;
+                    user: string;
+                    valuation_date?: string | null;
+                };
+                Update: {
+                    created_at?: string;
+                    currency?: string;
+                    current_value?: number;
+                    deleted_at?: string | null;
+                    id?: string;
+                    linked_liability?: string | null;
+                    name?: string;
+                    purchase_value?: number;
+                    user?: string;
+                    valuation_date?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "other_asset_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "other_asset_user_linked_liability_fkey";
+                        columns: ["user", "linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "other_asset_user_linked_liability_fkey";
+                        columns: ["user", "linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                ];
+            };
             property: {
                 Row: {
                     address_city: string | null;
@@ -619,7 +922,7 @@ export type Database = {
                         foreignKeyName: "property_loan1_linked_liability_fkey";
                         columns: ["loan1_linked_liability"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_liability_dto";
+                        referencedRelation: "liability_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -633,7 +936,7 @@ export type Database = {
                         foreignKeyName: "property_loan2_linked_liability_fkey";
                         columns: ["loan2_linked_liability"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_liability_dto";
+                        referencedRelation: "liability_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -647,7 +950,7 @@ export type Database = {
                         foreignKeyName: "property_loan3_linked_liability_fkey";
                         columns: ["loan3_linked_liability"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_liability_dto";
+                        referencedRelation: "liability_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -661,7 +964,7 @@ export type Database = {
                         foreignKeyName: "property_loan4_linked_liability_fkey";
                         columns: ["loan4_linked_liability"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_liability_dto";
+                        referencedRelation: "liability_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -700,14 +1003,14 @@ export type Database = {
                         foreignKeyName: "recurring_decision_budget_id_fkey";
                         columns: ["budget_id"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_budget";
+                        referencedRelation: "budget";
                         referencedColumns: ["id"];
                     },
                     {
                         foreignKeyName: "recurring_decision_budget_id_fkey";
                         columns: ["budget_id"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_budget_dto";
+                        referencedRelation: "budget_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -1489,6 +1792,157 @@ export type Database = {
                     },
                 ];
             };
+            super_account: {
+                Row: {
+                    balance: number;
+                    balance_date: string;
+                    created_at: string;
+                    currency: string;
+                    id: string;
+                    name: string;
+                    user: string;
+                };
+                Insert: {
+                    balance: number;
+                    balance_date: string;
+                    created_at?: string;
+                    currency?: string;
+                    id?: string;
+                    name: string;
+                    user: string;
+                };
+                Update: {
+                    balance?: number;
+                    balance_date?: string;
+                    created_at?: string;
+                    currency?: string;
+                    id?: string;
+                    name?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "super_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            super_contribution: {
+                Row: {
+                    account_id: string;
+                    amount: number;
+                    created_at: string;
+                    date: string;
+                    id: string;
+                    tax: number;
+                    type: string;
+                    user: string;
+                };
+                Insert: {
+                    account_id: string;
+                    amount: number;
+                    created_at?: string;
+                    date: string;
+                    id?: string;
+                    tax: number;
+                    type: string;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string;
+                    amount?: number;
+                    created_at?: string;
+                    date?: string;
+                    id?: string;
+                    tax?: number;
+                    type?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "super_contribution_user_account_id_fkey";
+                        columns: ["user", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "super_account";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "super_contribution_user_account_id_fkey";
+                        columns: ["user", "account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "super_account_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "super_contribution_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            trade: {
+                Row: {
+                    created_at: string;
+                    date: string;
+                    fees: number;
+                    holding_id: string;
+                    id: string;
+                    price: number;
+                    side: string;
+                    units: number;
+                    user: string;
+                };
+                Insert: {
+                    created_at?: string;
+                    date: string;
+                    fees: number;
+                    holding_id: string;
+                    id?: string;
+                    price: number;
+                    side: string;
+                    units: number;
+                    user: string;
+                };
+                Update: {
+                    created_at?: string;
+                    date?: string;
+                    fees?: number;
+                    holding_id?: string;
+                    id?: string;
+                    price?: number;
+                    side?: string;
+                    units?: number;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "trade_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "trade_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "holding";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "trade_user_holding_id_fkey";
+                        columns: ["user", "holding_id"];
+                        isOneToOne: false;
+                        referencedRelation: "holding_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                ];
+            };
             transaction_annotation: {
                 Row: {
                     account_id: string;
@@ -1642,8 +2096,11 @@ export type Database = {
                     crypto_trans_fee: number | null;
                     emergency_fund_months: number | null;
                     eoy_cash_goal: number | null;
+                    is_has_private_health: boolean | null;
+                    is_stripe_integration_enabled: boolean;
                     modified_at: string;
                     start_of_week: number;
+                    stripe_api_key: string | null;
                     user: string;
                 };
                 Insert: {
@@ -1668,8 +2125,11 @@ export type Database = {
                     crypto_trans_fee?: number | null;
                     emergency_fund_months?: number | null;
                     eoy_cash_goal?: number | null;
+                    is_has_private_health?: boolean | null;
+                    is_stripe_integration_enabled?: boolean;
                     modified_at?: string;
                     start_of_week?: number;
+                    stripe_api_key?: string | null;
                     user: string;
                 };
                 Update: {
@@ -1694,8 +2154,11 @@ export type Database = {
                     crypto_trans_fee?: number | null;
                     emergency_fund_months?: number | null;
                     eoy_cash_goal?: number | null;
+                    is_has_private_health?: boolean | null;
+                    is_stripe_integration_enabled?: boolean;
                     modified_at?: string;
                     start_of_week?: number;
+                    stripe_api_key?: string | null;
                     user?: string;
                 };
                 Relationships: [
@@ -1876,7 +2339,7 @@ export type Database = {
                         foreignKeyName: "vehicle_loan_linked_liability_fkey";
                         columns: ["loan_linked_liability"];
                         isOneToOne: false;
-                        referencedRelation: "wealth_liability_dto";
+                        referencedRelation: "liability_dto";
                         referencedColumns: ["id"];
                     },
                     {
@@ -1905,108 +2368,6 @@ export type Database = {
                     token?: string;
                 };
                 Relationships: [];
-            };
-            wealth_budget: {
-                Row: {
-                    amount: number;
-                    created_at: string;
-                    currency: string;
-                    deleted_at: string | null;
-                    direction: string;
-                    frequency: string;
-                    id: string;
-                    name: string;
-                    next_due: string;
-                    user: string;
-                };
-                Insert: {
-                    amount: number;
-                    created_at?: string;
-                    currency?: string;
-                    deleted_at?: string | null;
-                    direction: string;
-                    frequency: string;
-                    id?: string;
-                    name: string;
-                    next_due: string;
-                    user: string;
-                };
-                Update: {
-                    amount?: number;
-                    created_at?: string;
-                    currency?: string;
-                    deleted_at?: string | null;
-                    direction?: string;
-                    frequency?: string;
-                    id?: string;
-                    name?: string;
-                    next_due?: string;
-                    user?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_budget_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_dividend: {
-                Row: {
-                    amount: number;
-                    created_at: string;
-                    date: string;
-                    franking: number;
-                    holding_id: string;
-                    id: string;
-                    user: string;
-                    withheld: number;
-                };
-                Insert: {
-                    amount: number;
-                    created_at?: string;
-                    date: string;
-                    franking: number;
-                    holding_id: string;
-                    id?: string;
-                    user: string;
-                    withheld: number;
-                };
-                Update: {
-                    amount?: number;
-                    created_at?: string;
-                    date?: string;
-                    franking?: number;
-                    holding_id?: string;
-                    id?: string;
-                    user?: string;
-                    withheld?: number;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_dividend_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_dividend_user_holding_id_fkey";
-                        columns: ["user", "holding_id"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_holding";
-                        referencedColumns: ["user", "id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_dividend_user_holding_id_fkey";
-                        columns: ["user", "holding_id"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_holding_dto";
-                        referencedColumns: ["user", "id"];
-                    },
-                ];
             };
             wealth_goal: {
                 Row: {
@@ -2049,169 +2410,6 @@ export type Database = {
                         isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_holding: {
-                Row: {
-                    created_at: string;
-                    currency: string;
-                    current_price: number;
-                    id: string;
-                    name: string;
-                    price_date: string | null;
-                    symbol: string;
-                    type: string;
-                    units: number;
-                    user: string;
-                };
-                Insert: {
-                    created_at?: string;
-                    currency?: string;
-                    current_price: number;
-                    id?: string;
-                    name: string;
-                    price_date?: string | null;
-                    symbol: string;
-                    type: string;
-                    units?: number;
-                    user: string;
-                };
-                Update: {
-                    created_at?: string;
-                    currency?: string;
-                    current_price?: number;
-                    id?: string;
-                    name?: string;
-                    price_date?: string | null;
-                    symbol?: string;
-                    type?: string;
-                    units?: number;
-                    user?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_holding_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_liability_payment: {
-                Row: {
-                    created_at: string;
-                    date: string;
-                    fees: number;
-                    id: string;
-                    interest: number;
-                    liability_id: string;
-                    principal: number;
-                    user: string;
-                };
-                Insert: {
-                    created_at?: string;
-                    date: string;
-                    fees: number;
-                    id?: string;
-                    interest: number;
-                    liability_id: string;
-                    principal: number;
-                    user: string;
-                };
-                Update: {
-                    created_at?: string;
-                    date?: string;
-                    fees?: number;
-                    id?: string;
-                    interest?: number;
-                    liability_id?: string;
-                    principal?: number;
-                    user?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_liability_payment_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_liability_payment_user_liability_id_fkey";
-                        columns: ["user", "liability_id"];
-                        isOneToOne: false;
-                        referencedRelation: "liability";
-                        referencedColumns: ["user", "id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_liability_payment_user_liability_id_fkey";
-                        columns: ["user", "liability_id"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_liability_dto";
-                        referencedColumns: ["user", "id"];
-                    },
-                ];
-            };
-            wealth_other_asset: {
-                Row: {
-                    created_at: string;
-                    currency: string;
-                    current_value: number;
-                    deleted_at: string | null;
-                    id: string;
-                    linked_liability: string | null;
-                    name: string;
-                    purchase_value: number;
-                    user: string;
-                    valuation_date: string | null;
-                };
-                Insert: {
-                    created_at?: string;
-                    currency?: string;
-                    current_value: number;
-                    deleted_at?: string | null;
-                    id?: string;
-                    linked_liability?: string | null;
-                    name: string;
-                    purchase_value: number;
-                    user: string;
-                    valuation_date?: string | null;
-                };
-                Update: {
-                    created_at?: string;
-                    currency?: string;
-                    current_value?: number;
-                    deleted_at?: string | null;
-                    id?: string;
-                    linked_liability?: string | null;
-                    name?: string;
-                    purchase_value?: number;
-                    user?: string;
-                    valuation_date?: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_other_asset_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_other_asset_user_linked_liability_fkey";
-                        columns: ["user", "linked_liability"];
-                        isOneToOne: false;
-                        referencedRelation: "liability";
-                        referencedColumns: ["user", "id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_other_asset_user_linked_liability_fkey";
-                        columns: ["user", "linked_liability"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_liability_dto";
-                        referencedColumns: ["user", "id"];
                     },
                 ];
             };
@@ -2373,197 +2571,148 @@ export type Database = {
                     },
                 ];
             };
-            wealth_super_account: {
-                Row: {
-                    balance: number;
-                    balance_date: string;
-                    created_at: string;
-                    currency: string;
-                    id: string;
-                    name: string;
-                    user: string;
-                };
-                Insert: {
-                    balance: number;
-                    balance_date: string;
-                    created_at?: string;
-                    currency?: string;
-                    id?: string;
-                    name: string;
-                    user: string;
-                };
-                Update: {
-                    balance?: number;
-                    balance_date?: string;
-                    created_at?: string;
-                    currency?: string;
-                    id?: string;
-                    name?: string;
-                    user?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_super_account_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_super_contribution: {
-                Row: {
-                    account_id: string;
-                    amount: number;
-                    created_at: string;
-                    date: string;
-                    id: string;
-                    tax: number;
-                    type: string;
-                    user: string;
-                };
-                Insert: {
-                    account_id: string;
-                    amount: number;
-                    created_at?: string;
-                    date: string;
-                    id?: string;
-                    tax: number;
-                    type: string;
-                    user: string;
-                };
-                Update: {
-                    account_id?: string;
-                    amount?: number;
-                    created_at?: string;
-                    date?: string;
-                    id?: string;
-                    tax?: number;
-                    type?: string;
-                    user?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_super_contribution_user_account_id_fkey";
-                        columns: ["user", "account_id"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_super_account";
-                        referencedColumns: ["user", "id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_super_contribution_user_account_id_fkey";
-                        columns: ["user", "account_id"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_super_account_dto";
-                        referencedColumns: ["user", "id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_super_contribution_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_trade: {
-                Row: {
-                    created_at: string;
-                    date: string;
-                    fees: number;
-                    holding_id: string;
-                    id: string;
-                    price: number;
-                    side: string;
-                    units: number;
-                    user: string;
-                };
-                Insert: {
-                    created_at?: string;
-                    date: string;
-                    fees: number;
-                    holding_id: string;
-                    id?: string;
-                    price: number;
-                    side: string;
-                    units: number;
-                    user: string;
-                };
-                Update: {
-                    created_at?: string;
-                    date?: string;
-                    fees?: number;
-                    holding_id?: string;
-                    id?: string;
-                    price?: number;
-                    side?: string;
-                    units?: number;
-                    user?: string;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_trade_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_trade_user_holding_id_fkey";
-                        columns: ["user", "holding_id"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_holding";
-                        referencedColumns: ["user", "id"];
-                    },
-                    {
-                        foreignKeyName: "wealth_trade_user_holding_id_fkey";
-                        columns: ["user", "holding_id"];
-                        isOneToOne: false;
-                        referencedRelation: "wealth_holding_dto";
-                        referencedColumns: ["user", "id"];
-                    },
-                ];
-            };
-            wealth_valuation: {
-                Row: {
-                    asset_id: string;
-                    created_at: string;
-                    date: string;
-                    id: string;
-                    kind: string;
-                    user: string;
-                    value: number;
-                };
-                Insert: {
-                    asset_id: string;
-                    created_at?: string;
-                    date: string;
-                    id?: string;
-                    kind: string;
-                    user: string;
-                    value: number;
-                };
-                Update: {
-                    asset_id?: string;
-                    created_at?: string;
-                    date?: string;
-                    id?: string;
-                    kind?: string;
-                    user?: string;
-                    value?: number;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_valuation_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
         };
         Views: {
+            asset_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [];
+            };
+            asset_valuation_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "asset_valuation_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            bank_account_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "redbark_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            budget_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "budget_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            dividend_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "dividend_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            holding_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Insert: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Update: {
+                    data?: never;
+                    id?: string | null;
+                    user?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "holding_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            liability_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "liability_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            liability_payment_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "liability_payment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             redbark_accounts: {
                 Row: {
                     changed_at: string | null;
@@ -2641,31 +2790,7 @@ export type Database = {
                     },
                 ];
             };
-            wealth_account_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "redbark_account_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_asset_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Relationships: [];
-            };
-            wealth_budget_dto: {
+            super_account_dto: {
                 Row: {
                     data: Json | null;
                     id: string | null;
@@ -2683,7 +2808,7 @@ export type Database = {
                 };
                 Relationships: [
                     {
-                        foreignKeyName: "wealth_budget_user_fkey";
+                        foreignKeyName: "super_account_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -2691,7 +2816,7 @@ export type Database = {
                     },
                 ];
             };
-            wealth_dividend_dto: {
+            super_contribution_dto: {
                 Row: {
                     data: Json | null;
                     id: string | null;
@@ -2699,7 +2824,23 @@ export type Database = {
                 };
                 Relationships: [
                     {
-                        foreignKeyName: "wealth_dividend_user_fkey";
+                        foreignKeyName: "super_contribution_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            trade_dto: {
+                Row: {
+                    data: Json | null;
+                    id: string | null;
+                    user: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "trade_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -2733,74 +2874,6 @@ export type Database = {
                     },
                 ];
             };
-            wealth_holding_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Insert: {
-                    data?: never;
-                    id?: string | null;
-                    user?: string | null;
-                };
-                Update: {
-                    data?: never;
-                    id?: string | null;
-                    user?: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_holding_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_liability_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Insert: {
-                    data?: never;
-                    id?: string | null;
-                    user?: string | null;
-                };
-                Update: {
-                    data?: never;
-                    id?: string | null;
-                    user?: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "liability_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_payment_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_liability_payment_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
             wealth_snapshot_dto: {
                 Row: {
                     data: Json | null;
@@ -2820,80 +2893,6 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "wealth_snapshot_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_super_account_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Insert: {
-                    data?: never;
-                    id?: string | null;
-                    user?: string | null;
-                };
-                Update: {
-                    data?: never;
-                    id?: string | null;
-                    user?: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_super_account_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_super_contribution_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_super_contribution_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_trade_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_trade_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
-            };
-            wealth_valuation_dto: {
-                Row: {
-                    data: Json | null;
-                    id: string | null;
-                    user: string | null;
-                };
-                Relationships: [
-                    {
-                        foreignKeyName: "wealth_valuation_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";

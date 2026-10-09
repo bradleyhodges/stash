@@ -1,3 +1,4 @@
+-- Requires 20261009110000_domain_table_names.sql; public wealth RPCs remain unchanged.
 -- Run against the installed schema; synthetic data is always rolled back.
 begin;
 set local role service_role;
@@ -20,9 +21,9 @@ begin
  if not rejected or (select name from public.transaction_rule where id=rule_id)<>'Changed' then raise exception 'FAIL rule owner isolation'; end if;
  bill_a:=public.stash_decide_recurring(owner_a,'pattern','accepted','Test bill','expense',100,'AUD','month','2026-10-31');
  bill_b:=public.stash_decide_recurring(owner_a,'pattern','accepted','Test bill','expense',100,'AUD','month','2026-10-31');
- if bill_a<>bill_b or (select count(*) from public.wealth_budget where "user"=owner_a)<>1 then raise exception 'FAIL duplicate bill acceptance'; end if;
+ if bill_a<>bill_b or (select count(*) from public.budget where "user"=owner_a)<>1 then raise exception 'FAIL duplicate bill acceptance'; end if;
  perform public.stash_decide_recurring(owner_a,'dismissed','dismissed',null,null,null,null,null,null);
- if (select count(*) from public.wealth_budget where "user"=owner_a)<>1 then raise exception 'FAIL dismissed bill creation'; end if;
+ if (select count(*) from public.budget where "user"=owner_a)<>1 then raise exception 'FAIL dismissed bill creation'; end if;
  if has_function_privilege('authenticated','public.stash_save_rule(text,uuid,text,text,text,text,boolean,boolean)','execute') or has_table_privilege('anon','public.transaction_annotation','select') then raise exception 'FAIL browser access'; end if;
 end $$;
 rollback;

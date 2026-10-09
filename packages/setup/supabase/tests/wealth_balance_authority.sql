@@ -1,3 +1,4 @@
+-- Requires 20261009110000_domain_table_names.sql; public wealth RPCs remain unchanged.
 begin;
 set local role service_role;
 do $$ declare
@@ -20,7 +21,7 @@ begin
  if not rejected then raise exception 'FAIL duplicate linked debt'; end if;
  rejected:=false;
  begin perform public.wealth_command(owner_id,jsonb_build_object('action','liability.payment','id',loan_id,'requestId',gen_random_uuid(),'principal',10,'interest',0,'fees',0,'date',current_date)); exception when sqlstate 'P0001' then rejected:=true; end;
- if not rejected or exists(select 1 from public.wealth_liability_payment where "user"=owner_id) then raise exception 'FAIL bank payment double count guard'; end if;
+ if not rejected or exists(select 1 from public.liability_payment where "user"=owner_id) then raise exception 'FAIL bank payment double count guard'; end if;
  update public.redbark_balance set payload='{"current":{"amount":15000,"currency":"aud"},"currency":"aud","freshness":"fresh"}' where user_redbark_id=integration_id and redbark_balance.account_id=v_account_id;
  state:=public.wealth_state(owner_id);
  if (state->'summary'->>'liabilities')::numeric<>0 or (state->'summary'->>'assets')::numeric<>150 then raise exception 'FAIL overpaid credit preserved'; end if;
@@ -37,7 +38,7 @@ begin
   begin perform public.wealth_command(owner_id,command); exception when sqlstate 'P0001' then rejected:=true; end;
   if not rejected then raise exception 'FAIL precision loss rejected'; end if;
  end loop;
- if (select count(*) from public.wealth_trade where "user"=owner_id)<>1 or (select units from public.wealth_holding where "user"=owner_id)<>1 then raise exception 'FAIL rejected precision leaves no financial changes'; end if;
+ if (select count(*) from public.trade where "user"=owner_id)<>1 or (select units from public.holding where "user"=owner_id)<>1 then raise exception 'FAIL rejected precision leaves no financial changes'; end if;
 end $$;
 rollback;
 

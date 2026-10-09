@@ -1,3 +1,4 @@
+-- Requires 20261009110000_domain_table_names.sql; public wealth RPCs remain unchanged.
 begin;
 set local role service_role;
 -- Isolate the batch from real users for the duration of this rollback-only test.
