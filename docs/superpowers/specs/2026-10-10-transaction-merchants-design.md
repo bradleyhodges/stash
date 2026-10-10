@@ -5,7 +5,8 @@ Approved in chat on 2026-10-10. Implement on master.
 ## Contract
 
 `packages/txn-merchant` owns reviewed YAML rules, same-basename raster icons,
-contribution examples, a generated versioned catalogue, and a pure matcher.
+a generated versioned catalogue, and a pure matcher. Contributions require only
+a valid YAML rule and an optional icon; no separate examples file is required.
 All conditions are AND. Description supports eq, contains, not_contains, regex;
 amount supports eq, gt, gte, lt, lte; amount.currency supports eq and in; debit
 is a boolean. Contains lists require every item. Currency in is membership.
@@ -42,7 +43,7 @@ Build YAML and images into deterministic TypeScript modules; production does not
 read YAML or fetch rules remotely. The catalogue hash covers normalized rules and
 icon hashes. Keep the current three contributed rules/icons as seed content.
 Use YAML only during development and RE2JS for safe portable runtime regex.
-Ship contribution instructions, generated JSON Schema, positive/negative cases,
+Ship contribution instructions, generated JSON Schema, matcher regression tests,
 and CI checks for stale generated output. Test matching, hostile input, decimal
 boundaries, conflicts, rematching, tenant isolation, lease fencing, and provider
 precedence. Apply database migrations before deploying application changes.

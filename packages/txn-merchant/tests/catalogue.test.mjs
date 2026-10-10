@@ -22,23 +22,18 @@ test("source parsing rejects duplicate keys, aliases, tags, unknown properties a
     }
 });
 
-test("catalogue checks image bytes, matching examples, orphan assets and deterministic hashes", async () => {
+test("catalogue accepts YAML without examples and checks optional icons and deterministic hashes", async () => {
     const root = await mkdtemp(join(tmpdir(), "txn-merchants-test-"));
     try {
-        for (const dir of ["rules", "icons", "examples"])
-            await mkdir(join(root, dir));
+        for (const dir of ["rules", "icons"]) await mkdir(join(root, dir));
         await writeFile(
             join(root, "package.json"),
             JSON.stringify({ version: "0.1.0" }),
         );
         await writeFile(join(root, "rules/example.yaml"), source);
-        await writeFile(
-            join(root, "examples/example.json"),
-            JSON.stringify({
-                positive: [{ description: "EXAMPLE" }],
-                negative: [{ description: "OTHER" }],
-            }),
-        );
+        const withoutIcon = await loadCatalogue(root);
+        assert.equal(withoutIcon.rules[0].id, "example");
+        assert.deepEqual(withoutIcon.icons, {});
         const image = await sharp({
             create: { width: 16, height: 16, channels: 4, background: "#fff" },
         })
@@ -48,6 +43,7 @@ test("catalogue checks image bytes, matching examples, orphan assets and determi
         const first = await loadCatalogue(root);
         assert.equal(first.rules[0].id, "example");
         assert.equal(first.icons.example.content_type, "image/png");
+        assert.notEqual(first.version, withoutIcon.version);
         assert.equal(first.version, (await loadCatalogue(root)).version);
         await writeFile(join(root, "icons/example.png"), "not an image");
         await assert.rejects(loadCatalogue(root));
@@ -55,14 +51,6 @@ test("catalogue checks image bytes, matching examples, orphan assets and determi
         await writeFile(join(root, "icons/orphan.png"), image);
         await assert.rejects(loadCatalogue(root), /orphan/i);
         await rm(join(root, "icons/orphan.png"));
-        await writeFile(
-            join(root, "examples/example.json"),
-            JSON.stringify({
-                positive: [{ description: "OTHER" }],
-                negative: [{ description: "EXAMPLE" }],
-            }),
-        );
-        await assert.rejects(loadCatalogue(root), /example/i);
     } finally {
         await rm(root, { recursive: true, force: true });
     }

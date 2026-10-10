@@ -1,7 +1,0 @@
-{
-    "positive": [{ "description": "PAYPAL *USENETBLOCK 4029357733" }],
-    "negative": [
-        { "description": "PAYPAL *USENET" },
-        { "description": "USENETBLOCK" }
-    ]
-}

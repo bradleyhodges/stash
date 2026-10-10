@@ -20,8 +20,8 @@ existing Next.js cron and Node test runner.
 - [x] Implement `schema.ts`, `money.ts`, `matcher.ts`, `redbark.ts`, `index.ts`.
   Export `createMatcher(rules)` returning a match function with matched/unmatched/
   ambiguous results; preserve exact decimal strings through the adapter.
-- [x] Implement `scripts/generate.mjs`, generated catalogue/icons/schema, and examples.
-  Fail generation for invalid YAML, invalid images or failing contribution cases.
+- [x] Implement `scripts/generate.mjs` and generated catalogue/icons/schema.
+  Fail generation for invalid YAML, invalid rules, unsafe regexes or invalid images.
 - [x] Add README/contribution instructions and CI check; run tests, generation check,
   typecheck and scoped Biome. Commit `feat(packages/txn-merchant): add validated merchant catalogue and matcher`.
 
@@ -45,7 +45,7 @@ existing Next.js cron and Node test runner.
 ## 3. Final verification
 
 - [x] Check current diff excludes concurrent unrelated changes.
-- [x] Verify seed examples, generated output, production bundling where available,
+- [x] Verify seed rules, generated output, production bundling where available,
   ingestion and removed-rule rematching, authentication and provider call counts.
 - [x] Report exact validation results, commits and migration/deployment status.
 
