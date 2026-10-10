@@ -31,6 +31,9 @@ export function propertyAsset(row: Tables<"property">): Asset {
             row.loan4_linked_liability,
         ].filter(defined),
         isPrimaryResidence: row.is_primary_residence,
+        coverPhotoUrl: row.cover_photo_path
+            ? `/api/properties/${encodeURIComponent(row.id)}/cover?v=${encodeURIComponent(row.cover_photo_path.split("/").pop() ?? "")}`
+            : null,
         property: {
             addressLine1: row.address_line_1,
             addressLine2: row.address_line_2,

@@ -29,9 +29,7 @@ import {
 import { AssetLoanLinks } from "./asset-loan-links";
 
 import { CollectionFooter } from "./collection-footer";
-
 import { CurrencyField, LoanFields, readLoan } from "./common-fields";
-
 import {
     EntryDialog,
     Field,
@@ -43,8 +41,8 @@ import {
     SelectField,
     today,
 } from "./form";
-
 import motionStyles from "./form-motion.module.css";
+import { PropertyCoverDialog } from "./property-cover";
 
 import { VehicleCostFields } from "./vehicle-cost-fields";
 
@@ -193,6 +191,11 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
                                         loans={data.liabilities}
                                         actions={
                                             <>
+                                                {kind === "property" && (
+                                                    <PropertyCoverDialog
+                                                        asset={asset}
+                                                    />
+                                                )}
                                                 <ValueDialog asset={asset} />
                                                 <AssetDialog
                                                     kind={kind}

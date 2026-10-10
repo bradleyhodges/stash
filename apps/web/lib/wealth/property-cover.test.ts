@@ -1,0 +1,254 @@
+import { createHash } from "node:crypto";
+import sharp from "sharp";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PROPERTY_PHOTO_MAX_BYTES, propertyPhotoError } from "./property-cover";
+
+vi.mock("server-only", () => ({}));
+const mocks = vi.hoisted(() => ({ client: vi.fn(), report: vi.fn() }));
+vi.mock("@repo/database", () => ({
+    createSupabaseServiceClient: mocks.client,
+}));
+vi.mock("./server", () => ({ reportWealthFailure: mocks.report }));
+const { normalizePropertyPhoto, readPropertyPhoto } = await import(
+    "./property-cover-image"
+);
+const { readPropertyCover, savePropertyCover, removePropertyCover } =
+    await import("./property-cover-server");
+const image = () =>
+    sharp({
+        create: {
+            width: 2000,
+            height: 1400,
+            channels: 3,
+            background: "#acc1bd",
+        },
+    })
+        .jpeg()
+        .toBuffer();
+const request = async () =>
+    new Request("https://stash.test/api/properties/home/cover", {
+        method: "PUT",
+        headers: { "content-type": "image/jpeg" },
+        body: new Uint8Array(await image()),
+    });
+const prefix = createHash("sha256")
+    .update(JSON.stringify(["owner", "home"]))
+    .digest("hex");
+const oldPath = `${prefix}/b1d952fc-527b-467f-a6c3-ad08fe899bb2.webp`;
+
+function fixture(path: string | null = oldPath) {
+    const query = {
+        select: vi.fn(),
+        eq: vi.fn(),
+        is: vi.fn(),
+        update: vi.fn(),
+        maybeSingle: vi.fn().mockResolvedValue({
+            data: { id: "home", cover_photo_path: path },
+            error: null,
+        }),
+    };
+    for (const key of ["select", "eq", "is", "update"] as const)
+        query[key].mockReturnValue(query);
+    const storage = {
+        upload: vi.fn().mockResolvedValue({ error: null }),
+        remove: vi.fn().mockResolvedValue({ error: null }),
+        download: vi
+            .fn()
+            .mockResolvedValue({ data: new Blob(["photo"]), error: null }),
+    };
+    mocks.client.mockResolvedValue({
+        from: vi.fn(() => query),
+        storage: { from: vi.fn(() => storage) },
+    });
+    return { query, storage };
+}
+beforeEach(() => vi.clearAllMocks());
+
+describe("photo validation", () => {
+    it("bounds types and size in the picker", () => {
+        expect(
+            propertyPhotoError({ type: "image/svg+xml", size: 50 }),
+        ).toContain("JPEG");
+        expect(
+            propertyPhotoError({
+                type: "image/jpeg",
+                size: PROPERTY_PHOTO_MAX_BYTES + 1,
+            }),
+        ).toContain("4 MB");
+        expect(
+            propertyPhotoError({ type: "image/webp", size: 100 }),
+        ).toBeNull();
+    });
+    it("decodes pixels, resizes, auto-orients and removes metadata", async () => {
+        const bytes = await sharp(await image())
+            .withMetadata({ orientation: 6 })
+            .jpeg()
+            .toBuffer();
+        const result = await normalizePropertyPhoto(bytes);
+        const metadata = await sharp(result).metadata();
+        expect(metadata.format).toBe("webp");
+        expect(metadata.height).toBe(1200);
+        expect(metadata.width).toBe(840);
+        expect(metadata.exif).toBeUndefined();
+        expect(metadata.orientation).toBeUndefined();
+    });
+    it("rejects forged types, corrupt images and enormous pixel dimensions", async () => {
+        for (const input of [
+            Buffer.from("not an image"),
+            Buffer.from(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+            ),
+            await sharp({
+                create: {
+                    width: 6500,
+                    height: 6500,
+                    channels: 3,
+                    background: "white",
+                },
+            })
+                .png()
+                .toBuffer(),
+        ])
+            await expect(normalizePropertyPhoto(input)).rejects.toMatchObject({
+                status: 400,
+            });
+    });
+    it("bounds streamed bodies with no content-length", async () => {
+        const input = new Request("https://stash.test", {
+            method: "PUT",
+            headers: { "content-type": "image/png" },
+            body: new Uint8Array(PROPERTY_PHOTO_MAX_BYTES + 1),
+        });
+        await expect(readPropertyPhoto(input)).rejects.toMatchObject({
+            status: 413,
+        });
+        await expect(
+            readPropertyPhoto(
+                new Request("https://stash.test", {
+                    method: "PUT",
+                    headers: { "content-type": "image/svg+xml" },
+                    body: "svg",
+                }),
+            ),
+        ).rejects.toMatchObject({ status: 415 });
+    });
+});
+
+describe("private property covers", () => {
+    it("checks ownership and active status before reading or accepting bytes", async () => {
+        const { query, storage } = fixture();
+        query.maybeSingle.mockResolvedValue({ data: null, error: null });
+        await expect(readPropertyCover("other", "home")).rejects.toMatchObject({
+            status: 404,
+        });
+        await expect(
+            savePropertyCover("other", "home", await request()),
+        ).rejects.toMatchObject({ status: 404 });
+        await expect(
+            removePropertyCover("other", "home"),
+        ).rejects.toMatchObject({ status: 404 });
+        expect(query.eq).toHaveBeenCalledWith("user", "other");
+        expect(query.is).toHaveBeenCalledWith("deleted_at", null);
+        expect(storage.upload).not.toHaveBeenCalled();
+        expect(storage.download).not.toHaveBeenCalled();
+    });
+    it("refuses a path copied from another owner's property", async () => {
+        const { storage } = fixture(
+            `${"f".repeat(64)}/b1d952fc-527b-467f-a6c3-ad08fe899bb2.webp`,
+        );
+        await expect(readPropertyCover("owner", "home")).rejects.toThrow(
+            "scope",
+        );
+        expect(storage.download).not.toHaveBeenCalled();
+    });
+    it("uploads a new object before switching and removing the previous cover", async () => {
+        const { query, storage } = fixture();
+        const result = await savePropertyCover(
+            "owner",
+            "home",
+            await request(),
+        );
+        const path = storage.upload.mock.calls[0][0];
+        expect(path).toMatch(new RegExp(`^${prefix}/.+\\.webp$`));
+        expect(query.update).toHaveBeenCalledWith({ cover_photo_path: path });
+        expect(query.eq).toHaveBeenCalledWith("cover_photo_path", oldPath);
+        expect(storage.remove).toHaveBeenCalledWith([oldPath]);
+        expect(result.coverPhotoUrl).toContain("/api/properties/home/cover?v=");
+        expect(storage.remove.mock.invocationCallOrder[0]).toBeGreaterThan(
+            query.update.mock.invocationCallOrder[0],
+        );
+    });
+    it("preserves the current cover if upload fails", async () => {
+        const { query, storage } = fixture();
+        storage.upload.mockResolvedValue({
+            error: new Error("storage unavailable"),
+        });
+        await expect(
+            savePropertyCover("owner", "home", await request()),
+        ).rejects.toThrow("upload");
+        expect(query.update).not.toHaveBeenCalled();
+        expect(storage.remove).not.toHaveBeenCalledWith([oldPath]);
+    });
+    it("rejects overlapping changes and discards only the unused new object", async () => {
+        const { query, storage } = fixture();
+        query.maybeSingle
+            .mockResolvedValueOnce({
+                data: { id: "home", cover_photo_path: oldPath },
+                error: null,
+            })
+            .mockResolvedValueOnce({ data: null, error: null });
+        await expect(
+            savePropertyCover("owner", "home", await request()),
+        ).rejects.toMatchObject({ status: 409 });
+        expect(storage.remove).toHaveBeenCalledWith([
+            storage.upload.mock.calls[0][0],
+        ]);
+        expect(storage.remove).not.toHaveBeenCalledWith([oldPath]);
+    });
+    it("clears the reference before deleting and supports repeated removal", async () => {
+        const { query, storage } = fixture();
+        expect(await removePropertyCover("owner", "home")).toEqual({
+            coverPhotoUrl: null,
+        });
+        expect(query.update).toHaveBeenCalledWith({ cover_photo_path: null });
+        expect(storage.remove).toHaveBeenCalledWith([oldPath]);
+        fixture(null);
+        expect(await removePropertyCover("owner", "home")).toEqual({
+            coverPhotoUrl: null,
+        });
+    });
+    it("keeps the new object when the write committed but its response failed", async () => {
+        const { query, storage } = fixture();
+        query.maybeSingle
+            .mockResolvedValueOnce({
+                data: { id: "home", cover_photo_path: oldPath },
+                error: null,
+            })
+            .mockResolvedValueOnce({ data: null, error: { code: "timeout" } })
+            .mockImplementationOnce(async () => ({
+                data: {
+                    id: "home",
+                    cover_photo_path: storage.upload.mock.calls[0][0],
+                },
+                error: null,
+            }));
+        const result = await savePropertyCover(
+            "owner",
+            "home",
+            await request(),
+        );
+        expect(result.coverPhotoUrl).toContain("/cover?v=");
+        expect(storage.remove).toHaveBeenCalledWith([oldPath]);
+        expect(storage.remove).not.toHaveBeenCalledWith([
+            storage.upload.mock.calls[0][0],
+        ]);
+    });
+    it("reports cleanup failures without hiding a successful save", async () => {
+        const { storage } = fixture();
+        storage.remove.mockResolvedValue({
+            error: new Error("cleanup unavailable"),
+        });
+        await savePropertyCover("owner", "home", await request());
+        expect(mocks.report).toHaveBeenCalledWith("property_cover_cleanup");
+    });
+});

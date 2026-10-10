@@ -26,6 +26,8 @@ export interface Asset {
     isPrimaryResidence: boolean;
     vehicle?: VehicleDetails;
     property?: PropertyDetails;
+    /** Authenticated application URL; photo storage paths cannot be set through asset commands. */
+    coverPhotoUrl?: string | null;
 }
 /** Existing vehicle columns, distinct from values and linked finance. */
 export interface VehicleDetails {
@@ -252,7 +254,7 @@ export interface WealthState {
 /** Omitted details are preserved on update; explicit null clears an optional field. */
 export type AssetInput = Omit<
     Asset,
-    "id" | "liabilityIds" | "vehicle" | "property"
+    "id" | "liabilityIds" | "vehicle" | "property" | "coverPhotoUrl"
 > & {
     vehicle?: Partial<VehicleDetails>;
     property?: Partial<PropertyDetails>;

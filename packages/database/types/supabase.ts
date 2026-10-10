@@ -1267,6 +1267,7 @@ export type Database = {
                     address_postcode: string | null;
                     address_state: string | null;
                     au_realestate_property_id: string | null;
+                    cover_photo_path: string | null;
                     created_at: string;
                     currency: string;
                     current_value: number;
@@ -1295,6 +1296,7 @@ export type Database = {
                     address_postcode?: string | null;
                     address_state?: string | null;
                     au_realestate_property_id?: string | null;
+                    cover_photo_path?: string | null;
                     created_at?: string;
                     currency?: string;
                     current_value: number;
@@ -1323,6 +1325,7 @@ export type Database = {
                     address_postcode?: string | null;
                     address_state?: string | null;
                     au_realestate_property_id?: string | null;
+                    cover_photo_path?: string | null;
                     created_at?: string;
                     currency?: string;
                     current_value?: number;

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
 import { assetIdentity } from "./asset-detail-fields";
+import { PropertyCoverImage } from "./property-cover";
 
 /** Identity first, then the latest dated value; optional details stay in the editor. */
 
@@ -38,6 +39,12 @@ export function AssetCard({
             className="@container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 target:ring-primary data-linked-record:ring-2 data-linked-record:ring-primary"
         >
             <FramePanel className="flex h-full flex-col overflow-hidden rounded-md p-0 shadow-none">
+                {asset.kind === "property" && asset.coverPhotoUrl && (
+                    <PropertyCoverImage
+                        src={asset.coverPhotoUrl}
+                        name={asset.name}
+                    />
+                )}
                 <div className="flex items-start gap-3 p-5">
                     <div className="flex size-11 shrink-0 items-center justify-center text-primary">
                         <Icon className="size-6" aria-hidden="true" />

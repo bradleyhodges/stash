@@ -330,6 +330,7 @@ export const wealthStateSchema = z.object({
             liabilityIds: links,
             vehicle: vehicleDetails.optional(),
             property: propertyDetails.optional(),
+            coverPhotoUrl: z.string().nullable().optional(),
         }),
     ),
     liabilities: z.array(

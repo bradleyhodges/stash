@@ -11,10 +11,13 @@ export type SupabaseClient = Awaited<
     ReturnType<typeof createSupabaseServiceClient>
 >;
 
-export const createSupabaseServiceClient = async () => {
+export const createSupabaseServiceClient = async (options?: {
+    fetch?: typeof globalThis.fetch;
+}) => {
     return await createClient<Database>(
         env().NEXT_PUBLIC_SUPABASE_URL as string,
         env().SUPABASE_SECRET_KEY as string,
+        options?.fetch ? { global: { fetch: options.fetch } } : undefined,
     );
 };
 
