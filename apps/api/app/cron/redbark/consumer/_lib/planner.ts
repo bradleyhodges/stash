@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Account, Input } from "@repo/redbark/types";
+import { providerDate } from "./dates.ts";
 import {
     ConsumerError,
     type Job,
@@ -85,6 +86,7 @@ export function children(
     rows: ObjectValue[],
     startedAt: string,
 ): Job[] {
+    startedAt = providerDate(startedAt);
     const result: Job[] = [];
     for (const row of rows) {
         if (spec.operation === "list_accounts") {

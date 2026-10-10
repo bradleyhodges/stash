@@ -1,5 +1,6 @@
 import type { ResponseMetadata } from "@repo/redbark";
 import type { Input } from "@repo/redbark/types";
+import { providerDate } from "./dates.ts";
 import {
     ConsumerError,
     type Job,
@@ -23,6 +24,14 @@ export function requestInput(task: Task): Input<ReadOperation> {
     if (window) input.query = { ...input.query, ...window };
     if (task.state.page)
         input.query = { ...input.query, page: task.state.page };
+    // Also repair already-persisted job/window dates when a task is retried.
+    if (["list_transactions", "list_trades"].includes(task.spec.operation)) {
+        for (const key of ["from", "to"]) {
+            const value = input.query?.[key];
+            if (typeof value === "string" && input.query)
+                input.query[key] = providerDate(value);
+        }
+    }
     return input as Input<ReadOperation>;
 }
 
