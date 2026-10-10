@@ -275,3 +275,4 @@ packages/database/generated
 .env*
 
 source/php
+**/.next-*/

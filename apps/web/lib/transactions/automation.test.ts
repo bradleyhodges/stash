@@ -20,6 +20,8 @@ const transaction = (date: string, amount = -100): Transaction => ({
     currency: "AUD",
     status: "posted",
     category: "Uncategorised",
+    categoryColour: null,
+    categoryIcon: null,
     note: "",
     isTransfer: false,
     categorisedBy: "bank",

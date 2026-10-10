@@ -102,6 +102,17 @@ type FeedRow = {
     category_id: string | null;
 };
 
+type CategoryAppearance = {
+    name: string | null;
+    colour: string | null;
+    icon: string | null;
+};
+
+function present(value: string | null) {
+    const trimmed = value?.trim();
+    return trimmed ? trimmed : null;
+}
+
 const LOOKUP_IDS = 50;
 const LOOKUP_BYTES = 6000;
 const LOOKUP_CONCURRENCY = 4;
@@ -160,7 +171,8 @@ async function shape(
         string,
         DatabaseSchema["public"]["Tables"]["transaction_annotation"]["Row"]
     >();
-    const categories = new Map<string, string | null>();
+    const categories = new Map<string, CategoryAppearance>();
+    const categoriesByName = new Map<string, CategoryAppearance>();
     const merchantBrands = new Map<string, string>();
     const lookups: (() => Promise<void>)[] = [];
     const annotationGroups = new Map<
@@ -205,16 +217,29 @@ async function shape(
         lookups.push(async () => {
             const result = await db
                 .from("redbark_category")
-                .select("id,user_redbark_id,name")
+                .select("id,user_redbark_id,name,color,icon")
                 .in("user_redbark_id", ids)
                 .is("deleted_at", null)
                 .limit(1000)
                 .abortSignal(timeout());
-            for (const row of checked(result, "categories") ?? [])
+            for (const row of checked(result, "categories") ?? []) {
+                const appearance = {
+                    name: row.name,
+                    colour: present(row.color),
+                    icon: present(row.icon),
+                };
                 categories.set(
                     JSON.stringify([row.user_redbark_id, row.id]),
-                    row.name,
+                    appearance,
                 );
+                if (!row.name) continue;
+                const nameKey = JSON.stringify([
+                    row.user_redbark_id,
+                    row.name.toLocaleLowerCase("en-AU"),
+                ]);
+                if (!categoriesByName.has(nameKey))
+                    categoriesByName.set(nameKey, appearance);
+            }
         });
     }
     for (const ids of lookupBatches(
@@ -245,7 +270,19 @@ async function shape(
         const annotation = annotations.get(
             JSON.stringify([row.user_redbark_id, row.account_id, row.id]),
         );
-        return applyRules(
+        const bank = categories.get(
+            JSON.stringify([row.user_redbark_id, row.category_id]),
+        );
+        const named = (name: string) =>
+            categoriesByName.get(
+                JSON.stringify([
+                    row.user_redbark_id,
+                    name.toLocaleLowerCase("en-AU"),
+                ]),
+            );
+        const category = annotation?.category ?? bank?.name ?? "Uncategorised";
+        const appearance = annotation ? named(category) : bank;
+        const shaped = applyRules(
             {
                 id: row.id,
                 connectionId: row.user_redbark_id,
@@ -263,27 +300,24 @@ async function shape(
                 amount: fromMinorUnits(row.amount, row.currency),
                 currency: row.currency?.toUpperCase() ?? "XXX",
                 status: row.status ?? "unknown",
-                category:
-                    annotation?.category ??
-                    categories.get(
-                        JSON.stringify([row.user_redbark_id, row.category_id]),
-                    ) ??
-                    "Uncategorised",
+                category,
+                categoryColour: appearance?.colour ?? null,
+                categoryIcon: appearance?.icon ?? null,
                 note: annotation?.note ?? "",
                 isTransfer:
                     annotation?.is_transfer ??
-                    /transfer/i.test(
-                        categories.get(
-                            JSON.stringify([
-                                row.user_redbark_id,
-                                row.category_id,
-                            ]),
-                        ) ?? "",
-                    ),
+                    /transfer/i.test(bank?.name ?? ""),
                 categorisedBy: annotation ? "you" : "bank",
             },
             ctx.rules,
         );
+        if (shaped.categorisedBy !== "rule") return shaped;
+        const ruleAppearance = named(shaped.category);
+        return {
+            ...shaped,
+            categoryColour: ruleAppearance?.colour ?? null,
+            categoryIcon: ruleAppearance?.icon ?? null,
+        };
     });
 }
 /** Reads the owned, synchronised cache only. No provider request occurs here. */

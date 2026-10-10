@@ -1,6 +1,7 @@
 "use client";
 
 import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
+import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
@@ -11,6 +12,7 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconBuildingStore, IconPencil } from "@tabler/icons-react";
 import md5 from "js-md5";
 import Image from "next/image";
@@ -139,7 +141,7 @@ export function TransactionsView() {
                                         {
                                             "--grid-min-w": "840px",
                                             "--cols-wide":
-                                                "minmax(220px,1.4fr) minmax(120px,180px) minmax(120px,180px) minmax(120px,180px) minmax(140px,200px)",
+                                                "120px minmax(220px,100%) minmax(120px,300px) minmax(120px,200px) minmax(80px,120px) minmax(80px,120px) 60px",
                                             "--row-h": "3rem",
                                             "--cols-narrow":
                                                 "minmax(210px,1fr)",
@@ -147,13 +149,12 @@ export function TransactionsView() {
                                     }
                                 >
                                     <div className="m-px grid w-full grid-cols-(--cols) flex-row items-center gap-3 px-4 py-2.5 font-semibold text-[#1f293799] text-base xl:gap-6">
+                                        <span>Date</span>
                                         <span>Description</span>
                                         <span>Account</span>
                                         <span>Category</span>
-                                        <span>Date</span>
-                                        <span className="text-right">
-                                            Amount
-                                        </span>
+                                        <span>Debit</span>
+                                        <span>Credit</span>
                                         <span className="sr-only">Review</span>
                                     </div>
 
@@ -165,97 +166,180 @@ export function TransactionsView() {
                                                 `${row.connectionId}:${row.accountId}:${row.id}`,
                                             )?.toString();
 
+                                            const constructDescr = (
+                                                string: string,
+                                            ) => {
+                                                const noPending = string
+                                                    .replace(
+                                                        /^- pending - /gi,
+                                                        "",
+                                                    )
+                                                    .replace(
+                                                        /^- pending /gi,
+                                                        "",
+                                                    )
+                                                    .replace(
+                                                        /^pending - /gi,
+                                                        "",
+                                                    )
+                                                    .replace(
+                                                        /^-pending- /gi,
+                                                        "",
+                                                    )
+                                                    .replace(/^-pending /gi, "")
+                                                    .replace(/^pending- /gi, "")
+                                                    .replace(
+                                                        /^(pending) /gi,
+                                                        "",
+                                                    )
+                                                    .replace(/^pending /gi, "");
+                                                const noLeadingTrailingDashes =
+                                                    noPending
+                                                        ?.replace(/^- /gi, "")
+                                                        .replace(/ -$/gi, "");
+                                                const noExtraSpaces =
+                                                    noLeadingTrailingDashes?.replace(
+                                                        / +/gi,
+                                                        " ",
+                                                    );
+                                                return noExtraSpaces?.trim();
+                                            };
+                                            const description = constructDescr(
+                                                row.description,
+                                            );
+                                            const isDebit =
+                                                (row.amount ?? 0) < 0;
+                                            const isZero =
+                                                (row.amount ?? 0) === 0;
+
                                             return (
                                                 <div
                                                     key={id}
                                                     id={`transaction-${id}`}
-                                                    className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 border-b border-b-kumo-line/60 px-6 py-2 text-base text-body transition-all last:border-0 target:bg-info-soft hover:bg-primary/5 xl:gap-6"
+                                                    className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 border-b border-b-kumo-line/60 px-4 py-0.5 text-base text-body transition-all last:border-0 target:bg-info-soft hover:bg-primary/5 xl:gap-6"
                                                 >
+                                                    <span>
+                                                        {row.status !==
+                                                        "pending" ? (
+                                                            dateLabel(
+                                                                row.date?.slice(
+                                                                    0,
+                                                                    10,
+                                                                ),
+                                                            )
+                                                        ) : (
+                                                            <span className="text-kumo-subtle text-sm">
+                                                                —
+                                                            </span>
+                                                        )}
+                                                    </span>
+
                                                     <div className="space-1.5 flex min-w-0 flex-col">
-                                                        <div className="flex max-w-sm items-center gap-3">
+                                                        <div className="flex max-w-sm items-center gap-3 transition-all group-hover:gap-2">
                                                             <MerchantLogo
                                                                 transaction={
                                                                     row
                                                                 }
+                                                                containerClassName="size-6 group-hover:size-9 transition-all p-0.5 group-hover:p-1 origin-center group-hover:-ml-[8px] will-change-transform"
+                                                                className="origin-center transition-all"
+                                                                iconClassName="size-3 group-hover:size-5 transition-all"
                                                             />
 
-                                                            <div className="min-w-0">
-                                                                <div
-                                                                    className="truncate font-medium"
-                                                                    title={
-                                                                        row.merchant ||
-                                                                        row.description
-                                                                    }
-                                                                >
-                                                                    {row.merchant ||
-                                                                        row.description ||
-                                                                        "Transaction"}
+                                                            <div className="flex min-w-0 flex-col gap-0.5">
+                                                                <div className="flex flex-row items-center gap-1">
+                                                                    <span
+                                                                        className="truncate font-medium"
+                                                                        title={
+                                                                            row.merchant ||
+                                                                            description
+                                                                        }
+                                                                    >
+                                                                        {row.merchant ||
+                                                                            description ||
+                                                                            "Transaction"}
+                                                                    </span>
+
+                                                                    {row.status !==
+                                                                        "posted" && (
+                                                                        <Status tone="warning">
+                                                                            {row.status?.replace(
+                                                                                /\b\w/g,
+                                                                                (
+                                                                                    char,
+                                                                                ) =>
+                                                                                    char.toUpperCase(),
+                                                                            )}
+                                                                        </Status>
+                                                                    )}
                                                                 </div>
 
                                                                 {row.merchant && (
-                                                                    <div
-                                                                        className="mt-1 truncate text-kumo-subtle text-sm"
+                                                                    <span
+                                                                        className="h-0! origin-top-left scale-95 truncate text-kumo-subtle text-sm opacity-0 transition-all group-hover:mt-0 group-hover:h-4! group-hover:scale-100 group-hover:opacity-100"
                                                                         title={
                                                                             row.description
                                                                         }
                                                                     >
                                                                         {
-                                                                            row.description
+                                                                            description
                                                                         }
-                                                                    </div>
-                                                                )}
-
-                                                                {row.status !==
-                                                                    "posted" && (
-                                                                    <Status tone="warning">
-                                                                        {
-                                                                            row.status
-                                                                        }
-                                                                    </Status>
+                                                                    </span>
                                                                 )}
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <TableCell className="text-kumo-subtle">
+
+                                                    <span className="text-kumo-subtle">
                                                         {row.accountName}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <div>
+                                                    </span>
+
+                                                    <span>
+                                                        <Badge className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                                                             {row.isTransfer
                                                                 ? "Transfer"
                                                                 : row.category}
-                                                        </div>
-                                                        <div className="mt-1 text-kumo-subtle text-sm">
-                                                            {row.categorisedBy ===
-                                                            "you"
-                                                                ? "Your category"
-                                                                : row.categorisedBy ===
-                                                                    "rule"
-                                                                  ? "Rule applied"
-                                                                  : "Bank category"}
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {dateLabel(
-                                                            row.date?.slice(
-                                                                0,
-                                                                10,
-                                                            ),
+                                                        </Badge>
+                                                    </span>
+
+                                                    <span
+                                                        className={cn(
+                                                            "font-medium tabular-nums",
+                                                            isZero
+                                                                ? "text-kumo-subtle"
+                                                                : isDebit
+                                                                  ? "text-red-700 dark:text-red-400"
+                                                                  : "",
                                                         )}
-                                                    </TableCell>
-                                                    <TableCell
-                                                        className={`text-right font-medium tabular-nums ${(row.amount ?? 0) > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}
                                                     >
-                                                        {money(
-                                                            row.amount,
-                                                            row.currency,
+                                                        {isDebit &&
+                                                            money(
+                                                                row.amount,
+                                                                row.currency,
+                                                            )}
+                                                    </span>
+
+                                                    <span
+                                                        className={cn(
+                                                            "font-medium tabular-nums",
+                                                            isZero
+                                                                ? "text-kumo-subtle"
+                                                                : !isDebit
+                                                                  ? "text-emerald-700 dark:text-emerald-400"
+                                                                  : "",
                                                         )}
-                                                    </TableCell>
-                                                    <TableCell>
+                                                    >
+                                                        {!isDebit &&
+                                                            money(
+                                                                row.amount,
+                                                                row.currency,
+                                                            )}
+                                                    </span>
+
+                                                    <span>
                                                         <ReviewTransaction
                                                             transaction={row}
                                                         />
-                                                    </TableCell>
+                                                    </span>
                                                 </div>
                                             );
                                         })}
@@ -292,10 +376,26 @@ export function TransactionsView() {
         </Workspace>
     );
 }
-function MerchantLogo({ transaction }: { transaction: Transaction }) {
+
+function MerchantLogo({
+    transaction,
+    className,
+    containerClassName,
+    iconClassName,
+}: {
+    transaction: Transaction;
+    className?: string;
+    containerClassName?: string;
+    iconClassName?: string;
+}) {
     const [failed, setFailed] = useState(false);
     return (
-        <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-300/60 bg-white p-1">
+        <div
+            className={cn(
+                "relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-300/60 bg-white p-1",
+                containerClassName,
+            )}
+        >
             {transaction.merchantId && !failed ? (
                 <Image
                     unoptimized
@@ -304,12 +404,15 @@ function MerchantLogo({ transaction }: { transaction: Transaction }) {
                     height={36}
                     alt=""
                     loading="lazy"
-                    className="size-full shrink-0 grow-0 rounded-full bg-white object-cover transition-opacity duration-150 motion-reduce:transition-none"
+                    className={cn(
+                        "size-full shrink-0 grow-0 rounded-full bg-white object-cover transition-opacity duration-150 motion-reduce:transition-none",
+                        className,
+                    )}
                     onError={() => setFailed(true)}
                 />
             ) : (
                 <IconBuildingStore
-                    className="size-5 text-kumo-subtle"
+                    className={cn("size-5 text-kumo-subtle", iconClassName)}
                     aria-hidden="true"
                 />
             )}

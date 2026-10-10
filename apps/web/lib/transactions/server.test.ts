@@ -21,6 +21,8 @@ function cacheFixture(
     feed: Row[],
     annotations: Row[] = [],
     merchantRows?: Row[],
+    categories: Row[] = [],
+    rules: Row[] = [],
 ) {
     const calls: Call[] = [];
     let activeLookups = 0;
@@ -36,10 +38,10 @@ function cacheFixture(
                 deleted_at: null,
             },
         ],
-        transaction_rule: [],
+        transaction_rule: rules,
         redbark_transaction: feed,
         transaction_annotation: annotations,
-        redbark_category: [],
+        redbark_category: categories,
         merchant:
             merchantRows ??
             [
@@ -307,6 +309,113 @@ describe("bounded transaction cache lookups", () => {
         expect(result.transactions.map((row) => row.merchant)).toEqual([
             "Identified Brand",
             "Fallback Merchant",
+        ]);
+    });
+
+    it("returns the category colour and icon for bank, reviewed and rule categories", async () => {
+        const categories = [
+            {
+                id: "groceries",
+                user_redbark_id: "connection",
+                name: "Groceries",
+                color: " #2f6fed ",
+                icon: " cart ",
+                deleted_at: null,
+            },
+            {
+                id: "utilities",
+                user_redbark_id: "connection",
+                name: "Utilities",
+                color: "#d97706",
+                icon: "bolt",
+                deleted_at: null,
+            },
+            {
+                id: "blank",
+                user_redbark_id: "connection",
+                name: "Blank",
+                color: "  ",
+                icon: "",
+                deleted_at: null,
+            },
+        ];
+        cacheFixture(
+            [
+                { ...transaction(0), category_id: "groceries" },
+                {
+                    ...transaction(1),
+                    description: "ELECTRICITY BILL",
+                    category_id: "groceries",
+                },
+                { ...transaction(2), category_id: "blank" },
+                { ...transaction(3), category_id: null },
+            ],
+            [
+                {
+                    user: "owner",
+                    user_redbark_id: "connection",
+                    account_id: "account",
+                    transaction_id: transaction(3).id,
+                    category: "utilities",
+                    note: "",
+                    is_transfer: false,
+                },
+            ],
+            undefined,
+            categories,
+            [
+                {
+                    id: "rule",
+                    user: "owner",
+                    name: "Power",
+                    pattern: "electricity",
+                    category: "Utilities",
+                    direction: "expense",
+                    is_transfer: false,
+                    enabled: true,
+                    created_at: "2026-10-01",
+                },
+            ],
+        );
+        const result = await readTransactions("owner", {
+            page: 1,
+            search: "",
+            account: "",
+            from: "",
+            to: "",
+        });
+        expect(
+            result.transactions.map((row) => ({
+                category: row.category,
+                categoryColour: row.categoryColour,
+                categoryIcon: row.categoryIcon,
+                categorisedBy: row.categorisedBy,
+            })),
+        ).toEqual([
+            {
+                category: "Groceries",
+                categoryColour: "#2f6fed",
+                categoryIcon: "cart",
+                categorisedBy: "bank",
+            },
+            {
+                category: "Utilities",
+                categoryColour: "#d97706",
+                categoryIcon: "bolt",
+                categorisedBy: "rule",
+            },
+            {
+                category: "Blank",
+                categoryColour: null,
+                categoryIcon: null,
+                categorisedBy: "bank",
+            },
+            {
+                category: "utilities",
+                categoryColour: "#d97706",
+                categoryIcon: "bolt",
+                categorisedBy: "you",
+            },
         ]);
     });
 });

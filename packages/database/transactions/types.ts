@@ -13,6 +13,8 @@ export interface Transaction {
     currency: string;
     status: string;
     category: string;
+    categoryColour: string | null;
+    categoryIcon: string | null;
     note: string;
     isTransfer: boolean;
     categorisedBy: "you" | "rule" | "bank";

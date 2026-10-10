@@ -137,6 +137,8 @@ export async function readCashFlow(
                 currency: r.currency?.toUpperCase() ?? "UNKNOWN",
                 status: r.status ?? "posted",
                 category: a?.category ?? bankCategory,
+                categoryColour: null,
+                categoryIcon: null,
                 note: a?.note ?? "",
                 isTransfer: a?.is_transfer ?? /transfer/i.test(bankCategory),
                 categorisedBy: a ? "you" : "bank",

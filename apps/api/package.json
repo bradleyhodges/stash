@@ -4,7 +4,7 @@
     "portless": "api.stash",
     "scripts": {
         "merchants:enrich": "pnpm --filter @repo/database exec tsx --conditions=react-server ../../apps/api/scripts/enrich-merchants.mjs",
-        "dev": "portless run next dev --turbopack",
+        "dev": "concurrently -n \"API,CRON\" -c \"blue,green\" \"portless run next dev --turbopack\" \"pnpm cron-worker\"",
         "prebuild": "pnpm --workspace-root run images:optimize -- --scope apps/api",
         "build": "next build",
         "start": "concurrently --kill-others --success first --names api,cron \"next start\" \"pnpm cron-worker\"",
