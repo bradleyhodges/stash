@@ -17,12 +17,12 @@ type BankLogoProps = {
     useDomainIcon?: boolean;
 };
 
-/** Provider images are decorative next to an institution name, with a stable fallback. */
+/** Bank logos share the Brandfetch-first flow, with provider images and a glyph as fallbacks. */
 export function BankLogo({
     src,
     className,
     containerClassName,
-    useDomainIcon = false,
+    useDomainIcon = true,
 }: BankLogoProps) {
     const candidates = getLogoCandidates(src, useDomainIcon);
 

@@ -27,7 +27,9 @@ import type { Liability } from "../wealth/types";
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
-vi.mock("@/env", () => ({ env: {} }));
+vi.mock("@/env", () => ({
+    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+}));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -135,7 +137,8 @@ describe("guided wealth forms", () => {
             effectiveBalance: 90,
             bankObservedAt: null,
             bankFreshness: null,
-            bankLogo: i === 0 ? "https://bank.example/logo.png" : null,
+            bankLogo:
+                i === 0 ? "https://assets.bank.example.com.au/logo.png" : null,
         }));
         await act(async () =>
             root.render(
@@ -154,7 +157,9 @@ describe("guided wealth forms", () => {
             ),
         ).toEqual(["unavailable"]);
         const logo = container.querySelector("label img");
-        expect(logo?.getAttribute("src")).toBe(loans[0].bankLogo);
+        const brandfetchLogo =
+            "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id";
+        expect(logo?.getAttribute("src")).toBe(brandfetchLogo);
         expect(logo?.closest("label")?.textContent).toContain("Portion 1");
         expect(logo?.getAttribute("alt")).toBe("");
         const choices = Array.from(
@@ -193,7 +198,7 @@ describe("guided wealth forms", () => {
             ),
         );
         const cardLogo = container.querySelector("li img");
-        expect(cardLogo?.getAttribute("src")).toBe(loans[0].bankLogo);
+        expect(cardLogo?.getAttribute("src")).toBe(brandfetchLogo);
         expect(cardLogo?.closest("li")?.textContent).toContain("Portion 1");
         expect(container.querySelectorAll("li img")).toHaveLength(1);
     });

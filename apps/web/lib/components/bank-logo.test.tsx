@@ -73,6 +73,16 @@ async function failCurrentImage() {
 }
 
 describe("BankLogo", () => {
+    it("defaults to the shared Brandfetch flow without requiring callers to opt in", async () => {
+        await act(async () =>
+            root.render(
+                <BankLogo src="https://assets.bank.example.com.au/logo.png" />,
+            ),
+        );
+        expect(image().getAttribute("src")).toBe(
+            "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id",
+        );
+    });
     it("uses domain providers before the source when requested", async () => {
         await renderLogo(true);
 
