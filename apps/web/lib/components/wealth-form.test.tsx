@@ -71,6 +71,57 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 describe("guided wealth forms", () => {
+    it("lets a child interaction consume Escape before dismissing its dialog", async () => {
+        const submit = vi.fn();
+        const render = (escapeDismissDisabled: boolean) =>
+            root.render(
+                <EntryDialog
+                    title="Edit grouped rule"
+                    onSubmit={submit}
+                    escapeDismissDisabled={escapeDismissDisabled}
+                >
+                    <Field name="phrase" label="Phrase" defaultValue="Telco" />
+                </EntryDialog>,
+            );
+        await act(async () => render(true));
+        await act(async () =>
+            element<HTMLButtonElement>('[data-slot="dialog-trigger"]').click(),
+        );
+        const childEscape = vi.fn();
+        document.addEventListener("keydown", childEscape);
+        try {
+            await act(async () =>
+                element<HTMLInputElement>('input[name="phrase"]').dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        key: "Escape",
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                ),
+            );
+            expect(
+                document.querySelector('[role="dialog"][data-open]'),
+            ).not.toBeNull();
+            expect(childEscape).toHaveBeenCalledTimes(1);
+            expect(childEscape.mock.calls[0][0].defaultPrevented).toBe(false);
+            await act(async () => render(false));
+            await act(async () =>
+                element<HTMLInputElement>('input[name="phrase"]').dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        key: "Escape",
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                ),
+            );
+            expect(
+                document.querySelector('[role="dialog"][data-open]'),
+            ).toBeNull();
+            expect(submit).not.toHaveBeenCalled();
+        } finally {
+            document.removeEventListener("keydown", childEscape);
+        }
+    });
     it("preserves decimal entry and grouping while updating a numeric scenario", async () => {
         const change = vi.fn();
         function Scenario() {

@@ -75,6 +75,7 @@ export function useTransactionCommand() {
             query.invalidateQueries({ queryKey: ["budget-plan"] }),
             query.invalidateQueries({ queryKey: ["transactions"] }),
             query.invalidateQueries({ queryKey: ["recurring"] }),
+            query.invalidateQueries({ queryKey: ["income"] }),
             query.invalidateQueries({ queryKey: ["wealth"] }),
         ]);
     };

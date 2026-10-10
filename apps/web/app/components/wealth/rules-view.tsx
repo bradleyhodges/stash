@@ -1,4 +1,5 @@
 "use client";
+import { formatRuleConditions } from "@repo/database/transactions/rule-conditions";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
@@ -40,7 +41,7 @@ export function RulesView() {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Rule</TableHead>
-                            <TableHead>Description contains</TableHead>
+                            <TableHead>Matching conditions</TableHead>
                             <TableHead>Assign category</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>
@@ -55,7 +56,9 @@ export function RulesView() {
                                     {rule.name}
                                 </TableCell>
                                 <TableCell>
-                                    {rule.pattern}
+                                    <span className="whitespace-normal break-words">
+                                        {formatRuleConditions(rule)}
+                                    </span>
                                     <div className="mt-1 text-kumo-subtle text-sm">
                                         {rule.direction === "any"
                                             ? "Money in or out"

@@ -148,12 +148,32 @@ it("opens a prefilled rule above review and saves only the rule while preserving
     expect(form.get("category")).toBe("Entertainment");
     expect(form.get("direction")).toBe("expense");
     expect(form.get("transfer")).toBe("on");
+    await act(async () =>
+        element<HTMLButtonElement>(
+            rule,
+            '[aria-label="Add condition after 1"]',
+        ).click(),
+    );
+    const secondPhrase = element<HTMLInputElement>(
+        rule,
+        'input[aria-label="Condition 2"]',
+    );
+    await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set;
+        if (!setter) throw new Error("Missing input value setter");
+        setter.call(secondPhrase, "PAYPAL");
+        secondPhrase.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await submit(rule);
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith({
         action: "rule.save",
         rule: expect.objectContaining({
             pattern: "UsenetBlock",
+            conditions: [["UsenetBlock", "PAYPAL"]],
             category: "Entertainment",
             direction: "expense",
             isTransfer: true,

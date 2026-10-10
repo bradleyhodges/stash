@@ -70,6 +70,7 @@ export function EntryDialog({
     children,
     submitLabel = "Save",
     submitDisabled = false,
+    escapeDismissDisabled = false,
     buttonStyle = "primary",
     onSubmit,
     onOpen,
@@ -82,6 +83,8 @@ export function EntryDialog({
     children: ReactNode;
     submitLabel?: string;
     submitDisabled?: boolean;
+    /** Let an in-progress interaction, such as sorting, consume Escape first. */
+    escapeDismissDisabled?: boolean;
     buttonStyle?:
         | "primary"
         | "secondary"
@@ -105,8 +108,17 @@ export function EntryDialog({
         <Dialog
             handle={handle}
             open={open}
-            onOpenChange={(next) => {
+            onOpenChange={(next, details) => {
                 if (pending) return;
+                if (
+                    !next &&
+                    escapeDismissDisabled &&
+                    details.reason === "escape-key"
+                ) {
+                    details.cancel();
+                    details.allowPropagation();
+                    return;
+                }
                 if (next && !open) {
                     requestId.current = crypto.randomUUID();
                     setError(null);

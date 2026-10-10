@@ -1,15 +1,22 @@
 "use client";
+import { ruleConditionsSchema } from "@repo/database/transactions/rule-conditions";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { type ReactElement, useId, useState } from "react";
 import { useTransactionCommand } from "@/lib/transactions/client";
+import {
+    conditionGroups,
+    type RuleConditionRow,
+    ruleConditionRows,
+} from "@/lib/transactions/rule-conditions";
 import { categoryValue } from "@/lib/transactions/rule-draft";
 import type {
     TransactionCategory,
     TransactionRule,
 } from "@/lib/transactions/types";
 import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
+import { RuleConditionEditor } from "./rule-condition-editor";
 import { TransactionCategoryField } from "./transaction-category-field";
 
 export function RuleDialog({
@@ -25,16 +32,23 @@ export function RuleDialog({
 }) {
     const defaults = rule ?? initial;
     const [category, setCategory] = useState("");
+    const [dragging, setDragging] = useState(false);
+    const [conditions, setConditions] = useState<RuleConditionRow[]>([]);
     const checkboxId = useId();
     const save = useTransactionCommand();
     return (
         <EntryDialog
             title={rule ? "Edit rule" : "Add rule"}
-            onOpen={() =>
-                setCategory(categoryValue(categories, defaults?.category ?? ""))
-            }
+            onOpen={() => {
+                setCategory(
+                    categoryValue(categories, defaults?.category ?? ""),
+                );
+                setConditions(ruleConditionRows(defaults));
+                setDragging(false);
+            }}
             submitDisabled={!category}
-            description="Choose a distinctive word or phrase in the merchant name or bank description."
+            escapeDismissDisabled={dragging}
+            description="Match phrases in the merchant name or bank description, then choose what happens to those payments."
             trigger={
                 trigger ??
                 (rule ? (
@@ -46,13 +60,21 @@ export function RuleDialog({
                     />
                 ) : undefined)
             }
-            onSubmit={(form, requestId) =>
-                save({
+            onSubmit={(form, requestId) => {
+                const parsed = ruleConditionsSchema.safeParse(
+                    conditionGroups(conditions),
+                );
+                if (!parsed.success)
+                    throw new Error(
+                        "Each condition needs 2–160 characters. Add up to 20 conditions.",
+                    );
+                return save({
                     action: "rule.save",
                     rule: {
                         id: rule?.id ?? requestId,
                         name: fieldText(form, "name"),
-                        pattern: fieldText(form, "pattern"),
+                        pattern: parsed.data[0][0],
+                        conditions: parsed.data,
                         category: fieldText(form, "category"),
                         direction: fieldText(
                             form,
@@ -61,8 +83,8 @@ export function RuleDialog({
                         isTransfer: form.get("transfer") === "on",
                         enabled: form.get("enabled") === "on",
                     },
-                })
-            }
+                });
+            }}
         >
             <Field
                 label="Rule name"
@@ -71,14 +93,10 @@ export function RuleDialog({
                 defaultValue={defaults?.name}
                 required
             />
-            <Field
-                label="Merchant or description contains"
-                name="pattern"
-                minLength={2}
-                maxLength={160}
-                defaultValue={defaults?.pattern}
-                required
-                placeholder="e.g. electricity provider"
+            <RuleConditionEditor
+                rows={conditions}
+                onChange={setConditions}
+                onDraggingChange={setDragging}
             />
             <FormGrid>
                 <TransactionCategoryField
