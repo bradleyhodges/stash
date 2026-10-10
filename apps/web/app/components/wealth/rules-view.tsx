@@ -1,5 +1,4 @@
 "use client";
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Table,
@@ -9,20 +8,28 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
-import { IconPencil, IconTrash } from "@tabler/icons-react";
-import { useId } from "react";
+import { IconTrash } from "@tabler/icons-react";
 import {
     useTransactionCommand,
     useTransactions,
 } from "@/lib/transactions/client";
 import type { TransactionRule } from "@/lib/transactions/types";
-import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
+import { EntryDialog } from "./form";
+import { RuleDialog } from "./rule-dialog";
 import { EmptyState, LoadState, Notice, Status, Workspace } from "./workspace";
 
 export function RulesView() {
     const query = useTransactions();
     return (
-        <Workspace refined title="Transaction rules" actions={<RuleDialog />}>
+        <Workspace
+            refined
+            title="Transaction rules"
+            actions={
+                query.data ? (
+                    <RuleDialog categories={query.data.categories} />
+                ) : undefined
+            }
+        >
             {!query.data ? (
                 <LoadState
                     error={query.error}
@@ -69,7 +76,10 @@ export function RulesView() {
                                 </TableCell>
                                 <TableCell>
                                     <div className="flex justify-end gap-1">
-                                        <RuleDialog rule={rule} />
+                                        <RuleDialog
+                                            rule={rule}
+                                            categories={query.data.categories}
+                                        />
                                         <DeleteRule rule={rule} />
                                     </div>
                                 </TableCell>
@@ -81,7 +91,7 @@ export function RulesView() {
                 <EmptyState
                     title="Make your first rule"
                     description="For example, match your electricity provider’s name to Utilities. Rules also apply when new transactions arrive."
-                    action={<RuleDialog />}
+                    action={<RuleDialog categories={query.data.categories} />}
                 />
             )}
             <Notice>
@@ -90,100 +100,6 @@ export function RulesView() {
                 transaction always takes priority.
             </Notice>
         </Workspace>
-    );
-}
-function RuleDialog({ rule }: { rule?: TransactionRule }) {
-    const checkboxId = useId();
-    const save = useTransactionCommand();
-    return (
-        <EntryDialog
-            title={rule ? "Edit rule" : "Add rule"}
-            description="Choose a distinctive word or phrase in the merchant name or bank description."
-            trigger={
-                rule ? (
-                    <Button
-                        variant="ghost"
-                        shape="square"
-                        aria-label={`Edit ${rule.name}`}
-                        icon={<IconPencil className="size-4" />}
-                    />
-                ) : undefined
-            }
-            onSubmit={(form, requestId) =>
-                save({
-                    action: "rule.save",
-                    rule: {
-                        id: rule?.id ?? requestId,
-                        name: fieldText(form, "name"),
-                        pattern: fieldText(form, "pattern"),
-                        category: fieldText(form, "category"),
-                        direction: fieldText(
-                            form,
-                            "direction",
-                        ) as TransactionRule["direction"],
-                        isTransfer: form.get("transfer") === "on",
-                        enabled: form.get("enabled") === "on",
-                    },
-                })
-            }
-        >
-            <Field
-                label="Rule name"
-                name="name"
-                maxLength={120}
-                defaultValue={rule?.name}
-                required
-            />
-            <Field
-                label="Merchant or description contains"
-                name="pattern"
-                minLength={2}
-                maxLength={160}
-                defaultValue={rule?.pattern}
-                required
-                placeholder="e.g. electricity provider"
-            />
-            <FormGrid>
-                <Field
-                    label="Category"
-                    name="category"
-                    maxLength={100}
-                    defaultValue={rule?.category}
-                    required
-                />
-                <SelectField
-                    label="Applies to"
-                    name="direction"
-                    defaultValue={rule?.direction ?? "any"}
-                >
-                    <option value="any">Money in or out</option>
-                    <option value="income">Money in</option>
-                    <option value="expense">Money out</option>
-                </SelectField>
-            </FormGrid>
-            <label
-                htmlFor={`${checkboxId}-1`}
-                className="flex items-center gap-2 text-sm"
-            >
-                <Checkbox
-                    id={`${checkboxId}-1`}
-                    name="transfer"
-                    defaultChecked={rule?.isTransfer}
-                />
-                Mark matching transactions as transfers
-            </label>
-            <label
-                htmlFor={`${checkboxId}-2`}
-                className="flex items-center gap-2 text-sm"
-            >
-                <Checkbox
-                    id={`${checkboxId}-2`}
-                    name="enabled"
-                    defaultChecked={rule?.enabled ?? true}
-                />
-                Rule is active
-            </label>
-        </EntryDialog>
     );
 }
 function DeleteRule({ rule }: { rule: TransactionRule }) {

@@ -2682,6 +2682,39 @@ export type Database = {
                     },
                 ];
             };
+            transaction_category: {
+                Row: {
+                    id: string;
+                    name: string;
+                    group_name: string;
+                    group_position: number;
+                    position: number;
+                    colour: string | null;
+                    icon: string | null;
+                    active: boolean;
+                };
+                Insert: {
+                    id: string;
+                    name: string;
+                    group_name: string;
+                    group_position: number;
+                    position: number;
+                    colour?: string | null;
+                    icon?: string | null;
+                    active?: boolean;
+                };
+                Update: {
+                    id?: string;
+                    name?: string;
+                    group_name?: string;
+                    group_position?: number;
+                    position?: number;
+                    colour?: string | null;
+                    icon?: string | null;
+                    active?: boolean;
+                };
+                Relationships: [];
+            };
             transaction_annotation: {
                 Row: {
                     account_id: string;
@@ -2720,6 +2753,13 @@ export type Database = {
                         isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "transaction_annotation_category_fkey";
+                        columns: ["category"];
+                        isOneToOne: false;
+                        referencedRelation: "transaction_category";
+                        referencedColumns: ["name"];
                     },
                 ];
             };
@@ -2764,6 +2804,13 @@ export type Database = {
                         isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "transaction_rule_category_fkey";
+                        columns: ["category"];
+                        isOneToOne: false;
+                        referencedRelation: "transaction_category";
+                        referencedColumns: ["name"];
                     },
                 ];
             };

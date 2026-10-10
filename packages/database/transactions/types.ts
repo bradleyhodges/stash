@@ -53,10 +53,19 @@ export interface RecurringSuggestion {
 export interface TransactionState {
     transactions: Transaction[];
     rules: TransactionRule[];
+    categories: TransactionCategory[];
     accounts: { id: string; name: string }[];
     page: number;
     limit: number;
     total: number;
+}
+/** Shared Stash taxonomy, seeded from the approved Redbark category snapshot. */
+export interface TransactionCategory {
+    id: string;
+    name: string;
+    group: string;
+    colour: string | null;
+    icon: string | null;
 }
 export interface SuggestionState {
     suggestions: RecurringSuggestion[];

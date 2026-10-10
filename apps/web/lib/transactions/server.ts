@@ -16,6 +16,7 @@ import type {
     RecurringSuggestion,
     SuggestionState,
     Transaction,
+    TransactionCategory,
     TransactionCommand,
     TransactionRule,
     TransactionState,
@@ -37,28 +38,55 @@ function checked<T>(
     return data;
 }
 async function context(db: Database, userId: string) {
-    const [connectionsResult, accountsResult, rulesResult] = await Promise.all([
-        db
-            .from("user_redbark")
-            .select("id")
-            .eq("user", userId)
-            .limit(100)
-            .abortSignal(timeout()),
-        db
-            .from("redbark_account")
-            .select("id,name,user_redbark_id,account_number,institution_logo")
-            .eq("user", userId)
-            .is("deleted_at", null)
-            .limit(1000)
-            .abortSignal(timeout()),
-        db
-            .from("transaction_rule")
-            .select("id,name,pattern,category,direction,is_transfer,enabled")
-            .eq("user", userId)
-            .order("created_at")
-            .limit(201)
-            .abortSignal(timeout()),
-    ]);
+    const [connectionsResult, accountsResult, rulesResult, categoriesResult] =
+        await Promise.all([
+            db
+                .from("user_redbark")
+                .select("id")
+                .eq("user", userId)
+                .limit(100)
+                .abortSignal(timeout()),
+            db
+                .from("redbark_account")
+                .select(
+                    "id,name,user_redbark_id,account_number,institution_logo",
+                )
+                .eq("user", userId)
+                .is("deleted_at", null)
+                .limit(1000)
+                .abortSignal(timeout()),
+            db
+                .from("transaction_rule")
+                .select(
+                    "id,name,pattern,category,direction,is_transfer,enabled",
+                )
+                .eq("user", userId)
+                .order("created_at")
+                .limit(201)
+                .abortSignal(timeout()),
+            db
+                .from("transaction_category")
+                .select("id,name,group_name,colour,icon")
+                .eq("active", true)
+                .order("group_position")
+                .order("position")
+                .order("id")
+                .limit(501)
+                .abortSignal(timeout()),
+        ]);
+    const categoryRows = checked(categoriesResult, "shared_categories") ?? [];
+    if (categoryRows.length > 500)
+        throw new WealthAccessError(
+            "The category catalogue is too large to load",
+            503,
+        );
+    const categories: TransactionCategory[] = categoryRows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        group: row.group_name,
+        colour: row.colour,
+        icon: row.icon,
+    }));
     const connections = checked(connectionsResult, "connections") ?? [];
     const accounts = checked(accountsResult, "accounts") ?? [];
     const rules: TransactionRule[] = (checked(rulesResult, "rules") ?? []).map(
@@ -87,6 +115,7 @@ async function context(db: Database, userId: string) {
             )
             .map((row) => ({ id: row.id, name: row.name ?? "Account" })),
         rules,
+        categories,
         transferAccounts: accounts
             .filter((row) =>
                 connections.some((c) => c.id === row.user_redbark_id),
@@ -288,6 +317,11 @@ async function shape(
             JSON.stringify([row.user_redbark_id, row.category_id]),
         );
         const named = (name: string) =>
+            ctx.categories.find(
+                (category) =>
+                    category.name.toLocaleLowerCase("en-AU") ===
+                    name.toLocaleLowerCase("en-AU"),
+            ) ??
             categoriesByName.get(
                 JSON.stringify([
                     row.user_redbark_id,
@@ -352,6 +386,7 @@ export async function readTransactions(
     const empty = {
         transactions: [],
         rules: ctx.rules,
+        categories: ctx.categories,
         accounts: ctx.accounts,
         page: filters.page,
         limit,

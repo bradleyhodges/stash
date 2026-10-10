@@ -1,23 +1,20 @@
 "use client";
 
 import { Badge } from "@repo/design-system/components/badge";
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconBuildingStore, IconHome, IconPencil } from "@tabler/icons-react";
+import { IconBuildingStore, IconHome } from "@tabler/icons-react";
 import { md5 } from "js-md5";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
-import {
-    useTransactionCommand,
-    useTransactions,
-} from "@/lib/transactions/client";
+import { useState } from "react";
+import { useTransactions } from "@/lib/transactions/client";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BankLogo } from "./bank-logo";
 import { TransactionInsights } from "./cash-flow-panel";
-import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
+import { Field, fieldText, SelectField } from "./form";
+import { ReviewTransaction } from "./review-transaction";
 import { TransactionPagination } from "./transaction-pagination";
 import { TransactionTitle } from "./transaction-title";
 import {
@@ -338,6 +335,9 @@ export function TransactionsView() {
 
                                                     <span>
                                                         <ReviewTransaction
+                                                            categories={
+                                                                data.categories
+                                                            }
                                                             transaction={row}
                                                         />
                                                     </span>
@@ -445,69 +445,5 @@ function MerchantLogo({
                 />
             )}
         </div>
-    );
-}
-function ReviewTransaction({ transaction: row }: { transaction: Transaction }) {
-    const checkboxId = useId();
-    const save = useTransactionCommand();
-    return (
-        <EntryDialog
-            title="Review transaction"
-            description={`${row.merchant || row.description} · ${money(row.amount, row.currency)}`}
-            trigger={
-                <Button
-                    variant="ghost"
-                    shape="square"
-                    aria-label={`Review ${row.merchant || row.description}`}
-                    icon={<IconPencil className="size-4" />}
-                />
-            }
-            onSubmit={(form) =>
-                save({
-                    action: "annotate",
-                    connectionId: row.connectionId,
-                    accountId: row.accountId,
-                    transactionId: row.id,
-                    category: fieldText(form, "category"),
-                    note: fieldText(form, "note"),
-                    isTransfer: form.get("transfer") === "on",
-                })
-            }
-        >
-            <FormGrid>
-                <Field
-                    label="Category"
-                    name="category"
-                    defaultValue={row.category}
-                    maxLength={100}
-                    required
-                />
-                <Field
-                    label="Note"
-                    name="note"
-                    defaultValue={row.note}
-                    maxLength={1000}
-                />
-            </FormGrid>
-            <label
-                htmlFor={`${checkboxId}-1`}
-                className="flex items-center gap-2 text-sm"
-            >
-                <Checkbox
-                    id={`${checkboxId}-1`}
-                    name="transfer"
-                    defaultChecked={row.isTransfer}
-                    className="size-4"
-                />
-                This is a transfer between my accounts
-            </label>
-            <p className="text-kumo-subtle text-sm">
-                Your changes are kept separately from the bank record and take
-                priority over rules.
-            </p>
-            <TextLink href="/rules">
-                Create a rule for similar payments
-            </TextLink>
-        </EntryDialog>
     );
 }

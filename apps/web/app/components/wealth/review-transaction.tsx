@@ -1,0 +1,108 @@
+"use client";
+import { Checkbox } from "@repo/design-system/components/checkbox";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconPencil } from "@tabler/icons-react";
+import { useId, useState } from "react";
+import { useTransactionCommand } from "@/lib/transactions/client";
+import {
+    categoryValue,
+    transactionRuleDraft,
+} from "@/lib/transactions/rule-draft";
+import type {
+    Transaction,
+    TransactionCategory,
+} from "@/lib/transactions/types";
+import { money } from "@/lib/wealth/format";
+import { EntryDialog, Field, FormGrid, fieldText } from "./form";
+import { RuleDialog } from "./rule-dialog";
+import { TransactionCategoryField } from "./transaction-category-field";
+
+export function ReviewTransaction({
+    transaction: row,
+    categories,
+}: {
+    transaction: Transaction;
+    categories: TransactionCategory[];
+}) {
+    const [category, setCategory] = useState("");
+    const [isTransfer, setIsTransfer] = useState(row.isTransfer);
+    const checkboxId = useId();
+    const save = useTransactionCommand();
+
+    return (
+        <EntryDialog
+            title="Review transaction"
+            onOpen={() => {
+                setCategory(categoryValue(categories, row.category));
+                setIsTransfer(row.isTransfer);
+            }}
+            submitDisabled={!category}
+            description={`${row.merchant || row.description} · ${money(row.amount, row.currency)}`}
+            trigger={
+                <Button
+                    variant="ghost"
+                    shape="square"
+                    aria-label={`Review ${row.merchant || row.description}`}
+                    icon={<IconPencil className="size-4" />}
+                />
+            }
+            onSubmit={(form) =>
+                save({
+                    action: "annotate",
+                    connectionId: row.connectionId,
+                    accountId: row.accountId,
+                    transactionId: row.id,
+                    category: fieldText(form, "category"),
+                    note: fieldText(form, "note"),
+                    isTransfer: form.get("transfer") === "on",
+                })
+            }
+        >
+            <FormGrid>
+                <TransactionCategoryField
+                    categories={categories}
+                    value={category}
+                    onValueChange={setCategory}
+                    previousValue={row.category}
+                />
+                <Field
+                    label="Note"
+                    name="note"
+                    defaultValue={row.note}
+                    maxLength={1000}
+                />
+            </FormGrid>
+            <label
+                htmlFor={`${checkboxId}-1`}
+                className="flex items-center gap-2 text-sm"
+            >
+                <Checkbox
+                    id={`${checkboxId}-1`}
+                    name="transfer"
+                    checked={isTransfer}
+                    onCheckedChange={(checked) =>
+                        setIsTransfer(checked === true)
+                    }
+                    className="size-4"
+                />
+                This is a transfer between my accounts
+            </label>
+            <p className="text-kumo-subtle text-sm">
+                Your changes are kept separately from the bank record and take
+                priority over rules.
+            </p>
+            <RuleDialog
+                categories={categories}
+                initial={transactionRuleDraft({ ...row, category, isTransfer })}
+                trigger={
+                    <button
+                        type="button"
+                        className="rounded text-primary text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    >
+                        Create a rule for similar payments
+                    </button>
+                }
+            />
+        </EntryDialog>
+    );
+}

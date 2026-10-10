@@ -23,6 +23,7 @@ function cacheFixture(
     merchantRows?: Row[],
     categories: Row[] = [],
     rules: Row[] = [],
+    sharedCategories: Row[] = [],
 ) {
     const calls: Call[] = [];
     let activeLookups = 0;
@@ -39,6 +40,7 @@ function cacheFixture(
             },
         ],
         transaction_rule: rules,
+        transaction_category: sharedCategories,
         redbark_transaction: feed,
         transaction_annotation: annotations,
         redbark_category: categories,
@@ -191,6 +193,56 @@ function transaction(
 describe("bounded transaction cache lookups", () => {
     beforeEach(() => {
         vi.resetAllMocks();
+    });
+
+    it("returns the same shared catalogue to users with and without bank connections and excludes retired categories", async () => {
+        const fixture = cacheFixture(
+            [],
+            [],
+            [],
+            [],
+            [],
+            [
+                {
+                    id: "utilities",
+                    name: "Utilities",
+                    group_name: "Housing",
+                    colour: "#C026D3",
+                    icon: null,
+                    active: true,
+                },
+                {
+                    id: "old",
+                    name: "Retired",
+                    group_name: "Other",
+                    colour: null,
+                    icon: null,
+                    active: false,
+                },
+            ],
+        );
+        const filters = { page: 1, search: "", account: "", from: "", to: "" };
+        const owner = await readTransactions("owner", filters);
+        const newcomer = await readTransactions("new-user", filters);
+        expect(newcomer.categories).toEqual(owner.categories);
+        expect(owner.categories).toEqual([
+            {
+                id: "utilities",
+                name: "Utilities",
+                group: "Housing",
+                colour: "#C026D3",
+                icon: null,
+            },
+        ]);
+        expect(
+            fixture.calls
+                .filter((call) => call.table === "transaction_category")
+                .every(
+                    (call) =>
+                        call.filters.length === 1 &&
+                        call.filters[0].column === "active",
+                ),
+        ).toBe(true);
     });
 
     it("paginates the full owned history with exact totals and clamps stale last pages", async () => {

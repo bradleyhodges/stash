@@ -65,6 +65,7 @@ export function EntryDialog({
     trigger,
     children,
     submitLabel = "Save",
+    submitDisabled = false,
     onSubmit,
     onOpen,
 }: {
@@ -73,6 +74,7 @@ export function EntryDialog({
     trigger?: ReactElement;
     children: ReactNode;
     submitLabel?: string;
+    submitDisabled?: boolean;
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
     onOpen?: () => void;
 }) {
@@ -147,7 +149,9 @@ export function EntryDialog({
                     aria-busy={pending}
                     onSubmit={async (event) => {
                         event.preventDefault();
-                        if (pending) return;
+                        // React events cross portal boundaries; nested dialogs save independently.
+                        event.stopPropagation();
+                        if (pending || submitDisabled) return;
                         const data = new FormData(event.currentTarget);
                         setPending(true);
                         setError(null);
@@ -199,6 +203,7 @@ export function EntryDialog({
                             type="submit"
                             variant="primary"
                             loading={pending}
+                            disabled={submitDisabled}
                             className="min-h-10 min-w-24 justify-center motion-safe:transition-transform motion-safe:active:scale-[0.96]"
                         >
                             {pending ? "Saving…" : submitLabel}
