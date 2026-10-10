@@ -5,6 +5,17 @@ const date = z.union([z.literal(""), z.iso.date()]);
 export const transactionFilters = z
     .object({
         page: z.coerce.number().int().min(1).max(10000).default(1),
+        limit: z.coerce
+            .number()
+            .pipe(
+                z.union([
+                    z.literal(10),
+                    z.literal(25),
+                    z.literal(50),
+                    z.literal(100),
+                ]),
+            )
+            .default(50),
         search: z.string().max(100).default(""),
         account: z.string().max(200).default(""),
         from: date.default(""),

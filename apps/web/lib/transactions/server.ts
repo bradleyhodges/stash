@@ -5,10 +5,13 @@ import {
     type Database as DatabaseSchema,
 } from "@repo/database";
 import { DomainError } from "@repo/database/query";
+import { transactionSearch } from "@repo/database/transactions/search";
 import { writeTransaction } from "@repo/database/transactions/write";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
 import { applyRules, detectRecurring } from "./automation";
 import { fromMinorUnits } from "./money";
+import { safeLogo } from "./presentation";
+import { presentTransactions } from "./presentation-server";
 import type {
     RecurringSuggestion,
     SuggestionState,
@@ -43,7 +46,7 @@ async function context(db: Database, userId: string) {
             .abortSignal(timeout()),
         db
             .from("redbark_account")
-            .select("id,name,user_redbark_id")
+            .select("id,name,user_redbark_id,account_number,institution_logo")
             .eq("user", userId)
             .is("deleted_at", null)
             .limit(1000)
@@ -84,6 +87,17 @@ async function context(db: Database, userId: string) {
             )
             .map((row) => ({ id: row.id, name: row.name ?? "Account" })),
         rules,
+        transferAccounts: accounts
+            .filter((row) =>
+                connections.some((c) => c.id === row.user_redbark_id),
+            )
+            .map((row) => ({
+                id: row.id,
+                connectionId: row.user_redbark_id ?? "",
+                name: row.name ?? "Account",
+                number: row.account_number,
+                logo: safeLogo(row.institution_logo),
+            })),
     };
 }
 const selection =
@@ -325,6 +339,7 @@ export async function readTransactions(
     userId: string,
     filters: {
         page: number;
+        limit?: number;
         search: string;
         account: string;
         from: string;
@@ -333,18 +348,19 @@ export async function readTransactions(
 ): Promise<TransactionState> {
     const db = await createSupabaseServiceClient();
     const ctx = await context(db, userId);
+    const limit = filters.limit ?? 50;
     const empty = {
         transactions: [],
         rules: ctx.rules,
         accounts: ctx.accounts,
         page: filters.page,
-        limit: 50,
+        limit,
         total: 0,
     };
     if (!ctx.connections.length || !ctx.accounts.length) return empty;
     let query = db
         .from("redbark_transaction")
-        .select(selection, { count: "exact" })
+        .select(`${selection},search_merchant:merchant()`, { count: "exact" })
         .in("user_redbark_id", ctx.connections)
         .in(
             "account_id",
@@ -354,23 +370,47 @@ export async function readTransactions(
     if (filters.account) query = query.eq("account_id", filters.account);
     if (filters.from) query = query.gte("date", filters.from);
     if (filters.to) query = query.lt("date", `${filters.to}T99`);
-    if (filters.search)
-        query = query.ilike(
-            "description",
-            `%${filters.search.replace(/[\\%_]/g, "\\$&")}%`,
-        );
-    const result = await query
+    if (filters.search) {
+        const { pattern, filter } = transactionSearch(filters.search);
+        query = query
+            .ilike("search_merchant.identity->>brand", pattern)
+            .or(filter);
+    }
+    query = query
         .order("date", { ascending: false, nullsFirst: false })
-        .order("id")
-        .range((filters.page - 1) * 50, filters.page * 50 - 1)
+        .order("user_redbark_id")
+        .order("account_id")
+        .order("id");
+    let page = filters.page;
+    let result = await query
+        .range((page - 1) * limit, page * limit - 1)
         .abortSignal(timeout());
+    // PostgREST omits the count on a 416 response after the last page shrinks.
+    if (result.error?.code === "PGRST103")
+        result = await query.range(0, 0).abortSignal(timeout());
+    if (
+        result.count !== null &&
+        page > Math.max(1, Math.ceil(result.count / limit))
+    ) {
+        page = Math.max(1, Math.ceil(result.count / limit));
+        result = await query
+            .range((page - 1) * limit, page * limit - 1)
+            .abortSignal(timeout());
+    }
+    const transactions = await shape(
+        db,
+        userId,
+        checked(result, "list") ?? [],
+        ctx,
+    );
     return {
         ...empty,
-        transactions: await shape(
+        page,
+        transactions: await presentTransactions(
             db,
             userId,
-            checked(result, "list") ?? [],
-            ctx,
+            transactions,
+            ctx.transferAccounts,
         ),
         total: result.count ?? 0,
     };

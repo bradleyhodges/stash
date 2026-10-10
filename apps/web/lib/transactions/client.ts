@@ -22,6 +22,7 @@ async function load<T>(url: string, signal: AbortSignal): Promise<T> {
 export function useTransactions(
     filters: {
         page?: number;
+        limit?: number;
         search?: string;
         account?: string;
         from?: string;
@@ -36,6 +37,7 @@ export function useTransactions(
         queryFn: ({ signal }) =>
             load<TransactionState>(`/api/transactions?${params}`, signal),
         staleTime: 30_000,
+        placeholderData: (previous) => previous,
         retry: false,
     });
 }

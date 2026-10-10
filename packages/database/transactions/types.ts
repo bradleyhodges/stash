@@ -18,6 +18,12 @@ export interface Transaction {
     note: string;
     isTransfer: boolean;
     categorisedBy: "you" | "rule" | "bank";
+    /** A linked source label; the original description is always retained separately. */
+    presentation?: {
+        label: string;
+        kind: "transfer" | "salary" | "rental";
+        logo: string | null;
+    };
 }
 export interface TransactionRule {
     id: string;

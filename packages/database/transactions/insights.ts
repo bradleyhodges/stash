@@ -17,6 +17,7 @@ import {
     type FlowEntry,
 } from "./cash-flow";
 import { applyRules } from "./classification";
+import { transactionSearch } from "./search";
 import type { Transaction, TransactionRule } from "./types";
 
 /** Cache-only bank reporting. Both the connection and account must belong to the caller. */
@@ -32,7 +33,7 @@ export async function readCashFlow(
             let query = db
                 .from("redbark_transaction")
                 .select(
-                    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
+                    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name),search_merchant:merchant()",
                 )
                 .eq("redbark_account.user", user)
                 .eq("user_redbark.user", user)
@@ -49,11 +50,12 @@ export async function readCashFlow(
                 .range(from, to)
                 .abortSignal(queryTimeout(signal));
             if (q.account) query = query.eq("account_id", q.account);
-            if (q.search)
-                query = query.ilike(
-                    "description",
-                    `%${q.search.replace(/[\\%_]/g, "\\$&")}%`,
-                );
+            if (q.search) {
+                const { pattern, filter } = transactionSearch(q.search);
+                query = query
+                    .ilike("search_merchant.identity->>brand", pattern)
+                    .or(filter);
+            }
             return query;
         }),
         collectRows(

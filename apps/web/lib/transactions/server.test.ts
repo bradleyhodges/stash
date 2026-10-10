@@ -53,8 +53,12 @@ function cacheFixture(
         const filters: Filter[] = [];
         let start = 0;
         let end = Infinity;
+        let countRequested = false;
         const query = {
-            select: vi.fn(() => query),
+            select: vi.fn((_columns: string, options?: { count?: string }) => {
+                countRequested = options?.count === "exact";
+                return query;
+            }),
             eq: vi.fn((column: string, value: unknown) => {
                 filters.push({ column, operator: "eq", value });
                 return query;
@@ -135,6 +139,17 @@ function cacheFixture(
                         return row[filter.column] === filter.value;
                     }),
                 );
+                if (
+                    countRequested &&
+                    table === "redbark_transaction" &&
+                    start > 0 &&
+                    start >= matching.length
+                )
+                    return {
+                        data: null,
+                        error: { code: "PGRST103" },
+                        count: null,
+                    };
                 return {
                     data: matching.slice(start, end + 1),
                     error: null,
@@ -176,6 +191,39 @@ function transaction(
 describe("bounded transaction cache lookups", () => {
     beforeEach(() => {
         vi.resetAllMocks();
+    });
+
+    it("paginates the full owned history with exact totals and clamps stale last pages", async () => {
+        cacheFixture([
+            ...Array.from({ length: 121 }, (_, i) => ({
+                ...transaction(i),
+                date: "2023-09-18",
+            })),
+            { ...transaction(999), user_redbark_id: "other-user" },
+        ]);
+        const filters = {
+            page: 1,
+            limit: 25,
+            search: "",
+            account: "",
+            from: "",
+            to: "",
+        };
+        const first = await readTransactions("owner", filters);
+        const second = await readTransactions("owner", { ...filters, page: 2 });
+        const last = await readTransactions("owner", { ...filters, page: 999 });
+        expect(first).toMatchObject({ total: 121, page: 1, limit: 25 });
+        expect(first.transactions).toHaveLength(25);
+        expect(second.transactions).toHaveLength(25);
+        expect(
+            new Set(
+                [...first.transactions, ...second.transactions].map(
+                    (row) => row.id,
+                ),
+            ).size,
+        ).toBe(50);
+        expect(last).toMatchObject({ total: 121, page: 5, limit: 25 });
+        expect(last.transactions).toHaveLength(21);
     });
 
     it("loads a full recurring scan page without oversized annotation URLs", async () => {

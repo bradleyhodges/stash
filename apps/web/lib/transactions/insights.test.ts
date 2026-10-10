@@ -55,7 +55,21 @@ function fixture(rows: Row[], annotations: Row[] = [], rules: Row[] = []) {
                     return query;
                 },
                 ilike: (column: string, value: string) => {
-                    filters.push({ column, value, op: "ilike" });
+                    if (!column.startsWith("search_merchant."))
+                        filters.push({ column, value, op: "ilike" });
+                    return query;
+                },
+                or: (value: string) => {
+                    const quoted =
+                        /^description\.ilike\.("(?:[^"\\]|\\.)*")/.exec(
+                            value,
+                        )?.[1];
+                    if (!quoted) throw new Error("Invalid search filter");
+                    filters.push({
+                        column: "description",
+                        value: JSON.parse(quoted),
+                        op: "ilike",
+                    });
                     return query;
                 },
                 order: (column: string) => {

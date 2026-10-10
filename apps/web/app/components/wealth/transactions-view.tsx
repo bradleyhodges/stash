@@ -1,20 +1,11 @@
 "use client";
 
-import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
 import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconBuildingStore, IconPencil } from "@tabler/icons-react";
-import md5 from "js-md5";
+import { IconBuildingStore, IconHome, IconPencil } from "@tabler/icons-react";
+import { md5 } from "js-md5";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
@@ -24,9 +15,10 @@ import {
 } from "@/lib/transactions/client";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { BankLogo } from "./bank-logo";
 import { TransactionInsights } from "./cash-flow-panel";
-import { CollectionFooter } from "./collection-footer";
 import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
+import { TransactionPagination } from "./transaction-pagination";
 import {
     EmptyState,
     LoadState,
@@ -40,10 +32,11 @@ export function TransactionsView() {
     const params = useSearchParams();
     const [filters, setFilters] = useState({
         page: 1,
+        limit: 50,
         search: "",
         account: params.get("account") ?? "",
-        from: params.get("from") ?? currentFlowMonth().from,
-        to: params.get("to") ?? currentFlowMonth().to,
+        from: params.get("from") ?? "",
+        to: params.get("to") ?? "",
     });
     // Options arrive after the query; controlled selection preserves account deep links.
     const [account, setAccount] = useState(filters.account);
@@ -57,7 +50,7 @@ export function TransactionsView() {
         >
             <Section
                 title="Explore your activity"
-                help="Filters apply to the charts and transaction list. Transactions are read from the saved bank-feed data. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
+                help="Search all saved bank-feed history, or narrow it by account and dates. Choose dates to see cash-flow charts for that period. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
             >
                 <form
                     className="grid grid-cols-2 items-end gap-3 xl:grid-cols-[minmax(180px,2fr)_minmax(170px,1.5fr)_minmax(160px,1fr)_minmax(160px,1fr)_auto] [&>div:nth-child(-n+2)]:col-span-2 sm:[&>div:nth-child(-n+2)]:col-span-1"
@@ -66,6 +59,7 @@ export function TransactionsView() {
                         const form = new FormData(event.currentTarget);
                         setFilters({
                             page: 1,
+                            limit: filters.limit,
                             search: fieldText(form, "search"),
                             account: fieldText(form, "account"),
                             from: fieldText(form, "from"),
@@ -74,7 +68,7 @@ export function TransactionsView() {
                     }}
                 >
                     <Field
-                        label="Search description"
+                        label="Search transactions"
                         name="search"
                         type="search"
                         maxLength={100}
@@ -124,7 +118,13 @@ export function TransactionsView() {
                 }}
             />
 
-            <section>
+            <section aria-busy={query.isFetching}>
+                {data && query.error && (
+                    <LoadState
+                        error={query.error}
+                        retry={() => void query.refetch()}
+                    />
+                )}
                 {!data ? (
                     <LoadState
                         error={query.error}
@@ -160,11 +160,13 @@ export function TransactionsView() {
 
                                     <div className="w-full rounded-lg border border-kumo-line bg-white">
                                         {data.transactions.map((row) => {
-                                            /** @ts-expect-error - the md5 library is not typed */
                                             const id = md5(
-                                                "md5",
-                                                `${row.connectionId}:${row.accountId}:${row.id}`,
-                                            )?.toString();
+                                                JSON.stringify([
+                                                    row.connectionId,
+                                                    row.accountId,
+                                                    row.id,
+                                                ]),
+                                            );
 
                                             const constructDescr = (
                                                 string: string,
@@ -250,11 +252,13 @@ export function TransactionsView() {
                                                                     <span
                                                                         className="truncate font-medium"
                                                                         title={
-                                                                            row.merchant ||
-                                                                            description
+                                                                            row.description
                                                                         }
                                                                     >
-                                                                        {row.merchant ||
+                                                                        {row
+                                                                            .presentation
+                                                                            ?.label ||
+                                                                            row.merchant ||
                                                                             description ||
                                                                             "Transaction"}
                                                                     </span>
@@ -273,16 +277,17 @@ export function TransactionsView() {
                                                                     )}
                                                                 </div>
 
-                                                                {row.merchant && (
+                                                                {(row.presentation ||
+                                                                    row.merchant) && (
                                                                     <span
                                                                         className="h-0! origin-top-left scale-95 truncate text-kumo-subtle text-sm opacity-0 transition-all group-hover:mt-0 group-hover:h-4! group-hover:scale-100 group-hover:opacity-100"
                                                                         title={
                                                                             row.description
                                                                         }
                                                                     >
-                                                                        {
-                                                                            description
-                                                                        }
+                                                                        {row.presentation
+                                                                            ? row.description
+                                                                            : description}
                                                                     </span>
                                                                 )}
                                                             </div>
@@ -362,10 +367,18 @@ export function TransactionsView() {
                                 description="Try a different account or date range. New bank records appear after your next successful sync."
                             />
                         )}
-                        <CollectionFooter
+                        <TransactionPagination
                             page={data.page}
                             total={data.total}
-                            hasMore={data.page * data.limit < data.total}
+                            limit={data.limit}
+                            busy={query.isFetching}
+                            onLimit={(limit) =>
+                                setFilters((current) => ({
+                                    ...current,
+                                    page: 1,
+                                    limit,
+                                }))
+                            }
                             onPage={(page) =>
                                 setFilters((current) => ({ ...current, page }))
                             }
@@ -388,7 +401,25 @@ function MerchantLogo({
     containerClassName?: string;
     iconClassName?: string;
 }) {
-    const [failed, setFailed] = useState(false);
+    const [failedSource, setFailedSource] = useState<string | null>(null);
+    if (transaction.presentation?.kind === "transfer")
+        return (
+            <BankLogo
+                src={transaction.presentation.logo}
+                useDomainIcon
+                containerClassName={containerClassName}
+                className={className}
+            />
+        );
+    const src = transaction.presentation
+        ? transaction.presentation.logo
+        : transaction.merchantId
+          ? `/api/merchants/${encodeURIComponent(transaction.merchantId)}/logo`
+          : null;
+    const Fallback =
+        transaction.presentation?.kind === "rental"
+            ? IconHome
+            : IconBuildingStore;
     return (
         <div
             className={cn(
@@ -396,22 +427,23 @@ function MerchantLogo({
                 containerClassName,
             )}
         >
-            {transaction.merchantId && !failed ? (
+            {src && failedSource !== src ? (
                 <Image
                     unoptimized
-                    src={`/api/merchants/${encodeURIComponent(transaction.merchantId)}/logo`}
+                    src={src}
                     width={36}
                     height={36}
                     alt=""
                     loading="lazy"
+                    referrerPolicy="no-referrer"
                     className={cn(
                         "size-full shrink-0 grow-0 rounded-full bg-white object-cover transition-opacity duration-150 motion-reduce:transition-none",
                         className,
                     )}
-                    onError={() => setFailed(true)}
+                    onError={() => setFailedSource(src)}
                 />
             ) : (
-                <IconBuildingStore
+                <Fallback
                     className={cn("size-5 text-kumo-subtle", iconClassName)}
                     aria-hidden="true"
                 />
