@@ -64,7 +64,10 @@ function compile(rule: Rule) {
                 return false;
         }
         if (a?.currency) {
-            const currency = input.amount?.currency?.toUpperCase();
+            const currency =
+                typeof input.amount?.currency === "string"
+                    ? input.amount.currency.toUpperCase()
+                    : undefined;
             if (
                 !currency ||
                 (a.currency.eq && currency !== a.currency.eq) ||
@@ -102,6 +105,8 @@ export function createMatcher(
         .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
         .map((rule) => ({ rule, matches: compile(rule) }));
     return (input) => {
+        if (!input || typeof input !== "object" || Array.isArray(input))
+            return { status: "unmatched" };
         let winner: Rule | undefined;
         const ids: string[] = [];
         for (const entry of compiled) {

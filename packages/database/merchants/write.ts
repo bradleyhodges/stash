@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import { claimMerchant, prepareBackfill } from "./claim";
+import { applyMerchantRules, merchantRulesReady } from "./rules";
 import {
     type MerchantCommand,
     type MerchantJob,
@@ -26,16 +27,25 @@ export async function merchantInTransaction(
     owner: string,
     c: MerchantCommand,
 ): Promise<unknown> {
+    if (c.action === "match_rules") return applyMerchantRules(sql, c.limit);
     if (c.action === "claim") return claimMerchant(sql, owner, c);
     if (c.action === "prepare_backfill") return prepareBackfill(sql);
     // Ingestion locks merchant before job; keep the same order.
-    await sql`select id from public.merchant where id=${c.id} for update`;
+    const [merchant] = await sql<
+        { identity: { source?: string; icon_source?: string } | null }[]
+    >`select identity from public.merchant where id=${c.id} for update`;
     const [job] = await sql<
         MerchantJob[]
     >`select stage,attempts,research_attempt from public.merchant_enrichment_job where merchant_id=${c.id} and state='processing' and owner=${owner} and lease_until>clock_timestamp() for update`;
     if (!job) throw new DomainError("lease_lost", 409);
-    if (c.action === "reserve") return reserve(sql, c, job);
+    if (c.action === "reserve") {
+        if (merchant?.identity?.source === "txn_merchant")
+            throw new DomainError("catalogue_identity_is_authoritative", 409);
+        return reserve(sql, c, job);
+    }
     if (c.action === "identified") {
+        if (merchant?.identity?.source === "txn_merchant")
+            throw new DomainError("catalogue_identity_is_authoritative", 409);
         if (!["identify", "fallback"].includes(job.stage))
             throw new DomainError("invalid_identity");
         await sql`delete from public.merchant_logo l using public.merchant x where l.merchant_id=${c.id} and x.id=${c.id} and x.identity->>'domain' is distinct from ${c.identity.domain}`;
@@ -49,6 +59,8 @@ export async function merchantInTransaction(
         if (job.stage !== "identify") throw new DomainError("invalid_stage");
         await sql`update public.merchant_enrichment_job set stage='fallback',state='pending',attempts=0,owner=null,lease_until=null,available_at=now(),updated_at=now() where merchant_id=${c.id}`;
     } else if (c.action === "logo") {
+        if (merchant?.identity?.icon_source === "catalogue")
+            throw new DomainError("catalogue_icon_is_authoritative", 409);
         if (job.stage !== "logo") throw new DomainError("invalid_stage");
         const bytes = Buffer.from(c.base64, "base64");
         if (
@@ -86,6 +98,8 @@ async function reserve(
     c: Extract<MerchantCommand, { action: "reserve" }>,
     job: MerchantJob,
 ) {
+    if (!(await merchantRulesReady(sql, c.id)))
+        throw new DomainError("merchant_rules_pending", 409);
     const openai = c.provider === "openai";
     if (
         (openai && job.stage !== "identify") ||

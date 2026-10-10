@@ -2145,6 +2145,8 @@ export type Database = {
                     merchant_category_code: string | null;
                     merchant_id: string | null;
                     merchant_name: string | null;
+                    merchant_rule_id: string | null;
+                    merchant_rule_version: string | null;
                     observed_at: string;
                     payload: Json;
                     reference: string | null;
@@ -2166,6 +2168,8 @@ export type Database = {
                     merchant_category_code?: string | null;
                     merchant_id?: string | null;
                     merchant_name?: string | null;
+                    merchant_rule_id?: string | null;
+                    merchant_rule_version?: string | null;
                     observed_at: string;
                     payload: Json;
                     reference?: string | null;
@@ -2187,6 +2191,8 @@ export type Database = {
                     merchant_category_code?: string | null;
                     merchant_id?: string | null;
                     merchant_name?: string | null;
+                    merchant_rule_id?: string | null;
+                    merchant_rule_version?: string | null;
                     observed_at?: string;
                     payload?: Json;
                     reference?: string | null;

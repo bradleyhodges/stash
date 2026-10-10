@@ -13,9 +13,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const configuration = z.object({
-    OPENAI_API_KEY: z.string().min(1),
-    BRANDFETCH_API_KEY: z.string().min(1),
-    BRANDFETCH_CLIENT_ID: z.string().min(1),
+    OPENAI_API_KEY: z.string().default(""),
+    BRANDFETCH_API_KEY: z.string().default(""),
+    BRANDFETCH_CLIENT_ID: z.string().default(""),
     MERCHANT_OPENAI_MODEL: z.string().min(1).default("gpt-5.4-mini"),
     BRANDFETCH_LOGO_CACHE_AUTHORIZED: z.enum(["true", "false"]).default("true"),
     DATABASE_URL: z.string().min(1),

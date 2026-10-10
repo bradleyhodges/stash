@@ -390,6 +390,13 @@ function storeFor(jobs, reserve = true) {
         async call(action, data) {
             actions.push([action, data]);
             if (action === "claim") return jobs.shift() ?? null;
+            if (action === "match_rules")
+                return {
+                    processed: 0,
+                    matched: 0,
+                    ambiguous: 0,
+                    remaining: false,
+                };
             if (action === "reserve") return reserve;
             return true;
         },
@@ -407,7 +414,86 @@ test("worker checkpoints identity before logo and reserves before OpenAI", async
     };
     const result = await enrich(store, providers, signal);
     assert.equal(result.identified, 1);
-    assert.equal(store.actions[2][0], "identified");
+    assert.equal(store.actions[3][0], "identified");
+});
+
+test("catalogue matching runs before any paid work and reports its own coverage", async () => {
+    const actions = [];
+    const store = {
+        async call(action) {
+            actions.push(action);
+            if (action === "match_rules")
+                return {
+                    processed: 3,
+                    matched: 2,
+                    ambiguous: 1,
+                    remaining: true,
+                };
+            if (action === "claim") return null;
+            assert.fail("no provider action should be required");
+        },
+    };
+    const providers = createProviders(
+        { ...config, openaiKey: "", brandfetchKey: "", clientId: "" },
+        async () => assert.fail("No provider request"),
+    );
+    const result = await enrich(store, providers, signal);
+    assert.equal(actions[0], "match_rules");
+    assert.equal(result.rulesMatched, 2);
+    assert.equal(result.rulesAmbiguous, 1);
+    assert.equal(result.rulesRemaining, true);
+});
+
+test("missing provider credentials defer unmatched jobs without reserving paid quota", async () => {
+    const store = storeFor([{ ...candidate }]);
+    const providers = createProviders({ ...config, openaiKey: "" }, async () =>
+        assert.fail("No provider request"),
+    );
+    const result = await enrich(store, providers, signal);
+    assert.equal(result.deferred, 1);
+    assert.equal(result.failed, 0);
+    assert.equal(
+        store.actions.some(([action]) => action === "reserve"),
+        false,
+    );
+});
+
+test("catalogue identities are never researched and can use only the missing-logo stage", async () => {
+    const curated = { ...identity, source: "txn_merchant" };
+    const providers = createProviders(config, async () =>
+        assert.fail("must not research curated identities"),
+    );
+    await assert.rejects(
+        providers.identify({ ...candidate, identity: curated }, signal),
+        /catalogue_identity_is_authoritative/,
+    );
+    await assert.rejects(
+        providers.fallback({ ...candidate, identity: curated }, signal),
+        /catalogue_identity_is_authoritative/,
+    );
+    const store = storeFor([
+        { ...candidate, stage: "logo", identity: curated },
+    ]);
+    let logos = 0;
+    const result = await enrich(
+        store,
+        {
+            identify: async () => assert.fail(),
+            fallback: async () => assert.fail(),
+            logo: async (value) => {
+                assert.equal(value.domain, "example.com");
+                logos++;
+                return null;
+            },
+        },
+        signal,
+    );
+    assert.equal(logos, 1);
+    assert.equal(result.identified, 0);
+    assert.equal(
+        store.actions.some(([action]) => action === "reserve"),
+        false,
+    );
 });
 test("provider errors never trigger Brandfetch fallback", async () => {
     const store = storeFor([{ ...candidate }]);

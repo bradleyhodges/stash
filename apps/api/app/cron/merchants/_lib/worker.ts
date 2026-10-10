@@ -16,7 +16,20 @@ export async function enrich(
     maxJobs = 60,
     concurrency = 1,
 ) {
+    signal.throwIfAborted();
+    const rules = (await store.call("match_rules", { limit: 200 })) as {
+        processed: number;
+        matched: number;
+        ambiguous: number;
+        remaining: boolean;
+        version?: string;
+    };
     const result = {
+        rulesProcessed: rules.processed,
+        rulesMatched: rules.matched,
+        rulesAmbiguous: rules.ambiguous,
+        rulesRemaining: rules.remaining,
+        catalogueVersion: rules.version,
         processed: 0,
         identified: 0,
         negative: 0,
@@ -43,6 +56,23 @@ export async function enrich(
             if (!job) break;
             const data = { id: job.id };
             try {
+                const missingProvider =
+                    job.stage === "identify" && providers.canIdentify === false
+                        ? "openai_not_configured"
+                        : job.stage === "fallback" &&
+                            providers.canFallback === false
+                          ? "brandfetch_not_configured"
+                          : job.stage === "logo" && providers.canLogo === false
+                            ? "brandfetch_logo_not_configured"
+                            : null;
+                if (missingProvider) {
+                    await store.call("defer", {
+                        ...data,
+                        code: missingProvider,
+                    });
+                    result.deferred++;
+                    continue;
+                }
                 if (job.stage === "identify") {
                     if (
                         !(await store.call("reserve", {
@@ -139,7 +169,11 @@ export async function enrich(
                         ? error.code
                         : "enrichment_failed";
                 await store.call(
-                    code === "provider_insufficient_quota" ? "defer" : "retry",
+                    code === "provider_insufficient_quota" ||
+                        code === "merchant_rules_pending" ||
+                        code.endsWith("_not_configured")
+                        ? "defer"
+                        : "retry",
                     { ...data, code },
                 );
                 result.failed++;

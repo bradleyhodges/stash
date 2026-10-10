@@ -114,6 +114,18 @@ test("currency membership and debit combine with amount and text", () => {
 });
 
 test("missing, malformed and oversized required input fails closed", () => {
+    for (const currency of [3, {}, false]) {
+        assert.equal(
+            matches(
+                { amount: { currency: { eq: "AUD" } } },
+                { amount: { currency } },
+            ),
+            false,
+        );
+    }
+    assert.deepEqual(createMatcher([rule({ debit: true })])(null), {
+        status: "unmatched",
+    });
     for (const match of [
         { description: { not_contains: "REFUND" } },
         { amount: { gt: "0" } },

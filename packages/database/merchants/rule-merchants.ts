@@ -1,0 +1,103 @@
+import "server-only";
+import type { Rule } from "@repo/txn-merchant";
+import type { Transaction } from "../transaction";
+import type { MerchantCatalogue } from "./rules";
+
+/** Batch curated identities/assets/jobs in a fixed number of database round trips. */
+export async function persistRuleMerchants(
+    sql: Transaction,
+    rules: Rule[],
+    catalogue: MerchantCatalogue,
+) {
+    const ids = new Map<string, string>();
+    if (!rules.length) return ids;
+    const entries = rules
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((rule) => ({
+            lookup_key: `rule:${rule.id}`,
+            merchant_name: rule.identity.brand,
+            descriptor: rule.identity.brand,
+        }));
+    const merchants = await sql<
+        {
+            id: string;
+            lookup_key: string;
+            identity: {
+                catalogue_version?: string;
+                domain?: string | null;
+                icon_source?: string | null;
+            } | null;
+        }[]
+    >`insert into public.merchant ${sql(entries)} on conflict(lookup_key) do update set last_seen_at=now() returning id,lookup_key,identity`;
+    const byKey = new Map(
+        merchants.map((merchant) => [merchant.lookup_key, merchant]),
+    );
+    const updates = rules.flatMap((rule) => {
+        const merchant = byKey.get(`rule:${rule.id}`);
+        if (!merchant) throw new Error("catalogue_merchant_missing");
+        ids.set(rule.id, merchant.id);
+        if (merchant.identity?.catalogue_version === catalogue.version)
+            return [];
+        const icon = catalogue.icons[rule.id];
+        const identity = {
+            ...rule.identity,
+            domain: rule.identity.domain ?? null,
+            entity: rule.identity.entity ?? null,
+            location: rule.identity.location ?? null,
+            abn: rule.identity.abn ?? null,
+            phone: rule.identity.phone ?? null,
+            confidence: null,
+            source: "txn_merchant",
+            model: null,
+            evidence: [],
+            rule_id: rule.id,
+            catalogue_version: catalogue.version,
+            icon_source: icon ? "catalogue" : null,
+        };
+        return [
+            {
+                id: merchant.id,
+                identity,
+                brand: rule.identity.brand,
+                remove_logo:
+                    merchant.identity?.domain !== identity.domain ||
+                    merchant.identity?.icon_source === "catalogue",
+                needs_logo: !icon && Boolean(identity.domain),
+                icon,
+            },
+        ];
+    });
+    if (!updates.length) return ids;
+    // Ingestion and command writes lock merchant first, then the job lease.
+    await sql`select merchant_id from public.merchant_enrichment_job where merchant_id in ${sql(updates.map((row) => row.id))} order by merchant_id for update`;
+    const remove = updates
+        .filter((row) => row.remove_logo)
+        .map((row) => row.id);
+    if (remove.length)
+        await sql`delete from public.merchant_logo where merchant_id in ${sql(remove)}`;
+    await sql`update public.merchant m set merchant_name=v.brand,descriptor=v.brand,identity=v.identity,identified_at=now(),refresh_after=now()+interval '1 year'
+        from jsonb_to_recordset(${sql.json(updates.map(({ id, brand, identity }) => ({ id, brand, identity })))}) as v(id uuid,brand text,identity jsonb) where m.id=v.id`;
+    const artwork = updates.flatMap((row) =>
+        row.icon
+            ? [
+                  {
+                      id: row.id,
+                      base64: row.icon.base64,
+                      content_type: row.icon.content_type,
+                      sha256: row.icon.sha256,
+                      domain:
+                          row.identity.domain ?? `rule:${row.identity.rule_id}`,
+                  },
+              ]
+            : [],
+    );
+    if (artwork.length)
+        await sql`insert into public.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
+        select id,decode(base64,'base64'),content_type,sha256,domain,'infinity'::timestamptz from jsonb_to_recordset(${sql.json(artwork)}) as v(id uuid,base64 text,content_type text,sha256 text,domain text)
+        on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
+    await sql`insert into public.merchant_enrichment_job(merchant_id,stage,state,available_at,last_completed_at)
+        select id,'logo',case when needs_logo then 'pending' else 'idle' end,case when needs_logo then now() else 'infinity'::timestamptz end,case when needs_logo then null else now() end
+        from jsonb_to_recordset(${sql.json(updates.map(({ id, needs_logo }) => ({ id, needs_logo })))}) as v(id uuid,needs_logo boolean)
+        on conflict(merchant_id) do update set stage='logo',state=excluded.state,available_at=excluded.available_at,attempts=0,research_attempt=0,owner=null,lease_until=null,last_error=null,last_completed_at=excluded.last_completed_at,updated_at=now()`;
+    return ids;
+}

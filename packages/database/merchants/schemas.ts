@@ -15,6 +15,10 @@ export const identitySchema = z.object({
 });
 const id = { id: z.uuid() };
 export const merchantCommandSchema = z.discriminatedUnion("action", [
+    z.object({
+        action: z.literal("match_rules"),
+        limit: z.number().int().min(1).max(1000).default(200),
+    }),
     z.object({ action: z.literal("prepare_backfill") }),
     z.object({
         action: z.literal("claim"),

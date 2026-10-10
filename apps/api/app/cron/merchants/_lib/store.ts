@@ -15,6 +15,11 @@ export function createStore(
             try {
                 return await execute(owner, action, data);
             } catch (error) {
+                if (
+                    error instanceof Error &&
+                    error.message === "merchant_rules_pending"
+                )
+                    throw new EnrichmentError("merchant_rules_pending");
                 throw new EnrichmentError(
                     error instanceof Error && error.message === "lease_lost"
                         ? "database_lease_lost"

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
+import { catalogueVersion } from "@repo/txn-merchant";
 import { merchantCommandSchema } from "../merchants/schemas";
 import { merchantInTransaction, nextMerchantRetry } from "../merchants/write";
 import { commandSchema, redbarkInTransaction } from "../redbark/commands";
@@ -94,6 +95,9 @@ async function main() {
                 );
                 const mid = randomUUID();
                 await sql`insert into public.merchant(id,lookup_key,descriptor,country_code) values(${mid},${mid},'Fixture','AU')`;
+                await sql`insert into public.redbark_account(id,"user",user_redbark_id) values(${account},${user},${link})`;
+                await sql`insert into public.redbark_transaction(user_redbark_id,account_id,id,payload,observed_at,changed_at) values(${link},${account},'quota-fixture','{}',now(),now())`;
+                await sql`update public.redbark_transaction set merchant_id=${mid},merchant_rule_version=${catalogueVersion} where user_redbark_id=${link} and account_id=${account} and id='quota-fixture'`;
                 await sql`insert into public.merchant_enrichment_job(merchant_id,state,owner,lease_until) values(${mid},'processing',${owner},now()+interval '4 minutes')`;
                 const merchant = (
                     action: string,

@@ -5,6 +5,46 @@ It requires `Authorization: Bearer <CRON_SECRET>` in every environment. The
 Supabase migration backfills existing transactions and an ingestion trigger links
 new transactions automatically. No external requests occur inside ingestion.
 
+## Catalogue precedence
+
+Apply `20261010044150_transaction_merchant_rules.sql` before deploying this version.
+`@repo/txn-merchant` evaluates each imported transaction before committing its page.
+Matches link to a curated merchant keyed by rule filename; narrow amount/currency
+conditions cannot relabel other transactions sharing the original merchant name.
+Each row records `merchant_rule_id` and `merchant_rule_version`; original provider
+payloads remain intact. Rule identities record `source=txn_merchant`, rule ID and
+catalogue hash. Providers cannot overwrite them.
+
+Each cron invocation first rematches up to 200 stale or unevaluated transactions.
+Paid jobs are eligible only when all their live transactions have been evaluated
+against the current catalogue. Orphan merchants are not eligible. New catalogue
+hashes automatically trigger bounded rematching, including removed/narrowed rules.
+`rulesProcessed`, `rulesMatched`, `rulesAmbiguous`, `rulesRemaining` and
+`catalogueVersion` report this pass independently of provider and image counts.
+`rulesRemaining=true` means more work is queued, not completed coverage.
+
+Bundled raster icons use the existing private image endpoint and have an infinite
+expiry. A curated domain without an icon can enter the Brandfetch logo stage;
+OpenAI identity research is skipped. Catalogue matching only needs `DATABASE_URL`;
+missing provider credentials defer their stages without reserving paid quota.
+
+To rematch existing transactions without contacting providers:
+
+```sh
+pnpm --filter api merchants:enrich --rules-only --rounds=50
+```
+
+Repeat until `remaining=false`; each round examines at most 200 rows. Catalogue
+source, operator semantics and contribution checks are in
+`packages/txn-merchant/README.md`. The migration and this application must ship
+together; an older application does not know about catalogue precedence.
+
+The persistence regression suite uses an empty local PostgreSQL database named
+`merchant_rules_test`, supplied through `MERCHANT_TEST_DATABASE_URL`. Run
+`pnpm --filter @repo/database test:merchant-rules`; it creates a minimal fixture
+schema, loads the real merchant and projection functions plus the new migration,
+and rolls everything back. CI provides a PostgreSQL service for this check.
+
 ## Data and lifetime
 
 - `merchant`: one lookup per normalized merchant name and explicit country, or
@@ -114,7 +154,7 @@ Deploying the schedule is required: inserting jobs does not execute them, and lo
 Next.js development does not run Vercel cron. To drain existing named merchants now:
 
 ```sh
-node --conditions=react-server apps/api/scripts/enrich-merchants.mjs --named-only --rounds=10
+pnpm --filter api merchants:enrich --named-only --rounds=10
 ```
 
 Omit `--named-only` to include descriptor-only records. Each round is bounded to
@@ -132,7 +172,7 @@ not the private Brandfetch API key.
 For an authorized full production pass, including descriptor-only records:
 
 ```sh
-node --conditions=react-server apps/api/scripts/enrich-merchants.mjs --prepare --daily-cap=5000 --rounds=50
+pnpm --filter api merchants:enrich --prepare --daily-cap=5000 --rounds=50
 ```
 
 `--prepare` queues missing identities and images, preserving existing data and

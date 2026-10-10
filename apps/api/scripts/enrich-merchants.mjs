@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { createClient } from "@supabase/supabase-js";
+import { merchantCommand } from "@repo/database/merchants/write";
+import { transactionClient } from "@repo/database/transaction";
 import {
     createProviders,
     EnrichmentError,
@@ -18,6 +19,7 @@ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50)
 const onlyNamed = process.argv.includes("--named-only");
 const skipLogos = process.argv.includes("--skip-logos");
 const onlyLogos = process.argv.includes("--only-logos");
+const rulesOnly = process.argv.includes("--rules-only");
 if (skipLogos && onlyLogos) throw new Error("Choose only one logo filter");
 const concurrency = Number(
     process.argv
@@ -32,23 +34,13 @@ const dailyCap = Number(
 );
 if (!Number.isInteger(dailyCap) || dailyCap < 1 || dailyCap > 5000)
     throw new Error("daily-cap must be between 1 and 5000");
-for (const key of [
-    "OPENAI_API_KEY",
-    "BRANDFETCH_API_KEY",
-    "BRANDFETCH_CLIENT_ID",
-    "SUPABASE_SECRET_KEY",
-]) {
+for (const key of ["DATABASE_URL"]) {
     if (!process.env[key]) throw new Error(`Missing ${key}`);
 }
-const db = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL,
-    process.env.SUPABASE_SECRET_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-);
 const providers = createProviders({
-    openaiKey: process.env.OPENAI_API_KEY,
-    brandfetchKey: process.env.BRANDFETCH_API_KEY,
-    clientId: process.env.BRANDFETCH_CLIENT_ID,
+    openaiKey: process.env.OPENAI_API_KEY ?? "",
+    brandfetchKey: process.env.BRANDFETCH_API_KEY ?? "",
+    clientId: process.env.BRANDFETCH_CLIENT_ID ?? "",
     model: process.env.MERCHANT_OPENAI_MODEL ?? "gpt-5.4-mini",
     logoCaching: process.env.BRANDFETCH_LOGO_CACHE_AUTHORIZED !== "false",
 });
@@ -57,13 +49,21 @@ process.once("SIGINT", () => controller.abort());
 process.once("SIGTERM", () => controller.abort());
 try {
     if (process.argv.includes("--prepare"))
-        await createStore(db, randomUUID()).call("prepare_backfill");
+        await createStore(randomUUID(), merchantCommand).call(
+            "prepare_backfill",
+        );
     for (
         let round = 1;
         round <= rounds && !controller.signal.aborted;
         round++
     ) {
-        const store = createStore(db, randomUUID());
+        const store = createStore(randomUUID(), merchantCommand);
+        if (rulesOnly) {
+            const result = await store.call("match_rules", { limit: 200 });
+            console.log(JSON.stringify({ round, ...result }));
+            if (!result.remaining) break;
+            continue;
+        }
         const filtered = {
             call: (action, data = {}) =>
                 store.call(
@@ -92,7 +92,7 @@ try {
             process.exitCode = 1;
             break;
         }
-        if (!result.processed) break;
+        if (!result.processed && !result.rulesRemaining) break;
     }
 } catch (error) {
     if (error instanceof EnrichmentError) console.error(error.code);
@@ -100,4 +100,6 @@ try {
         "Merchant enrichment stopped; inspect merchant_enrichment_job.last_error. No raw provider data logged.",
     );
     process.exitCode = 1;
+} finally {
+    await transactionClient().end();
 }

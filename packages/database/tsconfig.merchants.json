@@ -1,0 +1,11 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": { "types": ["node"] },
+    "include": [
+        "merchants/**/*.ts",
+        "redbark/pages.ts",
+        "tests/merchant-rules.integration.ts",
+        "tests/queues.integration.ts"
+    ],
+    "exclude": ["node_modules"]
+}

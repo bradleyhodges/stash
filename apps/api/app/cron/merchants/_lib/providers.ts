@@ -33,7 +33,7 @@ export interface Identity {
     abn: string | null;
     phone: string | null;
     confidence: number | null;
-    source: "openai" | "brandfetch_transaction";
+    source: "openai" | "brandfetch_transaction" | "txn_merchant";
     model: string | null;
     evidence: string[];
 }
@@ -258,10 +258,13 @@ export function createProviders(
     }
     return {
         logoCaching: config.logoCaching,
+        canIdentify: Boolean(config.openaiKey),
+        canFallback: Boolean(config.brandfetchKey),
+        canLogo: !config.logoCaching || Boolean(config.clientId),
         /** Public client ID, not an API secret; reference is retained even when byte caching is disabled. */
         logoReference(identity: Identity): string | null {
             const host = domain(identity.domain);
-            if (!host) return null;
+            if (!host || !config.clientId) return null;
             const url = new URL(`https://cdn.brandfetch.io/domain/${host}`);
             for (const [key, value] of Object.entries({
                 c: config.clientId,
@@ -274,8 +277,18 @@ export function createProviders(
             return url.toString();
         },
         async identify(candidate: Candidate, signal: AbortSignal) {
+            if (!config.openaiKey)
+                throw new EnrichmentError("openai_not_configured");
+            if (candidate.identity?.source === "txn_merchant")
+                throw new EnrichmentError(
+                    "catalogue_identity_is_authoritative",
+                );
             const brandCandidates: { name: string; domain: string }[] = [];
-            if (candidate.researchAttempt && candidate.name) {
+            if (
+                candidate.researchAttempt &&
+                candidate.name &&
+                config.clientId
+            ) {
                 const query = candidate.name
                     .replace(/^(?:PAYPAL\s*\*|SQ\s*\*|SP\s+)/i, "")
                     .replace(/\b(\w+)\s+\1\b/gi, "$1")
@@ -349,6 +362,12 @@ export function createProviders(
             signal: AbortSignal,
         ): Promise<Identity | null> {
             if (!candidate.country) return null;
+            if (!config.brandfetchKey)
+                throw new EnrichmentError("brandfetch_not_configured");
+            if (candidate.identity?.source === "txn_merchant")
+                throw new EnrichmentError(
+                    "catalogue_identity_is_authoritative",
+                );
             let value: unknown;
             try {
                 value = await json(
@@ -396,6 +415,8 @@ export function createProviders(
         },
         async logo(identity: Identity, signal: AbortSignal) {
             if (!config.logoCaching) return null;
+            if (!config.clientId)
+                throw new EnrichmentError("brandfetch_logo_not_configured");
             const identifiedDomain = domain(identity.domain);
             const query = identifiedDomain ?? identity.brand;
             if (!query) return null;

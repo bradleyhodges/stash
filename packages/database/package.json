@@ -4,6 +4,8 @@
     "main": "./index.ts",
     "types": "./index.ts",
     "scripts": {
+        "typecheck:merchants": "tsc --project tsconfig.merchants.json --noEmit --emitDeclarationOnly false",
+        "test:merchant-rules": "tsx --conditions=react-server tests/merchant-rules.integration.ts",
         "db-types": "npx supabase gen types --lang=typescript --project-id povjzlybledcbjhiqwup --schema public,realtime,storage,pgmq_public > types/supabase.ts && pnpm format",
         "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
@@ -12,6 +14,7 @@
         "compile:holidays": "tsx ./scripts/compile-holidays.ts"
     },
     "dependencies": {
+        "@repo/txn-merchant": "workspace:*",
         "@supabase/ssr": "^0.12.0",
         "@supabase/supabase-js": "^2.108.2",
         "@t3-oss/env-nextjs": "^0.13.11",

@@ -1,4 +1,5 @@
 import "server-only";
+import { applyMerchantRules } from "../merchants/rules";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
 import type { Cycle, RedbarkCommand, Task } from "./commands";
@@ -35,6 +36,12 @@ export async function commitPage(
         throw new DomainError("Duplicate Redbark page identity");
     if (rows.length)
         await sql`insert into public.redbark_resource ${sql(rows)} on conflict(source_account_id,kind,scope_id,resource_id) do update set payload=excluded.payload,seen_cycle=excluded.seen_cycle,observed_at=now(),deleted_at=null,changed_at=case when redbark_resource.payload is distinct from excluded.payload then now() else redbark_resource.changed_at end`;
+    if (task.kind === "transaction" && rows.length)
+        await applyMerchantRules(sql, 1000, {
+            sourceAccountId: cycle.source_account_id,
+            accountId: task.scope_id,
+            ids: rows.map((row) => row.resource_id),
+        });
     await insertJobs(sql, cycle.id, c.children);
     await sql`update public.redbark_consumer_task set state=${sql.json(c.state)},revision=revision+1,pages=pages+1,rows_seen=rows_seen+${rows.length},attempts=0,error_code=null,request_id=null,updated_at=now(),status=${c.complete ? "completed" : "pending"} where id=${task.id}`;
     return {};
