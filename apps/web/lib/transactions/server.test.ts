@@ -17,7 +17,11 @@ type Row = Record<string, unknown>;
 type Filter = { column: string; operator: string; value: unknown };
 type Call = { table: string; filters: Filter[]; urlBytes: number };
 
-function cacheFixture(feed: Row[], annotations: Row[] = []) {
+function cacheFixture(
+    feed: Row[],
+    annotations: Row[] = [],
+    merchantRows?: Row[],
+) {
     const calls: Call[] = [];
     let activeLookups = 0;
     let maxActiveLookups = 0;
@@ -36,9 +40,11 @@ function cacheFixture(feed: Row[], annotations: Row[] = []) {
         redbark_transaction: feed,
         transaction_annotation: annotations,
         redbark_category: [],
-        merchant: [
-            ...new Set(feed.map((row) => row.merchant_id).filter(Boolean)),
-        ].map((id) => ({ id, merchant_name: `Merchant ${id}` })),
+        merchant:
+            merchantRows ??
+            [
+                ...new Set(feed.map((row) => row.merchant_id).filter(Boolean)),
+            ].map((id) => ({ id, merchant_name: `Merchant ${id}` })),
         recurring_decision: [],
     };
     const from = vi.fn((table: string) => {
@@ -261,5 +267,46 @@ describe("bounded transaction cache lookups", () => {
         expect(fixture.calls.some((call) => call.table === "merchant")).toBe(
             false,
         );
+    });
+
+    it("prefers the identified brand and falls back to the transaction merchant name", async () => {
+        const feed = [
+            {
+                ...transaction(0),
+                merchant_name: "RAW BRAND DESCRIPTOR",
+            },
+            {
+                ...transaction(1),
+                merchant_id: "unidentified-merchant",
+                merchant_name: "Fallback Merchant",
+            },
+        ];
+        cacheFixture(
+            feed,
+            [],
+            [
+                {
+                    id: "merchant",
+                    merchant_name: "Stored merchant",
+                    identity: { brand: "Identified Brand" },
+                },
+                {
+                    id: "unidentified-merchant",
+                    merchant_name: "Stored fallback",
+                    identity: { brand: null },
+                },
+            ],
+        );
+        const result = await readTransactions("owner", {
+            page: 1,
+            search: "",
+            account: "",
+            from: "",
+            to: "",
+        });
+        expect(result.transactions.map((row) => row.merchant)).toEqual([
+            "Identified Brand",
+            "Fallback Merchant",
+        ]);
     });
 });

@@ -106,6 +106,15 @@ const LOOKUP_IDS = 50;
 const LOOKUP_BYTES = 6000;
 const LOOKUP_CONCURRENCY = 4;
 
+function merchantBrand(
+    value: DatabaseSchema["public"]["Tables"]["merchant"]["Row"]["identity"],
+) {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+        return null;
+    const brand = (value as Record<string, unknown>).brand;
+    return typeof brand === "string" && brand.trim() ? brand.trim() : null;
+}
+
 /** PostgREST filters are URL-encoded; bound both count and bytes before the gateway. */
 function lookupBatches(values: string[]): string[][] {
     const batches: string[][] = [];
@@ -152,7 +161,7 @@ async function shape(
         DatabaseSchema["public"]["Tables"]["transaction_annotation"]["Row"]
     >();
     const categories = new Map<string, string | null>();
-    const merchants = new Map<string, string | null>();
+    const merchantBrands = new Map<string, string>();
     const lookups: (() => Promise<void>)[] = [];
     const annotationGroups = new Map<
         string,
@@ -214,12 +223,14 @@ async function shape(
         lookups.push(async () => {
             const result = await db
                 .from("merchant")
-                .select("id,merchant_name")
+                .select("id,identity")
                 .in("id", ids)
                 .limit(ids.length)
                 .abortSignal(timeout());
-            for (const row of checked(result, "merchants") ?? [])
-                merchants.set(row.id, row.merchant_name);
+            for (const row of checked(result, "merchants") ?? []) {
+                const brand = merchantBrand(row.identity);
+                if (brand) merchantBrands.set(row.id, brand);
+            }
         });
     }
     // Share one concurrency budget across all enrichment families, including empty lists.
@@ -243,7 +254,9 @@ async function shape(
                 date: row.date,
                 description: row.description ?? "",
                 merchant:
-                    (row.merchant_id ? merchants.get(row.merchant_id) : null) ??
+                    (row.merchant_id
+                        ? merchantBrands.get(row.merchant_id)
+                        : null) ??
                     row.merchant_name ??
                     "",
                 merchantId: row.merchant_id,
