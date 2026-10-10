@@ -1,0 +1,7 @@
+{
+    "positive": [{ "description": "PAYPAL *APPLE.COM/BILL 4029357733 AUS" }],
+    "negative": [
+        { "description": "PAYPAL *APPLE STORE" },
+        { "description": "APPLE.COM/BILL" }
+    ]
+}

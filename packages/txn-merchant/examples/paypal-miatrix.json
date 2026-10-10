@@ -1,0 +1,7 @@
+{
+    "positive": [{ "description": "PAYPAL *MIATRIX MIATRI" }],
+    "negative": [
+        { "description": "PAYPAL *MATRIX" },
+        { "description": "MIATRIX MIATRI" }
+    ]
+}

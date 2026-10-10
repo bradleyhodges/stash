@@ -1,0 +1,13 @@
+match:
+  description:
+    contains:
+      - "PAYPAL *APPLE.COM/BILL"
+
+identity:
+  brand: "Apple Services"
+  domain: "apple.com"
+  description: "Apple Services is a collection of services provided by Apple Inc., including Apple Music, Apple TV+, Apple Arcade, and Apple News+"
+  entity: "Apple Inc."
+  help: "https://support.apple.com/en-au/billing"
+  abn: "46002510054"
+  location: null
