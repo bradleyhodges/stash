@@ -50,7 +50,12 @@ beforeEach(() => {
             },
         ],
         rentalDtos: [
-            { id: "rental", name: "Rent stream", propertyName: "My property" },
+            {
+                id: "rental",
+                name: "Rent stream",
+                propertyName: "My property",
+                propertyId: "property",
+            },
         ],
     });
 });
@@ -75,6 +80,17 @@ it("uses existing income matches, property names and raw descriptions", async ()
         rows.every((r) => r.description === "  RAW BANK DESCRIPTION  "),
     ).toBe(true);
     expect(rows[0].presentation?.logo).toBe("/api/employers/employer/logo");
+    expect(rows[0].presentation?.link).toEqual({
+        prefix: "Salary from",
+        name: "Example Employer",
+        href: "/income?section=employment#employment-job",
+    });
+    expect(rows[1].presentation?.link).toEqual({
+        prefix: "Rental income for",
+        name: "My property",
+        href: "/property#property-property",
+    });
+    expect(rows[2].presentation?.link).toBeUndefined();
     expect(mocks.context).toHaveBeenCalledWith({}, "owner");
     expect(mocks.classify.mock.calls[0][2][0].source.accountId).toBe("account");
 });

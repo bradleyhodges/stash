@@ -19,6 +19,7 @@ import { BankLogo } from "./bank-logo";
 import { TransactionInsights } from "./cash-flow-panel";
 import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
 import { TransactionPagination } from "./transaction-pagination";
+import { TransactionTitle } from "./transaction-title";
 import {
     EmptyState,
     LoadState,
@@ -249,19 +250,14 @@ export function TransactionsView() {
 
                                                             <div className="flex min-w-0 flex-col gap-0.5">
                                                                 <div className="flex flex-row items-center gap-1">
-                                                                    <span
-                                                                        className="truncate font-medium"
-                                                                        title={
-                                                                            row.description
+                                                                    <TransactionTitle
+                                                                        transaction={
+                                                                            row
                                                                         }
-                                                                    >
-                                                                        {row
-                                                                            .presentation
-                                                                            ?.label ||
-                                                                            row.merchant ||
-                                                                            description ||
-                                                                            "Transaction"}
-                                                                    </span>
+                                                                        fallback={
+                                                                            description
+                                                                        }
+                                                                    />
 
                                                                     {row.status !==
                                                                         "posted" && (

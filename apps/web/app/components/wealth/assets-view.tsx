@@ -11,13 +11,13 @@ import { useId, useState } from "react";
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
 
 import { money } from "@/lib/wealth/format";
-
 import type {
     Asset,
     AssetKind,
     FinanceInput,
     Liability,
 } from "@/lib/wealth/types";
+import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
 import { AssetCard } from "./asset-card";
 import {
     PropertyAdditionalFields,
@@ -52,6 +52,7 @@ import {
     EmptyState,
     LoadState,
     Metrics,
+    Notice,
     Section,
     Workspace,
 } from "./workspace";
@@ -90,6 +91,12 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
     const query = useWealth(page);
 
     const data = query.data;
+    const missingRecord = useLinkedRecord({
+        prefix: kind,
+        pagination: data?.pagination.assets,
+        ready: !query.isFetching && !query.error,
+        onPage: setPage,
+    });
 
     const label = LABELS[kind];
 
@@ -107,6 +114,11 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
                 )
             }
         >
+            {missingRecord && (
+                <Notice>
+                    The linked {label.singular} is no longer available.
+                </Notice>
+            )}
             {!data ? (
                 <LoadState
                     error={query.error}

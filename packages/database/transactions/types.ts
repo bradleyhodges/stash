@@ -23,6 +23,8 @@ export interface Transaction {
         label: string;
         kind: "transfer" | "salary" | "rental";
         logo: string | null;
+        /** The named record in the title, when it has an owned destination. */
+        link?: { prefix: string; name: string; href: string };
     };
 }
 export interface TransactionRule {

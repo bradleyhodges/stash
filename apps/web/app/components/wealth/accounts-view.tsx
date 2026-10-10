@@ -35,6 +35,7 @@ import {
 } from "@/lib/wealth/account-view";
 import { useWealth } from "@/lib/wealth/client";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
 import { BankLogo } from "./bank-logo";
 import { CollectionFooter } from "./collection-footer";
 import { Field, ListSelectField } from "./form";
@@ -58,6 +59,12 @@ export function AccountsView() {
     const [type, setType] = useState("");
     const [collapsed, setCollapsed] = useState<string[]>([]);
     const query = useWealth(page);
+    const missingRecord = useLinkedRecord({
+        prefix: "account",
+        pagination: query.data?.pagination.accounts,
+        ready: !query.isFetching && !query.error,
+        onPage: setPage,
+    });
     const accounts = query.data?.accounts ?? [];
     const groups = groupAccounts(
         filterAccounts(accounts, search, health === "" ? "all" : health, type),
@@ -94,6 +101,9 @@ export function AccountsView() {
                 </Button>
             }
         >
+            {missingRecord && (
+                <Notice>The linked account is no longer available.</Notice>
+            )}
             {!query.data ? (
                 <LoadState
                     error={query.error}
@@ -468,7 +478,7 @@ export function AccountsView() {
                                                                                 account.id
                                                                             }
                                                                             id={`account-${account.id}`}
-                                                                            className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 border-b border-b-kumo-line/60 px-6 py-2 text-base text-body transition-all last:border-0 target:bg-info-soft hover:bg-primary/5 xl:gap-6"
+                                                                            className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 border-b border-b-kumo-line/60 px-6 py-2 text-base text-body transition-all last:border-0 target:bg-info-soft hover:bg-primary/5 data-linked-record:bg-info-soft xl:gap-6"
                                                                         >
                                                                             <span className="space-1.5 flex min-w-0 flex-col">
                                                                                 <span className="font-medium transition-colors group-hover:text-primary">

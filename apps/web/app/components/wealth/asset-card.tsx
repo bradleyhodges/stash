@@ -32,7 +32,11 @@ export function AssetCard({
     );
 
     return (
-        <Frame className="@container min-w-0 rounded-lg bg-transparent p-0">
+        <Frame
+            id={`${asset.kind}-${asset.id}`}
+            tabIndex={-1}
+            className="@container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 target:ring-primary data-linked-record:ring-2 data-linked-record:ring-primary"
+        >
             <FramePanel className="flex h-full flex-col overflow-hidden rounded-md p-0 shadow-none">
                 <div className="flex items-start gap-3 p-5">
                     <div className="flex size-11 shrink-0 items-center justify-center text-primary">

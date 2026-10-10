@@ -143,6 +143,11 @@ export async function presentTransactions(
                     presentation: {
                         label: `Salary from ${employment.employerName}`,
                         kind: "salary" as const,
+                        link: {
+                            prefix: "Salary from",
+                            name: employment.employerName,
+                            href: `/income?section=employment#${encodeURIComponent(`employment-${employment.id}`)}`,
+                        },
                         logo: employment.employerId
                             ? `/api/employers/${encodeURIComponent(employment.employerId)}/logo`
                             : null,
@@ -157,6 +162,11 @@ export async function presentTransactions(
                     presentation: {
                         label: `Rental income for ${rental.propertyName}`,
                         kind: "rental" as const,
+                        link: {
+                            prefix: "Rental income for",
+                            name: rental.propertyName,
+                            href: `/property#${encodeURIComponent(`property-${rental.propertyId}`)}`,
+                        },
                         logo: null,
                     },
                 };

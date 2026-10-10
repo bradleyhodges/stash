@@ -94,6 +94,8 @@ export function transferPresentation(
 ): NonNullable<Transaction["presentation"]> {
     const outgoing = row.amount !== null && row.amount < 0;
     const source = outgoing ? own : counterpart;
+    const destination = counterpart ?? (outgoing ? own : undefined);
+    const prefix = outgoing && counterpart ? "Transfer to" : "Transfer from";
     return {
         label: outgoing
             ? counterpart
@@ -104,6 +106,13 @@ export function transferPresentation(
               : "Transfer received",
         kind: "transfer",
         logo: source?.logo ?? null,
+        ...(destination && {
+            link: {
+                prefix,
+                name: counterpart?.name ?? row.accountName,
+                href: `/accounts#${encodeURIComponent(`account-${destination.id}`)}`,
+            },
+        }),
     };
 }
 

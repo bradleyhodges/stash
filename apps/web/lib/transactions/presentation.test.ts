@@ -64,11 +64,21 @@ describe("linked transaction presentation", () => {
         );
         expect(incoming).toEqual({
             label: "Transfer from Savings",
+            link: {
+                prefix: "Transfer from",
+                name: "Savings",
+                href: "/accounts#account-saver",
+            },
             logo: accounts[0].logo,
             kind: "transfer",
         });
         expect(outgoing).toEqual({
             label: "Transfer to Home loan",
+            link: {
+                prefix: "Transfer to",
+                name: "Home loan",
+                href: "/accounts#account-loan",
+            },
             logo: accounts[0].logo,
             kind: "transfer",
         });
@@ -146,5 +156,26 @@ describe("linked transaction presentation", () => {
         ])
             expect(safeLogo(value)).toBeNull();
         expect(safeLogo(accounts[0].logo)).toBe(accounts[0].logo);
+    });
+    it("links an unmatched debit to its own account but keeps unknown credits unlinked", () => {
+        const account = { ...accounts[0], id: "bank/account #1" };
+        expect(
+            transferPresentation(
+                { amount: -10, accountName: "Savings" },
+                null,
+                account,
+            ).link,
+        ).toEqual({
+            prefix: "Transfer from",
+            name: "Savings",
+            href: "/accounts#account-bank%2Faccount%20%231",
+        });
+        expect(
+            transferPresentation(
+                { amount: 10, accountName: "Savings" },
+                null,
+                account,
+            ).link,
+        ).toBeUndefined();
     });
 });

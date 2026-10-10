@@ -25,6 +25,11 @@ same search and need a bounded date period.
   linked employer's domain or ABN. The private route verifies employment and
   employer ownership before serving an image or honouring an ETag.
 - The original bank description is never changed and is shown on hover.
+- The named account, employer or property in a source title links to its record.
+  Salary links open the employment record, and rental links open the property
+  rather than the rental stream. Destinations focus the matching row/card after
+  loading, seeking subsequent collection pages if needed. Unmatched incoming
+  transfers remain plain text.
 
 ## Read-only production audit, 10 October 2026
 

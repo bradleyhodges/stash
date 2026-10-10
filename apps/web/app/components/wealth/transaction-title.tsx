@@ -1,0 +1,34 @@
+import Link from "next/link";
+import type { Transaction } from "@/lib/transactions/types";
+
+/** Keep the bank's exact description available while linking the named source. */
+export function TransactionTitle({
+    transaction,
+    fallback,
+}: {
+    transaction: Pick<Transaction, "description" | "merchant" | "presentation">;
+    fallback: string;
+}) {
+    const link = transaction.presentation?.link;
+    return (
+        <span className="truncate font-medium" title={transaction.description}>
+            {link ? (
+                <>
+                    {link.prefix}{" "}
+                    <Link
+                        href={link.href}
+                        prefetch={false}
+                        className="rounded-sm underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                    >
+                        {link.name}
+                    </Link>
+                </>
+            ) : (
+                transaction.presentation?.label ||
+                transaction.merchant ||
+                fallback ||
+                "Transaction"
+            )}
+        </span>
+    );
+}

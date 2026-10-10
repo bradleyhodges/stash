@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
 import type { IncomeCommand } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
 import { CollectionFooter } from "../wealth/collection-footer";
 import { EntryDialog } from "../wealth/form";
 import { ViewTabsList, ViewTabsPanel } from "../wealth/view-tabs";
@@ -74,6 +75,12 @@ export function IncomeView({
     const [page, setPage] = useState(1);
     const query = useIncome(page, section === "stripe");
     const state = query.data;
+    const missingRecord = useLinkedRecord({
+        prefix: section === "employment" ? "employment" : "",
+        pagination: state?.pagination.employments,
+        ready: section === "employment" && !query.isFetching && !query.error,
+        onPage: setPage,
+    });
     const collection = {
         employment: "employments",
         rental: "rentals",
@@ -87,6 +94,9 @@ export function IncomeView({
             : null;
     return (
         <Workspace refined title="Income">
+            {missingRecord && (
+                <Notice>The linked employment is no longer available.</Notice>
+            )}
             {state && query.error && (
                 <Notice>
                     The latest income refresh failed. Showing the last loaded
@@ -180,7 +190,12 @@ export function IncomeView({
                                             <TableBody>
                                                 {state.employments.map(
                                                     (row) => (
-                                                        <TableRow key={row.id}>
+                                                        <TableRow
+                                                            key={row.id}
+                                                            id={`employment-${row.id}`}
+                                                            tabIndex={-1}
+                                                            className="scroll-mt-6 target:bg-info-soft data-linked-record:bg-info-soft"
+                                                        >
                                                             <TableCell>
                                                                 <div className="font-medium">
                                                                     {row.employerName ??
