@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { loadEnvFile } from "node:process";
 import { CronJob } from "cron";
 
@@ -19,17 +21,23 @@ function loadLocalEnvironment() {
     }
 }
 
+function isLocalHostname(hostname) {
+    return (
+        ["127.0.0.1", "[::1]", "localhost"].includes(hostname) ||
+        hostname.endsWith(".localhost")
+    );
+}
+
 function localOrigin() {
     const origin =
         process.env.CRON_ORIGIN ??
         `http://127.0.0.1:${process.env.PORT ?? "3000"}`;
     const url = new URL(origin);
-    const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
     if (
         !["http:", "https:"].includes(url.protocol) ||
         url.username ||
         url.password ||
-        (url.protocol === "http:" && !loopback)
+        (url.protocol === "http:" && !isLocalHostname(url.hostname))
     )
         throw new Error(
             "CRON_ORIGIN must be HTTPS, or HTTP on the local machine, without credentials",
@@ -37,22 +45,46 @@ function localOrigin() {
     return url;
 }
 
+function requestCron(url, secret, signal) {
+    const request = url.protocol === "https:" ? httpsRequest : httpRequest;
+    return new Promise((resolve, reject) => {
+        const outgoing = request(
+            url,
+            {
+                headers: { authorization: `Bearer ${secret}` },
+                method: "GET",
+                signal,
+                ...(url.protocol === "https:"
+                    ? { rejectUnauthorized: !isLocalHostname(url.hostname) }
+                    : {}),
+            },
+            (response) => {
+                const status = response.statusCode ?? 0;
+                response.resume();
+                response.once("end", () => resolve(status));
+                response.once("error", reject);
+            },
+        );
+        outgoing.once("error", reject);
+        outgoing.end();
+    });
+}
+
 async function runCron(path, origin, secret, shutdownSignal) {
     const startedAt = Date.now();
     try {
-        const response = await fetch(new URL(path, origin), {
-            headers: { authorization: `Bearer ${secret}` },
-            redirect: "error",
-            signal: AbortSignal.any([
+        const status = await requestCron(
+            new URL(path, origin),
+            secret,
+            AbortSignal.any([
                 shutdownSignal,
                 AbortSignal.timeout(requestTimeoutMs),
             ]),
-        });
-        await response.body?.cancel();
-        if (!response.ok)
-            throw new Error(`request failed with status ${response.status}`);
+        );
+        if (status < 200 || status >= 300)
+            throw new Error(`request failed with status ${status}`);
         console.log(
-            `[cron] ${path} completed with ${response.status} in ${Date.now() - startedAt}ms`,
+            `[cron] ${path} completed with ${status} in ${Date.now() - startedAt}ms`,
         );
     } catch (error) {
         if (shutdownSignal.aborted) return;
