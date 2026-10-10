@@ -30,7 +30,17 @@ export async function GET(request: Request) {
             { error: "not_configured" },
             { status: 503, headers },
         );
-    if (!authorized(request, secret))
+
+    // Try to get the secret from the url parameter ?secret
+    const url = new URL(request.url);
+    const urlSecret = url.searchParams.get("secret");
+    if (!urlSecret)
+        return Response.json(
+            { error: "secret_required" },
+            { status: 400, headers },
+        );
+
+    if (!authorized(request, secret) && urlSecret !== secret)
         return Response.json(
             { error: "unauthorized" },
             { status: 401, headers },

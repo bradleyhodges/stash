@@ -1,4 +1,5 @@
 "use client";
+
 import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
@@ -11,6 +12,7 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import { IconBuildingStore, IconPencil } from "@tabler/icons-react";
+import md5 from "js-md5";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
@@ -110,6 +112,7 @@ export function TransactionsView() {
                     </Button>
                 </form>
             </Section>
+
             <TransactionInsights
                 filters={{
                     from: filters.from,
@@ -118,10 +121,8 @@ export function TransactionsView() {
                     search: filters.search,
                 }}
             />
-            <Section
-                title="Transaction activity"
-                help="Open a transaction to review its category. The list includes transfers, pending items and all currencies."
-            >
+
+            <section>
                 {!data ? (
                     <LoadState
                         error={query.error}
@@ -129,115 +130,148 @@ export function TransactionsView() {
                     />
                 ) : (
                     <>
-                        <div className="flex flex-wrap justify-between gap-3 text-kumo-subtle text-sm">
-                            <span>
-                                {data.total.toLocaleString()} transactions
-                            </span>
-                            <span>Bank feed · last synchronised records</span>
-                        </div>
                         {data.transactions.length ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>
-                                            Merchant / description
-                                        </TableHead>
-                                        <TableHead>Account</TableHead>
-                                        <TableHead>Category</TableHead>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead className="text-right">
+                            <>
+                                <div
+                                    data-slot="table"
+                                    className="mt-1 mb-6 w-full rounded-lg border border-kumo-line bg-kumo-tint/50 [--cols:var(--cols-narrow)] md:min-w-(--grid-min-w) md:[--cols:var(--cols-wide)]"
+                                    style={
+                                        {
+                                            "--grid-min-w": "840px",
+                                            "--cols-wide":
+                                                "minmax(220px,1.4fr) minmax(120px,180px) minmax(120px,180px) minmax(120px,180px) minmax(140px,200px)",
+                                            "--row-h": "3rem",
+                                            "--cols-narrow":
+                                                "minmax(210px,1fr)",
+                                        } as React.CSSProperties
+                                    }
+                                >
+                                    <div className="m-px grid w-full grid-cols-(--cols) flex-row items-center gap-3 px-4 py-2.5 font-semibold text-[#1f293799] text-base xl:gap-6">
+                                        <span>Description</span>
+                                        <span>Account</span>
+                                        <span>Category</span>
+                                        <span>Date</span>
+                                        <span className="text-right">
                                             Amount
-                                        </TableHead>
-                                        <TableHead>
-                                            <span className="sr-only">
-                                                Review
-                                            </span>
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {data.transactions.map((row) => (
-                                        <TableRow
-                                            key={`${row.connectionId}:${row.accountId}:${row.id}`}
-                                        >
-                                            <TableCell>
-                                                <div className="flex max-w-sm items-center gap-3">
-                                                    <MerchantLogo
-                                                        transaction={row}
-                                                    />
-                                                    <div className="min-w-0">
-                                                        <div
-                                                            className="truncate font-medium"
-                                                            title={
-                                                                row.merchant ||
-                                                                row.description
-                                                            }
-                                                        >
-                                                            {row.merchant ||
-                                                                row.description ||
-                                                                "Transaction"}
-                                                        </div>
-                                                        {row.merchant && (
-                                                            <div
-                                                                className="mt-1 truncate text-kumo-subtle text-sm"
-                                                                title={
-                                                                    row.description
+                                        </span>
+                                        <span className="sr-only">Review</span>
+                                    </div>
+
+                                    <div className="w-full rounded-lg border border-kumo-line bg-white">
+                                        {data.transactions.map((row) => {
+                                            /** @ts-expect-error - the md5 library is not typed */
+                                            const id = md5(
+                                                "md5",
+                                                `${row.connectionId}:${row.accountId}:${row.id}`,
+                                            )?.toString();
+
+                                            return (
+                                                <div
+                                                    key={id}
+                                                    id={`transaction-${id}`}
+                                                    className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 border-b border-b-kumo-line/60 px-6 py-2 text-base text-body transition-all last:border-0 target:bg-info-soft hover:bg-primary/5 xl:gap-6"
+                                                >
+                                                    <div className="space-1.5 flex min-w-0 flex-col">
+                                                        <div className="flex max-w-sm items-center gap-3">
+                                                            <MerchantLogo
+                                                                transaction={
+                                                                    row
                                                                 }
-                                                            >
-                                                                {
-                                                                    row.description
-                                                                }
+                                                            />
+
+                                                            <div className="min-w-0">
+                                                                <div
+                                                                    className="truncate font-medium"
+                                                                    title={
+                                                                        row.merchant ||
+                                                                        row.description
+                                                                    }
+                                                                >
+                                                                    {row.merchant ||
+                                                                        row.description ||
+                                                                        "Transaction"}
+                                                                </div>
+
+                                                                {row.merchant && (
+                                                                    <div
+                                                                        className="mt-1 truncate text-kumo-subtle text-sm"
+                                                                        title={
+                                                                            row.description
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            row.description
+                                                                        }
+                                                                    </div>
+                                                                )}
+
+                                                                {row.status !==
+                                                                    "posted" && (
+                                                                    <Status tone="warning">
+                                                                        {
+                                                                            row.status
+                                                                        }
+                                                                    </Status>
+                                                                )}
                                                             </div>
-                                                        )}
-                                                        {row.status !==
-                                                            "posted" && (
-                                                            <Status tone="warning">
-                                                                {row.status}
-                                                            </Status>
-                                                        )}
+                                                        </div>
                                                     </div>
+                                                    <TableCell className="text-kumo-subtle">
+                                                        {row.accountName}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div>
+                                                            {row.isTransfer
+                                                                ? "Transfer"
+                                                                : row.category}
+                                                        </div>
+                                                        <div className="mt-1 text-kumo-subtle text-sm">
+                                                            {row.categorisedBy ===
+                                                            "you"
+                                                                ? "Your category"
+                                                                : row.categorisedBy ===
+                                                                    "rule"
+                                                                  ? "Rule applied"
+                                                                  : "Bank category"}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {dateLabel(
+                                                            row.date?.slice(
+                                                                0,
+                                                                10,
+                                                            ),
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell
+                                                        className={`text-right font-medium tabular-nums ${(row.amount ?? 0) > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+                                                    >
+                                                        {money(
+                                                            row.amount,
+                                                            row.currency,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <ReviewTransaction
+                                                            transaction={row}
+                                                        />
+                                                    </TableCell>
                                                 </div>
-                                            </TableCell>
-                                            <TableCell className="text-kumo-subtle">
-                                                {row.accountName}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div>
-                                                    {row.isTransfer
-                                                        ? "Transfer"
-                                                        : row.category}
-                                                </div>
-                                                <div className="mt-1 text-kumo-subtle text-sm">
-                                                    {row.categorisedBy === "you"
-                                                        ? "Your category"
-                                                        : row.categorisedBy ===
-                                                            "rule"
-                                                          ? "Rule applied"
-                                                          : "Bank category"}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                {dateLabel(
-                                                    row.date?.slice(0, 10),
-                                                )}
-                                            </TableCell>
-                                            <TableCell
-                                                className={`text-right font-medium tabular-nums ${(row.amount ?? 0) > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}
-                                            >
-                                                {money(
-                                                    row.amount,
-                                                    row.currency,
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <ReviewTransaction
-                                                    transaction={row}
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap justify-between gap-3 text-kumo-subtle text-sm">
+                                    <span>
+                                        {data.total.toLocaleString()}{" "}
+                                        transactions
+                                    </span>
+                                    <span>
+                                        Bank feed · last synchronised records
+                                    </span>
+                                </div>
+                            </>
                         ) : (
                             <EmptyState
                                 title="No transactions match"
@@ -254,14 +288,14 @@ export function TransactionsView() {
                         />
                     </>
                 )}
-            </Section>
+            </section>
         </Workspace>
     );
 }
 function MerchantLogo({ transaction }: { transaction: Transaction }) {
     const [failed, setFailed] = useState(false);
     return (
-        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-kumo-tint">
+        <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-300/60 bg-white p-1">
             {transaction.merchantId && !failed ? (
                 <Image
                     unoptimized
@@ -270,7 +304,7 @@ function MerchantLogo({ transaction }: { transaction: Transaction }) {
                     height={36}
                     alt=""
                     loading="lazy"
-                    className="size-8 object-contain"
+                    className="size-full shrink-0 grow-0 rounded-full bg-white object-cover transition-opacity duration-150 motion-reduce:transition-none"
                     onError={() => setFailed(true)}
                 />
             ) : (

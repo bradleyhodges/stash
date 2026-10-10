@@ -1,0 +1,13 @@
+{
+    "name": "@repo/txn-merchant",
+    "version": "0.0.0",
+    "private": true,
+    "scripts": {
+        "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json"
+    },
+    "dependencies": {},
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "typescript": "^7.0.2"
+    }
+}

@@ -1,0 +1,11 @@
+match:
+  description:
+    contains:
+      - "PAYPAL *USENETBLOCK"
+
+identity:
+  brand: "UsenetNow"
+  domain: "usenetnow.net"
+  entity: "UsenetNow"
+  abn: null
+  location: null
