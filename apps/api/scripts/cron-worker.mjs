@@ -1,7 +1,23 @@
 import { readFile } from "node:fs/promises";
+import { loadEnvFile } from "node:process";
 import { CronJob } from "cron";
 
 const requestTimeoutMs = 290_000;
+
+function loadLocalEnvironment() {
+    try {
+        // Existing process variables take precedence over values in this file.
+        loadEnvFile(new URL("../.env", import.meta.url));
+    } catch (error) {
+        if (
+            !error ||
+            typeof error !== "object" ||
+            !("code" in error) ||
+            error.code !== "ENOENT"
+        )
+            throw error;
+    }
+}
 
 function localOrigin() {
     const origin =
@@ -45,6 +61,8 @@ async function runCron(path, origin, secret, shutdownSignal) {
 }
 
 async function main() {
+    loadLocalEnvironment();
+
     if (process.env.VERCEL === "1") {
         console.log("[cron] Vercel deployment detected; using Vercel Cron.");
         return;
