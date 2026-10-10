@@ -1,17 +1,12 @@
+"use client";
+
+import { createDialogHandle } from "@repo/design-system/components/dialog";
 import {
     DropdownMenu,
-    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuItem,
-    DropdownMenuPortal,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
     DropdownMenuSeparator,
-    DropdownMenuShortcut,
-    DropdownMenuSub,
-    DropdownMenuSubContent,
-    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
 import { Frame, FramePanel } from "@repo/design-system/components/frame";
@@ -30,7 +25,7 @@ import {
     IconMoneybagEdit,
     IconPencil,
 } from "@tabler/icons-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
 import { assetIdentity } from "./asset-detail-fields";
@@ -184,6 +179,10 @@ export function PropertyAssetCard({
     asset: Asset;
     loans: Liability[];
 }) {
+    const actionTrigger = useRef<HTMLButtonElement>(null);
+    const [valuationDialog] = useState(() => createDialogHandle());
+    const [editDialog] = useState(() => createDialogHandle());
+    const [archiveDialog] = useState(() => createDialogHandle());
     const identity = assetIdentity(asset);
     const change = asset.currentValue - asset.purchaseValue;
     const linkedLoans = asset.liabilityIds.map((id) =>
@@ -384,18 +383,21 @@ export function PropertyAssetCard({
 
                     <div className="flex items-center gap-1">
                         <DropdownMenu>
-                            <DropdownMenuTrigger>
-                                <Button
-                                    variant="secondary"
-                                    className="h-8! min-h-[unset]! w-auto!"
-                                >
-                                    <IconDots
-                                        stroke={3}
-                                        aria-hidden="true"
-                                        className="size-5 shrink-0 grow-0 opacity-60"
+                            <DropdownMenuTrigger
+                                ref={actionTrigger}
+                                render={
+                                    <Button
+                                        variant="secondary"
+                                        className="h-8! min-h-[unset]! w-auto!"
                                     />
-                                    <span className="sr-only">Actions</span>
-                                </Button>
+                                }
+                            >
+                                <IconDots
+                                    stroke={3}
+                                    aria-hidden="true"
+                                    className="size-5 shrink-0 grow-0 opacity-60"
+                                />
+                                <span className="sr-only">Actions</span>
                             </DropdownMenuTrigger>
 
                             <DropdownMenuContent
@@ -404,58 +406,67 @@ export function PropertyAssetCard({
                                 className="w-fit min-w-42"
                             >
                                 <DropdownMenuGroup>
-                                    <ValueDialog
-                                        asset={asset}
-                                        trigger={
-                                            <DropdownMenuItem>
-                                                <IconMoneybagEdit
-                                                    stroke={2}
-                                                    aria-hidden="true"
-                                                    className="size-4 text-[#898989]/80! transition-all"
-                                                />
-                                                <span>
-                                                    Update property value
-                                                </span>
-                                            </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() =>
+                                            valuationDialog.open(null)
                                         }
-                                    />
+                                    >
+                                        <IconMoneybagEdit
+                                            stroke={2}
+                                            aria-hidden="true"
+                                            className="size-4 text-[#898989]/80! transition-all"
+                                        />
+                                        <span>Update property value</span>
+                                    </DropdownMenuItem>
 
                                     <DropdownMenuSeparator />
 
-                                    <AssetDialog
-                                        kind="property"
-                                        asset={asset}
-                                        liabilities={loans}
-                                        trigger={
-                                            <DropdownMenuItem>
-                                                <IconPencil
-                                                    stroke={2}
-                                                    aria-hidden="true"
-                                                    className="size-4 text-[#898989]/80! transition-all"
-                                                />
-                                                <span>Modify</span>
-                                            </DropdownMenuItem>
-                                        }
-                                    />
+                                    <DropdownMenuItem
+                                        onClick={() => editDialog.open(null)}
+                                    >
+                                        <IconPencil
+                                            stroke={2}
+                                            aria-hidden="true"
+                                            className="size-4 text-[#898989]/80! transition-all"
+                                        />
+                                        <span>Modify</span>
+                                    </DropdownMenuItem>
                                 </DropdownMenuGroup>
 
                                 <DropdownMenuSeparator />
 
-                                <ArchiveAsset
-                                    asset={asset}
-                                    trigger={
-                                        <DropdownMenuItem variant="destructive">
-                                            <IconArchive
-                                                stroke={2}
-                                                aria-hidden="true"
-                                                className="size-4 transition-all"
-                                            />
-                                            <span>Archive</span>
-                                        </DropdownMenuItem>
-                                    }
-                                />
+                                <DropdownMenuGroup>
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        onClick={() => archiveDialog.open(null)}
+                                    >
+                                        <IconArchive
+                                            stroke={2}
+                                            aria-hidden="true"
+                                            className="size-4 transition-all"
+                                        />
+                                        <span>Archive</span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
                             </DropdownMenuContent>
                         </DropdownMenu>
+                        <ValueDialog
+                            asset={asset}
+                            handle={valuationDialog}
+                            finalFocus={actionTrigger}
+                        />
+                        <AssetDialog
+                            kind="property"
+                            asset={asset}
+                            liabilities={loans}
+                            handle={editDialog}
+                            finalFocus={actionTrigger}
+                        />
+                        <ArchiveAsset
+                            asset={asset}
+                            handle={archiveDialog}
+                            finalFocus={actionTrigger}
+                        />
                     </div>
                 </div>
             </FramePanel>

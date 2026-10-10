@@ -58,6 +58,10 @@ import { InfoPopover } from "./info-popover";
 
 const FormCurrency = createContext("AUD");
 
+/** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
+export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
+    Pick<ComponentProps<typeof DialogContent>, "finalFocus">;
+
 /** Keeps a request key stable after a failed save, making a network retry safe. */
 export function EntryDialog({
     title,
@@ -68,6 +72,8 @@ export function EntryDialog({
     submitDisabled = false,
     onSubmit,
     onOpen,
+    handle,
+    finalFocus,
 }: {
     title: string;
     description?: string;
@@ -77,7 +83,7 @@ export function EntryDialog({
     submitDisabled?: boolean;
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
     onOpen?: () => void;
-}) {
+} & EntryDialogControl) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -91,6 +97,7 @@ export function EntryDialog({
     }, []);
     return (
         <Dialog
+            handle={handle}
             open={open}
             onOpenChange={(next) => {
                 if (pending) return;
@@ -102,20 +109,23 @@ export function EntryDialog({
                 setOpen(next);
             }}
         >
-            <DialogTrigger
-                render={
-                    trigger ?? (
-                        <Button
-                            variant="primary"
-                            icon={<IconPlus className="size-4" />}
-                        >
-                            {title}
-                        </Button>
-                    )
-                }
-            />
+            {!handle && (
+                <DialogTrigger
+                    render={
+                        trigger ?? (
+                            <Button
+                                variant="primary"
+                                icon={<IconPlus className="size-4" />}
+                            >
+                                {title}
+                            </Button>
+                        )
+                    }
+                />
+            )}
             <DialogContent
                 ref={popup}
+                finalFocus={finalFocus}
                 initialFocus={(interaction) => {
                     // Preserve Base UI's touch behaviour: do not open the virtual keyboard.
                     if (interaction === "touch") return true;

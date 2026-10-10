@@ -28,6 +28,7 @@ import { CollectionFooter } from "./collection-footer";
 import { CurrencyField, LoanFields, readLoan } from "./common-fields";
 import {
     EntryDialog,
+    type EntryDialogControl,
     Field,
     FormGrid,
     FormSection,
@@ -299,12 +300,13 @@ export function AssetDialog({
     asset,
     liabilities,
     trigger,
+    ...dialogControl
 }: {
     kind: AssetKind;
     asset?: Asset;
     liabilities: Liability[];
     trigger?: React.ReactElement;
-}) {
+} & EntryDialogControl) {
     const checkboxId = useId();
     const save = useWealthCommand();
 
@@ -316,6 +318,7 @@ export function AssetDialog({
 
     return (
         <EntryDialog
+            {...dialogControl}
             title={asset ? `Edit ${label.singular}` : `Add ${label.singular}`}
             onOpen={() =>
                 setFinanceMode(
@@ -523,14 +526,16 @@ export function AssetDialog({
 export function ValueDialog({
     asset,
     trigger,
+    ...dialogControl
 }: {
     asset: Asset;
     trigger?: React.ReactElement;
-}) {
+} & EntryDialogControl) {
     const save = useWealthCommand();
 
     return (
         <EntryDialog
+            {...dialogControl}
             title="Record a valuation"
             description={asset.name}
             trigger={
@@ -584,14 +589,16 @@ export function ValueDialog({
 export function ArchiveAsset({
     asset,
     trigger,
+    ...dialogControl
 }: {
     asset: Asset;
     trigger?: React.ReactElement;
-}) {
+} & EntryDialogControl) {
     const save = useWealthCommand();
 
     return (
         <EntryDialog
+            {...dialogControl}
             title={`Archive ${asset.name}`}
             description="Remove this asset from your current net worth. Recorded history and any linked loan are retained."
             submitLabel="Archive asset"
