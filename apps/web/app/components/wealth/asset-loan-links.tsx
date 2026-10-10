@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
+import { BankLogo } from "./bank-logo";
 
 /** Unavailable choices remain selected until explicitly removed; a partial page cannot clear a split. */
 export function AssetLoanSelector({
@@ -74,7 +75,8 @@ export function AssetLoanSelector({
                                 className="size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-primary"
                             />
                             <span className="min-w-0 flex-1">
-                                <span className="block font-medium">
+                                <span className="flex items-center gap-2 font-medium">
+                                    <BankLogo src={loan?.bankLogo} />
                                     {loan?.name ?? "Previously linked loan"}
                                 </span>
                                 <span className="mt-0.5 block text-muted-foreground text-sm">

@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+import { AssetCard } from "../../app/components/wealth/asset-card";
 import { AssetLoanSelector } from "../../app/components/wealth/asset-loan-links";
 import {
     EntryDialog,
@@ -26,6 +27,7 @@ import type { Liability } from "../wealth/types";
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
+vi.mock("@/env", () => ({ env: {} }));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -133,6 +135,7 @@ describe("guided wealth forms", () => {
             effectiveBalance: 90,
             bankObservedAt: null,
             bankFreshness: null,
+            bankLogo: i === 0 ? "https://bank.example/logo.png" : null,
         }));
         await act(async () =>
             root.render(
@@ -150,6 +153,10 @@ describe("guided wealth forms", () => {
                 "liabilityIds",
             ),
         ).toEqual(["unavailable"]);
+        const logo = container.querySelector("label img");
+        expect(logo?.getAttribute("src")).toBe(loans[0].bankLogo);
+        expect(logo?.closest("label")?.textContent).toContain("Portion 1");
+        expect(logo?.getAttribute("alt")).toBe("");
         const choices = Array.from(
             container.querySelectorAll<HTMLElement>('[role="checkbox"]'),
         );
@@ -166,6 +173,29 @@ describe("guided wealth forms", () => {
         await act(async () => choices[0].click());
         expect(choices[4].getAttribute("aria-disabled")).not.toBe("true");
         expect(container.textContent).toContain("Combined debt $270.00");
+        await act(async () =>
+            root.render(
+                <AssetCard
+                    asset={{
+                        id: "property",
+                        kind: "property",
+                        name: "Home",
+                        currency: "AUD",
+                        currentValue: 200,
+                        purchaseValue: 200,
+                        valuationDate: null,
+                        isPrimaryResidence: true,
+                        liabilityIds: [loans[0].id, loans[1].id],
+                    }}
+                    loans={loans}
+                    actions={null}
+                />,
+            ),
+        );
+        const cardLogo = container.querySelector("li img");
+        expect(cardLogo?.getAttribute("src")).toBe(loans[0].bankLogo);
+        expect(cardLogo?.closest("li")?.textContent).toContain("Portion 1");
+        expect(container.querySelectorAll("li img")).toHaveLength(1);
     });
 
     it("uses a custom select while preserving empty options and numeric defaults", async () => {

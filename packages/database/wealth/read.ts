@@ -128,6 +128,7 @@ export function liabilityDto(
                 : currentBalance,
         bankFreshness: bank?.freshness ?? null,
         bankObservedAt: bank?.observedAt ?? null,
+        bankLogo: bank?.institutionLogo ?? null,
     };
 }
 /** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */

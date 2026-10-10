@@ -339,6 +339,7 @@ export const wealthStateSchema = z.object({
             effectiveBalance: numeric.nullable(),
             bankObservedAt: z.string().nullable(),
             bankFreshness: z.string().nullable(),
+            bankLogo: z.string().nullable().optional(),
         }),
     ),
     accounts: z.array(

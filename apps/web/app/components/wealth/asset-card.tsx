@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
 import { assetIdentity } from "./asset-detail-fields";
+import { BankLogo } from "./bank-logo";
 import { PropertyCoverImage } from "./property-cover";
 
 /** Identity first, then the latest dated value; optional details stay in the editor. */
@@ -107,7 +108,8 @@ export function AssetCard({
                                     className="flex items-center justify-between gap-4 py-2 text-sm"
                                 >
                                     <div className="min-w-0">
-                                        <span className="block font-medium">
+                                        <span className="flex items-center gap-2 font-medium">
+                                            <BankLogo src={loan?.bankLogo} />
                                             {loan?.name ?? "Linked loan"}
                                         </span>
                                         <span className="text-muted-foreground">

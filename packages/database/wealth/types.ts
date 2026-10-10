@@ -75,6 +75,8 @@ export interface Liability {
     effectiveBalance: number | null;
     bankObservedAt: string | null;
     bankFreshness: string | null;
+    /** Cached institution logo from the linked bank account; absent on older responses. */
+    bankLogo?: string | null;
 }
 export interface BankAccount {
     id: string;
@@ -261,7 +263,7 @@ export type AssetInput = Omit<
 };
 export type LiabilityInput = Omit<
     Liability,
-    "id" | "effectiveBalance" | "bankObservedAt" | "bankFreshness"
+    "id" | "effectiveBalance" | "bankObservedAt" | "bankFreshness" | "bankLogo"
 >;
 export type BudgetInput = Omit<Budget, "id">;
 export type GoalInput = Omit<Goal, "id">;
