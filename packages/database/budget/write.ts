@@ -48,9 +48,10 @@ async function account(
     currency: string,
 ) {
     if (!id) return;
+    // Match readBankAccounts and liability linking: Redbark currencies may be lowercase.
     const [row] = await sql<
         { currency: string }[]
-    >`select coalesce(b.currency,a.currency,'UNKNOWN') as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a.id=${id} and a."user"=${user} and a.deleted_at is null`;
+    >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a.id=${id} and a."user"=${user} and a.deleted_at is null`;
     if (!row || row.currency !== currency)
         throw new DomainError(
             "Choose an available account in the same currency",

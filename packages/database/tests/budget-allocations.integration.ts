@@ -401,16 +401,67 @@ async function main() {
                     action: "allocation.save",
                     allocation: { ...remainder, id: randomUUID() },
                 });
+                const accountCommands = (accountId: string | null) => [
+                    ...[assignment.sourceKey, `liability:${loan.id}`].map(
+                        (sourceKey) => ({
+                            action: "assignment.save",
+                            assignment: { ...assignment, sourceKey, accountId },
+                        }),
+                    ),
+                    {
+                        action: "allocation.save",
+                        allocation: { ...allocation, accountId },
+                    },
+                ];
+                const acceptAccount = async (reason: string) => {
+                    for (const command of accountCommands(accounts[0]))
+                        await assert.doesNotReject(() => run(command), reason);
+                    const linked = await sql<{ account_id: string }[]>`
+                        select account_id from public.budget_assignment
+                        where "user"=${user} and source_key in (${assignment.sourceKey},${`liability:${loan.id}`})
+                        union all select account_id from public.budget_allocation where id=${allocation.id}`;
+                    assert.equal(linked.length, 3);
+                    assert.ok(
+                        linked.every((row) => row.account_id === accounts[0]),
+                    );
+                };
+                const rejectAccount = async (accountId = accounts[0]) => {
+                    for (const command of accountCommands(accountId))
+                        await assert.rejects(
+                            () => run(command),
+                            /available account/,
+                        );
+                };
+
+                // The picker uppercases provider currencies; every budget writer must agree.
+                await sql`update public.redbark_account set currency='aud' where id=${accounts[0]}`;
+                await acceptAccount(
+                    "Lowercase account currency must match AUD without a balance",
+                );
+                await sql`insert into public.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at)
+                    select user_redbark_id,id,${sql.json({ currency: "AuD", current: { amount: 1000 } })},now(),now()
+                    from public.redbark_account where id=${accounts[0]}`;
+                await sql`update public.redbark_account set currency='usd' where id=${accounts[0]}`;
+                await acceptAccount(
+                    "The normalized balance currency takes precedence over the account",
+                );
+                await sql`update public.redbark_account set currency='aud' where id=${accounts[0]}`;
+                await sql`update public.redbark_balance set payload=${sql.json({ currency: null })} where account_id=${accounts[0]}`;
+                await acceptAccount(
+                    "A missing balance currency falls back to the account currency",
+                );
+                await sql`update public.redbark_balance set payload=${sql.json({ currency: "usd" })} where account_id=${accounts[0]}`;
+                await rejectAccount();
+                await sql`update public.redbark_balance set deleted_at=now() where account_id=${accounts[0]}`;
+                await acceptAccount(
+                    "An archived balance falls back to the account currency",
+                );
+                await rejectAccount(accounts[1]);
+                await rejectAccount(randomUUID());
                 await sql`update public.redbark_account set currency='USD' where id=${accounts[0]}`;
-                await assert.rejects(
-                    () => run({ action: "allocation.save", allocation }),
-                    /same currency/,
-                );
+                await rejectAccount();
                 await sql`update public.redbark_account set currency='AUD',deleted_at=now() where id=${accounts[0]}`;
-                await assert.rejects(
-                    () => run({ action: "allocation.save", allocation }),
-                    /available account/,
-                );
+                await rejectAccount();
                 await sql`update public.wealth_goal set deleted_at=now() where id=${goals[0]}`;
                 await assert.rejects(
                     () =>
