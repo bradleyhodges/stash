@@ -28,9 +28,10 @@ export async function saveLiability(
     if (data.balanceSource === "bank" && !data.linkedAccountId)
         throw new DomainError("Choose a bank account for automatic balances");
     if (data.linkedAccountId) {
+        // Match the normalized currency exposed by readBankAccounts; Redbark may use lowercase.
         const account = await sql<
             { currency: string }[]
-        >`select coalesce(b.currency,a.currency,'UNKNOWN') as currency
+        >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency
             from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user}
             left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
             where a.id=${data.linkedAccountId} and a."user"=${user} and a.deleted_at is null`;
