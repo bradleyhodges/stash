@@ -70,6 +70,7 @@ export function EntryDialog({
     children,
     submitLabel = "Save",
     submitDisabled = false,
+    buttonStyle = "primary",
     onSubmit,
     onOpen,
     handle,
@@ -81,6 +82,11 @@ export function EntryDialog({
     children: ReactNode;
     submitLabel?: string;
     submitDisabled?: boolean;
+    buttonStyle?:
+        | "primary"
+        | "secondary"
+        | "destructive"
+        | "secondary-destructive";
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
     onOpen?: () => void;
 } & EntryDialogControl) {
@@ -209,9 +215,10 @@ export function EntryDialog({
                         >
                             Cancel
                         </Button>
+
                         <Button
                             type="submit"
-                            variant="primary"
+                            variant={buttonStyle}
                             loading={pending}
                             disabled={submitDisabled}
                             className="min-h-10 min-w-24 justify-center motion-safe:transition-transform motion-safe:active:scale-[0.96]"

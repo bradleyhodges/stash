@@ -602,6 +602,7 @@ export function ArchiveAsset({
             title={`Archive ${asset.name}`}
             description="Remove this asset from your current net worth. Recorded history and any linked loan are retained."
             submitLabel="Archive asset"
+            buttonStyle="destructive"
             trigger={
                 trigger ? (
                     trigger
@@ -617,11 +618,8 @@ export function ArchiveAsset({
             onSubmit={(_, requestId) =>
                 save({
                     action: "asset.archive",
-
                     id: asset.id,
-
                     kind: asset.kind,
-
                     requestId,
                 })
             }

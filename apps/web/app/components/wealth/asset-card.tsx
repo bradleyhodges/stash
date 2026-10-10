@@ -15,9 +15,11 @@ import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArchive,
+    IconBuildingBank,
     IconCar,
     IconCaretDownFilled,
     IconCaretUpFilled,
+    IconCoins,
     IconDiamond,
     IconDots,
     IconHome,
@@ -370,15 +372,33 @@ export function PropertyAssetCard({
                 )}
 
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-kumo-line border-t bg-kumo-tint/30 px-4 py-3">
-                    <div className="text-sm">
-                        <div>
-                            {asset.liabilityIds.length
-                                ? `${asset.liabilityIds.length} linked ${asset.liabilityIds.length === 1 ? "loan" : "loans"}`
-                                : "Owned outright"}
-                        </div>
-                        <div className="mt-1 text-muted-foreground">
-                            Valued {dateLabel(asset.valuationDate)}
-                        </div>
+                    <div className="flex flex-col gap-1 text-sm leading-none">
+                        <span className="flex items-center gap-1">
+                            {asset.liabilityIds.length ? (
+                                <>
+                                    <IconBuildingBank
+                                        stroke={2}
+                                        className="size-4 text-[#898989]/80"
+                                    />
+                                    {asset.liabilityIds.length} linked{" "}
+                                    {asset.liabilityIds.length === 1
+                                        ? "loan"
+                                        : "loans"}
+                                </>
+                            ) : (
+                                <>
+                                    <IconCoins
+                                        stroke={2}
+                                        className="size-4 text-[#898989]/80"
+                                    />
+                                    Owned outright
+                                </>
+                            )}
+                        </span>
+
+                        <span className="text-muted-foreground">
+                            Value last updated: {dateLabel(asset.valuationDate)}
+                        </span>
                     </div>
 
                     <div className="flex items-center gap-1">
