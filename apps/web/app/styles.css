@@ -5,6 +5,9 @@
 @import "@repo/design-system/styles/globals.css";
 @import "@repo/design-system/components/kumo/styles/kumo.css";
 
+@source "../lib/**/*.{ts,tsx}";
+@source "./**/*.{ts,tsx}";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 /** ============= This app's primary/secondary colours ============= **/

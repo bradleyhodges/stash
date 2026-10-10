@@ -15,6 +15,7 @@ let nextConfig: NextConfig = withLogging({
         "@sentry/profiling-node",
         "@sentry/node-cpu-profiler",
     ],
+    turbopack: {},
     experimental: {
         ...(config.experimental ?? {}),
         useTypeScriptCli: true,

@@ -1,24 +1,21 @@
 "use client";
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
-
 import { Button } from "@repo/design-system/components/kumo/components/button";
-
+import { cn } from "@repo/design-system/lib/utils";
 import { IconArchive, IconPencil, IconTrendingUp } from "@tabler/icons-react";
-
 import { useId, useState } from "react";
-
 import { useWealth, useWealthCommand } from "@/lib/wealth/client";
-
 import { money } from "@/lib/wealth/format";
 import type {
     Asset,
     AssetKind,
     FinanceInput,
     Liability,
+    WealthState,
 } from "@/lib/wealth/types";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
-import { AssetCard } from "./asset-card";
+import { AssetCard, PropertyAssetCard } from "./asset-card";
 import {
     PropertyAdditionalFields,
     PropertyAddressFields,
@@ -27,7 +24,6 @@ import {
     VehicleIdentityFields,
 } from "./asset-detail-fields";
 import { AssetLoanLinks } from "./asset-loan-links";
-
 import { CollectionFooter } from "./collection-footer";
 import { CurrencyField, LoanFields, readLoan } from "./common-fields";
 import {
@@ -43,9 +39,7 @@ import {
 } from "./form";
 import motionStyles from "./form-motion.module.css";
 import { PropertyCoverDialog } from "./property-cover";
-
 import { VehicleCostFields } from "./vehicle-cost-fields";
-
 import {
     EmptyState,
     LoadState,
@@ -97,9 +91,7 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
     });
 
     const label = LABELS[kind];
-
     const assets = data?.assets.filter((asset) => asset.kind === kind) ?? [];
-
     const local = assets.filter((asset) => asset.currency === "AUD");
 
     return (
@@ -165,83 +157,153 @@ export function AssetsView({ kind }: { kind: AssetKind }) {
                             },
                         ]}
                     />
-                    <Section
-                        title={`Your ${kind === "property" ? "properties" : kind === "vehicle" ? "vehicles" : "assets"}`}
-                        help="Values are dated estimates, not live prices. Value change compares your estimate with the purchase price; it excludes running costs, loans and income."
-                    >
-                        {assets.length === 0 ? (
-                            <EmptyState
-                                title={`Add your first ${label.singular}`}
-                                description="Record a current value and, if it’s financed, create or link the loan in the same step."
-                                action={
-                                    <AssetDialog
-                                        kind={kind}
-                                        liabilities={data.liabilities}
-                                    />
-                                }
-                            />
-                        ) : (
-                            <div
-                                className={`grid gap-4 ${assets.length > 1 ? "xl:grid-cols-2" : ""}`}
-                            >
-                                {assets.map((asset) => (
-                                    <AssetCard
-                                        key={asset.id}
-                                        asset={asset}
-                                        loans={data.liabilities}
-                                        actions={
-                                            <>
-                                                {kind === "property" && (
-                                                    <PropertyCoverDialog
+
+                    {kind === "property" ? (
+                        <PropertyAssetsView
+                            assets={assets}
+                            liabilities={data.liabilities}
+                            label={label}
+                            data={data}
+                            page={page}
+                            setPage={setPage}
+                        />
+                    ) : (
+                        <Section
+                            title={`Your ${kind === "vehicle" ? "vehicles" : "assets"}`}
+                            help="Values are dated estimates, not live prices. Value change compares your estimate with the purchase price; it excludes running costs, loans and income."
+                        >
+                            {assets.length === 0 ? (
+                                <EmptyState
+                                    title={`Add your first ${label.singular}`}
+                                    description="Record a current value and, if it’s financed, create or link the loan in the same step."
+                                    action={
+                                        <AssetDialog
+                                            kind={kind}
+                                            liabilities={data.liabilities}
+                                        />
+                                    }
+                                />
+                            ) : (
+                                <div
+                                    className={`grid gap-4 ${assets.length > 1 ? "xl:grid-cols-2" : ""}`}
+                                >
+                                    {assets.map((asset) => (
+                                        <AssetCard
+                                            key={asset.id}
+                                            asset={asset}
+                                            loans={data.liabilities}
+                                            actions={
+                                                <>
+                                                    <ValueDialog
                                                         asset={asset}
                                                     />
-                                                )}
-                                                <ValueDialog asset={asset} />
-                                                <AssetDialog
-                                                    kind={kind}
-                                                    asset={asset}
-                                                    liabilities={
-                                                        data.liabilities
-                                                    }
-                                                />
-                                                <ArchiveAsset asset={asset} />
-                                            </>
-                                        }
+                                                    <AssetDialog
+                                                        kind={kind}
+                                                        asset={asset}
+                                                        liabilities={
+                                                            data.liabilities
+                                                        }
+                                                    />
+                                                    <ArchiveAsset
+                                                        asset={asset}
+                                                    />
+                                                </>
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                            {data.pagination.assets.hasMore || page > 1 ? (
+                                <>
+                                    <p className="text-muted-foreground text-sm">
+                                        {assets.length}{" "}
+                                        {label.title.toLowerCase()} shown ·
+                                        pages include all asset types
+                                    </p>
+                                    <CollectionFooter
+                                        {...data.pagination.assets}
+                                        onPage={setPage}
                                     />
-                                ))}
-                            </div>
-                        )}
-                        {data.pagination.assets.hasMore || page > 1 ? (
-                            <>
-                                <p className="text-muted-foreground text-sm">
-                                    {assets.length} {label.title.toLowerCase()}{" "}
-                                    shown · pages include all asset types
-                                </p>
-                                <CollectionFooter
-                                    {...data.pagination.assets}
-                                    onPage={setPage}
-                                />
-                            </>
-                        ) : null}
-                    </Section>
+                                </>
+                            ) : null}
+                        </Section>
+                    )}
                 </>
             )}
         </Workspace>
     );
 }
 
-function AssetDialog({
-    kind,
-
-    asset,
-
+const PropertyAssetsView = ({
+    assets,
     liabilities,
+    label,
+    data,
+    page,
+    setPage,
+}: {
+    assets: Asset[];
+    liabilities: Liability[];
+    label: { title: string; singular: string; description: string };
+    data: WealthState;
+    page: number;
+    setPage: (page: number) => void;
+}) => {
+    return (
+        <section className="space-y-4">
+            <h2 className="flex items-center gap-2.5 font-bold text-[18px]! leading-tight tracking-tight">
+                <span>Your properties</span>
+            </h2>
+
+            {assets.length === 0 ? (
+                <EmptyState
+                    title={`Add your first ${label.singular}`}
+                    description="Record a current value and, if it's financed, create or link the loan in the same step."
+                    action={
+                        <AssetDialog
+                            kind="property"
+                            liabilities={liabilities}
+                        />
+                    }
+                />
+            ) : (
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {assets.map((asset) => (
+                        <PropertyAssetCard
+                            key={asset.id}
+                            asset={asset}
+                            loans={liabilities}
+                        />
+                    ))}
+                </div>
+            )}
+
+            {data.pagination.assets.hasMore || page > 1 ? (
+                <>
+                    <p className="text-muted-foreground text-sm">
+                        {assets.length} {label.title.toLowerCase()} shown ·
+                        pages include all asset types
+                    </p>
+                    <CollectionFooter
+                        {...data.pagination.assets}
+                        onPage={setPage}
+                    />
+                </>
+            ) : null}
+        </section>
+    );
+};
+
+export function AssetDialog({
+    kind,
+    asset,
+    liabilities,
+    trigger,
 }: {
     kind: AssetKind;
-
     asset?: Asset;
-
     liabilities: Liability[];
+    trigger?: React.ReactElement;
 }) {
     const checkboxId = useId();
     const save = useWealthCommand();
@@ -261,7 +323,9 @@ function AssetDialog({
                 )
             }
             trigger={
-                asset ? (
+                trigger ? (
+                    trigger
+                ) : asset ? (
                     <Button
                         variant="ghost"
                         shape="square"
@@ -456,7 +520,13 @@ function AssetDialog({
     );
 }
 
-function ValueDialog({ asset }: { asset: Asset }) {
+export function ValueDialog({
+    asset,
+    trigger,
+}: {
+    asset: Asset;
+    trigger?: React.ReactElement;
+}) {
     const save = useWealthCommand();
 
     return (
@@ -464,12 +534,16 @@ function ValueDialog({ asset }: { asset: Asset }) {
             title="Record a valuation"
             description={asset.name}
             trigger={
-                <Button
-                    variant="ghost"
-                    shape="square"
-                    aria-label={`Update value for ${asset.name}`}
-                    icon={<IconTrendingUp className="size-4" />}
-                />
+                trigger ? (
+                    trigger
+                ) : (
+                    <Button
+                        variant="ghost"
+                        shape="square"
+                        aria-label={`Update value for ${asset.name}`}
+                        icon={<IconTrendingUp className="size-4" />}
+                    />
+                )
             }
             onSubmit={(form, requestId) =>
                 save({
@@ -507,7 +581,13 @@ function ValueDialog({ asset }: { asset: Asset }) {
     );
 }
 
-function ArchiveAsset({ asset }: { asset: Asset }) {
+export function ArchiveAsset({
+    asset,
+    trigger,
+}: {
+    asset: Asset;
+    trigger?: React.ReactElement;
+}) {
     const save = useWealthCommand();
 
     return (
@@ -516,12 +596,16 @@ function ArchiveAsset({ asset }: { asset: Asset }) {
             description="Remove this asset from your current net worth. Recorded history and any linked loan are retained."
             submitLabel="Archive asset"
             trigger={
-                <Button
-                    variant="ghost"
-                    shape="square"
-                    aria-label={`Archive ${asset.name}`}
-                    icon={<IconArchive className="size-4" />}
-                />
+                trigger ? (
+                    trigger
+                ) : (
+                    <Button
+                        variant="ghost"
+                        shape="square"
+                        aria-label={`Archive ${asset.name}`}
+                        icon={<IconArchive className="size-4" />}
+                    />
+                )
             }
             onSubmit={(_, requestId) =>
                 save({

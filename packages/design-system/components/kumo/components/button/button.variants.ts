@@ -63,12 +63,13 @@ const KUMO_BUTTON_VARIANTS = {
         },
         "secondary-destructive": {
             classes:
-                "bg-kumo-base !text-kumo-danger ring not-disabled:hover:bg-kumo-base disabled:bg-kumo-base/50 disabled:!text-kumo-danger/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
+                "bg-kumo-base !text-kumo-danger ring not-disabled:hover:bg-red-50 not-disabled:hover:ring-red-600/10 disabled:bg-kumo-base/50 disabled:!text-kumo-danger/70 ring-kumo-hairline data-[state=open]:bg-kumo-base",
             description:
                 "Secondary button with destructive text for less prominent dangerous actions",
         },
         outline: {
-            classes: "bg-transparent text-kumo-default ring ring-kumo-hairline",
+            classes:
+                "bg-transparent text-kumo-default ring ring-kumo-hairline hover:bg-kumo-tint",
             description: "Bordered button with transparent background",
         },
     },
