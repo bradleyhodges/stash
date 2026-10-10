@@ -11,7 +11,9 @@ vi.mock("../wealth/server", async () => ({
     )),
     reportWealthFailure: mocks.report,
 }));
-const { readSuggestions, readTransactions } = await import("./server");
+const { exportTransactions, readSuggestions, readTransactions } = await import(
+    "./server"
+);
 
 type Row = Record<string, unknown>;
 type Filter = { column: string; operator: string; value: unknown };
@@ -24,6 +26,7 @@ function cacheFixture(
     categories: Row[] = [],
     rules: Row[] = [],
     sharedCategories: Row[] = [],
+    accounts: Row[] = [],
 ) {
     const calls: Call[] = [];
     let activeLookups = 0;
@@ -31,6 +34,7 @@ function cacheFixture(
     const tables: Record<string, Row[]> = {
         user_redbark: [{ id: "connection", user: "owner" }],
         redbark_account: [
+            ...accounts,
             {
                 id: "account",
                 name: "Everyday",
@@ -193,6 +197,155 @@ function transaction(
 describe("bounded transaction cache lookups", () => {
     beforeEach(() => {
         vi.resetAllMocks();
+    });
+
+    it("filters by effective categories before counting and pagination, then exports every matching row", async () => {
+        const rows: Row[] = Array.from({ length: 610 }, (_, i) => ({
+            ...transaction(i),
+            category_id: "food",
+            description: i >= 500 ? "Electricity" : "Grocer",
+        }));
+        cacheFixture(
+            rows,
+            [
+                {
+                    user: "owner",
+                    user_redbark_id: "connection",
+                    account_id: "account",
+                    transaction_id: rows[505].id,
+                    category: "Medical",
+                    note: "Reviewed",
+                    is_transfer: false,
+                },
+            ],
+            [],
+            [
+                {
+                    id: "food",
+                    user_redbark_id: "connection",
+                    name: "Groceries",
+                    deleted_at: null,
+                },
+            ],
+            [
+                {
+                    id: "rule",
+                    user: "owner",
+                    name: "Bills",
+                    pattern: "Electricity",
+                    category: "Utilities",
+                    direction: "expense",
+                    is_transfer: false,
+                    enabled: true,
+                },
+            ],
+        );
+        const filters = {
+            page: 2,
+            limit: 50,
+            categories: ["Utilities", "Medical"],
+        };
+        const page = await readTransactions("owner", filters);
+        expect(page.total).toBe(110);
+        expect(page.transactions).toHaveLength(50);
+        expect(page.transactions[0].id).toBe(rows[550].id);
+        const exported = await exportTransactions("owner", filters);
+        expect(exported).toHaveLength(110);
+        expect(exported.find((row) => row.id === rows[505].id)).toMatchObject({
+            category: "Medical",
+            categorisedBy: "you",
+            note: "Reviewed",
+        });
+        expect(
+            (await readTransactions("owner", { ...filters, page: 999 })).page,
+        ).toBe(3);
+        expect(
+            (
+                await readTransactions("owner", {
+                    page: 1,
+                    categories: ["Not present"],
+                })
+            ).total,
+        ).toBe(0);
+    });
+
+    it("combines selected accounts while excluding unowned accounts and connections", async () => {
+        cacheFixture(
+            [
+                transaction(0),
+                { ...transaction(1), account_id: "savings" },
+                { ...transaction(2), account_id: "foreign" },
+                {
+                    ...transaction(3),
+                    account_id: "savings",
+                    user_redbark_id: "foreign",
+                },
+            ],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [
+                {
+                    id: "savings",
+                    name: "Savings",
+                    user_redbark_id: "connection",
+                    user: "owner",
+                    deleted_at: null,
+                },
+            ],
+        );
+        expect(
+            (
+                await readTransactions("owner", {
+                    page: 1,
+                    accounts: ["account", "savings", "foreign"],
+                })
+            ).total,
+        ).toBe(2);
+        expect(
+            await exportTransactions("owner", { accounts: ["foreign"] }),
+        ).toEqual([]);
+    });
+
+    it("shares precise time filtering between paginated reads and exports", async () => {
+        const dates = [
+            "2026-10-09T06:29:59Z",
+            "2026-10-09T14:30:00+08:00",
+            "2026-10-10T06:30:01Z",
+            "2026-10-10",
+            null,
+        ];
+        cacheFixture(
+            dates.map((date, i) => ({ ...transaction(i), date })),
+            [],
+            [],
+        );
+        const range = {
+            from: "2026-10-09T06:30:00Z",
+            to: "2026-10-10T06:30:00Z",
+        };
+        const list = await readTransactions("owner", { ...range, page: 1 });
+        expect(list.total).toBe(2);
+        expect(
+            (await exportTransactions("owner", range)).map((row) => row.id),
+        ).toEqual(list.transactions.map((row) => row.id));
+    });
+
+    it("never silently truncates exports and honours cancellation", async () => {
+        cacheFixture(
+            Array.from({ length: 10001 }, (_, i) => transaction(i)),
+            [],
+            [],
+        );
+        await expect(exportTransactions("owner", {})).rejects.toThrow(
+            "Too many records",
+        );
+        cacheFixture([transaction(0)], [], []);
+        await expect(
+            exportTransactions("owner", {}, AbortSignal.abort()),
+        ).rejects.toThrow();
     });
 
     it("returns the same shared catalogue to users with and without bank connections and excludes retired categories", async () => {

@@ -1,3 +1,5 @@
+import { DomainError } from "@repo/database/query";
+import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { type NextRequest, NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
@@ -20,7 +22,7 @@ import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 function failure(error: unknown) {
-    if (error instanceof WealthAccessError)
+    if (error instanceof WealthAccessError || error instanceof DomainError)
         return NextResponse.json(
             { error: error.message },
             { status: error.status, headers },
@@ -37,16 +39,19 @@ export async function GET(request: NextRequest) {
         if (request.nextUrl.searchParams.get("view") === "suggestions")
             return NextResponse.json(await readSuggestions(user), { headers });
         const parsed = transactionFilters.safeParse(
-            Object.fromEntries(request.nextUrl.searchParams),
+            transactionQueryInput(request.nextUrl.searchParams),
         );
         if (!parsed.success)
             return NextResponse.json(
                 { error: "Check the search filters and date range" },
                 { status: 400, headers },
             );
-        return NextResponse.json(await readTransactions(user, parsed.data), {
-            headers,
-        });
+        return NextResponse.json(
+            await readTransactions(user, parsed.data, request.signal),
+            {
+                headers,
+            },
+        );
     } catch (error) {
         return failure(error);
     }

@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { selectionFields, transactionDate, validFilterRange } from "./filters";
 
 const id = z.string().min(1).max(200);
-const date = z.union([z.literal(""), z.iso.date()]);
+const date = z.union([z.literal(""), transactionDate]);
 export const transactionFilters = z
     .object({
         page: z.coerce.number().int().min(1).max(10000).default(1),
@@ -16,15 +17,11 @@ export const transactionFilters = z
                 ]),
             )
             .default(50),
-        search: z.string().max(100).default(""),
-        account: z.string().max(200).default(""),
+        ...selectionFields,
         from: date.default(""),
         to: date.default(""),
     })
-    .refine(
-        (value) => !value.from || !value.to || value.from <= value.to,
-        "The end date must follow the start date",
-    );
+    .refine(validFilterRange, "The end date must follow the start date");
 export const transactionCommand = z.discriminatedUnion("action", [
     z
         .object({

@@ -54,7 +54,7 @@ export interface TransactionState {
     transactions: Transaction[];
     rules: TransactionRule[];
     categories: TransactionCategory[];
-    accounts: { id: string; name: string }[];
+    accounts: { id: string; name: string; lastFour?: string | null }[];
     page: number;
     limit: number;
     total: number;

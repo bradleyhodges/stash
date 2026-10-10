@@ -1,0 +1,94 @@
+"use client";
+import {
+    type TransactionSelection,
+    transactionQueryParams,
+} from "@repo/database/transactions/filters";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@repo/design-system/components/dropdown-menu";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconDownload } from "@tabler/icons-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import type { TransactionExportFormat } from "@/lib/transactions/export";
+
+export function TransactionExport({
+    filters,
+    disabled,
+}: {
+    filters: TransactionSelection;
+    disabled?: boolean;
+}) {
+    const [pending, setPending] = useState(false);
+    const download = async (format: TransactionExportFormat) => {
+        if (pending) return;
+        setPending(true);
+        try {
+            const params = transactionQueryParams(filters);
+            params.set("format", format);
+            const response = await fetch(`/api/transactions/export?${params}`, {
+                cache: "no-store",
+                signal: AbortSignal.timeout(120_000),
+            });
+            if (!response.ok) {
+                const body = await response.json();
+                throw new Error(body.error || "Unable to export transactions");
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `transactions-${new Date().toISOString().slice(0, 10)}.${format}`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            // Give the browser time to begin consuming the download before revocation.
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to export transactions",
+            );
+        } finally {
+            setPending(false);
+        }
+    };
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                disabled={disabled || pending}
+                render={
+                    <Button
+                        variant="secondary"
+                        icon={<IconDownload />}
+                        loading={pending}
+                    />
+                }
+            >
+                {pending ? "Exporting…" : "Export"}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                        All matching transactions
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => void download("csv")}>
+                        CSV spreadsheet (.csv)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void download("json")}>
+                        JSON (.json)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void download("txt")}>
+                        Tab-separated text (.txt)
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}

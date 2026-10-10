@@ -4,6 +4,10 @@ import {
     type CashFlowFilters,
     cashFlowFilters,
 } from "@repo/database/transactions/cash-flow";
+import {
+    type TransactionSelection,
+    transactionQueryParams,
+} from "@repo/database/transactions/filters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
 import type {
@@ -20,18 +24,9 @@ async function load<T>(url: string, signal: AbortSignal): Promise<T> {
     return body as T;
 }
 export function useTransactions(
-    filters: {
-        page?: number;
-        limit?: number;
-        search?: string;
-        account?: string;
-        from?: string;
-        to?: string;
-    } = {},
+    filters: TransactionSelection & { page?: number; limit?: number } = {},
 ) {
-    const params = new URLSearchParams(
-        Object.entries(filters).map(([key, value]) => [key, String(value)]),
-    );
+    const params = transactionQueryParams(filters);
     return useQuery({
         queryKey: ["transactions", params.toString()],
         queryFn: ({ signal }) =>
@@ -51,7 +46,7 @@ export function useSuggestions() {
     });
 }
 export function useCashFlow(filters: CashFlowFilters) {
-    const params = new URLSearchParams(filters);
+    const params = transactionQueryParams(filters);
     return useQuery({
         queryKey: ["transactions", "insights", params.toString()],
         queryFn: ({ signal }) =>

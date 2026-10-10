@@ -4,7 +4,15 @@ import {
     createSupabaseServiceClient,
     type Database as DatabaseSchema,
 } from "@repo/database";
-import { DomainError } from "@repo/database/query";
+import { collectRows, DomainError, queryTimeout } from "@repo/database/query";
+import {
+    filterDay,
+    matchesTransactionCategory,
+    matchesTransactionDate,
+    selectedAccounts,
+    shiftFilterDay,
+    type TransactionSelection,
+} from "@repo/database/transactions/filters";
 import { transactionSearch } from "@repo/database/transactions/search";
 import { writeTransaction } from "@repo/database/transactions/write";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
@@ -113,7 +121,11 @@ async function context(db: Database, userId: string) {
                     (connection) => connection.id === row.user_redbark_id,
                 ),
             )
-            .map((row) => ({ id: row.id, name: row.name ?? "Account" })),
+            .map((row) => ({
+                id: row.id,
+                name: row.name ?? "Account",
+                lastFour: row.account_number?.slice(-4) ?? null,
+            })),
         rules,
         categories,
         transferAccounts: accounts
@@ -368,17 +380,82 @@ async function shape(
         };
     });
 }
+function feedQuery(
+    db: Database,
+    ctx: Awaited<ReturnType<typeof context>>,
+    filters: TransactionSelection,
+) {
+    let query = db
+        .from("redbark_transaction")
+        .select(`${selection},search_merchant:merchant()`, { count: "exact" })
+        .in("user_redbark_id", ctx.connections)
+        .in(
+            "account_id",
+            ctx.accounts.map((row) => row.id),
+        )
+        .is("deleted_at", null);
+    const accounts = selectedAccounts(filters);
+    if (accounts.length) query = query.in("account_id", accounts);
+    // Widen the text query for zoned provider timestamps, then compare precisely below.
+    if (filters.from)
+        query = query.gte("date", shiftFilterDay(filterDay(filters.from), -1));
+    if (filters.to)
+        query = query.lt("date", shiftFilterDay(filterDay(filters.to), 2));
+    if (filters.search) {
+        const { pattern, filter } = transactionSearch(filters.search);
+        query = query
+            .ilike("search_merchant.identity->>brand", pattern)
+            .or(filter);
+    }
+    query = query
+        .order("date", { ascending: false, nullsFirst: false })
+        .order("user_redbark_id")
+        .order("account_id")
+        .order("id");
+    return query;
+}
+
+/** Complete bounded scans are needed for effective categories and precise mixed-format dates. */
+async function matchingTransactions(
+    db: Database,
+    user: string,
+    ctx: Awaited<ReturnType<typeof context>>,
+    filters: TransactionSelection,
+    signal?: AbortSignal,
+) {
+    const query = feedQuery(db, ctx, filters);
+    const rows = await collectRows((from, to) =>
+        query.range(from, to).abortSignal(queryTimeout(signal)),
+    );
+    signal?.throwIfAborted();
+    const transactions = await shape(
+        db,
+        user,
+        rows.filter((row) => matchesTransactionDate(row.date, filters)),
+        ctx,
+    );
+    return transactions.filter((row) =>
+        matchesTransactionCategory(row.category, filters),
+    );
+}
+
+/** Export the whole owned selection, independent of pagination; never silently truncate. */
+export async function exportTransactions(
+    user: string,
+    filters: TransactionSelection,
+    signal?: AbortSignal,
+): Promise<Transaction[]> {
+    const db = await createSupabaseServiceClient();
+    const ctx = await context(db, user);
+    if (!ctx.connections.length || !ctx.accounts.length) return [];
+    return matchingTransactions(db, user, ctx, filters, signal);
+}
+
 /** Reads the owned, synchronised cache only. No provider request occurs here. */
 export async function readTransactions(
     userId: string,
-    filters: {
-        page: number;
-        limit?: number;
-        search: string;
-        account: string;
-        from: string;
-        to: string;
-    },
+    filters: TransactionSelection & { page: number; limit?: number },
+    signal?: AbortSignal,
 ): Promise<TransactionState> {
     const db = await createSupabaseServiceClient();
     const ctx = await context(db, userId);
@@ -393,33 +470,35 @@ export async function readTransactions(
         total: 0,
     };
     if (!ctx.connections.length || !ctx.accounts.length) return empty;
-    let query = db
-        .from("redbark_transaction")
-        .select(`${selection},search_merchant:merchant()`, { count: "exact" })
-        .in("user_redbark_id", ctx.connections)
-        .in(
-            "account_id",
-            ctx.accounts.map((row) => row.id),
-        )
-        .is("deleted_at", null);
-    if (filters.account) query = query.eq("account_id", filters.account);
-    if (filters.from) query = query.gte("date", filters.from);
-    if (filters.to) query = query.lt("date", `${filters.to}T99`);
-    if (filters.search) {
-        const { pattern, filter } = transactionSearch(filters.search);
-        query = query
-            .ilike("search_merchant.identity->>brand", pattern)
-            .or(filter);
+    const query = feedQuery(db, ctx, filters);
+    if (filters.categories?.length || filters.from || filters.to) {
+        const matching = await matchingTransactions(
+            db,
+            userId,
+            ctx,
+            filters,
+            signal,
+        );
+        const page = Math.min(
+            filters.page,
+            Math.max(1, Math.ceil(matching.length / limit)),
+        );
+        return {
+            ...empty,
+            page,
+            total: matching.length,
+            transactions: await presentTransactions(
+                db,
+                userId,
+                matching.slice((page - 1) * limit, page * limit),
+                ctx.transferAccounts,
+            ),
+        };
     }
-    query = query
-        .order("date", { ascending: false, nullsFirst: false })
-        .order("user_redbark_id")
-        .order("account_id")
-        .order("id");
     let page = filters.page;
     let result = await query
         .range((page - 1) * limit, page * limit - 1)
-        .abortSignal(timeout());
+        .abortSignal(queryTimeout(signal));
     // PostgREST omits the count on a 416 response after the last page shrinks.
     if (result.error?.code === "PGRST103")
         result = await query.range(0, 0).abortSignal(timeout());

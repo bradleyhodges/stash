@@ -1,5 +1,6 @@
 import { DomainError } from "@repo/database/query";
 import { cashFlowFilters } from "@repo/database/transactions/cash-flow";
+import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { readCashFlow } from "@repo/database/transactions/insights";
 import { type NextRequest, NextResponse } from "next/server";
 import { WealthAccessError } from "@/lib/wealth/security";
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
     try {
         const user = await requireWealthUser();
         const parsed = cashFlowFilters.safeParse(
-            Object.fromEntries(request.nextUrl.searchParams),
+            transactionQueryInput(request.nextUrl.searchParams),
         );
         if (!parsed.success)
             return NextResponse.json(

@@ -1,20 +1,29 @@
 "use client";
 
+import {
+    selectedAccounts,
+    transactionQueryInput,
+    transactionQueryParams,
+} from "@repo/database/transactions/filters";
 import { Badge } from "@repo/design-system/components/badge";
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconBuildingStore, IconHome } from "@tabler/icons-react";
 import { md5 } from "js-md5";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTransactions } from "@/lib/transactions/client";
+import { datePresets, presetRange } from "@/lib/transactions/date-range";
+import { transactionFilters } from "@/lib/transactions/schemas";
 import type { Transaction } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BankLogo } from "./bank-logo";
 import { TransactionInsights } from "./cash-flow-panel";
-import { Field, fieldText, SelectField } from "./form";
 import { ReviewTransaction } from "./review-transaction";
+import {
+    type TransactionFilterState,
+    TransactionFilters,
+} from "./transaction-filters";
 import { TransactionPagination } from "./transaction-pagination";
 import { TransactionTitle } from "./transaction-title";
 import {
@@ -28,16 +37,39 @@ import {
 
 export function TransactionsView() {
     const params = useSearchParams();
-    const [filters, setFilters] = useState({
-        page: 1,
-        limit: 50,
-        search: "",
-        account: params.get("account") ?? "",
-        from: params.get("from") ?? "",
-        to: params.get("to") ?? "",
+    const router = useRouter();
+    const [filters, setFilters] = useState<TransactionFilterState>(() => {
+        const parsed = transactionFilters.safeParse(
+            transactionQueryInput(new URLSearchParams(params.toString())),
+        );
+        const initial = parsed.success
+            ? parsed.data
+            : transactionFilters.parse({});
+        const preset = datePresets.find(
+            (preset) => preset.id === params.get("range"),
+        )?.id;
+        const range =
+            params.has("from") ||
+            params.has("to") ||
+            params.get("range") === "all"
+                ? { from: initial.from, to: initial.to }
+                : presetRange(preset ?? "30d");
+        return {
+            ...initial,
+            ...range,
+            ...(preset ? { preset } : {}),
+            account: "",
+            accounts: selectedAccounts(initial),
+            categories: initial.categories ?? [],
+        };
     });
-    // Options arrive after the query; controlled selection preserves account deep links.
-    const [account, setAccount] = useState(filters.account);
+    const applyFilters = (next: TransactionFilterState) => {
+        setFilters(next);
+        const query = transactionQueryParams(next);
+        if (next.preset) query.set("range", next.preset);
+        else if (!next.from && !next.to) query.set("range", "all");
+        router.replace(`/transactions?${query}`, { scroll: false });
+    };
     const query = useTransactions(filters);
     const data = query.data;
     return (
@@ -48,70 +80,23 @@ export function TransactionsView() {
         >
             <Section
                 title="Explore your activity"
-                help="Search all saved bank-feed history, or narrow it by account and dates. Choose dates to see cash-flow charts for that period. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
+                help="Search all saved bank-feed history, or narrow it by accounts, categories and dates. Choose dates to see cash-flow charts for that period. Reviewing a category changes how Stash organises it; it does not change the bank record or move money."
             >
-                <form
-                    className="grid grid-cols-2 items-end gap-3 xl:grid-cols-[minmax(180px,2fr)_minmax(170px,1.5fr)_minmax(160px,1fr)_minmax(160px,1fr)_auto] [&>div:nth-child(-n+2)]:col-span-2 sm:[&>div:nth-child(-n+2)]:col-span-1"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const form = new FormData(event.currentTarget);
-                        setFilters({
-                            page: 1,
-                            limit: filters.limit,
-                            search: fieldText(form, "search"),
-                            account: fieldText(form, "account"),
-                            from: fieldText(form, "from"),
-                            to: fieldText(form, "to"),
-                        });
-                    }}
-                >
-                    <Field
-                        label="Search transactions"
-                        name="search"
-                        type="search"
-                        maxLength={100}
-                        placeholder="Search your transactions"
-                    />
-                    <SelectField
-                        label="Account"
-                        name="account"
-                        value={account}
-                        onValueChange={(value) => setAccount(value)}
-                    >
-                        <option value="">All accounts</option>
-                        {data?.accounts.map((account) => (
-                            <option key={account.id} value={account.id}>
-                                {account.name}
-                            </option>
-                        ))}
-                    </SelectField>
-                    <Field
-                        label="From"
-                        name="from"
-                        type="date"
-                        defaultValue={filters.from}
-                    />
-                    <Field
-                        label="To"
-                        name="to"
-                        type="date"
-                        defaultValue={filters.to}
-                    />
-                    <Button
-                        type="submit"
-                        variant="secondary"
-                        className="col-span-2 xl:col-span-1"
-                    >
-                        Apply
-                    </Button>
-                </form>
+                <TransactionFilters
+                    value={filters}
+                    data={data}
+                    onChange={applyFilters}
+                    busy={query.isFetching}
+                />
             </Section>
 
             <TransactionInsights
                 filters={{
                     from: filters.from,
                     to: filters.to,
-                    account: filters.account,
+                    account: "",
+                    accounts: filters.accounts,
+                    categories: filters.categories,
                     search: filters.search,
                 }}
             />
@@ -369,14 +354,10 @@ export function TransactionsView() {
                             limit={data.limit}
                             busy={query.isFetching}
                             onLimit={(limit) =>
-                                setFilters((current) => ({
-                                    ...current,
-                                    page: 1,
-                                    limit,
-                                }))
+                                applyFilters({ ...filters, page: 1, limit })
                             }
                             onPage={(page) =>
-                                setFilters((current) => ({ ...current, page }))
+                                applyFilters({ ...filters, page })
                             }
                         />
                     </>

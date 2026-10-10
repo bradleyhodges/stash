@@ -331,4 +331,57 @@ describe("owned cached cash flow", () => {
             "Too many records",
         );
     });
+    it("applies multi-account, effective-category and exact-time selections to all chart totals", async () => {
+        fixture(
+            [
+                bank("rule", -200, {
+                    merchant_name: "RAW BANK",
+                    merchant: { identity: { brand: "Electricity" } },
+                    date: "2026-10-02T08:00:00Z",
+                }),
+                bank("manual", -500, {
+                    account_id: "savings",
+                    date: "2026-10-02T08:00:00Z",
+                }),
+                bank("too-early", -900, { date: "2026-10-02T06:00:00Z" }),
+                bank("other-account", -1200, { account_id: "other" }),
+                bank("other-category", -800),
+            ],
+            [
+                {
+                    user: "owner",
+                    user_redbark_id: "connection",
+                    account_id: "savings",
+                    transaction_id: "manual",
+                    category: "Medical",
+                    is_transfer: false,
+                },
+            ],
+            [
+                {
+                    id: "rule",
+                    user: "owner",
+                    name: "Utilities",
+                    pattern: "Electricity",
+                    category: "Utilities",
+                    direction: "expense",
+                    enabled: true,
+                    is_transfer: false,
+                },
+            ],
+        );
+        const flow = await readCashFlow("owner", {
+            ...filters,
+            from: "2026-10-02T07:00:00Z",
+            to: "2026-10-02T09:00:00Z",
+            accounts: ["account", "savings"],
+            categories: ["Utilities", "Medical"],
+        });
+        expect(flow.count).toBe(2);
+        expect(flow.outflow).toBe(7);
+        expect(flow.categories.map((row) => row.name)).toEqual([
+            "Medical",
+            "Utilities",
+        ]);
+    });
 });

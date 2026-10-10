@@ -1,17 +1,22 @@
 import { z } from "zod";
+import {
+    filterInstant,
+    selectionFields,
+    transactionDate,
+    validFilterRange,
+} from "./filters";
 
 export const cashFlowFilters = z
     .object({
-        from: z.iso.date(),
-        to: z.iso.date(),
-        account: z.string().max(200).default(""),
-        search: z.string().max(100).default(""),
+        from: transactionDate,
+        to: transactionDate,
+        ...selectionFields,
     })
     .strict()
     .refine(
         (q) =>
-            q.from <= q.to &&
-            Date.parse(q.to) - Date.parse(q.from) < 366 * 86400000,
+            validFilterRange(q) &&
+            filterInstant(q.to, true) - filterInstant(q.from) <= 366 * 86400000,
         "Choose a period of up to 366 days",
     );
 export type CashFlowFilters = z.infer<typeof cashFlowFilters>;

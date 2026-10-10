@@ -17,8 +17,22 @@ import {
     type FlowEntry,
 } from "./cash-flow";
 import { applyRules } from "./classification";
+import {
+    filterDay,
+    matchesTransactionCategory,
+    matchesTransactionDate,
+    selectedAccounts,
+} from "./filters";
 import { transactionSearch } from "./search";
 import type { Transaction, TransactionRule } from "./types";
+
+function merchantBrand(identity: unknown) {
+    if (!identity || typeof identity !== "object" || !("brand" in identity))
+        return null;
+    return typeof identity.brand === "string" && identity.brand.trim()
+        ? identity.brand.trim()
+        : null;
+}
 
 /** Cache-only bank reporting. Both the connection and account must belong to the caller. */
 export async function readCashFlow(
@@ -33,7 +47,7 @@ export async function readCashFlow(
             let query = db
                 .from("redbark_transaction")
                 .select(
-                    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name),search_merchant:merchant()",
+                    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name,identity),search_merchant:merchant()",
                 )
                 .eq("redbark_account.user", user)
                 .eq("user_redbark.user", user)
@@ -41,15 +55,16 @@ export async function readCashFlow(
                 .is("deleted_at", null)
                 .eq("status", "posted")
                 // The provider stores both calendar dates and timestamps. Filter precisely after Perth normalisation.
-                .gte("date", addFlowDays(q.from, -1))
-                .lt("date", addFlowDays(q.to, 2))
+                .gte("date", addFlowDays(filterDay(q.from), -1))
+                .lt("date", addFlowDays(filterDay(q.to), 2))
                 .order("date")
                 .order("user_redbark_id")
                 .order("account_id")
                 .order("id")
                 .range(from, to)
                 .abortSignal(queryTimeout(signal));
-            if (q.account) query = query.eq("account_id", q.account);
+            const accounts = selectedAccounts(q);
+            if (accounts.length) query = query.in("account_id", accounts);
             if (q.search) {
                 const { pattern, filter } = transactionSearch(q.search);
                 query = query
@@ -73,10 +88,7 @@ export async function readCashFlow(
             200,
         ),
     ]);
-    const inPeriod = rows.filter((row) => {
-        const date = receiptDate(row.date);
-        return date && date >= q.from && date <= q.to;
-    });
+    const inPeriod = rows.filter((row) => matchesTransactionDate(row.date, q));
     const annotations = await assignmentsByIds(
         db,
         user,
@@ -133,7 +145,10 @@ export async function readCashFlow(
                 accountName: r.redbark_account.name ?? "Bank account",
                 date,
                 description: r.description ?? "",
-                merchant: r.merchant?.merchant_name ?? r.merchant_name ?? "",
+                merchant:
+                    merchantBrand(r.merchant?.identity) ??
+                    r.merchant_name ??
+                    "",
                 merchantId: r.merchant_id,
                 amount: fromMinorUnits(r.amount, r.currency),
                 currency: r.currency?.toUpperCase() ?? "UNKNOWN",
@@ -147,6 +162,7 @@ export async function readCashFlow(
             },
             mappedRules,
         );
+        if (!matchesTransactionCategory(transaction.category, q)) continue;
         if (transaction.isTransfer) {
             coverage.transfers++;
             continue;
@@ -224,5 +240,9 @@ export async function readCashFlow(
         });
     }
     coverage.excludedCurrencies.sort();
-    return aggregateCashFlow(entries, q, coverage);
+    return aggregateCashFlow(
+        entries,
+        { ...q, from: filterDay(q.from), to: filterDay(q.to) },
+        coverage,
+    );
 }

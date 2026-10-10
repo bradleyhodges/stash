@@ -1,0 +1,180 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { TransactionDateFilter } from "../../app/components/wealth/transaction-date-filter";
+import { TransactionSelectionFilter } from "../../app/components/wealth/transaction-selection-filter";
+
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "font-inter" } },
+}));
+let root: Root, container: HTMLDivElement;
+const apply = vi.fn();
+beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: (query: string) => ({
+            matches: false,
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        }),
+    });
+});
+beforeEach(() => {
+    apply.mockReset();
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+function button(text: string) {
+    const found = [...document.querySelectorAll("button")].find(
+        (button) => button.textContent?.trim() === text,
+    );
+    if (!found) throw new Error(`Missing button ${text}`);
+    return found;
+}
+async function click(text: string) {
+    await act(async () => button(text).click());
+}
+
+it("allows multiple selections, applies together, and discards cancelled drafts", async () => {
+    await act(async () =>
+        root.render(
+            <TransactionSelectionFilter
+                label="Accounts"
+                options={[
+                    { value: "a", label: "Everyday" },
+                    { value: "b", label: "Savings" },
+                ]}
+                value={["a"]}
+                onApply={apply}
+            />,
+        ),
+    );
+    await click("Accounts · 1");
+    const checks = [
+        ...document.querySelectorAll<HTMLButtonElement>('[role="checkbox"]'),
+    ];
+    expect(checks).toHaveLength(2);
+    await act(async () => checks[1].click());
+    expect(apply).not.toHaveBeenCalled();
+    await click("Apply (2)");
+    expect(apply).toHaveBeenLastCalledWith(["a", "b"]);
+    await click("Accounts · 1");
+    await click("Clear selection");
+    await act(async () =>
+        document.activeElement?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        ),
+    );
+    await click("Accounts · 1");
+    expect(button("Apply (1)")).toBeTruthy();
+    await click("Clear selection");
+    await click("Apply");
+    expect(apply).toHaveBeenLastCalledWith([]);
+});
+
+it("shows all requested presets, updates the draft range and applies only on confirmation", async () => {
+    await act(async () =>
+        root.render(
+            <TransactionDateFilter
+                value={{ from: "", to: "" }}
+                onApply={apply}
+            />,
+        ),
+    );
+    await click("All time");
+    for (const name of [
+        "Last 24 hours",
+        "Last 7 days",
+        "Last 14 days",
+        "Last 30 days",
+        "Last 3 months",
+        "Last 12 months",
+    ])
+        expect(button(name)).toBeTruthy();
+    expect(button("Apply range").disabled).toBe(true);
+    await click("Last 7 days");
+    expect(apply).not.toHaveBeenCalled();
+    expect(button("Apply range").disabled).toBe(false);
+    expect(
+        document.querySelectorAll('input[type="datetime-local"]'),
+    ).toHaveLength(2);
+    await click("Apply range");
+    const range = apply.mock.calls[0][0];
+    expect(range.preset).toBe("7d");
+    expect(Date.parse(range.to) - Date.parse(range.from)).toBe(7 * 86400000);
+});
+
+it("keeps the applied range when a date edit is cancelled and supports clearing to all time", async () => {
+    await act(async () =>
+        root.render(
+            <TransactionDateFilter
+                value={{ from: "2026-10-01", to: "2026-10-10" }}
+                onApply={apply}
+            />,
+        ),
+    );
+    const trigger = container.querySelector<HTMLButtonElement>("button");
+    await act(async () => trigger?.click());
+    await click("Last 24 hours");
+    await click("Cancel");
+    expect(apply).not.toHaveBeenCalled();
+    await act(async () => trigger?.click());
+    expect(
+        document.querySelector<HTMLInputElement>('input[type="datetime-local"]')
+            ?.value,
+    ).toBe("2026-10-01T00:00");
+    await click("All time");
+    expect(apply).toHaveBeenCalledWith({ from: "", to: "" });
+});
+
+it("selects calendar days and moves keyboard focus to the adjacent day", async () => {
+    await act(async () =>
+        root.render(
+            <TransactionDateFilter
+                value={{ from: "2026-10-01", to: "2026-10-10" }}
+                onApply={apply}
+            />,
+        ),
+    );
+    await act(async () =>
+        container.querySelector<HTMLButtonElement>("button")?.click(),
+    );
+    const day = () =>
+        document.querySelector<HTMLButtonElement>(
+            'button[aria-label*="October 12th"]',
+        );
+    expect(day()).not.toBeNull();
+    await act(async () => day()?.click());
+    expect(button("Apply range").disabled).toBe(false);
+    expect(
+        [
+            ...document.querySelectorAll<HTMLInputElement>(
+                'input[type="datetime-local"]',
+            ),
+        ].map((input) => input.value),
+    ).toEqual(["2026-10-01T00:00", "2026-10-12T23:59"]);
+    await act(async () => {
+        day()?.focus();
+        day()?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+        );
+    });
+    expect(document.activeElement?.getAttribute("aria-label")).toContain(
+        "October 13th",
+    );
+});

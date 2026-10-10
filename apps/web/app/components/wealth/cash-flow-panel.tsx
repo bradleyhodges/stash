@@ -344,7 +344,7 @@ export function TransactionInsights({ filters }: { filters: CashFlowFilters }) {
             ) : (
                 <div
                     className={`${styles.loaded} space-y-5`}
-                    key={`${filters.from}:${filters.to}:${filters.account}:${filters.search}`}
+                    key={JSON.stringify(filters)}
                 >
                     <FlowTotals flow={flow} />
                     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
