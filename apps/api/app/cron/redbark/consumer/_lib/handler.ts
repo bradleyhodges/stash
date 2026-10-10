@@ -24,21 +24,11 @@ export async function handle(
             { error: "cron_not_configured" },
             { status: 503, headers },
         );
-    // Try to get the secret from the url parameter ?secret
-    const url = new URL(request.url);
-    const urlSecret = url.searchParams.get("secret");
-    if (!urlSecret)
+    if (!authorized(request, deps.secret))
         return Response.json(
-            { error: "secret_required" },
-            { status: 400, headers },
+            { error: "unauthorized" },
+            { status: 401, headers },
         );
-
-    if (!authorized(request, deps.secret) && urlSecret !== deps.secret)
-        if (!authorized(request, deps.secret))
-            return Response.json(
-                { error: "unauthorized" },
-                { status: 401, headers },
-            );
     const controller = new AbortController();
     const cancel = () => controller.abort();
     request.signal.addEventListener("abort", cancel, { once: true });
