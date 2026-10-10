@@ -11,6 +11,8 @@
         "./icons": "./generated/icons.ts"
     },
     "scripts": {
+        "build": "pnpm catalogue && pnpm generate",
+        "catalogue": "node scripts/catalogue.mjs",
         "generate": "node scripts/generate.mjs",
         "check": "node scripts/generate.mjs --check",
         "test": "node --test tests/*.test.mjs",

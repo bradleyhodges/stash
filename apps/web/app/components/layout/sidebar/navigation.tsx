@@ -7,6 +7,9 @@ import {
     SidebarMenuButton,
     SidebarResizeHandle,
 } from "@repo/design-system/components/kumo/components/sidebar";
+import { Separator } from "@repo/design-system/components/separator";
+import { font } from "@repo/design-system/fonts";
+import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArrowsExchange,
     IconBriefcase,
@@ -26,33 +29,41 @@ import {
     IconWand,
 } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
+import { Fragment } from "react";
 import { getActiveNavigationHref } from "./navigation-state";
+
+const standaloneLinks = [
+    { title: "Overview", href: "/dashboard", icon: IconHome },
+    { title: "Budget", href: "/budget", icon: IconChartPie },
+    {
+        title: "Bills calendar",
+        href: "/bills",
+        icon: IconCalendarMonth,
+    },
+];
 
 const sections = [
     {
         title: "Your money",
         items: [
-            { title: "Overview", href: "/dashboard", icon: IconHome },
             { title: "Accounts", href: "/accounts", icon: IconBuildingBank },
             {
                 title: "Transactions",
                 href: "/transactions",
                 icon: IconArrowsExchange,
             },
-            { title: "Budget", href: "/budget", icon: IconChartPie },
             { title: "Income", href: "/income", icon: IconBriefcase },
-            {
-                title: "Bills calendar",
-                href: "/bills",
-                icon: IconCalendarMonth,
-            },
         ],
     },
     {
         title: "Your wealth",
         items: [
-            { title: "Property", href: "/property", icon: IconBuildingEstate },
-            { title: "Vehicles", href: "/vehicles", icon: IconCar },
+            {
+                title: "Land & property",
+                href: "/property",
+                icon: IconBuildingEstate,
+            },
+            { title: "Motor vehicles", href: "/vehicles", icon: IconCar },
             { title: "Other assets", href: "/assets", icon: IconCoins },
             {
                 title: "Liabilities",
@@ -66,10 +77,10 @@ const sections = [
     {
         title: "Plan ahead",
         items: [
-            { title: "Goals", href: "/goals", icon: IconTarget },
-            { title: "Planning & tax", href: "/planning", icon: IconFlame },
-            { title: "History", href: "/history", icon: IconHistory },
+            { title: "Financial goals", href: "/goals", icon: IconTarget },
+            { title: "Planning and tax", href: "/planning", icon: IconFlame },
             { title: "Transaction rules", href: "/rules", icon: IconWand },
+            { title: "History", href: "/history", icon: IconHistory },
         ],
     },
 ];
@@ -79,27 +90,62 @@ export const SidebarNavigation = () => {
         pathname,
         sections.flatMap((section) => section.items),
     );
+
     return (
-        <SidebarContent className="gap-1">
-            {sections.map((section) => (
-                <SidebarGroup key={section.title}>
-                    <SidebarGroupLabel className="normal-case tracking-normal">
-                        {section.title}
-                    </SidebarGroupLabel>
-                    <SidebarMenu>
-                        {section.items.map((item) => (
-                            <SidebarMenuButton
-                                key={item.href}
-                                active={active === item.href}
-                                icon={item.icon}
-                                href={item.href}
-                                className="dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
-                            >
+        <SidebarContent className="gap-1 [&_>_*:last-child[data-slot='separator']]:hidden">
+            {standaloneLinks.map((item) => (
+                <Fragment key={item.href}>
+                    <SidebarMenuButton
+                        key={item.href}
+                        active={active === item.href}
+                        icon={item.icon}
+                        href={item.href}
+                        className="gap-3 text-[#292929] hover:bg-[#ececed] dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
+                        iconClassName="text-[#898989]/80!"
+                    >
+                        <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">
+                            <span className="truncate font-medium text-[13px]">
                                 {item.title}
-                            </SidebarMenuButton>
-                        ))}
-                    </SidebarMenu>
-                </SidebarGroup>
+                            </span>
+                        </span>
+                    </SidebarMenuButton>
+                </Fragment>
+            ))}
+            <Separator />
+            {sections.map((section) => (
+                <Fragment key={section.title}>
+                    <SidebarGroup className="gap-0">
+                        <SidebarGroupLabel
+                            className={cn(
+                                "pointer-events-none mt-4 mb-2 h-[unset]! min-h-0! truncate px-3 py-0 font-semibold text-[#8f8f8f] text-[13px] normal-case leading-none",
+                                font.figtree.className,
+                            )}
+                        >
+                            {section.title}
+                        </SidebarGroupLabel>
+
+                        <SidebarMenu className="gap-1">
+                            {section.items.map((item) => (
+                                <SidebarMenuButton
+                                    key={item.href}
+                                    active={active === item.href}
+                                    icon={item.icon}
+                                    href={item.href}
+                                    className="gap-3 text-[#292929] hover:bg-[#ececed] dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
+                                    iconClassName="text-[#898989]/80!"
+                                >
+                                    <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">
+                                        <span className="truncate font-medium text-[13px]">
+                                            {item.title}
+                                        </span>
+                                    </span>
+                                </SidebarMenuButton>
+                            ))}
+                        </SidebarMenu>
+                    </SidebarGroup>
+
+                    <Separator />
+                </Fragment>
             ))}
             <SidebarResizeHandle />
         </SidebarContent>

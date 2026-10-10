@@ -10,6 +10,13 @@ import {
     Workspace,
 } from "@/app/components/wealth/workspace";
 import { useUser } from "@/app/context/user/useUser";
+import type { Metadata } from "next";
+import { createMetadata } from "@repo/seo/metadata";
+
+export const metadata: Metadata = createMetadata({
+    title: "Preferences",
+});
+
 
 const subscribe = () => () => {};
 

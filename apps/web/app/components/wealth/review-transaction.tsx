@@ -44,6 +44,7 @@ export function ReviewTransaction({
                     shape="square"
                     aria-label={`Review ${row.merchant || row.description}`}
                     icon={<IconPencil className="size-4" />}
+                    className="size-10! shrink-0! grow-0! hover:bg-white! hover:text-primary hover:shadow"
                 />
             }
             onSubmit={(form) =>

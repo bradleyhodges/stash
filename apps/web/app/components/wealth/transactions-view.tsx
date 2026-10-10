@@ -12,6 +12,7 @@ import { md5 } from "js-md5";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { addAlphaToHex } from "@/lib/addAlphaToHex";
 import { useTransactions } from "@/lib/transactions/client";
 import { datePresets, presetRange } from "@/lib/transactions/date-range";
 import { transactionFilters } from "@/lib/transactions/schemas";
@@ -124,7 +125,7 @@ export function TransactionsView() {
                                         {
                                             "--grid-min-w": "840px",
                                             "--cols-wide":
-                                                "120px minmax(220px,100%) minmax(120px,300px) minmax(120px,200px) minmax(80px,120px) minmax(80px,120px) 60px",
+                                                "90px minmax(220px,100%) minmax(100px,300px) minmax(80px,200px) minmax(80px,120px) minmax(80px,120px) 40px",
                                             "--row-h": "3rem",
                                             "--cols-narrow":
                                                 "minmax(210px,1fr)",
@@ -201,37 +202,32 @@ export function TransactionsView() {
                                                 <div
                                                     key={id}
                                                     id={`transaction-${id}`}
-                                                    className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 border-b border-b-kumo-line/60 px-4 py-0.5 text-base text-body transition-all last:border-0 target:bg-info-soft hover:bg-primary/5 xl:gap-6"
+                                                    className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 border-b border-b-kumo-line/60 px-4 py-1 text-base text-body transition-all last:border-0 target:bg-info-soft hover:bg-primary/5 xl:gap-6"
                                                 >
-                                                    <span>
+                                                    <span className="text-kumo-subtle">
                                                         {row.status !==
-                                                        "pending" ? (
-                                                            dateLabel(
-                                                                row.date?.slice(
-                                                                    0,
-                                                                    10,
-                                                                ),
-                                                            )
-                                                        ) : (
-                                                            <span className="text-kumo-subtle text-sm">
-                                                                —
-                                                            </span>
-                                                        )}
+                                                        "pending"
+                                                            ? dateLabel(
+                                                                  row.date?.slice(
+                                                                      0,
+                                                                      10,
+                                                                  ),
+                                                              )
+                                                            : "—"}
                                                     </span>
 
                                                     <div className="space-1.5 flex min-w-0 flex-col">
-                                                        <div className="flex max-w-sm items-center gap-3 transition-all group-hover:gap-2">
+                                                        <div className="flex max-w-sm items-center gap-1.5 transition-all will-change-auto">
                                                             <MerchantLogo
                                                                 transaction={
                                                                     row
                                                                 }
-                                                                containerClassName="size-6 group-hover:size-9 transition-all p-0.5 group-hover:p-1 origin-center group-hover:-ml-[8px] will-change-transform"
+                                                                containerClassName="scale-70 group-hover:scale-100 transition-all origin-center will-change-transform"
                                                                 className="origin-center transition-all"
-                                                                iconClassName="size-3 group-hover:size-5 transition-all"
                                                             />
 
                                                             <div className="flex min-w-0 flex-col gap-0.5">
-                                                                <div className="flex flex-row items-center gap-1">
+                                                                <div className="flex flex-row items-center gap-0.5">
                                                                     <TransactionTitle
                                                                         transaction={
                                                                             row
@@ -258,7 +254,7 @@ export function TransactionsView() {
                                                                 {(row.presentation ||
                                                                     row.merchant) && (
                                                                     <span
-                                                                        className="h-0! origin-top-left scale-95 truncate text-kumo-subtle text-sm opacity-0 transition-all group-hover:mt-0 group-hover:h-4! group-hover:scale-100 group-hover:opacity-100"
+                                                                        className="h-0! origin-top-left scale-95 truncate text-kumo-subtle text-xs opacity-0 transition-all will-change-transform group-hover:mt-0 group-hover:h-4! group-hover:scale-100 group-hover:opacity-100"
                                                                         title={
                                                                             row.description
                                                                         }
@@ -277,7 +273,20 @@ export function TransactionsView() {
                                                     </span>
 
                                                     <span>
-                                                        <Badge className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                                                        <Badge
+                                                            className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                                                            style={{
+                                                                backgroundColor:
+                                                                    addAlphaToHex(
+                                                                        row.categoryColour ??
+                                                                            "#eff6ff",
+                                                                        0.1,
+                                                                    ),
+                                                                color:
+                                                                    row.categoryColour ??
+                                                                    "#eff6ff",
+                                                            }}
+                                                        >
                                                             {row.isTransfer
                                                                 ? "Transfer"
                                                                 : row.category}
@@ -288,7 +297,7 @@ export function TransactionsView() {
                                                         className={cn(
                                                             "font-medium tabular-nums",
                                                             isZero
-                                                                ? "text-kumo-subtle"
+                                                                ? "text-kumo-subtle/40"
                                                                 : isDebit
                                                                   ? "text-red-700 dark:text-red-400"
                                                                   : "",
@@ -384,8 +393,14 @@ function MerchantLogo({
             <BankLogo
                 src={transaction.presentation.logo}
                 useDomainIcon
-                containerClassName={containerClassName}
-                className={className}
+                containerClassName={cn(
+                    "relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-300/60 bg-white p-1",
+                    containerClassName,
+                )}
+                className={cn(
+                    "relative size-full shrink-0 grow-0 rounded-full bg-white object-cover transition-opacity duration-150 motion-reduce:transition-none",
+                    className,
+                )}
             />
         );
     const src = transaction.presentation

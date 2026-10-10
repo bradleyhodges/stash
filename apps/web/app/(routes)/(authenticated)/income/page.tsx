@@ -1,4 +1,11 @@
 import { IncomeView } from "@/app/components/income/income-view";
+import type { Metadata } from "next";
+import { createMetadata } from "@repo/seo/metadata";
+
+export const metadata: Metadata = createMetadata({
+    title: "Income",
+});
+
 export default async function Page({
     searchParams,
 }: {

@@ -77,7 +77,9 @@
                                             "pattern": "^(?!.*(.).*\\1)[ims]*$"
                                         }
                                     },
-                                    "required": ["pattern"],
+                                    "required": [
+                                        "pattern"
+                                    ],
                                     "additionalProperties": false
                                 }
                             ]
@@ -92,19 +94,34 @@
                     "type": "object",
                     "properties": {
                         "eq": {
-                            "type": ["string", "number"]
+                            "type": [
+                                "string",
+                                "number"
+                            ]
                         },
                         "gt": {
-                            "type": ["string", "number"]
+                            "type": [
+                                "string",
+                                "number"
+                            ]
                         },
                         "gte": {
-                            "type": ["string", "number"]
+                            "type": [
+                                "string",
+                                "number"
+                            ]
                         },
                         "lt": {
-                            "type": ["string", "number"]
+                            "type": [
+                                "string",
+                                "number"
+                            ]
                         },
                         "lte": {
-                            "type": ["string", "number"]
+                            "type": [
+                                "string",
+                                "number"
+                            ]
                         },
                         "currency": {
                             "type": "object",
@@ -225,10 +242,16 @@
                     ]
                 }
             },
-            "required": ["brand"],
+            "required": [
+                "brand"
+            ],
             "additionalProperties": false
         }
     },
-    "required": ["priority", "match", "identity"],
+    "required": [
+        "priority",
+        "match",
+        "identity"
+    ],
     "additionalProperties": false
 }

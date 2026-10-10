@@ -1,0 +1,25 @@
+{
+    "name": "@repo/seo",
+    "version": "0.0.0",
+    "private": true,
+    "scripts": {
+        "clean": "git clean -xdf .cache .turbo dist node_modules",
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+    },
+    "dependencies": {
+        "dayjs": "^1.11.21",
+        "lodash.merge": "^4.6.2",
+        "next-seo": "^7.2.0",
+        "react": "^19.2.7",
+        "react-dom": "^19.2.7",
+        "schema-dts": "^2.0.0"
+    },
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/lodash.merge": "^4.6.9",
+        "@types/node": "26.0.0",
+        "@types/react": "19.2.17",
+        "@types/react-dom": "^19.2.3",
+        "next": "16.2.9"
+    }
+}

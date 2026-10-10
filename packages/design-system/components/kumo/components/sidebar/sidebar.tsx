@@ -1069,8 +1069,9 @@ const SidebarMenuButton = Object.assign(
         tooltip,
         children,
         ref,
+        iconClassName,
         ...props
-    }: SidebarMenuButtonProps & { ref?: React.Ref<HTMLButtonElement> }) {
+    }: SidebarMenuButtonProps & { ref?: React.Ref<HTMLButtonElement>, iconClassName?: string }) {
         const { state } = useSidebar();
         const LinkComponent = useLinkComponent();
         const isInsideMenuItem = use(MenuItemContext);
@@ -1085,7 +1086,8 @@ const SidebarMenuButton = Object.assign(
             return (
                 <Comp
                     className={cn(
-                        "shrink-0",
+                        "shrink-0 text-[#898989]",
+                        iconClassName,
                         size === "base" ? "size-4" : "size-3.5",
                     )}
                 />
