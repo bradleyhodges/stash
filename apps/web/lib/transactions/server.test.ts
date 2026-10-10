@@ -199,6 +199,55 @@ describe("bounded transaction cache lookups", () => {
         vi.resetAllMocks();
     });
 
+    it("round-trips condition groups and applies complete matches to transactions and exports", async () => {
+        cacheFixture(
+            [
+                { ...transaction(0), description: "Telco mobile" },
+                { ...transaction(1), description: "Telco broadband" },
+                { ...transaction(2), description: "Fibre bill" },
+            ],
+            [],
+            undefined,
+            [],
+            [
+                {
+                    id: "rule",
+                    user: "owner",
+                    name: "Internet",
+                    pattern: "Telco",
+                    conditions: [["Telco", "broadband"], ["Fibre"]],
+                    category: "Utilities",
+                    direction: "expense",
+                    is_transfer: false,
+                    enabled: true,
+                },
+            ],
+        );
+        const selection = {
+            page: 1,
+            search: "",
+            account: "",
+            from: "",
+            to: "",
+        };
+        const result = await readTransactions("owner", selection);
+        expect(result.rules[0].conditions).toEqual([
+            ["Telco", "broadband"],
+            ["Fibre"],
+        ]);
+        expect(result.transactions.map((row) => row.categorisedBy)).toEqual([
+            "bank",
+            "rule",
+            "rule",
+        ]);
+        const exported = await exportTransactions("owner", selection);
+        expect(exported.map((row) => row.categorisedBy)).toEqual([
+            "bank",
+            "rule",
+            "rule",
+        ]);
+    });
+
     it("filters by effective categories before counting and pagination, then exports every matching row", async () => {
         const rows: Row[] = Array.from({ length: 610 }, (_, i) => ({
             ...transaction(i),

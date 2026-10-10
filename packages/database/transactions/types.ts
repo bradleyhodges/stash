@@ -31,6 +31,8 @@ export interface TransactionRule {
     id: string;
     name: string;
     pattern: string;
+    /** OR between groups; AND between the phrases in each group. */
+    conditions?: string[][];
     category: string;
     direction: "any" | "income" | "expense";
     isTransfer: boolean;

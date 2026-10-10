@@ -45,6 +45,8 @@ async function main() {
                     "20261010064322_shared_transaction_categories.sql",
                 ),
             );
+            // This isolated fixture tests categories; the current writer also persists rule conditions.
+            await sql`alter table public.transaction_rule add column conditions jsonb`;
             const [count] =
                 await sql`select count(*)::int as total, count(distinct group_name)::int as groups from public.transaction_category`;
             assert.deepEqual(count, { total: 24, groups: 10 });

@@ -13,6 +13,7 @@ import {
     shiftFilterDay,
     type TransactionSelection,
 } from "@repo/database/transactions/filters";
+import { readRuleConditions } from "@repo/database/transactions/rule-conditions";
 import { transactionSearch } from "@repo/database/transactions/search";
 import { writeTransaction } from "@repo/database/transactions/write";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
@@ -66,10 +67,11 @@ async function context(db: Database, userId: string) {
             db
                 .from("transaction_rule")
                 .select(
-                    "id,name,pattern,category,direction,is_transfer,enabled",
+                    "id,name,pattern,conditions,category,direction,is_transfer,enabled",
                 )
                 .eq("user", userId)
                 .order("created_at")
+                .order("id")
                 .limit(201)
                 .abortSignal(timeout()),
             db
@@ -102,6 +104,10 @@ async function context(db: Database, userId: string) {
             id: row.id,
             name: row.name,
             pattern: row.pattern,
+            conditions:
+                row.conditions == null
+                    ? undefined
+                    : readRuleConditions(row.conditions, row.pattern),
             category: row.category,
             direction: row.direction as TransactionRule["direction"],
             isTransfer: row.is_transfer,

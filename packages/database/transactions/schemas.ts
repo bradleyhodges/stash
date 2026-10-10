@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { selectionFields, transactionDate, validFilterRange } from "./filters";
+import { ruleConditionsSchema } from "./rule-conditions";
 
 const id = z.string().min(1).max(200);
 const date = z.union([z.literal(""), transactionDate]);
@@ -42,12 +43,17 @@ export const transactionCommand = z.discriminatedUnion("action", [
                     id: z.uuid(),
                     name: z.string().trim().min(1).max(120),
                     pattern: z.string().trim().min(2).max(160),
+                    conditions: ruleConditionsSchema.nullish(),
                     category: z.string().trim().min(1).max(100),
                     direction: z.enum(["any", "income", "expense"]),
                     isTransfer: z.boolean(),
                     enabled: z.boolean(),
                 })
-                .strict(),
+                .strict()
+                .transform((rule) => {
+                    const conditions = rule.conditions ?? [[rule.pattern]];
+                    return { ...rule, conditions, pattern: conditions[0][0] };
+                }),
         })
         .strict(),
     z.object({ action: z.literal("rule.delete"), id: z.uuid() }).strict(),

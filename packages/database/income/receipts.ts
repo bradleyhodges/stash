@@ -3,6 +3,10 @@ import { fromMinorUnits } from "../money";
 import { collectRows, pageRows, queryTimeout } from "../query";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import { stripeMajor } from "../stripe/money";
+import {
+    matchesRuleConditions,
+    readRuleConditions,
+} from "../transactions/rule-conditions";
 import type { Tables } from "../types/supabase";
 import {
     classifyReceipt,
@@ -64,7 +68,7 @@ async function bankCandidates(
                 db
                     .from("transaction_rule")
                     .select(
-                        "id,pattern,enabled,direction,is_transfer,created_at",
+                        "id,pattern,conditions,enabled,direction,is_transfer,created_at",
                     )
                     .eq("user", user)
                     .order("created_at")
@@ -86,6 +90,13 @@ async function bankCandidates(
             a,
         ]),
     );
+    const matchableRules = rules.map((rule) => ({
+        ...rule,
+        conditions:
+            rule.conditions == null
+                ? undefined
+                : readRuleConditions(rule.conditions, rule.pattern),
+    }));
     return rows.flatMap((r) => {
         const date = receiptDate(r.date);
         if (!date || date < q.from || date > q.to) return [];
@@ -93,14 +104,14 @@ async function bankCandidates(
             amount = fromMinorUnits(r.amount, r.currency);
         const text =
             `${r.merchant?.merchant_name ?? r.merchant_name ?? ""} ${description}`.toLowerCase();
-        const rule = rules.find(
+        const rule = matchableRules.find(
             (rule) =>
                 rule.enabled &&
                 (rule.direction === "any" ||
                     (rule.direction === "income" &&
                         amount !== null &&
                         amount > 0)) &&
-                text.includes(rule.pattern.toLowerCase()),
+                matchesRuleConditions(text, rule),
         );
         const annotation = annotationMap.get(
             JSON.stringify([r.user_redbark_id, r.account_id, r.id]),

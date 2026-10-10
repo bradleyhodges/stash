@@ -23,6 +23,7 @@ import {
     matchesTransactionDate,
     selectedAccounts,
 } from "./filters";
+import { readRuleConditions } from "./rule-conditions";
 import { transactionSearch } from "./search";
 import type { Transaction, TransactionRule } from "./types";
 
@@ -78,7 +79,7 @@ export async function readCashFlow(
                 db
                     .from("transaction_rule")
                     .select(
-                        "id,name,pattern,category,direction,is_transfer,enabled",
+                        "id,name,pattern,conditions,category,direction,is_transfer,enabled",
                     )
                     .eq("user", user)
                     .order("created_at")
@@ -108,6 +109,10 @@ export async function readCashFlow(
         id: r.id,
         name: r.name,
         pattern: r.pattern,
+        conditions:
+            r.conditions == null
+                ? undefined
+                : readRuleConditions(r.conditions, r.pattern),
         category: r.category,
         direction: r.direction as TransactionRule["direction"],
         isTransfer: r.is_transfer,

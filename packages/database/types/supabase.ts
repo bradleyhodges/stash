@@ -2769,6 +2769,7 @@ export type Database = {
             transaction_rule: {
                 Row: {
                     category: string;
+                    conditions: Json | null;
                     created_at: string;
                     direction: string;
                     enabled: boolean;
@@ -2780,6 +2781,7 @@ export type Database = {
                 };
                 Insert: {
                     category: string;
+                    conditions?: Json | null;
                     created_at?: string;
                     direction?: string;
                     enabled?: boolean;
@@ -2791,6 +2793,7 @@ export type Database = {
                 };
                 Update: {
                     category?: string;
+                    conditions?: Json | null;
                     created_at?: string;
                     direction?: string;
                     enabled?: boolean;
@@ -4146,6 +4149,14 @@ export type Database = {
                 Returns: undefined;
             };
             to_base32: { Args: { n: number; width: number }; Returns: string };
+            transaction_rule_conditions_valid: {
+                Args: { p_conditions: Json };
+                Returns: boolean;
+            };
+            transaction_rule_matches: {
+                Args: { p_text: string; p_pattern: string; p_conditions: Json };
+                Returns: boolean;
+            };
             wealth_bank_major: {
                 Args: { p_amount: number; p_currency: string };
                 Returns: number;

@@ -5,6 +5,10 @@ import { assignmentsByIds } from "@repo/database/income/receipts";
 import { fromMinorUnits } from "@repo/database/money";
 import { collectRows, queryData, queryTimeout } from "@repo/database/query";
 import { createSupabaseServiceClient } from "@repo/database/server";
+import {
+    matchesRuleConditions,
+    readRuleConditions,
+} from "@repo/database/transactions/rule-conditions";
 export interface Spend {
     day: string;
     amount: number | null;
@@ -53,7 +57,9 @@ export async function spending(
             (start, end) =>
                 db
                     .from("transaction_rule")
-                    .select("id,pattern,category,is_transfer,created_at")
+                    .select(
+                        "id,pattern,conditions,category,is_transfer,created_at",
+                    )
                     .eq("user", user)
                     .eq("enabled", true)
                     .in("direction", ["any", "expense"])
@@ -77,12 +83,21 @@ export async function spending(
             n,
         ]),
     );
+    const matchableRules = rules.map((rule) => ({
+        ...rule,
+        conditions:
+            rule.conditions == null
+                ? undefined
+                : readRuleConditions(rule.conditions, rule.pattern),
+    }));
     return rows.flatMap((r) => {
         const day = receiptDate(r.date);
         if (!day || day < from || day > to) return [];
         const text =
             `${r.merchant?.merchant_name ?? r.merchant_name ?? ""} ${r.description ?? ""}`.toLowerCase();
-        const rule = rules.find((r) => text.includes(r.pattern.toLowerCase()));
+        const rule = matchableRules.find((rule) =>
+            matchesRuleConditions(text, rule),
+        );
         const note = notes.get(
             JSON.stringify([r.user_redbark_id, r.account_id, r.id]),
         );

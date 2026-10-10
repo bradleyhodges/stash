@@ -1,3 +1,4 @@
+import { matchesRuleConditions } from "./rule-conditions";
 import type { Transaction, TransactionRule } from "./types";
 
 /** First matching rule wins; manual annotations always win over all rules. */
@@ -6,14 +7,11 @@ export function applyRules(
     rules: TransactionRule[],
 ): Transaction {
     if (transaction.categorisedBy === "you") return transaction;
-    const haystack =
-        `${transaction.merchant} ${transaction.description}`.toLocaleLowerCase(
-            "en-AU",
-        );
+    const haystack = `${transaction.merchant} ${transaction.description}`;
     const rule = rules.find(
         (candidate) =>
             candidate.enabled &&
-            haystack.includes(candidate.pattern.toLocaleLowerCase("en-AU")) &&
+            matchesRuleConditions(haystack, candidate) &&
             (candidate.direction === "any" ||
                 (transaction.amount !== null &&
                     (candidate.direction === "income"

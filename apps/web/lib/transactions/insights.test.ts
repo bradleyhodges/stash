@@ -160,6 +160,34 @@ describe("owned cached cash flow", () => {
             candidates.map((c: Row) => ({ ...c, target: null })),
         );
     });
+    it("requires complete condition groups before excluding transfer payments", async () => {
+        fixture(
+            [
+                bank("partial", -1000, { description: "Telco mobile" }),
+                bank("and", -2000, { description: "Telco broadband" }),
+                bank("or", -3000, { description: "Fibre bill" }),
+            ],
+            [],
+            [
+                {
+                    id: "rule",
+                    user: "owner",
+                    pattern: "Telco",
+                    conditions: [["Telco", "broadband"], ["Fibre"]],
+                    category: "Transfers",
+                    direction: "expense",
+                    enabled: true,
+                    is_transfer: true,
+                },
+            ],
+        );
+        const result = await readCashFlow("owner", filters);
+        expect(result).toMatchObject({
+            count: 1,
+            outflow: 10,
+            coverage: { transfers: 2 },
+        });
+    });
     it("reads every page and enforces both ownership joins, posting status and active rows", async () => {
         const rows = Array.from({ length: 1001 }, (_, i) => bank(String(i)));
         const calls = fixture([

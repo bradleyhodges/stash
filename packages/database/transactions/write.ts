@@ -21,9 +21,10 @@ async function requireCategory(sql: Transaction, name: string) {
 export async function writeTransactionInTransaction(
     sql: Transaction,
     user: string,
-    command: TransactionCommand,
+    input: TransactionCommand,
     suggestion?: RecurringSuggestion,
 ) {
+    const command = transactionCommand.parse(input);
     await lockOwner(sql, user);
     switch (command.action) {
         case "annotate": {
@@ -54,7 +55,7 @@ export async function writeTransactionInTransaction(
             await requireCategory(sql, r.category);
             // The conflict predicate also fences a concurrent insert by a different owner.
             requireRow(
-                await sql`insert into public.transaction_rule ${sql({ id: r.id, user, name: r.name, pattern: r.pattern, category: r.category, direction: r.direction, is_transfer: r.isTransfer, enabled: r.enabled })} on conflict(id) do update set name=excluded.name,pattern=excluded.pattern,category=excluded.category,direction=excluded.direction,is_transfer=excluded.is_transfer,enabled=excluded.enabled where transaction_rule."user"=${user} returning id`,
+                await sql`insert into public.transaction_rule ${sql({ id: r.id, user, name: r.name, pattern: r.pattern, conditions: sql.json(r.conditions), category: r.category, direction: r.direction, is_transfer: r.isTransfer, enabled: r.enabled })} on conflict(id) do update set name=excluded.name,pattern=excluded.pattern,conditions=excluded.conditions,category=excluded.category,direction=excluded.direction,is_transfer=excluded.is_transfer,enabled=excluded.enabled where transaction_rule."user"=${user} returning id`,
                 "Rule is unavailable",
             );
             break;
