@@ -25,7 +25,7 @@ export function PropertyCoverDialog({ asset }: { asset: Asset }) {
                     variant="secondary"
                     size="sm"
                     icon={<IconPhoto className="size-4" />}
-                    className="h-auto! min-h-[unset]! scale-95 px-3 py-1.5! opacity-0 transition-all focus-visible:scale-100 focus-visible:opacity-100 group-hover/cover:scale-100 group-hover/cover:opacity-100"
+                    className="min-h-10 px-3"
                     aria-label={existing ? "Change photo" : "Add cover photo"}
                 >
                     {existing ? "Change photo" : "Add cover photo"}

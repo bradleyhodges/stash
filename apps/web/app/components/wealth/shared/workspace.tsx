@@ -39,7 +39,7 @@ export function Workspace({
                         <span>{title}</span>
                     </h1>
                     {description && (
-                        <p className="mt-1 text-[#1f293799] text-base leading-5">
+                        <p className="mt-1 text-pretty text-base text-kumo-subtle leading-5">
                             {description}
                         </p>
                     )}

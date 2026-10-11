@@ -42,7 +42,7 @@ export function AccountGroup({
                     type="button"
                     aria-expanded={!collapsed}
                     onClick={onToggle}
-                    className="group flex w-full items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-3 text-left transition-all hover:border-primary/10 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-3 text-left transition-colors hover:border-primary/10 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                     <div className="flex items-center gap-3">
                         <BankLogo
@@ -55,7 +55,7 @@ export function AccountGroup({
                                 )?.institutionLogo
                             }
                         />
-                        <span className="font-medium text-base transition-all group-hover:text-primary">
+                        <span className="font-medium text-base">
                             {institution}
                         </span>
                         <Badge
@@ -67,14 +67,6 @@ export function AccountGroup({
                             )}
                         >
                             <span className="relative flex size-1.5">
-                                <span
-                                    className={cn(
-                                        "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
-                                        allFresh
-                                            ? "bg-green-400"
-                                            : "bg-orange-400",
-                                    )}
-                                />
                                 <span
                                     className={cn(
                                         "relative inline-flex size-1.5 rounded-full",
@@ -98,7 +90,7 @@ export function AccountGroup({
                         </span>
                         <IconChevronDown
                             className={cn(
-                                "size-5 shrink-0 text-kumo-subtle transition-all duration-200 group-hover:text-primary",
+                                "size-5 shrink-0 text-kumo-subtle transition-transform duration-200",
                                 collapsed && "-rotate-90",
                             )}
                             aria-hidden="true"
@@ -109,25 +101,24 @@ export function AccountGroup({
             {!collapsed ? (
                 <div
                     data-slot="table"
-                    className="mt-1 mb-6 w-full rounded-lg border border-kumo-line bg-kumo-tint/50 [--cols:var(--cols-narrow)] md:min-w-(--grid-min-w) md:[--cols:var(--cols-wide)]"
+                    className="mt-1 mb-6 w-full rounded-lg border border-kumo-line bg-kumo-tint/50 [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                     style={
                         {
-                            "--grid-min-w": "840px",
                             "--cols-wide":
                                 "minmax(220px,1.4fr) minmax(120px,180px) minmax(120px,180px) minmax(120px,180px) minmax(140px,200px)",
                             "--row-h": "3rem",
-                            "--cols-narrow": "minmax(210px,1fr)",
+                            "--cols-narrow": "minmax(0,1fr) auto",
                         } as CSSProperties
                     }
                 >
-                    <div className="m-px grid w-full grid-cols-(--cols) flex-row items-center gap-3 px-4 py-2.5 font-semibold text-[#1f293799] text-base xl:gap-6">
+                    <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6">
                         <span>Account</span>
-                        <span>Number</span>
-                        <span>Type</span>
-                        <span>Account status</span>
-                        <span className="text-right">Balance</span>
+                        <span className="hidden xl:block">Number</span>
+                        <span className="hidden xl:block">Type</span>
+                        <span className="hidden xl:block">Account status</span>
+                        <span className="pr-5 text-right">Balance</span>
                     </div>
-                    <div className="w-full rounded-lg border border-kumo-line bg-white">
+                    <div className="w-full rounded-lg border border-kumo-line bg-kumo-base">
                         {accounts.map((account) => (
                             <AccountRow
                                 key={account.id}

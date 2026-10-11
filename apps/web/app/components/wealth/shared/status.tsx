@@ -24,17 +24,7 @@ export function Status({
             )}
             {...props}
         >
-            <span className="relative flex size-1.5">
-                <span
-                    className={cn(
-                        "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
-                        tone === "good"
-                            ? "bg-green-400"
-                            : tone === "warning"
-                              ? "bg-amber-400"
-                              : "bg-primary",
-                    )}
-                />
+            <span aria-hidden="true" className="relative flex size-1.5">
                 <span
                     className={cn(
                         "relative inline-flex size-1.5 rounded-full",

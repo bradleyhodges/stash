@@ -23,7 +23,7 @@ export function TaxSources() {
                         {TAX_SOURCES.map((source) => (
                             <li key={source.url}>
                                 <a
-                                    className="text-primary underline-offset-4 hover:underline"
+                                    className="text-primary underline-offset-4 hover:underline dark:text-blue-300"
                                     href={source.url}
                                     target="_blank"
                                     rel="noreferrer"

@@ -71,81 +71,67 @@ export function PropertyAssetCard({
                     </div>
                 </div>
 
-                <dl className="grid @lg:grid-cols-3 grid-cols-2 items-end gap-x-5 gap-y-1">
-                    <div className="@lg:col-span-1 col-span-2 px-5 py-5">
-                        <dt className="text-muted-foreground text-sm">
-                            Current value
-                        </dt>
+                <dl className="px-5 py-5">
+                    <dt className="text-muted-foreground text-sm">
+                        Current value
+                    </dt>
 
-                        <dd className="mt-1 flex flex-col items-start gap-1 font-bold text-3xl tracking-tight">
+                    <dd className="mt-1 font-bold text-3xl tabular-nums tracking-tight">
+                        {money(asset.currentValue, asset.currency, true)}
+                    </dd>
+                    <dt className="sr-only">Value change</dt>
+                    <dd
+                        className={cn(
+                            "mt-2 flex flex-wrap items-center gap-1 font-medium text-sm tabular-nums",
+                            change > 0
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : change < 0
+                                  ? "text-red-700 dark:text-red-400"
+                                  : "text-muted-foreground",
+                        )}
+                    >
+                        <div
+                            className={cn(
+                                "flex flex-row items-center gap-0.5 rounded-full border py-0.5 pr-2 pl-1.5 font-bold text-xs tabular-nums",
+                                change > 0
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
+                                    : change < 0
+                                      ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300"
+                                      : "border-border bg-muted text-muted-foreground",
+                            )}
+                        >
+                            {change > 0 ? (
+                                <IconCaretUpFilled
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                            ) : change < 0 ? (
+                                <IconCaretDownFilled
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <IconLineDashed
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                            )}
+
                             <span>
-                                {money(
-                                    asset.currentValue,
-                                    asset.currency,
-                                    true,
-                                )}
+                                {change === 0
+                                    ? "No change"
+                                    : percent(
+                                          (change / asset.purchaseValue) * 100,
+                                          2,
+                                      )}
                             </span>
+                        </div>
 
-                            <div className="font-normal text-sm tracking-normal">
-                                <dt className="sr-only">Value change</dt>
-                                <dd
-                                    className={cn(
-                                        "mt-1 flex flex-row items-center gap-1 font-medium tabular-nums",
-                                        change > 0
-                                            ? "text-emerald-700 dark:text-emerald-400"
-                                            : change < 0
-                                              ? "text-red-700 dark:text-red-400"
-                                              : "text-muted-foreground",
-                                    )}
-                                >
-                                    <div
-                                        className={cn(
-                                            "flex flex-row items-center gap-0.5 rounded-full border bg-white py-0.5 pr-2 pl-1.5 font-bold text-white text-xs normal-nums dark:border-none",
-                                            change > 0
-                                                ? "border-[#93dfce] text-[#31a58a] dark:bg-[#203433] dark:text-[#31a58a]"
-                                                : change < 0
-                                                  ? "border-[#e1969e] text-[#a53034] dark:bg-[#361f2a] dark:text-[#a5274f]"
-                                                  : "bg-muted-foreground/5 font-semibold! text-gray-500",
-                                        )}
-                                    >
-                                        {change > 0 ? (
-                                            <IconCaretUpFilled
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        ) : change < 0 ? (
-                                            <IconCaretDownFilled
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        ) : (
-                                            <IconLineDashed
-                                                className="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        )}
-
-                                        <span>
-                                            {change === 0
-                                                ? "No change"
-                                                : percent(
-                                                      (change /
-                                                          asset.purchaseValue) *
-                                                          100,
-                                                      2,
-                                                  )}
-                                        </span>
-                                    </div>
-
-                                    <span>
-                                        {change > 0 ? "+" : ""}
-                                        {money(change, asset.currency, true)}{" "}
-                                        since purchase
-                                    </span>
-                                </dd>
-                            </div>
-                        </dd>
-                    </div>
+                        <span>
+                            {change > 0 ? "+" : ""}
+                            {money(change, asset.currency, true)} since purchase
+                        </span>
+                    </dd>
                 </dl>
 
                 {linkedLoans.length > 0 && (

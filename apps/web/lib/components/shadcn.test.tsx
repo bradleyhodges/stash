@@ -154,12 +154,18 @@ describe("shadcn extension interactions", () => {
             );
             expect(ref.current?.dataset.haptic).toBe(haptic);
             expect(ref.current?.className).toContain(
-                "motion-safe:active:scale-[0.98]",
+                "transition-[color,background-color,border-color,box-shadow,scale]",
             );
             await click("button");
             expect(onClick).toHaveBeenCalledTimes(1);
         },
     );
+
+    it("allows press motion to be disabled without leaking the static prop", async () => {
+        await render(<Button static>Action</Button>);
+        expect(element("button").hasAttribute("static")).toBe(false);
+        expect(element("button").className).not.toContain("active:scale");
+    });
 
     it("allows haptic opt-out and blocks disabled activation", async () => {
         const onClick = vi.fn();

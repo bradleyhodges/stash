@@ -86,7 +86,7 @@ export function LotsSection() {
                                 href="https://www.ato.gov.au/individuals-and-families/investments-and-assets/capital-gains-tax/calculating-your-cgt/cgt-discount"
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-primary underline-offset-4 hover:underline"
+                                className="text-primary underline-offset-4 hover:underline dark:text-blue-300"
                             >
                                 ATO: CGT discount and holding periods
                             </a>

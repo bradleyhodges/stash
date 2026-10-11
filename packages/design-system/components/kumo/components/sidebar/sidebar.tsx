@@ -6,6 +6,7 @@ import {
     CaretRightIcon,
     MagnifyingGlassIcon,
     SidebarSimpleIcon,
+    XIcon,
 } from "@phosphor-icons/react";
 import React, {
     type ComponentPropsWithoutRef,
@@ -48,9 +49,8 @@ const SIDEBAR_MENU_BUTTON_CLASSES = (
         // Sizing
         size === "base" && "min-h-[34px] px-3 py-1.5",
         size === "sm" && "min-h-[28px] px-2 py-1",
-        // Default state — transition includes padding so collapsed centering animates smoothly
         "text-kumo-default",
-        "transition-all ease-[cubic-bezier(0.77,0,0.175,1)]",
+        "transition-[color,background-color,box-shadow] duration-150 ease-out",
         // Icon color
         "[&>svg]:text-kumo-subtle",
         !active && "hover:bg-kumo-tint",
@@ -391,12 +391,12 @@ const SidebarRoot = Object.assign(
                     <DialogBase.Portal>
                         <DialogBase.Backdrop
                             data-sidebar-backdrop=""
-                            className="fixed inset-0 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
+                            className="fixed inset-0 z-50 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0"
                         />
                         <DialogBase.Popup
                             data-sidebar-popup=""
                             className={cn(
-                                "fixed inset-y-0 flex w-[--sidebar-width] flex-col bg-kumo-base p-0",
+                                "fixed inset-y-0 z-60 flex w-(--sidebar-width) max-w-[calc(100vw-2rem)] flex-col bg-kumo-base p-0",
                                 "duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0",
                                 side === "left" &&
                                     "left-0 data-ending-style:-translate-x-full data-starting-style:-translate-x-full",
@@ -405,13 +405,23 @@ const SidebarRoot = Object.assign(
                             )}
                             style={
                                 {
-                                    "--sidebar-width": SIDEBAR_WIDTH,
-                                    transitionProperty: "transform, opacity",
+                                    "--sidebar-width": `${width}px`,
+                                    transitionProperty: "translate, opacity",
                                     transitionTimingFunction:
-                                        "var(--default-transition-timing-function)",
+                                        "cubic-bezier(0.2, 0, 0, 1)",
                                 } as CSSProperties
                             }
                         >
+                            <DialogBase.Title className="sr-only">
+                                Navigation
+                            </DialogBase.Title>
+                            <DialogBase.Close
+                                aria-label="Close navigation"
+                                className="absolute top-2 right-2 z-60 flex size-11 items-center justify-center rounded-lg text-kumo-default transition-colors hover:bg-kumo-tint"
+                                data-haptic="light"
+                            >
+                                <XIcon className="size-5" aria-hidden="true" />
+                            </DialogBase.Close>
                             <div
                                 data-sidebar="sidebar"
                                 data-mobile="true"
@@ -1071,7 +1081,10 @@ const SidebarMenuButton = Object.assign(
         ref,
         iconClassName,
         ...props
-    }: SidebarMenuButtonProps & { ref?: React.Ref<HTMLButtonElement>, iconClassName?: string }) {
+    }: SidebarMenuButtonProps & {
+        ref?: React.Ref<HTMLButtonElement>;
+        iconClassName?: string;
+    }) {
         const { state } = useSidebar();
         const LinkComponent = useLinkComponent();
         const isInsideMenuItem = use(MenuItemContext);

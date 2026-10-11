@@ -26,7 +26,7 @@ export function FlowTotals({ flow }: { flow: CashFlow }) {
                     colour:
                         flow.net < 0
                             ? "text-amber-700 dark:text-amber-400"
-                            : "text-primary",
+                            : "text-primary dark:text-blue-300",
                     detail:
                         flow.net < 0
                             ? "Outgoings exceeded incoming funds"

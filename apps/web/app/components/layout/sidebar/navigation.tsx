@@ -92,7 +92,11 @@ export const SidebarNavigation = () => {
     );
 
     return (
-        <SidebarContent className="gap-1 [&_>_*:last-child[data-slot='separator']]:hidden">
+        <SidebarContent
+            role="navigation"
+            aria-label="Main navigation"
+            className="gap-1 [&_>_*:last-child[data-slot='separator']]:hidden"
+        >
             {standaloneLinks.map((item) => (
                 <Fragment key={item.href}>
                     <SidebarMenuButton
@@ -100,7 +104,7 @@ export const SidebarNavigation = () => {
                         active={active === item.href}
                         icon={item.icon}
                         href={item.href}
-                        className="gap-3 text-[#292929] hover:bg-[#ececed] dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
+                        className="gap-3 text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
                         iconClassName="text-[#898989]/80!"
                     >
                         <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">
@@ -117,7 +121,7 @@ export const SidebarNavigation = () => {
                     <SidebarGroup className="gap-0">
                         <SidebarGroupLabel
                             className={cn(
-                                "pointer-events-none mt-4 mb-2 h-[unset]! min-h-0! truncate px-3 py-0 font-semibold text-[#8f8f8f] text-[13px] normal-case leading-none",
+                                "pointer-events-none mt-4 mb-2 h-[unset]! min-h-0! truncate px-3 py-0 font-semibold text-[13px] text-kumo-subtle normal-case leading-none",
                                 font.figtree.className,
                             )}
                         >
@@ -131,7 +135,7 @@ export const SidebarNavigation = () => {
                                     active={active === item.href}
                                     icon={item.icon}
                                     href={item.href}
-                                    className="gap-3 text-[#292929] hover:bg-[#ececed] dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
+                                    className="gap-3 text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
                                     iconClassName="text-[#898989]/80!"
                                 >
                                     <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">

@@ -18,7 +18,7 @@ export function TransactionTitle({
                     <Link
                         href={link.href}
                         prefetch={false}
-                        className="rounded-sm underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                        className="rounded-sm underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 dark:hover:text-blue-300"
                     >
                         {link.name}
                     </Link>

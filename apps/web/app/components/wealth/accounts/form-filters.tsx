@@ -40,8 +40,8 @@ export function FormFilters({
         .filter(Boolean)
         .sort((a, b) => accountTypeLabel(a).localeCompare(accountTypeLabel(b)));
     return (
-        <div className="flex flex-row items-end gap-3 border-kumo-line border-b p-2 sm:p-3">
-            <div className="flex flex-1 flex-row gap-3">
+        <div className="flex flex-wrap items-end gap-3 border-kumo-line border-b p-2 sm:p-3">
+            <div className="flex min-w-0 flex-1 basis-full flex-wrap gap-3 xl:basis-auto">
                 <Field
                     label="Search accounts on this page"
                     type="search"
@@ -58,7 +58,7 @@ export function FormFilters({
                         />
                     }
                     className="z-10 pl-9"
-                    containerClassName="max-w-96 w-full"
+                    containerClassName="min-w-0 basis-full xl:min-w-52 xl:flex-1 xl:basis-auto"
                 />
                 <ListSelectField
                     label="Account type"
@@ -68,7 +68,7 @@ export function FormFilters({
                         onChange({ ...filters, type: value ?? "" })
                     }
                     showLabel={false}
-                    containerClassName="min-w-36 w-auto"
+                    containerClassName="min-w-36 flex-1 xl:flex-none"
                     icon={
                         <IconFilter stroke={2} className="size-4 opacity-60" />
                     }
@@ -91,7 +91,7 @@ export function FormFilters({
                         })
                     }
                     showLabel={false}
-                    containerClassName="min-w-36 w-auto"
+                    containerClassName="min-w-36 flex-1 xl:flex-none"
                     icon={
                         <IconFilter stroke={2} className="size-4 opacity-60" />
                     }
@@ -101,7 +101,7 @@ export function FormFilters({
                     ]}
                 />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
                 {(filters.search ||
                     filters.type ||
                     filters.health !== "all") && (

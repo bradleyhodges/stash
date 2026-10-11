@@ -47,7 +47,7 @@ export function ReviewTransaction({
                     shape="square"
                     aria-label={`Review ${row.merchant || row.description}`}
                     icon={<IconPencil className="size-4" />}
-                    className="size-10! shrink-0! grow-0! hover:bg-white! hover:text-primary hover:shadow"
+                    className="size-10 shrink-0 grow-0 hover:bg-kumo-tint hover:text-primary dark:hover:text-blue-300"
                 />
             }
             onSubmit={(form) =>
@@ -101,7 +101,7 @@ export function ReviewTransaction({
                 trigger={
                     <button
                         type="button"
-                        className="rounded text-primary text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="min-h-11 rounded text-left text-primary text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-blue-300"
                     >
                         Create a rule for similar payments
                     </button>

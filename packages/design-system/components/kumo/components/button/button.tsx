@@ -42,6 +42,7 @@ type ButtonBaseProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     loading?: boolean;
     /** When set, wraps the button in a Tooltip with this content. */
     title?: React.ReactNode;
+    /** Press feedback is enabled by default; pass false to keep the button still. */
     animate?: boolean;
 };
 
@@ -100,7 +101,7 @@ export function Button({
     shape = "base",
     size = "base",
     variant = "secondary",
-    animate = false,
+    animate = true,
     icon: IconComponent,
     title,
     ref,
@@ -113,13 +114,22 @@ export function Button({
             className={cn(
                 buttonVariants({ variant, size, shape }),
                 disabled && "cursor-not-allowed opacity-50",
-                animate
-                    ? "transition-[scale_200ms_ease-out] hover:-translate-y-0.5 hover:shadow-md focus:translate-y-0 focus:scale-95"
-                    : "transition-all",
+                "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out motion-reduce:transition-none",
+                animate && "motion-safe:enabled:active:scale-[0.96]",
                 "font-[600]! font-figtree tracking-[0.005em]!",
                 className,
             )}
             disabled={loading || disabled}
+            aria-busy={loading || undefined}
+            data-slot="kumo-button"
+            data-app-button=""
+            data-haptic={
+                variant === "primary"
+                    ? "medium"
+                    : variant === "destructive"
+                      ? "warning"
+                      : undefined
+            }
             type={type ?? "button"}
             {...restProps}
         >

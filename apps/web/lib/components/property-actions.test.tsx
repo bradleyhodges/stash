@@ -85,6 +85,20 @@ function element<T extends HTMLElement>(selector: string): T {
 function trigger() {
     return element<HTMLButtonElement>('[data-slot="dropdown-menu-trigger"]');
 }
+
+it("exposes property value and change as separate definition pairs", () => {
+    const details = element<HTMLDListElement>("dl");
+    expect(Array.from(details.children, (child) => child.tagName)).toEqual([
+        "DT",
+        "DD",
+        "DT",
+        "DD",
+    ]);
+    expect(details.children[0].textContent).toBe("Current value");
+    expect(details.children[1].textContent).toContain("$200");
+    expect(details.children[2].textContent).toBe("Value change");
+    expect(details.children[3].textContent).toContain("+$100 since purchase");
+});
 async function openAction(label: string, keyboard = false) {
     await act(async () => trigger().click());
     const item = Array.from(

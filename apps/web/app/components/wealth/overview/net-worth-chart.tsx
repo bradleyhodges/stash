@@ -81,7 +81,7 @@ export function NetWorthChart({
                                 aria-pressed={range === value}
                                 aria-controls={id}
                                 onClick={() => setRange(value)}
-                                className={`min-h-10 min-w-12 rounded-md px-3 text-sm transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.96] ${range === value ? "bg-background font-semibold text-primary shadow-sm" : "text-kumo-subtle hover:text-foreground"}`}
+                                className={`min-h-10 min-w-12 rounded-md px-3 text-sm transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.96] ${range === value ? "bg-background font-semibold text-primary shadow-sm dark:text-blue-300" : "text-kumo-subtle hover:text-foreground"}`}
                             >
                                 {label}
                             </button>
