@@ -1,0 +1,91 @@
+"use client";
+
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconPencil } from "@tabler/icons-react";
+import { useWealthCommand } from "@/lib/wealth/client";
+import type { BankAccount, Liability } from "@/lib/wealth/types";
+import { CurrencyField } from "../forms/currency-field";
+import { EntryDialog } from "../forms/entry-dialog";
+import { LoanFields } from "../forms/loan-fields";
+import { readLoan } from "../forms/loan-values";
+import { SelectField } from "../forms/select-field";
+import { fieldText } from "../forms/values";
+
+export function LoanDialog({
+    loan,
+    accounts,
+}: {
+    loan?: Liability;
+    accounts: BankAccount[];
+}) {
+    const save = useWealthCommand();
+    return (
+        <EntryDialog
+            title={loan ? "Edit liability" : "Add liability"}
+            trigger={
+                loan ? (
+                    <Button
+                        variant="ghost"
+                        shape="square"
+                        aria-label={`Edit ${loan.name}`}
+                        icon={<IconPencil className="size-4" />}
+                    />
+                ) : undefined
+            }
+            onSubmit={(form, requestId) => {
+                const liability = readLoan(
+                    form,
+                    fieldText(form, "currency"),
+                    fieldText(form, "linkedAccountId") || null,
+                );
+                return save(
+                    loan
+                        ? {
+                              action: "liability.update",
+                              id: loan.id,
+                              liability,
+                              requestId,
+                          }
+                        : { action: "liability.create", liability, requestId },
+                );
+            }}
+        >
+            <LoanFields loan={loan} />
+            <CurrencyField value={loan?.currency} />
+            <SelectField
+                name="linkedAccountId"
+                label="Matching bank account"
+                defaultValue={loan?.linkedAccountId ?? ""}
+                help="Link the loan account itself, not the account you pay from. This prevents counting the same debt twice."
+            >
+                <option value="">No bank account — track manually</option>
+                {loan?.linkedAccountId &&
+                    !accounts.some(
+                        (account) => account.id === loan.linkedAccountId,
+                    ) && (
+                        <option value={loan.linkedAccountId}>
+                            Current linked account
+                        </option>
+                    )}
+                {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                        {account.name} ({account.currency})
+                    </option>
+                ))}
+            </SelectField>
+            <SelectField
+                name="balanceSource"
+                label="Balance tracking"
+                defaultValue={loan?.balanceSource ?? "manual"}
+                help="Bank tracking uses the latest cached balance. Payments appear in account activity; Stash does not guess their principal and interest split."
+            >
+                <option value="manual">
+                    Manual — update with recorded repayments
+                </option>
+                <option value="bank">
+                    Automatic — use the linked bank account
+                </option>
+            </SelectField>
+        </EntryDialog>
+    );
+}

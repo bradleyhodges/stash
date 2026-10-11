@@ -1,0 +1,416 @@
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import { HistoryPage } from "../../app/components/wealth/history/history-page";
+import { InvestmentsPage } from "../../app/components/wealth/investments/investments-page";
+import { LiabilitiesPage } from "../../app/components/wealth/liabilities/liabilities-page";
+import { PaymentDialog } from "../../app/components/wealth/liabilities/payment-dialog";
+import { SuperPage } from "../../app/components/wealth/super/super-page";
+import type { Liability, WealthCollection, WealthState } from "../wealth/types";
+
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "font-inter" } },
+}));
+const mocks = vi.hoisted(() => ({
+    query: vi.fn(),
+    save: vi.fn(),
+    refetch: vi.fn(),
+}));
+vi.mock("@/lib/wealth/client", () => ({
+    useWealth: mocks.query,
+    useWealthCommand: () => mocks.save,
+}));
+
+const loan: Liability = {
+    id: "loan-1",
+    name: "Home loan",
+    type: "mortgage",
+    currency: "AUD",
+    startBalance: 10000,
+    currentBalance: 5000,
+    effectiveBalance: null,
+    minimumPayment: 100,
+    frequency: "week",
+    interestRate: 6,
+    linkedAccountId: "loan/bank",
+    balanceSource: "bank",
+    bankObservedAt: null,
+    bankFreshness: null,
+};
+const collections: WealthCollection[] = [
+    "assets",
+    "liabilities",
+    "accounts",
+    "budgets",
+    "holdings",
+    "trades",
+    "dividends",
+    "superAccounts",
+    "superContributions",
+    "goals",
+    "snapshots",
+    "liabilityPayments",
+    "valuations",
+];
+
+function data(page = 1) {
+    const pagination = Object.fromEntries(
+        collections.map((key) => [
+            key,
+            {
+                page,
+                total: 2,
+                limit: 1,
+                hasMore: page === 1,
+            },
+        ]),
+    ) as WealthState["pagination"];
+    return {
+        pagination,
+        summary: {
+            assets: 1000,
+            liabilities: 5000,
+            super: 5000,
+            netWorth: 1000,
+            investable: 200,
+            excludedCurrencies: [],
+            incomplete: true,
+            missingBalances: 1,
+        },
+        accounts: [
+            {
+                id: "loan/bank",
+                name: "Lender account",
+                currency: "AUD",
+                type: "loan",
+                number: null,
+                balance: null,
+                institution: "Lender",
+                freshness: null,
+                observedAt: null,
+            },
+        ],
+        liabilities: [loan],
+        holdings: [
+            {
+                id: "holding-aud",
+                symbol: "ASX:TEST",
+                name: "Australian fund",
+                type: "etf",
+                currency: "AUD",
+                units: 2,
+                currentPrice: 100,
+                priceDate: "2026-10-01",
+            },
+            {
+                id: "holding-usd",
+                symbol: "US:TEST",
+                name: "US fund",
+                type: "etf",
+                currency: "USD",
+                units: 3,
+                currentPrice: 300,
+                priceDate: null,
+            },
+        ],
+        trades: [
+            {
+                id: "trade-1",
+                holdingId: "holding-aud",
+                holdingName: "Australian fund",
+                currency: "AUD",
+                side: "buy",
+                units: 2,
+                price: 100,
+                fees: 5,
+                date: "2026-10-01",
+            },
+        ],
+        dividends: [
+            {
+                id: "dividend-1",
+                holdingId: "holding-aud",
+                holdingName: "Australian fund",
+                currency: "AUD",
+                amount: 100,
+                withheld: 20,
+                franking: 15,
+                date: "2026-10-01",
+            },
+        ],
+        superAccounts: [
+            {
+                id: "super-1",
+                name: "Retirement fund",
+                currency: "AUD",
+                balance: 5000,
+                balanceDate: "2026-10-01",
+            },
+        ],
+        superContributions: [
+            {
+                id: "contribution-1",
+                accountId: "super-1",
+                accountName: "Retirement fund",
+                currency: "AUD",
+                type: "employer",
+                amount: 100,
+                tax: 15,
+                date: "2026-10-01",
+            },
+        ],
+        snapshots: [
+            {
+                id: "snapshot-1",
+                currency: "AUD",
+                assets: 1000,
+                liabilities: 200,
+                super: 500,
+                date: "2026-10-01",
+                incomplete: true,
+                excludedCurrencies: ["USD"],
+            },
+        ],
+        valuations: [
+            {
+                id: "valuation-1",
+                assetId: "property-1",
+                assetName: "Investment property",
+                currency: "USD",
+                kind: "property",
+                value: 2500,
+                date: "2026-10-01",
+            },
+        ],
+        liabilityPayments: [
+            {
+                id: "payment-1",
+                liabilityId: "loan-1",
+                liabilityName: "Home loan",
+                currency: "AUD",
+                principal: 100,
+                interest: 10,
+                fees: 5,
+                date: "2026-10-01",
+            },
+        ],
+    } satisfies Pick<
+        WealthState,
+        | "pagination"
+        | "summary"
+        | "accounts"
+        | "liabilities"
+        | "holdings"
+        | "trades"
+        | "dividends"
+        | "superAccounts"
+        | "superContributions"
+        | "snapshots"
+        | "valuations"
+        | "liabilityPayments"
+    >;
+}
+
+let root: Root;
+let container: HTMLDivElement;
+beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.save.mockResolvedValue(undefined);
+    mocks.query.mockImplementation((page = 1) => ({
+        data: data(page),
+        error: null,
+        isFetching: false,
+        refetch: mocks.refetch,
+    }));
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+async function render(node: ReactNode) {
+    await act(async () => root.render(node));
+}
+function button(text: string) {
+    const found = Array.from(
+        container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((element) => element.textContent?.trim() === text);
+    if (!found) throw new Error(`Missing button: ${text}`);
+    return found;
+}
+function tableCells(table: Element) {
+    return Array.from(table.querySelectorAll("tbody td")).map((cell) =>
+        cell.textContent?.trim(),
+    );
+}
+
+describe("wealth collection page boundaries", () => {
+    it.each([
+        ["Investments", InvestmentsPage],
+        ["Liabilities", LiabilitiesPage],
+        ["Superannuation", SuperPage],
+        ["History", HistoryPage],
+    ] as const)(
+        "keeps the %s server heading while one query loads or retries",
+        async (title, Page) => {
+            mocks.query.mockReturnValue({
+                data: undefined,
+                error: new Error("Try again later"),
+                isFetching: false,
+                refetch: mocks.refetch,
+            });
+            await render(<Page />);
+            expect(container.querySelector("h1")?.textContent).toBe(title);
+            expect(mocks.query).toHaveBeenCalledTimes(1);
+            await act(async () => button("Try again").click());
+            expect(mocks.refetch).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it("keeps portfolio totals in AUD and distribution withholding separate from franking", async () => {
+        await render(<InvestmentsPage />);
+        expect(mocks.query).toHaveBeenCalledTimes(1);
+        expect(container.querySelector("dl dd")?.textContent).toBe("$200.00");
+        expect(container.textContent).toContain("Not recorded");
+        await act(async () => button("Next").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        await act(async () => button("Dividends & distributions").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        const table = container.querySelector("table");
+        if (!table) throw new Error("Distribution table missing");
+        expect(tableCells(table).slice(-4)).toEqual([
+            "$100.00",
+            "$20.00",
+            "$15.00",
+            "$80.00",
+        ]);
+    });
+
+    it("shares liability data with the add action and leaves unavailable bank debt explicit", async () => {
+        await render(<LiabilitiesPage />);
+        expect(mocks.query).toHaveBeenCalledTimes(1);
+        expect(button("Add liability")).toBeDefined();
+        expect(container.textContent).toContain("Not available");
+        expect(container.textContent).toContain(
+            "Bank feed · unavailable · Not recorded",
+        );
+        expect(
+            container.querySelector(
+                'a[href="/transactions?account=loan%2Fbank"]',
+            ),
+        ).not.toBeNull();
+        expect(
+            container.querySelector(
+                '[aria-label="Record payment for Home loan"]',
+            ),
+        ).toBeNull();
+        await act(async () => button("Next").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(2);
+    });
+
+    it("keeps statement super balances separate from contribution totals", async () => {
+        await render(<SuperPage />);
+        expect(mocks.query).toHaveBeenCalledTimes(1);
+        expect(container.querySelector("dl dd")?.textContent).toBe("$5,000.00");
+        const table = container.querySelectorAll("table")[1];
+        expect(tableCells(table).slice(-3)).toEqual([
+            "$100.00",
+            "$15.00",
+            "$85.00",
+        ]);
+        await act(async () => button("Next").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        expect(
+            container.querySelectorAll('[aria-label="Pagination"]')[1]
+                ?.textContent,
+        ).toContain("Page 2");
+    });
+
+    it("retains incomplete snapshots and resets history pagination when changing collections", async () => {
+        await render(<HistoryPage />);
+        expect(mocks.query).toHaveBeenCalledTimes(1);
+        expect(container.textContent).toContain("$1,300.00");
+        expect(container.textContent).toContain(
+            "Incomplete balances · Excludes USD",
+        );
+        await act(async () => button("Next").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        await act(async () => button("Asset values").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(1);
+        expect(container.textContent).toMatch(/(?:USD\s|US\$)2,500\.00/);
+        await act(async () => button("Repayments").click());
+        expect(container.textContent).toContain("$115.00");
+        expect(container.textContent).toContain(
+            "Principal 100 · Interest 10 · Fees 5",
+        );
+    });
+
+    it("preserves repayment amounts and the request identity when retrying a failed save", async () => {
+        mocks.save.mockRejectedValueOnce(new Error("Connection interrupted"));
+        await render(
+            <PaymentDialog
+                loan={{
+                    ...loan,
+                    balanceSource: "manual",
+                    effectiveBalance: 5000,
+                }}
+            />,
+        );
+        const trigger = container.querySelector<HTMLButtonElement>(
+            'button[aria-label="Record payment for Home loan"]',
+        );
+        if (!trigger) throw new Error("Repayment action missing");
+        await act(async () => trigger.click());
+        const form = document.querySelector<HTMLFormElement>(
+            '[role="dialog"] form',
+        );
+        if (!form) throw new Error("Repayment form missing");
+        for (const [name, value] of Object.entries({
+            principal: "100",
+            interest: "10",
+            fees: "5",
+        })) {
+            const input = form.querySelector<HTMLInputElement>(
+                `input[name="${name}"]`,
+            );
+            if (!input) throw new Error(`Missing input: ${name}`);
+            input.value = value;
+        }
+        await act(async () =>
+            form.dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+            "Connection interrupted",
+        );
+        const command = mocks.save.mock.calls[0][0];
+        expect(command).toMatchObject({
+            action: "liability.payment",
+            id: "loan-1",
+            principal: 100,
+            interest: 10,
+            fees: 5,
+        });
+        expect(command.requestId).toMatch(/^[\da-f-]{36}$/);
+        await act(async () =>
+            form.dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(mocks.save.mock.calls[1][0]).toEqual(command);
+    });
+});

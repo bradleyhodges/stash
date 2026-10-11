@@ -1,0 +1,73 @@
+"use client";
+
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconPencil } from "@tabler/icons-react";
+import { useWealthCommand } from "@/lib/wealth/client";
+import type { SuperAccount } from "@/lib/wealth/types";
+import { CurrencyField } from "../forms/currency-field";
+import { EntryDialog } from "../forms/entry-dialog";
+import { Field } from "../forms/field";
+import { FormGrid } from "../forms/layout";
+import { MoneyField } from "../forms/number-field";
+import { fieldNumber, fieldText, today } from "../forms/values";
+
+export function SuperDialog({ account }: { account?: SuperAccount }) {
+    const save = useWealthCommand();
+    return (
+        <EntryDialog
+            title={account ? "Update super balance" : "Add super account"}
+            trigger={
+                account ? (
+                    <Button
+                        variant="ghost"
+                        shape="square"
+                        aria-label={`Update ${account.name}`}
+                        icon={<IconPencil className="size-4" />}
+                    />
+                ) : undefined
+            }
+            onSubmit={(form, requestId) => {
+                const input = {
+                    name: fieldText(form, "name"),
+                    balance: fieldNumber(form, "balance"),
+                    balanceDate: fieldText(form, "balanceDate"),
+                    currency: fieldText(form, "currency"),
+                };
+                return save(
+                    account
+                        ? {
+                              action: "super.update",
+                              id: account.id,
+                              account: input,
+                              requestId,
+                          }
+                        : { action: "super.create", account: input, requestId },
+                );
+            }}
+        >
+            <Field
+                name="name"
+                label="Fund or account name"
+                maxLength={160}
+                defaultValue={account?.name}
+                required
+            />
+            <FormGrid>
+                <MoneyField
+                    name="balance"
+                    label="Current balance"
+                    defaultValue={account?.balance}
+                />
+                <Field
+                    name="balanceDate"
+                    label="Balance date"
+                    type="date"
+                    defaultValue={account?.balanceDate ?? today()}
+                    max={today()}
+                    required
+                />
+            </FormGrid>
+            <CurrencyField value={account?.currency} />
+        </EntryDialog>
+    );
+}
