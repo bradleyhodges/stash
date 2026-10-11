@@ -1,7 +1,8 @@
+import { Progress } from "@repo/design-system/components/progress";
+import { cn } from "@repo/design-system/lib/utils";
 import type { CSSProperties, ReactNode } from "react";
-import styles from "./wealth-visuals.module.css";
 
-export type VisualTone = "blue" | "green" | "amber";
+export type VisualTone = "blue" | "green" | "optimism" | "amber";
 export const toneStyles: Record<VisualTone, { badge: string; fill: string }> = {
     blue: {
         badge: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
@@ -10,6 +11,10 @@ export const toneStyles: Record<VisualTone, { badge: string; fill: string }> = {
     green: {
         badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
         fill: "bg-emerald-500",
+    },
+    optimism: {
+        badge: "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300",
+        fill: "bg-green-600",
     },
     amber: {
         badge: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
@@ -38,25 +43,35 @@ export function ProgressTrack({
     value,
     label,
     tone = "blue",
+    trackColor = "kumo-tint",
+    className,
 }: {
     value: number;
     label: string;
     tone?: VisualTone;
+    trackColor?: string;
+    className?: string;
 }) {
     const bounded = Math.max(0, Math.min(100, value));
+
     return (
-        <div
-            role="progressbar"
+        <Progress
+            value={bounded}
+            className={cn(
+                "h-2 overflow-hidden rounded-full bg-kumo-tint **:data-[slot='progress-indicator']:rounded-full **:data-[slot='progress-indicator']:bg-(--indicator-fill) **:data-[slot='progress-track']:bg-(--track-fill)",
+                className,
+            )}
+            style={
+                {
+                    "--indicator-fill": `var(--${toneStyles[tone].fill?.replace("bg-", "color-")})`,
+                    "--track-fill":
+                        trackColor?.includes("bg-") ||
+                        /^\w+-\w+$/.test(trackColor)
+                            ? `var(--${trackColor?.replace("bg-", "color-")})`
+                            : trackColor,
+                } as CSSProperties
+            }
             aria-label={label}
-            aria-valuenow={Math.round(bounded)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="h-2 overflow-hidden rounded-full bg-kumo-tint"
-        >
-            <div
-                className={`${styles.meterFill} h-full w-full rounded-full ${toneStyles[tone].fill}`}
-                style={{ "--progress": bounded / 100 } as CSSProperties}
-            />
-        </div>
+        />
     );
 }

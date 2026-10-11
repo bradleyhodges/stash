@@ -99,6 +99,7 @@ export function BudgetView() {
     const linkedCount = entries.filter(
         (entry) => entry.source !== "budget",
     ).length;
+
     return (
         <Workspace
             refined
@@ -126,6 +127,7 @@ export function BudgetView() {
                         </Notice>
                     )}
                     <BudgetInsights plan={data} />
+
                     <Section
                         title="One connected plan"
                         description="Income and repayments update from their original records. Organise each item by category and the account it uses."
