@@ -1,11 +1,11 @@
-import { AccountsView } from "@/app/components/wealth/accounts-view";
-import type { Metadata } from "next";
 import { createMetadata } from "@repo/seo/metadata";
+import type { Metadata } from "next";
+import { AccountsPage } from "@/app/components/wealth/accounts/accounts-page";
 
 export const metadata: Metadata = createMetadata({
     title: "Accounts",
 });
 
 export default function Page() {
-    return <AccountsView />;
+    return <AccountsPage />;
 }

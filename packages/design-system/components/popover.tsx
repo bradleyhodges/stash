@@ -11,6 +11,8 @@ import {
 
 export * from "./ui/popover";
 
+export const PopoverClose = PopoverPrimitive.Close;
+
 const AnchorContext = React.createContext<{
     anchor: HTMLDivElement | null;
     setAnchor: React.Dispatch<React.SetStateAction<HTMLDivElement | null>>;
