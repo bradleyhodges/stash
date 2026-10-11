@@ -3,7 +3,7 @@ import { Checkbox } from "@repo/design-system/components/checkbox";
 import { useId } from "react";
 import type { Employment } from "@/lib/income/types";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid } from "../../wealth/forms/layout";
+import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
 import { OptionalFields } from "../../wealth/forms/optional-fields";
 import { SelectField } from "../../wealth/forms/select-field";

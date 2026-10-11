@@ -20,8 +20,8 @@ import {
     useState,
 } from "react";
 import { toast } from "sonner";
-import motionStyles from "../form-motion.module.css";
 import { FormCurrency } from "./currency-context";
+import motionStyles from "./form-motion.module.css";
 
 /** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
 export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &

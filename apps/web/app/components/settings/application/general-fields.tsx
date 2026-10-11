@@ -1,6 +1,6 @@
 import type { ApplicationSettings } from "@repo/notifications/schemas";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid } from "../../wealth/forms/layout";
+import { FormGrid } from "../../wealth/forms/form-layout";
 import { NumberField } from "../../wealth/forms/number-field";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import type { ApplicationSections } from "./sections";

@@ -8,7 +8,7 @@ import {
 import { IconChevronDown } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
-import motionStyles from "../form-motion.module.css";
+import motionStyles from "./form-motion.module.css";
 
 /** Keep optional inputs mounted and reveal them before validation moves focus. */
 export function OptionalFields({

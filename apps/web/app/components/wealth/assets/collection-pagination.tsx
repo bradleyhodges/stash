@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Asset, Liability, WealthState } from "@/lib/wealth/types";
-import { CollectionFooter } from "../collection-footer";
+import { CollectionFooter } from "../shared/collection-footer";
 
 export interface AssetCollectionProps {
     assets: Asset[];

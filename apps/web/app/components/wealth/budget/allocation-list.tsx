@@ -12,7 +12,7 @@ import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
-import { ToneBadge } from "../wealth-visuals";
+import { ToneBadge } from "../shared/visuals";
 import { AllocationDialog } from "./allocation-dialog";
 
 export function BudgetSavings({

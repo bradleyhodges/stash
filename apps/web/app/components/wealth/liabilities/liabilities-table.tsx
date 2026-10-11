@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import { FREQUENCY_LABELS } from "@/lib/wealth/presentation";
 import type { WealthState } from "@/lib/wealth/types";
-import { CollectionFooter } from "../collection-footer";
+import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
 import { TextLink } from "../shared/text-link";

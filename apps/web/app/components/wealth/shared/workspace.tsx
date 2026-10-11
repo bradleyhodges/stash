@@ -1,6 +1,6 @@
 import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
-import styles from "../workspace-motion.module.css";
+import styles from "./workspace-motion.module.css";
 
 /** Page chrome can render on the server around interactive content and actions. */
 export function Workspace({

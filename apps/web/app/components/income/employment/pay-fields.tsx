@@ -1,7 +1,7 @@
 import type { useIncomeChoices } from "@/lib/income/client";
 import type { Employment } from "@/lib/income/types";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid, FormSection } from "../../wealth/forms/layout";
+import { FormGrid, FormSection } from "../../wealth/forms/form-layout";
 import { MoneyField } from "../../wealth/forms/number-field";
 import { ListSelectField } from "../../wealth/forms/select-field";
 import { AccountField } from "../shared/account-field";

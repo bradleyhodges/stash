@@ -3,7 +3,7 @@
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
 import { type ComponentProps, type ReactNode, useId } from "react";
-import { InfoPopover } from "../info-popover";
+import { InfoPopover } from "../shared/info-popover";
 import { DateInput } from "./date-input";
 
 type FieldControl = { id: string; "aria-describedby"?: string };

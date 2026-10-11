@@ -11,7 +11,6 @@ import {
 } from "../../app/components/wealth/shared/section";
 import { Status } from "../../app/components/wealth/shared/status";
 import { Workspace } from "../../app/components/wealth/shared/workspace";
-import { Section as LegacySection } from "../../app/components/wealth/workspace";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -83,32 +82,6 @@ describe("wealth section composition", () => {
         expect(
             container.querySelector("header")?.classList.contains("gap-8"),
         ).toBe(true);
-    });
-    it("keeps the compatibility wrapper's title, description and body class placement", async () => {
-        await act(async () =>
-            root.render(
-                <LegacySection
-                    title="Accounts"
-                    description="Saved balances"
-                    className="p-0"
-                    actions={<button type="button">Refresh</button>}
-                >
-                    <p>Account list</p>
-                </LegacySection>,
-            ),
-        );
-        expect(container.querySelector("h2")?.textContent).toBe("Accounts");
-        expect(container.querySelector("header")?.textContent).toContain(
-            "Saved balancesRefresh",
-        );
-        expect(
-            container
-                .querySelector('[data-slot="frame-panel"]')
-                ?.classList.contains("p-0"),
-        ).toBe(true);
-        expect(
-            container.querySelector("section")?.classList.contains("p-0"),
-        ).toBe(false);
     });
     it("renders static chrome, section content and status without a browser", () => {
         const markup = renderToStaticMarkup(

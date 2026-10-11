@@ -4,7 +4,7 @@ import { Separator } from "@repo/design-system/components/separator";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { money } from "@/lib/wealth/format";
-import { ProgressTrack } from "../wealth-visuals";
+import { ProgressTrack } from "../shared/visuals";
 import { useBudgetPagePlan } from "./plan-provider";
 
 export function BudgetTabsAside() {

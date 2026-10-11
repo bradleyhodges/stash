@@ -9,7 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
-import { BankLogo } from "../../app/components/wealth/bank-logo";
+import { BankLogo } from "../../app/components/wealth/shared/bank-logo";
 
 vi.mock("@/env", () => ({
     env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },

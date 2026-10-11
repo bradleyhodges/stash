@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
-import { CollectionFooter } from "../collection-footer";
+import { CollectionFooter } from "../shared/collection-footer";
 import { Section, SectionContent } from "../shared/section";
 
 export function DistributionsTable({

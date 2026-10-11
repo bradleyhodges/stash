@@ -7,7 +7,7 @@ import type { Goal } from "@/lib/wealth/types";
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/layout";
+import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText } from "../forms/values";
 

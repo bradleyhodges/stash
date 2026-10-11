@@ -12,8 +12,8 @@ import {
     vi,
 } from "vitest";
 import { BillsController } from "../../app/components/wealth/bills/controller";
-import { BudgetPage } from "../../app/components/wealth/budget/page";
-import { GoalsPage } from "../../app/components/wealth/goals/page";
+import { BudgetPage } from "../../app/components/wealth/budget/budget-page";
+import { GoalsPage } from "../../app/components/wealth/goals/goals-page";
 import { GoalProgressCard } from "../../app/components/wealth/goals/progress-card";
 import type { Budget, Goal } from "../wealth/types";
 

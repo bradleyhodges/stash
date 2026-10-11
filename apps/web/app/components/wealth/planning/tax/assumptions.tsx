@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
-import { PlanningError } from "../error";
 import { PlanningCheck } from "../fields/check";
+import { PlanningError } from "../scenario-error";
 import type { TaxScenarioState } from "./use-scenario";
 
 export function TaxAssumptions({

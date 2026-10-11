@@ -1,4 +1,4 @@
-import { FormGrid } from "../../forms/layout";
+import { FormGrid } from "../../forms/form-layout";
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
 import type { FireScenarioState } from "./use-scenario";

@@ -9,7 +9,7 @@ import type {
 import { CurrencyField } from "../../wealth/forms/currency-field";
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid, FormSection } from "../../wealth/forms/layout";
+import { FormGrid, FormSection } from "../../wealth/forms/form-layout";
 import { RecurringAmount } from "../../wealth/forms/recurring-amount";
 import { SelectField } from "../../wealth/forms/select-field";
 import { fieldNumber, fieldText, today } from "../../wealth/forms/values";

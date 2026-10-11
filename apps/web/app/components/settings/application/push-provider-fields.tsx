@@ -1,6 +1,6 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid } from "../../wealth/forms/layout";
+import { FormGrid } from "../../wealth/forms/form-layout";
 import type { SettingsAction } from "../shared/use-settings-action";
 import type { ProviderFieldsProps } from "./provider-types";
 

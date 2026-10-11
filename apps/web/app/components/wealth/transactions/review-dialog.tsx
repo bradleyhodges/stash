@@ -15,7 +15,7 @@ import type {
 import { money } from "@/lib/wealth/format";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/layout";
+import { FormGrid } from "../forms/form-layout";
 import { fieldText } from "../forms/values";
 import { RuleDialog } from "../rules/rule-dialog";
 import { TransactionCategoryField } from "./category-field";

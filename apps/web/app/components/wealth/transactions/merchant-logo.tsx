@@ -5,7 +5,7 @@ import { IconBuildingStore, IconHome } from "@tabler/icons-react";
 import Image from "next/image";
 import { useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
-import { BankLogo } from "../bank-logo";
+import { BankLogo } from "../shared/bank-logo";
 
 export function MerchantLogo({
     transaction,

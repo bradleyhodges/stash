@@ -2,7 +2,7 @@
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { useId } from "react";
-import { InfoPopover } from "../../wealth/info-popover";
+import { InfoPopover } from "../../wealth/shared/info-popover";
 
 export function ToggleRow({
     label,

@@ -10,8 +10,8 @@ import {
 } from "@/lib/income/receipt-view";
 import type { IncomeState } from "@/lib/income/types";
 import { dateLabel } from "@/lib/wealth/format";
-import { CollectionFooter } from "../../wealth/collection-footer";
 import { today } from "../../wealth/forms/values";
+import { CollectionFooter } from "../../wealth/shared/collection-footer";
 import { EmptyState } from "../../wealth/shared/empty-state";
 import { LoadState } from "../../wealth/shared/load-state";
 import { Notice } from "../../wealth/shared/notice";

@@ -10,7 +10,7 @@ import { useState } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/layout";
+import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { ListSelectField } from "../forms/select-field";
 import { fieldNumber, fieldText } from "../forms/values";

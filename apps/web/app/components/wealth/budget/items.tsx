@@ -9,11 +9,11 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import { type ReactNode, useState } from "react";
-import { CollectionFooter } from "../collection-footer";
+import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
-import { Section, SectionContent, SectionHeader } from "../shared/section";
+import { Section, SectionContent } from "../shared/section";
 import { TextLink } from "../shared/text-link";
-import { ToneBadge } from "../wealth-visuals";
+import { ToneBadge } from "../shared/visuals";
 import { BudgetFilters, type BudgetItemFilters } from "./item-filters";
 import { BudgetItemRow } from "./item-row";
 import { useBudgetPagePlan } from "./plan-provider";
@@ -25,7 +25,7 @@ const initialFilters: BudgetItemFilters = {
     account: "all",
 };
 
-export function BudgetItems({ heading }: { heading: ReactNode }) {
+export function BudgetItems({ sectionHeader }: { sectionHeader: ReactNode }) {
     const { data } = useBudgetPagePlan();
     const [filters, setFilters] = useState(initialFilters);
     const [page, setPage] = useState(1);
@@ -61,7 +61,7 @@ export function BudgetItems({ heading }: { heading: ReactNode }) {
     ).length;
     return (
         <Section>
-            <SectionHeader>{heading}</SectionHeader>
+            {sectionHeader}
             <SectionContent className="space-y-0 p-0 sm:p-0">
                 <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b px-4 py-3 text-sm">
                     <ToneBadge tone="blue">

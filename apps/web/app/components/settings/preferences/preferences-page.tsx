@@ -1,4 +1,4 @@
-import { InfoPopover } from "../../wealth/info-popover";
+import { InfoPopover } from "../../wealth/shared/info-popover";
 import {
     Section,
     SectionContent,

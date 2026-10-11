@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
-import { PlanningError } from "../error";
 import { PlanningCheck } from "../fields/check";
+import { PlanningError } from "../scenario-error";
 import { LotsResults } from "./results";
 import { TradesForm } from "./trades-form";
 import { useLotsScenario } from "./use-scenario";

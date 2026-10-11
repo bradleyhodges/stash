@@ -7,7 +7,7 @@ import {
     HelpCalloutHeader,
     HelpCalloutTitle,
     HelpCalloutTrigger,
-} from "./shared/help-callout";
+} from "./help-callout";
 
 /** Compatibility convenience for help with one title and explanation. */
 export function InfoPopover({

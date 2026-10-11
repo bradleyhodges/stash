@@ -4,8 +4,8 @@ import {
     IconChartLine,
     IconCreditCard,
 } from "@tabler/icons-react";
+import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { Workspace } from "../shared/workspace";
-import { ViewTabsList, ViewTabsPanel } from "../view-tabs";
 import { FireSection } from "./fire/section";
 import { LoanSection } from "./loan/section";
 import { TaxSection } from "./tax/section";

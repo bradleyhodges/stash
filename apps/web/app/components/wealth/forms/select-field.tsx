@@ -12,7 +12,7 @@ import {
 } from "@repo/design-system/components/select";
 import { cn } from "@repo/design-system/lib/utils";
 import { Children, isValidElement, type ReactNode, useId } from "react";
-import { InfoPopover } from "../info-popover";
+import { InfoPopover } from "../shared/info-popover";
 
 type SelectFieldHelp = {
     label: string;

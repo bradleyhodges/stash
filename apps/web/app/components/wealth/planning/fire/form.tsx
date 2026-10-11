@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { FormGrid } from "../../forms/layout";
+import { FormGrid } from "../../forms/form-layout";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
-import { PlanningError } from "../error";
+import { PlanningError } from "../scenario-error";
 import { FireActions } from "./actions";
 import { AssumptionInputs } from "./assumption-inputs";
 import { IncomeInputs } from "./income-inputs";

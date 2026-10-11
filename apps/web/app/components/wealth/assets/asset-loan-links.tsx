@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
-import { BankLogo } from "../bank-logo";
+import { BankLogo } from "../shared/bank-logo";
 
 /** Unavailable choices remain selected until explicitly removed; a partial page cannot clear a split. */
 export function AssetLoanSelector({

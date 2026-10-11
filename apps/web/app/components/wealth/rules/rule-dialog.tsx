@@ -17,7 +17,7 @@ import type {
 } from "@/lib/transactions/types";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/layout";
+import { FormGrid } from "../forms/form-layout";
 import { SelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
 import { TransactionCategoryField } from "../transactions/category-field";

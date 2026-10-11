@@ -14,7 +14,7 @@ import {
     SectionDescription,
     SectionHeader,
 } from "../shared/section";
-import styles from "../wealth-visuals.module.css";
+import styles from "../shared/visuals.module.css";
 
 export function BalanceBreakdown({
     summary,

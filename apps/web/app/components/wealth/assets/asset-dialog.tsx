@@ -11,11 +11,11 @@ import type {
     FinanceInput,
     Liability,
 } from "@/lib/wealth/types";
-import motionStyles from "../form-motion.module.css";
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid, FormSection } from "../forms/layout";
+import { FormGrid, FormSection } from "../forms/form-layout";
+import motionStyles from "../forms/form-motion.module.css";
 import { LoanFields } from "../forms/loan-fields";
 import { readLoan } from "../forms/loan-values";
 import { MoneyField } from "../forms/number-field";

@@ -7,7 +7,7 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import type { CSSProperties } from "react";
 import { accountHealth } from "@/lib/wealth/account-view";
 import type { BankAccount } from "@/lib/wealth/types";
-import { BankLogo } from "../bank-logo";
+import { BankLogo } from "../shared/bank-logo";
 import { AccountRow } from "./account-row";
 
 dayjs.extend(relativeTime);

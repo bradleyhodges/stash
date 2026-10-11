@@ -11,7 +11,7 @@ import {
 import type { UserNotificationState } from "@repo/notifications/store";
 import { type FormEvent, useState } from "react";
 import { Section, SectionContent } from "../../wealth/shared/section";
-import { ViewTabsList } from "../../wealth/view-tabs";
+import { ViewTabsList } from "../../wealth/shared/view-tabs";
 import { channelDetails } from "../shared/channel-details";
 import { DeliveryHistory } from "../shared/delivery-history";
 import { useSettingsAction } from "../shared/use-settings-action";

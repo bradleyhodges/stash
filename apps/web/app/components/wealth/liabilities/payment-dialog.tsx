@@ -7,7 +7,7 @@ import { money } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/layout";
+import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 

@@ -11,7 +11,7 @@ import {
 } from "@tabler/icons-react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
-import { BankLogo } from "../bank-logo";
+import { BankLogo } from "../shared/bank-logo";
 import { PropertyActions } from "./property-actions";
 import { PropertyCoverDialog } from "./property-cover-dialog";
 import { PropertyCoverImage } from "./property-cover-image";

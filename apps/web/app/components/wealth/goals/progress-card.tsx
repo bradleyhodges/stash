@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
 import type { Goal } from "@/lib/wealth/types";
-import { ProgressTrack, ToneBadge } from "../wealth-visuals";
-import styles from "../wealth-visuals.module.css";
+import { ProgressTrack, ToneBadge } from "../shared/visuals";
+import styles from "../shared/visuals.module.css";
 
 export function GoalProgressCard({
     goal,

@@ -5,7 +5,7 @@ import {
 } from "@repo/design-system/components/frame";
 import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps } from "react";
-import styles from "../workspace-motion.module.css";
+import styles from "./workspace-motion.module.css";
 
 /** Compose a section's heading, actions and body without coupling their contents. */
 export function Section({

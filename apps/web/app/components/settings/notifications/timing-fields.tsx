@@ -1,6 +1,6 @@
 import type { NotificationPreferences } from "@repo/notifications/schemas";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid } from "../../wealth/forms/layout";
+import { FormGrid } from "../../wealth/forms/form-layout";
 import { NumberField } from "../../wealth/forms/number-field";
 
 export function TimingFields({

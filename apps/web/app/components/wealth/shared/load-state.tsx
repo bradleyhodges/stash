@@ -2,7 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconRefresh } from "@tabler/icons-react";
-import { WorkspaceSkeleton } from "../workspace-skeleton";
+import { WorkspaceSkeleton } from "./workspace-skeleton";
 
 export function LoadState({
     error,

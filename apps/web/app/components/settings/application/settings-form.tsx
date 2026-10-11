@@ -6,7 +6,7 @@ import { settingsSchema } from "@repo/notifications/schemas";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { type FormEvent, useState } from "react";
 import { flushSync } from "react-dom";
-import { ViewTabsList } from "../../wealth/view-tabs";
+import { ViewTabsList } from "../../wealth/shared/view-tabs";
 import { useSettingsAction } from "../shared/use-settings-action";
 import { ActivityPanel } from "./activity-panel";
 import { GeneralFields } from "./general-fields";

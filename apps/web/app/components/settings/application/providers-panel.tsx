@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import { TextLink } from "../../wealth/shared/text-link";
-import { ViewTabsList } from "../../wealth/view-tabs";
+import { ViewTabsList } from "../../wealth/shared/view-tabs";
 import { channelDetails } from "../shared/channel-details";
 import { ToggleRow } from "../shared/toggle-row";
 import type { SettingsAction } from "../shared/use-settings-action";

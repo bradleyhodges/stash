@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
-import { BankLogo } from "../bank-logo";
+import { BankLogo } from "../shared/bank-logo";
 import { EmptyState } from "../shared/empty-state";
 import {
     Section,
@@ -18,7 +18,7 @@ import {
     SectionDescription,
     SectionHeader,
 } from "../shared/section";
-import { ToneBadge } from "../wealth-visuals";
+import { ToneBadge } from "../shared/visuals";
 
 export function AccountsGlance({
     accounts,

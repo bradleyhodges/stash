@@ -6,7 +6,7 @@ import {
     filterAccounts,
     groupAccounts,
 } from "@/lib/wealth/account-view";
-import { CollectionFooter } from "../collection-footer";
+import { CollectionFooter } from "../shared/collection-footer";
 import { LoadState } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";

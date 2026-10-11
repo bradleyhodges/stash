@@ -25,6 +25,7 @@ import {
 import { Notice } from "@/app/components/wealth/shared/notice";
 import {
     SectionDescription,
+    SectionHeader,
     SectionTitle,
 } from "@/app/components/wealth/shared/section";
 import { TextLink } from "@/app/components/wealth/shared/text-link";
@@ -66,7 +67,7 @@ export function BudgetPage() {
                         <BudgetPlanContent>
                             <BudgetOverview
                                 balanceHeading={
-                                    <div>
+                                    <div key="balance-heading">
                                         <div className="flex items-center gap-1.5">
                                             <SectionTitle>
                                                 Your monthly balance
@@ -108,7 +109,10 @@ export function BudgetPage() {
                                     </div>
                                 }
                                 breakdownHeading={
-                                    <div className="flex items-center gap-1.5">
+                                    <div
+                                        key="breakdown-heading"
+                                        className="flex items-center gap-1.5"
+                                    >
                                         <SectionTitle>
                                             Where the money goes
                                         </SectionTitle>
@@ -134,7 +138,7 @@ export function BudgetPage() {
                                     </div>
                                 }
                                 savingsHeading={
-                                    <div>
+                                    <div key="savings-heading">
                                         <div className="flex items-center gap-1.5">
                                             <SectionTitle>
                                                 Give your savings a job
@@ -170,7 +174,7 @@ export function BudgetPage() {
                                     </div>
                                 }
                                 paydayHeading={
-                                    <div>
+                                    <div key="payday-heading">
                                         <div className="flex items-center gap-1.5">
                                             <SectionTitle>
                                                 When your income arrives
@@ -236,8 +240,8 @@ export function BudgetPage() {
                     <TabsContent value="items">
                         <BudgetPlanContent>
                             <BudgetItems
-                                heading={
-                                    <>
+                                sectionHeader={
+                                    <SectionHeader>
                                         <div>
                                             <SectionTitle>
                                                 One connected plan
@@ -252,7 +256,7 @@ export function BudgetPage() {
                                         <TextLink href="/bills">
                                             Open bills calendar
                                         </TextLink>
-                                    </>
+                                    </SectionHeader>
                                 }
                             />
                         </BudgetPlanContent>

@@ -4,7 +4,7 @@ import type {
     IncomeRuleInput,
 } from "@/lib/income/types";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid } from "../../wealth/forms/layout";
+import { FormGrid } from "../../wealth/forms/form-layout";
 import { SelectField } from "../../wealth/forms/select-field";
 
 interface MatchingFieldsProps {

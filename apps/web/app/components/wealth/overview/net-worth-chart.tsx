@@ -19,7 +19,7 @@ import { dateLabel, money } from "@/lib/wealth/format";
 import { type HistoryRange, snapshotSeries } from "@/lib/wealth/presentation";
 import type { Snapshot } from "@/lib/wealth/types";
 import { Section, SectionContent } from "../shared/section";
-import { ToneBadge } from "../wealth-visuals";
+import { ToneBadge } from "../shared/visuals";
 
 const compactMoney = (value: number) =>
     new Intl.NumberFormat("en-AU", {

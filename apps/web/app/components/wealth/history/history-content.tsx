@@ -2,11 +2,11 @@
 import { Tabs } from "@repo/design-system/components/tabs";
 import { type ReactNode, useState } from "react";
 import { useWealth } from "@/lib/wealth/client";
-import { CollectionFooter } from "../collection-footer";
+import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState } from "../shared/load-state";
 import { Section, SectionContent } from "../shared/section";
-import { ViewTabsList, ViewTabsPanel } from "../view-tabs";
+import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { HistoryTable } from "./history-table";
 import type { HistoryCollection } from "./types";
 

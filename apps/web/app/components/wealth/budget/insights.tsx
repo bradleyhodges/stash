@@ -7,7 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { money } from "@/lib/wealth/format";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
-import { ProgressTrack, ToneBadge } from "../wealth-visuals";
+import { ProgressTrack, ToneBadge } from "../shared/visuals";
 import { BudgetBreakdown } from "./breakdown";
 
 export function BudgetInsights({

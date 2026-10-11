@@ -7,7 +7,7 @@ import { TableCell, TableRow } from "@repo/design-system/components/table";
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { money } from "@/lib/wealth/format";
 import { TextLink } from "../shared/text-link";
-import { ToneBadge } from "../wealth-visuals";
+import { ToneBadge } from "../shared/visuals";
 import { BudgetAssignmentDialog } from "./assignment-dialog";
 import { ArchiveBudget, BudgetDialog } from "./dialog";
 import { planSources } from "./item-filters";

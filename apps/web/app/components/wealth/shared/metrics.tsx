@@ -1,7 +1,7 @@
 import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
-import { InfoPopover } from "../info-popover";
-import styles from "../workspace-motion.module.css";
+import { InfoPopover } from "./info-popover";
+import styles from "./workspace-motion.module.css";
 
 export function Metrics({
     items,

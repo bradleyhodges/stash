@@ -1,6 +1,6 @@
 import type { PropertyDetails } from "@repo/database/wealth/types";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/layout";
+import { FormGrid } from "../forms/form-layout";
 import { OptionalFields } from "../forms/optional-fields";
 
 export function PropertyAddressFields({ value }: { value?: PropertyDetails }) {

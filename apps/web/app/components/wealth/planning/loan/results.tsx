@@ -2,7 +2,7 @@ import { money } from "@/lib/wealth/format";
 import { Metrics } from "../../shared/metrics";
 import { Notice } from "../../shared/notice";
 import { PlanningChart } from "../chart";
-import { PlanningError } from "../error";
+import { PlanningError } from "../scenario-error";
 import { LoanSchedule } from "./schedule";
 import type { LoanScenarioState } from "./use-scenario";
 

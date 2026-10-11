@@ -8,7 +8,7 @@ import { money } from "@/lib/wealth/format";
 import { ListSelectField } from "../forms/select-field";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { TextLink } from "../shared/text-link";
-import { ToneBadge } from "../wealth-visuals";
+import { ToneBadge } from "../shared/visuals";
 
 export function BudgetPayday({
     plan,

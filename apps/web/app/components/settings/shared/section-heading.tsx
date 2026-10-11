@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { InfoPopover } from "../../wealth/info-popover";
+import { InfoPopover } from "../../wealth/shared/info-popover";
 import { SectionTitle } from "../../wealth/shared/section";
 
 /** A server-rendered heading slot leaves section actions free to use client state. */

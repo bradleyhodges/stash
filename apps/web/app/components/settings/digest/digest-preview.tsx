@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { FormGrid } from "../../wealth/forms/layout";
+import { FormGrid } from "../../wealth/forms/form-layout";
 import { SelectField } from "../../wealth/forms/select-field";
 import { Section, SectionContent } from "../../wealth/shared/section";
 

@@ -8,7 +8,8 @@ import {
 } from "@tabler/icons-react";
 import { accountTypeLabel } from "@/lib/wealth/account-view";
 import type { BankAccount } from "@/lib/wealth/types";
-import { Field, ListSelectField } from "../form";
+import { Field } from "../forms/field";
+import { ListSelectField } from "../forms/select-field";
 
 export interface AccountFilters {
     search: string;

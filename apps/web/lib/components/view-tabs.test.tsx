@@ -10,11 +10,11 @@ import {
     it,
     vi,
 } from "vitest";
-import { CollectionFooter } from "../../app/components/wealth/collection-footer";
+import { CollectionFooter } from "../../app/components/wealth/shared/collection-footer";
 import {
     ViewTabsList,
     ViewTabsPanel,
-} from "../../app/components/wealth/view-tabs";
+} from "../../app/components/wealth/shared/view-tabs";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },

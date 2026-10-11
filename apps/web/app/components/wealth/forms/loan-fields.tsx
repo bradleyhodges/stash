@@ -1,7 +1,7 @@
 "use client";
 import type { Liability, LiabilityInput } from "@/lib/wealth/types";
 import { Field } from "./field";
-import { FormGrid } from "./layout";
+import { FormGrid } from "./form-layout";
 import { MoneyField, NumberField } from "./number-field";
 import { RecurringAmount } from "./recurring-amount";
 import { SelectField } from "./select-field";

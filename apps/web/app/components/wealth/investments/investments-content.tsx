@@ -3,7 +3,7 @@ import { Tabs } from "@repo/design-system/components/tabs";
 import { type ReactNode, useState } from "react";
 import { useWealth } from "@/lib/wealth/client";
 import { LoadState } from "../shared/load-state";
-import { ViewTabsList, ViewTabsPanel } from "../view-tabs";
+import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { DistributionsTable } from "./distributions-table";
 import { HoldingsTable } from "./holdings-table";
 import { InvestmentMetrics } from "./investments-metrics";

@@ -3,7 +3,7 @@ import { IconCar, IconDiamond, IconHome } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
-import { BankLogo } from "../bank-logo";
+import { BankLogo } from "../shared/bank-logo";
 import { assetIdentity } from "./identity";
 import { PropertyCoverImage } from "./property-cover-image";
 
