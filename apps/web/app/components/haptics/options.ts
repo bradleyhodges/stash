@@ -1,6 +1,3 @@
-const WEB_HAPTICS_OPTIONS =
-    process.env.NODE_ENV === "development"
-        ? ({ debug: true } as const)
-        : undefined;
+const WEB_HAPTICS_OPTIONS = { debug: false } as const;
 
 export { WEB_HAPTICS_OPTIONS };
