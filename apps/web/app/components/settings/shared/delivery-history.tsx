@@ -1,0 +1,89 @@
+interface DeliveryRow {
+    id: string;
+    channel: string;
+    event: string;
+    status: string;
+    error_code: string | null;
+    created_at: string;
+}
+
+const labels: Record<string, string> = {
+    accepted: "Accepted by provider",
+    pending: "Queued",
+    sending: "Sending",
+    failed: "Needs attention",
+    uncertain: "Delivery unconfirmed",
+    cancelled: "Cancelled",
+};
+const reasons: Record<string, string> = {
+    provider_credentials_rejected: "Check the provider credentials.",
+    provider_request_rejected:
+        "Provider rejected the request. Check the destination and provider settings.",
+    provider_rate_limited:
+        "Provider asked Stash to wait. A retry is scheduled.",
+    provider_response_uncertain:
+        "Provider response was inconclusive; this will not be resent automatically.",
+    delivery_response_missing:
+        "No confirmation received; this will not be resent automatically.",
+    worker_interrupted:
+        "Processing stopped before confirmation. Check the provider before sending another test.",
+    device_expired: "This device subscription expired.",
+    notifications_disabled: "Notifications were turned off before sending.",
+    delivery_configuration_invalid:
+        "Check provider settings and the encryption key.",
+    email_address_missing: "Your account needs a valid email address.",
+    phone_number_missing: "Your settings need a valid mobile number.",
+    destination_invalid: "The notification destination could not be verified.",
+};
+
+export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
+    return rows.length ? (
+        <div className="overflow-x-auto">
+            <table className="w-full min-w-[540px] text-left text-sm">
+                <thead className="text-kumo-subtle text-sm">
+                    <tr>
+                        <th className="pb-3 font-medium">Notification</th>
+                        <th className="pb-3 font-medium">Channel</th>
+                        <th className="pb-3 font-medium">Status</th>
+                        <th className="pb-3 font-medium">Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((row) => (
+                        <tr key={row.id} className="border-kumo-line border-t">
+                            <td className="py-3 capitalize">
+                                {row.event.replaceAll("_", " ")}
+                            </td>
+                            <td className="py-3 capitalize">{row.channel}</td>
+                            <td className="max-w-xs py-3">
+                                <span
+                                    className={
+                                        row.status === "failed" ||
+                                        row.status === "uncertain"
+                                            ? "text-amber-700 dark:text-amber-400"
+                                            : ""
+                                    }
+                                >
+                                    {labels[row.status] ?? row.status}
+                                </span>
+                                {row.error_code && (
+                                    <p className="mt-1 text-kumo-subtle text-sm leading-5">
+                                        {reasons[row.error_code] ??
+                                            "Delivery needs attention."}
+                                    </p>
+                                )}
+                            </td>
+                            <td className="py-3 text-kumo-subtle text-sm">
+                                {new Date(row.created_at).toLocaleString()}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    ) : (
+        <p className="py-6 text-kumo-subtle text-sm">
+            No notifications yet. Your delivery history will appear here.
+        </p>
+    );
+}

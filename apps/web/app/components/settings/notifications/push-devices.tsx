@@ -1,0 +1,68 @@
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { UserNotificationState } from "@repo/notifications/store";
+import type { usePushDevices } from "./use-push-devices";
+
+export function PushDevices({
+    devices,
+    enabled,
+    busy,
+    push,
+}: {
+    devices: UserNotificationState["devices"];
+    enabled: boolean;
+    busy: boolean;
+    push: ReturnType<typeof usePushDevices>;
+}) {
+    return (
+        <div className="space-y-3">
+            <p className="text-kumo-subtle text-sm">
+                Register each browser where you want notifications. On iPhone
+                and iPad, open Stash from your Home Screen. Permission is
+                requested only when you press the button.
+            </p>
+            <Button
+                type="button"
+                variant="secondary"
+                disabled={!enabled || busy}
+                onClick={push.add}
+            >
+                {devices?.some(
+                    (device) => device.endpoint_hash === push.currentHash,
+                )
+                    ? "Update this browser"
+                    : "Enable on this browser"}
+            </Button>
+            <div className="divide-y divide-kumo-line">
+                {devices?.map((device) => (
+                    <div
+                        key={device.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                        <div className="text-sm">
+                            {device.label}
+                            {device.endpoint_hash === push.currentHash && (
+                                <span className="ml-2 text-primary text-sm">
+                                    This browser
+                                </span>
+                            )}
+                            <p className="mt-1 text-kumo-subtle text-sm">
+                                Added{" "}
+                                {new Date(
+                                    device.created_at,
+                                ).toLocaleDateString()}
+                            </p>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => push.remove(device)}
+                        >
+                            Remove device
+                        </Button>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}

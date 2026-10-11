@@ -1,0 +1,23 @@
+import type { ReactNode } from "react";
+import { InfoPopover } from "../../wealth/info-popover";
+import { SectionTitle } from "../../wealth/shared/section";
+
+/** A server-rendered heading slot leaves section actions free to use client state. */
+export function SectionHeading({
+    children,
+    explanation,
+    label,
+}: {
+    children: ReactNode;
+    explanation: ReactNode;
+    label: string;
+}) {
+    return (
+        <div>
+            <div className="flex items-center gap-0.5">
+                <SectionTitle>{children}</SectionTitle>
+                <InfoPopover title={label}>{explanation}</InfoPopover>
+            </div>
+        </div>
+    );
+}

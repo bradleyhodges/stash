@@ -1,0 +1,152 @@
+"use client";
+
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Tabs } from "@repo/design-system/components/tabs";
+import {
+    type Channel,
+    channels,
+    type EventType,
+    preferencesSchema,
+} from "@repo/notifications/schemas";
+import type { UserNotificationState } from "@repo/notifications/store";
+import { type FormEvent, useState } from "react";
+import { Section, SectionContent } from "../../wealth/shared/section";
+import { ViewTabsList } from "../../wealth/view-tabs";
+import { channelDetails } from "../shared/channel-details";
+import { DeliveryHistory } from "../shared/delivery-history";
+import { useSettingsAction } from "../shared/use-settings-action";
+import { ChannelPanel } from "./channel-panel";
+import type { NotificationSections } from "./sections";
+import { TimingFields } from "./timing-fields";
+import { usePushDevices } from "./use-push-devices";
+
+export function PreferencesForm({
+    state,
+    tab,
+    setTab,
+    sections,
+}: {
+    state: UserNotificationState;
+    tab: string;
+    setTab: (tab: string) => void;
+    sections: NotificationSections;
+}) {
+    const [prefs, setPrefs] = useState(state.preferences);
+    const [webhook, setWebhook] = useState("");
+    const [clearWebhook, setClearWebhook] = useState(false);
+    const feedback = useSettingsAction();
+    const push = usePushDevices(state.vapidPublicKey, feedback);
+    const busy = feedback.mutation.isPending || push.busy;
+    const toggle = (channel: Channel, event: EventType, value: boolean) =>
+        setPrefs({
+            ...prefs,
+            [channel]: value
+                ? [...prefs[channel], event]
+                : prefs[channel].filter((item) => item !== event),
+        });
+    async function save(event: FormEvent) {
+        event.preventDefault();
+        const parsed = preferencesSchema.safeParse(prefs);
+        if (!parsed.success) {
+            feedback.setError(
+                parsed.error.issues[0]?.message ?? "Check your settings",
+            );
+            return;
+        }
+        await feedback.action(
+            {
+                action: "preferences",
+                version: state.version,
+                preferences: parsed.data,
+                ...(clearWebhook
+                    ? { discordWebhook: "" }
+                    : webhook
+                      ? { discordWebhook: webhook }
+                      : {}),
+            },
+            "Notification preferences saved.",
+        );
+    }
+    return (
+        <div className="space-y-6">
+            {sections.digestPreview}
+            <form onSubmit={save} className="space-y-6">
+                <Tabs
+                    value={tab}
+                    onValueChange={setTab}
+                    className="min-w-0 gap-5"
+                >
+                    <ViewTabsList
+                        label="Notification channels"
+                        items={channels.map((channel) => {
+                            const Icon = channelDetails[channel].icon;
+                            return {
+                                value: channel,
+                                label: `${channelDetails[channel].title} (${prefs[channel].length})`,
+                                icon: (
+                                    <Icon
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                ),
+                            };
+                        })}
+                    />
+                    {channels.map((channel) => (
+                        <ChannelPanel
+                            key={channel}
+                            channel={channel}
+                            heading={sections.channels[channel]}
+                            state={state}
+                            prefs={prefs}
+                            onPhoneChange={(phone) =>
+                                setPrefs({ ...prefs, phone })
+                            }
+                            webhook={webhook}
+                            onWebhookChange={setWebhook}
+                            clearWebhook={clearWebhook}
+                            onClearWebhookChange={setClearWebhook}
+                            push={push}
+                            busy={busy}
+                            toggle={toggle}
+                            action={feedback.action}
+                            onInvalid={() => setTab(channel)}
+                        />
+                    ))}
+                </Tabs>
+                <Section>
+                    {sections.timing}
+                    <SectionContent>
+                        <TimingFields
+                            preferences={prefs}
+                            onChange={(patch) =>
+                                setPrefs({ ...prefs, ...patch })
+                            }
+                        />
+                    </SectionContent>
+                </Section>
+                {feedback.error && (
+                    <p role="alert" className="text-red-600 text-sm">
+                        {feedback.error}
+                    </p>
+                )}
+                {feedback.message && (
+                    <p role="status" className="text-primary text-sm">
+                        {feedback.message}
+                    </p>
+                )}
+                <div className="flex items-center justify-end gap-3 border-kumo-line border-t pt-4">
+                    <Button type="submit" variant="primary" disabled={busy}>
+                        Save preferences
+                    </Button>
+                </div>
+            </form>
+            <Section>
+                {sections.history}
+                <SectionContent>
+                    <DeliveryHistory rows={state.history ?? []} />
+                </SectionContent>
+            </Section>
+        </div>
+    );
+}

@@ -1,0 +1,173 @@
+"use client";
+
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Tabs, TabsContent } from "@repo/design-system/components/tabs";
+import { settingsSchema } from "@repo/notifications/schemas";
+import type { AdminSettingsState } from "@repo/notifications/store";
+import { type FormEvent, useState } from "react";
+import { flushSync } from "react-dom";
+import { ViewTabsList } from "../../wealth/view-tabs";
+import { useSettingsAction } from "../shared/use-settings-action";
+import { ActivityPanel } from "./activity-panel";
+import { GeneralFields } from "./general-fields";
+import type { CredentialDraft } from "./provider-types";
+import { ProvidersPanel } from "./providers-panel";
+import type { ApplicationSections } from "./sections";
+import { UsersPanel } from "./users-panel";
+
+export function SettingsForm({
+    state,
+    page,
+    setPage,
+    tab,
+    setTab,
+    sections,
+}: {
+    state: AdminSettingsState;
+    page: number;
+    setPage: (page: number) => void;
+    tab: string;
+    setTab: (tab: string) => void;
+    sections: ApplicationSections;
+}) {
+    const [settings, setSettings] = useState(state.settings);
+    const [credentials, setCredentials] = useState<CredentialDraft>({
+        resend: "",
+        twilio: "",
+        clearResend: false,
+        clearTwilio: false,
+    });
+    const [roles, setRoles] = useState<Record<string, "admin" | "user">>({});
+    const feedback = useSettingsAction(true);
+    async function save(event: FormEvent) {
+        event.preventDefault();
+        const parsed = settingsSchema.safeParse(settings);
+        if (!parsed.success) {
+            feedback.setError(
+                parsed.error.issues[0]?.message ?? "Check the settings",
+            );
+            return;
+        }
+        await feedback.action(
+            {
+                action: "settings",
+                version: state.version,
+                settings: parsed.data,
+                ...(credentials.clearResend
+                    ? { resendToken: "" }
+                    : credentials.resend
+                      ? { resendToken: credentials.resend }
+                      : {}),
+                ...(credentials.clearTwilio
+                    ? { twilioAuthToken: "" }
+                    : credentials.twilio
+                      ? { twilioAuthToken: credentials.twilio }
+                      : {}),
+            },
+            "Application settings saved.",
+        );
+    }
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4">
+                {sections.accessDescription}
+                <span className="rounded-md border border-kumo-line bg-background px-2 py-1 text-sm">
+                    Credentials{" "}
+                    {state.encryptionReady
+                        ? "encrypted at rest"
+                        : "need encryption setup"}
+                </span>
+            </div>
+            <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
+                <ViewTabsList
+                    label="Application settings"
+                    items={[
+                        { value: "general", label: "General" },
+                        { value: "providers", label: "Notification providers" },
+                        { value: "users", label: "Users" },
+                        { value: "activity", label: "Activity" },
+                    ]}
+                />
+                <form onSubmit={save} className="space-y-6">
+                    <TabsContent
+                        value="general"
+                        onInvalidCapture={() =>
+                            flushSync(() => setTab("general"))
+                        }
+                        keepMounted
+                        className="space-y-6"
+                    >
+                        <GeneralFields
+                            settings={settings}
+                            onChange={(patch) =>
+                                setSettings({ ...settings, ...patch })
+                            }
+                            sections={sections}
+                        />
+                    </TabsContent>
+                    <TabsContent
+                        value="providers"
+                        keepMounted
+                        className="space-y-6"
+                    >
+                        <ProvidersPanel
+                            state={state}
+                            settings={settings}
+                            onChange={(patch) =>
+                                setSettings({ ...settings, ...patch })
+                            }
+                            credentials={credentials}
+                            onCredentialChange={(patch) =>
+                                setCredentials({ ...credentials, ...patch })
+                            }
+                            busy={feedback.mutation.isPending}
+                            action={feedback.action}
+                            onInvalid={() => setTab("providers")}
+                            headings={sections.providers}
+                        />
+                    </TabsContent>
+                    {feedback.error && (
+                        <p role="alert" className="text-red-600 text-sm">
+                            {feedback.error}
+                        </p>
+                    )}
+                    {feedback.message && (
+                        <p role="status" className="text-primary text-sm">
+                            {feedback.message}
+                        </p>
+                    )}
+                    {(tab === "general" || tab === "providers") && (
+                        <div className="flex justify-end">
+                            <Button
+                                variant="primary"
+                                type="submit"
+                                disabled={feedback.mutation.isPending}
+                            >
+                                {tab === "general"
+                                    ? "Save application settings"
+                                    : "Save provider settings"}
+                            </Button>
+                        </div>
+                    )}
+                </form>
+                <TabsContent value="users">
+                    <UsersPanel
+                        state={state}
+                        page={page}
+                        onPage={setPage}
+                        roles={roles}
+                        onRoleChange={(id, role) =>
+                            setRoles({ ...roles, [id]: role })
+                        }
+                        busy={feedback.mutation.isPending}
+                        action={feedback.action}
+                        heading={sections.users}
+                    />
+                </TabsContent>
+                <TabsContent value="activity" className="space-y-6">
+                    <ActivityPanel state={state} sections={sections} />
+                </TabsContent>
+            </Tabs>
+        </div>
+    );
+}

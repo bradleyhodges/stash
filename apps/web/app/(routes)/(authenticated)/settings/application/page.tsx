@@ -1,14 +1,13 @@
 import { NotificationError, requireAdmin } from "@repo/notifications/store";
-import { notFound } from "next/navigation";
-import { ApplicationSettings } from "@/app/components/notifications/admin-settings";
-import { requireWealthUser } from "@/lib/wealth/server";
-import type { Metadata } from "next";
 import { createMetadata } from "@repo/seo/metadata";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ApplicationPage } from "@/app/components/settings/application/application-page";
+import { requireWealthUser } from "@/lib/wealth/server";
 
 export const metadata: Metadata = createMetadata({
     title: "Application Settings",
 });
-
 
 export default async function Page() {
     const id = await requireWealthUser();
@@ -19,5 +18,5 @@ export default async function Page() {
             notFound();
         throw error;
     }
-    return <ApplicationSettings />;
+    return <ApplicationPage />;
 }

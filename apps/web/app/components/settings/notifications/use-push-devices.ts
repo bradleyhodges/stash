@@ -1,0 +1,96 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+    currentPushHash,
+    registerPush,
+    unsubscribeCurrentPush,
+} from "@/lib/notifications/push";
+import type { useSettingsAction } from "../shared/use-settings-action";
+
+type DeviceActions = Pick<
+    ReturnType<typeof useSettingsAction>,
+    "mutation" | "action" | "setError" | "setMessage"
+>;
+
+/** Registration rolls back only a new browser subscription when persistence fails. */
+export function usePushDevices(
+    publicKey: string,
+    { mutation, action, setError, setMessage }: DeviceActions,
+) {
+    const [busy, setBusy] = useState(false);
+    const [currentHash, setCurrentHash] = useState<string | null>(null);
+    useEffect(() => {
+        let active = true;
+        currentPushHash()
+            .then((hash) => {
+                if (active) setCurrentHash(hash);
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, []);
+    async function add() {
+        setError("");
+        setBusy(true);
+        let result: Awaited<ReturnType<typeof registerPush>> | undefined;
+        try {
+            result = await registerPush(publicKey);
+            await mutation.mutateAsync({
+                action: "subscribe",
+                label: browserLabel(navigator.userAgent),
+                subscription: {
+                    endpoint: result.subscription.endpoint,
+                    keys: result.subscription.toJSON().keys,
+                },
+            });
+            setCurrentHash(await currentPushHash());
+            setMessage(
+                "This browser is registered. Choose your alerts and save below.",
+            );
+        } catch (failure) {
+            if (result?.created)
+                await result.subscription.unsubscribe().catch(() => false);
+            setError(
+                failure instanceof Error
+                    ? failure.message
+                    : "Browser registration failed",
+            );
+        } finally {
+            setBusy(false);
+        }
+    }
+    async function remove(device: { id: string; endpoint_hash: string }) {
+        if (device.endpoint_hash === currentHash) {
+            try {
+                await unsubscribeCurrentPush();
+                setCurrentHash(null);
+            } catch {
+                setError(
+                    "Could not unsubscribe this browser. Please try again.",
+                );
+                return;
+            }
+        }
+        await action(
+            { action: "unsubscribe", id: device.id },
+            "Device removed.",
+        );
+    }
+    return { busy, currentHash, add, remove };
+}
+
+function browserLabel(userAgent: string) {
+    return /iPhone|iPad/.test(userAgent)
+        ? "iPhone or iPad"
+        : /Android/.test(userAgent)
+          ? "Android browser"
+          : /Firefox/.test(userAgent)
+            ? "Firefox browser"
+            : /Edg/.test(userAgent)
+              ? "Edge browser"
+              : /Chrome/.test(userAgent)
+                ? "Chrome browser"
+                : "Safari browser";
+}
