@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useIncome, useIncomeCommand } from "@/lib/income/client";
-import { SelectField } from "../wealth/form";
-import { LoadState } from "../wealth/workspace";
+import { SelectField } from "../../wealth/forms/select-field";
+import { LoadState } from "../../wealth/shared/load-state";
 
 export function WeekPreference() {
     const query = useIncome();

@@ -1,0 +1,85 @@
+import { InfoPopover } from "../../wealth/info-popover";
+import {
+    Section,
+    SectionContent,
+    SectionHeader,
+    SectionTitle,
+} from "../../wealth/shared/section";
+import { TextLink } from "../../wealth/shared/text-link";
+import { Workspace } from "../../wealth/shared/workspace";
+import { AccountDetails } from "./account-details";
+import { ThemePreference } from "./theme-preference";
+import { WeekPreference } from "./week-preference";
+
+export function PreferencesPage() {
+    return (
+        <Workspace refined title="Preferences">
+            <div className="grid items-start gap-6 lg:grid-cols-2">
+                <Section>
+                    <SectionHeader>
+                        <SectionTitle className="flex items-center gap-0.5">
+                            Appearance
+                            <InfoPopover title="Appearance">
+                                Choose how Stash looks on this device. Your
+                                theme follows this browser.
+                            </InfoPopover>
+                        </SectionTitle>
+                    </SectionHeader>
+                    <SectionContent>
+                        <div className="min-w-0">
+                            <ThemePreference />
+                        </div>
+                    </SectionContent>
+                </Section>
+                <Section>
+                    <SectionHeader>
+                        <SectionTitle className="flex items-center gap-0.5">
+                            Calendar
+                            <InfoPopover title="Calendar">
+                                Choose the first day shown in your bills
+                                calendar.
+                            </InfoPopover>
+                        </SectionTitle>
+                    </SectionHeader>
+                    <SectionContent>
+                        <WeekPreference />
+                    </SectionContent>
+                </Section>
+                <Section>
+                    <SectionHeader>
+                        <SectionTitle>Your account</SectionTitle>
+                    </SectionHeader>
+                    <SectionContent>
+                        <AccountDetails />
+                    </SectionContent>
+                </Section>
+                <Section>
+                    <SectionHeader>
+                        <SectionTitle className="flex items-center gap-0.5">
+                            Your finances
+                            <InfoPopover title="Your finances">
+                                Reports currently total Australian dollars. Each
+                                record keeps its own currency, and other
+                                currencies are shown separately.
+                            </InfoPopover>
+                        </SectionTitle>
+                    </SectionHeader>
+                    <SectionContent>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <TextLink href="/accounts">
+                                Bank connections and balances
+                            </TextLink>
+                            <TextLink href="/rules">Transaction rules</TextLink>
+                            <TextLink href="/income">
+                                Income and Stripe
+                            </TextLink>
+                            <TextLink href="/planning">
+                                Planning assumptions
+                            </TextLink>
+                        </div>
+                    </SectionContent>
+                </Section>
+            </div>
+        </Workspace>
+    );
+}

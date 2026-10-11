@@ -1,0 +1,210 @@
+"use client";
+
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@repo/design-system/components/dialog";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconPlus } from "@tabler/icons-react";
+import {
+    type ComponentProps,
+    type ReactElement,
+    type ReactNode,
+    useCallback,
+    useRef,
+    useState,
+} from "react";
+import { toast } from "sonner";
+import motionStyles from "../form-motion.module.css";
+import { FormCurrency } from "./currency-context";
+
+/** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
+export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
+    Pick<ComponentProps<typeof DialogContent>, "finalFocus">;
+
+/** Keeps a request key stable after a failed save, making a network retry safe. */
+export function EntryDialog({
+    title,
+    description,
+    trigger,
+    children,
+    submitLabel = "Save",
+    submitDisabled = false,
+    escapeDismissDisabled = false,
+    buttonStyle = "primary",
+    onSubmit,
+    onOpen,
+    handle,
+    finalFocus,
+}: {
+    title: string;
+    description?: string;
+    trigger?: ReactElement;
+    children: ReactNode;
+    submitLabel?: string;
+    submitDisabled?: boolean;
+    /** Let an in-progress interaction, such as sorting, consume Escape first. */
+    escapeDismissDisabled?: boolean;
+    buttonStyle?:
+        | "primary"
+        | "secondary"
+        | "destructive"
+        | "secondary-destructive";
+    onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
+    onOpen?: () => void;
+} & EntryDialogControl) {
+    const [open, setOpen] = useState(false);
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const requestId = useRef("");
+    const popup = useRef<HTMLDivElement>(null);
+    const [currency, setCurrency] = useState("AUD");
+    const readCurrency = useCallback((form: HTMLFormElement | null) => {
+        if (!form) return;
+        const value = String(new FormData(form).get("currency") ?? "AUD");
+        if (/^[A-Z]{3}$/.test(value)) setCurrency(value);
+    }, []);
+    return (
+        <Dialog
+            handle={handle}
+            open={open}
+            onOpenChange={(next, details) => {
+                if (pending) return;
+                if (
+                    !next &&
+                    escapeDismissDisabled &&
+                    details.reason === "escape-key"
+                ) {
+                    details.cancel();
+                    details.allowPropagation();
+                    return;
+                }
+                if (next && !open) {
+                    requestId.current = crypto.randomUUID();
+                    setError(null);
+                    onOpen?.();
+                }
+                setOpen(next);
+            }}
+        >
+            {!handle && (
+                <DialogTrigger
+                    render={
+                        trigger ?? (
+                            <Button
+                                variant="primary"
+                                icon={<IconPlus className="size-4" />}
+                            >
+                                {title}
+                            </Button>
+                        )
+                    }
+                />
+            )}
+            <DialogContent
+                ref={popup}
+                finalFocus={finalFocus}
+                initialFocus={(interaction) => {
+                    // Preserve Base UI's touch behaviour: do not open the virtual keyboard.
+                    if (interaction === "touch") return true;
+                    return (
+                        Array.from(
+                            popup.current?.querySelectorAll<HTMLElement>(
+                                'input:not([type="hidden"]):not([tabindex="-1"]):not(:disabled), textarea:not(:disabled), button[role="combobox"]:not(:disabled)',
+                            ) ?? [],
+                        ).find(
+                            (control) =>
+                                !control.closest(
+                                    "[hidden], [inert], [data-closed]",
+                                ) &&
+                                control.getAttribute("aria-hidden") !== "true",
+                        ) ?? true
+                    );
+                }}
+                className="flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 motion-reduce:animate-none sm:max-w-2xl"
+            >
+                <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+                    <DialogTitle className="font-semibold text-[16px]">
+                        {title}
+                    </DialogTitle>
+                    {description && (
+                        <DialogDescription>{description}</DialogDescription>
+                    )}
+                </DialogHeader>
+                <form
+                    ref={readCurrency}
+                    onChange={(event) => readCurrency(event.currentTarget)}
+                    aria-busy={pending}
+                    onSubmit={async (event) => {
+                        event.preventDefault();
+                        // React events cross portal boundaries; nested dialogs save independently.
+                        event.stopPropagation();
+                        if (pending || submitDisabled) return;
+                        const data = new FormData(event.currentTarget);
+                        setPending(true);
+                        setError(null);
+                        try {
+                            await onSubmit(data, requestId.current);
+                            setOpen(false);
+                            toast.success("Saved");
+                        } catch (failure) {
+                            setError(
+                                failure instanceof Error
+                                    ? failure.message
+                                    : "Unable to save. Please try again.",
+                            );
+                        } finally {
+                            setPending(false);
+                        }
+                    }}
+                    className="flex min-h-0 flex-1 flex-col"
+                >
+                    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+                        <fieldset
+                            disabled={pending}
+                            className="space-y-6 disabled:opacity-70"
+                        >
+                            <FormCurrency value={currency}>
+                                {children}
+                            </FormCurrency>
+                        </fieldset>
+                        {error && (
+                            <p
+                                role="alert"
+                                className={`${motionStyles.reveal} text-destructive text-sm`}
+                            >
+                                {error}
+                            </p>
+                        )}
+                    </div>
+                    <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={pending}
+                            onClick={() => setOpen(false)}
+                            className="min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]"
+                        >
+                            Cancel
+                        </Button>
+
+                        <Button
+                            type="submit"
+                            variant={buttonStyle}
+                            loading={pending}
+                            disabled={submitDisabled}
+                            className="min-h-10 min-w-24 justify-center motion-safe:transition-transform motion-safe:active:scale-[0.96]"
+                        >
+                            {pending ? "Saving…" : submitLabel}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
