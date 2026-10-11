@@ -13,10 +13,9 @@ import {
     it,
     vi,
 } from "vitest";
-import {
-    OverviewCashFlow,
-    TransactionInsights,
-} from "../../app/components/wealth/cash-flow-panel";
+import { OverviewCashFlow } from "../../app/components/wealth/cash-flow/overview-cash-flow";
+import { CashFlowHeader } from "../../app/components/wealth/cash-flow/section-header";
+import { TransactionInsights } from "../../app/components/wealth/cash-flow/transaction-insights";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
@@ -77,6 +76,33 @@ afterEach(async () => {
     container.remove();
 });
 describe("cash-flow chart states", () => {
+    it("keeps cached figures visible while reporting a failed refresh", async () => {
+        mocks.flow.mockReturnValue({
+            data: flow,
+            error: new Error("Refresh failed"),
+            refetch: mocks.refetch,
+        });
+        await act(async () =>
+            root.render(
+                <TransactionInsights
+                    filters={filters}
+                    sectionHeader={
+                        <CashFlowHeader title="Cash flow at a glance" />
+                    }
+                />,
+            ),
+        );
+        expect(
+            container.querySelector('[role="alert"]')?.textContent,
+        ).toContain("Refresh failed");
+        expect(container.textContent).toContain("$100.00");
+        expect(container.textContent).toContain("2 included transactions");
+        const retry = [...container.querySelectorAll("button")].find(
+            (button) => button.textContent === "Try again",
+        );
+        await act(async () => retry?.click());
+        expect(mocks.refetch).toHaveBeenCalledOnce();
+    });
     it("shows an exact-value alternative and makes the unmatched-credit basis visible", async () => {
         await act(async () => root.render(<OverviewCashFlow />));
         expect(container.textContent).toContain("Other credits");
@@ -111,7 +137,14 @@ describe("cash-flow chart states", () => {
             data: aggregateCashFlow([], filters, coverage),
         });
         await act(async () =>
-            root.render(<TransactionInsights filters={filters} />),
+            root.render(
+                <TransactionInsights
+                    filters={filters}
+                    sectionHeader={
+                        <CashFlowHeader title="Cash flow at a glance" />
+                    }
+                />,
+            ),
         );
         expect(container.textContent).toContain("No matching cash flow");
         expect(container.querySelector("[data-chart]")).toBeNull();
@@ -119,7 +152,12 @@ describe("cash-flow chart states", () => {
     it("keeps unbounded table queries available while explaining chart bounds", async () => {
         await act(async () =>
             root.render(
-                <TransactionInsights filters={{ ...filters, from: "" }} />,
+                <TransactionInsights
+                    filters={{ ...filters, from: "" }}
+                    sectionHeader={
+                        <CashFlowHeader title="Cash flow at a glance" />
+                    }
+                />,
             ),
         );
         expect(container.textContent).toContain(
@@ -133,7 +171,14 @@ describe("cash-flow chart states", () => {
             refetch: mocks.refetch,
         });
         await act(async () =>
-            root.render(<TransactionInsights filters={filters} />),
+            root.render(
+                <TransactionInsights
+                    filters={filters}
+                    sectionHeader={
+                        <CashFlowHeader title="Cash flow at a glance" />
+                    }
+                />,
+            ),
         );
         expect(container.textContent).toContain("Narrow the period");
         expect(container.textContent).not.toContain("$100.00");

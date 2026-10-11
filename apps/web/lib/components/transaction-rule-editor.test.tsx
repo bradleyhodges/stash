@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { RuleDialog } from "../../app/components/wealth/rule-dialog";
+import { RuleDialog } from "../../app/components/wealth/rules/rule-dialog";
 import type { TransactionRule } from "../transactions/types";
 
 const save = vi.hoisted(() => vi.fn());

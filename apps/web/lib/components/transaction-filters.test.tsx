@@ -1,8 +1,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { TransactionDateFilter } from "../../app/components/wealth/transaction-date-filter";
-import { TransactionSelectionFilter } from "../../app/components/wealth/transaction-selection-filter";
+import { TransactionDateFilter } from "../../app/components/wealth/transactions/date-filter";
+import { TransactionSelectionFilter } from "../../app/components/wealth/transactions/selection-filter";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },

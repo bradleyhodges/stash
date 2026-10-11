@@ -1,0 +1,55 @@
+import type { CashFlow } from "@repo/database/transactions/cash-flow";
+import { dateLabel, money } from "@/lib/wealth/format";
+import { TextLink } from "../shared/text-link";
+
+export function FlowCoverage({ flow }: { flow: CashFlow }) {
+    const coverage = flow.coverage;
+    const other = flow.sources.find(
+        (source) => source.name === "Other credits",
+    );
+    return (
+        <div className="space-y-2 border-kumo-line border-t pt-4 text-kumo-subtle text-sm leading-5">
+            <p>
+                {flow.count.toLocaleString()} included transactions ·{" "}
+                {dateLabel(flow.from)}–{dateLabel(flow.to)} · AUD · Perth dates.{" "}
+                {coverage.latestObservation
+                    ? `Latest included-period bank observation ${dateLabel(coverage.latestObservation)}.`
+                    : "No bank observations in this period."}{" "}
+                Charts reflect saved records; gaps in bank-feed coverage may not
+                be apparent.
+            </p>
+            {(coverage.transfers > 0 ||
+                coverage.ignored > 0 ||
+                coverage.unavailable > 0 ||
+                coverage.excludedCurrencyCount > 0) && (
+                <p>
+                    Excluded:{" "}
+                    {[
+                        coverage.transfers
+                            ? `${coverage.transfers} transfers`
+                            : "",
+                        coverage.ignored
+                            ? `${coverage.ignored} ignored receipts`
+                            : "",
+                        coverage.unavailable
+                            ? `${coverage.unavailable} unavailable amounts`
+                            : "",
+                        coverage.excludedCurrencyCount
+                            ? `${coverage.excludedCurrencyCount} transactions in ${coverage.excludedCurrencies.join(", ")}`
+                            : "",
+                    ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    .
+                </p>
+            )}
+            {other && (
+                <p>
+                    {other.count} other credits ({money(other.amount)}) are not
+                    attributed to employment or rent.{" "}
+                    <TextLink href="/income">Review income matching</TextLink>
+                </p>
+            )}
+        </div>
+    );
+}

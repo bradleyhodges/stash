@@ -15,9 +15,13 @@ import type {
     TransactionCategory,
     TransactionRule,
 } from "@/lib/transactions/types";
-import { EntryDialog, Field, FormGrid, fieldText, SelectField } from "./form";
-import { RuleConditionEditor } from "./rule-condition-editor";
-import { TransactionCategoryField } from "./transaction-category-field";
+import { EntryDialog } from "../forms/entry-dialog";
+import { Field } from "../forms/field";
+import { FormGrid } from "../forms/layout";
+import { SelectField } from "../forms/select-field";
+import { fieldText } from "../forms/values";
+import { TransactionCategoryField } from "../transactions/category-field";
+import { RuleConditionEditor } from "./condition-editor";
 
 export function RuleDialog({
     rule,

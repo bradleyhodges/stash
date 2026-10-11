@@ -9,7 +9,7 @@ import {
     SelectValue,
 } from "@repo/design-system/components/select";
 import type { TransactionCategory } from "@/lib/transactions/types";
-import { Field } from "./form";
+import { Field } from "../forms/field";
 
 /** All category editors use the same database catalogue, including its display groups. */
 export function TransactionCategoryField({

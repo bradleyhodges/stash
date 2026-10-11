@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { TransactionPagination } from "../../app/components/wealth/transaction-pagination";
+import { TransactionPagination } from "../../app/components/wealth/transactions/pagination";
 
 let root: Root, container: HTMLDivElement;
 beforeAll(() => {

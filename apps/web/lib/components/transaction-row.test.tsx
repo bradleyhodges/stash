@@ -1,0 +1,99 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { TransactionRow } from "../../app/components/wealth/transactions/row";
+import type { Transaction } from "../transactions/types";
+
+vi.mock("@/lib/transactions/client", () => ({
+    useTransactionCommand: () => vi.fn(),
+}));
+vi.mock("@/env", () => ({ env: {} }));
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "font-inter" } },
+}));
+
+const transaction: Transaction = {
+    id: "payment",
+    connectionId: "connection",
+    accountId: "account",
+    accountName: "Everyday",
+    date: "2026-10-10",
+    description: "- pending - Store -",
+    merchant: "",
+    merchantId: null,
+    amount: -8.99,
+    currency: "AUD",
+    status: "pending",
+    category: "Everything Else",
+    categoryColour: null,
+    categoryIcon: null,
+    note: "",
+    isTransfer: false,
+    categorisedBy: "bank",
+};
+let root: Root, container: HTMLDivElement;
+beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));
+beforeEach(() => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+async function render(row = transaction) {
+    await act(async () =>
+        root.render(<TransactionRow transaction={row} categories={[]} />),
+    );
+    const element = container.querySelector<HTMLDivElement>(
+        '[id^="transaction-"]',
+    );
+    if (!element) throw new Error("Missing transaction row");
+    return element;
+}
+it("retains pending labels and puts debits and credits in their original columns", async () => {
+    let row = await render();
+    expect(row.children[0].textContent).toBe("—");
+    expect(row.children[1].textContent).toBe("StorePending");
+    expect(row.children[4].textContent).toBe("-$8.99");
+    expect(row.children[5].textContent).toBe("");
+    row = await render({ ...transaction, status: "posted", amount: 25 });
+    expect(row.children[0].textContent).toContain("2026");
+    expect(row.children[4].textContent).toBe("");
+    expect(row.children[5].textContent).toBe("$25.00");
+});
+it("keeps unknown amounts unavailable instead of displaying zero", async () => {
+    const row = await render({ ...transaction, amount: null });
+    expect(row.children[5].textContent).toBe("Not available");
+    expect(row.textContent).not.toContain("$0.00");
+});
+it("keeps linked sources, exact descriptions and collision-safe transaction anchors", async () => {
+    const source: Transaction = {
+        ...transaction,
+        isTransfer: true,
+        presentation: {
+            kind: "transfer",
+            label: "Transfer from Savings",
+            logo: null,
+            link: {
+                prefix: "Transfer from",
+                name: "Savings",
+                href: "/accounts#account-savings",
+            },
+        },
+    };
+    const row = await render(source);
+    const originalId = row.id;
+    expect(row.querySelector("a")?.getAttribute("href")).toBe(
+        "/accounts#account-savings",
+    );
+    expect(row.querySelector("a")?.parentElement?.title).toBe(
+        transaction.description,
+    );
+    expect(row.children[3].textContent).toBe("Transfer");
+    const next = await render({ ...source, accountId: "another-account" });
+    expect(next.id).not.toBe(originalId);
+    const restored = await render(source);
+    expect(restored.id).toBe(originalId);
+});

@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
-import { TransactionTitle } from "../../app/components/wealth/transaction-title";
+import { TransactionTitle } from "../../app/components/wealth/transactions/title";
 
 let root: Root, container: HTMLDivElement;
 beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));

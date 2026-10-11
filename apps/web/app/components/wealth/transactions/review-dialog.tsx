@@ -13,9 +13,12 @@ import type {
     TransactionCategory,
 } from "@/lib/transactions/types";
 import { money } from "@/lib/wealth/format";
-import { EntryDialog, Field, FormGrid, fieldText } from "./form";
-import { RuleDialog } from "./rule-dialog";
-import { TransactionCategoryField } from "./transaction-category-field";
+import { EntryDialog } from "../forms/entry-dialog";
+import { Field } from "../forms/field";
+import { FormGrid } from "../forms/layout";
+import { fieldText } from "../forms/values";
+import { RuleDialog } from "../rules/rule-dialog";
+import { TransactionCategoryField } from "./category-field";
 
 export function ReviewTransaction({
     transaction: row,

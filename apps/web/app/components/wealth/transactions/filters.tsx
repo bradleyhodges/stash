@@ -5,10 +5,10 @@ import { IconSearch, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import type { DateSelection } from "@/lib/transactions/date-range";
 import type { TransactionState } from "@/lib/transactions/types";
-import { Field } from "./form";
-import { TransactionDateFilter } from "./transaction-date-filter";
-import { TransactionExport } from "./transaction-export";
-import { TransactionSelectionFilter } from "./transaction-selection-filter";
+import { Field } from "../forms/field";
+import { TransactionDateFilter } from "./date-filter";
+import { TransactionExport } from "./export";
+import { TransactionSelectionFilter } from "./selection-filter";
 
 export type TransactionFilterState = TransactionSelection &
     DateSelection & {

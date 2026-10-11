@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { ReviewTransaction } from "../../app/components/wealth/review-transaction";
+import { ReviewTransaction } from "../../app/components/wealth/transactions/review-dialog";
 import type { Transaction, TransactionCategory } from "../transactions/types";
 
 const save = vi.hoisted(() => vi.fn());
