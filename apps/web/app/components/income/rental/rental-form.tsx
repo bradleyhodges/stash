@@ -6,19 +6,16 @@ import type {
     RentalIncome,
     RentalInput,
 } from "@/lib/income/types";
-import { CurrencyField, RecurringAmount } from "../wealth/common-fields";
-import {
-    EntryDialog,
-    Field,
-    FormGrid,
-    FormSection,
-    fieldNumber,
-    fieldText,
-    SelectField,
-    today,
-} from "../wealth/form";
-import { MoreIncomeChoices } from "./choices";
-import { AccountField, optionalText } from "./employment-form";
+import { CurrencyField } from "../../wealth/forms/currency-field";
+import { EntryDialog } from "../../wealth/forms/entry-dialog";
+import { Field } from "../../wealth/forms/field";
+import { FormGrid, FormSection } from "../../wealth/forms/layout";
+import { RecurringAmount } from "../../wealth/forms/recurring-amount";
+import { SelectField } from "../../wealth/forms/select-field";
+import { fieldNumber, fieldText, today } from "../../wealth/forms/values";
+import { AccountField } from "../shared/account-field";
+import { MoreIncomeChoices } from "../shared/choices";
+import { optionalText } from "../shared/values";
 
 export function RentalForm({
     state: initialState,

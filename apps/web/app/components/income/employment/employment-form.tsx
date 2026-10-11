@@ -1,0 +1,53 @@
+"use client";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
+import type { Employment, IncomeState } from "@/lib/income/types";
+import { EntryDialog } from "../../wealth/forms/entry-dialog";
+import { AdditionalFields } from "./additional-fields";
+import { EmployerFields } from "./employer-fields";
+import { readEmployment } from "./input";
+import { PayFields } from "./pay-fields";
+export function EmploymentForm({
+    state: initialState,
+    employment,
+}: {
+    state: IncomeState;
+    employment?: Employment;
+}) {
+    const choices = useIncomeChoices(initialState);
+    const state = choices.state;
+    const save = useIncomeCommand();
+    const employer =
+        employment?.employer ??
+        state.employers.find((row) => row.id === employment?.employerId);
+    return (
+        <EntryDialog
+            title={employment ? "Edit employment" : "Add employment"}
+            trigger={
+                employment ? <Button variant="ghost">Edit</Button> : undefined
+            }
+            onSubmit={async (form, requestId) => {
+                const input = readEmployment(form, employer);
+                await save(
+                    employment
+                        ? {
+                              action: "employment.update",
+                              id: employment.id,
+                              employment: input,
+                              requestId,
+                          }
+                        : {
+                              action: "employment.create",
+                              employment: input,
+                              requestId,
+                          },
+                );
+            }}
+        >
+            <EmployerFields employment={employment} employer={employer} />
+            <PayFields employment={employment} choices={choices} />
+
+            <AdditionalFields employment={employment} employer={employer} />
+        </EntryDialog>
+    );
+}

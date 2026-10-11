@@ -1,6 +1,6 @@
-import { IncomeView } from "@/app/components/income/income-view";
-import type { Metadata } from "next";
 import { createMetadata } from "@repo/seo/metadata";
+import type { Metadata } from "next";
+import { IncomePage } from "@/app/components/income/income-page";
 
 export const metadata: Metadata = createMetadata({
     title: "Income",
@@ -19,5 +19,5 @@ export default async function Page({
         section === "stripe"
             ? section
             : "employment";
-    return <IncomeView key={initialSection} initialSection={initialSection} />;
+    return <IncomePage key={initialSection} initialSection={initialSection} />;
 }

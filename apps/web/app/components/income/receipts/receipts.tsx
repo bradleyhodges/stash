@@ -1,0 +1,159 @@
+"use client";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { type ReactNode, useState } from "react";
+import { useIncomeReceipts } from "@/lib/income/client";
+import {
+    filterReceipts,
+    type ReceiptPeriod,
+    type ReceiptReview,
+    receiptPeriod,
+} from "@/lib/income/receipt-view";
+import type { IncomeState } from "@/lib/income/types";
+import { dateLabel } from "@/lib/wealth/format";
+import { CollectionFooter } from "../../wealth/collection-footer";
+import { today } from "../../wealth/forms/values";
+import { EmptyState } from "../../wealth/shared/empty-state";
+import { LoadState } from "../../wealth/shared/load-state";
+import { Notice } from "../../wealth/shared/notice";
+import {
+    Section,
+    SectionContent,
+    SectionHeader,
+} from "../../wealth/shared/section";
+import { PeriodFilters } from "./period-filters";
+import { ReviewFilters } from "./review-filters";
+import { ReceiptsTable } from "./table";
+import { ReceiptTotals } from "./totals";
+export function Receipts({
+    state,
+    heading,
+}: {
+    state: IncomeState;
+    heading: ReactNode;
+}) {
+    const current = today();
+    const [period, setPeriod] = useState<ReceiptPeriod>("month");
+    const [dates, setDates] = useState(() => receiptPeriod("month", current));
+    const [provider, setProvider] = useState<"bank" | "stripe">("bank");
+    const [mode, setMode] = useState<"live" | "test">("live");
+    const [page, setPage] = useState(1);
+    const [search, setSearch] = useState("");
+    const [review, setReview] = useState<ReceiptReview>("all");
+    const query = useIncomeReceipts(dates.from, dates.to, provider, page, mode);
+    const rows = filterReceipts(query.data?.receipts ?? [], search, review);
+    const resetReview = () => {
+        setSearch("");
+        setReview("all");
+    };
+    return (
+        <Section>
+            <SectionHeader>{heading}</SectionHeader>
+            <SectionContent>
+                {query.data && query.error && (
+                    <Notice>
+                        The refresh failed. Showing the last loaded records.{" "}
+                        <Button
+                            variant="ghost"
+                            onClick={() => void query.refetch()}
+                        >
+                            Retry
+                        </Button>
+                    </Notice>
+                )}
+                <PeriodFilters
+                    period={period}
+                    dates={dates}
+                    provider={provider}
+                    mode={mode}
+                    onProviderChange={(value) => {
+                        setProvider(value);
+                        setMode("live");
+                        setPage(1);
+                        resetReview();
+                    }}
+                    onModeChange={(value) => {
+                        setMode(value);
+                        setPage(1);
+                        resetReview();
+                    }}
+                    onPeriodChange={(value) => {
+                        setPeriod(value);
+                        if (value !== "custom")
+                            setDates(receiptPeriod(value, current));
+                        setPage(1);
+                        resetReview();
+                    }}
+                    onDatesChange={(value) => {
+                        setDates(value);
+                        setPage(1);
+                        resetReview();
+                    }}
+                />
+                <p className="text-kumo-subtle text-sm">
+                    {dateLabel(dates.from)} – {dateLabel(dates.to)} ·{" "}
+                    {provider === "bank"
+                        ? "Settled bank deposits"
+                        : mode === "live"
+                          ? "Live Stripe receipts"
+                          : "Simulated Stripe receipts"}
+                </p>
+                {!query.data ? (
+                    <LoadState
+                        error={query.error}
+                        retry={() => void query.refetch()}
+                    />
+                ) : (
+                    <>
+                        <ReceiptTotals totals={query.data.totals} />
+                        {query.data.receipts.length > 0 && (
+                            <ReviewFilters
+                                search={search}
+                                review={review}
+                                total={query.data.receipts.length}
+                                visible={rows.length}
+                                setSearch={setSearch}
+                                setReview={setReview}
+                                resetReview={resetReview}
+                            />
+                        )}
+                        {rows.length ? (
+                            <ReceiptsTable rows={rows} state={state} />
+                        ) : (
+                            <EmptyState
+                                title={
+                                    query.data.receipts.length
+                                        ? "No receipts match these review filters"
+                                        : "No receipts in this period"
+                                }
+                                description={
+                                    query.data.receipts.length
+                                        ? "Clear the page filters or move to another page. Period totals above are unchanged."
+                                        : provider === "stripe"
+                                          ? "Choose another period or check the import status in the Stripe tab."
+                                          : "Settled bank deposits appear here after synchronisation. Try another period."
+                                }
+                                action={
+                                    query.data.receipts.length ? (
+                                        <Button
+                                            variant="secondary"
+                                            onClick={resetReview}
+                                        >
+                                            Clear review filters
+                                        </Button>
+                                    ) : undefined
+                                }
+                            />
+                        )}
+                        <CollectionFooter
+                            {...query.data.pagination}
+                            onPage={(next) => {
+                                setPage(next);
+                                resetReview();
+                            }}
+                        />
+                    </>
+                )}
+            </SectionContent>
+        </Section>
+    );
+}
