@@ -3,7 +3,8 @@
 import type { VehicleDetails } from "@repo/database/wealth/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
-import { OptionalFields, SelectField } from "./form";
+import { OptionalFields } from "../forms/optional-fields";
+import { SelectField } from "../forms/select-field";
 
 /** Loads only while the dialog is mounted; a failed read never clears existing associations. */
 export function VehicleCostFields({ value }: { value?: VehicleDetails }) {

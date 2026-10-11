@@ -1,11 +1,11 @@
-import { AssetsView } from "@/app/components/wealth/assets-view";
-import type { Metadata } from "next";
 import { createMetadata } from "@repo/seo/metadata";
+import type { Metadata } from "next";
+import { AssetsPage } from "@/app/components/wealth/assets/assets-page";
 
 export const metadata: Metadata = createMetadata({
     title: "Assets",
 });
 
 export default function Page() {
-    return <AssetsView kind="other" />;
+    return <AssetsPage kind="other" />;
 }

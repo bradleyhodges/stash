@@ -13,15 +13,17 @@ import {
     it,
     vi,
 } from "vitest";
+import { readAssetDetails } from "../../app/components/wealth/assets/detail-values";
+import { assetIdentity } from "../../app/components/wealth/assets/identity";
 import {
-    assetIdentity,
     PropertyAdditionalFields,
     PropertyAddressFields,
-    readAssetDetails,
+} from "../../app/components/wealth/assets/property-fields";
+import {
     VehicleAdditionalFields,
     VehicleIdentityFields,
-} from "../../app/components/wealth/asset-detail-fields";
-import { EntryDialog } from "../../app/components/wealth/form";
+} from "../../app/components/wealth/assets/vehicle-fields";
+import { EntryDialog } from "../../app/components/wealth/forms/entry-dialog";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },

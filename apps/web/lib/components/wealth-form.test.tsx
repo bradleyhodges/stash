@@ -9,18 +9,20 @@ import {
     it,
     vi,
 } from "vitest";
-import { AssetCard } from "../../app/components/wealth/asset-card";
-import { AssetLoanSelector } from "../../app/components/wealth/asset-loan-links";
+import { AssetCard } from "../../app/components/wealth/assets/asset-card";
+import { AssetLoanSelector } from "../../app/components/wealth/assets/asset-loan-links";
+import { EntryDialog } from "../../app/components/wealth/forms/entry-dialog";
+import { Field } from "../../app/components/wealth/forms/field";
 import {
-    EntryDialog,
-    Field,
-    fieldNumber,
-    ListSelectField,
     MoneyField,
     NumberField,
-    OptionalFields,
+} from "../../app/components/wealth/forms/number-field";
+import { OptionalFields } from "../../app/components/wealth/forms/optional-fields";
+import {
+    ListSelectField,
     SelectField,
-} from "../../app/components/wealth/form";
+} from "../../app/components/wealth/forms/select-field";
+import { fieldNumber } from "../../app/components/wealth/forms/values";
 import { PlanningNumber } from "../../app/components/wealth/planning-common";
 import type { Liability } from "../wealth/types";
 
@@ -167,8 +169,10 @@ describe("guided wealth forms", () => {
         await act(async () =>
             element<HTMLButtonElement>('[data-slot="dialog-trigger"]').click(),
         );
-        expect(document.activeElement).toBe(
-            element<HTMLInputElement>('input[name="principal"]'),
+        await vi.waitFor(() =>
+            expect(document.activeElement).toBe(
+                element<HTMLInputElement>('input[name="principal"]'),
+            ),
         );
     });
 

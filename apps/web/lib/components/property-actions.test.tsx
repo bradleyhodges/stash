@@ -10,7 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
-import { PropertyAssetCard } from "../../app/components/wealth/asset-card";
+import { PropertyAssetCard } from "../../app/components/wealth/assets/property-card";
 import type { Asset } from "../wealth/types";
 
 const save = vi.hoisted(() => vi.fn());
@@ -132,7 +132,9 @@ describe("property action menu dialogs", () => {
             await openAction(action);
             const dialog = element('[role="dialog"]');
             expect(dialog.querySelector("h2")?.textContent).toBe(title);
-            expect(dialog.contains(document.activeElement)).toBe(true);
+            await vi.waitFor(() => {
+                expect(dialog.contains(document.activeElement)).toBe(true);
+            });
             expect(save).not.toHaveBeenCalled();
             await dismiss(close);
             await openAction(action, true);

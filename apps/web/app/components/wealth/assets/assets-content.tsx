@@ -1,0 +1,81 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { money } from "@/lib/wealth/format";
+import { LoadState } from "../shared/load-state";
+import { Metrics } from "../shared/metrics";
+import { Notice } from "../shared/notice";
+import { AssetsCollection } from "./assets-collection";
+import { useAssets } from "./assets-provider";
+import { ASSET_LABELS } from "./labels";
+import { PropertyCollection } from "./property-collection";
+
+export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
+    const { kind, page, query, setPage, missingRecord } = useAssets();
+    const data = query.data;
+    const assets = data?.assets.filter((asset) => asset.kind === kind) ?? [];
+    const local = assets.filter((asset) => asset.currency === "AUD");
+    const collection = data && {
+        assets,
+        liabilities: data.liabilities,
+        pagination: data.pagination.assets,
+        page,
+        onPage: setPage,
+        sectionHeader,
+    };
+    return (
+        <>
+            {missingRecord && (
+                <Notice>
+                    The linked {ASSET_LABELS[kind].singular} is no longer
+                    available.
+                </Notice>
+            )}
+            {!data || !collection ? (
+                <LoadState
+                    error={query.error}
+                    retry={() => void query.refetch()}
+                />
+            ) : (
+                <>
+                    <Metrics
+                        items={[
+                            {
+                                label: "Recorded value",
+                                detail: "Shown assets · AUD",
+                                value: money(
+                                    local.reduce(
+                                        (sum, asset) =>
+                                            sum + asset.currentValue,
+                                        0,
+                                    ),
+                                ),
+                            },
+                            {
+                                label: "Purchase value",
+                                detail: "Shown assets · AUD",
+                                value: money(
+                                    local.reduce(
+                                        (sum, asset) =>
+                                            sum + asset.purchaseValue,
+                                        0,
+                                    ),
+                                ),
+                            },
+                            {
+                                label: "Assets shown",
+                                value: assets.length,
+                                detail: "AUD totals · other currencies shown per asset",
+                            },
+                        ]}
+                    />
+                    {kind === "property" ? (
+                        <PropertyCollection {...collection} />
+                    ) : (
+                        <AssetsCollection {...collection} kind={kind} />
+                    )}
+                </>
+            )}
+        </>
+    );
+}
