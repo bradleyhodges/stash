@@ -7,14 +7,12 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
-import {
-    EntryDialog,
-    Field,
-    FormGrid,
-    fieldText,
-    ListSelectField,
-} from "./form";
-import { TextLink } from "./workspace";
+import { EntryDialog } from "../forms/entry-dialog";
+import { Field } from "../forms/field";
+import { FormGrid } from "../forms/layout";
+import { ListSelectField } from "../forms/select-field";
+import { fieldText } from "../forms/values";
+import { TextLink } from "../shared/text-link";
 
 export const budgetCategories = [
     "Home & utilities",

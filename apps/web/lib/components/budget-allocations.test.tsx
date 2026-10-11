@@ -12,13 +12,11 @@ import {
     it,
     vi,
 } from "vitest";
-import { BudgetAssignmentDialog } from "../../app/components/wealth/budget-assignment";
-import { BudgetPayday } from "../../app/components/wealth/budget-payday";
-import {
-    AllocationDialog,
-    BudgetSavings,
-} from "../../app/components/wealth/budget-savings";
-import { GoalFunding } from "../../app/components/wealth/goal-funding";
+import { AllocationDialog } from "../../app/components/wealth/budget/allocation-dialog";
+import { BudgetSavings } from "../../app/components/wealth/budget/allocation-list";
+import { BudgetAssignmentDialog } from "../../app/components/wealth/budget/assignment-dialog";
+import { BudgetPayday } from "../../app/components/wealth/budget/payday";
+import { GoalFunding } from "../../app/components/wealth/goals/funding";
 
 const save = vi.hoisted(() => vi.fn().mockResolvedValue({ success: true }));
 vi.mock("@/lib/wealth/budget-plan", () => ({
@@ -168,7 +166,12 @@ async function submit() {
 describe("budget allocation workflow", () => {
     it("opens a remainder preset with a readable name and submits it once with a stable identity", async () => {
         await act(async () =>
-            root.render(<BudgetSavings plan={{ ...plan, allocations: [] }} />),
+            root.render(
+                <BudgetSavings
+                    plan={{ ...plan, allocations: [] }}
+                    heading={<h2>Give your savings a job</h2>}
+                />,
+            ),
         );
         await click("Cash savings");
         expect(document.querySelector<HTMLSelectElement>("select")).toBeNull();
@@ -235,7 +238,10 @@ describe("budget allocation workflow", () => {
         await act(async () =>
             root.render(
                 <>
-                    <BudgetPayday plan={plan} />
+                    <BudgetPayday
+                        plan={plan}
+                        heading={<h2>When your income arrives</h2>}
+                    />
                     <GoalFunding plan={plan} goal={goal} />
                 </>,
             ),

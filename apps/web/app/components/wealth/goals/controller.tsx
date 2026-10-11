@@ -1,0 +1,92 @@
+"use client";
+
+import { type ReactNode, useState } from "react";
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+import { useWealth } from "@/lib/wealth/client";
+import { money } from "@/lib/wealth/format";
+import { goalProgress } from "@/lib/wealth/presentation";
+import { today } from "../forms/values";
+import { LoadState } from "../shared/load-state";
+import { Metrics } from "../shared/metrics";
+import { Section, SectionContent, SectionHeader } from "../shared/section";
+import { GoalsList } from "./list";
+
+export function GoalsController({
+    savingsHeading,
+    listHeading,
+    children,
+}: {
+    savingsHeading: ReactNode;
+    listHeading: ReactNode;
+    children: ReactNode;
+}) {
+    const [page, setPage] = useState(1);
+    const query = useWealth(page);
+    const plan = useBudgetPlan();
+    const data = query.data;
+    const asOf = today();
+    if (!data)
+        return (
+            <LoadState error={query.error} retry={() => void query.refetch()} />
+        );
+    const goals = data.goals;
+    const completed = goals.filter(
+        (goal) => goalProgress(goal, asOf).status === "complete",
+    ).length;
+    const partial = data.pagination.goals.total > goals.length;
+    return (
+        <>
+            <Section>
+                <SectionHeader>{savingsHeading}</SectionHeader>
+                <SectionContent>
+                    <p className="font-semibold text-2xl tabular-nums">
+                        {plan.error
+                            ? "Plan unavailable"
+                            : !plan.data
+                              ? "Loading your plan…"
+                              : plan.data.monthlyUnallocated === null
+                                ? "Complete your budget"
+                                : `${money(plan.data.monthlyUnallocated)} / month`}
+                    </p>
+                    <p className="text-kumo-subtle text-sm leading-6">
+                        {plan.data?.monthlyUnallocated !== null &&
+                        (plan.data?.monthlyUnallocated ?? 0) < 0
+                            ? "Your planned commitments currently exceed your income. Review the shortfall before setting new saving targets."
+                            : "Income left after configured repayments, budget items and planned savings allocations. Include everyday spending first, then decide how to share this amount across your goals. This is not a separate allowance for each goal."}
+                    </p>
+                </SectionContent>
+            </Section>
+            {goals.length > 0 && (
+                <Metrics
+                    items={[
+                        {
+                            label: partial
+                                ? "Goals on this page"
+                                : "Your goals",
+                            value: goals.length,
+                        },
+                        {
+                            label: "Still saving",
+                            value: goals.length - completed,
+                            detail: "Targets with money left to set aside",
+                        },
+                        {
+                            label: "Targets reached",
+                            value: completed,
+                            detail: "Saved amount covers the target",
+                        },
+                    ]}
+                />
+            )}
+            <GoalsList
+                goals={goals}
+                plan={plan.data}
+                asOf={asOf}
+                pagination={data.pagination.goals}
+                onPage={setPage}
+                heading={listHeading}
+            />
+            {children}
+        </>
+    );
+}

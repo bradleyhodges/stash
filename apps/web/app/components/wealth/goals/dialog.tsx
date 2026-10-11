@@ -1,0 +1,81 @@
+"use client";
+
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconPencil } from "@tabler/icons-react";
+import { useWealthCommand } from "@/lib/wealth/client";
+import type { Goal } from "@/lib/wealth/types";
+import { CurrencyField } from "../forms/currency-field";
+import { EntryDialog } from "../forms/entry-dialog";
+import { Field } from "../forms/field";
+import { FormGrid } from "../forms/layout";
+import { MoneyField } from "../forms/number-field";
+import { fieldNumber, fieldText } from "../forms/values";
+
+export function GoalDialog({ goal }: { goal?: Goal }) {
+    const save = useWealthCommand();
+    return (
+        <EntryDialog
+            title={goal ? "Update savings goal" : "Add savings goal"}
+            trigger={
+                goal ? (
+                    <Button
+                        variant="ghost"
+                        shape="square"
+                        aria-label={`Edit ${goal.name}`}
+                        icon={<IconPencil className="size-4" />}
+                    />
+                ) : undefined
+            }
+            onSubmit={(form, requestId) => {
+                const input = {
+                    name: fieldText(form, "name"),
+                    currency: fieldText(form, "currency"),
+                    targetAmount: fieldNumber(form, "targetAmount"),
+                    savedAmount: fieldNumber(form, "savedAmount"),
+                    targetDate: fieldText(form, "targetDate") || null,
+                };
+                return save(
+                    goal
+                        ? {
+                              action: "goal.update",
+                              id: goal.id,
+                              goal: input,
+                              requestId,
+                          }
+                        : { action: "goal.create", goal: input, requestId },
+                );
+            }}
+        >
+            <Field
+                name="name"
+                label="Goal name"
+                defaultValue={goal?.name}
+                maxLength={160}
+                required
+                placeholder="e.g. Emergency fund"
+            />
+            <FormGrid>
+                <MoneyField
+                    name="targetAmount"
+                    label="Target amount"
+                    defaultValue={goal?.targetAmount}
+                    min="0.01"
+                />
+                <MoneyField
+                    name="savedAmount"
+                    label="Already set aside"
+                    defaultValue={goal?.savedAmount ?? 0}
+                />
+            </FormGrid>
+            <FormGrid>
+                <Field
+                    name="targetDate"
+                    label="Target date (optional)"
+                    type="date"
+                    defaultValue={goal?.targetDate ?? ""}
+                />
+                <CurrencyField value={goal?.currency} />
+            </FormGrid>
+        </EntryDialog>
+    );
+}

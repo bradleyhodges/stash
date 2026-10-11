@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
 import type { Goal } from "@/lib/wealth/types";
-import { ProgressTrack, ToneBadge } from "./wealth-visuals";
-import styles from "./wealth-visuals.module.css";
+import { ProgressTrack, ToneBadge } from "../wealth-visuals";
+import styles from "../wealth-visuals.module.css";
 
 export function GoalProgressCard({
     goal,
@@ -46,7 +46,7 @@ export function GoalProgressCard({
                               ? "Past target date"
                               : "In progress"}
                     </ToneBadge>
-                    <h3 className="break-words font-semibold leading-6">
+                    <h3 className="wrap-break-word font-semibold leading-6">
                         {goal.name}
                     </h3>
                 </div>

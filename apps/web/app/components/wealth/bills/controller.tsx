@@ -1,0 +1,131 @@
+"use client";
+
+import {
+    calendarCoverage,
+    planOccurrences,
+} from "@repo/database/budget/schedule";
+import { type ReactNode, useState } from "react";
+import { calendarWeek } from "@/lib/income/calendar";
+import { useIncome } from "@/lib/income/client";
+import { useSuggestions } from "@/lib/transactions/client";
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+import { money } from "@/lib/wealth/format";
+import { LoadState } from "../shared/load-state";
+import { Metrics } from "../shared/metrics";
+import { Notice } from "../shared/notice";
+import { TextLink } from "../shared/text-link";
+import { BillsCalendar } from "./calendar";
+import { BillsSuggestions } from "./suggestions";
+
+export function BillsController({
+    suggestionsHeading,
+}: {
+    suggestionsHeading: ReactNode;
+}) {
+    const [offset, setOffset] = useState(0);
+    const query = useBudgetPlan();
+    const income = useIncome();
+    const suggestions = useSuggestions();
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth() + offset, 1, 12);
+    const year = start.getFullYear();
+    const month = start.getMonth();
+    const week = calendarWeek(
+        income.data?.preferences.startOfWeek ?? 0,
+        start.getDay(),
+    );
+    const days = new Date(year, month + 1, 0).getDate();
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const from = `${prefix}-01`;
+    const to = `${prefix}-${days}`;
+    const occurrences = planOccurrences(query.data?.entries ?? [], from, to);
+    const title = new Intl.DateTimeFormat("en-AU", {
+        month: "long",
+        year: "numeric",
+    }).format(start);
+    if (!query.data)
+        return (
+            <LoadState error={query.error} retry={() => void query.refetch()} />
+        );
+    const missingSchedules = calendarCoverage(query.data, from, to).length;
+    return (
+        <>
+            {income.error && (
+                <Notice>
+                    Your calendar preference could not be loaded. The week is
+                    shown from Monday until it becomes available.
+                </Notice>
+            )}
+            {query.error && (
+                <Notice>
+                    The plan could not be refreshed. Dates below use the last
+                    loaded plan.
+                </Notice>
+            )}
+            {missingSchedules > 0 && (
+                <Notice>
+                    {missingSchedules} income or repayment schedules need a date
+                    or amount. Calendar totals include only dated payments.
+                    Review missing details in{" "}
+                    <TextLink href="/budget">Budget</TextLink>.
+                </Notice>
+            )}
+            <Metrics
+                items={[
+                    {
+                        label: "Dated outgoings",
+                        value: money(
+                            occurrences
+                                .filter(
+                                    (row) =>
+                                        row.entry.direction === "expense" &&
+                                        row.entry.currency === "AUD",
+                                )
+                                .reduce(
+                                    (sum, row) => sum + row.entry.amount,
+                                    0,
+                                ),
+                        ),
+                        detail: `${title} · AUD`,
+                    },
+                    {
+                        label: "Dated income",
+                        value: money(
+                            occurrences
+                                .filter(
+                                    (row) =>
+                                        row.entry.direction === "income" &&
+                                        row.entry.currency === "AUD",
+                                )
+                                .reduce(
+                                    (sum, row) => sum + row.entry.amount,
+                                    0,
+                                ),
+                        ),
+                        detail: `${title} · AUD`,
+                    },
+                    {
+                        label: "Scheduled payments",
+                        value: occurrences.length,
+                        detail: "All currencies · linked sources and budget",
+                        help: "Planned dates are not payment confirmations. The calendar brings together employment, rent, loan repayments and budget schedules. Totals include dated AUD payments only. Monthly budget averages can differ because the number of payments in a month varies.",
+                    },
+                ]}
+            />
+            <BillsCalendar
+                title={title}
+                prefix={prefix}
+                days={days}
+                week={week}
+                occurrences={occurrences}
+                onPrevious={() => setOffset((value) => value - 1)}
+                onCurrent={() => setOffset(0)}
+                onNext={() => setOffset((value) => value + 1)}
+            />
+            <BillsSuggestions
+                query={suggestions}
+                heading={suggestionsHeading}
+            />
+        </>
+    );
+}

@@ -11,13 +11,28 @@ import {
     it,
     vi,
 } from "vitest";
-import { BudgetView } from "../../app/components/wealth/budget-view";
-import { GoalProgressCard } from "../../app/components/wealth/goal-progress-card";
-import { GoalsView } from "../../app/components/wealth/goals-view";
+import { BillsController } from "../../app/components/wealth/bills/controller";
+import { BudgetPage } from "../../app/components/wealth/budget/page";
+import { GoalsPage } from "../../app/components/wealth/goals/page";
+import { GoalProgressCard } from "../../app/components/wealth/goals/progress-card";
 import type { Budget, Goal } from "../wealth/types";
 
+const planState = vi.hoisted(() => ({
+    available: true,
+    error: null as Error | null,
+    observe: vi.fn(),
+    refetch: vi.fn(),
+}));
+const goalsState = vi.hoisted(() => ({
+    total: 1,
+    request: vi.fn(),
+}));
+
 vi.mock("@repo/design-system/fonts", () => ({
-    font: { inter: { className: "font-inter" } },
+    font: {
+        inter: { className: "font-inter" },
+        figtree: { className: "font-figtree" },
+    },
 }));
 const budgetItems: Budget[] = [
     {
@@ -57,37 +72,64 @@ const goal: Goal = {
     targetDate: null,
 };
 vi.mock("@/lib/wealth/client", () => ({
-    useWealth: () => ({
-        data: {
-            budgets: budgetItems,
-            goals: [goal],
-            pagination: {
-                budgets: { page: 1, total: 3, limit: 50, hasMore: false },
-                goals: { page: 1, total: 1, limit: 50, hasMore: false },
+    useWealth: (page = 1) => {
+        goalsState.request(page);
+        return {
+            data: {
+                budgets: budgetItems,
+                goals:
+                    page === 1
+                        ? [goal]
+                        : [{ ...goal, id: "2", name: "Holiday" }],
+                pagination: {
+                    budgets: { page: 1, total: 3, limit: 50, hasMore: false },
+                    goals: {
+                        page,
+                        total: goalsState.total,
+                        limit: 1,
+                        hasMore: page < goalsState.total,
+                    },
+                },
             },
-        },
-    }),
+        };
+    },
     useWealthCommand: () => vi.fn(),
 }));
 vi.mock("@/lib/wealth/budget-plan", () => ({
     useBudgetPlanCommand: () => vi.fn(),
-    useBudgetPlan: () => ({
-        data: allocateBudget(
-            composeBudgetPlan(
-                {
-                    budgets: budgetItems,
-                    employments: [],
-                    rentals: [],
-                    liabilities: [],
-                },
-                "2026-10-09",
-            ),
-            [],
-            [],
-            [],
-            [],
-        ),
+    useBudgetPlan: () => {
+        planState.observe();
+        return {
+            error: planState.error,
+            refetch: planState.refetch,
+            data: planState.available
+                ? allocateBudget(
+                      composeBudgetPlan(
+                          {
+                              budgets: budgetItems,
+                              employments: [],
+                              rentals: [],
+                              liabilities: [],
+                          },
+                          "2026-10-09",
+                      ),
+                      [],
+                      [],
+                      [],
+                      [],
+                  )
+                : undefined,
+        };
+    },
+}));
+vi.mock("@/lib/income/client", () => ({
+    useIncome: () => ({ data: { preferences: { startOfWeek: 0 } } }),
+}));
+vi.mock("@/lib/transactions/client", () => ({
+    useSuggestions: () => ({
+        data: { suggestions: [], sampleSize: 25, limited: false },
     }),
+    useTransactionCommand: () => vi.fn(),
 }));
 let root: Root;
 let container: HTMLDivElement;
@@ -112,6 +154,12 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    planState.available = true;
+    planState.error = null;
+    planState.observe.mockClear();
+    planState.refetch.mockClear();
+    goalsState.total = 1;
+    goalsState.request.mockClear();
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -140,24 +188,84 @@ function button(text: string) {
 }
 describe("wealth insight interactions", () => {
     it("filters budget details without changing the monthly plan totals and can recover from no matches", async () => {
-        await act(async () => root.render(<BudgetView />));
-        expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
+        await act(async () => root.render(<BudgetPage />));
+        expect(planState.observe).toHaveBeenCalledOnce();
+        expect(container.querySelectorAll("h1")).toHaveLength(1);
+        expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+        expect(container.textContent).not.toContain("Not on track");
         expect(container.textContent).toContain("$2,790.00");
-        expect(container.querySelector('[role="tab"]')).toBeNull();
+        await act(async () => button("Budget items").click());
+        expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
         await search("budgetSearch", "insurance");
         expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
         expect(container.querySelector("tbody")?.textContent).toContain(
             "Yearly",
         );
-        expect(container.textContent).toContain("$2,790.00");
+        expect(container.textContent).toContain("30%");
         await search("budgetSearch", "no match");
         expect(container.textContent).toContain("No matching items");
         await act(async () => button("Clear filters").click());
         expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
+        await act(async () => button("Overview").click());
+        expect(container.textContent).toContain("$2,790.00");
+        expect(planState.observe).toHaveBeenCalledOnce();
+    });
+    it("keeps the Budget page shell during loading and errors, then marks stale plan values", async () => {
+        planState.available = false;
+        await act(async () => root.render(<BudgetPage />));
+        expect(container.querySelectorAll("h1")).toHaveLength(1);
+        expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+        planState.error = new Error("Your plan could not be loaded");
+        await act(async () => root.render(<BudgetPage />));
+        expect(
+            container.querySelector('[role="alert"]')?.textContent,
+        ).toContain("Your plan could not be loaded");
+        await act(async () => button("Try again").click());
+        expect(planState.refetch).toHaveBeenCalledOnce();
+        planState.available = true;
+        await act(async () => root.render(<BudgetPage />));
+        expect(container.textContent).toContain(
+            "These are the last loaded amounts",
+        );
+        expect(container.textContent).toContain("$2,790.00");
+    });
+    it("navigates the Bills calendar and retains recurring-payment context", async () => {
+        const now = new Date();
+        const formatter = new Intl.DateTimeFormat("en-AU", {
+            month: "long",
+            year: "numeric",
+        });
+        const current = formatter.format(
+            new Date(now.getFullYear(), now.getMonth(), 1, 12),
+        );
+        const next = formatter.format(
+            new Date(now.getFullYear(), now.getMonth() + 1, 1, 12),
+        );
+        await act(async () =>
+            root.render(
+                <BillsController
+                    suggestionsHeading={<h2>Suggested regular payments</h2>}
+                />,
+            ),
+        );
+        expect(container.querySelector("h2")?.textContent).toBe(current);
+        await act(async () =>
+            container
+                .querySelector<HTMLButtonElement>('[aria-label="Next month"]')
+                ?.click(),
+        );
+        expect(container.querySelector("h2")?.textContent).toBe(next);
+        await act(async () => button("This month").click());
+        expect(container.querySelector("h2")?.textContent).toBe(current);
+        expect(container.textContent).toContain("No new patterns to review");
+        expect(container.textContent).toContain(
+            "Based on 25 cached transactions",
+        );
     });
     it("shows no-match feedback for goals and restores the existing progress card", async () => {
-        await act(async () => root.render(<GoalsView />));
+        await act(async () => root.render(<GoalsPage />));
+        expect(container.querySelectorAll("h1")).toHaveLength(1);
         expect(
             container
                 .querySelector('[role="progressbar"]')
@@ -191,5 +299,25 @@ describe("wealth insight interactions", () => {
                 .querySelector('[role="progressbar"]')
                 ?.getAttribute("aria-valuenow"),
         ).toBe("100");
+    });
+    it("resets goal filters when requesting another page", async () => {
+        goalsState.total = 2;
+        await act(async () => root.render(<GoalsPage />));
+        await search("goalSearch", "Emergency");
+        await act(async () => button("Next").click());
+        expect(goalsState.request).toHaveBeenLastCalledWith(2);
+        expect(
+            container.querySelector<HTMLInputElement>('[name="goalSearch"]')
+                ?.value,
+        ).toBe("");
+        expect(container.querySelector("article")?.textContent).toContain(
+            "Holiday",
+        );
+        expect(container.textContent).toContain("Goals on this page");
+        await act(async () => button("Previous").click());
+        expect(goalsState.request).toHaveBeenLastCalledWith(1);
+        expect(container.querySelector("article")?.textContent).toContain(
+            "Emergency fund",
+        );
     });
 });

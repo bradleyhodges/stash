@@ -1,7 +1,7 @@
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import type { Goal } from "@repo/database/wealth/types";
 import { money } from "@/lib/wealth/format";
-import { AllocationDialog } from "./budget-savings";
+import { AllocationDialog } from "../budget/allocation-dialog";
 
 export function GoalFunding({
     goal,
