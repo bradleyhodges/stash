@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { PlanningChart } from "../../app/components/wealth/planning-chart";
+import { PlanningChart } from "../../app/components/wealth/planning/chart";
 
 it("server-renders an accessible chart description before the interactive chart loads", () => {
     const errors = vi

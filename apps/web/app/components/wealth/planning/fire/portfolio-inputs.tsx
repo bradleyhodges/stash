@@ -1,0 +1,60 @@
+import { money } from "@/lib/wealth/format";
+import { SelectField } from "../../forms/select-field";
+import { PlanningNumber } from "../fields/number";
+import type { FireScenarioState } from "./use-scenario";
+
+export function PortfolioInputs({ state }: { state: FireScenarioState }) {
+    const {
+        portfolioSource,
+        setPortfolioSource,
+        portfolio,
+        setPortfolio,
+        data,
+        query,
+    } = state;
+    return (
+        <>
+            <SelectField
+                label="Accessible portfolio source"
+                value={portfolioSource}
+                onValueChange={(value) => setPortfolioSource(value)}
+                hint="Primary residence, vehicles and super are excluded from accessible FIRE assets."
+            >
+                <option value="manual">Enter an accessible amount</option>
+                <option
+                    value="tracked"
+                    disabled={!data || data.summary.incomplete || !!query.error}
+                >
+                    Tracked AUD investable assets
+                    {data?.summary.incomplete ? " · incomplete" : ""}
+                </option>
+            </SelectField>
+            {portfolioSource === "manual" ? (
+                <PlanningNumber
+                    label="Accessible portfolio (AUD)"
+                    help="Include savings and investments you can use before accessing super. Exclude your home unless this scenario explicitly assumes selling it, and keep super in its separate field."
+                    value={portfolio}
+                    onValueChange={setPortfolio}
+                    hint="Investments and available cash you can use before accessing super. Account for debt and assets you do not intend to sell."
+                />
+            ) : (
+                <div className="space-y-1.5">
+                    <p className="font-medium text-sm">
+                        Tracked AUD investable assets
+                    </p>
+                    <p className="py-2 font-semibold tabular-nums">
+                        {money(data?.summary.investable)}
+                    </p>
+                    <p className="text-kumo-subtle text-sm leading-5">
+                        Assets before debt, based on recorded balances and
+                        prices. Switch to a manual amount to deduct debt or
+                        unavailable assets.
+                        {data?.summary.excludedCurrencies.length
+                            ? ` Excludes ${data.summary.excludedCurrencies.join(", ")}.`
+                            : ""}
+                    </p>
+                </div>
+            )}
+        </>
+    );
+}

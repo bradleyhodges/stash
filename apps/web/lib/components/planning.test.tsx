@@ -1,0 +1,273 @@
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import { FireSection } from "../../app/components/wealth/planning/fire/section";
+import { LoanSection } from "../../app/components/wealth/planning/loan/section";
+import { LotsSection } from "../../app/components/wealth/planning/lots/section";
+import { PlanningPage } from "../../app/components/wealth/planning/planning-page";
+import { TaxSection } from "../../app/components/wealth/planning/tax/section";
+import { DEFAULT_PLANNING_SETTINGS } from "../wealth/types";
+
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "font-inter" } },
+}));
+vi.mock("../../app/components/wealth/planning/chart", () => ({
+    PlanningChart: ({ label }: { label: string }) => (
+        <div role="img" aria-label={label} />
+    ),
+}));
+const mocks = vi.hoisted(() => ({
+    wealth: vi.fn(),
+    plan: vi.fn(),
+    save: vi.fn(),
+}));
+vi.mock("@/lib/wealth/client", () => ({
+    useWealth: mocks.wealth,
+    useWealthCommand: () => mocks.save,
+}));
+vi.mock("@/lib/wealth/budget-plan", () => ({
+    useBudgetPlan: mocks.plan,
+}));
+
+let root: Root;
+let container: HTMLDivElement;
+beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.save.mockResolvedValue(undefined);
+    mocks.wealth.mockReturnValue({
+        data: {
+            summary: {
+                investable: 200000,
+                incomplete: false,
+                excludedCurrencies: [],
+            },
+            planning: {
+                ...DEFAULT_PLANNING_SETTINGS,
+                annualIncome: 90000,
+                annualExpenses: 45000,
+                currentAge: 35,
+                retirementAge: 65,
+            },
+        },
+        error: null,
+    });
+    mocks.plan.mockReturnValue({
+        data: {
+            annualIncome: 80000,
+            annualExpenses: 40000,
+            incomplete: false,
+        },
+        error: null,
+    });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+async function render(node: ReactNode) {
+    await act(async () => root.render(node));
+}
+function button(text: string) {
+    const found = Array.from(
+        container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((element) => element.textContent?.trim() === text);
+    if (!found) throw new Error(`Missing button: ${text}`);
+    return found;
+}
+function input(label: string, scope: ParentNode = container) {
+    const fieldLabel = Array.from(scope.querySelectorAll("label")).find(
+        (element) => element.textContent?.trim() === label,
+    );
+    const field = fieldLabel && document.getElementById(fieldLabel.htmlFor);
+    if (!(field instanceof HTMLInputElement))
+        throw new Error(`Missing input: ${label}`);
+    return field;
+}
+async function enter(
+    label: string,
+    value: string,
+    scope: ParentNode = container,
+) {
+    await act(async () => {
+        const field = input(label, scope);
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+}
+async function check(label: string) {
+    const field = Array.from(
+        container.querySelectorAll<HTMLElement>('[role="checkbox"]'),
+    ).find((element) => element.getAttribute("aria-label") === label);
+    if (!field) throw new Error(`Missing checkbox: ${label}`);
+    await act(async () => field.click());
+}
+function metric(label: string) {
+    const term = Array.from(container.querySelectorAll("dt")).find(
+        (element) => element.textContent === label,
+    );
+    return term?.nextElementSibling?.textContent;
+}
+
+describe("planning scenarios", () => {
+    it("retains calculator drafts across tabs and mounts one FIRE query owner", async () => {
+        await render(<PlanningPage />);
+        expect(container.querySelector("h1")?.textContent).toBe("Planning");
+        expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(3);
+        expect(mocks.wealth).toHaveBeenCalledTimes(1);
+        expect(mocks.plan).toHaveBeenCalledTimes(1);
+        await enter("Annual salary", "80,000.");
+        await act(async () => button("Loan payoff").click());
+        await enter("Annual interest rate", "6.");
+        await act(async () => button("Salary & tax").click());
+        expect(input("Annual salary").value).toBe("80,000.");
+        await act(async () => button("Loan payoff").click());
+        expect(input("Annual interest rate").value).toBe("6.");
+    });
+
+    it("requires the tax profile confirmations and removes estimates for an invalid amount", async () => {
+        await render(<TaxSection />);
+        await enter("Annual salary", "80000");
+        expect(metric("Annual take-home")).toBeUndefined();
+        await check("These assumptions describe my scenario");
+        expect(metric("Annual take-home")).toBeUndefined();
+        await check(
+            "I have appropriate private hospital cover for the whole year",
+        );
+        expect(metric("Annual take-home")).toMatch(/^\$/);
+        expect(container.textContent).toContain("AUD · 2026-27");
+        await enter("Annual salary", "");
+        expect(metric("Annual take-home")).toBeUndefined();
+        expect(
+            container.querySelector('[role="alert"]')?.textContent,
+        ).toContain("Salary");
+        expect(mocks.wealth).not.toHaveBeenCalled();
+        expect(mocks.plan).not.toHaveBeenCalled();
+    });
+
+    it("paginates the payoff schedule and resets it when extra payments change", async () => {
+        await render(<LoanSection />);
+        await enter("Current balance", "3000");
+        await enter("Monthly payment", "100");
+        expect(metric("Payoff")).toBe("30 months");
+        expect(metric("Total interest")).toBe("$0.00");
+        await act(async () => button("Next").click());
+        expect(container.querySelector("tbody td")?.textContent).toBe("13");
+        await enter("Extra monthly payment", "100");
+        expect(metric("Payoff")).toBe("15 months");
+        expect(container.querySelector("tbody td")?.textContent).toBe("1");
+        expect(container.textContent).toContain("Page 1 of 2");
+        await enter("Current balance", "");
+        expect(metric("Payoff")).toBeUndefined();
+        expect(container.querySelector("table")).toBeNull();
+        expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    });
+
+    it("keeps incomplete connected plans explicit and allows loading a saved manual scenario", async () => {
+        mocks.plan.mockReturnValue({
+            data: { annualIncome: 80000, annualExpenses: 0, incomplete: true },
+            error: null,
+        });
+        await render(<FireSection />);
+        expect(metric("Accessible FIRE target")).toBeUndefined();
+        expect(button("Save assumptions").disabled).toBe(true);
+        expect(
+            container.querySelector('[role="alert"]')?.textContent,
+        ).toContain("Complete the missing amounts in Budget");
+        await act(async () => button("Load saved assumptions").click());
+        expect(input("Annual take-home income").value).toBe("90,000");
+        expect(input("Annual spending").value).toBe("45,000");
+        expect(input("Current age").value).toBe("35");
+        expect(metric("Accessible FIRE target")).toBe("$1,125,000.00");
+        expect(button("Save assumptions").disabled).toBe(false);
+    });
+
+    it("reuses the FIRE request identity after failure and saves only assumptions", async () => {
+        mocks.save.mockRejectedValueOnce(new Error("Connection interrupted"));
+        await render(<FireSection />);
+        await enter("Accessible portfolio", "123000");
+        await act(async () => button("Save assumptions").click());
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+            "Connection interrupted",
+        );
+        const command = mocks.save.mock.calls[0][0];
+        expect(command).toEqual({
+            action: "planning.save",
+            settings: {
+                ...DEFAULT_PLANNING_SETTINGS,
+                annualIncome: 80000,
+                annualExpenses: 40000,
+            },
+            requestId: expect.stringMatching(/^[\da-f-]{36}$/),
+        });
+        await act(async () => button("Save assumptions").click());
+        expect(mocks.save.mock.calls[1][0]).toEqual(command);
+        expect(container.textContent).toContain("Planning assumptions saved.");
+        expect(input("Accessible portfolio").value).toBe("123,000");
+        await enter("Current age", "31");
+        await act(async () => button("Save assumptions").click());
+        expect(mocks.save.mock.calls[2][0].settings.currentAge).toBe(31);
+        expect(mocks.save.mock.calls[2][0].requestId).not.toBe(
+            command.requestId,
+        );
+    });
+
+    it("keeps FIFO scenarios local and requires a complete history before showing gains", async () => {
+        await render(<LotsSection />);
+        await act(async () =>
+            button("Explore realised gains with a FIFO scenario").click(),
+        );
+        expect(container.textContent).toContain(
+            "This local scenario does not read your account history.",
+        );
+        await act(async () => button("Add trade").click());
+        await enter("Units", "10");
+        await enter("Unit price", "20");
+        await act(async () => button("Add trade").click());
+        const sale = container.querySelectorAll("fieldset")[1];
+        const tradeType =
+            sale.querySelector<HTMLButtonElement>('[role="combobox"]');
+        if (!tradeType) throw new Error("Trade type missing");
+        await act(async () => tradeType.click());
+        const sell = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="option"]'),
+        ).find((element) => element.textContent?.trim() === "Sell");
+        if (!sell) throw new Error("Sell option missing");
+        await act(async () => sell.click());
+        await enter("Units", "5", sale);
+        await enter("Unit price", "30", sale);
+        expect(metric("Realised gain / loss")).toBeUndefined();
+        await check(
+            "This is the complete acquisition and disposal history for this scenario",
+        );
+        expect(metric("Realised gain / loss")).toBe("$50.00");
+        expect(container.querySelector("table")?.textContent).toContain(
+            "$100.00",
+        );
+        expect(container.querySelector("table")?.textContent).toContain(
+            "$150.00",
+        );
+        await enter("Units", "");
+        expect(metric("Realised gain / loss")).toBeUndefined();
+        expect(container.querySelector('[role="alert"]')).not.toBeNull();
+        await act(async () => button("Remove").click());
+        await act(async () => button("Remove").click());
+        expect(container.textContent).toContain("Build a trade scenario");
+        expect(mocks.wealth).not.toHaveBeenCalled();
+        expect(mocks.plan).not.toHaveBeenCalled();
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
+});

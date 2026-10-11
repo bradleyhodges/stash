@@ -23,7 +23,7 @@ import {
     SelectField,
 } from "../../app/components/wealth/forms/select-field";
 import { fieldNumber } from "../../app/components/wealth/forms/values";
-import { PlanningNumber } from "../../app/components/wealth/planning-common";
+import { PlanningNumber } from "../../app/components/wealth/planning/fields/number";
 import type { Liability } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({

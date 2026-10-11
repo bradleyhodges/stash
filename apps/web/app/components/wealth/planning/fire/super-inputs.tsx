@@ -1,0 +1,39 @@
+import { FormGrid } from "../../forms/layout";
+import { PlanningCheck } from "../fields/check";
+import { PlanningNumber } from "../fields/number";
+import type { FireScenarioState } from "./use-scenario";
+
+export function SuperInputs({ state }: { state: FireScenarioState }) {
+    const {
+        settings,
+        update,
+        superBalance,
+        setSuperBalance,
+        superContribution,
+        setSuperContribution,
+    } = state;
+    return (
+        <>
+            <PlanningCheck
+                label="Show super separately in the projection"
+                checked={settings.includeSuper}
+                onChange={(value) => update("includeSuper", value)}
+            />
+            {settings.includeSuper && (
+                <FormGrid>
+                    <PlanningNumber
+                        label="Current super balance (AUD)"
+                        value={superBalance}
+                        onValueChange={setSuperBalance}
+                    />
+                    <PlanningNumber
+                        label="Annual net super contribution (AUD)"
+                        value={superContribution}
+                        onValueChange={setSuperContribution}
+                        hint="After contributions tax. This amount is separate from the accessible portfolio saving."
+                    />
+                </FormGrid>
+            )}
+        </>
+    );
+}

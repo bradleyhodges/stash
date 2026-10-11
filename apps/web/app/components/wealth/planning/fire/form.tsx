@@ -1,0 +1,60 @@
+import type { ReactNode } from "react";
+import { FormGrid } from "../../forms/layout";
+import { Section, SectionContent, SectionHeader } from "../../shared/section";
+import { PlanningError } from "../error";
+import { FireActions } from "./actions";
+import { AssumptionInputs } from "./assumption-inputs";
+import { IncomeInputs } from "./income-inputs";
+import { PortfolioInputs } from "./portfolio-inputs";
+import { SuperInputs } from "./super-inputs";
+import type { FireScenarioState } from "./use-scenario";
+
+export function FireForm({
+    state,
+    heading,
+    notice,
+}: {
+    state: FireScenarioState;
+    heading: ReactNode;
+    notice: ReactNode;
+}) {
+    const { pending, data, query, saveMessage, saveError, error } = state;
+    return (
+        <Section>
+            <SectionHeader>
+                {heading}
+                <FireActions state={state} />
+            </SectionHeader>
+            <SectionContent>
+                <fieldset
+                    disabled={pending}
+                    className="space-y-4 disabled:opacity-70"
+                >
+                    <FormGrid>
+                        <PortfolioInputs state={state} />
+                        <IncomeInputs state={state} />
+                        <AssumptionInputs state={state} />
+                    </FormGrid>
+                    <SuperInputs state={state} />
+                </fieldset>
+                {notice}
+                {!data && (
+                    <p role="status" className="text-kumo-subtle text-sm">
+                        {query.error
+                            ? `${query.error.message} Manual scenarios are still available.`
+                            : "Loading saved assumptions and portfolio options…"}
+                    </p>
+                )}
+                {saveMessage && (
+                    <p
+                        role="status"
+                        className="text-emerald-700 text-sm dark:text-emerald-400"
+                    >
+                        {saveMessage}
+                    </p>
+                )}
+                <PlanningError message={saveError ?? error} />
+            </SectionContent>
+        </Section>
+    );
+}

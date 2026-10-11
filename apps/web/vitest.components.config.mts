@@ -9,6 +9,9 @@ export default defineConfig({
             "@repo/design-system": fileURLToPath(
                 new URL("../../packages/design-system", import.meta.url),
             ),
+            "@repo/seo": fileURLToPath(
+                new URL("../../packages/seo", import.meta.url),
+            ),
         },
     },
     test: {
