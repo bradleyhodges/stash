@@ -7,6 +7,16 @@ vi.mock("@repo/database/server", () => ({
 }));
 const bank = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock("@repo/database/wealth/accounts", () => ({ readBankAccounts: bank }));
+const matching = vi.hoisted(() =>
+    vi.fn().mockResolvedValue({
+        links: new Map(),
+        statuses: new Map(),
+        sources: [],
+    }),
+);
+vi.mock("@repo/database/budget-matching/read", () => ({
+    readBillMatchingProjection: matching,
+}));
 const { readBudgetPlan } = await import("@repo/database/budget/read");
 
 type Row = Record<string, unknown>;
@@ -18,6 +28,10 @@ function client(tables: Record<string, Row[]>, fail?: string) {
             let rows = tables[table] ?? [];
             let from = 0,
                 to = Number.POSITIVE_INFINITY;
+            const response = () => ({
+                data: rows.slice(from, to + 1),
+                error: table === fail ? { code: "fixture_failure" } : null,
+            });
             const query = {
                 select() {
                     return query;
@@ -44,11 +58,20 @@ function client(tables: Record<string, Row[]>, fail?: string) {
                     return query;
                 },
                 abortSignal() {
+                    return query;
+                },
+                maybeSingle() {
                     return Promise.resolve({
-                        data: rows.slice(from, to + 1),
-                        error:
-                            table === fail ? { code: "fixture_failure" } : null,
+                        ...response(),
+                        data: rows[0] ?? null,
                     });
+                },
+                // biome-ignore lint/suspicious/noThenProperty: PostgREST builders are intentionally awaitable.
+                then(
+                    resolve: (value: ReturnType<typeof response>) => void,
+                    reject: (reason: unknown) => void,
+                ) {
+                    return Promise.resolve(response()).then(resolve, reject);
                 },
             };
             return query;
@@ -58,7 +81,10 @@ function client(tables: Record<string, Row[]>, fail?: string) {
 }
 
 describe("connected plan service queries", () => {
-    beforeEach(() => bank.mockClear());
+    beforeEach(() => {
+        bank.mockClear();
+        matching.mockClear();
+    });
     it("disambiguates account names without returning their full numbers or balances", async () => {
         bank.mockResolvedValueOnce([
             {
@@ -200,6 +226,22 @@ describe("connected plan service queries", () => {
                     funding_source_key: null,
                 },
             ],
+            budget_editor_state: [
+                {
+                    user: "other",
+                    revision: "private",
+                    category_order: ["Private"],
+                    item_order: ["budget:private"],
+                    visible_columns: ["yearly"],
+                },
+                {
+                    user: "owner",
+                    revision: "owned",
+                    category_order: ["Bills"],
+                    item_order: ["budget:bill"],
+                    visible_columns: ["monthly", "status"],
+                },
+            ],
             budget_allocation: [
                 saving,
                 { ...saving, id: "foreign", user: "other" },
@@ -216,5 +258,16 @@ describe("connected plan service queries", () => {
         expect(plan.goals.map((g) => g.id)).toEqual(["goal"]);
         expect(plan.entries[0].category).toBe("Uncategorised");
         expect(plan.entries[0].merchant).toBe("");
+        expect(plan.editor).toEqual({
+            revision: "owned",
+            categoryOrder: ["Bills"],
+            itemOrder: ["budget:bill"],
+            visibleColumns: ["monthly", "status"],
+        });
+        expect(matching).toHaveBeenCalledWith(
+            "owner",
+            "2026-10-01",
+            "2026-11-01",
+        );
     });
 });

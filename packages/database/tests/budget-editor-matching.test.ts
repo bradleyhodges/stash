@@ -8,14 +8,18 @@ import {
     suggestBillConditions,
     transactionIdentity,
 } from "../budget-matching/matcher";
-import { billMatchingRuleSchema } from "../budget-matching/schemas";
+import {
+    billMatchingCommandSchema,
+    billMatchingRuleSchema,
+    transactionIdentitySchema,
+} from "../budget-matching/schemas";
 import {
     type BillMatchingRule,
     type BillTransaction,
     billTransactionKey,
 } from "../budget-matching/types";
 
-const connectionId = randomUUID();
+const connectionId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const charge = (
     id: string,
     date: string,
@@ -50,6 +54,32 @@ const rule: BillMatchingRule = {
     descriptionKeywords: ["internet"],
     seedTransactions: [transactionIdentity(seed)],
 };
+assert.equal(
+    billMatchingCommandSchema.safeParse({
+        action: "suggest",
+        transactionIds: [transactionIdentity(seed)],
+    }).success,
+    true,
+    "suggestions accept provider connection ULIDs",
+);
+assert.equal(
+    billMatchingCommandSchema.safeParse({
+        action: "rule.save",
+        requestId: randomUUID(),
+        rule,
+    }).success,
+    true,
+    "saved rule seeds accept provider connection ULIDs",
+);
+for (const invalid of ["", "x".repeat(201)])
+    assert.equal(
+        transactionIdentitySchema.safeParse({
+            ...transactionIdentity(seed),
+            connectionId: invalid,
+        }).success,
+        false,
+        "connection IDs remain nonempty and bounded",
+    );
 const october = charge("october", "2026-10-01"),
     november = charge("november", "2026-11-01");
 const key = (r: BillTransaction) => billTransactionKey(transactionIdentity(r));

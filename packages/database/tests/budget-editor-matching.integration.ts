@@ -48,18 +48,26 @@ async function main() {
                     ]);
                 const user = randomUUID(),
                     other = randomUUID(),
-                    connection = randomUUID(),
-                    foreignConnection = randomUUID(),
                     account = randomUUID(),
                     foreignAccount = randomUUID();
-                for (const [owner, conn, acc] of [
-                    [user, connection, account],
-                    [other, foreignConnection, foreignAccount],
-                ]) {
+                const createConnection = async (owner: string, acc: string) => {
                     await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
-                    await sql`insert into public.user_redbark(id,"user",account_id) values(${conn},${owner},${`fixture-${conn}`})`;
-                    await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency) values(${acc},${owner},${conn},'Fixture account','aud')`;
-                }
+                    const [created] = await sql<
+                        { id: string }[]
+                    >`insert into public.user_redbark("user",account_id) values(${owner},${`fixture-${owner}`}) returning id`;
+                    assert.match(
+                        created.id,
+                        /^[0-9A-HJKMNP-TV-Z]{26}$/,
+                        "fixtures use the database's real connection ULID default",
+                    );
+                    await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency) values(${acc},${owner},${created.id},'Fixture account','aud')`;
+                    return created.id;
+                };
+                const connection = await createConnection(user, account),
+                    foreignConnection = await createConnection(
+                        other,
+                        foreignAccount,
+                    );
                 const revision = async () => {
                     const [r] = await sql<
                         { revision: string }[]
@@ -217,7 +225,10 @@ async function main() {
                 const suggested = await writeBillMatchingInTransaction(
                     sql,
                     user,
-                    { action: "suggest", transactionIds: [identity] },
+                    billMatchingCommandSchema.parse({
+                        action: "suggest",
+                        transactionIds: [identity],
+                    }),
                 );
                 assert.equal(
                     "amount" in suggested && suggested.amount,
@@ -458,11 +469,76 @@ async function main() {
                     1,
                     "history links are discarded outside the requested window",
                 );
-                await sql`update public.budget set deleted_at=now() where id=${budgetId}`;
+                await sql`update public.budget set currency='USD' where id=${budgetId}`;
+                let managed = await readBillRulesInTransaction(sql, user);
+                assert.equal(
+                    managed.length,
+                    1,
+                    "currency changes do not hide rules from management",
+                );
+                assert.match(managed[0].issue ?? "", /different currency/);
+                projection = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    finalDay,
+                    followingDay,
+                );
+                assert.equal(
+                    projection.statuses.size,
+                    0,
+                    "currency-mismatched rules do not participate in matching",
+                );
+                assert.equal(projection.links.size, 0);
+                assert.equal(
+                    (await readBillRulesInTransaction(sql, other)).length,
+                    0,
+                    "management stays owner-scoped",
+                );
+                await match({ action: "rule.delete", id: rule.id });
                 assert.equal(
                     (await readBillRulesInTransaction(sql, user)).length,
                     0,
+                );
+                const replacement = {
+                    ...rule,
+                    id: randomUUID(),
+                    currency: "USD",
+                    intervalDays: null,
+                    intervalToleranceDays: 0,
+                    seedTransactions: [],
+                };
+                await match({ action: "rule.save", rule: replacement });
+                managed = await readBillRulesInTransaction(sql, user);
+                assert.equal(
+                    managed[0].issue,
+                    null,
+                    "removal permits a replacement in the source's current currency",
+                );
+                await sql`update public.budget set deleted_at=now() where id=${budgetId}`;
+                managed = await readBillRulesInTransaction(sql, user);
+                assert.equal(
+                    managed.length,
+                    1,
+                    "archived sources remain visible in rule management",
+                );
+                assert.match(managed[0].issue ?? "", /unavailable/);
+                projection = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    finalDay,
+                    followingDay,
+                );
+                assert.equal(
+                    projection.sources.length,
+                    0,
                     "archived bill rules are not projected",
+                );
+                assert.equal(projection.statuses.size, 0);
+                await match({ action: "rule.delete", id: replacement.id });
+                assert.equal(
+                    (await readBillRulesInTransaction(sql, user)).length,
+                    0,
+                    "archived source rules remain removable",
                 );
                 checked = true;
                 throw rollback;

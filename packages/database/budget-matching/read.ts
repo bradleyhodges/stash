@@ -17,6 +17,7 @@ import {
 import { billMatchingRuleSchema } from "./schemas";
 import {
     type BillMatchingRule,
+    type BillMatchingState,
     type BillMatchingStatus,
     billTransactionKey,
     type TransactionIdentity,
@@ -31,15 +32,27 @@ type StoredRule = {
     conditions: Record<string, unknown>;
     seed_transactions: unknown;
     source_name: string;
+    source_issue: string | null;
 };
-/** Deleted, foreign and income sources never participate in matching. */
+/** Management retains every owned rule, including rules whose source is no longer eligible. */
 export async function readBillRulesInTransaction(
     sql: SqlTransaction,
     user: string,
 ) {
     const rows = await sql<
         StoredRule[]
-    >`select r.*,coalesce(b.name,l.name,r.name) as source_name from public.budget_matching_rule r left join public.budget b on r.source_key='budget:'||b.id and b."user"=${user} and b.deleted_at is null and b.direction='expense' and upper(b.currency)=r.currency left join public.liability l on r.source_key='liability:'||l.id and l."user"=${user} and l.deleted_at is null and upper(l.currency)=r.currency where r."user"=${user} and (b.id is not null or l.id is not null) order by r.id limit 201`;
+    >`select r.*,coalesce(b.name,l.name,r.name) as source_name,
+      case
+        when (b.id is null and l.id is null) or b.deleted_at is not null or l.deleted_at is not null or b.direction<>'expense'
+          then 'This expense is unavailable. Remove this rule to choose another expense.'
+        when upper(coalesce(b.currency,l.currency))<>r.currency
+          then 'This expense uses a different currency. Remove this rule and create it again in the current currency.'
+        else null
+      end as source_issue
+      from public.budget_matching_rule r
+      left join public.budget b on r.source_key='budget:'||b.id and b."user"=${user}
+      left join public.liability l on r.source_key='liability:'||l.id and l."user"=${user}
+      where r."user"=${user} order by r.id limit 201`;
     if (rows.length > 200)
         throw new DomainError("Reduce the number of bill matching rules", 422);
     return rows.map((row) => ({
@@ -53,12 +66,23 @@ export async function readBillRulesInTransaction(
             seedTransactions: row.seed_transactions,
         }),
         name: row.source_name,
+        issue: row.source_issue,
     }));
 }
-export async function readBillMatchingRules(user: string) {
-    return inTransaction(async (sql) => ({
-        rules: (await readBillRulesInTransaction(sql, user)).map((r) => r.rule),
-    }));
+export async function readBillMatchingRules(
+    user: string,
+): Promise<BillMatchingState> {
+    return inTransaction(async (sql) => {
+        const sources = await readBillRulesInTransaction(sql, user);
+        return {
+            rules: sources.map((source) => source.rule),
+            sourceIssues: Object.fromEntries(
+                sources.flatMap((source) =>
+                    source.issue ? [[source.rule.id, source.issue]] : [],
+                ),
+            ),
+        };
+    });
 }
 
 type ChargeRow = {
@@ -299,7 +323,9 @@ export async function readBillMatchingProjectionInTransaction(
     from: string,
     to: string,
 ) {
-    const sources = await readBillRulesInTransaction(sql, user);
+    const sources = (await readBillRulesInTransaction(sql, user)).filter(
+        (source) => source.issue === null,
+    );
     const rules = sources.map((s) => s.rule).filter((r) => r.enabled);
     const links = new Map<string, BillMatchingRule>();
     const statuses = new Map<string, BillMatchingStatus>();

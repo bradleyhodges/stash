@@ -3,7 +3,7 @@ import { budgetMoneySchema } from "../budget/fields";
 import { billTransactionKey } from "./types";
 
 export const transactionIdentitySchema = z.strictObject({
-    connectionId: z.uuid(),
+    connectionId: z.string().min(1).max(200),
     accountId: z.string().min(1).max(200),
     transactionId: z.string().min(1).max(200),
 });

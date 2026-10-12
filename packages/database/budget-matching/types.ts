@@ -22,6 +22,11 @@ export interface BillMatchingRule extends BillConditions {
     enabled: boolean;
     seedTransactions: TransactionIdentity[];
 }
+export interface BillMatchingState {
+    rules: BillMatchingRule[];
+    /** Rules stay removable when their source becomes unavailable or changes currency. */
+    sourceIssues: Record<string, string>;
+}
 export interface BillMatchingStatus {
     status: "needs_matching" | "paid" | "not_paid";
     ruleId: string | null;
