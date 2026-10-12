@@ -1,0 +1,295 @@
+import { allocateBudget } from "@repo/database/budget/allocations";
+import { composeBudgetPlan } from "@repo/database/budget/compose";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import { BudgetItems } from "../../app/components/wealth/budget/items";
+import {
+    BudgetPlanProvider,
+    useBudgetEditor,
+} from "../../app/components/wealth/budget/plan-provider";
+import { BudgetTabsAside } from "../../app/components/wealth/budget/tabs-aside";
+
+const mocks = vi.hoisted(() => ({ save: vi.fn(), guard: vi.fn() }));
+vi.mock("@/lib/wealth/use-unsaved-budget", () => ({
+    useUnsavedBudget: mocks.guard,
+}));
+vi.mock("@/lib/transactions/client", () => ({
+    useCashFlow: () => ({ data: undefined }),
+}));
+vi.mock("@/lib/wealth/budget-plan", () => ({
+    useBudgetPlan: () => ({ data: plan, error: null }),
+    useBudgetPlanCommand: () => mocks.save,
+}));
+vi.mock("@/lib/wealth/bill-matching", () => ({
+    useBillMatchingRules: () => ({ data: { rules: [] }, isPending: false }),
+}));
+vi.mock("../../app/components/wealth/matching/rule-dialog", () => ({
+    BillRuleDialog: () => null,
+}));
+vi.mock("../../app/components/wealth/budget/legacy-items", () => ({
+    LegacyBudgetItems: () => <div>Original table</div>,
+}));
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "" }, figtree: { className: "" } },
+}));
+vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
+const incomeId = "00000000-0000-4000-8000-000000000001";
+const billId = "00000000-0000-4000-8000-000000000002";
+const plan = allocateBudget(
+    composeBudgetPlan(
+        {
+            budgets: [
+                {
+                    id: incomeId,
+                    name: "Income",
+                    direction: "income",
+                    amount: 1000,
+                    currency: "AUD",
+                    frequency: "month",
+                    nextDue: "2026-10-01",
+                },
+                {
+                    id: billId,
+                    name: "Internet",
+                    direction: "expense",
+                    amount: 100,
+                    currency: "AUD",
+                    frequency: "month",
+                    nextDue: "2026-10-01",
+                },
+            ],
+            employments: [],
+            rentals: [],
+            liabilities: [],
+        },
+        "2026-10-12",
+    ),
+    [
+        {
+            sourceKey: `budget:${billId}`,
+            category: "Home & utilities",
+            merchant: "Telco",
+            accountId: null,
+            fundingSourceKey: null,
+        },
+    ],
+    [],
+    [],
+    [],
+);
+let root: Root;
+let container: HTMLDivElement;
+let session: ReturnType<typeof useBudgetEditor>;
+function Probe() {
+    session = useBudgetEditor();
+    return (
+        <output data-testid="total">{session.preview?.monthlyExpenses}</output>
+    );
+}
+function element<T extends HTMLElement>(selector: string): T {
+    const node = document.querySelector<T>(selector);
+    if (!node) throw new Error(`Missing ${selector}`);
+    return node;
+}
+function button(text: string) {
+    const node = Array.from(
+        document.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((node) => node.textContent === text);
+    if (!node) throw new Error(`Missing button ${text}`);
+    return node;
+}
+async function input(selector: string, value: string) {
+    await act(async () => {
+        const field = element<HTMLInputElement>(selector);
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+}
+beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: (query: string) => ({
+            matches: false,
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        }),
+    });
+});
+beforeEach(async () => {
+    mocks.save.mockReset().mockResolvedValue({ success: true });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () =>
+        root.render(
+            <BudgetPlanProvider>
+                <Probe />
+                <BudgetTabsAside />
+                <BudgetItems />
+            </BudgetPlanProvider>,
+        ),
+    );
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+});
+
+describe("budget editor", () => {
+    it("shows an over-allocation warning immediately and saves column preferences independently", async () => {
+        await act(async () => session.beginEdit());
+        await input(
+            'input[aria-label="Internet monthly amount in AUD"]',
+            "1250",
+        );
+        expect(container.textContent).toContain("125%");
+        expect(
+            container.querySelector(
+                '[aria-label="Planned expenses exceed monthly income"]',
+            ),
+        ).not.toBeNull();
+        await act(async () => session.saveColumns(["monthly", "account"]));
+        expect(mocks.save.mock.calls[0][0]).toMatchObject({
+            action: "preferences.save",
+            visibleColumns: ["monthly", "account"],
+        });
+        expect(session.dirty).toBe(true);
+        expect(session.preview?.monthlyExpenses).toBe(1250);
+        expect(
+            container.querySelector(
+                'input[aria-label="Internet weekly amount in AUD"]',
+            ),
+        ).toBeNull();
+    });
+    it("keeps the original table, shows every category in edit mode, and updates totals before saving", async () => {
+        expect(container.textContent).toContain("Original table");
+        await act(async () => button("Edit budget").click());
+        expect(container.textContent).toContain("Health & personal");
+        expect(container.textContent).not.toContain("Needs matching");
+        await input(
+            'input[aria-label="Internet monthly amount in AUD"]',
+            "250",
+        );
+        expect(session.preview?.monthlyExpenses).toBe(250);
+        expect(session.dirty).toBe(true);
+        expect(mocks.save).not.toHaveBeenCalled();
+        await input(
+            'input[aria-label="Internet monthly amount in AUD"]',
+            "100",
+        );
+        expect(session.dirty).toBe(false);
+    });
+    it("keeps a failed draft and reuses the request ID when retrying", async () => {
+        await act(async () => session.beginEdit());
+        await input(
+            'input[aria-label="Internet monthly amount in AUD"]',
+            "250",
+        );
+        mocks.save.mockRejectedValueOnce(new Error("Network unavailable"));
+        await act(async () => session.save());
+        expect(session.editing).toBe(true);
+        expect(session.error).toBe("Network unavailable");
+        expect(session.preview?.monthlyExpenses).toBe(250);
+        await act(async () => session.save());
+        expect(mocks.save.mock.calls[0][0].requestId).toBe(
+            mocks.save.mock.calls[1][0].requestId,
+        );
+        expect(session.editing).toBe(false);
+    });
+    it("previews new item amounts while the add dialog stays mounted and restores totals on Cancel", async () => {
+        await act(async () => session.beginEdit());
+        await act(async () => button("Add item to Home & utilities").click());
+        await input('input[name="name"]', "Electricity");
+        await input('input[name="amount"]', "75");
+        expect(session.preview?.monthlyExpenses).toBe(175);
+        expect(session.dirty).toBe(true);
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        await act(async () => button("Cancel").click());
+        expect(session.preview?.monthlyExpenses).toBe(100);
+        expect(session.dirty).toBe(false);
+    });
+    it("applies edited dates and keeps category changes in the open dialog until Apply", async () => {
+        await act(async () =>
+            element<HTMLButtonElement>(
+                'button[aria-label="Edit Internet"]',
+            ).click(),
+        );
+        await input('input[placeholder="DD/MM/YYYY"]', "20/11/2026");
+        const categoryLabel = Array.from(
+            document.querySelectorAll<HTMLLabelElement>("label"),
+        ).find((label) => label.textContent === "Category");
+        const categoryButton =
+            categoryLabel && document.getElementById(categoryLabel.htmlFor);
+        if (!categoryButton) throw new Error("Missing category control");
+        await act(async () => categoryButton.click());
+        const option = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="option"]'),
+        ).find((option) => option.textContent?.includes("Insurance"));
+        if (!option) throw new Error("Missing Insurance category");
+        await act(async () => option.click());
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        await act(async () =>
+            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        const item = session.draft?.items.find(
+            (item) => item.sourceKey === `budget:${billId}`,
+        );
+        expect(item?.budget?.nextDue).toBe("2026-11-20");
+        expect(item?.category).toBe("Insurance");
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
+    it("blocks saving invalid amounts and freezes controls while a save is pending", async () => {
+        await act(async () => session.beginEdit());
+        await input('input[aria-label="Internet monthly amount in AUD"]', "");
+        expect(session.dirty).toBe(true);
+        await act(async () => session.save());
+        expect(mocks.save).not.toHaveBeenCalled();
+        await input(
+            'input[aria-label="Internet monthly amount in AUD"]',
+            "250",
+        );
+        let finish: (value: unknown) => void = () => {};
+        mocks.save.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                }),
+        );
+        let saving: Promise<void>;
+        await act(async () => {
+            saving = session.save();
+        });
+        expect(
+            element<HTMLInputElement>(
+                'input[aria-label="Internet monthly amount in AUD"]',
+            ).matches(":disabled"),
+        ).toBe(true);
+        await act(async () => {
+            finish({ success: true });
+            await saving;
+        });
+        expect(session.editing).toBe(false);
+    });
+});

@@ -6,6 +6,7 @@ import type {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
+import { BUDGET_CATEGORIES } from "@/lib/wealth/budget-editor";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -14,24 +15,7 @@ import { ListSelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
 import { TextLink } from "../shared/text-link";
 
-export const budgetCategories = [
-    "Home & utilities",
-    "Property & mortgage",
-    "Groceries",
-    "Transport",
-    "Insurance",
-    "Health & personal",
-    "Dining & entertainment",
-    "Pets",
-    "Shopping",
-    "Subscriptions",
-    "Business",
-    "Loan repayments",
-    "Salary",
-    "Rental income",
-    "Other income",
-    "Uncategorised",
-];
+export const budgetCategories = BUDGET_CATEGORIES;
 export function BudgetAssignmentDialog({
     entry,
     plan,

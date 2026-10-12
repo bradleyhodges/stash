@@ -8,6 +8,12 @@ const save = vi.hoisted(() => vi.fn());
 vi.mock("../transactions/client", () => ({
     useTransactionCommand: () => save,
 }));
+vi.mock("../wealth/budget-plan", () => ({
+    useBudgetPlan: () => ({ data: { entries: [] } }),
+}));
+vi.mock("../wealth/bill-matching", () => ({
+    useBillMatchingRules: () => ({ data: { rules: [] } }),
+}));
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));

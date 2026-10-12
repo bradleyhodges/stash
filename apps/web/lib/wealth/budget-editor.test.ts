@@ -1,0 +1,170 @@
+import { allocateBudget } from "@repo/database/budget/allocations";
+import { composeBudgetPlan } from "@repo/database/budget/compose";
+import { describe, expect, it } from "vitest";
+import {
+    createBudgetDraft,
+    draftChanged,
+    moveDraftItem,
+    previewBudgetDraft,
+    setDraftItem,
+} from "./budget-editor";
+import { budgetGroups, initialBudgetFilters } from "./budget-view";
+
+const plan = allocateBudget(
+    composeBudgetPlan(
+        {
+            budgets: [
+                {
+                    id: "income",
+                    name: "Income",
+                    direction: "income",
+                    amount: 1000,
+                    currency: "AUD",
+                    frequency: "month",
+                    nextDue: "2026-10-01",
+                },
+                {
+                    id: "bill",
+                    name: "Insurance",
+                    direction: "expense",
+                    amount: 1200,
+                    currency: "AUD",
+                    frequency: "year",
+                    nextDue: "2027-01-01",
+                },
+            ],
+            employments: [],
+            rentals: [],
+            liabilities: [],
+        },
+        "2026-10-12",
+    ),
+    [],
+    [
+        {
+            id: "saving",
+            name: "Savings",
+            preset: "custom",
+            mode: "remainder",
+            amount: 0,
+            accountId: null,
+            goalId: null,
+            enabled: true,
+        },
+    ],
+    [],
+    [],
+);
+
+describe("budget edit session", () => {
+    it("recalculates annual bills and remaining savings before a save", () => {
+        const draft = createBudgetDraft(plan);
+        const bill = draft.items.find(
+            (item) => item.sourceKey === "budget:bill",
+        );
+        if (!bill?.budget) throw new Error("Missing bill fixture");
+        const edited = setDraftItem(draft, {
+            ...bill,
+            budget: { ...bill.budget, amount: 2400 },
+        });
+        const preview = previewBudgetDraft(edited);
+        expect(preview.monthlyExpenses).toBe(200);
+        expect(preview.annualExpenses).toBe(2400);
+        expect(preview.monthlySavings).toBe(800);
+        expect(plan.monthlyExpenses).toBe(100);
+        expect(draftChanged(edited)).toBe(true);
+        expect(draftChanged(setDraftItem(edited, bill))).toBe(false);
+    });
+    it("can move into an empty category, preserves other items, and detects a reverted move", () => {
+        const draft = createBudgetDraft(plan);
+        const moved = moveDraftItem(draft, "budget:bill", "Insurance", 0);
+        expect(
+            moved.items.find((item) => item.sourceKey === "budget:bill")
+                ?.category,
+        ).toBe("Insurance");
+        expect(new Set(moved.itemOrder).size).toBe(2);
+        expect(draftChanged(moved)).toBe(true);
+        const originalCategory = draft.items.find(
+            (item) => item.sourceKey === "budget:bill",
+        )?.category;
+        if (!originalCategory) throw new Error("Missing bill fixture");
+        expect(
+            draftChanged(
+                moveDraftItem(moved, "budget:bill", originalCategory, 1),
+            ),
+        ).toBe(false);
+    });
+    it("includes new items in the preview without claiming that they are saved", () => {
+        const draft = createBudgetDraft(plan);
+        const next = setDraftItem(draft, {
+            sourceKey: "budget:new",
+            category: "Groceries",
+            merchant: "",
+            accountId: null,
+            fundingSourceKey: null,
+            priority: "essential",
+            budget: {
+                id: "new",
+                name: "Groceries",
+                direction: "expense",
+                amount: 60,
+                currency: "AUD",
+                frequency: "week",
+                nextDue: "2026-10-12",
+            },
+        });
+        expect(previewBudgetDraft(next).monthlyExpenses).toBe(360);
+        expect(next.itemOrder).toContain("budget:new");
+        expect(draftChanged(next)).toBe(true);
+    });
+    it("canonicalizes interleaved category order without making a fresh draft dirty", () => {
+        const [first, second] = plan.entries;
+        const interleaved = {
+            ...plan,
+            entries: [
+                { ...first, category: "Groceries" },
+                { ...second, category: "Insurance" },
+                { ...second, id: "budget:third", category: "Groceries" },
+            ],
+        };
+        const draft = createBudgetDraft(interleaved);
+        expect(draft.itemOrder).toEqual([first.id, "budget:third", second.id]);
+        expect(draftChanged(draft)).toBe(false);
+        expect(
+            draftChanged(moveDraftItem(draft, first.id, "Groceries", 0)),
+        ).toBe(false);
+    });
+    it("combines filters and sorting in view mode and restores every category in edit mode", () => {
+        const draft = createBudgetDraft(plan);
+        const filters = {
+            ...initialBudgetFilters,
+            search: "Insurance",
+            cadence: "year",
+            account: "unassigned",
+            priority: "flexible",
+        };
+        const groups = budgetGroups(
+            plan,
+            draft.categoryOrder,
+            draft.itemOrder,
+            filters,
+            { column: "monthly", direction: "desc" },
+            false,
+        );
+        expect(
+            groups.flatMap((group) => group.entries).map((entry) => entry.id),
+        ).toEqual(["budget:bill"]);
+        const edit = budgetGroups(
+            plan,
+            draft.categoryOrder,
+            draft.itemOrder,
+            filters,
+            { column: "monthly", direction: "desc" },
+            true,
+        );
+        expect(edit.flatMap((group) => group.entries)).toHaveLength(2);
+        expect(
+            edit.find((group) => group.category === "Pets")?.entries,
+        ).toEqual([]);
+    });
+});

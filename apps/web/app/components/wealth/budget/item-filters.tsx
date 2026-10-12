@@ -1,10 +1,10 @@
-import type {
-    AllocationPlan,
-    RoutedEntry,
-} from "@repo/database/budget/allocation-types";
+import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+import { BUDGET_PRIORITIES } from "@repo/database/budget/editor-types";
+import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type { PlanSource } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconFilter, IconSearch } from "@tabler/icons-react";
+import { IconSearch } from "@tabler/icons-react";
+import type { BudgetItemFilters } from "@/lib/wealth/budget-view";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 
@@ -15,129 +15,105 @@ export const planSources: Record<PlanSource, string> = {
     budget: "Other income & spending",
 };
 
-export interface BudgetItemFilters {
-    search: string;
-    source: string;
-    category: string;
-    account: string;
-}
-
 export function BudgetFilters({
     filters,
-    entries,
-    accounts,
-    count,
-    hasFilters,
+    plan,
     onChange,
     onReset,
 }: {
     filters: BudgetItemFilters;
-    entries: RoutedEntry[];
-    accounts: AllocationPlan["accounts"];
-    count: number;
-    hasFilters: boolean;
+    plan: AllocationPlan;
     onChange: (field: keyof BudgetItemFilters, value: string) => void;
     onReset: () => void;
 }) {
+    const choices = [
+        {
+            key: "category" as const,
+            label: "Categories",
+            all: "All categories",
+            items: [...new Set(plan.entries.map((entry) => entry.category))]
+                .sort()
+                .map((value) => ({ value, label: value })),
+        },
+        {
+            key: "cadence" as const,
+            label: "Cadence",
+            all: "All cadence",
+            items: Object.entries(PLAN_FREQUENCIES).map(([value, label]) => ({
+                value,
+                label,
+            })),
+        },
+        {
+            key: "priority" as const,
+            label: "Priority",
+            all: "All priorities",
+            items: Object.entries(BUDGET_PRIORITIES).map(([value, label]) => ({
+                value,
+                label,
+            })),
+        },
+        {
+            key: "account" as const,
+            label: "Account",
+            all: "All accounts",
+            items: [
+                { value: "unassigned", label: "Not assigned" },
+                ...plan.accounts.map((account) => ({
+                    value: account.id,
+                    label: account.name,
+                })),
+            ],
+        },
+    ];
+    const filtered =
+        filters.search !== "" ||
+        choices.some((choice) => filters[choice.key] !== "all");
     return (
-        <div className="flex flex-wrap items-end gap-3">
-            <div className="flex min-w-0 flex-1 basis-full flex-wrap gap-3 xl:basis-auto">
-                <Field
-                    name="budgetSearch"
-                    label="Search your plan"
-                    showLabel={false}
-                    type="search"
-                    placeholder="Search items, merchants, or accounts..."
-                    value={filters.search}
-                    onChange={(event) => onChange("search", event.target.value)}
-                    className="z-10 pl-9"
-                    containerClassName="min-w-0 basis-full xl:min-w-36 max-w-md xl:flex-1 xl:basis-auto"
-                    icon={
-                        <IconSearch
-                            stroke={2}
-                            className="absolute top-2.5 left-3 z-5 size-4 opacity-60"
-                        />
-                    }
-                />
-
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Field
+                name="budgetSearch"
+                label="Search budget items"
+                showLabel={false}
+                type="search"
+                placeholder="Search items, merchants or accounts…"
+                value={filters.search}
+                onChange={(event) => onChange("search", event.target.value)}
+                className="h-10 pl-9"
+                containerClassName="min-w-48 flex-1 basis-full sm:basis-52"
+                icon={
+                    <IconSearch
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-3 left-3 z-10 size-4 text-kumo-subtle"
+                    />
+                }
+            />
+            {choices.map((choice) => (
                 <ListSelectField
-                    label="Plan source"
+                    key={choice.key}
+                    label={choice.label}
                     showLabel={false}
-                    value={filters.source === "all" ? null : filters.source}
+                    value={
+                        filters[choice.key] === "all"
+                            ? null
+                            : filters[choice.key]
+                    }
                     onValueChange={(value) =>
-                        onChange("source", value ?? "all")
+                        onChange(choice.key, value ?? "all")
                     }
                     items={[
-                        { value: null, label: "All sources" },
-                        ...Object.entries(planSources).map(
-                            ([value, label]) => ({
-                                value,
-                                label,
-                            }),
-                        ),
+                        { value: null, label: choice.all },
+                        ...choice.items,
                     ]}
-                    icon={
-                        <IconFilter stroke={2} className="size-4 opacity-60" />
-                    }
-                    containerClassName="min-w-36 flex-1 xl:flex-none"
+                    containerClassName="min-w-32 flex-1 sm:flex-none"
+                    className="h-10 text-sm"
                 />
-
-                <ListSelectField
-                    label="Budget category"
-                    showLabel={false}
-                    value={filters.category === "all" ? null : filters.category}
-                    onValueChange={(value) =>
-                        onChange("category", value ?? "all")
-                    }
-                    items={[
-                        { value: null, label: "All categories" },
-                        ...[...new Set(entries.map((entry) => entry.category))]
-                            .sort()
-                            .map((value) => ({ value, label: value })),
-                    ]}
-                    icon={
-                        <IconFilter stroke={2} className="size-4 opacity-60" />
-                    }
-                    containerClassName="min-w-36 flex-1 xl:flex-none"
-                />
-                <ListSelectField
-                    label="Budget account"
-                    showLabel={false}
-                    value={filters.account === "all" ? null : filters.account}
-                    onValueChange={(value) =>
-                        onChange("account", value ?? "all")
-                    }
-                    items={[
-                        { value: null, label: "All accounts" },
-                        { value: "unassigned", label: "Needs an account" },
-                        ...accounts
-                            .filter((account) =>
-                                entries.some(
-                                    (entry) => entry.accountId === account.id,
-                                ),
-                            )
-                            .map((account) => ({
-                                value: account.id,
-                                label: account.name,
-                            })),
-                    ]}
-                    icon={
-                        <IconFilter stroke={2} className="size-4 opacity-60" />
-                    }
-                    containerClassName="min-w-36 flex-1 xl:flex-none"
-                />
-                {hasFilters && (
-                    <Button variant="ghost" size="sm" onClick={onReset}>
-                        Clear filters
-                    </Button>
-                )}
-                <span
-                    className="text-kumo-subtle text-sm tabular-nums sm:ml-auto"
-                    role="status"
-                >
-                    {count} {count === 1 ? "item" : "items"}
-                </span>
-            </div>
+            ))}
+            {filtered && (
+                <Button variant="ghost" onClick={onReset}>
+                    Clear filters
+                </Button>
+            )}
         </div>
     );
 }

@@ -1,0 +1,241 @@
+"use client";
+
+import {
+    suggestBillConditions,
+    transactionIdentity,
+} from "@repo/database/budget-matching/matcher";
+import { billMatchingRuleSchema } from "@repo/database/budget-matching/schemas";
+import type { BillMatchingRule } from "@repo/database/budget-matching/types";
+import { Checkbox } from "@repo/design-system/components/checkbox";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { type ReactElement, useId, useState } from "react";
+import type { Transaction } from "@/lib/transactions/types";
+import { useBillMatchingCommand } from "@/lib/wealth/bill-matching";
+import { EntryDialog } from "../forms/entry-dialog";
+import { Field } from "../forms/field";
+import { ListSelectField } from "../forms/select-field";
+import {
+    draftRule,
+    MatchingConditionFields,
+    type MatchingDraft,
+    matchingDraft,
+} from "./condition-fields";
+import { BillTransactionPicker } from "./transaction-picker";
+
+export interface BillSource {
+    id: string;
+    name: string;
+    currency: string;
+    merchant?: string;
+    amount?: number | null;
+}
+
+export function BillRuleDialog({
+    rule,
+    source,
+    sources = [],
+    initialTransactions = [],
+    trigger,
+    onApply,
+}: {
+    rule?: BillMatchingRule;
+    source?: BillSource;
+    sources?: BillSource[];
+    initialTransactions?: Transaction[];
+    trigger?: ReactElement;
+    onApply?: (rule: BillMatchingRule) => void;
+}) {
+    const save = useBillMatchingCommand();
+    const [draft, setDraft] = useState<MatchingDraft | null>(null);
+    const [initial, setInitial] = useState("");
+    const [chosen, setChosen] = useState<Transaction[]>([]);
+    const [suggestionKey, setSuggestionKey] = useState(0);
+    const id = useId();
+    const emptyRule = (): BillMatchingRule => ({
+        id: crypto.randomUUID(),
+        sourceKey: source?.id ?? "",
+        name: source?.name ?? "",
+        enabled: true,
+        currency: source?.currency ?? initialTransactions[0]?.currency ?? "AUD",
+        merchantId: null,
+        merchantName: source?.merchant || null,
+        amount: null,
+        amountTolerance: 0,
+        intervalDays: null,
+        intervalToleranceDays: 0,
+        descriptionKeywords: [],
+        ...(initialTransactions.length
+            ? suggestBillConditions(initialTransactions)
+            : {}),
+        seedTransactions: initialTransactions.map(transactionIdentity),
+    });
+    return (
+        <EntryDialog
+            title={rule ? "Edit bill matching" : "Link bill payments"}
+            description="Choose past payments, then check the conditions for future charges."
+            trigger={
+                trigger ?? (
+                    <Button variant="secondary">
+                        {rule ? "Edit matching" : "Link payments automatically"}
+                    </Button>
+                )
+            }
+            submitLabel={onApply ? "Use this rule" : "Save matching rule"}
+            successMessage={
+                onApply ? "Matching added to the item" : "Matching rule saved"
+            }
+            dirty={Boolean(
+                draft && JSON.stringify(draftRule(draft)) !== initial,
+            )}
+            onOpen={() => {
+                const next = rule ?? emptyRule();
+                setDraft(matchingDraft(next, source?.merchant));
+                setInitial(JSON.stringify(next));
+                setChosen(initialTransactions);
+                setSuggestionKey((key) => key + 1);
+            }}
+            onSubmit={async (_, requestId) => {
+                if (!draft) return;
+                const parsed = billMatchingRuleSchema.safeParse(
+                    draftRule(draft),
+                );
+                if (!parsed.success)
+                    throw new Error(
+                        parsed.error.issues[0]?.message ??
+                            "Check the matching conditions.",
+                    );
+                if (onApply) onApply(parsed.data);
+                else
+                    await save({
+                        action: "rule.save",
+                        requestId,
+                        rule: parsed.data,
+                    });
+            }}
+        >
+            {draft && (
+                <>
+                    {!source && (
+                        <ListSelectField
+                            label="Budget item"
+                            name="matchingSource"
+                            value={draft.rule.sourceKey || null}
+                            items={[
+                                { value: null, label: "Choose an expense" },
+                                ...sources
+                                    .filter(
+                                        (item) =>
+                                            (!rule &&
+                                                !initialTransactions.length &&
+                                                !draft.rule.seedTransactions
+                                                    .length) ||
+                                            item.currency ===
+                                                draft.rule.currency,
+                                    )
+                                    .map((item) => ({
+                                        value: item.id,
+                                        label: item.name,
+                                    })),
+                            ]}
+                            onValueChange={(value) => {
+                                const target = sources.find(
+                                    (item) => item.id === value,
+                                );
+                                if (
+                                    target &&
+                                    target.currency !== draft.rule.currency
+                                ) {
+                                    setDraft(
+                                        matchingDraft({
+                                            ...emptyRule(),
+                                            sourceKey: target.id,
+                                            name: target.name,
+                                            currency: target.currency,
+                                            merchantName:
+                                                target.merchant || null,
+                                        }),
+                                    );
+                                    setChosen([]);
+                                    setSuggestionKey((key) => key + 1);
+                                } else
+                                    setDraft({
+                                        ...draft,
+                                        rule: {
+                                            ...draft.rule,
+                                            sourceKey: value ?? "",
+                                            name:
+                                                target?.name ?? draft.rule.name,
+                                        },
+                                    });
+                            }}
+                        />
+                    )}
+                    <Field
+                        label="Rule name"
+                        name="matchingName"
+                        value={draft.rule.name}
+                        maxLength={160}
+                        required
+                        onChange={(event) =>
+                            setDraft({
+                                ...draft,
+                                rule: {
+                                    ...draft.rule,
+                                    name: event.target.value,
+                                },
+                            })
+                        }
+                    />
+                    <div className="flex flex-wrap items-center gap-3">
+                        <BillTransactionPicker
+                            currency={draft.rule.currency}
+                            initial={chosen}
+                            initialIdentities={draft.rule.seedTransactions}
+                            onSelect={(rows, conditions, identities) => {
+                                setChosen(rows);
+                                const next = {
+                                    ...draft.rule,
+                                    ...conditions,
+                                    seedTransactions: identities,
+                                };
+                                setDraft(
+                                    matchingDraft(next, rows[0]?.merchant),
+                                );
+                                setSuggestionKey((key) => key + 1);
+                            }}
+                        />
+                        <span className="text-kumo-subtle text-xs">
+                            {draft.rule.seedTransactions.length
+                                ? `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
+                                : "Use examples to suggest a match"}
+                        </span>
+                    </div>
+                    <MatchingConditionFields
+                        key={suggestionKey}
+                        value={draft}
+                        onChange={setDraft}
+                    />
+                    <label
+                        htmlFor={`${id}-active`}
+                        className="flex min-h-10 items-center gap-2 text-sm"
+                    >
+                        <Checkbox
+                            id={`${id}-active`}
+                            checked={draft.rule.enabled}
+                            onCheckedChange={(enabled) =>
+                                setDraft({
+                                    ...draft,
+                                    rule: {
+                                        ...draft.rule,
+                                        enabled: enabled === true,
+                                    },
+                                })
+                            }
+                        />
+                        Automatically link future payments
+                    </label>
+                </>
+            )}
+        </EntryDialog>
+    );
+}

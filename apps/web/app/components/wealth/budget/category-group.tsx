@@ -1,0 +1,177 @@
+"use client";
+
+import { useSortable } from "@dnd-kit/react/sortable";
+import type {
+    AllocationPlan,
+    RoutedEntry,
+} from "@repo/database/budget/allocation-types";
+import type { BudgetColumn } from "@repo/database/budget/editor-types";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { cn } from "@repo/design-system/lib/utils";
+import {
+    IconChevronDown,
+    IconGripVertical,
+    IconPlus,
+} from "@tabler/icons-react";
+import { useReducedMotion } from "framer-motion";
+import { useState } from "react";
+import { money } from "@/lib/wealth/format";
+import { BudgetGridRow, periodFactor } from "./grid-row";
+import { BudgetItemDialog } from "./item-dialog";
+import { useBudgetEditor } from "./plan-provider";
+
+export function BudgetCategoryGroup({
+    category,
+    entries,
+    index,
+    columns,
+    plan,
+}: {
+    category: string;
+    entries: RoutedEntry[];
+    index: number;
+    columns: BudgetColumn[];
+    plan: AllocationPlan;
+}) {
+    const editor = useBudgetEditor();
+    const reduced = useReducedMotion();
+    const [collapsed, setCollapsed] = useState(false);
+    const { ref, handleRef, isDragging, isDropTarget } = useSortable({
+        id: `category:${category}`,
+        index,
+        group: "budget-categories",
+        type: "budget-category",
+        accept: ["budget-category", "budget-item"],
+        collisionPriority: -1,
+        disabled: !editor.editing || editor.saving,
+        transition: reduced ? null : { duration: 180 },
+        data: { label: category },
+    });
+    const currencies = [...new Set(entries.map((entry) => entry.currency))];
+    const monthly = entries.reduce(
+        (sum, entry) => sum + (entry.monthlyAmount ?? 0),
+        0,
+    );
+    const expanded = editor.editing || !collapsed;
+    return (
+        <tbody
+            ref={ref}
+            data-budget-category={category}
+            className={cn(
+                "transition-colors duration-150 motion-reduce:transition-none",
+                !entries.length && !isDropTarget
+                    ? "text-kumo-subtle"
+                    : "text-foreground",
+                isDragging && "relative z-20 shadow-md",
+            )}
+        >
+            <tr
+                className={cn(
+                    "bg-kumo-tint/50",
+                    isDropTarget &&
+                        editor.editing &&
+                        "bg-blue-50 dark:bg-blue-950/40",
+                )}
+            >
+                <th
+                    scope="rowgroup"
+                    className="px-3 py-1 text-left font-semibold"
+                >
+                    <div className="flex items-center gap-1">
+                        {editor.editing && (
+                            <Button
+                                ref={handleRef}
+                                variant="ghost"
+                                shape="square"
+                                disabled={editor.saving}
+                                aria-label={`Move ${category} category`}
+                                className="min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing"
+                                icon={<IconGripVertical className="size-4" />}
+                            />
+                        )}
+                        <button
+                            type="button"
+                            className="flex min-h-11 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
+                            disabled={editor.editing}
+                            aria-expanded={expanded}
+                            onClick={() => setCollapsed(!collapsed)}
+                        >
+                            {!editor.editing && (
+                                <IconChevronDown
+                                    aria-hidden="true"
+                                    className={cn(
+                                        "size-4 transition-transform motion-reduce:transition-none",
+                                        !expanded && "-rotate-90",
+                                    )}
+                                />
+                            )}
+                            {category}
+                        </button>
+                        <span className="ml-2 font-normal text-kumo-subtle text-xs tabular-nums">
+                            {entries.length}
+                        </span>
+                    </div>
+                </th>
+                {columns.map((column) => (
+                    <td
+                        key={column}
+                        className="px-3 py-2 text-right font-semibold text-sm tabular-nums"
+                    >
+                        {(column === "monthly" ||
+                            column === "weekly" ||
+                            column === "yearly") &&
+                            (currencies.length > 1 ? (
+                                <span className="font-normal text-kumo-subtle text-xs">
+                                    Mixed currencies
+                                </span>
+                            ) : (
+                                money(
+                                    (monthly * 12) / periodFactor[column],
+                                    currencies[0] ?? "AUD",
+                                )
+                            ))}
+                    </td>
+                ))}
+                <td />
+            </tr>
+            {expanded && (
+                <>
+                    {entries.map((entry, index) => (
+                        <BudgetGridRow
+                            key={entry.id}
+                            entry={entry}
+                            index={index}
+                            columns={columns}
+                            plan={plan}
+                        />
+                    ))}
+                    <tr>
+                        <td colSpan={columns.length + 2} className="px-3 py-2">
+                            <BudgetItemDialog
+                                category={category}
+                                trigger={
+                                    <Button
+                                        variant="ghost"
+                                        disabled={editor.saving}
+                                        className={cn(
+                                            "min-h-10 w-full justify-start border border-kumo-line border-dashed px-3 text-kumo-subtle text-sm hover:border-primary/50 hover:text-primary",
+                                            isDropTarget &&
+                                                "border-primary/50 text-primary",
+                                        )}
+                                        icon={<IconPlus className="size-4" />}
+                                    >
+                                        Add item
+                                        <span className="sr-only">
+                                            {" "}
+                                            to {category}
+                                        </span>
+                                    </Button>
+                                }
+                            />
+                        </td>
+                    </tr>
+                </>
+            )}
+        </tbody>
+    );
+}

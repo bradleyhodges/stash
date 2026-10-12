@@ -5,7 +5,7 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { IconTable, IconTrendingUpDown, IconWallet } from "@tabler/icons-react";
-import { BudgetDialog } from "@/app/components/wealth/budget/dialog";
+import { BudgetEditToggle } from "@/app/components/wealth/budget/editor-actions";
 import { BudgetItems } from "@/app/components/wealth/budget/items";
 import { BudgetOverview } from "@/app/components/wealth/budget/overview";
 import {
@@ -25,7 +25,6 @@ import {
 import { Notice } from "@/app/components/wealth/shared/notice";
 import {
     SectionDescription,
-    SectionHeader,
     SectionTitle,
 } from "@/app/components/wealth/shared/section";
 import { TextLink } from "@/app/components/wealth/shared/text-link";
@@ -38,7 +37,7 @@ export function BudgetPage() {
                 refined
                 title="Budget"
                 icon={<IconWallet aria-hidden="true" />}
-                actions={<BudgetDialog />}
+                actions={<BudgetEditToggle />}
             >
                 <Tabs
                     defaultValue="overview"

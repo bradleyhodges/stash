@@ -1,157 +1,327 @@
+/** biome-ignore-all lint/a11y/noNoninteractiveTabindex: The overflowing table needs a keyboard focus stop for horizontal scrolling. */
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Accessibility, type DragDropManagerInput } from "@dnd-kit/dom";
+import { move } from "@dnd-kit/helpers";
 import {
-    Table,
-    TableBody,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
-import { type ReactNode, useState } from "react";
-import { CollectionFooter } from "../shared/collection-footer";
-import { EmptyState } from "../shared/empty-state";
-import { Section, SectionContent } from "../shared/section";
-import { TextLink } from "../shared/text-link";
-import { ToneBadge } from "../shared/visuals";
-import { BudgetFilters, type BudgetItemFilters } from "./item-filters";
-import { BudgetItemRow } from "./item-row";
-import { useBudgetPagePlan } from "./plan-provider";
+    DragDropProvider,
+    type DragEndEvent,
+    type DragStartEvent,
+} from "@dnd-kit/react";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useRef, useState } from "react";
+import type { BudgetDraft } from "@/lib/wealth/budget-editor";
+import {
+    type BudgetSort,
+    budgetGroups,
+    initialBudgetFilters,
+} from "@/lib/wealth/budget-view";
+import { BudgetCategoryGroup } from "./category-group";
+import { BudgetEditActions, columnLabels } from "./editor-actions";
+import { BudgetFilters } from "./item-filters";
+import { LegacyBudgetItems } from "./legacy-items";
+import { useBudgetEditor } from "./plan-provider";
 
-const initialFilters: BudgetItemFilters = {
-    search: "",
-    source: "all",
-    category: "all",
-    account: "all",
-};
+const plugins: DragDropManagerInput["plugins"] = (defaults) => [
+    ...defaults,
+    Accessibility.configure({
+        announcements: {
+            dragstart: ({ operation: { source } }: DragStartEvent) =>
+                `Picked up ${source?.data.label ?? "budget item"}. Use arrow keys to move, Space to drop, or Escape to cancel.`,
+            dragend: ({ canceled }: DragEndEvent) =>
+                canceled
+                    ? "Move cancelled."
+                    : "Order updated in your budget draft.",
+        },
+    }),
+];
 
 export function BudgetItems() {
-    const { data } = useBudgetPagePlan();
-    const [filters, setFilters] = useState(initialFilters);
-    const [page, setPage] = useState(1);
-    if (!data) return null;
-    const entries = data.entries.filter(
-        (entry) => !entry.endDate || entry.endDate >= data.asOf,
+    const editor = useBudgetEditor();
+    const plan = editor.preview;
+    const [filters, setFilters] = useState(initialBudgetFilters);
+    const [sort, setSort] = useState<BudgetSort>(null);
+    const snapshot = useRef<BudgetDraft | null>(null);
+    const reduced = useReducedMotion();
+    if (!plan) return null;
+    const columns = editor.visibleColumns.filter(
+        (column) => !editor.editing || column !== "status",
     );
-    const { search, source, category, account } = filters;
-    const filtered = entries.filter(
-        (entry) =>
-            (source === "all" || entry.source === source) &&
-            (category === "all" || entry.category === category) &&
-            (account === "all" ||
-                (account === "unassigned"
-                    ? !data.accounts.some((item) => item.id === entry.accountId)
-                    : entry.accountId === account)) &&
-            `${entry.name} ${entry.detail} ${entry.category} ${entry.merchant} ${data.accounts.find((item) => item.id === entry.accountId)?.name ?? ""}`
-                .toLocaleLowerCase()
-                .includes(search.trim().toLocaleLowerCase()),
+    const groups = budgetGroups(
+        plan,
+        editor.draft?.categoryOrder ?? plan.editor?.categoryOrder ?? [],
+        editor.draft?.itemOrder ?? plan.editor?.itemOrder ?? [],
+        filters,
+        sort,
+        editor.editing,
     );
-    const visible = filtered.slice((page - 1) * 50, page * 50);
-    const hasFilters =
-        search !== "" ||
-        source !== "all" ||
-        category !== "all" ||
-        account !== "all";
-    const reset = () => {
-        setFilters(initialFilters);
-        setPage(1);
-    };
-    const linkedCount = entries.filter(
-        (entry) => entry.source !== "budget",
-    ).length;
-
+    const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
+    const sortBy = (column: NonNullable<BudgetSort>["column"]) =>
+        setSort((current) =>
+            current?.column === column
+                ? current.direction === "asc"
+                    ? { column, direction: "desc" }
+                    : null
+                : { column, direction: "asc" },
+        );
     return (
-        <section>
-            <BudgetFilters
-                filters={filters}
-                entries={entries}
-                accounts={data.accounts}
-                count={filtered.length}
-                hasFilters={hasFilters}
-                onChange={(field, value) => {
-                    setFilters((current) => ({
-                        ...current,
-                        [field]: value,
-                    }));
-                    setPage(1);
-                }}
-                onReset={reset}
-            />
-
-            <SectionContent className="space-y-0 p-0 sm:p-0">
-                {visible.length ? (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Income or commitment</TableHead>
-                                <TableHead>Category</TableHead>
-                                <TableHead>Account</TableHead>
-                                <TableHead className="text-right">
-                                    Each payment
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    Monthly average
-                                </TableHead>
-                                <TableHead>
-                                    <span className="sr-only">Manage</span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {visible.map((entry) => (
-                                <BudgetItemRow
-                                    key={entry.id}
-                                    entry={entry}
-                                    plan={data}
+        <div className="min-w-0 space-y-10">
+            <section aria-label="Budget items" className="min-w-0 space-y-3">
+                <motion.div
+                    layout={!reduced}
+                    className="relative flex flex-wrap items-center justify-end gap-3"
+                >
+                    <AnimatePresence initial={false} mode="popLayout">
+                        {!editor.editing && (
+                            <motion.div
+                                key="filters"
+                                initial={{ opacity: 0, y: -4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -4 }}
+                                transition={{ duration: reduced ? 0 : 0.18 }}
+                                className="min-w-0 flex-1 basis-full 2xl:basis-auto"
+                            >
+                                <BudgetFilters
+                                    filters={filters}
+                                    plan={plan}
+                                    onChange={(field, value) =>
+                                        setFilters((current) => ({
+                                            ...current,
+                                            [field]: value,
+                                        }))
+                                    }
+                                    onReset={() =>
+                                        setFilters(initialBudgetFilters)
+                                    }
                                 />
-                            ))}
-                        </TableBody>
-                    </Table>
-                ) : (
-                    <EmptyState
-                        title={
-                            hasFilters
-                                ? "No matching items"
-                                : "Bring your money into view"
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                    {editor.editing && (
+                        <p
+                            className="mr-auto text-kumo-subtle text-sm"
+                            role="status"
+                        >
+                            {editor.dirty
+                                ? "Unsaved changes"
+                                : "Drag items or categories to reorder. Change amounts below."}
+                        </p>
+                    )}
+                    <BudgetEditActions />
+                </motion.div>
+                {editor.error && (
+                    <p
+                        role="alert"
+                        className="rounded-md border border-red-600/20 bg-red-50 px-3 py-2 text-red-700 text-sm dark:bg-red-950/30 dark:text-red-300"
+                    >
+                        {editor.error}
+                    </p>
+                )}
+                <DragDropProvider
+                    plugins={plugins}
+                    onDragStart={() => {
+                        snapshot.current = editor.draft;
+                    }}
+                    onDragOver={(event) => {
+                        if (event.operation.source?.type !== "budget-item")
+                            return;
+                        editor.setDraft((current) => {
+                            if (!current) return current;
+                            const grouped = Object.fromEntries(
+                                current.categoryOrder.map((category) => [
+                                    `category:${category}`,
+                                    current.itemOrder.filter(
+                                        (id) =>
+                                            current.items.find(
+                                                (item) => item.sourceKey === id,
+                                            )?.category === category,
+                                    ),
+                                ]),
+                            );
+                            const next = move(grouped, event);
+                            if (
+                                JSON.stringify(next) === JSON.stringify(grouped)
+                            )
+                                return current;
+                            const categoryFor = new Map(
+                                Object.entries(next).flatMap(
+                                    ([category, ids]) =>
+                                        ids.map(
+                                            (id) =>
+                                                [
+                                                    id,
+                                                    category.slice(9),
+                                                ] as const,
+                                        ),
+                                ),
+                            );
+                            return {
+                                ...current,
+                                items: current.items.map((item) => ({
+                                    ...item,
+                                    category:
+                                        categoryFor.get(item.sourceKey) ??
+                                        item.category,
+                                })),
+                                itemOrder: Object.values(next).flat(),
+                            };
+                        });
+                    }}
+                    onDragEnd={(event) => {
+                        if (event.canceled || !event.operation.target) {
+                            editor.setDraft(snapshot.current);
+                            return;
                         }
-                        description={
-                            hasFilters
-                                ? "Try another name or source. The summary still includes your entire current plan."
-                                : "Set up employment and rental income in Income, add loans in Liabilities, then budget for everyday costs here."
-                        }
-                        action={
-                            hasFilters ? (
-                                <Button variant="secondary" onClick={reset}>
+                        if (event.operation.source?.type === "budget-category")
+                            editor.setDraft((current) =>
+                                current
+                                    ? {
+                                          ...current,
+                                          categoryOrder: move(
+                                              current.categoryOrder.map(
+                                                  (category) =>
+                                                      `category:${category}`,
+                                              ),
+                                              event,
+                                          ).map((category) =>
+                                              category.slice(9),
+                                          ),
+                                      }
+                                    : current,
+                            );
+                    }}
+                >
+                    <div
+                        className="max-w-full overflow-x-auto rounded-lg border border-kumo-line"
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Budget table, scroll for more columns"
+                    >
+                        <form
+                            id="budget-items-form"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void editor.save();
+                            }}
+                        >
+                            <fieldset
+                                disabled={editor.saving}
+                                className="min-w-0"
+                            >
+                                <table className="w-full border-collapse text-left">
+                                    <caption className="sr-only">
+                                        {editor.editing
+                                            ? "Edit your budget. Drag handles also support Space and arrow keys."
+                                            : `${count} budget items grouped by category.`}
+                                    </caption>
+                                    <thead className="bg-kumo-tint/25 text-kumo-subtle text-xs">
+                                        <tr>
+                                            {[
+                                                {
+                                                    key: "name" as const,
+                                                    label: "Item",
+                                                },
+                                                ...columns.map((key) => ({
+                                                    key,
+                                                    label: columnLabels[key],
+                                                })),
+                                            ].map(({ key, label }) => (
+                                                <th
+                                                    key={key}
+                                                    scope="col"
+                                                    aria-sort={
+                                                        sort?.column === key &&
+                                                        !editor.editing
+                                                            ? sort.direction ===
+                                                              "asc"
+                                                                ? "ascending"
+                                                                : "descending"
+                                                            : "none"
+                                                    }
+                                                    className="px-3 py-1 font-medium"
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        disabled={
+                                                            editor.editing
+                                                        }
+                                                        onClick={() =>
+                                                            sortBy(key)
+                                                        }
+                                                        className={`flex min-h-10 items-center gap-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary ${["monthly", "weekly", "yearly"].includes(key) ? "ml-auto" : ""}`}
+                                                    >
+                                                        {label}
+                                                        {sort?.column === key &&
+                                                            !editor.editing &&
+                                                            (sort.direction ===
+                                                            "asc" ? (
+                                                                <IconArrowUp className="size-3" />
+                                                            ) : (
+                                                                <IconArrowDown className="size-3" />
+                                                            ))}
+                                                    </button>
+                                                </th>
+                                            ))}
+                                            <th scope="col">
+                                                <span className="sr-only">
+                                                    Edit item
+                                                </span>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    {groups.map((group, index) => (
+                                        <BudgetCategoryGroup
+                                            key={group.category}
+                                            {...group}
+                                            index={index}
+                                            columns={columns}
+                                            plan={plan}
+                                        />
+                                    ))}
+                                </table>
+                            </fieldset>
+                        </form>
+                        {!groups.length && (
+                            <div className="space-y-2 px-6 py-10 text-center">
+                                <p className="font-medium">
+                                    No matching budget items
+                                </p>
+                                <p className="text-kumo-subtle text-sm">
+                                    Clear the filters, or enter edit mode to add
+                                    your first item.
+                                </p>
+                                <Button
+                                    variant="secondary"
+                                    onClick={() =>
+                                        setFilters(initialBudgetFilters)
+                                    }
+                                >
                                     Clear filters
                                 </Button>
-                            ) : (
-                                <TextLink href="/income">
-                                    Set up your income
-                                </TextLink>
-                            )
-                        }
-                    />
+                            </div>
+                        )}
+                    </div>
+                </DragDropProvider>
+                {editor.editing && (
+                    <p className="text-kumo-subtle text-xs">
+                        Amounts are averages. Weekly uses 52 payments per year.
+                        On a drag handle, press Space, use the arrow keys, then
+                        Space to drop.
+                    </p>
                 )}
-                <CollectionFooter
-                    page={page}
-                    visible={visible.length}
-                    total={filtered.length}
-                    hasMore={page * 50 < filtered.length}
-                    onPage={setPage}
-                />
-
-                <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b px-4 py-3 text-sm">
-                    <ToneBadge tone="blue">
-                        {linkedCount} linked{" "}
-                        {linkedCount === 1 ? "source" : "sources"}
-                    </ToneBadge>
-                    <span className="text-kumo-subtle">
-                        Manage <TextLink href="/income">income</TextLink> or{" "}
-                        <TextLink href="/liabilities">loan repayments</TextLink>{" "}
-                        at the source.
-                    </span>
+            </section>
+            <div className="space-y-3">
+                {editor.editing && (
+                    <p className="text-kumo-subtle text-sm">
+                        Finish editing to use the original table.
+                    </p>
+                )}
+                <div inert={editor.editing}>
+                    <LegacyBudgetItems />
                 </div>
-            </SectionContent>
-        </section>
+            </div>
+        </div>
     );
 }

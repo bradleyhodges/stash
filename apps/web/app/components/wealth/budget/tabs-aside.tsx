@@ -9,16 +9,21 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconTrendingDown, IconTrendingUp } from "@tabler/icons-react";
+import {
+    IconAlertTriangle,
+    IconTrendingDown,
+    IconTrendingUp,
+} from "@tabler/icons-react";
 import { Fragment } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
 import { assessMonthlySpending } from "@/lib/wealth/budget-spending";
 import { money } from "@/lib/wealth/format";
 import { ProgressTrack } from "../shared/visuals";
-import { useBudgetPagePlan } from "./plan-provider";
+import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
 export function BudgetTabsAside() {
     const { data: plan, error } = useBudgetPagePlan();
+    const { preview } = useBudgetEditor();
     const currentMonth = currentFlowMonth();
     const currentSpending = useCashFlow({
         ...currentMonth,
@@ -38,9 +43,12 @@ export function BudgetTabsAside() {
                 </div>
             </div>
         );
-    const income = plan.monthlyIncome;
-    const surplus = plan.monthlyUnallocated;
-    const allocated = plan.monthlyExpenses + plan.monthlySavings;
+    const allocationPlan = preview ?? plan;
+    const income = allocationPlan.monthlyIncome;
+    const surplus = allocationPlan.monthlyUnallocated;
+    const allocated =
+        allocationPlan.monthlyExpenses + allocationPlan.monthlySavings;
+    const overallocated = allocationPlan.monthlyExpenses > income;
     const missing = plan.entries.filter(
         (entry) => entry.active && entry.currency === "AUD" && entry.issue,
     ).length;
@@ -80,32 +88,45 @@ export function BudgetTabsAside() {
                             label: "Allocated",
                             children: (
                                 <div className="flex flex-row items-center gap-6">
-                                    {income &&
-                                    income > 0 &&
+                                    {(income > 0 || overallocated) &&
                                     surplus !== null ? (
                                         <>
                                             <p
                                                 className={cn(
-                                                    "font-bold text-lg tabular-nums",
+                                                    "flex items-center gap-1.5 font-bold text-lg tabular-nums",
                                                     font.figtree.className,
+                                                    overallocated &&
+                                                        "text-red-700 dark:text-red-400",
                                                 )}
                                             >
-                                                {(
-                                                    (allocated / income) *
-                                                    100
-                                                ).toFixed(0)}
-                                                %
+                                                {income > 0
+                                                    ? `${(
+                                                          (allocated / income) *
+                                                              100
+                                                      ).toFixed(0)}%`
+                                                    : "No income"}
+                                                {overallocated && (
+                                                    <IconAlertTriangle
+                                                        className="size-4"
+                                                        aria-label="Planned expenses exceed monthly income"
+                                                    />
+                                                )}
                                             </p>
 
                                             <ProgressTrack
                                                 value={
-                                                    (allocated / income) * 100
+                                                    income > 0
+                                                        ? (allocated / income) *
+                                                          100
+                                                        : 100
                                                 }
                                                 label="Planned income allocated"
                                                 tone={
-                                                    (surplus ?? 0) < 0
-                                                        ? "amber"
-                                                        : "optimism"
+                                                    overallocated
+                                                        ? "red"
+                                                        : (surplus ?? 0) < 0
+                                                          ? "amber"
+                                                          : "optimism"
                                                 }
                                                 className="h-2.5 min-w-28 lg:min-w-38 xl:min-w-48"
                                                 trackColor="#e8ebf1"

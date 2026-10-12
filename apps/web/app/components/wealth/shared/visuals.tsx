@@ -2,8 +2,12 @@ import { Progress } from "@repo/design-system/components/progress";
 import { cn } from "@repo/design-system/lib/utils";
 import type { CSSProperties, ReactNode } from "react";
 
-export type VisualTone = "blue" | "green" | "optimism" | "amber";
+export type VisualTone = "blue" | "green" | "optimism" | "amber" | "red";
 export const toneStyles: Record<VisualTone, { badge: string; fill: string }> = {
+    red: {
+        badge: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+        fill: "bg-red-600",
+    },
     blue: {
         badge: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
         fill: "bg-primary",

@@ -1,4 +1,5 @@
 "use client";
+import { isBillCharge } from "@repo/database/budget-matching/matcher";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
@@ -17,6 +18,7 @@ import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { fieldText } from "../forms/values";
+import { TransactionBillLink } from "../matching/transaction-link";
 import { RuleDialog } from "../rules/rule-dialog";
 import { TransactionCategoryField } from "./category-field";
 
@@ -107,6 +109,9 @@ export function ReviewTransaction({
                     </button>
                 }
             />
+            {isBillCharge(row) && !isTransfer && (
+                <TransactionBillLink transaction={row} />
+            )}
         </EntryDialog>
     );
 }

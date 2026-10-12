@@ -47,6 +47,12 @@ export function useBudgetPlanCommand() {
         if (!response.ok)
             throw new Error(body.error ?? "Unable to save your allocation");
         await cache.invalidateQueries({ queryKey: ["budget-plan"] });
+        if (command.action === "items.save" && command.matchingRules?.length) {
+            await Promise.all([
+                cache.invalidateQueries({ queryKey: ["bill-matching"] }),
+                cache.invalidateQueries({ queryKey: ["transactions"] }),
+            ]);
+        }
         return body as { success: true; id: string };
     };
 }

@@ -35,6 +35,10 @@ vi.mock("@repo/design-system/fonts", () => ({
         figtree: { className: "font-figtree" },
     },
 }));
+vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
+vi.mock("../wealth/bill-matching", () => ({
+    useBillMatchingRules: () => ({ data: { rules: [] }, isPending: false }),
+}));
 const budgetItems: Budget[] = [
     {
         id: "rent",
@@ -204,17 +208,23 @@ describe("wealth insight interactions", () => {
         expect(container.textContent).toContain("On track");
         expect(container.textContent).toContain("$2,790.00");
         await act(async () => button("Budget items").click());
-        expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
-        await search("budgetSearch", "insurance");
-        expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
-        expect(container.querySelector("tbody")?.textContent).toContain(
-            "Yearly",
+        expect(container.querySelectorAll("[data-budget-item]")).toHaveLength(
+            3,
         );
+        await search("budgetSearch", "insurance");
+        expect(container.querySelectorAll("[data-budget-item]")).toHaveLength(
+            1,
+        );
+        expect(
+            container.querySelector("[data-budget-item]")?.textContent,
+        ).toContain("Yearly");
         expect(container.textContent).toContain("30%");
         await search("budgetSearch", "no match");
-        expect(container.textContent).toContain("No matching items");
+        expect(container.textContent).toContain("No matching budget items");
         await act(async () => button("Clear filters").click());
-        expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
+        expect(container.querySelectorAll("[data-budget-item]")).toHaveLength(
+            3,
+        );
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
         await act(async () => button("Overview").click());
         expect(container.textContent).toContain("$2,790.00");
