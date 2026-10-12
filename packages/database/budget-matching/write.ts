@@ -11,9 +11,10 @@ import {
     matchesBillConditions,
     suggestBillConditions,
 } from "./matcher";
-import { readBillCharges } from "./read";
+import { readBillCharges, readBillRulesInTransaction } from "./read";
 import { type BillMatchingCommand, billMatchingCommandSchema } from "./schemas";
 import type { BillMatchingRule } from "./types";
+import { billTransactionKey } from "./types";
 
 export async function writeBillMatchingInTransaction(
     sql: Transaction,
@@ -83,6 +84,23 @@ export async function saveBillRuleInTransaction(
     user: string,
     rule: BillMatchingRule,
 ) {
+    if (rule.seedTransactions.length) {
+        const selected = new Set(rule.seedTransactions.map(billTransactionKey));
+        const rules = await readBillRulesInTransaction(sql, user);
+        if (
+            rules.some(
+                ({ rule: existing }) =>
+                    existing.id !== rule.id &&
+                    existing.seedTransactions.some((seed) =>
+                        selected.has(billTransactionKey(seed)),
+                    ),
+            )
+        )
+            throw new DomainError(
+                "A selected transaction is already linked to another bill. Remove it from that bill first.",
+                409,
+            );
+    }
     const [kind, sourceId] = rule.sourceKey.split(":");
     const [source] =
         kind === "budget"

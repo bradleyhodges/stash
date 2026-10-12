@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { budgetPlanCommandSchema } from "../budget/schemas";
 import {
+    createBillMatcher,
     matchBillTransactions,
     matchesBillConditions,
     suggestBillConditions,
@@ -79,13 +80,42 @@ assert.equal(
     true,
     "nonqualifying dates never reset the prior charge",
 );
+const competitor = {
+    ...rule,
+    id: "00000000-0000-4000-8000-000000000000",
+    sourceKey: "budget:other",
+    intervalDays: null,
+    intervalToleranceDays: 0,
+    seedTransactions: [],
+};
+assert.equal(
+    matchBillTransactions([competitor, rule], [seed]).get(key(seed))?.id,
+    rule.id,
+    "an explicit seed wins over a lower-sorted overlapping rule",
+);
+assert.equal(
+    matchBillTransactions([competitor, rule], [seed, october]).has(
+        key(october),
+    ),
+    false,
+    "overlapping automatic destinations remain unlinked",
+);
 assert.equal(
     matchBillTransactions(
-        [{ ...rule, id: "00000000-0000-4000-8000-000000000002" }, rule],
-        [seed, october],
-    ).get(key(october))?.id,
-    rule.id,
-    "conflicts are deterministic",
+        [
+            { ...competitor, seedTransactions: [transactionIdentity(seed)] },
+            rule,
+        ],
+        [seed],
+    ).size,
+    0,
+    "conflicting explicit owners remain unlinked",
+);
+assert.equal(
+    matchBillTransactions([{ ...rule, enabled: false }, competitor], [seed])
+        .size,
+    0,
+    "disabling a seed owner does not silently reassign its charge",
 );
 assert.equal(
     matchBillTransactions([{ ...rule, enabled: false }], [seed, october]).size,
@@ -93,8 +123,33 @@ assert.equal(
 );
 const suggested = suggestBillConditions([seed, october, november]);
 assert.equal(suggested.merchantId, "merchant");
-assert.equal(suggested.intervalDays, 31);
-assert.equal(suggested.intervalToleranceDays, 1);
+assert.equal(suggested.intervalDays, 30);
+assert.equal(suggested.intervalToleranceDays, 3);
+const pairSuggestion = suggestBillConditions([seed, october]);
+assert.equal(
+    matchBillTransactions(
+        [{ ...rule, ...pairSuggestion }],
+        [seed, october, november],
+    ).has(key(november)),
+    true,
+    "a 30-day example permits the next 31-day calendar month",
+);
+const shortMonth = charge("february", "2027-02-01"),
+    march = charge("march", "2027-03-01");
+assert.equal(
+    matchBillTransactions(
+        [
+            {
+                ...rule,
+                ...pairSuggestion,
+                seedTransactions: [transactionIdentity(shortMonth)],
+            },
+        ],
+        [shortMonth, march],
+    ).has(key(march)),
+    true,
+    "monthly defaults also permit 28-day February",
+);
 assert.deepEqual(suggested.descriptionKeywords, [
     "acme",
     "internet",
@@ -207,4 +262,38 @@ for (let i = 0; i < 100; i++) {
 }
 console.log(
     "Budget editor schema, suggestions and deterministic matcher checks passed",
+);
+
+const streaming = createBillMatcher([
+    { ...rule, intervalDays: 1, intervalToleranceDays: 0 },
+]);
+let last: string | null = null;
+for (let index = 0; index < 12000; index++) {
+    const day = new Date(Date.parse("2026-09-01") + index * 86400000)
+        .toISOString()
+        .slice(0, 10);
+    const row = index === 0 ? seed : charge(`history-${index}`, day);
+    last = streaming.match(row)?.id ?? null;
+}
+assert.equal(
+    last,
+    rule.id,
+    "interval state survives histories exceeding ten thousand charges",
+);
+
+assert.equal(
+    suggestBillConditions([
+        charge("q1", "2026-01-01"),
+        charge("q2", "2026-04-01"),
+    ]).intervalToleranceDays,
+    4,
+    "quarterly suggestions permit calendar variation",
+);
+assert.equal(
+    suggestBillConditions([
+        charge("x1", "2026-01-01"),
+        charge("x2", "2026-01-21"),
+    ]).intervalDays,
+    null,
+    "one unusual gap does not invent a repeating frequency",
 );

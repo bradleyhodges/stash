@@ -106,13 +106,52 @@ describe("budget allocation mutations", () => {
     });
     it("validates bounded JSON and uses only the session owner", async () => {
         expect((await POST(post({ ...body, user: "other" }))).status).toBe(400);
-        expect((await POST(post({ huge: "x".repeat(17000) }))).status).toBe(
-            413,
-        );
+        expect(
+            (
+                await POST(
+                    post(
+                        { huge: "x".repeat(1_048_576) },
+                        { "content-length": "2" },
+                    ),
+                )
+            ).status,
+        ).toBe(413);
         const response = await POST(post());
         expect(response.status).toBe(200);
         expect(mocks.write).toHaveBeenCalledExactlyOnceWith("owner", body);
         expect(response.headers.get("cache-control")).toBe("private, no-store");
+    });
+    it("accepts a complete fifty-item draft larger than the normal mutation limit", async () => {
+        const items = Array.from({ length: 50 }, (_, i) => ({
+            sourceKey: `budget:bill-${i}`,
+            category: "Utilities",
+            merchant: "A provider with a readable name",
+            accountId: null,
+            fundingSourceKey: null,
+            priority: "flexible",
+            budget: {
+                id: `bill-${i}`,
+                name: `Household recurring expense ${i}`,
+                direction: "expense",
+                amount: 123.45,
+                currency: "AUD",
+                frequency: "month",
+                nextDue: "2026-10-01",
+            },
+        }));
+        const draft = {
+            action: "items.save",
+            requestId: body.requestId,
+            expectedRevision: "initial",
+            items,
+            categoryOrder: ["Utilities"],
+            itemOrder: items.map((i) => i.sourceKey),
+        };
+        expect(Buffer.byteLength(JSON.stringify(draft))).toBeGreaterThan(
+            16_384,
+        );
+        expect((await POST(post(draft))).status).toBe(200);
+        expect(mocks.write).toHaveBeenCalledExactlyOnceWith("owner", draft);
     });
     it("reports safe validation errors and hides unexpected database diagnostics", async () => {
         mocks.write.mockRejectedValueOnce(

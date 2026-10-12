@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
                 { status: 403, headers },
             );
         const parsed = budgetPlanCommandSchema.safeParse(
-            await readWealthJson(request),
+            await readWealthJson(request, 1_048_576),
         );
         if (!parsed.success)
             return NextResponse.json(

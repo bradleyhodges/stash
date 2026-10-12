@@ -317,10 +317,23 @@ async function main() {
                             sourceKey: batchItem.sourceKey,
                             intervalDays: null,
                             intervalToleranceDays: 0,
+                            seedTransactions: [],
                         },
                     ],
                 };
                 await run(batchCommand);
+                await assert.rejects(
+                    () =>
+                        match({
+                            action: "rule.save",
+                            rule: {
+                                ...rule,
+                                id: batchRule,
+                                sourceKey: batchItem.sourceKey,
+                            },
+                        }),
+                    /already linked to another bill/,
+                );
                 assert.equal(
                     (
                         await sql`select id from public.budget_matching_rule where id=${batchRule}`
@@ -393,6 +406,57 @@ async function main() {
                     projection.statuses.get(item.sourceKey)?.status,
                     "not_paid",
                     "transfer annotations exclude matching",
+                );
+                // More than 10,000 eligible daily charges exercise real keyset pages and interval carryover.
+                // Empty descriptors avoid unrelated merchant enrichment jobs in this rollback fixture.
+                await sql`insert into public.redbark_transaction(id,user_redbark_id,account_id,payload,changed_at,observed_at)
+                    select 'history-'||i,${connection},${account},jsonb_build_object('date',case when i=499 then ('1990-01-01'::date+i+1)::text||'T00:00:00+14:00' when i=501 then ('1990-01-01'::date+i-1)::text||'T23:00:00-12:00' else ('1990-01-01'::date+i)::text end,'amount',jsonb_build_object('amount',-100,'currency','AUD'),'status','posted'),now(),now() from generate_series(0,10049) i`;
+                await match({
+                    action: "rule.save",
+                    rule: {
+                        ...rule,
+                        merchantName: null,
+                        amount: 1,
+                        amountTolerance: 0,
+                        intervalDays: 1,
+                        intervalToleranceDays: 0,
+                        descriptionKeywords: [],
+                        seedTransactions: [
+                            {
+                                connectionId: connection,
+                                accountId: account,
+                                transactionId: "history-0",
+                            },
+                        ],
+                    },
+                });
+                const finalDay = new Date(
+                    Date.parse("1990-01-01") + 10049 * 86400000,
+                )
+                    .toISOString()
+                    .slice(0, 10);
+                const followingDay = new Date(Date.parse(finalDay) + 86400000)
+                    .toISOString()
+                    .slice(0, 10);
+                projection = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    finalDay,
+                    followingDay,
+                );
+                assert.equal(
+                    projection.statuses.get(item.sourceKey)?.status,
+                    "paid",
+                    "long-lived rules survive 10,000 rows and timestamp reorderings across a page boundary",
+                );
+                assert.equal(
+                    projection.statuses.get(item.sourceKey)?.transactionCount,
+                    1,
+                );
+                assert.equal(
+                    projection.links.size,
+                    1,
+                    "history links are discarded outside the requested window",
                 );
                 await sql`update public.budget set deleted_at=now() where id=${budgetId}`;
                 assert.equal(

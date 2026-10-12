@@ -42,8 +42,11 @@ export class WealthAccessError extends Error {
     }
 }
 
-/** Read at most 16 KiB even when Content-Length is missing or inaccurate. */
-export async function readWealthJson(request: Request): Promise<unknown> {
+/** Count actual stream bytes; bulk endpoints may explicitly raise the 16 KiB default. */
+export async function readWealthJson(
+    request: Request,
+    maximumBytes = 16_384,
+): Promise<unknown> {
     if (
         !request.headers
             .get("content-type")
@@ -63,7 +66,7 @@ export async function readWealthJson(request: Request): Promise<unknown> {
             const chunk = await reader.read();
             if (chunk.done) break;
             size += chunk.value.byteLength;
-            if (size > 16_384) {
+            if (size > maximumBytes) {
                 await reader.cancel();
                 throw new WealthAccessError("Request is too large", 413);
             }

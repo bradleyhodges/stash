@@ -42,54 +42,68 @@ export function matchesBillConditions(
         )
     );
 }
-/** Stable rule IDs break conflicts; each booked charge belongs to at most one bill. */
+/** Stateful matching consumes chronological pages without retaining the owner's history. */
+export function createBillMatcher(rules: BillMatchingRule[]) {
+    const active = rules.filter((r) => r.enabled);
+    const previous = new Map<string, string>();
+    const reserved = new Map<string, BillMatchingRule[]>();
+    for (const rule of rules)
+        for (const seed of rule.seedTransactions) {
+            const key = billTransactionKey(seed);
+            reserved.set(key, [...(reserved.get(key) ?? []), rule]);
+        }
+    return {
+        match(row: BillTransaction): BillMatchingRule | null {
+            if (!isBillCharge(row)) return null;
+            const day = receiptDate(row.date);
+            if (!day) return null;
+            const explicit = reserved.get(
+                billTransactionKey(transactionIdentity(row)),
+            );
+            const candidates = explicit ?? active;
+            const eligible = candidates.filter((rule) => {
+                if (!rule.enabled || !matchesBillConditions(rule, row))
+                    return false;
+                if (explicit || rule.intervalDays === null) return true;
+                const prior = previous.get(rule.id);
+                return (
+                    !!prior &&
+                    Math.abs(
+                        (Date.parse(day) - Date.parse(prior)) / 86400000 -
+                            rule.intervalDays,
+                    ) <= rule.intervalToleranceDays
+                );
+            });
+            // Explicit ownership is never reassigned, and overlapping automatic rules remain ambiguous.
+            if ((explicit && explicit.length !== 1) || eligible.length !== 1)
+                return null;
+            const rule = eligible[0];
+            previous.set(rule.id, day);
+            return rule;
+        },
+    };
+}
+export function compareBillTransactions(
+    a: BillTransaction,
+    b: BillTransaction,
+) {
+    return (
+        (receiptDate(a.date) ?? "").localeCompare(receiptDate(b.date) ?? "") ||
+        billTransactionKey(transactionIdentity(a)).localeCompare(
+            billTransactionKey(transactionIdentity(b)),
+        )
+    );
+}
+/** A charge has one verified explicit source or one unambiguous automatic match. */
 export function matchBillTransactions(
     rules: BillMatchingRule[],
     transactions: BillTransaction[],
 ) {
+    const matcher = createBillMatcher(rules);
     const links = new Map<string, BillMatchingRule>();
-    const candidates = [...transactions]
-        .filter(isBillCharge)
-        .sort(
-            (a, b) =>
-                (receiptDate(a.date) ?? "").localeCompare(
-                    receiptDate(b.date) ?? "",
-                ) ||
-                billTransactionKey(transactionIdentity(a)).localeCompare(
-                    billTransactionKey(transactionIdentity(b)),
-                ),
-        );
-    const ordered = rules
-        .filter((r) => r.enabled)
-        .sort((a, b) => a.id.localeCompare(b.id));
-    const previous = new Map<string, string>();
-    const seeds = new Map(
-        ordered.map((r) => [
-            r.id,
-            new Set(r.seedTransactions.map(billTransactionKey)),
-        ]),
-    );
-    for (const row of candidates) {
-        const key = billTransactionKey(transactionIdentity(row));
-        const day = receiptDate(row.date);
-        if (!day) continue;
-        for (const rule of ordered) {
-            if (!matchesBillConditions(rule, row)) continue;
-            const seed = seeds.get(rule.id)?.has(key);
-            const prior = previous.get(rule.id);
-            if (rule.intervalDays !== null && !seed) {
-                if (!prior) continue;
-                const days = (Date.parse(day) - Date.parse(prior)) / 86400000;
-                if (
-                    Math.abs(days - rule.intervalDays) >
-                    rule.intervalToleranceDays
-                )
-                    continue;
-            }
-            links.set(key, rule);
-            previous.set(rule.id, day);
-            break;
-        }
+    for (const row of [...transactions].sort(compareBillTransactions)) {
+        const rule = matcher.match(row);
+        if (rule) links.set(billTransactionKey(transactionIdentity(row)), rule);
     }
     return links;
 }
@@ -147,20 +161,42 @@ export function suggestBillConditions(
     const intervals = days
         .slice(1)
         .map((d, i) => (Date.parse(d) - Date.parse(days[i])) / 86400000);
-    const intervalDays = intervals.length
+    const observedInterval = intervals.length
         ? Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length)
         : null;
     const tolerance =
-        intervalDays === null
+        observedInterval === null
             ? 0
             : Math.ceil(
-                  Math.max(...intervals.map((v) => Math.abs(v - intervalDays))),
+                  Math.max(
+                      ...intervals.map((v) => Math.abs(v - observedInterval)),
+                  ),
               );
+    // Calendar cadences vary with month lengths and payment processing days.
+    const cadence = intervals.length
+        ? [
+              { minimum: 7, maximum: 7, days: 7, tolerance: 1 },
+              { minimum: 14, maximum: 14, days: 14, tolerance: 2 },
+              { minimum: 28, maximum: 31, days: 30, tolerance: 3 },
+              { minimum: 59, maximum: 62, days: 61, tolerance: 4 },
+              { minimum: 89, maximum: 92, days: 91, tolerance: 4 },
+              { minimum: 181, maximum: 184, days: 183, tolerance: 4 },
+              { minimum: 365, maximum: 366, days: 365, tolerance: 2 },
+          ].find((candidate) =>
+              intervals.every(
+                  (days) =>
+                      days >= candidate.minimum && days <= candidate.maximum,
+              ),
+          )
+        : undefined;
+    const intervalDays =
+        cadence?.days ?? (intervals.length >= 2 ? observedInterval : null);
+    const intervalToleranceDays = cadence?.tolerance ?? tolerance;
     const validInterval =
         intervalDays !== null &&
         intervalDays <= 730 &&
-        tolerance < intervalDays &&
-        tolerance <= 60;
+        intervalToleranceDays < intervalDays &&
+        intervalToleranceDays <= 60;
     return {
         currency: first.currency.toUpperCase(),
         merchantId: commonId,
@@ -168,7 +204,7 @@ export function suggestBillConditions(
         amount,
         amountTolerance,
         intervalDays: validInterval ? intervalDays : null,
-        intervalToleranceDays: validInterval ? tolerance : 0,
+        intervalToleranceDays: validInterval ? intervalToleranceDays : 0,
         descriptionKeywords: words(first.description)
             .filter((w) => rows.every((r) => words(r.description).includes(w)))
             .slice(0, 12),
