@@ -1,8 +1,20 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Separator } from "@repo/design-system/components/separator";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@repo/design-system/components/tooltip";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
+import {
+    IconRefresh,
+    IconTrendingDown,
+    IconTrendingUp,
+} from "@tabler/icons-react";
+import { Fragment } from "react";
 import { money } from "@/lib/wealth/format";
 import { ProgressTrack } from "../shared/visuals";
 import { useBudgetPagePlan } from "./plan-provider";
@@ -28,57 +40,141 @@ export function BudgetTabsAside() {
     const missing = plan.entries.filter(
         (entry) => entry.active && entry.currency === "AUD" && entry.issue,
     ).length;
+
+    const budgetOnTrackVsCurrentMonthSpending = false;
+
     return (
-        <div className="relative flex min-w-0 flex-wrap items-center justify-end gap-4 py-2">
-            <div className="space-y-0.5">
-                <p className="font-medium text-[#717c9d] text-sm">
-                    Savings target
-                </p>
-                <span
-                    className={cn(
-                        "font-bold text-lg tabular-nums",
-                        font.figtree.className,
-                    )}
-                >
-                    {money(plan.monthlySavings)}
-                </span>
-            </div>
-            <Separator
-                orientation="vertical"
-                className="mx-2 w-0.5! rounded-[100px]!"
-            />
-            <div className="min-w-0 space-y-0.5">
-                <p className="font-medium text-[#717c9d] text-sm">Allocated</p>
-                {income > 0 && surplus !== null ? (
-                    <div className="flex flex-wrap items-center gap-6">
-                        <p
-                            className={cn(
-                                "font-bold text-lg tabular-nums",
-                                font.figtree.className,
-                            )}
-                        >
-                            {((allocated / income) * 100).toFixed(0)}%
+        <div className="relative flex h-auto w-fit shrink-0 flex-row items-center justify-end">
+            <div className="flex flex-row items-center justify-end py-2 xl:gap-x-24">
+                <div className="flex flex-row items-center gap-4 [&_>_*:last-child[data-slot='separator']]:hidden">
+                    {[
+                        {
+                            label: "Savings target",
+                            children: (
+                                <span
+                                    className={cn(
+                                        "font-bold text-lg tabular-nums",
+                                        font.figtree.className,
+                                    )}
+                                >
+                                    {money(plan.monthlySavings)}
+                                </span>
+                            ),
+                            showLabel: true,
+                        },
+                        {
+                            label: "Allocated",
+                            children: (
+                                <div className="flex flex-row items-center gap-6">
+                                    {income &&
+                                    income > 0 &&
+                                    surplus !== null ? (
+                                        <>
+                                            <p
+                                                className={cn(
+                                                    "font-bold text-lg tabular-nums",
+                                                    font.figtree.className,
+                                                )}
+                                            >
+                                                {(
+                                                    (allocated / income) *
+                                                    100
+                                                ).toFixed(0)}
+                                                %
+                                            </p>
+
+                                            <ProgressTrack
+                                                value={
+                                                    (allocated / income) * 100
+                                                }
+                                                label="Planned income allocated"
+                                                tone={
+                                                    (surplus ?? 0) < 0
+                                                        ? "amber"
+                                                        : "optimism"
+                                                }
+                                                className="h-2.5 min-w-28 lg:min-w-38 xl:min-w-48"
+                                                trackColor="#e8ebf1"
+                                            />
+                                        </>
+                                    ) : (
+                                        <span className="text-kumo-subtle text-sm leading-5">
+                                            {missing
+                                                ? `${missing} linked ${missing === 1 ? "source needs" : "sources need"} an amount or status review. Known amounts are shown above; available money is hidden until these are resolved.`
+                                                : plan?.allocations.some(
+                                                        (a) =>
+                                                            a.enabled &&
+                                                            a.issue,
+                                                    )
+                                                  ? "Review the linked goals in your savings allocations. Available money is hidden until these are resolved."
+                                                  : "Configure take-home pay and rent in Income to compare them with your regular costs."}
+                                        </span>
+                                    )}
+                                </div>
+                            ),
+                            showLabel: true,
+                        },
+                    ].map(({ label, children, showLabel }) => (
+                        <Fragment key={label}>
+                            <div key={label} className="space-y-0.5">
+                                {showLabel && (
+                                    <p className="font-medium text-[#717c9d] text-sm">
+                                        {label}
+                                    </p>
+                                )}
+                                {children}
+                            </div>
+
+                            <Separator
+                                orientation="vertical"
+                                className="mx-2 w-0.5! rounded-[100px]!"
+                            />
+                        </Fragment>
+                    ))}
+                </div>
+
+                <Tooltip>
+                    <TooltipTrigger
+                        render={
+                            <div
+                                tabIndex={0}
+                                role="button"
+                                className={cn(
+                                    "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 font-semibold text-[14px]",
+                                    budgetOnTrackVsCurrentMonthSpending
+                                        ? "border-green-600/10 bg-green-500/5 text-emerald-600"
+                                        : "border-red-600/10 bg-red-500/5 text-red-700",
+                                )}
+                            >
+                                {budgetOnTrackVsCurrentMonthSpending ? (
+                                    <>
+                                        <IconTrendingUp
+                                            stroke={2}
+                                            className="size-5"
+                                        />
+                                        <span>On track</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <IconTrendingDown
+                                            stroke={2}
+                                            className="size-5"
+                                        />
+                                        <span>Not on track</span>
+                                    </>
+                                )}
+                            </div>
+                        }
+                    />
+
+                    <TooltipContent className="max-w-58 text-center">
+                        <p>
+                            {budgetOnTrackVsCurrentMonthSpending
+                                ? "Your spending this month is on track with your budget!"
+                                : "You've spent more this month than you allocated in your budget 😟"}
                         </p>
-                        <ProgressTrack
-                            value={(allocated / income) * 100}
-                            label="Planned income allocated"
-                            tone={surplus < 0 ? "amber" : "optimism"}
-                            className="h-2.5 min-w-28 lg:min-w-38 xl:min-w-48"
-                            trackColor="#e8ebf1"
-                        />
-                    </div>
-                ) : (
-                    <p className="max-w-md text-kumo-subtle text-sm leading-5">
-                        {missing
-                            ? `${missing} linked ${missing === 1 ? "source needs" : "sources need"} an amount or status review. Known amounts are shown above; available money is hidden until these are resolved.`
-                            : plan.allocations.some(
-                                    (allocation) =>
-                                        allocation.enabled && allocation.issue,
-                                )
-                              ? "Review the linked goals in your savings allocations. Available money is hidden until these are resolved."
-                              : "Configure take-home pay and rent in Income to compare them with your regular costs."}
-                    </p>
-                )}
+                    </TooltipContent>
+                </Tooltip>
             </div>
         </div>
     );

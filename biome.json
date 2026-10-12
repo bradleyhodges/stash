@@ -119,6 +119,7 @@
             "!**/dist",
             "!**/build",
             "!**/.next",
+            "!**/.next-*",
             "!**/.basehub",
             "!**/.vercel",
             "!**/.pnpm",
