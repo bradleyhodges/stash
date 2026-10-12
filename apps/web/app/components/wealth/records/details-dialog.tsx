@@ -1,0 +1,74 @@
+"use client";
+
+import type { RecordDetail } from "@repo/database/records/types";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@repo/design-system/components/dialog";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+
+export function RecordDetailsDialog({
+    detail,
+    onClose,
+}: {
+    detail: Extract<RecordDetail, { kind: "employer" | "stripe" }>;
+    onClose: () => void;
+}) {
+    const name =
+        detail.kind === "employer"
+            ? detail.record.legalName
+            : detail.record.name;
+    const fields =
+        detail.kind === "employer"
+            ? [
+                  ["ABN", detail.record.abn],
+                  ["Website", detail.record.domain],
+              ]
+            : [
+                  ["Stripe account", detail.record.accountId],
+                  ["Mode", detail.record.livemode ? "Live" : "Test"],
+                  [
+                      "Connection",
+                      detail.record.disabledAt ? "Disconnected" : "Connected",
+                  ],
+              ];
+    return (
+        <Dialog
+            open
+            onOpenChange={(open) => {
+                if (!open) onClose();
+            }}
+        >
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>{name}</DialogTitle>
+                    <DialogDescription>
+                        {detail.kind === "employer"
+                            ? "Employer details used by your employment records."
+                            : "Connected account details from Stripe."}
+                    </DialogDescription>
+                </DialogHeader>
+                <dl className="space-y-3">
+                    {fields.map(([label, value]) => (
+                        <div
+                            className="flex flex-wrap justify-between gap-2"
+                            key={label}
+                        >
+                            <dt className="text-kumo-subtle">{label}</dt>
+                            <dd className="wrap-break-word">
+                                {value || "Not provided"}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <DialogFooter>
+                    <Button onClick={onClose}>Done</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

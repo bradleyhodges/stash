@@ -5,16 +5,20 @@ import { IconPencil } from "@tabler/icons-react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Goal } from "@/lib/wealth/types";
 import { CurrencyField } from "../forms/currency-field";
-import { EntryDialog } from "../forms/entry-dialog";
+import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText } from "../forms/values";
 
-export function GoalDialog({ goal }: { goal?: Goal }) {
+export function GoalDialog({
+    goal,
+    ...control
+}: { goal?: Goal } & EntryDialogControl) {
     const save = useWealthCommand();
     return (
         <EntryDialog
+            {...control}
             title={goal ? "Update savings goal" : "Add savings goal"}
             trigger={
                 goal ? (

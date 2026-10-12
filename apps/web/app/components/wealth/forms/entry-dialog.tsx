@@ -16,6 +16,7 @@ import {
     type ReactElement,
     type ReactNode,
     useCallback,
+    useEffect,
     useRef,
     useState,
 } from "react";
@@ -27,7 +28,10 @@ import motionStyles from "./form-motion.module.css";
 
 /** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
 export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
-    Pick<ComponentProps<typeof DialogContent>, "finalFocus">;
+    Pick<ComponentProps<typeof DialogContent>, "finalFocus"> & {
+        initiallyOpen?: boolean;
+        onClose?: () => void;
+    };
 
 /** Keeps a request key stable after a failed save, making a network retry safe. */
 export function EntryDialog({
@@ -47,6 +51,7 @@ export function EntryDialog({
     successMessage = "Saved",
     handle,
     finalFocus,
+    initiallyOpen = false,
 }: {
     title: string;
     description?: string;
@@ -63,7 +68,6 @@ export function EntryDialog({
         | "secondary-destructive";
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
     onOpen?: () => void;
-    onClose?: () => void;
     /** Covers controlled state that is not represented by a form control. */
     dirty?: boolean;
     /** Selection dialogs can exclude transient search controls from their dirty state. */
@@ -74,11 +78,14 @@ export function EntryDialog({
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const requestId = useRef("");
+    const openedInitially = useRef(false);
+    const dismissed = useRef(false);
     const popup = useRef<HTMLDivElement>(null);
     const form = useRef<HTMLFormElement | null>(null);
     const initialSnapshot = useRef<string | null>(null);
     const feedback = useDiscardFeedback();
     const isDirty = () =>
+        !dismissed.current &&
         Boolean(
             dirty ||
                 (trackFormChanges &&
@@ -86,6 +93,18 @@ export function EntryDialog({
                     initialSnapshot.current !== null &&
                     formSnapshot(form.current) !== initialSnapshot.current),
         );
+    const begin = useCallback(() => {
+        dismissed.current = false;
+        requestId.current = crypto.randomUUID();
+        setError(null);
+        onOpen?.();
+        setOpen(true);
+    }, [onOpen]);
+    useEffect(() => {
+        if (!initiallyOpen || openedInitially.current) return;
+        openedInitially.current = true;
+        begin();
+    }, [initiallyOpen, begin]);
     useUnsavedChanges(isDirty, open);
     const [currency, setCurrency] = useState("AUD");
     const readCurrency = useCallback((form: HTMLFormElement | null) => {
@@ -109,6 +128,7 @@ export function EntryDialog({
     );
     const close = () => {
         feedback.stop();
+        dismissed.current = true;
         setOpen(false);
         onClose?.();
     };
@@ -128,9 +148,8 @@ export function EntryDialog({
                     return;
                 }
                 if (next && !open) {
-                    requestId.current = crypto.randomUUID();
-                    setError(null);
-                    onOpen?.();
+                    begin();
+                    return;
                 }
                 if (!next && isDirty()) {
                     details.cancel();
@@ -144,7 +163,7 @@ export function EntryDialog({
                 setOpen(next);
             }}
         >
-            {!handle && (
+            {!handle && !initiallyOpen && (
                 <DialogTrigger
                     render={
                         trigger ?? (

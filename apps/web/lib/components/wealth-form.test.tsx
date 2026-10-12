@@ -74,6 +74,82 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 describe("guided wealth forms", () => {
+    it("opens a linked record directly and keeps one request key for retries", async () => {
+        const save = vi.fn().mockRejectedValueOnce(new Error("Try again"));
+        const opened = vi.fn();
+        const closed = vi.fn();
+        await act(async () =>
+            root.render(
+                <EntryDialog
+                    title="Edit linked record"
+                    initiallyOpen
+                    onOpen={opened}
+                    onClose={closed}
+                    onSubmit={save}
+                >
+                    <Field name="name" label="Name" defaultValue="House" />
+                </EntryDialog>,
+            ),
+        );
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        expect(
+            document.querySelector('[data-slot="dialog-trigger"]'),
+        ).toBeNull();
+        expect(opened).toHaveBeenCalledTimes(1);
+        const form = element<HTMLFormElement>("form");
+        await act(async () =>
+            form.dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+            "Try again",
+        );
+        expect(save.mock.calls[0][1]).toMatch(/^[a-f0-9-]{36}$/);
+        await act(async () =>
+            form.dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(save.mock.calls[1][1]).toBe(save.mock.calls[0][1]);
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it("clears the dirty navigation guard before closing a linked record", async () => {
+        const unload = new Event("beforeunload", { cancelable: true });
+        const closed = vi.fn(() => window.dispatchEvent(unload));
+        await act(async () =>
+            root.render(
+                <EntryDialog
+                    title="Edit linked record"
+                    initiallyOpen
+                    onClose={closed}
+                    onSubmit={vi.fn()}
+                >
+                    <Field name="name" label="Name" defaultValue="House" />
+                </EntryDialog>,
+            ),
+        );
+        const input = element<HTMLInputElement>('input[name="name"]');
+        await act(async () => {
+            input.value = "Updated house";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            element<HTMLButtonElement>('[data-slot="dialog-close"]').click();
+        });
+        expect(closed).not.toHaveBeenCalled();
+        expect(document.activeElement?.textContent).toBe("Cancel");
+        const cancel = Array.from(
+            document.querySelectorAll<HTMLButtonElement>(
+                '[role="dialog"] button',
+            ),
+        ).find((button) => button.textContent === "Cancel");
+        await act(async () => cancel?.click());
+        expect(closed).toHaveBeenCalledTimes(1);
+        expect(unload.defaultPrevented).toBe(false);
+    });
+
     it("detects partial unnamed date input but ignores the order of unchanged checkbox selections", () => {
         const form = document.createElement("form");
         form.innerHTML =

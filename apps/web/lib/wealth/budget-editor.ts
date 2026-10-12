@@ -7,6 +7,7 @@ import {
 } from "@repo/database/budget/editor-types";
 import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
+import type { Budget } from "@repo/database/wealth/types";
 
 export const BUDGET_CATEGORIES = [
     "Home & utilities",
@@ -35,6 +36,19 @@ export interface BudgetDraft {
     original: string;
     matchingRules: BillMatchingRule[];
     deletedBudgetIds: string[];
+}
+
+/** Read-only navigation metadata must not enter strict budget mutation payloads. */
+export function editableBudget({
+    id,
+    name,
+    direction,
+    amount,
+    currency,
+    frequency,
+    nextDue,
+}: Budget) {
+    return { id, name, direction, amount, currency, frequency, nextDue };
 }
 
 function fingerprint(
@@ -69,7 +83,7 @@ export function createBudgetDraft(plan: AllocationPlan): BudgetDraft {
                     : entry.accountId,
             fundingSourceKey: entry.fundingSourceKey,
             priority: entry.priority ?? DEFAULT_BUDGET_PRIORITY,
-            ...(entry.budget ? { budget: { ...entry.budget } } : {}),
+            ...(entry.budget ? { budget: editableBudget(entry.budget) } : {}),
         }),
     );
     const keys = new Set(items.map((item) => item.sourceKey));

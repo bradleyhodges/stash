@@ -7,7 +7,10 @@ import type {
     RentalInput,
 } from "@/lib/income/types";
 import { CurrencyField } from "../../wealth/forms/currency-field";
-import { EntryDialog } from "../../wealth/forms/entry-dialog";
+import {
+    EntryDialog,
+    type EntryDialogControl,
+} from "../../wealth/forms/entry-dialog";
 import { Field } from "../../wealth/forms/field";
 import { FormGrid, FormSection } from "../../wealth/forms/form-layout";
 import { RecurringAmount } from "../../wealth/forms/recurring-amount";
@@ -20,10 +23,11 @@ import { optionalText } from "../shared/values";
 export function RentalForm({
     state: initialState,
     rental,
+    ...control
 }: {
     state: IncomeState;
     rental?: RentalIncome;
-}) {
+} & EntryDialogControl) {
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
     const properties =
@@ -41,6 +45,7 @@ export function RentalForm({
     const save = useIncomeCommand();
     return (
         <EntryDialog
+            {...control}
             title={rental ? "Edit rental income" : "Add rental income"}
             trigger={
                 rental ? (

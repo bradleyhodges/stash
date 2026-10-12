@@ -2,7 +2,10 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type { Employment, IncomeState } from "@/lib/income/types";
-import { EntryDialog } from "../../wealth/forms/entry-dialog";
+import {
+    EntryDialog,
+    type EntryDialogControl,
+} from "../../wealth/forms/entry-dialog";
 import { AdditionalFields } from "./additional-fields";
 import { EmployerFields } from "./employer-fields";
 import { readEmployment } from "./input";
@@ -10,10 +13,11 @@ import { PayFields } from "./pay-fields";
 export function EmploymentForm({
     state: initialState,
     employment,
+    ...control
 }: {
     state: IncomeState;
     employment?: Employment;
-}) {
+} & EntryDialogControl) {
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
     const save = useIncomeCommand();
@@ -22,6 +26,7 @@ export function EmploymentForm({
         state.employers.find((row) => row.id === employment?.employerId);
     return (
         <EntryDialog
+            {...control}
             title={employment ? "Edit employment" : "Add employment"}
             trigger={
                 employment ? <Button variant="ghost">Edit</Button> : undefined

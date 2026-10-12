@@ -1,5 +1,6 @@
 "use client";
 
+import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { useId } from "react";
@@ -35,7 +36,7 @@ export function matchingDraft(
 
 export function draftRule(draft: MatchingDraft): BillMatchingRule {
     return {
-        ...draft.rule,
+        ...billRuleInput(draft.rule),
         merchantId: draft.merchant ? draft.rule.merchantId : null,
         merchantName: draft.merchant ? draft.rule.merchantName : null,
         amount: draft.amount ? draft.rule.amount : null,

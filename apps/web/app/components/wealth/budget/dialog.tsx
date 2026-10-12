@@ -6,7 +6,7 @@ import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Budget, Frequency } from "@/lib/wealth/types";
 import { CurrencyField } from "../forms/currency-field";
-import { EntryDialog } from "../forms/entry-dialog";
+import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { RecurringAmount } from "../forms/recurring-amount";
@@ -16,13 +16,15 @@ import { fieldNumber, fieldText, today } from "../forms/values";
 export function BudgetDialog({
     budget,
     direction = "expense",
+    ...control
 }: {
     budget?: Budget;
     direction?: Budget["direction"];
-}) {
+} & EntryDialogControl) {
     const save = useWealthCommand();
     return (
         <EntryDialog
+            {...control}
             title={budget ? "Edit budget item" : "Add budget item"}
             description="Employment, rental income and loan repayments are already included automatically. Add everyday spending, bills and other income here."
             trigger={

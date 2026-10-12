@@ -89,8 +89,9 @@ export function BillRuleDialog({
             )}
             onOpen={() => {
                 const next = rule ?? emptyRule();
-                setDraft(matchingDraft(next, source?.merchant));
-                setInitial(JSON.stringify(next));
+                const initialDraft = matchingDraft(next, source?.merchant);
+                setDraft(initialDraft);
+                setInitial(JSON.stringify(draftRule(initialDraft)));
                 setChosen(initialTransactions);
                 setSuggestionKey((key) => key + 1);
             }}

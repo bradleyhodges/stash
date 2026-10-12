@@ -8,7 +8,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
-import { EntryDialog } from "../forms/entry-dialog";
+import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
@@ -22,13 +22,14 @@ export function AllocationDialog({
     preset = "custom",
     goalId,
     compact = false,
+    ...control
 }: {
     plan: AllocationPlan;
     allocation?: SavingsAllocation;
     preset?: SavingsAllocation["preset"];
     goalId?: string;
     compact?: boolean;
-}) {
+} & EntryDialogControl) {
     const save = useBudgetPlanCommand();
     const startingMode =
         allocation?.mode ?? (preset === "cash_savings" ? "remainder" : "fixed");
@@ -49,6 +50,7 @@ export function AllocationDialog({
     const allocatedGoal = allocation?.goalId ?? goalId ?? null;
     return (
         <EntryDialog
+            {...control}
             title={
                 allocation
                     ? "Edit savings allocation"

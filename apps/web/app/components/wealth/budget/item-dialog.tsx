@@ -6,12 +6,13 @@ import {
     BUDGET_PRIORITIES,
     type BudgetEditorItem,
 } from "@repo/database/budget/editor-types";
+import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { type ReactElement, useEffect, useState } from "react";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
-import { BUDGET_CATEGORIES } from "@/lib/wealth/budget-editor";
+import { BUDGET_CATEGORIES, editableBudget } from "@/lib/wealth/budget-editor";
 import type { Frequency } from "@/lib/wealth/types";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -49,7 +50,8 @@ export function BudgetItemDialog({
         Boolean(item && JSON.stringify(item) !== initial) ||
         Boolean(
             localRule &&
-                JSON.stringify(localRule) !== JSON.stringify(existingRule),
+                JSON.stringify(billRuleInput(localRule)) !==
+                    JSON.stringify(existingRule && billRuleInput(existingRule)),
         );
     const setPreview = editor.setModalItem;
     const setModalDirty = editor.setModalDirty;
@@ -110,7 +112,7 @@ export function BudgetItemDialog({
                               fundingSourceKey: entry.fundingSourceKey,
                               priority: entry.priority ?? "flexible",
                               ...(entry.budget
-                                  ? { budget: { ...entry.budget } }
+                                  ? { budget: editableBudget(entry.budget) }
                                   : {}),
                           }
                         : {
@@ -307,7 +309,7 @@ export function BudgetItemDialog({
                     </FormGrid>
                     <Field
                         name="merchant"
-                        label="Payee / merchant"
+                        label="Payee"
                         maxLength={160}
                         value={item.merchant}
                         onChange={(event) =>

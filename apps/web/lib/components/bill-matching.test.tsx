@@ -1,5 +1,10 @@
 import { transactionIdentity } from "@repo/database/budget-matching/matcher";
-import type { BillConditions } from "@repo/database/budget-matching/types";
+import { billMatchingRuleSchema } from "@repo/database/budget-matching/schemas";
+import type {
+    BillConditions,
+    BillMatchingRule,
+} from "@repo/database/budget-matching/types";
+import { recordLink } from "@repo/database/records/links";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -254,4 +259,59 @@ it("offers non-AUD budget sources before choosing sample payments", async () => 
     expect(option).toBeDefined();
     await act(async () => option?.click());
     expect(document.body.textContent).toContain("Only booked expenses in USD");
+});
+
+it("keeps an API rule pristine on open and saves edits without its navigation metadata", async () => {
+    const rule: BillMatchingRule = {
+        ...conditions,
+        id: "11111111-1111-4111-8111-111111111111",
+        sourceKey: "budget:telco",
+        name: "Telco",
+        enabled: true,
+        seedTransactions: [
+            {
+                ...transactionIdentity(charge),
+                links: { account: recordLink("account", charge.accountId) },
+            },
+        ],
+        links: { source: recordLink("budget", "telco") },
+    };
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    rule={rule}
+                    source={{
+                        id: rule.sourceKey,
+                        name: rule.name,
+                        currency: "AUD",
+                    }}
+                    onApply={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Edit matching").click());
+    await act(async () => button("Close").click());
+    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
+    await act(async () => button("Edit matching").click());
+    const field = element<HTMLInputElement>('input[name="matchingName"]');
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(field, "Phone bill");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () =>
+        element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(selected).toHaveBeenCalledOnce();
+    const saved = selected.mock.calls[0][0];
+    expect(saved.name).toBe("Phone bill");
+    expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
+    expect(saved).not.toHaveProperty("links");
+    expect(saved.seedTransactions[0]).not.toHaveProperty("links");
 });

@@ -1,0 +1,10 @@
+import { RecordPage } from "@/app/components/wealth/records/record-page";
+
+export default async function Page({
+    params,
+}: {
+    params: Promise<{ id: string }>;
+}) {
+    const { id } = await params;
+    return <RecordPage kind="allocation" id={id} />;
+}

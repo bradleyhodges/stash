@@ -5,16 +5,20 @@ import { IconPencil } from "@tabler/icons-react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { SuperAccount } from "@/lib/wealth/types";
 import { CurrencyField } from "../forms/currency-field";
-import { EntryDialog } from "../forms/entry-dialog";
+import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 
-export function SuperDialog({ account }: { account?: SuperAccount }) {
+export function SuperDialog({
+    account,
+    ...control
+}: { account?: SuperAccount } & EntryDialogControl) {
     const save = useWealthCommand();
     return (
         <EntryDialog
+            {...control}
             title={account ? "Update super balance" : "Add super account"}
             trigger={
                 account ? (

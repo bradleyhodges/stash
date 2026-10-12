@@ -5,6 +5,7 @@ import type {
     BudgetEditorItem,
 } from "@repo/database/budget/editor-types";
 import { DEFAULT_BUDGET_COLUMNS } from "@repo/database/budget/editor-types";
+import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
@@ -202,7 +203,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 items: draft.items,
                 categoryOrder: draft.categoryOrder,
                 itemOrder: draft.itemOrder,
-                matchingRules: draft.matchingRules,
+                matchingRules: draft.matchingRules.map(billRuleInput),
                 deletedBudgetIds: draft.deletedBudgetIds,
             };
             const body = JSON.stringify(payload);

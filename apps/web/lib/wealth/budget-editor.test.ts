@@ -1,5 +1,6 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
+import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
 import { describe, expect, it } from "vitest";
 import {
     createBudgetDraft,
@@ -57,6 +58,20 @@ const plan = allocateBudget(
 );
 
 describe("budget edit session", () => {
+    it("keeps navigation metadata out of editable budget commands", () => {
+        const linked = {
+            ...plan,
+            entries: plan.entries.map((entry) => ({
+                ...entry,
+                budget: entry.budget
+                    ? { ...entry.budget, href: `/budget/${entry.budget.id}` }
+                    : undefined,
+            })),
+        };
+        const draft = createBudgetDraft(linked);
+        for (const item of draft.items)
+            expect(budgetEditorItemSchema.safeParse(item).success).toBe(true);
+    });
     it("recalculates annual bills and remaining savings before a save", () => {
         const draft = createBudgetDraft(plan);
         const bill = draft.items.find(
