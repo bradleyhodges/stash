@@ -1,6 +1,7 @@
 "use client";
 import { Tabs } from "@repo/design-system/components/tabs";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
+import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
@@ -17,19 +18,15 @@ export function HistoryContent({
     headers: Record<HistoryCollection, ReactNode>;
     notice: ReactNode;
 }) {
-    const [page, setPage] = useState(1);
-    const [view, setView] = useState<HistoryCollection>("snapshots");
+    const [view, setView] = useUrlTab<HistoryCollection>({
+        values: ["snapshots", "valuations", "liabilityPayments"],
+        defaultValue: "snapshots",
+    });
+    const [page, setPage] = useTabPage(view);
     const query = useWealth(page);
     const data = query.data;
     return (
-        <Tabs
-            value={view}
-            onValueChange={(value) => {
-                setView(value as typeof view);
-                setPage(1);
-            }}
-            className="gap-5"
-        >
+        <Tabs value={view} onValueChange={setView} className="gap-5">
             <ViewTabsList
                 label="History records"
                 items={[

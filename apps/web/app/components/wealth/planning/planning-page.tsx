@@ -1,9 +1,9 @@
-import { Tabs } from "@repo/design-system/components/tabs";
 import {
     IconCalculator,
     IconChartLine,
     IconCreditCard,
 } from "@tabler/icons-react";
+import { UrlTabs } from "../shared/url-tabs";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { Workspace } from "../shared/workspace";
 import { FireSection } from "./fire/section";
@@ -17,7 +17,11 @@ export function PlanningPage() {
             title="Planning"
             description="Compare scenarios in Australian dollars. Results are estimates."
         >
-            <Tabs defaultValue="tax" className="min-w-0 gap-5">
+            <UrlTabs
+                values={["tax", "fire", "loan"]}
+                defaultValue="tax"
+                className="min-w-0 gap-5"
+            >
                 <ViewTabsList
                     label="Planning tools"
                     items={[
@@ -62,7 +66,7 @@ export function PlanningPage() {
                 <ViewTabsPanel value="loan" keepMounted>
                     <LoanSection />
                 </ViewTabsPanel>
-            </Tabs>
+            </UrlTabs>
         </Workspace>
     );
 }

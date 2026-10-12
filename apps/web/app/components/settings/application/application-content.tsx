@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useState } from "react";
+import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useApplicationSettings } from "@/lib/notifications/client";
 import type { ApplicationSections } from "./sections";
 import { SettingsForm } from "./settings-form";
@@ -12,7 +13,10 @@ export function ApplicationContent({
     sections: ApplicationSections;
 }) {
     const [page, setPage] = useState(1);
-    const [tab, setTab] = useState("general");
+    const [tab, setTab] = useUrlTab({
+        values: ["general", "providers", "users", "activity"],
+        defaultValue: "general",
+    });
     const query = useApplicationSettings(page);
     if (query.isPending)
         return <p role="status">Loading application settings…</p>;

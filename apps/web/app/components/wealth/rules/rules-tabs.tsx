@@ -1,19 +1,23 @@
 "use client";
 
 import {
-    Tabs,
     TabsContent,
     TabsList,
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { BillMatchingRulesList } from "../matching/rules-list";
 import { Notice } from "../shared/notice";
+import { UrlTabs } from "../shared/url-tabs";
 import { AddRule } from "./add-rule";
 import { RulesContent } from "./rules-content";
 
 export function RulesTabs() {
     return (
-        <Tabs defaultValue="categories" className="space-y-4">
+        <UrlTabs
+            values={["categories", "bills"]}
+            defaultValue="categories"
+            className="space-y-4"
+        >
             <TabsList variant="line">
                 <TabsTrigger value="categories">Categorisation</TabsTrigger>
                 <TabsTrigger value="bills">Bill matching</TabsTrigger>
@@ -32,6 +36,6 @@ export function RulesTabs() {
             <TabsContent value="bills">
                 <BillMatchingRulesList />
             </TabsContent>
-        </Tabs>
+        </UrlTabs>
     );
 }

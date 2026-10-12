@@ -1,8 +1,9 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Tabs } from "@repo/design-system/components/tabs";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { useIncome } from "@/lib/income/client";
+import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useLinkedRecord } from "@/lib/wealth/use-linked-record";
 import { CollectionFooter } from "../wealth/shared/collection-footer";
 import { LoadState } from "../wealth/shared/load-state";
@@ -23,8 +24,13 @@ export function IncomeContent({
     initialSection?: IncomeSection;
     headings: Record<IncomeSection, ReactNode>;
 }) {
-    const [section, setSection] = useState<IncomeSection>(initialSection);
-    const [page, setPage] = useState(1);
+    const [section, setSection] = useUrlTab<IncomeSection>({
+        values: ["employment", "rental", "receipts", "rules", "stripe"],
+        defaultValue: initialSection,
+        queryKey: "section",
+        recordPrefixes: { employment: "employment-" },
+    });
+    const [page, setPage] = useTabPage(section);
     const query = useIncome(page, section === "stripe");
     const state = query.data;
     const missingRecord = useLinkedRecord({
@@ -85,10 +91,7 @@ export function IncomeContent({
             )}
             <Tabs
                 value={section}
-                onValueChange={(value) => {
-                    setSection(value as IncomeSection);
-                    setPage(1);
-                }}
+                onValueChange={setSection}
                 className="min-w-0 gap-5"
             >
                 <ViewTabsList

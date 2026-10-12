@@ -1,5 +1,4 @@
 import {
-    Tabs,
     TabsContent,
     TabsList,
     TabsTrigger,
@@ -28,6 +27,7 @@ import {
     SectionTitle,
 } from "@/app/components/wealth/shared/section";
 import { TextLink } from "@/app/components/wealth/shared/text-link";
+import { UrlTabs } from "@/app/components/wealth/shared/url-tabs";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
 import { requireWealthUser } from "@/lib/wealth/server";
@@ -44,7 +44,8 @@ export async function BudgetPage() {
                 icon={<IconWallet aria-hidden="true" />}
                 actions={<BudgetEditToggle />}
             >
-                <Tabs
+                <UrlTabs
+                    values={["overview", "items"]}
                     defaultValue="overview"
                     className="relative w-full flex-1"
                 >
@@ -249,7 +250,7 @@ export async function BudgetPage() {
                             <BudgetItems categoryIcons={categoryIcons} />
                         </BudgetPlanContent>
                     </TabsContent>
-                </Tabs>
+                </UrlTabs>
             </Workspace>
         </BudgetPlanProvider>
     );

@@ -1,7 +1,8 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { useState } from "react";
+import { channels } from "@repo/notifications/schemas";
+import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useNotificationSettings } from "@/lib/notifications/client";
 import { PreferencesForm } from "./preferences-form";
 import type { NotificationSections } from "./sections";
@@ -12,7 +13,10 @@ export function NotificationsContent({
     sections: NotificationSections;
 }) {
     const query = useNotificationSettings();
-    const [tab, setTab] = useState("email");
+    const [tab, setTab] = useUrlTab({
+        values: channels,
+        defaultValue: "email",
+    });
     if (query.isPending)
         return <p role="status">Loading your notification settings…</p>;
     if (query.isError)
