@@ -65,7 +65,7 @@ export function FormFilters({
                 <ListSelectField
                     label="Account type"
                     groupLabel="Account type"
-                    value={filters.type}
+                    value={filters.type || null}
                     onValueChange={(value) =>
                         onChange({ ...filters, type: value ?? "" })
                     }
@@ -75,7 +75,7 @@ export function FormFilters({
                         <IconFilter stroke={2} className="size-4 opacity-60" />
                     }
                     items={[
-                        { label: "All types", value: "" },
+                        { label: "All types", value: null },
                         ...accountTypes.map((type) => ({
                             label: accountTypeLabel(type),
                             value: type,
@@ -86,7 +86,7 @@ export function FormFilters({
                 <ListSelectField
                     label="Balance status"
                     groupLabel="Balance status"
-                    value={filters.health === "all" ? "" : filters.health}
+                    value={filters.health === "all" ? null : filters.health}
                     onValueChange={(value) =>
                         onChange({
                             ...filters,
@@ -99,7 +99,7 @@ export function FormFilters({
                         <IconFilter stroke={2} className="size-4 opacity-60" />
                     }
                     items={[
-                        { label: "All balances", value: "" },
+                        { label: "All balances", value: null },
                         { label: "Needs attention", value: "attention" },
                     ]}
                 />

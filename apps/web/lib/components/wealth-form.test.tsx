@@ -258,7 +258,7 @@ describe("guided wealth forms", () => {
         expect(container.querySelectorAll("li img")).toHaveLength(1);
     });
 
-    it("uses a custom select while preserving empty options and numeric defaults", async () => {
+    it("uses null placeholder values while preserving form and numeric defaults", async () => {
         await act(async () =>
             root.render(
                 <form>
@@ -279,8 +279,13 @@ describe("guided wealth forms", () => {
         );
         expect(container.querySelector("select")).toBeNull();
         const form = element<HTMLFormElement>("form");
+        const triggers = container.querySelectorAll(
+            '[data-slot="select-trigger"]',
+        );
         expect(new FormData(form).get("loan")).toBe("");
         expect(new FormData(form).get("weekday")).toBe("0");
+        expect(triggers[0]?.hasAttribute("data-placeholder")).toBe(true);
+        expect(triggers[1]?.hasAttribute("data-placeholder")).toBe(false);
         expect(container.textContent).toContain("No linked loan");
         expect(container.textContent).toContain("Monday");
     });

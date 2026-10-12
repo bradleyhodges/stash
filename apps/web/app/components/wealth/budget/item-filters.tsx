@@ -63,10 +63,12 @@ export function BudgetFilters({
                 <ListSelectField
                     label="Plan source"
                     showLabel={false}
-                    value={filters.source}
-                    onValueChange={(value) => onChange("source", String(value))}
+                    value={filters.source === "all" ? null : filters.source}
+                    onValueChange={(value) =>
+                        onChange("source", value ?? "all")
+                    }
                     items={[
-                        { value: "all", label: "All sources" },
+                        { value: null, label: "All sources" },
                         ...Object.entries(planSources).map(
                             ([value, label]) => ({
                                 value,
@@ -83,12 +85,12 @@ export function BudgetFilters({
                 <ListSelectField
                     label="Budget category"
                     showLabel={false}
-                    value={filters.category}
+                    value={filters.category === "all" ? null : filters.category}
                     onValueChange={(value) =>
-                        onChange("category", String(value))
+                        onChange("category", value ?? "all")
                     }
                     items={[
-                        { value: "all", label: "All categories" },
+                        { value: null, label: "All categories" },
                         ...[...new Set(entries.map((entry) => entry.category))]
                             .sort()
                             .map((value) => ({ value, label: value })),
@@ -101,12 +103,12 @@ export function BudgetFilters({
                 <ListSelectField
                     label="Budget account"
                     showLabel={false}
-                    value={filters.account}
+                    value={filters.account === "all" ? null : filters.account}
                     onValueChange={(value) =>
-                        onChange("account", String(value))
+                        onChange("account", value ?? "all")
                     }
                     items={[
-                        { value: "all", label: "All accounts" },
+                        { value: null, label: "All accounts" },
                         { value: "unassigned", label: "Needs an account" },
                         ...accounts
                             .filter((account) =>

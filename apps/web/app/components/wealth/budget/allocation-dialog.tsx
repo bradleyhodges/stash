@@ -46,7 +46,7 @@ export function AllocationDialog({
                 (a) => a.goalId === g.id && a.id !== allocation?.id,
             ),
     );
-    const allocatedGoal = allocation?.goalId ?? goalId ?? "";
+    const allocatedGoal = allocation?.goalId ?? goalId ?? null;
     return (
         <EntryDialog
             title={
@@ -155,9 +155,9 @@ export function AllocationDialog({
             <ListSelectField
                 name="accountId"
                 label="Savings destination"
-                defaultValue={allocation?.accountId ?? ""}
+                defaultValue={allocation?.accountId ?? null}
                 items={[
-                    { value: "", label: "Choose an account later" },
+                    { value: null, label: "Choose an account later" },
                     ...accounts.map((a) => ({ value: a.id, label: a.name })),
                     ...(allocation?.accountId &&
                     !accounts.some((a) => a.id === allocation.accountId)
@@ -177,7 +177,7 @@ export function AllocationDialog({
                     label="Linked savings goal (optional)"
                     defaultValue={allocatedGoal}
                     items={[
-                        { value: "", label: "No linked goal" },
+                        { value: null, label: "No linked goal" },
                         ...goals.map((g) => ({ value: g.id, label: g.name })),
                         ...(allocatedGoal &&
                         !goals.some((g) => g.id === allocatedGoal)

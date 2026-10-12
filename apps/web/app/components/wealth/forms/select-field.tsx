@@ -20,9 +20,9 @@ type SelectFieldHelp = {
     help?: string;
     showLabel?: boolean;
 };
-type Choice = { label: string; value: string; disabled?: boolean };
+type Choice = { label: string; value: string | null; disabled?: boolean };
 type SelectFieldProps = Omit<
-    SelectRootProps<string>,
+    SelectRootProps<string | null>,
     "children" | "items" | "value" | "defaultValue" | "onValueChange"
 > &
     SelectFieldHelp & {
@@ -56,19 +56,23 @@ function optionChoices(children: ReactNode): Choice[] {
             }>(child)
         )
             return [];
-        if (child.type === "option")
+        if (child.type === "option") {
+            const value = child.props.value ?? optionText(child.props.children);
             return [
                 {
                     label:
                         child.props.label ?? optionText(child.props.children),
-                    value: String(
-                        child.props.value ?? optionText(child.props.children),
-                    ),
+                    value: value === "" ? null : String(value),
                     disabled: child.props.disabled,
                 },
             ];
+        }
         return optionChoices(child.props.children);
     });
+}
+
+function selectValue(value: string | number | null) {
+    return value === null || value === "" ? null : String(value);
 }
 
 export function SelectField({
@@ -84,13 +88,13 @@ export function SelectField({
         <ListSelectField
             {...props}
             items={choices}
-            value={value === undefined ? undefined : String(value ?? "")}
+            value={value === undefined ? undefined : selectValue(value)}
             onValueChange={(next) => onValueChange?.(next ?? "")}
             defaultValue={
-                defaultValue === undefined || defaultValue === null
+                defaultValue === undefined
                     ? (choices.find((choice) => !choice.disabled)?.value ??
                       null)
-                    : String(defaultValue)
+                    : selectValue(defaultValue)
             }
         />
     );
@@ -104,34 +108,21 @@ export function ListSelectField({
     items,
     icon,
     groupLabel,
-    replacePlaceholderValue,
-    onValueChange,
     containerClassName,
     className,
     ...props
-}: Omit<SelectRootProps<string>, "items"> & {
+}: Omit<SelectRootProps<string | null>, "items"> & {
     label: string;
     hint?: string;
     help?: string;
     showLabel?: boolean;
     icon?: ReactNode;
     groupLabel?: string;
-    replacePlaceholderValue?: string;
     items: Choice[];
     containerClassName?: string;
     className?: string;
 }) {
     const id = useId();
-
-    const valueChangeHandler: SelectRootProps<string>["onValueChange"] = (
-        value,
-        eventDetails,
-    ) => {
-        if (value === "" && replacePlaceholderValue !== undefined) {
-            return onValueChange?.(replacePlaceholderValue, eventDetails);
-        }
-        return onValueChange?.(value, eventDetails);
-    };
 
     return (
         <div
@@ -162,18 +153,12 @@ export function ListSelectField({
                 )}
             </div>
 
-            <Select<string>
-                items={items}
-                onValueChange={valueChangeHandler}
-                {...props}
-            >
+            <Select<string | null> items={items} {...props}>
                 <SelectTrigger
                     id={id}
                     aria-describedby={hint ? `${id}-hint` : undefined}
                     className={cn(
                         "w-full min-w-0 font-semibold text-base data-placeholder:text-muted-foreground",
-                        /** If the current value is "all", we will treat it as a placeholder */
-                        // value === "all" && "data-placeholder:text-kumo-subtle",
                         className,
                     )}
                 >
@@ -189,7 +174,7 @@ export function ListSelectField({
                             {items.map((item) => (
                                 <SelectItem
                                     className="min-h-10 px-3 text-[15px]"
-                                    key={`${id}-${item.value}`}
+                                    key={`${id}-${String(item.value)}`}
                                     disabled={item.disabled}
                                     value={item.value}
                                 >
@@ -201,7 +186,7 @@ export function ListSelectField({
                         items.map((item) => (
                             <SelectItem
                                 className="min-h-10 px-3 text-[15px]"
-                                key={`${id}-${item.value}`}
+                                key={`${id}-${String(item.value)}`}
                                 disabled={item.disabled}
                                 value={item.value}
                             >

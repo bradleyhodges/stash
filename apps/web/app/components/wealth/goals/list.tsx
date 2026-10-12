@@ -71,10 +71,10 @@ export function GoalsList({
                         <ListSelectField
                             label="Goal status"
                             showLabel={false}
-                            value={status}
-                            onValueChange={(value) => setStatus(String(value))}
+                            value={status === "all" ? null : status}
+                            onValueChange={(value) => setStatus(value ?? "all")}
                             items={[
-                                { value: "all", label: "All goals" },
+                                { value: null, label: "All goals" },
                                 { value: "active", label: "In progress" },
                                 { value: "complete", label: "Target reached" },
                                 { value: "overdue", label: "Past target date" },

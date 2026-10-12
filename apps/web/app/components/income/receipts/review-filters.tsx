@@ -33,10 +33,12 @@ export function ReviewFilters({
                 />
                 <SelectField
                     label="Attribution on this page"
-                    value={review}
-                    onValueChange={(value) => setReview(value as ReceiptReview)}
+                    value={review === "all" ? null : review}
+                    onValueChange={(value) =>
+                        setReview((value || "all") as ReceiptReview)
+                    }
                 >
-                    <option value="all">All receipts</option>
+                    <option value="">All receipts</option>
                     <option value="review">Unassigned or needs review</option>
                     <option value="matched">Matched to income</option>
                 </SelectField>

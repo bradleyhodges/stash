@@ -128,9 +128,9 @@ export function BudgetAssignmentDialog({
                             ? "Income arrives in"
                             : "Paid from account"
                     }
-                    defaultValue={entry.accountId ?? ""}
+                    defaultValue={entry.accountId ?? null}
                     items={[
-                        { value: "", label: "Choose an account later" },
+                        { value: null, label: "Choose an account later" },
                         ...available.map((a) => ({
                             value: a.id,
                             label: a.name,
@@ -152,9 +152,9 @@ export function BudgetAssignmentDialog({
                 <ListSelectField
                     name="fundingSourceKey"
                     label="Funded by"
-                    defaultValue={entry.fundingSourceKey ?? ""}
+                    defaultValue={entry.fundingSourceKey ?? null}
                     items={[
-                        { value: "", label: "Share across all income" },
+                        { value: null, label: "Share across all income" },
                         ...incomes.map((e) => ({ value: e.id, label: e.name })),
                         ...(entry.fundingSourceKey &&
                         !incomes.some((e) => e.id === entry.fundingSourceKey)
