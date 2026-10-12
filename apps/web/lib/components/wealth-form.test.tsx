@@ -11,6 +11,7 @@ import {
 } from "vitest";
 import { AssetCard } from "../../app/components/wealth/assets/asset-card";
 import { AssetLoanSelector } from "../../app/components/wealth/assets/asset-loan-links";
+import { formSnapshot } from "../../app/components/wealth/forms/discard-feedback";
 import { EntryDialog } from "../../app/components/wealth/forms/entry-dialog";
 import { Field } from "../../app/components/wealth/forms/field";
 import {
@@ -73,6 +74,84 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 describe("guided wealth forms", () => {
+    it("detects partial unnamed date input but ignores the order of unchanged checkbox selections", () => {
+        const form = document.createElement("form");
+        form.innerHTML =
+            '<input id="date" value=""><input type="hidden" name="date" value=""><input type="checkbox" name="loans" value="one" checked><input type="checkbox" name="loans" value="two" checked>';
+        const before = formSnapshot(form);
+        const checkbox = form.querySelector('input[value="one"]');
+        const date = form.querySelector<HTMLInputElement>("#date");
+        if (!checkbox || !date) throw new Error("Missing fixture controls");
+        form.append(checkbox);
+        expect(formSnapshot(form)).toBe(before);
+        date.id = "remounted-date";
+        expect(formSnapshot(form)).toBe(before);
+        date.value = "12/";
+        expect(formSnapshot(form)).not.toBe(before);
+    });
+    it("requires Cancel to dismiss changed fields and permits dismissal after reverting", async () => {
+        await act(async () =>
+            root.render(
+                <EntryDialog title="Edit bill" onSubmit={vi.fn()}>
+                    <Field name="name" label="Name" defaultValue="Internet" />
+                </EntryDialog>,
+            ),
+        );
+        await act(async () =>
+            element<HTMLButtonElement>('[data-slot="dialog-trigger"]').click(),
+        );
+        const input = element<HTMLInputElement>('input[name="name"]');
+        await act(async () => {
+            input.value = "Mobile";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            element<HTMLButtonElement>('[data-slot="dialog-close"]').click();
+        });
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        expect(document.activeElement?.textContent).toBe("Cancel");
+        await act(async () => {
+            input.value = "Internet";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            element<HTMLButtonElement>('[data-slot="dialog-close"]').click();
+        });
+        expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
+    });
+
+    it("allows Cancel to discard a dirty form", async () => {
+        await act(async () =>
+            root.render(
+                <EntryDialog title="Edit bill" onSubmit={vi.fn()}>
+                    <Field name="name" label="Name" defaultValue="Internet" />
+                </EntryDialog>,
+            ),
+        );
+        await act(async () =>
+            element<HTMLButtonElement>('[data-slot="dialog-trigger"]').click(),
+        );
+        const input = element<HTMLInputElement>('input[name="name"]');
+        await act(async () => {
+            input.value = "Mobile";
+            input.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "Escape",
+                    bubbles: true,
+                    cancelable: true,
+                }),
+            );
+        });
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        const cancel = Array.from(
+            document.querySelectorAll<HTMLButtonElement>(
+                '[role="dialog"] button',
+            ),
+        ).find((button) => button.textContent === "Cancel");
+        await act(async () => cancel?.click());
+        expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
+    });
+
     it("lets a child interaction consume Escape before dismissing its dialog", async () => {
         const submit = vi.fn();
         const render = (escapeDismissDisabled: boolean) =>

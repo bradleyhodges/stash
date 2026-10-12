@@ -18,6 +18,7 @@ export function PropertyCoverDialog({ asset }: { asset: Asset }) {
     const existing = asset.coverPhotoUrl ?? null;
     return (
         <EntryDialog
+            dirty={Boolean(file) || remove}
             title="Property cover photo"
             description={asset.name}
             trigger={

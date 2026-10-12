@@ -16,11 +16,13 @@ import {
     type ReactElement,
     type ReactNode,
     useCallback,
+    useEffect,
     useRef,
     useState,
 } from "react";
 import { toast } from "sonner";
 import { FormCurrency } from "./currency-context";
+import { formSnapshot, useDiscardFeedback } from "./discard-feedback";
 import motionStyles from "./form-motion.module.css";
 
 /** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
@@ -39,6 +41,10 @@ export function EntryDialog({
     buttonStyle = "primary",
     onSubmit,
     onOpen,
+    onClose,
+    dirty = false,
+    trackFormChanges = true,
+    successMessage = "Saved",
     handle,
     finalFocus,
 }: {
@@ -57,18 +63,65 @@ export function EntryDialog({
         | "secondary-destructive";
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
     onOpen?: () => void;
+    onClose?: () => void;
+    /** Covers controlled state that is not represented by a form control. */
+    dirty?: boolean;
+    /** Selection dialogs can exclude transient search controls from their dirty state. */
+    trackFormChanges?: boolean;
+    successMessage?: string;
 } & EntryDialogControl) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const requestId = useRef("");
     const popup = useRef<HTMLDivElement>(null);
+    const form = useRef<HTMLFormElement | null>(null);
+    const initialSnapshot = useRef<string | null>(null);
+    const feedback = useDiscardFeedback();
+    useEffect(() => {
+        if (!open) return;
+        const beforeUnload = (event: BeforeUnloadEvent) => {
+            if (
+                !dirty &&
+                !(
+                    trackFormChanges &&
+                    form.current &&
+                    initialSnapshot.current !== null &&
+                    formSnapshot(form.current) !== initialSnapshot.current
+                )
+            )
+                return;
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", beforeUnload);
+        return () => window.removeEventListener("beforeunload", beforeUnload);
+    }, [open, dirty, trackFormChanges]);
     const [currency, setCurrency] = useState("AUD");
     const readCurrency = useCallback((form: HTMLFormElement | null) => {
         if (!form) return;
         const value = String(new FormData(form).get("currency") ?? "AUD");
         if (/^[A-Z]{3}$/.test(value)) setCurrency(value);
     }, []);
+    const attachForm = useCallback(
+        (node: HTMLFormElement | null) => {
+            form.current = node;
+            readCurrency(node);
+            if (node) {
+                initialSnapshot.current = formSnapshot(node);
+                queueMicrotask(() => {
+                    if (form.current === node)
+                        initialSnapshot.current = formSnapshot(node);
+                });
+            }
+        },
+        [readCurrency],
+    );
+    const close = () => {
+        feedback.stop();
+        setOpen(false);
+        onClose?.();
+    };
     return (
         <Dialog
             handle={handle}
@@ -88,6 +141,23 @@ export function EntryDialog({
                     requestId.current = crypto.randomUUID();
                     setError(null);
                     onOpen?.();
+                }
+                if (
+                    !next &&
+                    (dirty ||
+                        (trackFormChanges &&
+                            form.current &&
+                            initialSnapshot.current !== null &&
+                            formSnapshot(form.current) !==
+                                initialSnapshot.current))
+                ) {
+                    details.cancel();
+                    feedback.signal();
+                    return;
+                }
+                if (!next) {
+                    close();
+                    return;
                 }
                 setOpen(next);
             }}
@@ -137,7 +207,7 @@ export function EntryDialog({
                     )}
                 </DialogHeader>
                 <form
-                    ref={readCurrency}
+                    ref={attachForm}
                     onChange={(event) => readCurrency(event.currentTarget)}
                     aria-busy={pending}
                     onSubmit={async (event) => {
@@ -150,8 +220,8 @@ export function EntryDialog({
                         setError(null);
                         try {
                             await onSubmit(data, requestId.current);
-                            setOpen(false);
-                            toast.success("Saved");
+                            close();
+                            toast.success(successMessage);
                         } catch (failure) {
                             setError(
                                 failure instanceof Error
@@ -184,10 +254,11 @@ export function EntryDialog({
                     </div>
                     <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
                         <Button
+                            ref={feedback.button}
                             type="button"
                             variant="secondary"
                             disabled={pending}
-                            onClick={() => setOpen(false)}
+                            onClick={close}
                             className="min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]"
                         >
                             Cancel
