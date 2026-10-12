@@ -14,7 +14,7 @@ import {
     IconPlus,
 } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { money } from "@/lib/wealth/format";
 import { BudgetGridRow, periodFactor } from "./grid-row";
 import { BudgetItemDialog } from "./item-dialog";
@@ -22,12 +22,14 @@ import { useBudgetEditor } from "./plan-provider";
 
 export function BudgetCategoryGroup({
     category,
+    icon,
     entries,
     index,
     columns,
     plan,
 }: {
     category: string;
+    icon?: ReactNode;
     entries: RoutedEntry[];
     index: number;
     columns: BudgetColumn[];
@@ -108,6 +110,7 @@ export function BudgetCategoryGroup({
                                     )}
                                 />
                             )}
+                            {icon}
                             {category}
                         </button>
                         <span className="ml-2 font-normal text-kumo-subtle text-xs tabular-nums">

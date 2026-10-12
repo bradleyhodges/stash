@@ -87,3 +87,16 @@ The gate applies to the changed surface; browser and hardware limits remain expl
 | Code-comment hygiene | PASS: comments explain non-obvious ownership, retries, portal events, calendar inputs or matching boundaries; no placeholder implementation or debugging statements added |
 
 Physical haptics cannot be verified on this desktop. The rapid-tap pattern uses the existing haptics hook, with reduced-motion and cleanup handling covered in tests. No frontend production deployment or Git push was performed.
+
+## Category icon enhancement
+
+Budget headings now use the `tabler_icon` import name from the owner's active, non-deleted Redbark category with the same name. Blank and unknown icon names render nothing. Duplicate names prefer the newest configured category. Icons render as server components, so the browser receives the configured SVGs without the full icon catalogue. The database types and an idempotent migration record the column already present in the connected database; no category data was changed.
+
+Visual purpose: 18px icons inherit the heading colour and sit beside the label to aid scanning. Empty categories retain their existing muted treatment. The existing ENERGY 1 / RHYTHM 1 / MOTION 2 direction is unchanged; these icons add no motion.
+
+- `pnpm exec vitest run lib/wealth/budget-category-icons.test.ts`: 12 passed, including unknown names, markup-like input, filled icons, owner scoping and unavailable categories.
+- `pnpm exec vitest run --config vitest.components.config.mts lib/components/budget-editor.test.tsx`: 8 passed.
+- `pnpm exec tsc --noEmit`, scoped Biome checks, `git diff --cached --check` and `pnpm exec next build`: passed. The existing metadataBase warning remains.
+- Browser verification: Insurance, Transport and Shopping show their configured icons in edit mode; other headings remain text-only. Read mode and return from clean edit mode work. Screenshot: `budget-category-icons.jpg` in the existing local visualization folder. No budget changes were saved.
+- Scope gate PASS: only icon wiring, lookup, types, migration and regression coverage are staged; the user's concurrent table/account styling edits remain unstaged.
+- Visual gate PASS: database-selected icons, inherited colours, decorative accessibility semantics, unchanged controls and animation, no placeholders or new dependencies; live desktop inspection and the production build passed.

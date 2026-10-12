@@ -29,8 +29,13 @@ import {
 } from "@/app/components/wealth/shared/section";
 import { TextLink } from "@/app/components/wealth/shared/text-link";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
+import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
+import { requireWealthUser } from "@/lib/wealth/server";
 
-export function BudgetPage() {
+export async function BudgetPage() {
+    const categoryIcons = await readBudgetCategoryIcons(
+        await requireWealthUser(),
+    );
     return (
         <BudgetPlanProvider>
             <Workspace
@@ -241,7 +246,7 @@ export function BudgetPage() {
 
                     <TabsContent value="items">
                         <BudgetPlanContent>
-                            <BudgetItems />
+                            <BudgetItems categoryIcons={categoryIcons} />
                         </BudgetPlanContent>
                     </TabsContent>
                 </Tabs>

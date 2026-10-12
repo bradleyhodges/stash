@@ -11,7 +11,7 @@ import {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { BudgetDraft } from "@/lib/wealth/budget-editor";
 import {
     type BudgetSort,
@@ -38,7 +38,11 @@ const plugins: DragDropManagerInput["plugins"] = (defaults) => [
     }),
 ];
 
-export function BudgetItems() {
+export function BudgetItems({
+    categoryIcons = {},
+}: {
+    categoryIcons?: Record<string, ReactNode>;
+}) {
     const editor = useBudgetEditor();
     const plan = editor.preview;
     const [filters, setFilters] = useState(initialBudgetFilters);
@@ -275,6 +279,16 @@ export function BudgetItems() {
                                         <BudgetCategoryGroup
                                             key={group.category}
                                             {...group}
+                                            icon={
+                                                Object.hasOwn(
+                                                    categoryIcons,
+                                                    group.category,
+                                                )
+                                                    ? categoryIcons[
+                                                          group.category
+                                                      ]
+                                                    : undefined
+                                            }
                                             index={index}
                                             columns={columns}
                                             plan={plan}

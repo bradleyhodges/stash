@@ -1801,6 +1801,7 @@ export type Database = {
                     payload: Json;
                     position: number | null;
                     source_parent_id: string | null;
+                    tabler_icon: string | null;
                     user_redbark_id: string;
                 };
                 Insert: {
@@ -1816,6 +1817,7 @@ export type Database = {
                     payload: Json;
                     position?: number | null;
                     source_parent_id?: string | null;
+                    tabler_icon?: string | null;
                     user_redbark_id: string;
                 };
                 Update: {
@@ -1831,6 +1833,7 @@ export type Database = {
                     payload?: Json;
                     position?: number | null;
                     source_parent_id?: string | null;
+                    tabler_icon?: string | null;
                     user_redbark_id?: string;
                 };
                 Relationships: [
