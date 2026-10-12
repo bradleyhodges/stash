@@ -19,6 +19,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
+import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
 import { BankLogo } from "../shared/bank-logo";
@@ -115,9 +116,11 @@ export function BudgetGridRow({
     const { ref, handleRef, isDragging } = useSortable({
         id: entry.id,
         index,
-        group: `category:${entry.category}`,
-        type: "budget-item",
-        accept: "budget-item",
+        group: budgetGroupId(entry),
+        type:
+            entry.direction === "income" ? "budget-income-item" : "budget-item",
+        accept:
+            entry.direction === "income" ? "budget-income-item" : "budget-item",
         disabled: !editor.editing || editor.saving,
         transition: reduced ? null : { duration: 180 },
         data: { label: entry.name },

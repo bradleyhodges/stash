@@ -4,7 +4,11 @@ import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type { PlanSource } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconSearch } from "@tabler/icons-react";
-import type { BudgetItemFilters } from "@/lib/wealth/budget-view";
+import {
+    type BudgetItemFilters,
+    budgetGroups,
+    initialBudgetFilters,
+} from "@/lib/wealth/budget-view";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 
@@ -31,9 +35,15 @@ export function BudgetFilters({
             key: "category" as const,
             label: "Categories",
             all: "All categories",
-            items: [...new Set(plan.entries.map((entry) => entry.category))]
-                .sort()
-                .map((value) => ({ value, label: value })),
+            items: budgetGroups(plan, [], [], initialBudgetFilters, null, false)
+                .sort((a, b) =>
+                    a.income !== b.income
+                        ? a.income
+                            ? -1
+                            : 1
+                        : a.category.localeCompare(b.category),
+                )
+                .map((group) => ({ value: group.id, label: group.category })),
         },
         {
             key: "cadence" as const,

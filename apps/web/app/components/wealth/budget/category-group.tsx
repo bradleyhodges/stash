@@ -22,6 +22,8 @@ import { useBudgetEditor } from "./plan-provider";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 export function BudgetCategoryGroup({
+    id,
+    income,
     category,
     icon,
     entries,
@@ -29,6 +31,8 @@ export function BudgetCategoryGroup({
     columns,
     plan,
 }: {
+    id: string;
+    income: boolean;
     category: string;
     icon?: ReactNode;
     entries: RoutedEntry[];
@@ -40,13 +44,18 @@ export function BudgetCategoryGroup({
     const reduced = useReducedMotion();
     const [collapsed, setCollapsed] = useState(false);
     const { ref, handleRef, isDragging, isDropTarget } = useSortable({
-        id: `category:${category}`,
+        id,
         index,
-        group: "budget-categories",
-        type: "budget-category",
-        accept: ["budget-category", "budget-item"],
+        group: income ? "budget-income" : "budget-categories",
+        type: income ? "budget-income" : "budget-category",
+        accept: income
+            ? ["budget-income-item"]
+            : ["budget-category", "budget-item"],
         collisionPriority: -1,
-        disabled: !editor.editing || editor.saving,
+        disabled: {
+            draggable: income || !editor.editing || editor.saving,
+            droppable: !editor.editing || editor.saving,
+        },
         transition: reduced ? null : { duration: 180 },
         data: { label: category },
     });
@@ -94,12 +103,14 @@ export function BudgetCategoryGroup({
                             ref={handleRef}
                             variant="ghost"
                             shape="square"
-                            hidden={!editor.editing}
-                            disabled={!editor.editing || editor.saving}
+                            hidden={income || !editor.editing}
+                            disabled={
+                                income || !editor.editing || editor.saving
+                            }
                             aria-label={`Move ${category} category`}
                             className={cn(
                                 "min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing",
-                                !editor.editing && "hidden",
+                                (income || !editor.editing) && "hidden",
                             )}
                             icon={<IconGripVertical className="size-4" />}
                         />
@@ -168,7 +179,8 @@ export function BudgetCategoryGroup({
                             className="px-3 py-2"
                         >
                             <BudgetItemDialog
-                                category={category}
+                                category={income ? undefined : category}
+                                direction={income ? "income" : "expense"}
                                 trigger={
                                     <Button
                                         variant="ghost"

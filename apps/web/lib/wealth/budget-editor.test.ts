@@ -3,10 +3,12 @@ import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
 import { describe, expect, it } from "vitest";
 import {
+    budgetDraftGroups,
     createBudgetDraft,
     draftChanged,
     moveDraftItem,
     previewBudgetDraft,
+    reorderBudgetDraft,
     setDraftItem,
 } from "./budget-editor";
 import { budgetGroups, initialBudgetFilters } from "./budget-view";
@@ -66,6 +68,68 @@ plan.categories = ["Groceries", "Insurance", "Pets"].map((name) => ({
 }));
 
 describe("budget edit session", () => {
+    it("keeps reordered income together across source categories after reload", () => {
+        const [income, expense] = plan.entries;
+        const current = {
+            ...plan,
+            entries: [
+                { ...income, category: "Salary" },
+                {
+                    ...income,
+                    id: "rental:rent",
+                    budget: undefined,
+                    source: "rental" as const,
+                    category: "Rental income",
+                },
+                expense,
+            ],
+        };
+        const draft = createBudgetDraft(current);
+        const groups = budgetDraftGroups(draft);
+        const next = reorderBudgetDraft(draft, {
+            ...groups,
+            income: ["rental:rent", income.id],
+        });
+        expect(next.items.map((item) => item.category)).toEqual(
+            draft.items.map((item) => item.category),
+        );
+        expect(draftChanged(next)).toBe(true);
+        expect(draftChanged(reorderBudgetDraft(next, groups))).toBe(false);
+        const reloaded = createBudgetDraft({
+            ...current,
+            editor: {
+                revision: "saved",
+                itemOrder: next.itemOrder,
+                categoryOrder: next.categoryOrder,
+                visibleColumns: next.visibleColumns,
+                showCategoryTotals: false,
+                showCents: true,
+            },
+        });
+        expect(budgetDraftGroups(reloaded).income).toEqual([
+            "rental:rent",
+            income.id,
+        ]);
+        expect(draftChanged(reloaded)).toBe(false);
+        expect(
+            reorderBudgetDraft(draft, {
+                ...groups,
+                income: [],
+                "category:Uncategorised": [
+                    income.id,
+                    "rental:rent",
+                    expense.id,
+                ],
+            }),
+        ).toBe(draft);
+        expect(
+            reorderBudgetDraft(draft, {
+                ...groups,
+                income: [...groups.income, expense.id],
+                "category:Uncategorised": [],
+            }),
+        ).toBe(draft);
+    });
     it("initializes only catalogue and occupied categories, preserving saved order and the clean draft", () => {
         const current = {
             ...plan,

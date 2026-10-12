@@ -12,7 +12,11 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, useRef, useState } from "react";
-import type { BudgetDraft } from "@/lib/wealth/budget-editor";
+import {
+    type BudgetDraft,
+    budgetDraftGroups,
+    reorderBudgetDraft,
+} from "@/lib/wealth/budget-editor";
 import {
     type BudgetSort,
     budgetGroups,
@@ -123,48 +127,21 @@ export function BudgetItems({
                         snapshot.current = editor.draft;
                     }}
                     onDragOver={(event) => {
-                        if (event.operation.source?.type !== "budget-item")
+                        if (
+                            event.operation.source?.type !== "budget-item" &&
+                            event.operation.source?.type !==
+                                "budget-income-item"
+                        )
                             return;
                         editor.setDraft((current) => {
                             if (!current) return current;
-                            const grouped = Object.fromEntries(
-                                current.categoryOrder.map((category) => [
-                                    `category:${category}`,
-                                    current.itemOrder.filter(
-                                        (id) =>
-                                            current.items.find(
-                                                (item) => item.sourceKey === id,
-                                            )?.category === category,
-                                    ),
-                                ]),
-                            );
+                            const grouped = budgetDraftGroups(current);
                             const next = move(grouped, event);
                             if (
                                 JSON.stringify(next) === JSON.stringify(grouped)
                             )
                                 return current;
-                            const categoryFor = new Map(
-                                Object.entries(next).flatMap(
-                                    ([category, ids]) =>
-                                        ids.map(
-                                            (id) =>
-                                                [
-                                                    id,
-                                                    category.slice(9),
-                                                ] as const,
-                                        ),
-                                ),
-                            );
-                            return {
-                                ...current,
-                                items: current.items.map((item) => ({
-                                    ...item,
-                                    category:
-                                        categoryFor.get(item.sourceKey) ??
-                                        item.category,
-                                })),
-                                itemOrder: Object.values(next).flat(),
-                            };
+                            return reorderBudgetDraft(current, next);
                         });
                     }}
                     onDragEnd={(event) => {
@@ -173,22 +150,29 @@ export function BudgetItems({
                             return;
                         }
                         if (event.operation.source?.type === "budget-category")
-                            editor.setDraft((current) =>
-                                current
-                                    ? {
-                                          ...current,
-                                          categoryOrder: move(
-                                              current.categoryOrder.map(
-                                                  (category) =>
-                                                      `category:${category}`,
-                                              ),
-                                              event,
-                                          ).map((category) =>
-                                              category.slice(9),
-                                          ),
-                                      }
-                                    : current,
-                            );
+                            editor.setDraft((current) => {
+                                if (!current) return current;
+                                const movable = groups.filter(
+                                    (group) => !group.income,
+                                );
+                                const visible = new Set(
+                                    movable.map((group) => group.category),
+                                );
+                                const reordered = move(
+                                    movable.map((group) => group.id),
+                                    event,
+                                ).map((id) => id.slice(9));
+                                let index = 0;
+                                return {
+                                    ...current,
+                                    categoryOrder: current.categoryOrder.map(
+                                        (category) =>
+                                            visible.has(category)
+                                                ? reordered[index++]
+                                                : category,
+                                    ),
+                                };
+                            });
                     }}
                 >
                     <div
@@ -288,7 +272,7 @@ export function BudgetItems({
                                     </thead>
                                     {groups.map((group, index) => (
                                         <BudgetCategoryGroup
-                                            key={group.category}
+                                            key={group.id}
                                             {...group}
                                             icon={
                                                 <BudgetCategoryIcon
@@ -305,7 +289,7 @@ export function BudgetItems({
                                                     }
                                                 />
                                             }
-                                            index={index}
+                                            index={group.income ? 0 : index - 1}
                                             columns={columns}
                                             plan={plan}
                                         />

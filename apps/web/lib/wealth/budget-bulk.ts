@@ -1,5 +1,5 @@
 import type { BudgetPriority } from "@repo/database/budget/editor-types";
-import type { BudgetDraft } from "./budget-editor";
+import { type BudgetDraft, budgetDraftGroups } from "./budget-editor";
 
 export type BudgetBulkAction =
     | { type: "category"; category: string }
@@ -37,9 +37,6 @@ export function applyBudgetBulkAction(
                 ? { ...item, category: action.category }
                 : item,
         );
-        const categories = new Map(
-            items.map((item) => [item.sourceKey, item.category]),
-        );
         const order = [
             ...draft.itemOrder.filter((key) => !moved.has(key)),
             ...draft.itemOrder.filter((key) => moved.has(key)),
@@ -47,9 +44,9 @@ export function applyBudgetBulkAction(
         return {
             ...draft,
             items,
-            itemOrder: draft.categoryOrder.flatMap((category) =>
-                order.filter((key) => categories.get(key) === category),
-            ),
+            itemOrder: Object.values(
+                budgetDraftGroups({ ...draft, items, itemOrder: order }),
+            ).flat(),
         };
     }
     if (

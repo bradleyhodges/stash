@@ -7,7 +7,11 @@ import {
     type BudgetColumn,
 } from "@repo/database/budget/editor-types";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import { budgetCategoryNames } from "./budget-categories";
+import {
+    BUDGET_INCOME_GROUP,
+    budgetCategoryNames,
+    budgetGroupId,
+} from "./budget-categories";
 
 export interface BudgetItemFilters {
     search: string;
@@ -61,7 +65,7 @@ export function budgetGroups(
             (!entry.endDate || entry.endDate >= plan.asOf) &&
             (editing ||
                 ((filters.category === "all" ||
-                    entry.category === filters.category) &&
+                    budgetGroupId(entry) === filters.category) &&
                     (filters.cadence === "all" ||
                         entry.frequency === filters.cadence) &&
                     (filters.priority === "all" ||
@@ -121,10 +125,21 @@ export function budgetGroups(
             a.name.localeCompare(b.name)
         );
     });
-    return budgetCategoryNames({ ...plan, entries: rows }, categories)
-        .map((category) => ({
-            category,
-            entries: rows.filter((row) => row.category === category),
-        }))
-        .filter((group) => editing || group.entries.length);
+    const expenses = rows.filter((row) => row.direction === "expense");
+    return [
+        {
+            id: BUDGET_INCOME_GROUP,
+            category: "Income",
+            income: true,
+            entries: rows.filter((row) => row.direction === "income"),
+        },
+        ...budgetCategoryNames({ ...plan, entries: expenses }, categories).map(
+            (category) => ({
+                id: `category:${category}`,
+                category,
+                income: false,
+                entries: expenses.filter((row) => row.category === category),
+            }),
+        ),
+    ].filter((group) => editing || group.entries.length);
 }

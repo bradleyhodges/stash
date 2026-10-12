@@ -104,3 +104,81 @@ describe("budget amount columns", () => {
         expect(sorted("percent")).toEqual(["budget:weekly", "budget:annual"]);
     });
 });
+
+describe("budget income grouping", () => {
+    const current: AllocationPlan = {
+        ...plan,
+        entries: [
+            { ...plan.entries[0], category: "Bills" },
+            { ...plan.entries[1], category: "Salary" },
+            {
+                ...plan.entries[0],
+                id: "employment:salary",
+                category: "Salary",
+                direction: "income",
+                source: "employment",
+            },
+            {
+                ...plan.entries[1],
+                id: "rental:rent",
+                category: "Rental income",
+                direction: "income",
+                source: "rental",
+            },
+        ],
+    };
+    it("pins income above ordered expenses without changing source categories", () => {
+        for (const editing of [false, true]) {
+            const groups = budgetGroups(
+                current,
+                ["Bills", "Salary", "Rental income"],
+                ["rental:rent", "employment:salary"],
+                initialBudgetFilters,
+                null,
+                editing,
+            );
+            expect(groups[0].category).toBe("Income");
+            expect(groups[0].entries.map((entry) => entry.id)).toEqual([
+                "rental:rent",
+                "employment:salary",
+            ]);
+            expect(groups[0].entries.map((entry) => entry.category)).toEqual([
+                "Rental income",
+                "Salary",
+            ]);
+            expect(
+                groups
+                    .find((group) => group.category === "Salary")
+                    ?.entries.map((entry) => entry.id),
+            ).toEqual(["budget:weekly"]);
+            expect(
+                groups.some((group) => group.category === "Rental income"),
+            ).toBe(false);
+        }
+    });
+    it("filters all income together and keeps it first when sorting amounts", () => {
+        const income = budgetGroups(
+            current,
+            [],
+            [],
+            { ...initialBudgetFilters, category: "income" },
+            { column: "amount", direction: "asc" },
+            false,
+        );
+        expect(income.map((group) => group.category)).toEqual(["Income"]);
+        expect(income[0].entries.map((entry) => entry.id)).toEqual([
+            "rental:rent",
+            "employment:salary",
+        ]);
+        expect(
+            budgetGroups(
+                current,
+                [],
+                [],
+                initialBudgetFilters,
+                { column: "amount", direction: "desc" },
+                false,
+            )[0].category,
+        ).toBe("Income");
+    });
+});

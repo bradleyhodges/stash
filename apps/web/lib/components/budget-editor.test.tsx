@@ -160,6 +160,84 @@ afterEach(async () => {
 });
 
 describe("budget table display preferences", () => {
+    it("pins Income in view and edit mode with a disabled heading handle and movable rows", async () => {
+        const firstGroup = () =>
+            container
+                .querySelector("tbody[data-budget-category]")
+                ?.getAttribute("data-budget-category");
+        expect(firstGroup()).toBe("Income");
+        await act(async () => session.beginEdit());
+        expect(firstGroup()).toBe("Income");
+        const handle = element<HTMLButtonElement>(
+            'button[aria-label="Move Income category"]',
+        );
+        expect(handle.hidden).toBe(true);
+        expect(handle.disabled).toBe(true);
+        expect(
+            element<HTMLButtonElement>('button[aria-label="Move Income"]')
+                .hidden,
+        ).toBe(false);
+        await act(async () =>
+            session.setDraft((draft) =>
+                draft
+                    ? {
+                          ...draft,
+                          categoryOrder: [...draft.categoryOrder].reverse(),
+                      }
+                    : draft,
+            ),
+        );
+        expect(firstGroup()).toBe("Income");
+    });
+    it("starts additions in the Income group as income and cancels the preview cleanly", async () => {
+        await act(async () => session.beginEdit());
+        await act(async () => button("Add item to Income").click());
+        await input('input[name="name"]', "Other income");
+        await input('input[name="amount"]', "75");
+        expect(session.preview?.monthlyIncome).toBe(1075);
+        expect(session.preview?.monthlyExpenses).toBe(100);
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        await act(async () =>
+            button("Cancel", element('[role="dialog"]')).click(),
+        );
+        expect(session.preview?.monthlyIncome).toBe(1000);
+        expect(session.dirty).toBe(false);
+    });
+    it("keeps the dialog mounted when switching an expense to income, then regroups on Apply", async () => {
+        await act(async () =>
+            element<HTMLButtonElement>(
+                'button[aria-label="Edit Internet"]',
+            ).click(),
+        );
+        const label = Array.from(
+            document.querySelectorAll<HTMLLabelElement>("label"),
+        ).find((label) => label.textContent === "Type");
+        const control = label && document.getElementById(label.htmlFor);
+        if (!control) throw new Error("Missing type control");
+        await act(async () => control.click());
+        const option = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="option"]'),
+        ).find((option) => option.textContent?.includes("Other income"));
+        if (!option) throw new Error("Missing income option");
+        await act(async () => option.click());
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        await act(async () =>
+            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(
+            element(`[data-budget-item="budget:${billId}"]`).closest("tbody")
+                ?.dataset.budgetCategory,
+        ).toBe("Income");
+        expect(session.preview?.monthlyIncome).toBe(1100);
+        expect(session.preview?.monthlyExpenses).toBe(0);
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
     const category = () =>
         element<HTMLTableSectionElement>(
             '[data-budget-category="Home & utilities"]',

@@ -84,10 +84,18 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         const current = draft.items.find(
             (item) => item.sourceKey === modalItem.sourceKey,
         );
-        // A row owns its dialog: regroup only after Apply so category edits cannot unmount it.
+        // A row owns its dialog: regroup only after Apply so category/type edits cannot unmount it.
         return setDraftItem(draft, {
             ...modalItem,
             category: current?.category ?? modalItem.category,
+            ...(modalItem.budget && current?.budget
+                ? {
+                      budget: {
+                          ...modalItem.budget,
+                          direction: current.budget.direction,
+                      },
+                  }
+                : {}),
         });
     }, [draft, modalItem]);
     const preview = useMemo(

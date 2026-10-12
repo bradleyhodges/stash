@@ -28,10 +28,12 @@ import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 export function BudgetItemDialog({
     entry,
     category,
+    direction = "expense",
     trigger,
 }: {
     entry?: RoutedEntry;
     category?: string;
+    direction?: "income" | "expense";
     trigger?: ReactElement;
 }) {
     const editor = useBudgetEditor();
@@ -123,7 +125,7 @@ export function BudgetItemDialog({
                               budget: {
                                   id,
                                   name: "",
-                                  direction: "expense",
+                                  direction,
                                   amount: 0,
                                   currency: "AUD",
                                   frequency: "month",

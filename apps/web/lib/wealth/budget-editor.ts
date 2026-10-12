@@ -10,7 +10,11 @@ import {
 import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import type { Budget } from "@repo/database/wealth/types";
-import { budgetCategoryNames } from "./budget-categories";
+import {
+    BUDGET_INCOME_GROUP,
+    budgetCategoryNames,
+    budgetGroupId,
+} from "./budget-categories";
 
 export interface BudgetDraft {
     base: AllocationPlan;
@@ -94,20 +98,72 @@ export function createBudgetDraft(
         deletedBudgetIds: [] as string[],
         visibleColumns: [...visibleColumns],
     };
-    // Global order is canonical by category; dragging without a visible move must stay clean.
-    draft.itemOrder = draft.categoryOrder.flatMap((category) =>
-        draft.itemOrder.filter(
-            (key) =>
-                items.find((item) => item.sourceKey === key)?.category ===
-                category,
-        ),
-    );
+    // Match displayed groups so a drag without a visible move leaves the draft clean.
+    draft.itemOrder = Object.values(budgetDraftGroups(draft)).flat();
     draft.original = fingerprint(draft);
     return draft;
 }
 
 export const draftChanged = (draft: BudgetDraft) =>
     fingerprint(draft) !== draft.original;
+
+/** Preserve income order across its source categories, including after a saved reload. */
+export function budgetDraftGroups(
+    draft: BudgetDraft,
+): Record<string, string[]> {
+    const directions = new Map(
+        draft.base.entries.map((entry) => [entry.id, entry.direction]),
+    );
+    const groupFor = new Map(
+        draft.items.map((item) => [
+            item.sourceKey,
+            budgetGroupId({
+                category: item.category,
+                direction:
+                    item.budget?.direction ??
+                    directions.get(item.sourceKey) ??
+                    "expense",
+            }),
+        ]),
+    );
+    const groups: Record<string, string[]> = Object.fromEntries([
+        [BUDGET_INCOME_GROUP, []],
+        ...draft.categoryOrder.map((category) => [`category:${category}`, []]),
+    ]);
+    for (const key of draft.itemOrder) {
+        const group = groupFor.get(key);
+        if (group) {
+            groups[group] ??= [];
+            groups[group].push(key);
+        }
+    }
+    return groups;
+}
+
+/** Reordering Income never rewrites a source category or changes an item's direction. */
+export function reorderBudgetDraft(
+    draft: BudgetDraft,
+    groups: Record<string, string[]>,
+): BudgetDraft {
+    const income = new Set(budgetDraftGroups(draft)[BUDGET_INCOME_GROUP]);
+    const categoryFor = new Map<string, string>();
+    for (const [group, keys] of Object.entries(groups)) {
+        for (const key of keys) {
+            if (income.has(key) !== (group === BUDGET_INCOME_GROUP))
+                return draft;
+            if (group !== BUDGET_INCOME_GROUP)
+                categoryFor.set(key, group.slice(9));
+        }
+    }
+    return {
+        ...draft,
+        items: draft.items.map((item) => ({
+            ...item,
+            category: categoryFor.get(item.sourceKey) ?? item.category,
+        })),
+        itemOrder: Object.values(groups).flat(),
+    };
+}
 
 export function setDraftItem(
     draft: BudgetDraft,
