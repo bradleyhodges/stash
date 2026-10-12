@@ -61,6 +61,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState({}, "", "/");
     api.mutate.mockResolvedValue(undefined);
     api.currentPushHash.mockResolvedValue(null);
     api.unsubscribeCurrentPush.mockResolvedValue(undefined);
@@ -181,6 +182,17 @@ async function choose(label: string, option: string) {
 }
 
 describe("notification preferences", () => {
+    it("restores a linked channel and updates the URL when selecting another channel", async () => {
+        window.history.replaceState({}, "", "/settings/notifications#discord");
+        await render(<NotificationsPage />);
+        expect(button("Discord (0)").getAttribute("aria-selected")).toBe(
+            "true",
+        );
+        await click("Email (0)");
+        expect(window.location.pathname + window.location.hash).toBe(
+            "/settings/notifications#email",
+        );
+    });
     it("retains saved webhook credentials when blank and sends explicit replacements and removals", async () => {
         await render(<NotificationsPage />);
         await submit();
@@ -243,6 +255,7 @@ describe("notification preferences", () => {
             phone.dispatchEvent(new Event("invalid", { cancelable: true })),
         );
         expect(button("SMS (0)").getAttribute("aria-selected")).toBe("true");
+        expect(window.location.hash).toBe("#sms");
         expect(field("Private channel webhook")).not.toBeNull();
     });
     it("validates alert preferences and exposes save failures without clearing the draft", async () => {
@@ -389,6 +402,7 @@ describe("application settings", () => {
             button("Notification providers").getAttribute("aria-selected"),
         ).toBe("true");
         expect(button("SMS").getAttribute("aria-selected")).toBe("true");
+        expect(window.location.hash).toBe("#providers");
         await act(async () =>
             field("Application name").dispatchEvent(
                 new Event("invalid", { cancelable: true }),
