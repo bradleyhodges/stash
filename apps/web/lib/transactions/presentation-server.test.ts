@@ -1,7 +1,14 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ context: vi.fn(), classify: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    context: vi.fn(),
+    classify: vi.fn(),
+    bills: vi.fn(),
+}));
+vi.mock("@repo/database/budget-matching/read", () => ({
+    readBillMatchingProjection: mocks.bills,
+}));
 vi.mock("@repo/database/income/read", () => ({ incomeContext: mocks.context }));
 vi.mock("@repo/database/income/receipts", () => ({
     classifyIncomeCandidates: mocks.classify,
@@ -41,6 +48,11 @@ const receipt = (id: string, target: unknown) => ({
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    mocks.bills.mockResolvedValue({
+        links: new Map(),
+        sources: [],
+        statuses: new Map(),
+    });
     mocks.context.mockResolvedValue({
         employmentDtos: [
             {
@@ -58,6 +70,41 @@ beforeEach(() => {
             },
         ],
     });
+});
+it("links matched bill charges to their source and preserves the bank description", async () => {
+    const charge = { ...row("bill"), amount: -100 };
+    const rule = { id: "rule", sourceKey: "budget:internet" };
+    mocks.bills.mockResolvedValue({
+        links: new Map([
+            [
+                JSON.stringify([
+                    charge.connectionId,
+                    charge.accountId,
+                    charge.id,
+                ]),
+                rule,
+            ],
+        ]),
+        sources: [{ rule, name: "Internet" }],
+        statuses: new Map(),
+    });
+    const [result] = await presentTransactions(
+        {} as SupabaseClient,
+        "owner",
+        [charge],
+        [],
+    );
+    expect(result.presentation).toEqual({
+        label: "Payment for Internet",
+        kind: "bill",
+        logo: null,
+        link: {
+            prefix: "Payment for",
+            name: "Internet",
+            href: "/budget#budget-internet",
+        },
+    });
+    expect(result.description).toBe(charge.description);
 });
 it("uses existing income matches, property names and raw descriptions", async () => {
     mocks.classify.mockResolvedValue([

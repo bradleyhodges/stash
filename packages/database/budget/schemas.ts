@@ -1,4 +1,8 @@
 import { z } from "zod/v4";
+import {
+    budgetItemsSaveSchema,
+    budgetPreferencesSaveSchema,
+} from "./editor-schemas";
 
 const sourceKey = z
     .string()
@@ -15,6 +19,8 @@ const money = z
         "Use at most two decimal places",
     );
 export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
+    budgetItemsSaveSchema,
+    budgetPreferencesSaveSchema,
     z.strictObject({
         action: z.literal("assignment.save"),
         requestId: z.uuid(),

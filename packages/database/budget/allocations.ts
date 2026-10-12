@@ -27,6 +27,7 @@ export function allocateBudget(
         const assignment = assigned.get(entry.id);
         return {
             ...entry,
+            priority: assignment?.priority ?? "flexible",
             category:
                 assignment?.category ??
                 (entry.source === "liability"

@@ -6,6 +6,7 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { saveEditorItems } from "./editor-write";
 import { type BudgetPlanCommand, budgetPlanCommandSchema } from "./schemas";
 
 async function source(sql: Transaction, user: string, key: string) {
@@ -62,6 +63,12 @@ async function dispatch(
     user: string,
     command: BudgetPlanCommand,
 ) {
+    if (command.action === "preferences.save") {
+        await sql`insert into public.budget_editor_state("user",visible_columns) values(${user},${command.visibleColumns}) on conflict("user") do update set visible_columns=excluded.visible_columns,updated_at=now()`;
+        return user;
+    }
+    if (command.action === "items.save")
+        return saveEditorItems(sql, user, command);
     if (command.action === "assignment.save") {
         const a = command.assignment;
         const original = await source(sql, user, a.sourceKey);
@@ -176,8 +183,7 @@ export async function writeBudgetPlanInTransaction(
 }
 export async function writeBudgetPlan(user: string, input: BudgetPlanCommand) {
     const parsed = budgetPlanCommandSchema.safeParse(input);
-    if (!parsed.success)
-        throw new DomainError("Check the allocation fields", 400);
+    if (!parsed.success) throw new DomainError("Check the budget fields", 400);
     return inTransaction((sql) =>
         writeBudgetPlanInTransaction(sql, user, parsed.data),
     );

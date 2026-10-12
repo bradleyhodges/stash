@@ -12,12 +12,14 @@ export const selectionFields = {
     accounts: z.array(z.string().min(1).max(200)).max(100).optional(),
     categories: z.array(z.string().min(1).max(100)).max(100).optional(),
     search: z.string().max(100).default(""),
+    direction: z.enum(["any", "income", "expense"]).optional(),
 };
 export interface TransactionSelection {
     account?: string;
     accounts?: string[];
     categories?: string[];
     search?: string;
+    direction?: "any" | "income" | "expense";
     from?: string;
     to?: string;
 }
@@ -38,6 +40,7 @@ export function transactionQueryParams(
         "page",
         "limit",
         "search",
+        "direction",
         "account",
         "accounts",
         "categories",

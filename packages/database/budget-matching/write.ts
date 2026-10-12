@@ -1,0 +1,156 @@
+import "server-only";
+import { DomainError } from "../query";
+import {
+    inTransaction,
+    lockOwner,
+    requireRow,
+    type Transaction,
+} from "../transaction";
+import {
+    isBillCharge,
+    matchesBillConditions,
+    suggestBillConditions,
+} from "./matcher";
+import { readBillCharges } from "./read";
+import { type BillMatchingCommand, billMatchingCommandSchema } from "./schemas";
+import type { BillMatchingRule } from "./types";
+
+export async function writeBillMatchingInTransaction(
+    sql: Transaction,
+    user: string,
+    input: BillMatchingCommand,
+) {
+    const command = billMatchingCommandSchema.parse(input);
+    if (command.action === "suggest") {
+        const rows = await readBillCharges(sql, user, {
+            identities: command.transactionIds,
+        });
+        if (
+            rows.length !== command.transactionIds.length ||
+            rows.some((r) => !isBillCharge(r)) ||
+            new Set(rows.map((r) => r.currency)).size !== 1
+        )
+            throw new DomainError(
+                "Choose available booked expenses in one currency",
+                400,
+            );
+        return suggestBillConditions(rows);
+    }
+    await lockOwner(sql, user);
+    const body = sql.json(JSON.parse(JSON.stringify(command)));
+    const [previous] = await sql<
+        { matches: boolean; result: { success: true; id: string } }[]
+    >`select command=${body} as matches,result from public.wealth_request where "user"=${user} and request_id=${command.requestId}`;
+    if (previous) {
+        if (!previous.matches)
+            throw new DomainError(
+                "Request key was already used with different data",
+            );
+        return previous.result;
+    }
+    const [{ count }] = await sql<
+        { count: number }[]
+    >`select count(*)::int as count from public.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
+    if (count >= 60)
+        throw new DomainError("Too many updates; try again in a minute", 429);
+    let id: string;
+    if (command.action === "rule.delete") {
+        id = requireRow(
+            await sql<
+                { id: string }[]
+            >`delete from public.budget_matching_rule where id=${command.id} and "user"=${user} returning id`,
+            "Rule is unavailable",
+        ).id;
+    } else {
+        id = await saveBillRuleInTransaction(sql, user, command.rule);
+    }
+    const result = { success: true as const, id };
+    await sql`insert into public.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+    return result;
+}
+export async function writeBillMatching(user: string, input: unknown) {
+    const parsed = billMatchingCommandSchema.safeParse(input);
+    if (!parsed.success)
+        throw new DomainError("Check the bill matching conditions", 400);
+    return inTransaction((sql) =>
+        writeBillMatchingInTransaction(sql, user, parsed.data),
+    );
+}
+
+/** The caller holds the owner lock and owns the surrounding atomic transaction. */
+export async function saveBillRuleInTransaction(
+    sql: Transaction,
+    user: string,
+    rule: BillMatchingRule,
+) {
+    const [kind, sourceId] = rule.sourceKey.split(":");
+    const [source] =
+        kind === "budget"
+            ? await sql<
+                  { currency: string }[]
+              >`select currency from public.budget where id=${sourceId} and "user"=${user} and direction='expense' and deleted_at is null`
+            : await sql<
+                  { currency: string }[]
+              >`select currency from public.liability where id=${sourceId} and "user"=${user} and deleted_at is null`;
+    if (!source || source.currency.toUpperCase() !== rule.currency)
+        throw new DomainError(
+            "Choose an available expense in the same currency",
+        );
+    const [existing] = await sql<
+        { user: string }[]
+    >`select "user" from public.budget_matching_rule where id=${rule.id}`;
+    if (existing && existing.user !== user)
+        throw new DomainError("Rule is unavailable");
+    const conflicts =
+        await sql`select id from public.budget_matching_rule where "user"=${user} and source_key=${rule.sourceKey} and id<>${rule.id}`;
+    if (conflicts.length)
+        throw new DomainError(
+            "This item already has a matching rule. Reload it to edit the existing rule.",
+        );
+    if (!existing) {
+        const [{ count }] = await sql<
+            { count: number }[]
+        >`select count(*)::int as count from public.budget_matching_rule where "user"=${user}`;
+        if (count >= 200)
+            throw new DomainError(
+                "Remove a matching rule before adding another",
+            );
+    }
+    const seeds = rule.seedTransactions.length
+        ? await readBillCharges(sql, user, {
+              identities: rule.seedTransactions,
+          })
+        : [];
+    if (
+        seeds.length !== rule.seedTransactions.length ||
+        seeds.some((row) => !matchesBillConditions(rule, row))
+    )
+        throw new DomainError(
+            "Selected transactions must be available booked expenses matching these conditions",
+            400,
+        );
+    const {
+        merchantId,
+        merchantName,
+        amount,
+        amountTolerance,
+        intervalDays,
+        intervalToleranceDays,
+        descriptionKeywords,
+    } = rule;
+    const conditions = sql.json({
+        merchantId,
+        merchantName,
+        amount,
+        amountTolerance,
+        intervalDays,
+        intervalToleranceDays,
+        descriptionKeywords,
+    });
+    return requireRow(
+        await sql<
+            { id: string }[]
+        >`insert into public.budget_matching_rule ${sql({ id: rule.id, user, source_key: rule.sourceKey, name: rule.name, enabled: rule.enabled, currency: rule.currency, conditions, seed_transactions: sql.json(rule.seedTransactions.map((i) => ({ ...i }))) })} on conflict(id) do update set source_key=excluded.source_key,name=excluded.name,enabled=excluded.enabled,currency=excluded.currency,conditions=excluded.conditions,seed_transactions=excluded.seed_transactions,updated_at=now() where budget_matching_rule."user"=${user} returning id`,
+        "Rule is unavailable",
+    ).id;
+}

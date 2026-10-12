@@ -1,0 +1,107 @@
+import "server-only";
+import { saveBillRuleInTransaction } from "../budget-matching/write";
+import { DomainError } from "../query";
+import type { Transaction } from "../transaction";
+import type { BudgetPlanCommand } from "./schemas";
+
+type Source = {
+    key: string;
+    currency: string;
+    direction: string;
+    kind: string;
+};
+/** Owner locking is held by the command dispatcher; bulk validation keeps large drafts bounded. */
+export async function saveEditorItems(
+    sql: Transaction,
+    user: string,
+    command: Extract<BudgetPlanCommand, { action: "items.save" }>,
+) {
+    const [state] = await sql<
+        { revision: string }[]
+    >`select revision from public.budget_editor_state where "user"=${user}`;
+    if ((state?.revision ?? "initial") !== command.expectedRevision)
+        throw new DomainError(
+            "Your budget changed while you were editing. Reload it before saving.",
+            409,
+        );
+    const manuals = command.items.flatMap((item) =>
+        item.budget ? [item.budget] : [],
+    );
+    if (manuals.length) {
+        const existing = await sql<
+            { id: string; user: string; deleted_at: string | null }[]
+        >`select id,"user",deleted_at from public.budget where id in ${sql(manuals.map((b) => b.id))}`;
+        if (existing.some((b) => b.user !== user || b.deleted_at))
+            throw new DomainError("This budget is no longer available");
+        const saved =
+            await sql`insert into public.budget ${sql(manuals.map((b) => ({ id: b.id, user, name: b.name, direction: b.direction, amount: b.amount, currency: b.currency, frequency: b.frequency, next_due: b.nextDue })))} on conflict(id) do update set name=excluded.name,direction=excluded.direction,amount=excluded.amount,currency=excluded.currency,frequency=excluded.frequency,next_due=excluded.next_due where budget."user"=${user} and budget.deleted_at is null returning id`;
+        if (saved.length !== manuals.length)
+            throw new DomainError("This budget is no longer available");
+    }
+    const keys = [
+        ...new Set([
+            ...command.itemOrder,
+            ...command.items.flatMap((i) => [
+                i.sourceKey,
+                ...(i.fundingSourceKey ? [i.fundingSourceKey] : []),
+            ]),
+        ]),
+    ];
+    const sources = keys.length
+        ? await sql<Source[]>`
+        select 'budget:'||id as key,upper(currency) as currency,direction,'budget' as kind from public.budget where "user"=${user} and deleted_at is null and 'budget:'||id in ${sql(keys)}
+        union all select 'employment:'||id,upper(pay_currency),'income','employment' from public.employment where "user"=${user} and deleted_at is null and 'employment:'||id in ${sql(keys)}
+        union all select 'rental:'||r.id,upper(r.currency),'income','rental' from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null and 'rental:'||r.id in ${sql(keys)}
+        union all select 'liability:'||id,upper(currency),'expense','liability' from public.liability where "user"=${user} and deleted_at is null and 'liability:'||id in ${sql(keys)}`
+        : [];
+    const byKey = new Map(sources.map((s) => [s.key, s]));
+    if (keys.some((key) => !byKey.has(key)))
+        throw new DomainError(
+            "A source is no longer available. Reload your budget.",
+        );
+    const accountIds = [
+        ...new Set(
+            command.items.flatMap((i) => (i.accountId ? [i.accountId] : [])),
+        ),
+    ];
+    const accounts = accountIds.length
+        ? await sql<
+              { id: string; currency: string }[]
+          >`select a.id,upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a."user"=${user} and a.deleted_at is null and a.id in ${sql(accountIds)}`
+        : [];
+    const byAccount = new Map(accounts.map((a) => [a.id, a.currency]));
+    for (const item of command.items) {
+        const original = byKey.get(item.sourceKey);
+        if (!original)
+            throw new DomainError("This source is no longer available");
+        if (
+            (original.kind === "employment" || original.kind === "rental") &&
+            item.accountId
+        )
+            throw new DomainError("Set the receiving account in Income");
+        if (
+            item.accountId &&
+            byAccount.get(item.accountId) !== original.currency
+        )
+            throw new DomainError(
+                "Choose an available account in the same currency",
+            );
+        if (item.fundingSourceKey) {
+            const funding = byKey.get(item.fundingSourceKey);
+            if (
+                original.direction !== "expense" ||
+                funding?.direction !== "income" ||
+                funding.currency !== original.currency
+            )
+                throw new DomainError(
+                    "Choose income in the same currency to fund this expense",
+                );
+        }
+    }
+    if (command.items.length)
+        await sql`insert into public.budget_assignment ${sql(command.items.map((i) => ({ user, source_key: i.sourceKey, category: i.category, merchant: i.merchant, account_id: i.accountId, funding_source_key: i.fundingSourceKey, priority: i.priority })))} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,priority=excluded.priority,updated_at=now()`;
+    for (const rule of command.matchingRules ?? [])
+        await saveBillRuleInTransaction(sql, user, rule);
+    await sql`insert into public.budget_editor_state("user",category_order,item_order,revision) values(${user},${command.categoryOrder},${command.itemOrder},gen_random_uuid()::text) on conflict("user") do update set category_order=excluded.category_order,item_order=excluded.item_order,revision=excluded.revision,updated_at=now()`;
+    return user;
+}

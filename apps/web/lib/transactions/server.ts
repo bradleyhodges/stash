@@ -401,6 +401,8 @@ function feedQuery(
         )
         .is("deleted_at", null);
     const accounts = selectedAccounts(filters);
+    if (filters.direction === "income") query = query.gt("amount", 0);
+    if (filters.direction === "expense") query = query.lt("amount", 0);
     if (accounts.length) query = query.in("account_id", accounts);
     // Widen the text query for zoned provider timestamps, then compare precisely below.
     if (filters.from)

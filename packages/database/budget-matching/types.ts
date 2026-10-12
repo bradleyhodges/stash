@@ -1,0 +1,47 @@
+import type { Transaction } from "../transactions/types";
+
+export interface TransactionIdentity {
+    connectionId: string;
+    accountId: string;
+    transactionId: string;
+}
+export interface BillConditions {
+    currency: string;
+    merchantId: string | null;
+    merchantName: string | null;
+    amount: number | null;
+    amountTolerance: number;
+    intervalDays: number | null;
+    intervalToleranceDays: number;
+    descriptionKeywords: string[];
+}
+export interface BillMatchingRule extends BillConditions {
+    id: string;
+    sourceKey: string;
+    name: string;
+    enabled: boolean;
+    seedTransactions: TransactionIdentity[];
+}
+export interface BillMatchingStatus {
+    status: "needs_matching" | "paid" | "not_paid";
+    ruleId: string | null;
+    transactionCount: number;
+    amount: number;
+    lastPaidDate: string | null;
+}
+export type BillTransaction = Pick<
+    Transaction,
+    | "id"
+    | "connectionId"
+    | "accountId"
+    | "date"
+    | "description"
+    | "merchant"
+    | "merchantId"
+    | "amount"
+    | "currency"
+    | "status"
+    | "isTransfer"
+>;
+export const billTransactionKey = (row: TransactionIdentity) =>
+    JSON.stringify([row.connectionId, row.accountId, row.transactionId]);

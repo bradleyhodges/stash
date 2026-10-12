@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@repo/database/budget-matching/read", () => ({
+    readBillMatchingProjection: vi.fn(async () => ({
+        links: new Map(),
+        statuses: new Map(),
+        sources: [],
+    })),
+}));
 const mocks = vi.hoisted(() => ({ client: vi.fn(), report: vi.fn() }));
 vi.mock("@repo/database", () => ({
     createSupabaseServiceClient: mocks.client,
@@ -81,6 +88,10 @@ function cacheFixture(
                 filters.push({ column, operator: "gte", value });
                 return query;
             }),
+            gt: vi.fn((column: string, value: unknown) => {
+                filters.push({ column, operator: "gt", value });
+                return query;
+            }),
             lt: vi.fn((column: string, value: unknown) => {
                 filters.push({ column, operator: "lt", value });
                 return query;
@@ -128,6 +139,16 @@ function cacheFixture(
                     };
                 const matching = (tables[table] ?? []).filter((row) =>
                     filters.every((filter) => {
+                        if (
+                            filter.column === "amount" &&
+                            filter.operator === "lt"
+                        )
+                            return Number(row.amount) < Number(filter.value);
+                        if (
+                            filter.column === "amount" &&
+                            filter.operator === "gt"
+                        )
+                            return Number(row.amount) > Number(filter.value);
                         if (filter.operator === "in")
                             return (filter.value as unknown[]).includes(
                                 row[filter.column],
@@ -193,6 +214,25 @@ function transaction(
         deleted_at: null,
     };
 }
+
+it("filters expense picker pages and exports by debit direction", async () => {
+    cacheFixture([
+        transaction(0, "expense"),
+        { ...transaction(1, "income"), amount: 10000 },
+    ]);
+    const result = await readTransactions("owner", {
+        page: 1,
+        limit: 25,
+        direction: "expense",
+    });
+    expect(result.transactions.map((t) => t.id)).toEqual(["expense"]);
+    expect(result.total).toBe(1);
+    expect(
+        (await exportTransactions("owner", { direction: "expense" })).map(
+            (t) => t.id,
+        ),
+    ).toEqual(["expense"]);
+});
 
 describe("bounded transaction cache lookups", () => {
     beforeEach(() => {

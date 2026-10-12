@@ -21,7 +21,7 @@ export interface Transaction {
     /** A linked source label; the original description is always retained separately. */
     presentation?: {
         label: string;
-        kind: "transfer" | "salary" | "rental";
+        kind: "transfer" | "salary" | "rental" | "bill";
         logo: string | null;
         /** The named record in the title, when it has an owned destination. */
         link?: { prefix: string; name: string; href: string };

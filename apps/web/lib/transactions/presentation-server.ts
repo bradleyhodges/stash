@@ -1,4 +1,10 @@
 import "server-only";
+import {
+    isBillCharge,
+    transactionIdentity,
+} from "@repo/database/budget-matching/matcher";
+import { readBillMatchingProjection } from "@repo/database/budget-matching/read";
+import { billTransactionKey } from "@repo/database/budget-matching/types";
 import { receiptDate, sourceKey } from "@repo/database/income/matching";
 import { incomeContext } from "@repo/database/income/read";
 import { classifyIncomeCandidates } from "@repo/database/income/receipts";
@@ -21,6 +27,19 @@ export async function presentTransactions(
     rows: Transaction[],
     accounts: TransferAccount[],
 ): Promise<Transaction[]> {
+    const billDates = rows
+        .filter(isBillCharge)
+        .flatMap((r) => receiptDate(r.date) ?? [])
+        .sort();
+    const billProjection = billDates.length
+        ? await readBillMatchingProjection(
+              user,
+              billDates[0],
+              new Date(Date.parse(billDates[billDates.length - 1]) + 86400000)
+                  .toISOString()
+                  .slice(0, 10),
+          )
+        : null;
     const candidates = rows
         .flatMap((r) => {
             const date = receiptDate(r.date);
@@ -123,6 +142,30 @@ export async function presentTransactions(
             return {
                 ...row,
                 presentation: transferPresentation(row, counterpart, own),
+            };
+        }
+        const bill = billProjection?.links.get(
+            billTransactionKey(transactionIdentity(row)),
+        );
+        const source =
+            bill && billProjection?.sources.find((s) => s.rule.id === bill.id);
+        if (bill && source && isBillCharge(row)) {
+            const [kind, id] = bill.sourceKey.split(":");
+            return {
+                ...row,
+                presentation: {
+                    label: `Payment for ${source.name}`,
+                    kind: "bill" as const,
+                    logo: null,
+                    link: {
+                        prefix: "Payment for",
+                        name: source.name,
+                        href:
+                            kind === "budget"
+                                ? `/budget#${encodeURIComponent(`budget-${id}`)}`
+                                : `/liabilities#${encodeURIComponent(`liability-${id}`)}`,
+                    },
+                },
             };
         }
         const target = matched.get(

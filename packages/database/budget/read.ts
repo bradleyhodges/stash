@@ -1,6 +1,7 @@
 import "server-only";
+import { readBillMatchingProjection } from "../budget-matching/read";
 import { employerDto, employmentDto, rentalDto } from "../income/read";
-import { collectRows, queryTimeout } from "../query";
+import { collectRows, DomainError, queryTimeout } from "../query";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import { readBankAccounts } from "../wealth/accounts";
 import { liabilityDto } from "../wealth/read";
@@ -8,6 +9,8 @@ import type { Budget } from "../wealth/types";
 import type { SavingsAllocation } from "./allocation-types";
 import { allocateBudget } from "./allocations";
 import { composeBudgetPlan } from "./compose";
+import { readBudgetEditor } from "./editor-read";
+import type { BudgetPriority } from "./editor-types";
 
 /** Complete, owner-scoped plan. Only cached bank balances are read; no provider calls or RPCs. */
 export async function readBudgetPlan(
@@ -17,6 +20,7 @@ export async function readBudgetPlan(
     signal?: AbortSignal,
 ) {
     const client = db ?? (await createSupabaseServiceClient());
+    const editor = await readBudgetEditor(client, user, signal);
     const [
         budgets,
         jobs,
@@ -188,7 +192,7 @@ export async function readBudgetPlan(
             return [`rental:${dto.id}`, dto.linkedAccountId] as const;
         }),
     ]);
-    return allocateBudget(
+    const allocated = allocateBudget(
         plan,
         assignments.map((a) => ({
             sourceKey: a.source_key,
@@ -196,6 +200,7 @@ export async function readBudgetPlan(
             merchant: a.merchant,
             accountId: a.account_id,
             fundingSourceKey: a.funding_source_key,
+            priority: a.priority as BudgetPriority,
         })),
         allocations.map(
             (a): SavingsAllocation => ({
@@ -209,23 +214,34 @@ export async function readBudgetPlan(
                 enabled: a.enabled,
             }),
         ),
-        accounts.map(({ id, name, currency, institution, type, number }) => {
-            // Distinguish similarly named accounts without exposing full account numbers in the plan.
-            const ending = number?.replace(/\D/g, "").slice(-4);
-            return {
+        accounts.map(
+            ({
                 id,
-                name: [
-                    name,
-                    institution,
-                    ending?.length === 4 ? `••${ending}` : null,
-                ]
-                    .filter(Boolean)
-                    .join(" · "),
+                name,
                 currency,
                 institution,
                 type,
-            };
-        }),
+                number,
+                institutionLogo,
+            }) => {
+                // Distinguish similarly named accounts without exposing full account numbers in the plan.
+                const ending = number?.replace(/\D/g, "").slice(-4);
+                return {
+                    id,
+                    name: [
+                        name,
+                        institution,
+                        ending?.length === 4 ? `••${ending}` : null,
+                    ]
+                        .filter(Boolean)
+                        .join(" · "),
+                    currency,
+                    institution,
+                    institutionLogo,
+                    type,
+                };
+            },
+        ),
         goals.map((g) => ({
             id: g.id,
             name: g.name,
@@ -236,4 +252,32 @@ export async function readBudgetPlan(
         })),
         incomeAccounts,
     );
+    const monthStart = `${asOf.slice(0, 7)}-01`;
+    const nextMonth = new Date(`${monthStart}T00:00:00Z`);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const [matching, latestEditor] = await Promise.all([
+        readBillMatchingProjection(
+            user,
+            monthStart,
+            nextMonth.toISOString().slice(0, 10),
+        ),
+        readBudgetEditor(client, user, signal),
+    ]);
+    if (latestEditor.revision !== editor.revision)
+        throw new DomainError(
+            "Your budget changed while loading. Reload the plan.",
+            409,
+        );
+    allocated.editor = editor;
+    for (const entry of allocated.entries) {
+        if (entry.direction === "expense")
+            entry.matching = matching.statuses.get(entry.id) ?? {
+                status: "needs_matching",
+                ruleId: null,
+                transactionCount: 0,
+                amount: 0,
+                lastPaidDate: null,
+            };
+    }
+    return allocated;
 }

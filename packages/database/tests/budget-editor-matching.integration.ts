@@ -1,0 +1,420 @@
+/** Migration and every fixture are rolled back together; no persistent schema changes. */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { budgetPlanCommandSchema } from "../budget/schemas";
+import { writeBudgetPlanInTransaction } from "../budget/write";
+import {
+    readBillMatchingProjectionInTransaction,
+    readBillRulesInTransaction,
+} from "../budget-matching/read";
+import { billMatchingCommandSchema } from "../budget-matching/schemas";
+import { writeBillMatchingInTransaction } from "../budget-matching/write";
+import { inTransaction, transactionClient } from "../transaction";
+
+async function main() {
+    process.loadEnvFile("../../apps/web/.env");
+    const db = transactionClient(),
+        rollback = Symbol("rollback");
+    let checked = false;
+    try {
+        try {
+            await inTransaction(async (sql) => {
+                const [installed] = await sql<
+                    { table: string | null }[]
+                >`select to_regclass('public.budget_editor_state')::text as table`;
+                if (!installed.table)
+                    await sql.unsafe(
+                        await readFile(
+                            "../setup/supabase/migrations/20261012034939_budget_editor_and_matching.sql",
+                            "utf8",
+                        ),
+                    );
+                const grants = await sql<
+                    {
+                        rls: boolean;
+                        anon: boolean;
+                        authenticated: boolean;
+                        service: boolean;
+                    }[]
+                >`select c.relrowsecurity as rls,has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') as anon,has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') as authenticated,has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE') as service from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('budget_editor_state','budget_matching_rule')`;
+                assert.equal(grants.length, 2);
+                for (const grant of grants)
+                    assert.deepEqual(Object.values(grant), [
+                        true,
+                        false,
+                        false,
+                        true,
+                    ]);
+                const user = randomUUID(),
+                    other = randomUUID(),
+                    connection = randomUUID(),
+                    foreignConnection = randomUUID(),
+                    account = randomUUID(),
+                    foreignAccount = randomUUID();
+                for (const [owner, conn, acc] of [
+                    [user, connection, account],
+                    [other, foreignConnection, foreignAccount],
+                ]) {
+                    await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                    await sql`insert into public.user_redbark(id,"user",account_id) values(${conn},${owner},${`fixture-${conn}`})`;
+                    await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency) values(${acc},${owner},${conn},'Fixture account','aud')`;
+                }
+                const revision = async () => {
+                    const [r] = await sql<
+                        { revision: string }[]
+                    >`select revision::text from public.budget_editor_state where "user"=${user}`;
+                    return r?.revision ?? "initial";
+                };
+                const run = (command: object) =>
+                    writeBudgetPlanInTransaction(
+                        sql,
+                        user,
+                        budgetPlanCommandSchema.parse({
+                            requestId: randomUUID(),
+                            ...command,
+                        }),
+                    );
+                await run({
+                    action: "preferences.save",
+                    visibleColumns: ["monthly"],
+                });
+                assert.equal(
+                    await revision(),
+                    "initial",
+                    "first preferences save also preserves the editor revision",
+                );
+                const budgetId = randomUUID();
+                const item = {
+                    sourceKey: `budget:${budgetId}`,
+                    category: "Bills",
+                    merchant: "Acme",
+                    accountId: account,
+                    fundingSourceKey: null,
+                    priority: "essential",
+                    budget: {
+                        id: budgetId,
+                        name: "Internet",
+                        direction: "expense",
+                        amount: 100,
+                        currency: "AUD",
+                        frequency: "month",
+                        nextDue: "2026-10-01",
+                    },
+                };
+                const command = {
+                    action: "items.save",
+                    requestId: randomUUID(),
+                    expectedRevision: await revision(),
+                    items: [item],
+                    categoryOrder: ["Bills"],
+                    itemOrder: [item.sourceKey],
+                };
+                const saved = await run(command);
+                assert.equal(saved.success, true);
+                assert.deepEqual(
+                    await run(command),
+                    saved,
+                    "retries reuse ledger result despite revision change",
+                );
+                const [{ count }] = await sql<
+                    { count: number }[]
+                >`select count(*)::int as count from public.budget where id=${budgetId}`;
+                assert.equal(count, 1);
+                const originalRevision = await revision();
+                await run({
+                    action: "preferences.save",
+                    visibleColumns: ["monthly", "status"],
+                });
+                assert.equal(
+                    await revision(),
+                    originalRevision,
+                    "column preferences do not invalidate drafts",
+                );
+                await assert.rejects(
+                    () => run({ ...command, requestId: randomUUID() }),
+                    /changed while you were editing/,
+                );
+                await assert.rejects(
+                    () =>
+                        run({
+                            ...command,
+                            expectedRevision: originalRevision,
+                            items: [{ ...item, priority: "optional" }],
+                        }),
+                    /already used/,
+                );
+                const missingId = randomUUID();
+                await assert.rejects(
+                    () =>
+                        sql.savepoint(async (save) =>
+                            writeBudgetPlanInTransaction(
+                                save,
+                                user,
+                                budgetPlanCommandSchema.parse({
+                                    ...command,
+                                    requestId: randomUUID(),
+                                    expectedRevision: originalRevision,
+                                    items: [
+                                        {
+                                            ...item,
+                                            sourceKey: `budget:${missingId}`,
+                                            budget: {
+                                                ...item.budget,
+                                                id: missingId,
+                                            },
+                                            accountId: foreignAccount,
+                                        },
+                                    ],
+                                    itemOrder: [`budget:${missingId}`],
+                                }),
+                            ),
+                        ),
+                    /same currency/,
+                );
+                assert.equal(
+                    (
+                        await sql`select id from public.budget where id=${missingId}`
+                    ).length,
+                    0,
+                    "all failed draft rows roll back",
+                );
+                await sql`update public.budget set amount=101 where id=${budgetId}`;
+                assert.notEqual(
+                    await revision(),
+                    originalRevision,
+                    "older mutation routes invalidate a draft",
+                );
+                const seedId = randomUUID(),
+                    nextId = randomUUID(),
+                    foreignId = randomUUID();
+                for (const [id, conn, acc, date] of [
+                    [seedId, connection, account, "2026-09-01"],
+                    [nextId, connection, account, "2026-10-01"],
+                    [
+                        foreignId,
+                        foreignConnection,
+                        foreignAccount,
+                        "2026-09-01",
+                    ],
+                ]) {
+                    await sql`insert into public.redbark_transaction(id,user_redbark_id,account_id,payload,changed_at,observed_at) values(${id},${conn},${acc},${sql.json({ date, description: "ACME INTERNET PAYMENT", merchant_name: "Acme", amount: { amount: -10000, currency: "aud" }, status: "posted" })},now(),now())`;
+                }
+                const identity = {
+                    connectionId: connection,
+                    accountId: account,
+                    transactionId: seedId,
+                };
+                const match = (command: object) =>
+                    writeBillMatchingInTransaction(
+                        sql,
+                        user,
+                        billMatchingCommandSchema.parse({
+                            requestId: randomUUID(),
+                            ...command,
+                        }),
+                    );
+                const suggested = await writeBillMatchingInTransaction(
+                    sql,
+                    user,
+                    { action: "suggest", transactionIds: [identity] },
+                );
+                assert.equal(
+                    "amount" in suggested && suggested.amount,
+                    100,
+                    "bank minor units are converted before inference",
+                );
+                const rule = {
+                    id: randomUUID(),
+                    sourceKey: item.sourceKey,
+                    name: "Internet",
+                    enabled: true,
+                    currency: "AUD",
+                    merchantId: null,
+                    merchantName: "Acme",
+                    amount: 100,
+                    amountTolerance: 0,
+                    intervalDays: 30,
+                    intervalToleranceDays: 2,
+                    descriptionKeywords: ["internet"],
+                    seedTransactions: [identity],
+                };
+                const ruleCommand = {
+                    action: "rule.save",
+                    requestId: randomUUID(),
+                    rule,
+                };
+                assert.deepEqual(
+                    await match(ruleCommand),
+                    await match(ruleCommand),
+                );
+                await assert.rejects(
+                    () =>
+                        writeBillMatchingInTransaction(sql, user, {
+                            action: "suggest",
+                            transactionIds: [
+                                {
+                                    connectionId: foreignConnection,
+                                    accountId: foreignAccount,
+                                    transactionId: foreignId,
+                                },
+                            ],
+                        }),
+                    /available booked expenses/,
+                );
+                await assert.rejects(
+                    () =>
+                        match({
+                            action: "rule.save",
+                            rule: {
+                                ...rule,
+                                seedTransactions: [
+                                    {
+                                        connectionId: foreignConnection,
+                                        accountId: foreignAccount,
+                                        transactionId: foreignId,
+                                    },
+                                ],
+                            },
+                        }),
+                    /Selected transactions/,
+                );
+                let projection = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    "2026-10-01",
+                    "2026-11-01",
+                );
+                assert.equal(
+                    projection.statuses.get(item.sourceKey)?.status,
+                    "paid",
+                );
+                assert.equal(
+                    projection.statuses.get(item.sourceKey)?.transactionCount,
+                    1,
+                );
+                const batchBudget = randomUUID(),
+                    batchRule = randomUUID();
+                const batchItem = {
+                    ...item,
+                    sourceKey: `budget:${batchBudget}`,
+                    budget: {
+                        ...item.budget,
+                        id: batchBudget,
+                        name: "Other bill",
+                    },
+                };
+                const batchCommand = {
+                    action: "items.save",
+                    expectedRevision: await revision(),
+                    items: [batchItem],
+                    categoryOrder: ["Bills"],
+                    itemOrder: [item.sourceKey, batchItem.sourceKey],
+                    matchingRules: [
+                        {
+                            ...rule,
+                            id: batchRule,
+                            sourceKey: batchItem.sourceKey,
+                            intervalDays: null,
+                            intervalToleranceDays: 0,
+                        },
+                    ],
+                };
+                await run(batchCommand);
+                assert.equal(
+                    (
+                        await sql`select id from public.budget_matching_rule where id=${batchRule}`
+                    ).length,
+                    1,
+                    "new bill and its rule save in the same draft",
+                );
+                const invalidId = randomUUID();
+                await assert.rejects(
+                    () =>
+                        sql.savepoint(async (save) =>
+                            writeBudgetPlanInTransaction(
+                                save,
+                                user,
+                                budgetPlanCommandSchema.parse({
+                                    ...batchCommand,
+                                    requestId: randomUUID(),
+                                    expectedRevision: await revision(),
+                                    items: [
+                                        {
+                                            ...batchItem,
+                                            sourceKey: `budget:${invalidId}`,
+                                            budget: {
+                                                ...batchItem.budget,
+                                                id: invalidId,
+                                            },
+                                        },
+                                    ],
+                                    itemOrder: [`budget:${invalidId}`],
+                                    matchingRules: [
+                                        {
+                                            ...rule,
+                                            id: randomUUID(),
+                                            sourceKey: `budget:${invalidId}`,
+                                            seedTransactions: [
+                                                {
+                                                    connectionId:
+                                                        foreignConnection,
+                                                    accountId: foreignAccount,
+                                                    transactionId: foreignId,
+                                                },
+                                            ],
+                                        },
+                                    ],
+                                }),
+                            ),
+                        ),
+                    /Selected transactions/,
+                );
+                assert.equal(
+                    (
+                        await sql`select id from public.budget where id=${invalidId}`
+                    ).length,
+                    0,
+                    "a rejected rule rolls back its newly created budget",
+                );
+                await match({ action: "rule.delete", id: batchRule });
+                const [category] = await sql<
+                    { name: string }[]
+                >`select name from public.transaction_category where active order by name limit 1`;
+                assert.ok(category);
+                await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,note,is_transfer) values(${user},${connection},${account},${nextId},${category.name},'',true)`;
+                projection = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    "2026-10-01",
+                    "2026-11-01",
+                );
+                assert.equal(
+                    projection.statuses.get(item.sourceKey)?.status,
+                    "not_paid",
+                    "transfer annotations exclude matching",
+                );
+                await sql`update public.budget set deleted_at=now() where id=${budgetId}`;
+                assert.equal(
+                    (await readBillRulesInTransaction(sql, user)).length,
+                    0,
+                    "archived bill rules are not projected",
+                );
+                checked = true;
+                throw rollback;
+            });
+        } catch (error) {
+            if (error !== rollback) throw error;
+        }
+        assert.equal(checked, true);
+        console.log(
+            "Budget editor/matching migration, grants, atomicity, idempotency, ownership, revision and projection integration checks passed (rolled back)",
+        );
+    } finally {
+        await db.end({ timeout: 2 });
+    }
+}
+main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

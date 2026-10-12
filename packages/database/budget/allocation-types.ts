@@ -1,4 +1,6 @@
+import type { BillMatchingStatus } from "../budget-matching/types";
 import type { BankAccount, Goal } from "../wealth/types";
+import type { BudgetEditorState, BudgetPriority } from "./editor-types";
 import type { BudgetPlan, PlanEntry } from "./types";
 
 export const SAVINGS_PRESETS = {
@@ -14,6 +16,7 @@ export interface BudgetAssignment {
     merchant: string;
     accountId: string | null;
     fundingSourceKey: string | null;
+    priority?: BudgetPriority;
 }
 export interface SavingsAllocation {
     id: string;
@@ -27,9 +30,11 @@ export interface SavingsAllocation {
 }
 export type PlanAccount = Pick<
     BankAccount,
-    "id" | "name" | "currency" | "institution" | "type"
+    "id" | "name" | "currency" | "institution" | "type" | "institutionLogo"
 >;
 export type RoutedEntry = PlanEntry & {
+    priority?: BudgetPriority;
+    matching?: BillMatchingStatus;
     category: string;
     merchant: string;
     accountId: string | null;
@@ -42,6 +47,7 @@ export interface ResolvedAllocation extends SavingsAllocation {
     goalRemaining: number | null;
 }
 export interface AllocationPlan extends BudgetPlan {
+    editor?: BudgetEditorState;
     entries: RoutedEntry[];
     accounts: PlanAccount[];
     goals: Goal[];

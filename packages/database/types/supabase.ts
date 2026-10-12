@@ -205,6 +205,72 @@ export type Database = {
                     },
                 ];
             };
+            budget_editor_state: {
+                Row: {
+                    user: string;
+                    revision: string;
+                    category_order: string[];
+                    item_order: string[];
+                    visible_columns: string[];
+                    updated_at: string;
+                };
+                Insert: {
+                    user: string;
+                    revision?: string;
+                    category_order?: string[];
+                    item_order?: string[];
+                    visible_columns?: string[];
+                    updated_at?: string;
+                };
+                Update: {
+                    user?: string;
+                    revision?: string;
+                    category_order?: string[];
+                    item_order?: string[];
+                    visible_columns?: string[];
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            budget_matching_rule: {
+                Row: {
+                    id: string;
+                    user: string;
+                    source_key: string;
+                    name: string;
+                    enabled: boolean;
+                    currency: string;
+                    conditions: Json;
+                    seed_transactions: Json;
+                    created_at: string;
+                    updated_at: string;
+                };
+                Insert: {
+                    id: string;
+                    user: string;
+                    source_key: string;
+                    name: string;
+                    enabled?: boolean;
+                    currency: string;
+                    conditions: Json;
+                    seed_transactions?: Json;
+                    created_at?: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    user?: string;
+                    source_key?: string;
+                    name?: string;
+                    enabled?: boolean;
+                    currency?: string;
+                    conditions?: Json;
+                    seed_transactions?: Json;
+                    created_at?: string;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
             budget_assignment: {
                 Row: {
                     user: string;
@@ -213,6 +279,7 @@ export type Database = {
                     merchant: string;
                     account_id: string | null;
                     funding_source_key: string | null;
+                    priority: string;
                     updated_at: string;
                 };
                 Insert: {
@@ -222,6 +289,7 @@ export type Database = {
                     merchant?: string;
                     account_id?: string | null;
                     funding_source_key?: string | null;
+                    priority?: string;
                     updated_at?: string;
                 };
                 Update: {
@@ -231,6 +299,7 @@ export type Database = {
                     merchant?: string;
                     account_id?: string | null;
                     funding_source_key?: string | null;
+                    priority?: string;
                     updated_at?: string;
                 };
                 Relationships: [];

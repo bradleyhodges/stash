@@ -1,0 +1,103 @@
+import { z } from "zod/v4";
+import { billMatchingRuleSchema } from "../budget-matching/schemas";
+import { BUDGET_COLUMNS } from "./editor-types";
+import { budgetMoneySchema } from "./fields";
+
+export const budgetSourceKeySchema = z
+    .string()
+    .max(160)
+    .regex(/^(employment|rental|liability|budget):[a-zA-Z0-9_-]+$/);
+export const budgetPrioritySchema = z.enum([
+    "essential",
+    "important",
+    "flexible",
+    "optional",
+]);
+const unique = <T>(values: T[]) => new Set(values).size === values.length;
+export const budgetEditorItemSchema = z
+    .strictObject({
+        sourceKey: budgetSourceKeySchema,
+        category: z.string().trim().min(1).max(100),
+        merchant: z.string().trim().max(160),
+        accountId: z.string().min(1).max(128).nullable(),
+        fundingSourceKey: budgetSourceKeySchema.nullable(),
+        priority: budgetPrioritySchema,
+        budget: z
+            .strictObject({
+                id: z.string().min(1).max(128),
+                name: z.string().trim().min(1).max(160),
+                direction: z.enum(["income", "expense"]),
+                amount: budgetMoneySchema,
+                currency: z.string().regex(/^[A-Z]{3}$/),
+                frequency: z.enum([
+                    "week",
+                    "fortnight",
+                    "month",
+                    "quarter",
+                    "year",
+                ]),
+                nextDue: z.iso.date(),
+            })
+            .optional(),
+    })
+    .superRefine((item, ctx) => {
+        if (item.budget && item.sourceKey !== `budget:${item.budget.id}`)
+            ctx.addIssue({
+                code: "custom",
+                path: ["budget"],
+                message: "Only the matching manual budget can be edited",
+            });
+    });
+export const budgetItemsSaveSchema = z
+    .strictObject({
+        action: z.literal("items.save"),
+        requestId: z.uuid(),
+        expectedRevision: z.string().max(64),
+        items: z
+            .array(budgetEditorItemSchema)
+            .max(500)
+            .refine(
+                (v) => unique(v.map((i) => i.sourceKey)),
+                "Each item must appear once",
+            ),
+        matchingRules: z
+            .array(billMatchingRuleSchema)
+            .max(200)
+            .refine(
+                (v) =>
+                    unique(v.map((r) => r.id)) &&
+                    unique(v.map((r) => r.sourceKey)),
+                "Each rule and bill must appear once",
+            )
+            .optional(),
+        categoryOrder: z
+            .array(z.string().trim().min(1).max(100))
+            .max(100)
+            .refine(unique, "Each category must appear once"),
+        itemOrder: z
+            .array(budgetSourceKeySchema)
+            .max(1000)
+            .refine(unique, "Each item must appear once"),
+    })
+    .superRefine((command, ctx) => {
+        if (
+            command.items.some(
+                (item) =>
+                    !command.itemOrder.includes(item.sourceKey) ||
+                    !command.categoryOrder.includes(item.category),
+            )
+        )
+            ctx.addIssue({
+                code: "custom",
+                message:
+                    "Include every edited item and category in the saved order",
+            });
+    });
+export const budgetPreferencesSaveSchema = z.strictObject({
+    action: z.literal("preferences.save"),
+    requestId: z.uuid(),
+    visibleColumns: z
+        .array(z.enum(BUDGET_COLUMNS))
+        .max(BUDGET_COLUMNS.length)
+        .refine(unique),
+});
