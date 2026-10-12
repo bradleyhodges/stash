@@ -8,6 +8,7 @@ import { assignmentsByIds, classifyIncomeCandidates } from "../income/receipts";
 import { fromMinorUnits } from "../money";
 import { collectRows, queryTimeout } from "../query";
 import { createSupabaseServiceClient } from "../server";
+import { accountDisplayName } from "../wealth/account-name";
 import {
     addFlowDays,
     aggregateCashFlow,
@@ -48,7 +49,7 @@ export async function readCashFlow(
             let query = db
                 .from("redbark_transaction")
                 .select(
-                    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name,identity),search_merchant:merchant()",
+                    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,nickname,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name,identity),search_merchant:merchant()",
                 )
                 .eq("redbark_account.user", user)
                 .eq("user_redbark.user", user)
@@ -147,7 +148,7 @@ export async function readCashFlow(
                 id: r.id,
                 connectionId: r.user_redbark_id,
                 accountId: r.account_id,
-                accountName: r.redbark_account.name ?? "Bank account",
+                accountName: accountDisplayName(r.redbark_account),
                 date,
                 description: r.description ?? "",
                 merchant:

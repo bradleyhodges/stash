@@ -25,7 +25,11 @@ vi.mock("@/app/context/user/useUser", () => ({
 const refetch = vi.fn();
 const scroll = vi.fn();
 const query = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/wealth/client", () => ({ useWealth: query }));
+const save = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/wealth/client", () => ({
+    useWealth: query,
+    useWealthCommand: () => save,
+}));
 
 const accounts: BankAccount[] = [
     {
@@ -99,6 +103,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    save.mockReset().mockResolvedValue({ success: true });
     window.history.replaceState(null, "", "/accounts");
     state = {
         data: {
@@ -139,6 +144,69 @@ function accountLinks() {
 async function render() {
     await act(async () => root.render(<AccountsPage />));
 }
+
+async function nickname(value: string) {
+    const field = document.querySelector<HTMLInputElement>(
+        'input[name="nickname"]',
+    );
+    if (!field) throw new Error("Nickname field missing");
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+}
+
+it("saves a nickname from an action separate from the transaction link", async () => {
+    await render();
+    expect(button("Nickname Everyday").closest("a")).toBeNull();
+    await act(async () => button("Nickname Everyday").click());
+    await nickname(" Daily spending ");
+    await act(async () => button("Save").click());
+    expect(save).toHaveBeenCalledWith({
+        action: "account.nickname",
+        id: "everyday",
+        nickname: "Daily spending",
+        requestId: expect.any(String),
+    });
+});
+
+it("clears a nickname and retains a failed edit for retry", async () => {
+    if (state.data)
+        state.data.accounts = [
+            {
+                ...accounts[0],
+                name: "Daily spending",
+                nickname: "Daily spending",
+                bankName: "Everyday",
+            },
+        ];
+    save.mockRejectedValueOnce(new Error("Please try again"));
+    await render();
+    await act(async () => button("Nickname Daily spending").click());
+    expect(document.querySelector('input[name="nickname"]')).toHaveProperty(
+        "value",
+        "Daily spending",
+    );
+    await nickname("");
+    await act(async () => button("Save").click());
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+        "Please try again",
+    );
+    expect(document.querySelector('input[name="nickname"]')).toHaveProperty(
+        "value",
+        "",
+    );
+    await act(async () => button("Save").click());
+    expect(save.mock.calls[0][0]).toMatchObject({
+        action: "account.nickname",
+        nickname: null,
+    });
+    expect(save.mock.calls[1][0]).toEqual(save.mock.calls[0][0]);
+});
 async function search(value: string) {
     const input = container.querySelector<HTMLInputElement>(
         'input[type="search"]',

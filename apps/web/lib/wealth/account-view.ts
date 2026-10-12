@@ -40,6 +40,7 @@ export function filterAccounts(
             (!needle ||
                 [
                     account.name,
+                    account.bankName,
                     account.institution,
                     accountTypeLabel(account.type),
                     account.currency,

@@ -64,6 +64,11 @@ export function useWealthCommand() {
             cache.invalidateQueries({ queryKey: QUERY_KEY }),
             cache.invalidateQueries({ queryKey: ["budget-plan"] }),
             cache.invalidateQueries({ queryKey: ["income"] }),
+            ...(command.action === "account.nickname"
+                ? ["transactions", "recurring", "bill-matching"].map((key) =>
+                      cache.invalidateQueries({ queryKey: [key] }),
+                  )
+                : []),
         ]);
         return result;
     };

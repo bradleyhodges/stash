@@ -16,6 +16,7 @@ import {
 import { readRuleConditions } from "@repo/database/transactions/rule-conditions";
 import { transactionSearch } from "@repo/database/transactions/search";
 import { writeTransaction } from "@repo/database/transactions/write";
+import { accountDisplayName } from "@repo/database/wealth/account-name";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
 import { applyRules, detectRecurring } from "./automation";
 import { fromMinorUnits } from "./money";
@@ -58,7 +59,7 @@ async function context(db: Database, userId: string) {
             db
                 .from("redbark_account")
                 .select(
-                    "id,name,user_redbark_id,account_number,institution_logo",
+                    "id,name,nickname,user_redbark_id,account_number,institution_logo",
                 )
                 .eq("user", userId)
                 .is("deleted_at", null)
@@ -129,7 +130,7 @@ async function context(db: Database, userId: string) {
             )
             .map((row) => ({
                 id: row.id,
-                name: row.name ?? "Account",
+                name: accountDisplayName(row),
                 lastFour: row.account_number?.slice(-4) ?? null,
             })),
         rules,
@@ -141,7 +142,7 @@ async function context(db: Database, userId: string) {
             .map((row) => ({
                 id: row.id,
                 connectionId: row.user_redbark_id ?? "",
-                name: row.name ?? "Account",
+                name: accountDisplayName(row),
                 number: row.account_number,
                 logo: safeLogo(row.institution_logo),
             })),

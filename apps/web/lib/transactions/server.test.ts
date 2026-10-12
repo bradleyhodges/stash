@@ -215,6 +215,35 @@ function transaction(
     };
 }
 
+it("uses account nicknames in transaction rows, filters and exports", async () => {
+    cacheFixture(
+        [{ ...transaction(0), account_id: "card" }],
+        [],
+        undefined,
+        [],
+        [],
+        [],
+        [
+            {
+                id: "card",
+                name: "Bank credit product",
+                nickname: "Credit Card",
+                user_redbark_id: "connection",
+                user: "owner",
+                deleted_at: null,
+            },
+        ],
+    );
+    const result = await readTransactions("owner", { page: 1, limit: 25 });
+    expect(result.accounts.find((a) => a.id === "card")?.name).toBe(
+        "Credit Card",
+    );
+    expect(result.transactions[0].accountName).toBe("Credit Card");
+    expect((await exportTransactions("owner", {}))[0].accountName).toBe(
+        "Credit Card",
+    );
+});
+
 it("filters expense picker pages and exports by debit direction", async () => {
     cacheFixture([
         transaction(0, "expense"),

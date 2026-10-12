@@ -14,7 +14,14 @@ beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("connected financial cache", () => {
-    it.each(["employment", "loan", "recurring", "goal", "allocation"] as const)(
+    it.each([
+        "employment",
+        "loan",
+        "recurring",
+        "goal",
+        "allocation",
+        "nickname",
+    ] as const)(
         "refreshes the shared plan after %s changes",
         async (action) => {
             const cache = new QueryClient({
@@ -26,6 +33,7 @@ describe("connected financial cache", () => {
                 ["income", "config", 1],
                 ["transactions"],
                 ["recurring"],
+                ["bill-matching"],
             ];
             for (const key of keys) cache.setQueryData(key, { fixture: true });
             vi.stubGlobal(
@@ -45,34 +53,41 @@ describe("connected financial cache", () => {
                     allocation = useBudgetPlanCommand(),
                     transactions = useTransactionCommand();
                 run = () =>
-                    action === "allocation"
-                        ? allocation({
-                              action: "allocation.archive",
+                    action === "nickname"
+                        ? wealth({
+                              action: "account.nickname",
                               id: "fixture",
+                              nickname: "Credit Card",
                               requestId: "fixture",
                           })
-                        : action === "goal"
-                          ? wealth({
-                                action: "goal.archive",
+                        : action === "allocation"
+                          ? allocation({
+                                action: "allocation.archive",
                                 id: "fixture",
                                 requestId: "fixture",
                             })
-                          : action === "employment"
-                            ? income({
-                                  action: "employment.archive",
+                          : action === "goal"
+                            ? wealth({
+                                  action: "goal.archive",
                                   id: "fixture",
                                   requestId: "fixture",
                               })
-                            : action === "loan"
-                              ? wealth({
-                                    action: "liability.archive",
+                            : action === "employment"
+                              ? income({
+                                    action: "employment.archive",
                                     id: "fixture",
                                     requestId: "fixture",
                                 })
-                              : transactions({
-                                    action: "recurring.accept",
-                                    key: "fixture",
-                                });
+                              : action === "loan"
+                                ? wealth({
+                                      action: "liability.archive",
+                                      id: "fixture",
+                                      requestId: "fixture",
+                                  })
+                                : transactions({
+                                      action: "recurring.accept",
+                                      key: "fixture",
+                                  });
                 return null;
             }
             const element = document.createElement("div");
@@ -89,6 +104,11 @@ describe("connected financial cache", () => {
                     await run?.();
                 });
                 expect(cache.getQueryState(keys[0])?.isInvalidated).toBe(true);
+                if (action === "nickname")
+                    for (const key of keys)
+                        expect(cache.getQueryState(key)?.isInvalidated).toBe(
+                            true,
+                        );
                 if (action !== "allocation")
                     expect(
                         cache.getQueryState(

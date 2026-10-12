@@ -8,6 +8,7 @@ import {
 } from "../query";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
+import { accountDisplayName } from "../wealth/account-name";
 import { incomeStateQuerySchema } from "./schemas";
 import type {
     Employer,
@@ -180,7 +181,7 @@ export async function incomeContext(db: SupabaseClient, user: string) {
             db
                 .from("redbark_account")
                 .select(
-                    "id,name,currency,user_redbark_id,deleted_at,user_redbark!redbark_account_owner_fkey!inner(user)",
+                    "id,name,nickname,currency,user_redbark_id,deleted_at,user_redbark!redbark_account_owner_fkey!inner(user)",
                 )
                 .eq("user", user)
                 .eq("user_redbark.user", user)
@@ -273,7 +274,7 @@ export async function readIncomeState(
     const allAccounts = c.accounts.map((a) => ({
         id: a.id,
         connectionId: a.user_redbark_id,
-        name: a.name ?? "Bank account",
+        name: accountDisplayName(a),
         currency: (a.currency ?? "UNKNOWN").toUpperCase(),
     }));
     const allProperties = c.properties.map((p) => ({

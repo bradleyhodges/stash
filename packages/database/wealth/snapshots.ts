@@ -3,6 +3,7 @@ import { fromMinorUnits } from "../money";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 import type { Tables } from "../types/supabase";
+import { accountDisplayName } from "./account-name";
 import { portfolioFromRows } from "./read";
 import { calculateWealthSummary } from "./summary";
 
@@ -69,7 +70,7 @@ export async function captureSnapshot(
         const currency = (b?.currency ?? a.currency ?? "UNKNOWN").toUpperCase();
         return {
             id: a.id,
-            name: a.name ?? "Bank account",
+            name: accountDisplayName(a),
             type: a.type ?? "unknown",
             number: a.account_number ?? null,
             currency,

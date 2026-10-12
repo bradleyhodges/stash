@@ -2,6 +2,7 @@ import "server-only";
 import { fromMinorUnits } from "../money";
 import { collectRows, queryTimeout } from "../query";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { accountDisplayName } from "./account-name";
 import type { BankAccount } from "./types";
 
 /** Accounts page source. Add cached institution/account display fields here, not in SQL RPCs. */
@@ -14,7 +15,7 @@ export async function readBankAccounts(
         client
             .from("redbark_account")
             .select(
-                "id,name,type,currency,institution_name,account_number,institution_logo,user_redbark_id,user_redbark!redbark_account_owner_fkey!inner(user),redbark_balance!redbark_balance_user_redbark_id_account_id_fkey(current_amount,currency,freshness,observed_at,deleted_at)",
+                "id,name,nickname,type,currency,institution_name,account_number,institution_logo,user_redbark_id,user_redbark!redbark_account_owner_fkey!inner(user),redbark_balance!redbark_balance_user_redbark_id_account_id_fkey(current_amount,currency,freshness,observed_at,deleted_at)",
             )
             .eq("user", userId)
             .eq("user_redbark.user", userId)
@@ -34,7 +35,9 @@ export async function readBankAccounts(
         ).toUpperCase();
         return {
             id: row.id,
-            name: row.name ?? "Bank account",
+            name: accountDisplayName(row),
+            bankName: row.name ?? "Bank account",
+            nickname: row.nickname,
             type: row.type ?? "unknown",
             number: row.account_number ?? null,
             currency,

@@ -8,6 +8,7 @@ import {
     readRuleConditions,
 } from "../transactions/rule-conditions";
 import type { Tables } from "../types/supabase";
+import { accountDisplayName } from "../wealth/account-name";
 import {
     classifyReceipt,
     type ReceiptCandidate,
@@ -44,7 +45,7 @@ async function bankCandidates(
             let query = db
                 .from("redbark_transaction")
                 .select(
-                    "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
+                    "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,nickname,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
                 )
                 .eq("redbark_account.user", user)
                 .eq("user_redbark.user", user)
@@ -132,7 +133,7 @@ async function bankCandidates(
                     transactionId: r.id,
                 },
                 providerAccount: r.account_id,
-                accountName: r.redbark_account.name ?? "Bank account",
+                accountName: accountDisplayName(r.redbark_account),
                 date,
                 description,
                 customerId: null,

@@ -111,7 +111,7 @@ export function AccountGroup({
                         } as CSSProperties
                     }
                 >
-                    <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6">
+                    <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 py-2.5 pr-14 pl-4 font-semibold text-base text-kumo-subtle xl:gap-6">
                         <span>Account</span>
                         <span className="hidden xl:block">Number</span>
                         <span className="hidden xl:block">Type</span>
