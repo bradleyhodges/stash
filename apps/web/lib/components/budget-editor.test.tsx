@@ -152,6 +152,135 @@ afterEach(async () => {
 });
 
 describe("budget editor", () => {
+    it("selects all and whole categories, and freezes selection while saving", async () => {
+        await act(async () => session.beginEdit());
+        await act(async () =>
+            element<HTMLElement>(
+                '[aria-label="Select all budget items"]',
+            ).click(),
+        );
+        expect(session.selectedItems).toHaveLength(2);
+        expect(
+            element('[aria-label="Select all budget items"]').getAttribute(
+                "aria-checked",
+            ),
+        ).toBe("true");
+        await act(async () =>
+            element<HTMLElement>(
+                '[aria-label="Select all items in Home & utilities"]',
+            ).click(),
+        );
+        expect(session.selectedItems).toHaveLength(1);
+        expect(
+            element('[aria-label="Select all budget items"]').getAttribute(
+                "aria-checked",
+            ),
+        ).toBe("mixed");
+        await act(async () =>
+            session.bulkAction({ type: "priority", priority: "essential" }),
+        );
+        let finish: (() => void) | undefined;
+        mocks.save.mockImplementationOnce(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                }),
+        );
+        let saving: Promise<void> | undefined;
+        await act(async () => {
+            saving = session.save();
+        });
+        expect(
+            element('[aria-label="Select all budget items"]').getAttribute(
+                "aria-disabled",
+            ),
+        ).toBe("true");
+        await act(async () =>
+            element<HTMLElement>(
+                '[aria-label="Select all budget items"]',
+            ).click(),
+        );
+        expect(session.selectedItems).toHaveLength(1);
+        expect(button("Move to").disabled).toBe(true);
+        await act(async () => {
+            finish?.();
+            await saving;
+        });
+        expect(session.selectedItems).toHaveLength(0);
+    });
+    it("selects rows only in edit mode without marking the draft dirty and resets selection on exit", async () => {
+        expect(
+            container.querySelector('[aria-label="Select all budget items"]'),
+        ).toBeNull();
+        await act(async () => session.beginEdit());
+        const select = element<HTMLElement>(
+            '[role="checkbox"][aria-label="Select Internet"]',
+        );
+        await act(async () => select.click());
+        expect(select.getAttribute("aria-checked")).toBe("true");
+        expect(
+            element('[aria-label="Select all budget items"]').getAttribute(
+                "aria-checked",
+            ),
+        ).toBe("mixed");
+        expect(
+            element(
+                '[aria-label="Select all items in Home & utilities"]',
+            ).getAttribute("aria-checked"),
+        ).toBe("true");
+        expect(session.dirty).toBe(false);
+        await act(async () => session.finishEdit());
+        await act(async () => session.beginEdit());
+        expect(
+            element('[aria-label="Select Internet"]').getAttribute(
+                "aria-checked",
+            ),
+        ).toBe("false");
+    });
+    it("moves and prioritises selected rows, then stages deletion until Save", async () => {
+        await act(async () => session.beginEdit());
+        await act(async () =>
+            element<HTMLElement>(
+                '[role="checkbox"][aria-label="Select Internet"]',
+            ).click(),
+        );
+        await act(async () => button("Move to").click());
+        const insurance = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+        ).find((node) => node.textContent === "Insurance");
+        if (!insurance) throw new Error("Missing Insurance action");
+        await act(async () => insurance.click());
+        expect(
+            session.draft?.items.find(
+                (item) => item.sourceKey === `budget:${billId}`,
+            )?.category,
+        ).toBe("Insurance");
+        expect(
+            element('[aria-label="Select Internet"]').getAttribute(
+                "aria-checked",
+            ),
+        ).toBe("true");
+        await act(async () => button("Priority").click());
+        const essential = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+        ).find((node) => node.textContent === "Essential");
+        if (!essential) throw new Error("Missing Essential action");
+        await act(async () => essential.click());
+        expect(
+            session.draft?.items.find(
+                (item) => item.sourceKey === `budget:${billId}`,
+            )?.priority,
+        ).toBe("essential");
+        await act(async () => button("Delete").click());
+        expect(session.preview?.monthlyExpenses).toBe(0);
+        expect(
+            container.querySelector('[aria-label="Select Internet"]'),
+        ).toBeNull();
+        expect(session.dirty).toBe(true);
+        expect(mocks.save).not.toHaveBeenCalled();
+        await act(async () => session.save());
+        expect(mocks.save.mock.calls[0][0].deletedBudgetIds).toEqual([billId]);
+    });
     it("keeps drag accessibility on persistent handles and preserves native table semantics", async () => {
         const category = element<HTMLTableSectionElement>(
             'tbody[data-budget-category="Home & utilities"]',

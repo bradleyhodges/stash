@@ -17,6 +17,10 @@ import {
     useState,
 } from "react";
 import {
+    applyBudgetBulkAction,
+    type BudgetBulkAction,
+} from "@/lib/wealth/budget-bulk";
+import {
     type BudgetDraft,
     createBudgetDraft,
     draftChanged,
@@ -39,6 +43,11 @@ const BudgetEditContext = createContext<ReturnType<
 function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
     const saveCommand = useBudgetPlanCommand();
     const [draft, setDraft] = useState<BudgetDraft | null>(null);
+    const [selection, setSelection] = useState<string[]>([]);
+    const [bulkMessage, setBulkMessage] = useState<string | null>(null);
+    const selectedItems =
+        draft?.items.filter((item) => selection.includes(item.sourceKey)) ?? [];
+    const selectedKeys = new Set(selectedItems.map((item) => item.sourceKey));
     const [modalItem, setModalItem] = useState<BudgetEditorItem | null>(null);
     const [modalDirty, setModalDirty] = useState(false);
     const [invalidAmounts, setInvalidAmounts] = useState<string[]>([]);
@@ -89,6 +98,42 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         setModalItem,
         setModalDirty,
         setInvalidAmount,
+        selectedItems,
+        selectedKeys,
+        bulkMessage,
+        selectItems(keys: string[], checked: boolean) {
+            if (!draft || saving) return;
+            const available = new Set(
+                draft.items.map((item) => item.sourceKey),
+            );
+            setSelection((current) =>
+                checked
+                    ? [
+                          ...new Set([
+                              ...current,
+                              ...keys.filter((key) => available.has(key)),
+                          ]),
+                      ]
+                    : current.filter((key) => !keys.includes(key)),
+            );
+            setBulkMessage(null);
+        },
+        bulkAction(action: BudgetBulkAction) {
+            if (!draft || saving || !selectedItems.length) return;
+            const next = applyBudgetBulkAction(
+                draft,
+                [...selectedKeys],
+                action,
+            );
+            if (next === draft) return;
+            setDraft(next);
+            if (action.type === "delete") {
+                setSelection([]);
+                setBulkMessage(
+                    `${selectedItems.length} ${selectedItems.length === 1 ? "item" : "items"} removed from the draft.${draftChanged(next) ? " Save to apply." : ""}`,
+                );
+            }
+        },
         editing: draft !== null,
         visibleColumns:
             columns ??
@@ -99,6 +144,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             const plan = query.data;
             if (!plan || saving) return;
             setDraft((current) => current ?? createBudgetDraft(plan));
+            setSelection([]);
+            setBulkMessage(null);
             setError(null);
         },
         finishEdit() {
@@ -109,6 +156,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             )
                 return;
             setDraft(null);
+            setSelection([]);
+            setBulkMessage(null);
             setModalItem(null);
             setInvalidAmounts([]);
             setError(null);
@@ -143,6 +192,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             if (!draft || saving || invalidAmounts.length) return;
             if (!draftChanged(draft)) {
                 setDraft(null);
+                setSelection([]);
+                setBulkMessage(null);
                 return;
             }
             const payload = {
@@ -152,6 +203,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 categoryOrder: draft.categoryOrder,
                 itemOrder: draft.itemOrder,
                 matchingRules: draft.matchingRules,
+                deletedBudgetIds: draft.deletedBudgetIds,
             };
             const body = JSON.stringify(payload);
             if (request.current?.body !== body)
@@ -164,6 +216,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                     requestId: request.current.id,
                 });
                 setDraft(null);
+                setSelection([]);
+                setBulkMessage(null);
                 setModalItem(null);
                 request.current = null;
             } catch (failure) {

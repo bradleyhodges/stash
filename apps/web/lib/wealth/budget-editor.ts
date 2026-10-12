@@ -34,12 +34,17 @@ export interface BudgetDraft {
     itemOrder: string[];
     original: string;
     matchingRules: BillMatchingRule[];
+    deletedBudgetIds: string[];
 }
 
 function fingerprint(
     draft: Pick<
         BudgetDraft,
-        "items" | "categoryOrder" | "itemOrder" | "matchingRules"
+        | "items"
+        | "categoryOrder"
+        | "itemOrder"
+        | "matchingRules"
+        | "deletedBudgetIds"
     >,
 ) {
     return JSON.stringify([
@@ -47,6 +52,7 @@ function fingerprint(
         draft.categoryOrder,
         draft.itemOrder,
         draft.matchingRules,
+        draft.deletedBudgetIds,
     ]);
 }
 
@@ -87,6 +93,7 @@ export function createBudgetDraft(plan: AllocationPlan): BudgetDraft {
         ],
         original: "",
         matchingRules: [] as BillMatchingRule[],
+        deletedBudgetIds: [] as string[],
     };
     // Global order is canonical by category; dragging without a visible move must stay clean.
     draft.itemOrder = draft.categoryOrder.flatMap((category) =>

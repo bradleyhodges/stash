@@ -100,3 +100,24 @@ Visual purpose: 18px icons inherit the heading colour and sit beside the label t
 - Browser verification: Insurance, Transport and Shopping show their configured icons in edit mode; other headings remain text-only. Read mode and return from clean edit mode work. Screenshot: `budget-category-icons.jpg` in the existing local visualization folder. No budget changes were saved.
 - Scope gate PASS: only icon wiring, lookup, types, migration and regression coverage are staged; the user's concurrent table/account styling edits remain unstaged.
 - Visual gate PASS: database-selected icons, inherited colours, decorative accessibility semantics, unchanged controls and animation, no placeholders or new dependencies; live desktop inspection and the production build passed.
+
+## Bulk editing enhancement
+
+Edit mode now has a leading selection column with row, category and select-all checkboxes. Partial selection uses a mixed state. Selection alone does not dirty the draft; it survives moves and priority changes and clears after save or leaving edit mode. Controls are disabled while a save is pending.
+
+Move to appends selected items to the destination category in their existing order. Priority applies to every selected item. Delete removes manual budget items from the draft and immediately recalculates the allocation preview. Linked employment, rental and loan records support moving and priority changes but must be deleted on their source page; mixed selections explain this restriction. New unsaved items can be removed without creating a server deletion.
+
+Saving uses explicit, bounded deletion IDs, owner scoping, the existing revision check and idempotency ledger. Soft deletion, assignment cleanup, funding-reference cleanup and the rest of the draft save happen in one database transaction. An omitted item is never implicitly deleted. Saved matching rules retain the existing unavailable-source behavior; pending draft rules for removed items are discarded. No schema change or production dependency was needed.
+
+Validation:
+
+- Bulk-action unit and existing editor tests: 13 passed. The wealth/transaction suite passed 257 tests across 40 files, with one existing test skipped.
+- `pnpm exec vitest run --config vitest.components.config.mts`: 218 passed across 32 files. Coverage includes select-all/category selection, mixed state, non-dirty selection, pending-save protection, bulk move/priority/delete and explicit deletion payloads. The existing page test now awaits the async Budget page and mocks its server-only icon/auth boundaries.
+- `pnpm exec tsx --conditions=react-server tests/budget-editor-bulk.integration.ts` from `packages/database`: passed with all fixtures rolled back. Checks include cross-owner and missing targets, transactional rollback after a later validation error, stale revisions, retry idempotency, reference cleanup and retained unselected items.
+- Existing database budget editor/matching checks and scoped database TypeScript: passed. `pnpm exec tsc --noEmit` from `apps/web`: passed.
+- `pnpm exec next build`: passed compilation, TypeScript and all 28 generated pages. The existing metadataBase warning remains.
+- Scoped Biome and staged whitespace checks: passed.
+- Browser: selected all five linked rows, changed/restored priorities, moved three selected loans between categories and back, and verified deletion is disabled for linked sources. Created a temporary manual item in the local draft, selected it, verified Delete became available, and removed it without saving. No user budget changes were persisted.
+- At 390px, the document measured 375px with no page overflow and all bulk controls within the viewport; the table retains its horizontal scroll region. Selection status takes its own line on narrow screens. Restored the viewport and exited the clean editor. Desktop evidence: `budget-bulk-actions.jpg` in the existing local visualization folder.
+
+Scope and visual gates PASS: existing checkbox, menu and button components; labelled controls and mixed state; restrained selection colour; draft status and source-ownership explanation; no additional animation or decoration. ENERGY 1 / RHYTHM 1 / MOTION 2 remain unchanged. The original table and the user's concurrent table/account styling edits are preserved. Backend and frontend changes are committed separately; no Git push or frontend deployment was performed.

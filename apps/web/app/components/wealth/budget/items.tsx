@@ -18,11 +18,13 @@ import {
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
+import { BudgetBulkActions } from "./bulk-actions";
 import { BudgetCategoryGroup } from "./category-group";
 import { BudgetEditActions, columnLabels } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
 import { LegacyBudgetItems } from "./legacy-items";
 import { useBudgetEditor } from "./plan-provider";
+import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 const plugins: DragDropManagerInput["plugins"] = (defaults) => [
     ...defaults,
@@ -103,16 +105,7 @@ export function BudgetItems({
                             </motion.div>
                         )}
                     </AnimatePresence>
-                    {editor.editing && (
-                        <p
-                            className="mr-auto text-kumo-subtle text-sm"
-                            role="status"
-                        >
-                            {editor.dirty
-                                ? "Unsaved changes"
-                                : "Drag items or categories to reorder. Change amounts below."}
-                        </p>
-                    )}
+                    {editor.editing && <BudgetBulkActions />}
                     <BudgetEditActions />
                 </motion.div>
                 {editor.error && (
@@ -222,6 +215,23 @@ export function BudgetItems({
                                     </caption>
                                     <thead className="bg-kumo-tint/25 text-kumo-subtle text-xs">
                                         <tr>
+                                            {editor.editing && (
+                                                <th
+                                                    scope="col"
+                                                    className="w-12 min-w-12 px-3 py-1"
+                                                >
+                                                    <BudgetSelectionCheckbox
+                                                        keys={groups.flatMap(
+                                                            (group) =>
+                                                                group.entries.map(
+                                                                    (entry) =>
+                                                                        entry.id,
+                                                                ),
+                                                        )}
+                                                        label="Select all budget items"
+                                                    />
+                                                </th>
+                                            )}
                                             {[
                                                 {
                                                     key: "name" as const,

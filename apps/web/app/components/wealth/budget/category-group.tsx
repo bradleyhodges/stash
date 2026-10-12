@@ -19,6 +19,7 @@ import { money } from "@/lib/wealth/format";
 import { BudgetGridRow, periodFactor } from "./grid-row";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
+import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 export function BudgetCategoryGroup({
     category,
@@ -75,6 +76,14 @@ export function BudgetCategoryGroup({
                         "bg-blue-50 dark:bg-blue-950/40",
                 )}
             >
+                {editor.editing && (
+                    <td className="w-12 min-w-12 px-3 py-1">
+                        <BudgetSelectionCheckbox
+                            keys={entries.map((entry) => entry.id)}
+                            label={`Select all items in ${category}`}
+                        />
+                    </td>
+                )}
                 <th
                     scope="rowgroup"
                     className="px-3 py-1 text-left font-semibold"
@@ -152,7 +161,10 @@ export function BudgetCategoryGroup({
                         />
                     ))}
                     <tr>
-                        <td colSpan={columns.length + 2} className="px-3 py-2">
+                        <td
+                            colSpan={columns.length + (editor.editing ? 3 : 2)}
+                            className="px-3 py-2"
+                        >
                             <BudgetItemDialog
                                 category={category}
                                 trigger={

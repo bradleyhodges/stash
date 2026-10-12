@@ -23,6 +23,7 @@ import { money } from "@/lib/wealth/format";
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
+import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 export const periodFactor = { monthly: 12, weekly: 52, yearly: 1 };
 
@@ -126,8 +127,18 @@ export function BudgetGridRow({
             className={cn(
                 "border-kumo-line/60 border-b bg-background text-sm hover:bg-kumo-tint/20",
                 isDragging && "relative z-10 shadow-md",
+                editor.selectedKeys.has(entry.id) &&
+                    "bg-blue-50/60 dark:bg-blue-950/30",
             )}
         >
+            {editor.editing && (
+                <td className="w-12 min-w-12 px-3 py-1.5">
+                    <BudgetSelectionCheckbox
+                        keys={[entry.id]}
+                        label={`Select ${entry.name}`}
+                    />
+                </td>
+            )}
             <td className="min-w-56 px-3 py-1.5">
                 <div className="flex items-center gap-1">
                     {/* A mounted handle keeps dnd-kit accessibility attributes off the table row. */}

@@ -1,0 +1,122 @@
+"use client";
+
+import {
+    BUDGET_PRIORITIES,
+    type BudgetPriority,
+} from "@repo/database/budget/editor-types";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@repo/design-system/components/dropdown-menu";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { useBudgetEditor } from "./plan-provider";
+
+export function BudgetBulkActions() {
+    const editor = useBudgetEditor();
+    const count = editor.selectedItems.length;
+    const disabled = !count || editor.saving;
+    const linked = editor.selectedItems.some((item) => !item.budget);
+    return (
+        <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
+            <p
+                role="status"
+                className="mr-2 basis-full text-kumo-subtle text-sm sm:basis-auto"
+            >
+                {count
+                    ? `${count} selected`
+                    : (editor.bulkMessage ??
+                      (editor.dirty
+                          ? "Unsaved changes"
+                          : "Select items for bulk actions"))}
+            </p>
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    render={
+                        <Button variant="secondary" disabled={disabled}>
+                            Move to
+                        </Button>
+                    }
+                />
+                <DropdownMenuContent className="max-h-80 min-w-56">
+                    {editor.draft?.categoryOrder.map((category) => (
+                        <DropdownMenuItem
+                            key={category}
+                            disabled={editor.saving}
+                            onClick={() =>
+                                editor.bulkAction({
+                                    type: "category",
+                                    category,
+                                })
+                            }
+                        >
+                            {category}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    render={
+                        <Button variant="secondary" disabled={disabled}>
+                            Priority
+                        </Button>
+                    }
+                />
+                <DropdownMenuContent className="min-w-40">
+                    {(
+                        Object.entries(BUDGET_PRIORITIES) as [
+                            BudgetPriority,
+                            string,
+                        ][]
+                    ).map(([priority, label]) => (
+                        <DropdownMenuItem
+                            key={priority}
+                            disabled={editor.saving}
+                            onClick={() =>
+                                editor.bulkAction({
+                                    type: "priority",
+                                    priority,
+                                })
+                            }
+                        >
+                            {label}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+                variant="ghost"
+                disabled={disabled || linked}
+                className="text-red-700 dark:text-red-400"
+                aria-describedby={
+                    linked ? "budget-bulk-delete-help" : undefined
+                }
+                onClick={() => editor.bulkAction({ type: "delete" })}
+            >
+                Delete
+            </Button>
+            {count > 0 && (
+                <Button
+                    variant="ghost"
+                    disabled={editor.saving}
+                    onClick={() =>
+                        editor.selectItems([...editor.selectedKeys], false)
+                    }
+                >
+                    Clear selection
+                </Button>
+            )}
+            {linked && (
+                <p
+                    id="budget-bulk-delete-help"
+                    className="basis-full text-kumo-subtle text-xs"
+                >
+                    Linked income and loans can be moved or prioritised here.
+                    Delete them on their source page.
+                </p>
+            )}
+        </div>
+    );
+}
