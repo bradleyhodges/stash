@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { ulidSchema } from "../records/identifiers";
 
 const text = z.string().max(256).nullable();
 export const identitySchema = z.object({
@@ -13,7 +14,7 @@ export const identitySchema = z.object({
     model: text,
     evidence: z.array(z.string().max(2048)).max(20),
 });
-const id = { id: z.uuid() };
+const id = { id: ulidSchema };
 export const merchantCommandSchema = z.discriminatedUnion("action", [
     z.object({
         action: z.literal("match_rules"),

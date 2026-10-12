@@ -51,17 +51,18 @@ export async function cacheStripeRows(
     ).user;
     if (pendingOnly && rows.length)
         requireRow(
-            await sql`select id from public.stripe_transaction where connection_id=${connection} and "user"=${owner} and id=${rows[0].id}`,
+            await sql`select id from public.stripe_transaction where connection_id=${connection} and "user"=${owner} and remote_id=${rows[0].id}`,
             "Stripe pending receipt is unavailable",
         );
     if (rows.length) {
-        const values = rows.map((r) => ({
+        const values = rows.map(({ id, ...r }) => ({
             ...r,
+            remote_id: id,
             metadata: r.metadata,
             connection_id: connection,
             user: owner,
         }));
-        await sql`insert into public.stripe_transaction ${sql(values)} on conflict(connection_id,id) do update set date=excluded.date,amount=excluded.amount,fee=excluded.fee,net=excluded.net,currency=excluded.currency,status=excluded.status,type=excluded.type,reporting_category=excluded.reporting_category,source_id=excluded.source_id,customer_id=excluded.customer_id,description=excluded.description,metadata=excluded.metadata,observed_at=now() where not ${pendingOnly} or stripe_transaction.status='pending'`;
+        await sql`insert into public.stripe_transaction ${sql(values)} on conflict(connection_id,remote_id) do update set date=excluded.date,amount=excluded.amount,fee=excluded.fee,net=excluded.net,currency=excluded.currency,status=excluded.status,type=excluded.type,reporting_category=excluded.reporting_category,source_id=excluded.source_id,customer_id=excluded.customer_id,description=excluded.description,metadata=excluded.metadata,observed_at=now() where not ${pendingOnly} or stripe_transaction.status='pending'`;
     }
 }
 export async function checkpointStripe(
@@ -118,7 +119,7 @@ export async function createStripeSyncStore(
                 queryData(
                     await db
                         .from("stripe_transaction")
-                        .select("id")
+                        .select("remote_id")
                         .eq("connection_id", connection)
                         .eq("user", owner)
                         .eq("status", "pending")
@@ -126,7 +127,7 @@ export async function createStripeSyncStore(
                         .limit(1)
                         .abortSignal(signal),
                 ) ?? []
-            ).map((r) => r.id);
+            ).map((r) => r.remote_id);
         },
         async checkpoint(connection, lease, rows, cursor, complete) {
             signal.throwIfAborted();

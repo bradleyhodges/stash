@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod/v4";
 import { DomainError } from "../query";
+import { ulidSchema } from "../records/identifiers";
 import {
     inTransaction,
     lockOwner,
@@ -42,11 +43,11 @@ export async function connectStripeInTransaction(
     const c = connectionSchema.parse(input);
     await lockConnectionOwner(sql, user);
     await sql`insert into public.user_preferences("user",is_stripe_integration_enabled,stripe_api_key) values(${user},true,${c.encryptedKey}) on conflict("user") do update set is_stripe_integration_enabled=true,stripe_api_key=excluded.stripe_api_key,modified_at=now()`;
-    await sql`update public.stripe_connection set disabled_at=now(),lease_token=null,lease_until=null where "user"=${user} and (account_id<>${c.accountId} or livemode<>${c.livemode})`;
+    await sql`update public.stripe_connection set disabled_at=now(),lease_token=null,lease_until=null where "user"=${user} and (remote_id<>${c.accountId} or livemode<>${c.livemode})`;
     return requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.stripe_connection("user",account_id,name,livemode) values(${user},${c.accountId},${c.name},${c.livemode}) on conflict("user",account_id,livemode) do update set name=excluded.name,disabled_at=null,last_error_code=null,failure_count=0,next_sync_at=now(),lease_token=null,lease_until=null returning id`,
+        >`insert into public.stripe_connection("user",remote_id,name,livemode) values(${user},${c.accountId},${c.name},${c.livemode}) on conflict("user",remote_id,livemode) do update set name=excluded.name,disabled_at=null,last_error_code=null,failure_count=0,next_sync_at=now(),lease_token=null,lease_until=null returning id`,
     ).id;
 }
 export function connectStripe(
@@ -56,7 +57,7 @@ export function connectStripe(
     return inTransaction((sql) => connectStripeInTransaction(sql, user, input));
 }
 export function requestStripeSync(user: string, connection: string) {
-    z.uuid().parse(connection);
+    ulidSchema.parse(connection);
     return inTransaction(async (sql) => {
         await lockConnectionOwner(sql, user);
         requireRow(
@@ -77,7 +78,7 @@ export function requestStripeSync(user: string, connection: string) {
     });
 }
 export function disconnectStripe(user: string, connection: string) {
-    z.uuid().parse(connection);
+    ulidSchema.parse(connection);
     return inTransaction(async (sql) => {
         await lockConnectionOwner(sql, user);
         requireRow(

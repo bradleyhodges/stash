@@ -65,7 +65,7 @@ export async function applyMerchantRules(
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
         throw new Error("invalid_rule_batch_limit");
     const scoped = scope
-        ? sql`and t.user_redbark_id in (select id from public.user_redbark where account_id=${scope.sourceAccountId}) and t.account_id=${scope.accountId} and t.id in ${sql(scope.ids)}`
+        ? sql`and t.user_redbark_id in (select id from public.user_redbark where remote_id=${scope.sourceAccountId}) and exists(select 1 from public.redbark_account a where a.id=t.account_id and a.user_redbark_id=t.user_redbark_id and a.remote_id=${scope.accountId}) and t.remote_id in ${sql(scope.ids)}`
         : sql``;
     if (scope && !scope.ids.length)
         return {
@@ -149,7 +149,7 @@ export async function applyMerchantRules(
     });
     if (updates.length)
         await sql`update public.redbark_transaction t set merchant_id=v.merchant_id,merchant_rule_id=v.rule_id,merchant_rule_version=${catalogue.version}
-        from jsonb_to_recordset(${sql.json(updates)}) as v(user_redbark_id text,account_id text,id text,merchant_id uuid,rule_id text)
+        from jsonb_to_recordset(${sql.json(updates)}) as v(user_redbark_id text,account_id text,id text,merchant_id text,rule_id text)
         where t.user_redbark_id=v.user_redbark_id and t.account_id=v.account_id and t.id=v.id`;
     const [pending] = await sql<
         { remaining: boolean }[]

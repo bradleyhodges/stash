@@ -104,23 +104,23 @@ export type Database = {
             };
             application_settings: {
                 Row: {
-                    config: Json;
+                    config: NonNullable<Json>;
                     id: boolean;
-                    secrets: Json;
+                    secrets: NonNullable<Json>;
                     updated_at: string;
                     version: number;
                 };
                 Insert: {
-                    config?: Json;
+                    config?: NonNullable<Json>;
                     id?: boolean;
-                    secrets?: Json;
+                    secrets?: NonNullable<Json>;
                     updated_at?: string;
                     version?: number;
                 };
                 Update: {
-                    config?: Json;
+                    config?: NonNullable<Json>;
                     id?: boolean;
-                    secrets?: Json;
+                    secrets?: NonNullable<Json>;
                     updated_at?: string;
                     version?: number;
                 };
@@ -205,153 +205,6 @@ export type Database = {
                     },
                 ];
             };
-            budget_editor_state: {
-                Row: {
-                    show_category_totals: boolean;
-                    show_cents: boolean;
-                    user: string;
-                    revision: string;
-                    category_order: string[];
-                    item_order: string[];
-                    visible_columns: string[];
-                    updated_at: string;
-                };
-                Insert: {
-                    show_category_totals?: boolean;
-                    show_cents?: boolean;
-                    user: string;
-                    revision?: string;
-                    category_order?: string[];
-                    item_order?: string[];
-                    visible_columns?: string[];
-                    updated_at?: string;
-                };
-                Update: {
-                    show_category_totals?: boolean;
-                    show_cents?: boolean;
-                    user?: string;
-                    revision?: string;
-                    category_order?: string[];
-                    item_order?: string[];
-                    visible_columns?: string[];
-                    updated_at?: string;
-                };
-                Relationships: [];
-            };
-            budget_matching_rule: {
-                Row: {
-                    id: string;
-                    user: string;
-                    source_key: string;
-                    name: string;
-                    enabled: boolean;
-                    currency: string;
-                    conditions: Json;
-                    seed_transactions: Json;
-                    created_at: string;
-                    updated_at: string;
-                };
-                Insert: {
-                    id: string;
-                    user: string;
-                    source_key: string;
-                    name: string;
-                    enabled?: boolean;
-                    currency: string;
-                    conditions: Json;
-                    seed_transactions?: Json;
-                    created_at?: string;
-                    updated_at?: string;
-                };
-                Update: {
-                    id?: string;
-                    user?: string;
-                    source_key?: string;
-                    name?: string;
-                    enabled?: boolean;
-                    currency?: string;
-                    conditions?: Json;
-                    seed_transactions?: Json;
-                    created_at?: string;
-                    updated_at?: string;
-                };
-                Relationships: [];
-            };
-            budget_assignment: {
-                Row: {
-                    user: string;
-                    source_key: string;
-                    category: string;
-                    merchant: string;
-                    account_id: string | null;
-                    funding_source_key: string | null;
-                    priority: string;
-                    updated_at: string;
-                };
-                Insert: {
-                    user: string;
-                    source_key: string;
-                    category: string;
-                    merchant?: string;
-                    account_id?: string | null;
-                    funding_source_key?: string | null;
-                    priority?: string;
-                    updated_at?: string;
-                };
-                Update: {
-                    user?: string;
-                    source_key?: string;
-                    category?: string;
-                    merchant?: string;
-                    account_id?: string | null;
-                    funding_source_key?: string | null;
-                    priority?: string;
-                    updated_at?: string;
-                };
-                Relationships: [];
-            };
-            budget_allocation: {
-                Row: {
-                    id: string;
-                    user: string;
-                    name: string;
-                    preset: string;
-                    mode: string;
-                    amount: number;
-                    account_id: string | null;
-                    goal_id: string | null;
-                    enabled: boolean;
-                    deleted_at: string | null;
-                    updated_at: string;
-                };
-                Insert: {
-                    id?: string;
-                    user: string;
-                    name: string;
-                    preset: string;
-                    mode: string;
-                    amount: number;
-                    account_id?: string | null;
-                    goal_id?: string | null;
-                    enabled?: boolean;
-                    deleted_at?: string | null;
-                    updated_at?: string;
-                };
-                Update: {
-                    id?: string;
-                    user?: string;
-                    name?: string;
-                    preset?: string;
-                    mode?: string;
-                    amount?: number;
-                    account_id?: string | null;
-                    goal_id?: string | null;
-                    enabled?: boolean;
-                    deleted_at?: string | null;
-                    updated_at?: string;
-                };
-                Relationships: [];
-            };
             budget: {
                 Row: {
                     amount: number;
@@ -392,6 +245,258 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "budget_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            budget_allocation: {
+                Row: {
+                    account_id: string | null;
+                    amount: number;
+                    deleted_at: string | null;
+                    enabled: boolean;
+                    goal_id: string | null;
+                    id: string;
+                    mode: string;
+                    name: string;
+                    preset: string;
+                    updated_at: string;
+                    user: string;
+                };
+                Insert: {
+                    account_id?: string | null;
+                    amount: number;
+                    deleted_at?: string | null;
+                    enabled?: boolean;
+                    goal_id?: string | null;
+                    id?: string;
+                    mode: string;
+                    name: string;
+                    preset: string;
+                    updated_at?: string;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string | null;
+                    amount?: number;
+                    deleted_at?: string | null;
+                    enabled?: boolean;
+                    goal_id?: string | null;
+                    id?: string;
+                    mode?: string;
+                    name?: string;
+                    preset?: string;
+                    updated_at?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "budget_allocation_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "bank_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_allocation_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "income_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_allocation_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_allocation_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_allocation_goal_id_fkey";
+                        columns: ["goal_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_goal";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_allocation_goal_id_fkey";
+                        columns: ["goal_id"];
+                        isOneToOne: false;
+                        referencedRelation: "wealth_goal_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_allocation_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            budget_assignment: {
+                Row: {
+                    account_id: string | null;
+                    category: string;
+                    funding_source_key: string | null;
+                    id: string;
+                    merchant: string;
+                    priority: string;
+                    source_key: string;
+                    updated_at: string;
+                    user: string;
+                };
+                Insert: {
+                    account_id?: string | null;
+                    category: string;
+                    funding_source_key?: string | null;
+                    id?: string;
+                    merchant?: string;
+                    priority?: string;
+                    source_key: string;
+                    updated_at?: string;
+                    user: string;
+                };
+                Update: {
+                    account_id?: string | null;
+                    category?: string;
+                    funding_source_key?: string | null;
+                    id?: string;
+                    merchant?: string;
+                    priority?: string;
+                    source_key?: string;
+                    updated_at?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "budget_assignment_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "bank_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_assignment_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "income_account_dto";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_assignment_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_account";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_assignment_account_id_fkey";
+                        columns: ["account_id"];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_accounts";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "budget_assignment_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            budget_editor_state: {
+                Row: {
+                    category_order: string[];
+                    item_order: string[];
+                    revision: string;
+                    show_category_totals: boolean;
+                    show_cents: boolean;
+                    updated_at: string;
+                    user: string;
+                    visible_columns: string[];
+                };
+                Insert: {
+                    category_order?: string[];
+                    item_order?: string[];
+                    revision?: string;
+                    show_category_totals?: boolean;
+                    show_cents?: boolean;
+                    updated_at?: string;
+                    user: string;
+                    visible_columns?: string[];
+                };
+                Update: {
+                    category_order?: string[];
+                    item_order?: string[];
+                    revision?: string;
+                    show_category_totals?: boolean;
+                    show_cents?: boolean;
+                    updated_at?: string;
+                    user?: string;
+                    visible_columns?: string[];
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "budget_editor_state_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: true;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            budget_matching_rule: {
+                Row: {
+                    conditions: NonNullable<Json>;
+                    created_at: string;
+                    currency: string;
+                    enabled: boolean;
+                    id: string;
+                    name: string;
+                    seed_transactions: NonNullable<Json>;
+                    source_key: string;
+                    updated_at: string;
+                    user: string;
+                };
+                Insert: {
+                    conditions: NonNullable<Json>;
+                    created_at?: string;
+                    currency: string;
+                    enabled?: boolean;
+                    id?: string;
+                    name: string;
+                    seed_transactions?: NonNullable<Json>;
+                    source_key: string;
+                    updated_at?: string;
+                    user: string;
+                };
+                Update: {
+                    conditions?: NonNullable<Json>;
+                    created_at?: string;
+                    currency?: string;
+                    enabled?: boolean;
+                    id?: string;
+                    name?: string;
+                    seed_transactions?: NonNullable<Json>;
+                    source_key?: string;
+                    updated_at?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "budget_matching_rule_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -497,7 +602,6 @@ export type Database = {
             };
             employment: {
                 Row: {
-                    next_pay_date: string | null;
                     annual_bonus_amount: number | null;
                     annual_bonus_pay_frequency:
                         | Database["public"]["Enums"]["money_frequency"]
@@ -514,6 +618,7 @@ export type Database = {
                     linked_pay_account: string | null;
                     modified_at: string | null;
                     net_pay: number | null;
+                    next_pay_date: string | null;
                     pay_currency: string;
                     pay_day_of_month: number | null;
                     pay_day_of_month_2: number | null;
@@ -526,7 +631,6 @@ export type Database = {
                     user: string;
                 };
                 Insert: {
-                    next_pay_date?: string | null;
                     annual_bonus_amount?: number | null;
                     annual_bonus_pay_frequency?:
                         | Database["public"]["Enums"]["money_frequency"]
@@ -543,6 +647,7 @@ export type Database = {
                     linked_pay_account?: string | null;
                     modified_at?: string | null;
                     net_pay?: number | null;
+                    next_pay_date?: string | null;
                     pay_currency?: string;
                     pay_day_of_month?: number | null;
                     pay_day_of_month_2?: number | null;
@@ -555,7 +660,6 @@ export type Database = {
                     user: string;
                 };
                 Update: {
-                    next_pay_date?: string | null;
                     annual_bonus_amount?: number | null;
                     annual_bonus_pay_frequency?:
                         | Database["public"]["Enums"]["money_frequency"]
@@ -572,6 +676,7 @@ export type Database = {
                     linked_pay_account?: string | null;
                     modified_at?: string | null;
                     net_pay?: number | null;
+                    next_pay_date?: string | null;
                     pay_currency?: string;
                     pay_day_of_month?: number | null;
                     pay_day_of_month_2?: number | null;
@@ -679,6 +784,7 @@ export type Database = {
                 Row: {
                     account_id: string;
                     connection_id: string;
+                    id: string;
                     provider: string;
                     target_id: string | null;
                     target_type: string;
@@ -689,6 +795,7 @@ export type Database = {
                 Insert: {
                     account_id?: string;
                     connection_id: string;
+                    id?: string;
                     provider: string;
                     target_id?: string | null;
                     target_type: string;
@@ -699,6 +806,7 @@ export type Database = {
                 Update: {
                     account_id?: string;
                     connection_id?: string;
+                    id?: string;
                     provider?: string;
                     target_id?: string | null;
                     target_type?: string;
@@ -718,24 +826,24 @@ export type Database = {
             };
             income_request: {
                 Row: {
-                    command: Json;
+                    command: NonNullable<Json>;
                     created_at: string;
                     request_id: string;
-                    result: Json;
+                    result: NonNullable<Json>;
                     user: string;
                 };
                 Insert: {
-                    command: Json;
+                    command: NonNullable<Json>;
                     created_at?: string;
                     request_id: string;
-                    result: Json;
+                    result: NonNullable<Json>;
                     user: string;
                 };
                 Update: {
-                    command?: Json;
+                    command?: NonNullable<Json>;
                     created_at?: string;
                     request_id?: string;
-                    result?: Json;
+                    result?: NonNullable<Json>;
                     user?: string;
                 };
                 Relationships: [
@@ -812,7 +920,6 @@ export type Database = {
             };
             liability: {
                 Row: {
-                    next_payment_date: string | null;
                     accelarated_payment_rate: number;
                     balance_source: string;
                     created_at: string;
@@ -829,6 +936,7 @@ export type Database = {
                         | null;
                     modified_at: string | null;
                     name: string | null;
+                    next_payment_date: string | null;
                     start_balance: number;
                     start_date: string | null;
                     type: Database["public"]["Enums"]["liability_type"];
@@ -840,7 +948,6 @@ export type Database = {
                     wealth_type: string | null;
                 };
                 Insert: {
-                    next_payment_date?: string | null;
                     accelarated_payment_rate?: number;
                     balance_source?: string;
                     created_at?: string;
@@ -857,6 +964,7 @@ export type Database = {
                         | null;
                     modified_at?: string | null;
                     name?: string | null;
+                    next_payment_date?: string | null;
                     start_balance: number;
                     start_date?: string | null;
                     type: Database["public"]["Enums"]["liability_type"];
@@ -868,7 +976,6 @@ export type Database = {
                     wealth_type?: string | null;
                 };
                 Update: {
-                    next_payment_date?: string | null;
                     accelarated_payment_rate?: number;
                     balance_source?: string;
                     created_at?: string;
@@ -885,6 +992,7 @@ export type Database = {
                         | null;
                     modified_at?: string | null;
                     name?: string | null;
+                    next_payment_date?: string | null;
                     start_balance?: number;
                     start_date?: string | null;
                     type?: Database["public"]["Enums"]["liability_type"];
@@ -1150,7 +1258,7 @@ export type Database = {
                     id: string;
                     lease_token: string | null;
                     lease_until: string | null;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     provider_id: string | null;
                     status: string;
                     user: string;
@@ -1168,7 +1276,7 @@ export type Database = {
                     id?: string;
                     lease_token?: string | null;
                     lease_until?: string | null;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     provider_id?: string | null;
                     status?: string;
                     user: string;
@@ -1186,7 +1294,7 @@ export type Database = {
                     id?: string;
                     lease_token?: string | null;
                     lease_until?: string | null;
-                    payload?: Json;
+                    payload?: NonNullable<Json>;
                     provider_id?: string | null;
                     status?: string;
                     user?: string;
@@ -1237,7 +1345,7 @@ export type Database = {
             };
             notification_preference: {
                 Row: {
-                    config: Json;
+                    config: NonNullable<Json>;
                     discord_webhook: string | null;
                     enabled_at: string;
                     next_scan_at: string;
@@ -1246,7 +1354,7 @@ export type Database = {
                     version: number;
                 };
                 Insert: {
-                    config?: Json;
+                    config?: NonNullable<Json>;
                     discord_webhook?: string | null;
                     enabled_at?: string;
                     next_scan_at?: string;
@@ -1255,7 +1363,7 @@ export type Database = {
                     version?: number;
                 };
                 Update: {
-                    config?: Json;
+                    config?: NonNullable<Json>;
                     discord_webhook?: string | null;
                     enabled_at?: string;
                     next_scan_at?: string;
@@ -1532,6 +1640,7 @@ export type Database = {
                     created_at: string;
                     decision: string;
                     group_key: string;
+                    id: string;
                     user: string;
                 };
                 Insert: {
@@ -1539,6 +1648,7 @@ export type Database = {
                     created_at?: string;
                     decision: string;
                     group_key: string;
+                    id?: string;
                     user: string;
                 };
                 Update: {
@@ -1546,6 +1656,7 @@ export type Database = {
                     created_at?: string;
                     decision?: string;
                     group_key?: string;
+                    id?: string;
                     user?: string;
                 };
                 Relationships: [
@@ -1577,7 +1688,6 @@ export type Database = {
                     account_number: string | null;
                     category: string | null;
                     changed_at: string | null;
-                    connection: string | null;
                     created_at: string;
                     currency: string | null;
                     deleted_at: string | null;
@@ -1592,6 +1702,8 @@ export type Database = {
                     observed_at: string | null;
                     payload: Json | null;
                     provider: string | null;
+                    remote_connection_id: string | null;
+                    remote_id: string;
                     status: string | null;
                     type: string | null;
                     user: string;
@@ -1601,31 +1713,6 @@ export type Database = {
                     account_number?: string | null;
                     category?: string | null;
                     changed_at?: string | null;
-                    connection?: string | null;
-                    created_at?: string;
-                    currency?: string | null;
-                    deleted_at?: string | null;
-                    id: string;
-                    institution_id?: string | null;
-                    institution_logo?: string | null;
-                    institution_name?: string | null;
-                    is_livemode?: boolean | null;
-                    last_updated_at?: string | null;
-                    name?: string | null;
-                    nickname?: string | null;
-                    observed_at?: string | null;
-                    payload?: Json | null;
-                    provider?: string | null;
-                    status?: string | null;
-                    type?: string | null;
-                    user: string;
-                    user_redbark_id: string;
-                };
-                Update: {
-                    account_number?: string | null;
-                    category?: string | null;
-                    changed_at?: string | null;
-                    connection?: string | null;
                     created_at?: string;
                     currency?: string | null;
                     deleted_at?: string | null;
@@ -1640,6 +1727,33 @@ export type Database = {
                     observed_at?: string | null;
                     payload?: Json | null;
                     provider?: string | null;
+                    remote_connection_id?: string | null;
+                    remote_id: string;
+                    status?: string | null;
+                    type?: string | null;
+                    user: string;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    account_number?: string | null;
+                    category?: string | null;
+                    changed_at?: string | null;
+                    created_at?: string;
+                    currency?: string | null;
+                    deleted_at?: string | null;
+                    id?: string;
+                    institution_id?: string | null;
+                    institution_logo?: string | null;
+                    institution_name?: string | null;
+                    is_livemode?: boolean | null;
+                    last_updated_at?: string | null;
+                    name?: string | null;
+                    nickname?: string | null;
+                    observed_at?: string | null;
+                    payload?: Json | null;
+                    provider?: string | null;
+                    remote_connection_id?: string | null;
+                    remote_id?: string;
                     status?: string | null;
                     type?: string | null;
                     user?: string;
@@ -1683,9 +1797,10 @@ export type Database = {
                     changed_at: string;
                     deleted_at: string | null;
                     deposit_rate: string | null;
+                    id: string;
                     lending_rate: string | null;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     product_name: string | null;
                     user_redbark_id: string;
                 };
@@ -1693,22 +1808,24 @@ export type Database = {
                     account_id: string;
                     changed_at: string;
                     deleted_at?: string | null;
-                    deposit_rate?: string | null;
-                    lending_rate?: string | null;
+                    deposit_rate?: never;
+                    id?: string;
+                    lending_rate?: never;
                     observed_at: string;
-                    payload: Json;
-                    product_name?: string | null;
+                    payload: NonNullable<Json>;
+                    product_name?: never;
                     user_redbark_id: string;
                 };
                 Update: {
                     account_id?: string;
                     changed_at?: string;
                     deleted_at?: string | null;
-                    deposit_rate?: string | null;
-                    lending_rate?: string | null;
+                    deposit_rate?: never;
+                    id?: string;
+                    lending_rate?: never;
                     observed_at?: string;
-                    payload?: Json;
-                    product_name?: string | null;
+                    payload?: NonNullable<Json>;
+                    product_name?: never;
                     user_redbark_id?: string;
                 };
                 Relationships: [
@@ -1744,32 +1861,35 @@ export type Database = {
                     current_amount: number | null;
                     deleted_at: string | null;
                     freshness: string | null;
+                    id: string;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     user_redbark_id: string;
                 };
                 Insert: {
                     account_id: string;
-                    available_amount?: number | null;
+                    available_amount?: never;
                     changed_at: string;
-                    currency?: string | null;
-                    current_amount?: number | null;
+                    currency?: never;
+                    current_amount?: never;
                     deleted_at?: string | null;
-                    freshness?: string | null;
+                    freshness?: never;
+                    id?: string;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     user_redbark_id: string;
                 };
                 Update: {
                     account_id?: string;
-                    available_amount?: number | null;
+                    available_amount?: never;
                     changed_at?: string;
-                    currency?: string | null;
-                    current_amount?: number | null;
+                    currency?: never;
+                    current_amount?: never;
                     deleted_at?: string | null;
-                    freshness?: string | null;
+                    freshness?: never;
+                    id?: string;
                     observed_at?: string;
-                    payload?: Json;
+                    payload?: NonNullable<Json>;
                     user_redbark_id?: string;
                 };
                 Relationships: [
@@ -1807,41 +1927,44 @@ export type Database = {
                     name: string | null;
                     observed_at: string;
                     parent_id: string | null;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     position: number | null;
+                    remote_id: string;
                     source_parent_id: string | null;
                     tabler_icon: string | null;
                     user_redbark_id: string;
                 };
                 Insert: {
-                    archived?: boolean | null;
+                    archived?: never;
                     changed_at: string;
-                    color?: string | null;
+                    color?: never;
                     deleted_at?: string | null;
-                    icon?: string | null;
-                    id: string;
-                    name?: string | null;
+                    icon?: never;
+                    id?: string;
+                    name?: never;
                     observed_at: string;
                     parent_id?: string | null;
-                    payload: Json;
-                    position?: number | null;
-                    source_parent_id?: string | null;
+                    payload: NonNullable<Json>;
+                    position?: never;
+                    remote_id: string;
+                    source_parent_id?: never;
                     tabler_icon?: string | null;
                     user_redbark_id: string;
                 };
                 Update: {
-                    archived?: boolean | null;
+                    archived?: never;
                     changed_at?: string;
-                    color?: string | null;
+                    color?: never;
                     deleted_at?: string | null;
-                    icon?: string | null;
+                    icon?: never;
                     id?: string;
-                    name?: string | null;
+                    name?: never;
                     observed_at?: string;
                     parent_id?: string | null;
-                    payload?: Json;
-                    position?: number | null;
-                    source_parent_id?: string | null;
+                    payload?: NonNullable<Json>;
+                    position?: never;
+                    remote_id?: string;
+                    source_parent_id?: never;
                     tabler_icon?: string | null;
                     user_redbark_id?: string;
                 };
@@ -1923,8 +2046,8 @@ export type Database = {
                     revision: number;
                     rows_seen: number;
                     scope_id: string;
-                    spec: Json;
-                    state: Json;
+                    spec: NonNullable<Json>;
+                    state: NonNullable<Json>;
                     status: string;
                     updated_at: string;
                 };
@@ -1943,8 +2066,8 @@ export type Database = {
                     revision?: number;
                     rows_seen?: number;
                     scope_id?: string;
-                    spec: Json;
-                    state?: Json;
+                    spec: NonNullable<Json>;
+                    state?: NonNullable<Json>;
                     status?: string;
                     updated_at?: string;
                 };
@@ -1963,8 +2086,8 @@ export type Database = {
                     revision?: number;
                     rows_seen?: number;
                     scope_id?: string;
-                    spec?: Json;
-                    state?: Json;
+                    spec?: NonNullable<Json>;
+                    state?: NonNullable<Json>;
                     status?: string;
                     updated_at?: string;
                 };
@@ -1992,40 +2115,43 @@ export type Database = {
                     currency: string | null;
                     deleted_at: string | null;
                     id: string;
-                    instrument_id: string | null;
                     name: string | null;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     quantity: number | null;
+                    remote_id: string;
+                    remote_instrument_id: string | null;
                     symbol: string | null;
                     user_redbark_id: string;
                 };
                 Insert: {
                     account_id: string;
                     changed_at: string;
-                    currency?: string | null;
+                    currency?: never;
                     deleted_at?: string | null;
-                    id: string;
-                    instrument_id?: string | null;
-                    name?: string | null;
+                    id?: string;
+                    name?: never;
                     observed_at: string;
-                    payload: Json;
-                    quantity?: number | null;
-                    symbol?: string | null;
+                    payload: NonNullable<Json>;
+                    quantity?: never;
+                    remote_id: string;
+                    remote_instrument_id?: never;
+                    symbol?: never;
                     user_redbark_id: string;
                 };
                 Update: {
                     account_id?: string;
                     changed_at?: string;
-                    currency?: string | null;
+                    currency?: never;
                     deleted_at?: string | null;
                     id?: string;
-                    instrument_id?: string | null;
-                    name?: string | null;
+                    name?: never;
                     observed_at?: string;
-                    payload?: Json;
-                    quantity?: number | null;
-                    symbol?: string | null;
+                    payload?: NonNullable<Json>;
+                    quantity?: never;
+                    remote_id?: string;
+                    remote_instrument_id?: never;
+                    symbol?: never;
                     user_redbark_id?: string;
                 };
                 Relationships: [
@@ -2063,39 +2189,42 @@ export type Database = {
                     logo: string | null;
                     name: string | null;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     provider: string;
+                    remote_id: string;
                     type: string | null;
                     user_redbark_id: string;
                 };
                 Insert: {
-                    available?: boolean | null;
+                    available?: never;
                     changed_at: string;
-                    country?: string | null;
-                    deleted_at?: string | null;
-                    directory_observed_at?: string | null;
-                    id: string;
-                    logo?: string | null;
-                    name?: string | null;
-                    observed_at: string;
-                    payload: Json;
-                    provider: string;
-                    type?: string | null;
-                    user_redbark_id: string;
-                };
-                Update: {
-                    available?: boolean | null;
-                    changed_at?: string;
-                    country?: string | null;
+                    country?: never;
                     deleted_at?: string | null;
                     directory_observed_at?: string | null;
                     id?: string;
-                    logo?: string | null;
-                    name?: string | null;
+                    logo?: never;
+                    name?: never;
+                    observed_at: string;
+                    payload: NonNullable<Json>;
+                    provider: string;
+                    remote_id: string;
+                    type?: never;
+                    user_redbark_id: string;
+                };
+                Update: {
+                    available?: never;
+                    changed_at?: string;
+                    country?: never;
+                    deleted_at?: string | null;
+                    directory_observed_at?: string | null;
+                    id?: string;
+                    logo?: never;
+                    name?: never;
                     observed_at?: string;
-                    payload?: Json;
+                    payload?: NonNullable<Json>;
                     provider?: string;
-                    type?: string | null;
+                    remote_id?: string;
+                    type?: never;
                     user_redbark_id?: string;
                 };
                 Relationships: [
@@ -2114,7 +2243,7 @@ export type Database = {
                     deleted_at: string | null;
                     kind: string;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     resource_id: string;
                     scope_id: string;
                     seen_cycle: string;
@@ -2125,7 +2254,7 @@ export type Database = {
                     deleted_at?: string | null;
                     kind: string;
                     observed_at?: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     resource_id: string;
                     scope_id?: string;
                     seen_cycle: string;
@@ -2136,7 +2265,7 @@ export type Database = {
                     deleted_at?: string | null;
                     kind?: string;
                     observed_at?: string;
-                    payload?: Json;
+                    payload?: NonNullable<Json>;
                     resource_id?: string;
                     scope_id?: string;
                     seen_cycle?: string;
@@ -2152,8 +2281,9 @@ export type Database = {
                     deleted_at: string | null;
                     id: string;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     quantity: number | null;
+                    remote_id: string;
                     settlement_date: string | null;
                     symbol: string | null;
                     trade_date: string | null;
@@ -2163,31 +2293,33 @@ export type Database = {
                 Insert: {
                     account_id: string;
                     changed_at: string;
-                    currency?: string | null;
+                    currency?: never;
                     deleted_at?: string | null;
-                    id: string;
+                    id?: string;
                     observed_at: string;
-                    payload: Json;
-                    quantity?: number | null;
-                    settlement_date?: string | null;
-                    symbol?: string | null;
-                    trade_date?: string | null;
-                    type?: string | null;
+                    payload: NonNullable<Json>;
+                    quantity?: never;
+                    remote_id: string;
+                    settlement_date?: never;
+                    symbol?: never;
+                    trade_date?: never;
+                    type?: never;
                     user_redbark_id: string;
                 };
                 Update: {
                     account_id?: string;
                     changed_at?: string;
-                    currency?: string | null;
+                    currency?: never;
                     deleted_at?: string | null;
                     id?: string;
                     observed_at?: string;
-                    payload?: Json;
-                    quantity?: number | null;
-                    settlement_date?: string | null;
-                    symbol?: string | null;
-                    trade_date?: string | null;
-                    type?: string | null;
+                    payload?: NonNullable<Json>;
+                    quantity?: never;
+                    remote_id?: string;
+                    settlement_date?: never;
+                    symbol?: never;
+                    trade_date?: never;
+                    type?: never;
                     user_redbark_id?: string;
                 };
                 Relationships: [
@@ -2232,56 +2364,59 @@ export type Database = {
                     merchant_rule_id: string | null;
                     merchant_rule_version: string | null;
                     observed_at: string;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     reference: string | null;
+                    remote_id: string;
                     source_category_id: string | null;
                     status: string | null;
                     user_redbark_id: string;
                 };
                 Insert: {
                     account_id: string;
-                    amount?: number | null;
+                    amount?: never;
                     category_id?: string | null;
                     changed_at: string;
-                    currency?: string | null;
-                    date?: string | null;
+                    currency?: never;
+                    date?: never;
                     deleted_at?: string | null;
-                    description?: string | null;
-                    extended_description?: string | null;
-                    id: string;
-                    merchant_category_code?: string | null;
+                    description?: never;
+                    extended_description?: never;
+                    id?: string;
+                    merchant_category_code?: never;
                     merchant_id?: string | null;
-                    merchant_name?: string | null;
+                    merchant_name?: never;
                     merchant_rule_id?: string | null;
                     merchant_rule_version?: string | null;
                     observed_at: string;
-                    payload: Json;
-                    reference?: string | null;
-                    source_category_id?: string | null;
-                    status?: string | null;
+                    payload: NonNullable<Json>;
+                    reference?: never;
+                    remote_id: string;
+                    source_category_id?: never;
+                    status?: never;
                     user_redbark_id: string;
                 };
                 Update: {
                     account_id?: string;
-                    amount?: number | null;
+                    amount?: never;
                     category_id?: string | null;
                     changed_at?: string;
-                    currency?: string | null;
-                    date?: string | null;
+                    currency?: never;
+                    date?: never;
                     deleted_at?: string | null;
-                    description?: string | null;
-                    extended_description?: string | null;
+                    description?: never;
+                    extended_description?: never;
                     id?: string;
-                    merchant_category_code?: string | null;
+                    merchant_category_code?: never;
                     merchant_id?: string | null;
-                    merchant_name?: string | null;
+                    merchant_name?: never;
                     merchant_rule_id?: string | null;
                     merchant_rule_version?: string | null;
                     observed_at?: string;
-                    payload?: Json;
-                    reference?: string | null;
-                    source_category_id?: string | null;
-                    status?: string | null;
+                    payload?: NonNullable<Json>;
+                    reference?: never;
+                    remote_id?: string;
+                    source_category_id?: never;
+                    status?: never;
                     user_redbark_id?: string;
                 };
                 Relationships: [
@@ -2483,7 +2618,6 @@ export type Database = {
             };
             stripe_connection: {
                 Row: {
-                    account_id: string;
                     disabled_at: string | null;
                     failure_count: number;
                     id: string;
@@ -2494,13 +2628,13 @@ export type Database = {
                     livemode: boolean;
                     name: string;
                     next_sync_at: string;
+                    remote_id: string;
                     sync_cursor: string | null;
                     sync_from: number;
                     sync_until: number | null;
                     user: string;
                 };
                 Insert: {
-                    account_id: string;
                     disabled_at?: string | null;
                     failure_count?: number;
                     id?: string;
@@ -2511,13 +2645,13 @@ export type Database = {
                     livemode: boolean;
                     name: string;
                     next_sync_at?: string;
+                    remote_id: string;
                     sync_cursor?: string | null;
                     sync_from?: number;
                     sync_until?: number | null;
                     user: string;
                 };
                 Update: {
-                    account_id?: string;
                     disabled_at?: string | null;
                     failure_count?: number;
                     id?: string;
@@ -2528,6 +2662,7 @@ export type Database = {
                     livemode?: boolean;
                     name?: string;
                     next_sync_at?: string;
+                    remote_id?: string;
                     sync_cursor?: string | null;
                     sync_from?: number;
                     sync_until?: number | null;
@@ -2553,9 +2688,10 @@ export type Database = {
                     description: string;
                     fee: number;
                     id: string;
-                    metadata: Json;
+                    metadata: NonNullable<Json>;
                     net: number;
                     observed_at: string;
+                    remote_id: string;
                     reporting_category: string;
                     source_id: string | null;
                     status: string;
@@ -2570,10 +2706,11 @@ export type Database = {
                     date: string;
                     description: string;
                     fee: number;
-                    id: string;
-                    metadata?: Json;
+                    id?: string;
+                    metadata?: NonNullable<Json>;
                     net: number;
                     observed_at?: string;
+                    remote_id: string;
                     reporting_category: string;
                     source_id?: string | null;
                     status: string;
@@ -2589,9 +2726,10 @@ export type Database = {
                     description?: string;
                     fee?: number;
                     id?: string;
-                    metadata?: Json;
+                    metadata?: NonNullable<Json>;
                     net?: number;
                     observed_at?: string;
+                    remote_id?: string;
                     reporting_category?: string;
                     source_id?: string | null;
                     status?: string;
@@ -2599,6 +2737,13 @@ export type Database = {
                     user?: string;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "stripe_transaction_user_connection_id_fkey";
+                        columns: ["user", "connection_id"];
+                        isOneToOne: false;
+                        referencedRelation: "income_stripe_dto";
+                        referencedColumns: ["user", "id"];
+                    },
                     {
                         foreignKeyName: "stripe_transaction_user_connection_id_fkey";
                         columns: ["user", "connection_id"];
@@ -2766,43 +2911,11 @@ export type Database = {
                     },
                 ];
             };
-            transaction_category: {
-                Row: {
-                    id: string;
-                    name: string;
-                    group_name: string;
-                    group_position: number;
-                    position: number;
-                    colour: string | null;
-                    icon: string | null;
-                    active: boolean;
-                };
-                Insert: {
-                    id: string;
-                    name: string;
-                    group_name: string;
-                    group_position: number;
-                    position: number;
-                    colour?: string | null;
-                    icon?: string | null;
-                    active?: boolean;
-                };
-                Update: {
-                    id?: string;
-                    name?: string;
-                    group_name?: string;
-                    group_position?: number;
-                    position?: number;
-                    colour?: string | null;
-                    icon?: string | null;
-                    active?: boolean;
-                };
-                Relationships: [];
-            };
             transaction_annotation: {
                 Row: {
                     account_id: string;
                     category: string;
+                    id: string;
                     is_transfer: boolean;
                     note: string;
                     transaction_id: string;
@@ -2813,6 +2926,7 @@ export type Database = {
                 Insert: {
                     account_id: string;
                     category: string;
+                    id?: string;
                     is_transfer?: boolean;
                     note?: string;
                     transaction_id: string;
@@ -2823,6 +2937,7 @@ export type Database = {
                 Update: {
                     account_id?: string;
                     category?: string;
+                    id?: string;
                     is_transfer?: boolean;
                     note?: string;
                     transaction_id?: string;
@@ -2839,6 +2954,39 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                 ];
+            };
+            transaction_category: {
+                Row: {
+                    active: boolean;
+                    colour: string | null;
+                    group_name: string;
+                    group_position: number;
+                    icon: string | null;
+                    id: string;
+                    name: string;
+                    position: number;
+                };
+                Insert: {
+                    active?: boolean;
+                    colour?: string | null;
+                    group_name: string;
+                    group_position: number;
+                    icon?: string | null;
+                    id: string;
+                    name: string;
+                    position: number;
+                };
+                Update: {
+                    active?: boolean;
+                    colour?: string | null;
+                    group_name?: string;
+                    group_position?: number;
+                    icon?: string | null;
+                    id?: string;
+                    name?: string;
+                    position?: number;
+                };
+                Relationships: [];
             };
             transaction_rule: {
                 Row: {
@@ -3032,7 +3180,6 @@ export type Database = {
             };
             user_redbark: {
                 Row: {
-                    account_id: string;
                     api_version: string | null;
                     billing: Json | null;
                     created_at: string;
@@ -3044,12 +3191,12 @@ export type Database = {
                     observed_at: string | null;
                     payload: Json | null;
                     plan: string | null;
+                    remote_id: string;
                     status: string | null;
                     timezone: string | null;
                     user: string;
                 };
                 Insert: {
-                    account_id: string;
                     api_version?: string | null;
                     billing?: Json | null;
                     created_at?: string;
@@ -3061,12 +3208,12 @@ export type Database = {
                     observed_at?: string | null;
                     payload?: Json | null;
                     plan?: string | null;
+                    remote_id: string;
                     status?: string | null;
                     timezone?: string | null;
                     user: string;
                 };
                 Update: {
-                    account_id?: string;
                     api_version?: string | null;
                     billing?: Json | null;
                     created_at?: string;
@@ -3078,6 +3225,7 @@ export type Database = {
                     observed_at?: string | null;
                     payload?: Json | null;
                     plan?: string | null;
+                    remote_id?: string;
                     status?: string | null;
                     timezone?: string | null;
                     user?: string;
@@ -3347,24 +3495,24 @@ export type Database = {
             };
             wealth_request: {
                 Row: {
-                    command: Json;
+                    command: NonNullable<Json>;
                     created_at: string;
                     request_id: string;
-                    result: Json;
+                    result: NonNullable<Json>;
                     user: string;
                 };
                 Insert: {
-                    command: Json;
+                    command: NonNullable<Json>;
                     created_at?: string;
                     request_id: string;
-                    result: Json;
+                    result: NonNullable<Json>;
                     user: string;
                 };
                 Update: {
-                    command?: Json;
+                    command?: NonNullable<Json>;
                     created_at?: string;
                     request_id?: string;
-                    result?: Json;
+                    result?: NonNullable<Json>;
                     user?: string;
                 };
                 Relationships: [
@@ -3688,12 +3836,12 @@ export type Database = {
                 };
                 Insert: {
                     data?: never;
-                    id?: never;
+                    id?: string | null;
                     user?: string | null;
                 };
                 Update: {
                     data?: never;
-                    id?: never;
+                    id?: string | null;
                     user?: string | null;
                 };
                 Relationships: [
@@ -4013,7 +4161,7 @@ export type Database = {
             };
             merchant_safe_label: { Args: { value: string }; Returns: string };
             notification_claim: {
-                Args: never;
+                Args: Record<PropertyKey, never>;
                 Returns: {
                     attempts: number;
                     available_at: string;
@@ -4027,7 +4175,7 @@ export type Database = {
                     id: string;
                     lease_token: string | null;
                     lease_until: string | null;
-                    payload: Json;
+                    payload: NonNullable<Json>;
                     provider_id: string | null;
                     status: string;
                     user: string;
@@ -4069,11 +4217,14 @@ export type Database = {
                 Args: { p_day: string; p_threshold: number; p_user: string };
                 Returns: Json;
             };
-            notification_prune: { Args: never; Returns: undefined };
+            notification_prune: {
+                Args: Record<PropertyKey, never>;
+                Returns: undefined;
+            };
             notification_schedule_claim: {
-                Args: never;
+                Args: Record<PropertyKey, never>;
                 Returns: {
-                    config: Json;
+                    config: NonNullable<Json>;
                     discord_webhook: string | null;
                     enabled_at: string;
                     next_scan_at: string;
@@ -4229,7 +4380,7 @@ export type Database = {
                 Returns: boolean;
             };
             transaction_rule_matches: {
-                Args: { p_text: string; p_pattern: string; p_conditions: Json };
+                Args: { p_conditions: Json; p_pattern: string; p_text: string };
                 Returns: boolean;
             };
             wealth_bank_major: {

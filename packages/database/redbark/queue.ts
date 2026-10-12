@@ -20,7 +20,7 @@ export async function enqueueCycle(
     if (typeof account !== "string" || profile.object !== "account")
         throw new DomainError("Invalid Redbark account");
     requireRow(
-        await sql`select id from public.user_redbark where account_id=${account} limit 1`,
+        await sql`select id from public.user_redbark where remote_id=${account} limit 1`,
         "Redbark account has no local association",
     );
     const [old] = await sql<
@@ -32,7 +32,7 @@ export async function enqueueCycle(
     >`insert into public.redbark_consumer_cycle(source_account_id,scheduled_hour) values(${account},date_trunc('hour',now())) on conflict do nothing returning id`;
     if (!cycle) return { already_scheduled: true };
     const body = sql.json(profile);
-    await sql`update public.user_redbark set plan=${body}->>'plan',status=${body}->>'status',entitlements=${body}->'entitlements',limits=${body}->'limits',billing=${body}->'billing',timezone=${body}->>'timezone',api_version=${body}->>'api_version',modified_at=now(),payload=${body},observed_at=now() where account_id=${account}`;
+    await sql`update public.user_redbark set plan=${body}->>'plan',status=${body}->>'status',entitlements=${body}->'entitlements',limits=${body}->'limits',billing=${body}->'billing',timezone=${body}->>'timezone',api_version=${body}->>'api_version',modified_at=now(),payload=${body},observed_at=now() where remote_id=${account}`;
     await sql`insert into public.redbark_resource(source_account_id,kind,resource_id,payload,seen_cycle) values(${account},'account',${account},${body},${cycle.id}) on conflict(source_account_id,kind,scope_id,resource_id) do update set payload=excluded.payload,seen_cycle=excluded.seen_cycle,observed_at=now(),deleted_at=null,changed_at=case when redbark_resource.payload is distinct from excluded.payload then now() else redbark_resource.changed_at end`;
     await insertJobs(sql, cycle.id, c.jobs);
     // Hosted flows cannot be enumerated; known IDs are refreshed from their retained cache identity.
@@ -81,7 +81,7 @@ export async function finishCycle(
     const status = counts.incomplete ? "partial" : "succeeded";
     await sql`update public.redbark_consumer_cycle set status=${status},finished_at=now() where id=${cycle.id}`;
     if (status === "succeeded")
-        await sql`update public.user_redbark set last_synced_at=now() where account_id=${cycle.source_account_id}`;
+        await sql`update public.user_redbark set last_synced_at=now() where remote_id=${cycle.source_account_id}`;
     return {
         status,
         cycle_id: cycle.id,
