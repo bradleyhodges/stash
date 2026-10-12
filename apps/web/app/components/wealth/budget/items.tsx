@@ -194,7 +194,7 @@ export function BudgetItems() {
                     }}
                 >
                     <div
-                        className="max-w-full overflow-x-auto rounded-lg border border-kumo-line"
+                        className="relative max-w-full overflow-x-auto rounded-lg border border-kumo-line"
                         tabIndex={0}
                         role="region"
                         aria-label="Budget table, scroll for more columns"

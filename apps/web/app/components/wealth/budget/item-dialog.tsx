@@ -36,6 +36,7 @@ export function BudgetItemDialog({
     const { data: plan } = useBudgetPagePlan();
     const [item, setItem] = useState<BudgetEditorItem | null>(null);
     const [initial, setInitial] = useState("");
+    const [initialAmount, setInitialAmount] = useState(0);
     const [opened, setOpened] = useState(false);
     const rules = useBillMatchingRules(opened);
     const [localRule, setLocalRule] = useState<BillMatchingRule | null>(null);
@@ -131,6 +132,7 @@ export function BudgetItemDialog({
                           });
                 setItem(next);
                 setInitial(JSON.stringify(next));
+                setInitialAmount(next.budget?.amount ?? 0);
                 setOpened(true);
                 setLocalRule(null);
             }}
@@ -196,7 +198,7 @@ export function BudgetItemDialog({
                                     name="amount"
                                     label="Each payment"
                                     currency={currency}
-                                    defaultValue={item.budget.amount}
+                                    defaultValue={initialAmount}
                                     max={1_000_000_000}
                                     onInput={(event) => {
                                         const amount = Number(

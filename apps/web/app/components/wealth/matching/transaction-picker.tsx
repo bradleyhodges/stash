@@ -54,6 +54,7 @@ export function BillTransactionPicker({
                 </Button>
             }
             submitLabel="Use selected payments"
+            successMessage="Payments selected"
             submitDisabled={!selected.length}
             trackFormChanges={false}
             dirty={
