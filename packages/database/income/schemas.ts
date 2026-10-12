@@ -1,8 +1,9 @@
 import { z } from "zod/v4";
+import { ulidSchema } from "../records/identifiers";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import type { IncomeCommand, IncomeReceipts, IncomeState } from "./types";
 
-const id = z.string().min(1).max(128);
+const id = ulidSchema;
 const name = z.string().trim().min(1).max(160);
 const date = z.iso.date();
 const currency = z.string().regex(/^[A-Z]{3}$/);
@@ -133,12 +134,12 @@ export const sourceSchema = z.discriminatedUnion("provider", [
         provider: z.literal("bank"),
         connectionId: id,
         accountId: id,
-        transactionId: z.string().min(1).max(255),
+        transactionId: id,
     }),
     z.strictObject({
         provider: z.literal("stripe"),
-        connectionId: z.uuid(),
-        transactionId: z.string().min(1).max(255),
+        connectionId: id,
+        transactionId: id,
     }),
 ]);
 const ruleTargetSchema = z.discriminatedUnion("type", [
@@ -181,16 +182,6 @@ export const ruleInputSchema = z
                 code: "custom",
                 path: ["match"],
                 message: "Customer IDs require an exact match",
-            });
-        if (
-            v.provider === "stripe" &&
-            v.connectionId &&
-            !z.uuid().safeParse(v.connectionId).success
-        )
-            c.addIssue({
-                code: "custom",
-                path: ["connectionId"],
-                message: "Select a Stripe connection",
             });
     });
 const base = { requestId: z.uuid() };
@@ -335,9 +326,9 @@ const propertyDtoSchema = z.object({
     currency,
 });
 const stripeDtoSchema = z.object({
-    id: z.uuid(),
+    id,
     href: recordHrefSchema.optional(),
-    accountId: id,
+    remoteId: z.string().min(1).max(255),
     name: z.string(),
     livemode: z.boolean(),
     disabledAt: z.string().nullable(),

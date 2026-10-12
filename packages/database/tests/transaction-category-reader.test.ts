@@ -164,7 +164,7 @@ test("excludes foreign, archived, deleted and malformed trees and deduplicates n
         ["Standalone", "Duplicate", "Nested child"],
     );
     const duplicate = categories.find((c) => c.name === "Duplicate");
-    assert.equal(duplicate?.id, JSON.stringify(["connection", "leaf"]));
+    assert.equal(duplicate?.id, "leaf");
     assert.equal(duplicate?.group, "Current group");
     assert.equal(duplicate?.tablerIcon, "IconCar");
 });

@@ -129,8 +129,8 @@ function fixture(rows: Row[], annotations: Row[] = [], rules: Row[] = []) {
 function bank(id: string, amount = -100, extra: Row = {}): Row {
     return {
         id,
-        user_redbark_id: "connection",
-        account_id: "account",
+        user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+        account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
         date: "2026-10-02",
         description: "Grocer",
         merchant_name: "Grocer",
@@ -199,7 +199,9 @@ describe("owned cached cash flow", () => {
                 user_redbark: { user: "victim" },
             }),
             bank("pending", -9900, { status: "pending" }),
-            bank("deleted", -9900, { deleted_at: "2026-10-02" }),
+            bank("01ARZ3NDEKTSV4RRFFQ69G5FA8", -9900, {
+                deleted_at: "2026-10-02",
+            }),
         ]);
         const flow = await readCashFlow("owner", filters);
         expect(flow).toMatchObject({ count: 1001, outflow: 1001, inflow: 0 });
@@ -224,8 +226,8 @@ describe("owned cached cash flow", () => {
     it("uses manual annotations ahead of rules and rejects foreign/composite-colliding annotations", async () => {
         const annotation = {
             user: "owner",
-            user_redbark_id: "connection",
-            account_id: "account",
+            user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
             transaction_id: "reviewed",
             category: "Dining",
             note: "",
@@ -272,7 +274,11 @@ describe("owned cached cash flow", () => {
         expect(flow.coverage.transfers).toBe(1);
         expect(flow.categories[0].links).toEqual({
             accounts: [
-                { type: "account", id: "account", href: "/accounts/account" },
+                {
+                    type: "account",
+                    id: "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                    href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                },
             ],
             sources: [],
         });
@@ -286,7 +292,7 @@ describe("owned cached cash flow", () => {
             bank("start", -200, { date: "2026-09-30T16:00:00Z" }),
             bank("outside", -300, { date: "2026-10-09T16:00:00Z" }),
             bank("foreign", -100, { currency: "USD" }),
-            bank("missing", -100, { amount: null }),
+            bank("01ARZ3NDEKTSV4RRFFQ69G5FA9", -100, { amount: null }),
         ]);
         const flow = await readCashFlow("owner", filters);
         expect(flow.outflow).toBe(2);
@@ -338,7 +344,7 @@ describe("owned cached cash flow", () => {
     it("applies account and literal description filters before aggregation", async () => {
         const calls = fixture([
             bank("match", -200, { description: "Fee 10%_" }),
-            bank("other-account", -300, {
+            bank("01ARZ3NDEKTSV4RRFFQ69G5FA4", -300, {
                 account_id: "other",
                 description: "Fee 10%_",
             }),
@@ -348,7 +354,7 @@ describe("owned cached cash flow", () => {
             (
                 await readCashFlow("owner", {
                     ...filters,
-                    account: "account",
+                    account: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
                     search: "10%_",
                 })
             ).outflow,
@@ -374,18 +380,20 @@ describe("owned cached cash flow", () => {
                     date: "2026-10-02T08:00:00Z",
                 }),
                 bank("manual", -500, {
-                    account_id: "savings",
+                    account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA3",
                     date: "2026-10-02T08:00:00Z",
                 }),
                 bank("too-early", -900, { date: "2026-10-02T06:00:00Z" }),
-                bank("other-account", -1200, { account_id: "other" }),
+                bank("01ARZ3NDEKTSV4RRFFQ69G5FA4", -1200, {
+                    account_id: "other",
+                }),
                 bank("other-category", -800),
             ],
             [
                 {
                     user: "owner",
-                    user_redbark_id: "connection",
-                    account_id: "savings",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                    account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA3",
                     transaction_id: "manual",
                     category: "Medical",
                     is_transfer: false,
@@ -408,7 +416,10 @@ describe("owned cached cash flow", () => {
             ...filters,
             from: "2026-10-02T07:00:00Z",
             to: "2026-10-02T09:00:00Z",
-            accounts: ["account", "savings"],
+            accounts: [
+                "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                "01ARZ3NDEKTSV4RRFFQ69G5FA3",
+            ],
             categories: ["Utilities", "Medical"],
         });
         expect(flow.count).toBe(2);

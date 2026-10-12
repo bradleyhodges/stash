@@ -166,11 +166,11 @@ async function choose(label: string, value: string) {
 describe("Income composition", () => {
     it("submits employer, regular pay and collapsed optional fields together with a request identity", async () => {
         const employment: Employment = {
-            id: "job",
-            employerId: "employer",
+            id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            employerId: "employer_01ARZ3NDEKTSV4RRFFQ69G5FAV",
             employerName: "Example employer",
             employer: {
-                id: "employer",
+                id: "employer_01ARZ3NDEKTSV4RRFFQ69G5FAV",
                 legalName: "Example employer",
                 abn: "12 345 678 901",
                 domain: "example.test",
@@ -194,7 +194,7 @@ describe("Income composition", () => {
             bonusFrequency: "annum",
             superPercent: 12,
             claimTaxFreeThreshold: true,
-            linkedAccountId: "older-account",
+            linkedAccountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FAV",
         };
         await act(async () =>
             root.render(
@@ -214,11 +214,11 @@ describe("Income composition", () => {
         );
         expect(hooks.save).toHaveBeenCalledWith({
             action: "employment.update",
-            id: "job",
+            id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAV",
             requestId: expect.any(String),
             employment: {
                 employer: {
-                    id: "employer",
+                    id: "employer_01ARZ3NDEKTSV4RRFFQ69G5FAV",
                     legalName: "Example employer",
                     abn: "12345678901",
                     domain: "example.test",
@@ -241,7 +241,7 @@ describe("Income composition", () => {
                 bonusFrequency: "annum",
                 superPercent: 12,
                 claimTaxFreeThreshold: true,
-                linkedAccountId: "older-account",
+                linkedAccountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FAV",
             },
         });
     });

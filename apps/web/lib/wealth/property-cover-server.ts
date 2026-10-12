@@ -4,6 +4,7 @@ import {
     createSupabaseServiceClient,
     type SupabaseClient,
 } from "@repo/database";
+import { toPublicId } from "@repo/database/records/identifiers";
 import { readPropertyPhoto } from "./property-cover-image";
 import { WealthAccessError } from "./security";
 import { reportWealthFailure } from "./server";
@@ -15,7 +16,7 @@ const scope = (user: string, id: string) =>
         .digest("hex");
 const photoUrl = (id: string, path: string | null) =>
     path
-        ? `/api/properties/${encodeURIComponent(id)}/cover?v=${encodeURIComponent(path.split("/").pop() ?? "")}`
+        ? `/api/properties/${toPublicId("property", id)}/cover?v=${encodeURIComponent(path.split("/").pop() ?? "")}`
         : null;
 
 async function database() {

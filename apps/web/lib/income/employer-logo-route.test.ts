@@ -13,7 +13,8 @@ vi.mock("@repo/observability/error", () => ({
 
 import { GET } from "../../app/api/employers/[id]/logo/route";
 
-const context = { params: Promise.resolve({ id: "employer" }) };
+const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+const context = { params: Promise.resolve({ id: `employer_${id}` }) };
 beforeEach(() => {
     vi.clearAllMocks();
     mocks.session.mockResolvedValue({ user: { id: "owner" } });
@@ -37,7 +38,7 @@ it("rechecks employer ownership before honouring a cached ETag", async () => {
         { headers: { "if-none-match": `"${hash}"` } },
     );
     mocks.logo.mockResolvedValue({
-        merchantId: "11111111-1111-4111-8111-111111111111",
+        merchantId: id,
         content: `\\x${"aa".repeat(12)}`,
         content_type: "image/png",
         sha256: hash,
@@ -45,7 +46,7 @@ it("rechecks employer ownership before honouring a cached ETag", async () => {
     const allowed = await GET(request, context);
     expect(allowed.status).toBe(304);
     expect(allowed.headers.get("cache-control")).toBe("private, no-cache");
-    expect(mocks.logo).toHaveBeenCalledWith("owner", "employer");
+    expect(mocks.logo).toHaveBeenCalledWith("owner", id);
     mocks.logo.mockResolvedValue(null);
     expect((await GET(request, context)).status).toBe(404);
 });
@@ -61,7 +62,7 @@ it("returns a safe error response when the cache cannot be read", async () => {
 
 it("catches corrupt artwork rejected asynchronously by private image serving", async () => {
     mocks.logo.mockResolvedValue({
-        merchantId: "11111111-1111-4111-8111-111111111111",
+        merchantId: id,
         content: "invalid",
         content_type: "image/png",
         sha256: "a".repeat(64),
@@ -73,3 +74,22 @@ it("catches corrupt artwork rejected asynchronously by private image serving", a
     expect(response.status).toBe(503);
     expect(mocks.report).toHaveBeenCalled();
 });
+
+it.each([id, `account_${id}`])(
+    "rejects unprefixed or wrong-resource employer URLs: %s",
+    async (invalid) => {
+        expect(
+            (
+                await GET(
+                    new Request(
+                        `https://stash.test/api/employers/${invalid}/logo`,
+                    ),
+                    {
+                        params: Promise.resolve({ id: invalid }),
+                    },
+                )
+            ).status,
+        ).toBe(400);
+        expect(mocks.logo).not.toHaveBeenCalled();
+    },
+);

@@ -13,9 +13,9 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 
 const transaction: Transaction = {
-    id: "payment",
-    connectionId: "connection",
-    accountId: "account",
+    id: "txn_01M4QMYT73B7FANB0FQAXJ2601",
+    connectionId: "connection_01M4QMYT73B7FANB0FQAXJ2601",
+    accountId: "account_01M4QMYT73B7FANB0FQAXJ2601",
     accountName: "Everyday",
     date: "2026-10-10",
     description: "- pending - Store -",
@@ -92,7 +92,10 @@ it("keeps linked sources, exact descriptions and collision-safe transaction anch
         transaction.description,
     );
     expect(row.children[3].textContent).toBe("Transfer");
-    const next = await render({ ...source, accountId: "another-account" });
+    const next = await render({
+        ...source,
+        accountId: "account_01M4QMYT73B7FANB0FQAXJ2602",
+    });
     expect(next.id).not.toBe(originalId);
     const restored = await render(source);
     expect(restored.id).toBe(originalId);

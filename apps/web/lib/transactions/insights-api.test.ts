@@ -24,10 +24,14 @@ describe("cash-flow HTTP boundary", () => {
     beforeEach(() => {
         vi.resetAllMocks();
         mocks.owner.mockResolvedValue("verified-owner");
-        mocks.read.mockResolvedValue({ count: 0 });
+        mocks.read.mockResolvedValue({ count: 0, sources: [], categories: [] });
     });
     it("uses session ownership and private no-store responses", async () => {
-        const response = await GET(request("&account=account&search=salary"));
+        const response = await GET(
+            request(
+                "&account=account_01ARZ3NDEKTSV4RRFFQ69G5FAV&search=salary",
+            ),
+        );
         expect(response.status).toBe(200);
         expect(response.headers.get("cache-control")).toBe("private, no-store");
         expect(mocks.read).toHaveBeenCalledWith(
@@ -35,7 +39,7 @@ describe("cash-flow HTTP boundary", () => {
             {
                 from: "2026-10-01",
                 to: "2026-10-09",
-                account: "account",
+                account: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
                 search: "salary",
             },
             expect.any(AbortSignal),

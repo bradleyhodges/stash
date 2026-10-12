@@ -1,4 +1,5 @@
 import { DomainError } from "@repo/database/query";
+import { toPublicId } from "@repo/database/records/identifiers";
 import { readAssetBudgetOptions } from "@repo/database/wealth/asset-options";
 import { NextResponse } from "next/server";
 import { WealthAccessError } from "@/lib/wealth/security";
@@ -11,7 +12,12 @@ export async function GET() {
     try {
         const user = await requireWealthUser();
         return NextResponse.json(
-            { budgets: await readAssetBudgetOptions(user) },
+            {
+                budgets: (await readAssetBudgetOptions(user)).map((row) => ({
+                    ...row,
+                    id: toPublicId("budget", row.id),
+                })),
+            },
             { headers },
         );
     } catch (error) {

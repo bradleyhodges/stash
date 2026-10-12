@@ -1,6 +1,6 @@
 import type { Tables } from "@repo/database/types/supabase";
+import { wealthStateSchema } from "@repo/database/wealth/schemas";
 import { describe, expect, it, vi } from "vitest";
-import { wealthStateSchema } from "./schemas";
 import type { BankAccount } from "./types";
 
 vi.mock("server-only", () => ({}));
@@ -10,12 +10,12 @@ vi.mock("@repo/database/server", () => ({
 const { liabilityDto } = await import("@repo/database/wealth/read");
 
 const row: Tables<"liability"> = {
-    id: "loan",
+    id: "01M4QMYT73B7FANB0FQAXJ26CM",
     user: "owner",
     name: "Mortgage",
     type: "loan",
     currency: "AUD",
-    linked_account: "account",
+    linked_account: "01M4QMYT73B7FANB0FQAXJ26CN",
     balance_source: "bank",
     start_balance: 100,
     current_balance: 90,
@@ -36,7 +36,7 @@ const row: Tables<"liability"> = {
     wealth_start_balance: null,
 };
 const account: BankAccount = {
-    id: "account",
+    id: "01M4QMYT73B7FANB0FQAXJ26CN",
     name: "Loan account",
     number: null,
     type: "loan",

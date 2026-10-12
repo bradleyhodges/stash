@@ -1,4 +1,10 @@
 import { DomainError } from "@repo/database/query";
+import {
+    privateTransactionCommand,
+    privateTransactionFilters,
+    publicSuggestionState,
+    publicTransactionState,
+} from "@repo/database/records/wire/transactions";
 import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { type NextRequest, NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
@@ -37,7 +43,10 @@ export async function GET(request: NextRequest) {
     try {
         const user = await requireWealthUser();
         if (request.nextUrl.searchParams.get("view") === "suggestions")
-            return NextResponse.json(await readSuggestions(user), { headers });
+            return NextResponse.json(
+                publicSuggestionState(await readSuggestions(user)),
+                { headers },
+            );
         const parsed = transactionFilters.safeParse(
             transactionQueryInput(request.nextUrl.searchParams),
         );
@@ -47,7 +56,13 @@ export async function GET(request: NextRequest) {
                 { status: 400, headers },
             );
         return NextResponse.json(
-            await readTransactions(user, parsed.data, request.signal),
+            publicTransactionState(
+                await readTransactions(
+                    user,
+                    privateTransactionFilters(parsed.data),
+                    request.signal,
+                ),
+            ),
             {
                 headers,
             },
@@ -78,9 +93,15 @@ export async function POST(request: NextRequest) {
                 { error: "Check the required fields and try again" },
                 { status: 400, headers },
             );
-        return NextResponse.json(await updateTransactions(user, parsed.data), {
-            headers,
-        });
+        return NextResponse.json(
+            await updateTransactions(
+                user,
+                privateTransactionCommand(parsed.data),
+            ),
+            {
+                headers,
+            },
+        );
     } catch (error) {
         return failure(error);
     }

@@ -1,0 +1,167 @@
+import type { CashFlow } from "../../transactions/cash-flow";
+import type { TransactionSelection } from "../../transactions/filters";
+import type {
+    SuggestionState,
+    Transaction,
+    TransactionCategory,
+    TransactionCommand,
+    TransactionState,
+} from "../../transactions/types";
+import { fromPublicId, toPublicId } from "../identifiers";
+import { type RecordLink, recordHref, recordLink } from "../links";
+import { transactionHref } from "../transaction-links";
+
+/** Rebuild known links so the public ID and its URL always agree. */
+export function publicRecordLink(link: RecordLink): RecordLink {
+    return recordLink(link.type, link.id);
+}
+
+export function publicTransactionCategory(
+    category: TransactionCategory,
+): TransactionCategory {
+    return { ...category, id: toPublicId("category", category.id) };
+}
+
+export function publicTransaction(transaction: Transaction): Transaction {
+    const identity = {
+        id: toPublicId("txn", transaction.id),
+        connectionId: toPublicId("connection", transaction.connectionId),
+        accountId: toPublicId("account", transaction.accountId),
+    };
+    const link = transaction.presentation?.link;
+    return {
+        ...transaction,
+        ...identity,
+        merchantId:
+            transaction.merchantId === null
+                ? null
+                : toPublicId("merchant", transaction.merchantId),
+        href: transactionHref(identity),
+        ...(transaction.links
+            ? { links: { account: recordLink("account", identity.accountId) } }
+            : {}),
+        ...(transaction.presentation
+            ? {
+                  presentation: {
+                      ...transaction.presentation,
+                      ...(link?.type && link.id
+                          ? {
+                                link: {
+                                    ...link,
+                                    ...recordLink(link.type, link.id),
+                                },
+                            }
+                          : {}),
+                  },
+              }
+            : {}),
+    };
+}
+
+export function publicTransactionState(
+    state: TransactionState,
+): TransactionState {
+    return {
+        ...state,
+        transactions: state.transactions.map(publicTransaction),
+        rules: state.rules.map((rule) => ({
+            ...rule,
+            id: toPublicId("rule", rule.id),
+        })),
+        categories: state.categories.map(publicTransactionCategory),
+        accounts: state.accounts.map((account) => ({
+            ...account,
+            id: toPublicId("account", account.id),
+            href: recordHref("account", account.id),
+        })),
+    };
+}
+
+export function publicSuggestionState(state: SuggestionState): SuggestionState {
+    return {
+        ...state,
+        suggestions: state.suggestions.map((suggestion) => ({
+            ...suggestion,
+            ...(suggestion.accountId
+                ? { accountId: toPublicId("account", suggestion.accountId) }
+                : {}),
+            ...(suggestion.links
+                ? {
+                      links: {
+                          account: publicRecordLink(suggestion.links.account),
+                      },
+                  }
+                : {}),
+        })),
+    };
+}
+
+function commandIdentifiers(
+    command: TransactionCommand,
+    convert: typeof fromPublicId,
+): TransactionCommand {
+    switch (command.action) {
+        case "annotate":
+            return {
+                ...command,
+                connectionId: convert("connection", command.connectionId),
+                accountId: convert("account", command.accountId),
+                transactionId: convert("txn", command.transactionId),
+            };
+        case "rule.save":
+            return {
+                ...command,
+                rule: { ...command.rule, id: convert("rule", command.rule.id) },
+            };
+        case "rule.delete":
+            return { ...command, id: convert("rule", command.id) };
+        default:
+            return command;
+    }
+}
+
+export const privateTransactionCommand = (command: TransactionCommand) =>
+    commandIdentifiers(command, fromPublicId);
+export const publicTransactionCommand = (command: TransactionCommand) =>
+    commandIdentifiers(command, toPublicId);
+
+function filterIdentifiers<T extends TransactionSelection>(
+    filters: T,
+    convert: typeof fromPublicId,
+): T {
+    return {
+        ...filters,
+        ...(filters.account
+            ? { account: convert("account", filters.account) }
+            : {}),
+        ...(filters.accounts
+            ? { accounts: filters.accounts.map((id) => convert("account", id)) }
+            : {}),
+    };
+}
+export const privateTransactionFilters = <T extends TransactionSelection>(
+    filters: T,
+): T => filterIdentifiers(filters, fromPublicId);
+export const publicTransactionFilters = <T extends TransactionSelection>(
+    filters: T,
+): T => filterIdentifiers(filters, toPublicId);
+
+export function publicCashFlow(flow: CashFlow): CashFlow {
+    const amounts = (rows: CashFlow["sources"]) =>
+        rows.map((row) => ({
+            ...row,
+            ...(row.links
+                ? {
+                      links: {
+                          accounts: row.links.accounts.map(publicRecordLink),
+                          sources: row.links.sources.map(publicRecordLink),
+                      },
+                  }
+                : {}),
+        }));
+    return {
+        ...flow,
+        sources: amounts(flow.sources),
+        categories: amounts(flow.categories),
+    };
+}

@@ -1,4 +1,8 @@
 import { getSession } from "@repo/auth";
+import {
+    fromPublicId,
+    IdentifierError,
+} from "@repo/database/records/identifiers";
 import { captureSentryException } from "@repo/observability/error";
 import { employerLogo } from "@/lib/income/employer-logo";
 import { merchantLogoResponse } from "@/lib/merchant-logo-response";
@@ -15,7 +19,10 @@ export async function GET(
     try {
         const user = (await getSession())?.user?.id;
         if (!user) return new Response(null, { status: 401, headers });
-        const logo = await employerLogo(user, (await context.params).id);
+        const logo = await employerLogo(
+            user,
+            fromPublicId("employer", (await context.params).id),
+        );
         if (!logo) return new Response(null, { status: 404, headers });
         return await merchantLogoResponse(request, logo.merchantId, {
             userId: async () => user,
@@ -23,7 +30,9 @@ export async function GET(
             ownsMerchant: async () => true,
             load: async () => logo,
         });
-    } catch {
+    } catch (error) {
+        if (error instanceof IdentifierError)
+            return new Response(null, { status: 400, headers });
         captureSentryException(new Error("Employer logo unavailable"), {
             tags: { feature: "employer.logo" },
         });

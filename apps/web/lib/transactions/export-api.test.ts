@@ -26,7 +26,7 @@ beforeEach(() => {
 it("authenticates export and preserves every selection with private download headers", async () => {
     const response = await GET(
         request(
-            "format=csv&accounts=a&accounts=b&categories=Utilities&categories=Groceries&user=victim",
+            "format=csv&accounts=account_01ARZ3NDEKTSV4RRFFQ69G5FA0&accounts=account_01ARZ3NDEKTSV4RRFFQ69G5FA1&categories=Utilities&categories=Groceries&user=victim",
         ),
     );
     expect(response.status).toBe(200);
@@ -37,7 +37,10 @@ it("authenticates export and preserves every selection with private download hea
     expect(mocks.read).toHaveBeenCalledWith(
         "owner",
         expect.objectContaining({
-            accounts: ["a", "b"],
+            accounts: [
+                "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            ],
             categories: ["Utilities", "Groceries"],
         }),
         expect.any(AbortSignal),

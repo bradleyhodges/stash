@@ -22,6 +22,7 @@ type Row = Record<string, unknown>;
 let rows: Record<string, Row[]>;
 let calls: { table: string; column: string; value: unknown }[];
 let databaseError: string | null;
+const testId = (value: number) => value.toString().padStart(26, "0");
 
 function client() {
     return {
@@ -94,17 +95,17 @@ describe("direct financial record lookup", () => {
     it("opens an active rental even after its owned property is archived", async () => {
         rows.rental_income = [
             {
-                id: "rental",
+                id: testId(1),
                 user: "owner",
                 deleted_at: null,
-                property_id: "archived-home",
+                property_id: testId(2),
                 name: "Tenancy",
                 currency: "AUD",
             },
         ];
         rows.property = [
             {
-                id: "archived-home",
+                id: testId(2),
                 user: "owner",
                 deleted_at: "2026-10-01",
                 name: "Former home",
@@ -135,23 +136,23 @@ describe("direct financial record lookup", () => {
                 ]),
             ) as IncomeState["pagination"],
         });
-        const detail = await readRecord("owner", "rental", "rental", client());
+        const detail = await readRecord("owner", "rental", testId(1), client());
         expect(detail).toMatchObject({
             kind: "rental",
             record: {
-                id: "rental",
-                propertyId: "archived-home",
+                id: testId(1),
+                propertyId: testId(2),
                 propertyName: "Former home",
             },
         });
         rows.property[0].user = "someone-else";
         await expect(
-            readRecord("owner", "rental", "rental", client()),
+            readRecord("owner", "rental", testId(1), client()),
         ).rejects.toMatchObject({ status: 404 });
     });
     it("finds an owned property beyond a collection's first page by its actual ID", async () => {
         rows.property = Array.from({ length: 250 }, (_, i) => ({
-            id: `property-${i}`,
+            id: testId(i),
             user: "owner",
             deleted_at: null,
             name: `Property ${i}`,
@@ -164,17 +165,17 @@ describe("direct financial record lookup", () => {
         const detail = await readRecord(
             "owner",
             "property",
-            "property-249",
+            testId(249),
             client(),
         );
         expect(detail).toMatchObject({
             kind: "property",
-            record: { id: "property-249", name: "Property 249" },
+            record: { id: testId(249), name: "Property 249" },
         });
         expect(calls).toContainEqual({
             table: "property",
             column: "id",
-            value: "property-249",
+            value: testId(249),
         });
         expect(calls).toContainEqual({
             table: "property",
@@ -199,17 +200,17 @@ describe("direct financial record lookup", () => {
     ] as const)("does not disclose another owner's %s", async (kind, table) => {
         rows[table] = [
             {
-                id: "private",
+                id: testId(300),
                 user: "someone-else",
                 deleted_at: null,
                 name: "Private record",
             },
         ];
         await expect(
-            readRecord("owner", kind, "private", client()),
+            readRecord("owner", kind, testId(300), client()),
         ).rejects.toMatchObject({ status: 404 });
         await expect(
-            readRecord("owner", kind, "missing", client()),
+            readRecord("owner", kind, testId(301), client()),
         ).rejects.toMatchObject({ status: 404 });
     });
 
@@ -225,39 +226,44 @@ describe("direct financial record lookup", () => {
         ["goal", "wealth_goal"],
     ] as const)("rejects an archived %s", async (kind, table) => {
         rows[table] = [
-            { id: "archived", user: "owner", deleted_at: "2026-10-01" },
+            { id: testId(302), user: "owner", deleted_at: "2026-10-01" },
         ];
         await expect(
-            readRecord("owner", kind, "archived", client()),
+            readRecord("owner", kind, testId(302), client()),
         ).rejects.toMatchObject({ status: 404 });
     });
 
     it("requires an owned employment reference before showing a shared employer", async () => {
         rows.employer = [
             {
-                id: "shared",
+                id: testId(303),
                 user: null,
                 deleted_at: null,
                 legal_name: "Employer",
             },
         ];
         await expect(
-            readRecord("owner", "employer", "shared", client()),
+            readRecord("owner", "employer", testId(303), client()),
         ).rejects.toMatchObject({ status: 404 });
         rows.employment = [
-            { id: "job", user: "owner", employer: "shared", deleted_at: null },
+            {
+                id: testId(304),
+                user: "owner",
+                employer: testId(303),
+                deleted_at: null,
+            },
         ];
         await expect(
-            readRecord("owner", "employer", "shared", client()),
+            readRecord("owner", "employer", testId(303), client()),
         ).resolves.toMatchObject({
-            record: { id: "shared", legalName: "Employer" },
+            record: { id: testId(303), legalName: "Employer" },
         });
     });
 
     it("loads the selected bank account and retains its nickname", async () => {
         rows.redbark_account = [
             {
-                id: "card",
+                id: testId(305),
                 user: "owner",
                 deleted_at: null,
                 user_redbark: { user: "owner" },
@@ -268,24 +274,24 @@ describe("direct financial record lookup", () => {
             },
         ];
         await expect(
-            readRecord("owner", "account", "card", client()),
+            readRecord("owner", "account", testId(305), client()),
         ).resolves.toMatchObject({
-            record: { id: "card", name: "Credit Card" },
+            record: { id: testId(305), name: "Credit Card" },
         });
         expect(calls).toContainEqual({
             table: "redbark_account",
             column: "id",
-            value: "card",
+            value: testId(305),
         });
         await expect(
-            readRecord("other", "account", "card", client()),
+            readRecord("other", "account", testId(305), client()),
         ).rejects.toMatchObject({ status: 404 });
         rows.redbark_account.push({
             ...rows.redbark_account[0],
-            user_redbark_id: "second-connection",
+            user_redbark_id: testId(306),
         });
         await expect(
-            readRecord("owner", "account", "card", client()),
+            readRecord("owner", "account", testId(305), client()),
         ).rejects.toMatchObject({ status: 404 });
     });
 
@@ -306,7 +312,7 @@ describe("direct financial record lookup", () => {
         ).rejects.toMatchObject({ status: 404 });
         databaseError = "57014";
         await expect(
-            readRecord("owner", "goal", "valid-id", client()),
+            readRecord("owner", "goal", testId(307), client()),
         ).rejects.toThrow("database_57014");
     });
 });

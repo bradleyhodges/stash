@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { wealthCommandSchema, wealthPaginationSchema } from "./schemas";
 
 const requestId = "66b60f01-2c29-481b-826f-92b91f701b30";
+const loan = (index: number) => `liability_01M4QMYT73B7FANB0FQAXJ26C${index}`;
 const asset = {
     kind: "property",
     name: "Home",
@@ -97,7 +98,7 @@ describe("wealth validation", () => {
     it("permits property split loans but rejects duplicate and vehicle split links", () => {
         const finance = {
             mode: "existing",
-            liabilityIds: ["loan-1", "loan-2"],
+            liabilityIds: [loan(1), loan(2)],
         };
         expect(
             wealthCommandSchema.safeParse({ ...create, finance }).success,
@@ -112,15 +113,14 @@ describe("wealth validation", () => {
         expect(
             wealthCommandSchema.safeParse({
                 ...create,
-                finance: { ...finance, liabilityIds: ["loan-1", "loan-1"] },
+                finance: { ...finance, liabilityIds: [loan(1), loan(1)] },
             }).success,
         ).toBe(false);
     });
     it("accepts four distinct property loans and rejects a fifth on create and update", () => {
         for (const count of [4, 5]) {
-            const liabilityIds = Array.from(
-                { length: count },
-                (_, i) => `loan-${i}`,
+            const liabilityIds = Array.from({ length: count }, (_, i) =>
+                loan(i),
             );
             const created = wealthCommandSchema.safeParse({
                 ...create,
@@ -128,7 +128,7 @@ describe("wealth validation", () => {
             });
             const updated = wealthCommandSchema.safeParse({
                 action: "asset.update",
-                id: "property",
+                id: "property_01M4QMYT73B7FANB0FQAXJ26CM",
                 asset,
                 liabilityIds,
                 requestId,
@@ -142,7 +142,7 @@ describe("wealth validation", () => {
             wealthCommandSchema.safeParse({
                 action: "super.contribution",
                 requestId,
-                accountId: "super",
+                accountId: "super_01M4QMYT73B7FANB0FQAXJ26CM",
                 type: "employer",
                 amount: 100,
                 tax: 101,
@@ -153,7 +153,7 @@ describe("wealth validation", () => {
             wealthCommandSchema.safeParse({
                 action: "investment.dividend",
                 requestId,
-                holdingId: "holding",
+                holdingId: "holding_01M4QMYT73B7FANB0FQAXJ26CM",
                 amount: 100,
                 franking: 30,
                 withheld: 101,

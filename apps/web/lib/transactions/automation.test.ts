@@ -9,8 +9,8 @@ import type { Transaction, TransactionRule } from "./types";
 
 const transaction = (date: string, amount = -100): Transaction => ({
     id: date,
-    connectionId: "connection",
-    accountId: "account",
+    connectionId: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+    accountId: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
     accountName: "Everyday",
     merchant: "Electricity Co",
     merchantId: "merchant",
@@ -96,12 +96,12 @@ describe("recurring suggestions", () => {
         expect(result[0].nextDue).toBe("2026-10-31");
         expect(result[0].frequency).toBe("month");
         expect(result[0]).toMatchObject({
-            accountId: "account",
+            accountId: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
             links: {
                 account: {
                     type: "account",
-                    id: "account",
-                    href: "/accounts/account",
+                    id: "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                    href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
                 },
             },
         });

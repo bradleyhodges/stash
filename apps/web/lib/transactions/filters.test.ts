@@ -12,7 +12,11 @@ import { transactionFilters } from "./schemas";
 describe("transaction filter contract", () => {
     it("round-trips repeated selections, commas and legacy account links", () => {
         const filters = {
-            accounts: ["b", "a", "a"],
+            accounts: [
+                "account_01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+            ],
             categories: ["Food, drink", "Housing & bills"],
             search: "Coffee",
             from: "",
@@ -21,11 +25,14 @@ describe("transaction filter contract", () => {
         const parsed = transactionFilters.parse(
             transactionQueryInput(transactionQueryParams(filters)),
         );
-        expect(parsed.accounts).toEqual(["a", "b"]);
+        expect(parsed.accounts).toEqual([
+            "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+            "account_01ARZ3NDEKTSV4RRFFQ69G5FA1",
+        ]);
         expect(parsed.categories).toEqual(filters.categories);
         expect(selectedAccounts({ ...parsed, account: "legacy" })).toEqual([
-            "a",
-            "b",
+            "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+            "account_01ARZ3NDEKTSV4RRFFQ69G5FA1",
             "legacy",
         ]);
     });

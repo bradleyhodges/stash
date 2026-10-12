@@ -9,14 +9,14 @@ import {
 
 const accounts: TransferAccount[] = [
     {
-        id: "saver",
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FAA",
         connectionId: "owner",
         name: "Savings",
         number: "467707421",
         logo: "https://bank.example/logo.png",
     },
     {
-        id: "loan",
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FAB",
         connectionId: "owner",
         name: "Home loan",
         number: "689048089",
@@ -26,7 +26,7 @@ const accounts: TransferAccount[] = [
 const debit: TransferRecord = {
     id: "debit",
     connectionId: "owner",
-    accountId: "saver",
+    accountId: "01ARZ3NDEKTSV4RRFFQ69G5FAA",
     date: "2026-10-07",
     amount: -860.72,
     currency: "AUD",
@@ -37,7 +37,7 @@ const debit: TransferRecord = {
 const credit: TransferRecord = {
     ...debit,
     id: "credit",
-    accountId: "loan",
+    accountId: "01ARZ3NDEKTSV4RRFFQ69G5FAB",
     amount: 860.72,
     description: "ANZ M-BANKING TRANSFER 179257 FROM 467707421   ",
     reference: "2612J1792579280B00GD",
@@ -67,8 +67,8 @@ describe("linked transaction presentation", () => {
             link: {
                 prefix: "Transfer from",
                 name: "Savings",
-                href: "/accounts/saver",
-                id: "saver",
+                href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FAA",
+                id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAA",
                 type: "account",
             },
             logo: accounts[0].logo,
@@ -79,8 +79,8 @@ describe("linked transaction presentation", () => {
             link: {
                 prefix: "Transfer to",
                 name: "Home loan",
-                href: "/accounts/loan",
-                id: "loan",
+                href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FAB",
+                id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAB",
                 type: "account",
             },
             logo: accounts[0].logo,
@@ -162,7 +162,7 @@ describe("linked transaction presentation", () => {
         expect(safeLogo(accounts[0].logo)).toBe(accounts[0].logo);
     });
     it("links an unmatched debit to its own account but keeps unknown credits unlinked", () => {
-        const account = { ...accounts[0], id: "bank/account #1" };
+        const account = { ...accounts[0], id: "01ARZ3NDEKTSV4RRFFQ69G5FAC" };
         expect(
             transferPresentation(
                 { amount: -10, accountName: "Savings" },
@@ -172,8 +172,8 @@ describe("linked transaction presentation", () => {
         ).toEqual({
             prefix: "Transfer from",
             name: "Savings",
-            href: "/accounts/bank%2Faccount%20%231",
-            id: "bank/account #1",
+            href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FAC",
+            id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAC",
             type: "account",
         });
         expect(

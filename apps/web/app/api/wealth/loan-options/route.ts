@@ -1,4 +1,5 @@
 import { DomainError } from "@repo/database/query";
+import { publicLiability } from "@repo/database/records/wire/wealth";
 import { readAssetLoanOptions } from "@repo/database/wealth/asset-options";
 import { NextResponse } from "next/server";
 import { WealthAccessError } from "@/lib/wealth/security";
@@ -11,7 +12,7 @@ export async function GET() {
     try {
         const user = await requireWealthUser();
         return NextResponse.json(
-            { loans: await readAssetLoanOptions(user) },
+            { loans: (await readAssetLoanOptions(user)).map(publicLiability) },
             { headers },
         );
     } catch (error) {

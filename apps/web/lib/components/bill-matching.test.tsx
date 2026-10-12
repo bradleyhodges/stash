@@ -1,5 +1,4 @@
 import { transactionIdentity } from "@repo/database/budget-matching/matcher";
-import { billMatchingRuleSchema } from "@repo/database/budget-matching/schemas";
 import type {
     BillConditions,
     BillMatchingRule,
@@ -12,6 +11,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BillRuleDialog } from "../../app/components/wealth/matching/rule-dialog";
 import { BillTransactionPicker } from "../../app/components/wealth/matching/transaction-picker";
 import type { Transaction } from "../transactions/types";
+import { billMatchingRuleSchema } from "../wealth/budget-schemas";
 
 vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "fixture" }),
@@ -20,9 +20,9 @@ vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "" } },
 }));
 const charge: Transaction = {
-    id: "one",
-    connectionId: "connection",
-    accountId: "account",
+    id: "txn_01M4QMYT73B7FANB0FQAXJ2601",
+    connectionId: "connection_01M4QMYT73B7FANB0FQAXJ2601",
+    accountId: "account_01M4QMYT73B7FANB0FQAXJ2601",
     accountName: "Everyday",
     date: "2026-10-01",
     description: "TELCO MONTHLY",
@@ -38,8 +38,16 @@ const charge: Transaction = {
     isTransfer: false,
     categorisedBy: "bank",
 };
-const nextCharge = { ...charge, id: "two", date: "2026-09-01" };
-const earlier = { ...charge, id: "saved-offscreen", date: "2026-08-01" };
+const nextCharge = {
+    ...charge,
+    id: "txn_01M4QMYT73B7FANB0FQAXJ2602",
+    date: "2026-09-01",
+};
+const earlier = {
+    ...charge,
+    id: "txn_01M4QMYT73B7FANB0FQAXJ2603",
+    date: "2026-08-01",
+};
 const conditions: BillConditions = {
     currency: "AUD",
     merchantId: null,
@@ -264,8 +272,8 @@ it("offers non-AUD budget sources before choosing sample payments", async () => 
 it("keeps an API rule pristine on open and saves edits without its navigation metadata", async () => {
     const rule: BillMatchingRule = {
         ...conditions,
-        id: "11111111-1111-4111-8111-111111111111",
-        sourceKey: "budget:telco",
+        id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+        sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
         name: "Telco",
         enabled: true,
         seedTransactions: [
@@ -274,7 +282,9 @@ it("keeps an API rule pristine on open and saves edits without its navigation me
                 links: { account: recordLink("account", charge.accountId) },
             },
         ],
-        links: { source: recordLink("budget", "telco") },
+        links: {
+            source: recordLink("budget", "budget_01M4QMYT73B7FANB0FQAXJ2601"),
+        },
     };
     await act(async () =>
         root.render(

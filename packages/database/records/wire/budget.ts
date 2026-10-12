@@ -1,0 +1,371 @@
+import type {
+    AllocationPlan,
+    ResolvedAllocation,
+    RoutedEntry,
+} from "../../budget/allocation-types";
+import type { BudgetEditorItem } from "../../budget/editor-types";
+import type { BudgetPlanCommand } from "../../budget/schemas";
+import type { BillMatchingCommand } from "../../budget-matching/schemas";
+import type {
+    BillConditions,
+    BillMatchingRule,
+    BillMatchingState,
+    TransactionIdentity,
+} from "../../budget-matching/types";
+import {
+    fromPublicId,
+    privateSourceKey,
+    publicSourceKey,
+    toPublicId,
+} from "../identifiers";
+import { recordHref } from "../links";
+import { publicRecordLink, publicTransactionCategory } from "./transactions";
+
+const nullableId = (
+    convert: typeof fromPublicId,
+    kind: Parameters<typeof fromPublicId>[0],
+    id: string | null,
+) => (id === null ? null : convert(kind, id));
+
+function transactionIdentity(
+    identity: TransactionIdentity,
+    convert: typeof fromPublicId,
+): TransactionIdentity {
+    return {
+        ...identity,
+        connectionId: convert("connection", identity.connectionId),
+        accountId: convert("account", identity.accountId),
+        transactionId: convert("txn", identity.transactionId),
+        ...(identity.links
+            ? { links: { account: publicRecordLink(identity.links.account) } }
+            : {}),
+    };
+}
+
+function matchingRule(
+    rule: BillMatchingRule,
+    convert: typeof fromPublicId,
+    sourceKey: typeof privateSourceKey,
+): BillMatchingRule {
+    return {
+        ...rule,
+        id: convert("matching_rule", rule.id),
+        sourceKey: sourceKey(rule.sourceKey),
+        merchantId: nullableId(convert, "merchant", rule.merchantId),
+        seedTransactions: rule.seedTransactions.map((identity) =>
+            transactionIdentity(identity, convert),
+        ),
+        ...(rule.links
+            ? {
+                  links: {
+                      source: rule.links.source
+                          ? publicRecordLink(rule.links.source)
+                          : null,
+                  },
+              }
+            : {}),
+    };
+}
+
+export const publicMatchingRule = (rule: BillMatchingRule) =>
+    matchingRule(rule, toPublicId, publicSourceKey);
+export const privateMatchingRule = (rule: BillMatchingRule) =>
+    matchingRule(rule, fromPublicId, privateSourceKey);
+
+function matchingCommand(
+    command: BillMatchingCommand,
+    convert: typeof fromPublicId,
+    sourceKey: typeof privateSourceKey,
+): BillMatchingCommand {
+    switch (command.action) {
+        case "rule.save":
+            return {
+                ...command,
+                rule: matchingRule(command.rule, convert, sourceKey),
+            };
+        case "rule.delete":
+            return { ...command, id: convert("matching_rule", command.id) };
+        case "suggest":
+            return {
+                ...command,
+                transactionIds: command.transactionIds.map((identity) =>
+                    transactionIdentity(identity, convert),
+                ),
+            };
+        default:
+            return command;
+    }
+}
+export const privateMatchingCommand = (command: BillMatchingCommand) =>
+    matchingCommand(command, fromPublicId, privateSourceKey);
+export const publicMatchingCommand = (command: BillMatchingCommand) =>
+    matchingCommand(command, toPublicId, publicSourceKey);
+
+export function publicMatchingState(
+    state: BillMatchingState,
+): BillMatchingState {
+    return {
+        ...state,
+        rules: state.rules.map(publicMatchingRule),
+        sourceIssues: Object.fromEntries(
+            Object.entries(state.sourceIssues).map(([id, issue]) => [
+                toPublicId("matching_rule", id),
+                issue,
+            ]),
+        ),
+    };
+}
+
+export function publicMatchingResult(
+    result: BillConditions | { success: true; id: string },
+) {
+    return "success" in result
+        ? { ...result, id: toPublicId("matching_rule", result.id) }
+        : {
+              ...result,
+              merchantId: nullableId(toPublicId, "merchant", result.merchantId),
+          };
+}
+
+function editorItem(
+    item: BudgetEditorItem,
+    convert: typeof fromPublicId,
+    sourceKey: typeof privateSourceKey,
+): BudgetEditorItem {
+    return {
+        ...item,
+        sourceKey: sourceKey(item.sourceKey),
+        accountId: nullableId(convert, "account", item.accountId),
+        fundingSourceKey:
+            item.fundingSourceKey === null
+                ? null
+                : sourceKey(item.fundingSourceKey),
+        ...(item.budget
+            ? {
+                  budget: {
+                      ...item.budget,
+                      id: convert("budget", item.budget.id),
+                  },
+              }
+            : {}),
+    };
+}
+export const publicBudgetEditorItem = (item: BudgetEditorItem) =>
+    editorItem(item, toPublicId, publicSourceKey);
+export const privateBudgetEditorItem = (item: BudgetEditorItem) =>
+    editorItem(item, fromPublicId, privateSourceKey);
+
+function budgetCommand(
+    command: BudgetPlanCommand,
+    convert: typeof fromPublicId,
+    sourceKey: typeof privateSourceKey,
+): BudgetPlanCommand {
+    switch (command.action) {
+        case "preferences.save":
+            return command;
+        case "items.save":
+            return {
+                ...command,
+                items: command.items.map((item) =>
+                    editorItem(item, convert, sourceKey),
+                ),
+                itemOrder: command.itemOrder.map(sourceKey),
+                ...(command.deletedBudgetIds
+                    ? {
+                          deletedBudgetIds: command.deletedBudgetIds.map((id) =>
+                              convert("budget", id),
+                          ),
+                      }
+                    : {}),
+                ...(command.matchingRules
+                    ? {
+                          matchingRules: command.matchingRules.map((rule) =>
+                              matchingRule(rule, convert, sourceKey),
+                          ),
+                      }
+                    : {}),
+            };
+        case "assignment.save":
+            return {
+                ...command,
+                assignment: {
+                    ...command.assignment,
+                    sourceKey: sourceKey(command.assignment.sourceKey),
+                    fundingSourceKey:
+                        command.assignment.fundingSourceKey === null
+                            ? null
+                            : sourceKey(command.assignment.fundingSourceKey),
+                    accountId: nullableId(
+                        convert,
+                        "account",
+                        command.assignment.accountId,
+                    ),
+                },
+            };
+        case "allocation.save":
+            return {
+                ...command,
+                allocation: {
+                    ...command.allocation,
+                    id: convert("allocation", command.allocation.id),
+                    accountId: nullableId(
+                        convert,
+                        "account",
+                        command.allocation.accountId,
+                    ),
+                    goalId: nullableId(
+                        convert,
+                        "goal",
+                        command.allocation.goalId,
+                    ),
+                },
+            };
+        case "allocation.archive":
+            return { ...command, id: convert("allocation", command.id) };
+        default:
+            return command;
+    }
+}
+export const privateBudgetCommand = (command: BudgetPlanCommand) =>
+    budgetCommand(command, fromPublicId, privateSourceKey);
+export const publicBudgetCommand = (command: BudgetPlanCommand) =>
+    budgetCommand(command, toPublicId, publicSourceKey);
+
+export function publicResolvedAllocation(
+    allocation: ResolvedAllocation,
+): ResolvedAllocation {
+    return {
+        ...allocation,
+        id: toPublicId("allocation", allocation.id),
+        href: recordHref("allocation", allocation.id),
+        accountId: nullableId(toPublicId, "account", allocation.accountId),
+        goalId: nullableId(toPublicId, "goal", allocation.goalId),
+        ...(allocation.links
+            ? {
+                  links: {
+                      account: allocation.links.account
+                          ? publicRecordLink(allocation.links.account)
+                          : null,
+                      goal: allocation.links.goal
+                          ? publicRecordLink(allocation.links.goal)
+                          : null,
+                  },
+              }
+            : {}),
+    };
+}
+
+function publicEntry(entry: RoutedEntry): RoutedEntry {
+    return {
+        ...entry,
+        id: publicSourceKey(entry.id),
+        sourceId: toPublicId(entry.source, entry.sourceId),
+        href: recordHref(entry.source, entry.sourceId),
+        accountId: nullableId(toPublicId, "account", entry.accountId),
+        fundingSourceKey:
+            entry.fundingSourceKey === null
+                ? null
+                : publicSourceKey(entry.fundingSourceKey),
+        ...(entry.matching
+            ? {
+                  matching: {
+                      ...entry.matching,
+                      ruleId: nullableId(
+                          toPublicId,
+                          "matching_rule",
+                          entry.matching.ruleId,
+                      ),
+                  },
+              }
+            : {}),
+        ...(entry.budget
+            ? {
+                  budget: {
+                      ...entry.budget,
+                      id: toPublicId("budget", entry.budget.id),
+                      href: recordHref("budget", entry.budget.id),
+                  },
+              }
+            : {}),
+        ...(entry.links
+            ? {
+                  links: {
+                      source: publicRecordLink(entry.links.source),
+                      ...(entry.links.account !== undefined
+                          ? {
+                                account: entry.links.account
+                                    ? publicRecordLink(entry.links.account)
+                                    : null,
+                            }
+                          : {}),
+                      ...(entry.links.funding !== undefined
+                          ? {
+                                funding: entry.links.funding
+                                    ? publicRecordLink(entry.links.funding)
+                                    : null,
+                            }
+                          : {}),
+                      ...(entry.links.property !== undefined
+                          ? {
+                                property: entry.links.property
+                                    ? publicRecordLink(entry.links.property)
+                                    : null,
+                            }
+                          : {}),
+                      ...(entry.links.employer !== undefined
+                          ? {
+                                employer: entry.links.employer
+                                    ? publicRecordLink(entry.links.employer)
+                                    : null,
+                            }
+                          : {}),
+                  },
+              }
+            : {}),
+    };
+}
+
+export function publicAllocationPlan(plan: AllocationPlan): AllocationPlan {
+    return {
+        ...plan,
+        entries: plan.entries.map(publicEntry),
+        allocations: plan.allocations.map(publicResolvedAllocation),
+        accounts: plan.accounts.map((account) => ({
+            ...account,
+            id: toPublicId("account", account.id),
+            href: recordHref("account", account.id),
+        })),
+        goals: plan.goals.map((goal) => ({
+            ...goal,
+            id: toPublicId("goal", goal.id),
+            href: recordHref("goal", goal.id),
+        })),
+        ...(plan.categories
+            ? { categories: plan.categories.map(publicTransactionCategory) }
+            : {}),
+        ...(plan.editor
+            ? {
+                  editor: {
+                      ...plan.editor,
+                      itemOrder: plan.editor.itemOrder.map(publicSourceKey),
+                  },
+              }
+            : {}),
+    };
+}
+
+/** Preference and bulk-save results do not expose their internal owner key. */
+export function publicBudgetResult(
+    command: BudgetPlanCommand,
+    result: { success: true; id: string },
+): { success: true; id?: string } {
+    switch (command.action) {
+        case "assignment.save":
+            return { ...result, id: publicSourceKey(result.id) };
+        case "allocation.save":
+        case "allocation.archive":
+            return { ...result, id: toPublicId("allocation", result.id) };
+        default:
+            return { success: true };
+    }
+}

@@ -4,10 +4,11 @@ import {
     SAVINGS_PRESETS,
     type SavingsAllocation,
 } from "@repo/database/budget/allocation-types";
+import { createPublicId } from "@repo/database/records/identifiers";
 import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -32,6 +33,7 @@ export function AllocationDialog({
     compact?: boolean;
 } & EntryDialogControl) {
     const save = useBudgetPlanCommand();
+    const draftId = useRef("");
     const startingMode =
         allocation?.mode ?? (preset === "cash_savings" ? "remainder" : "fixed");
     const [mode, setMode] = useState<SavingsAllocation["mode"]>(startingMode);
@@ -67,7 +69,11 @@ export function AllocationDialog({
                       ? "Add savings allocation"
                       : `Set up ${SAVINGS_PRESETS[preset].toLowerCase()}`
             }
-            onOpen={() => setMode(startingMode)}
+            onOpen={() => {
+                setMode(startingMode);
+                draftId.current =
+                    allocation?.id ?? createPublicId("allocation");
+            }}
             trigger={
                 allocation ? (
                     <Button
@@ -95,7 +101,7 @@ export function AllocationDialog({
                     action: "allocation.save",
                     requestId,
                     allocation: {
-                        id: allocation?.id ?? requestId,
+                        id: allocation?.id ?? draftId.current,
                         name: fieldText(form, "name"),
                         preset: allocation?.preset ?? preset,
                         mode,

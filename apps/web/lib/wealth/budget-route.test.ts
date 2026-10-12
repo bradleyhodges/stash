@@ -1,7 +1,9 @@
 import { DomainError } from "@repo/database/query";
+import { privateBudgetCommand } from "@repo/database/records/wire/budget";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "../auth/csrf-token";
+import { budgetPlanCommandSchema } from "./budget-schemas";
 
 const mocks = vi.hoisted(() => ({
     user: vi.fn(),
@@ -39,7 +41,12 @@ describe("budget plan API", () => {
         },
     );
     it("uses session ownership, passes cancellation and prevents shared caching", async () => {
-        mocks.read.mockResolvedValue({ entries: [] });
+        mocks.read.mockResolvedValue({
+            entries: [],
+            allocations: [],
+            accounts: [],
+            goals: [],
+        });
         const req = request("asOf=2026-10-09&user=someone-else");
         const response = await GET(req);
         expect(mocks.read).toHaveBeenCalledWith(
@@ -67,7 +74,7 @@ describe("budget allocation mutations", () => {
         action: "assignment.save",
         requestId: "66f3424a-349c-459f-81d4-bbfc224a2c62",
         assignment: {
-            sourceKey: "budget:bill",
+            sourceKey: "budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FAV",
             category: "Utilities",
             merchant: "Supplier",
             accountId: null,
@@ -90,7 +97,10 @@ describe("budget allocation mutations", () => {
         vi.resetAllMocks();
         vi.stubEnv("STASH_PUBLIC_ORIGIN", "https://stash.test");
         mocks.user.mockResolvedValue("owner");
-        mocks.write.mockResolvedValue({ success: true, id: "budget:bill" });
+        mocks.write.mockResolvedValue({
+            success: true,
+            id: "budget:01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        });
     });
     it("requires authentication and matching origin and CSRF", async () => {
         mocks.user.mockRejectedValueOnce(new WealthAccessError("Sign in", 401));
@@ -147,19 +157,29 @@ describe("budget allocation mutations", () => {
         ).toBe(413);
         const response = await POST(post());
         expect(response.status).toBe(200);
-        expect(mocks.write).toHaveBeenCalledExactlyOnceWith("owner", body);
+        expect(mocks.write).toHaveBeenCalledExactlyOnceWith("owner", {
+            ...body,
+            assignment: {
+                ...body.assignment,
+                sourceKey: "budget:01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            },
+        });
+        expect(await response.json()).toEqual({
+            success: true,
+            id: body.assignment.sourceKey,
+        });
         expect(response.headers.get("cache-control")).toBe("private, no-store");
     });
     it("accepts a complete fifty-item draft larger than the normal mutation limit", async () => {
         const items = Array.from({ length: 50 }, (_, i) => ({
-            sourceKey: `budget:bill-${i}`,
+            sourceKey: `budget:budget_01ARZ3NDEKTSV4RRFFQ69${String(i).padStart(5, "0")}`,
             category: "Utilities",
             merchant: "A provider with a readable name",
             accountId: null,
             fundingSourceKey: null,
             priority: "flexible",
             budget: {
-                id: `bill-${i}`,
+                id: `budget_01ARZ3NDEKTSV4RRFFQ69${String(i).padStart(5, "0")}`,
                 name: `Household recurring expense ${i}`,
                 direction: "expense",
                 amount: 123.45,
@@ -180,7 +200,10 @@ describe("budget allocation mutations", () => {
             16_384,
         );
         expect((await POST(post(draft))).status).toBe(200);
-        expect(mocks.write).toHaveBeenCalledExactlyOnceWith("owner", draft);
+        expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
+            "owner",
+            privateBudgetCommand(budgetPlanCommandSchema.parse(draft)),
+        );
     });
     it("reports safe validation errors and hides unexpected database diagnostics", async () => {
         mocks.write.mockRejectedValueOnce(

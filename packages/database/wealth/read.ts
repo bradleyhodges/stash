@@ -1,5 +1,6 @@
 import "server-only";
 import { collectRows, pageRows, queryData, queryTimeout } from "../query";
+import { toPublicId } from "../records/identifiers";
 import { recordHref, recordLink } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
@@ -47,7 +48,7 @@ export function propertyAsset(row: Tables<"property">): Asset {
         ].filter(defined),
         isPrimaryResidence: row.is_primary_residence,
         coverPhotoUrl: row.cover_photo_path
-            ? `/api/properties/${encodeURIComponent(row.id)}/cover?v=${encodeURIComponent(row.cover_photo_path.split("/").pop() ?? "")}`
+            ? `/api/properties/${toPublicId("property", row.id)}/cover?v=${encodeURIComponent(row.cover_photo_path.split("/").pop() ?? "")}`
             : null,
         property: {
             addressLine1: row.address_line_1,

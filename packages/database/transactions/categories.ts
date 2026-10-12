@@ -35,7 +35,7 @@ export async function readTransactionCategories(
     );
     const parents = new Set(
         rows.flatMap((row) => {
-            const parent = row.parent_id ?? row.source_parent_id;
+            const parent = row.parent_id;
             return parent ? [key(row.user_redbark_id, parent)] : [];
         }),
     );
@@ -65,14 +65,18 @@ export async function readTransactionCategories(
             }
             visited.add(ancestor.id);
             group = ancestor;
-            const parent = ancestor.parent_id ?? ancestor.source_parent_id;
+            const parent = ancestor.parent_id;
+            if (!parent && ancestor.source_parent_id) {
+                ancestor = undefined;
+                break;
+            }
             if (!parent) break;
             ancestor = byId.get(key(row.user_redbark_id, parent));
         }
         if (!ancestor || !row.name || categories.has(row.name)) continue;
         categories.set(row.name, {
             category: {
-                id: key(row.user_redbark_id, row.id),
+                id: row.id,
                 name: row.name,
                 group: group.name as string,
                 colour: row.color ?? group.color,

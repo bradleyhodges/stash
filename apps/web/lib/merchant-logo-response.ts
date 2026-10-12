@@ -23,9 +23,7 @@ export async function merchantLogoResponse(
     const user = await access.userId();
     if (!user) return new Response(null, { status: 401, headers });
     if (
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-            id,
-        ) ||
+        !ulidSchema.safeParse(id).success ||
         !(await access.ownsMerchant(user, id))
     )
         return new Response(null, { status: 404, headers });
@@ -45,3 +43,5 @@ export async function merchantLogoResponse(
         return new Response(null, { status: 304, headers });
     return new Response(Buffer.from(logo.content.slice(2), "hex"), { headers });
 }
+
+import { ulidSchema } from "@repo/database/records/identifiers";

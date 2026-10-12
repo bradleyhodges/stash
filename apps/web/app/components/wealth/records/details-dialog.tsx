@@ -29,7 +29,7 @@ export function RecordDetailsDialog({
                   ["Website", detail.record.domain],
               ]
             : [
-                  ["Stripe account", detail.record.accountId],
+                  ["Stripe account", detail.record.remoteId],
                   ["Mode", detail.record.livemode ? "Live" : "Test"],
                   [
                       "Connection",

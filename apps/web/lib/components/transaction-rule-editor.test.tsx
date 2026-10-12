@@ -12,7 +12,7 @@ vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
 const rule: TransactionRule = {
-    id: "84511d62-d73d-4282-bf64-a885cba1e6c6",
+    id: "rule_01ARZ3NDEKTSV4RRFFQ69G5FAV",
     name: "Mortgage",
     pattern: "FROM 467707421",
     category: "Rent & Mortgage",
@@ -22,7 +22,7 @@ const rule: TransactionRule = {
 };
 const categories = [
     {
-        id: "mortgage",
+        id: "category_01ARZ3NDEKTSV4RRFFQ69G5FAV",
         name: "Rent & Mortgage",
         group: "Home",
         colour: null,
@@ -149,6 +149,30 @@ it("adds AND/OR phrases, shows their groups and saves the complete expression", 
             conditions: [["FROM 467707421", "MORTGAGE"], ["HOME LOAN"]],
         },
     });
+});
+
+it("creates one prefixed rule identity and retains it after a failed save", async () => {
+    await act(async () =>
+        root.render(
+            <RuleDialog
+                initial={rule}
+                categories={categories}
+                trigger={
+                    <button type="button" aria-label="Create rule">
+                        Create rule
+                    </button>
+                }
+            />,
+        ),
+    );
+    await click("Create rule");
+    save.mockRejectedValueOnce(new Error("Try again"));
+    await submit();
+    const created = save.mock.calls[0][0];
+    expect(created.rule.id).toMatch(/^rule_[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+    expect(created.rule.id).not.toBe(rule.id);
+    await submit();
+    expect(save.mock.calls[1][0]).toEqual(created);
 });
 
 it("preserves edits and grouped conditions on failed save, but cancels unsaved changes on reopening", async () => {

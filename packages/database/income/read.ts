@@ -107,7 +107,7 @@ export function ruleDto(
             ? stripe.filter((c) =>
                   r.connection_id
                       ? c.id === r.connection_id
-                      : c.account_id === r.account_id,
+                      : c.id === r.account_id,
               )
             : [];
     const connection = connections.length === 1 ? connections[0] : undefined;
@@ -151,7 +151,7 @@ export function stripeDto(r: Tables<"stripe_connection">): StripeConnection {
     return {
         id: r.id,
         href: recordHref("stripe", r.id),
-        accountId: r.account_id,
+        remoteId: r.remote_id,
         name: r.name,
         livemode: r.livemode,
         disabledAt: r.disabled_at,
@@ -433,8 +433,7 @@ export async function readIncomeState(
                     rules.some(
                         (r) =>
                             r.provider === "stripe" &&
-                            (r.connectionId === c.id ||
-                                r.accountId === c.accountId),
+                            (r.connectionId === c.id || r.accountId === c.id),
                     ),
                 ),
             ),

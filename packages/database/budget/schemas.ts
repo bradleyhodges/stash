@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { ulidSchema } from "../records/identifiers";
 import {
     budgetItemsSaveSchema,
     budgetPreferencesSaveSchema,
@@ -41,7 +42,7 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
         requestId: z.uuid(),
         allocation: z
             .strictObject({
-                id: z.uuid(),
+                id: ulidSchema,
                 name: z.string().trim().min(1).max(160),
                 preset: z.enum([
                     "cash_savings",
@@ -74,7 +75,7 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
     z.strictObject({
         action: z.literal("allocation.archive"),
         requestId: z.uuid(),
-        id: z.uuid(),
+        id: ulidSchema,
     }),
 ]);
 export type BudgetPlanCommand = z.infer<typeof budgetPlanCommandSchema>;

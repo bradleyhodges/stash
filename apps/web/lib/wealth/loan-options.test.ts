@@ -24,14 +24,24 @@ describe("property loan choices", () => {
     it("scopes choices to the authenticated owner and disables shared caching", async () => {
         mocks.user.mockResolvedValue("owner");
         const loans = [
-            { id: "fixed", bankLogo: "https://bank.example/logo.png" },
-            { id: "variable", bankLogo: null },
+            {
+                id: "01M4QMYT73B7FANB0FQAXJ26CM",
+                bankLogo: "https://bank.example/logo.png",
+                linkedAccountId: null,
+            },
+            {
+                id: "01M4QMYT73B7FANB0FQAXJ26CN",
+                bankLogo: null,
+                linkedAccountId: null,
+            },
         ];
         mocks.read.mockResolvedValue(loans);
         const response = await GET();
         expect(mocks.read).toHaveBeenCalledWith("owner");
         expect(response.headers.get("cache-control")).toBe("private, no-store");
-        expect((await response.json()).loans).toEqual(loans);
+        expect((await response.json()).loans).toEqual(
+            loans.map((loan) => ({ ...loan, id: `liability_${loan.id}` })),
+        );
     });
     it("returns a safe failure without database details", async () => {
         mocks.user.mockResolvedValue("owner");

@@ -1,8 +1,12 @@
 import { DomainError } from "@repo/database/query";
-import { cashFlowFilters } from "@repo/database/transactions/cash-flow";
+import {
+    privateTransactionFilters,
+    publicCashFlow,
+} from "@repo/database/records/wire/transactions";
 import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { readCashFlow } from "@repo/database/transactions/insights";
 import { type NextRequest, NextResponse } from "next/server";
+import { cashFlowFilters } from "@/lib/transactions/schemas";
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
@@ -22,7 +26,13 @@ export async function GET(request: NextRequest) {
                 { status: 400, headers },
             );
         return NextResponse.json(
-            await readCashFlow(user, parsed.data, request.signal),
+            publicCashFlow(
+                await readCashFlow(
+                    user,
+                    privateTransactionFilters(parsed.data),
+                    request.signal,
+                ),
+            ),
             { headers },
         );
     } catch (error) {

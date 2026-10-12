@@ -27,9 +27,50 @@ describe("income repository boundary", () => {
         mocks.write.mockResolvedValue({ success: true, id: "owner" });
         await expect(executeIncomeCommand("owner", command)).resolves.toEqual({
             success: true,
-            id: "owner",
         });
         expect(mocks.write).toHaveBeenCalledWith("owner", command);
+    });
+    it("decodes public receipt identities and encodes the affected transaction", async () => {
+        const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+        const command = {
+            requestId: "07589a4a-ec61-4667-9679-51c8ddfa84a1",
+            action: "receipt.assign",
+            source: {
+                provider: "bank",
+                connectionId: `connection_${id}`,
+                accountId: `account_${id}`,
+                transactionId: `txn_${id}`,
+            },
+            target: { type: "employment", id: `employment_${id}` },
+        } as const;
+        mocks.write.mockResolvedValue({ success: true, id });
+        await expect(executeIncomeCommand("owner", command)).resolves.toEqual({
+            success: true,
+            id: `txn_${id}`,
+        });
+        expect(mocks.write).toHaveBeenCalledWith("owner", {
+            ...command,
+            source: {
+                provider: "bank",
+                connectionId: id,
+                accountId: id,
+                transactionId: id,
+            },
+            target: { type: "employment", id },
+        });
+    });
+    it.each([
+        "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "account_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    ])("rejects invalid employment IDs before writing: %s", async (id) => {
+        await expect(
+            executeIncomeCommand("owner", {
+                requestId: "07589a4a-ec61-4667-9679-51c8ddfa84a1",
+                action: "employment.archive",
+                id,
+            }),
+        ).rejects.toMatchObject({ status: 400 });
+        expect(mocks.write).not.toHaveBeenCalled();
     });
     it("exposes domain errors and sanitizes database diagnostics", async () => {
         mocks.state.mockRejectedValue(

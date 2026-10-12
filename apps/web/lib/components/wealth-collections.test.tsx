@@ -30,7 +30,7 @@ vi.mock("@/lib/wealth/client", () => ({
 }));
 
 const loan: Liability = {
-    id: "loan-1",
+    id: "liability_01M4QMYT73B7FANB0FQAXJ2601",
     name: "Home loan",
     type: "mortgage",
     currency: "AUD",
@@ -40,7 +40,7 @@ const loan: Liability = {
     minimumPayment: 100,
     frequency: "week",
     interestRate: 6,
-    linkedAccountId: "loan/bank",
+    linkedAccountId: "account_01M4QMYT73B7FANB0FQAXJ2601",
     balanceSource: "bank",
     bankObservedAt: null,
     bankFreshness: null,
@@ -87,7 +87,7 @@ function data(page = 1) {
         },
         accounts: [
             {
-                id: "loan/bank",
+                id: "account_01M4QMYT73B7FANB0FQAXJ2601",
                 name: "Lender account",
                 currency: "AUD",
                 type: "loan",
@@ -101,7 +101,7 @@ function data(page = 1) {
         liabilities: [loan],
         holdings: [
             {
-                id: "holding-aud",
+                id: "holding_01M4QMYT73B7FANB0FQAXJ2601",
                 symbol: "ASX:TEST",
                 name: "Australian fund",
                 type: "etf",
@@ -111,7 +111,7 @@ function data(page = 1) {
                 priceDate: "2026-10-01",
             },
             {
-                id: "holding-usd",
+                id: "holding_01M4QMYT73B7FANB0FQAXJ2602",
                 symbol: "US:TEST",
                 name: "US fund",
                 type: "etf",
@@ -123,8 +123,8 @@ function data(page = 1) {
         ],
         trades: [
             {
-                id: "trade-1",
-                holdingId: "holding-aud",
+                id: "trade_01M4QMYT73B7FANB0FQAXJ2601",
+                holdingId: "holding_01M4QMYT73B7FANB0FQAXJ2601",
                 holdingName: "Australian fund",
                 currency: "AUD",
                 side: "buy",
@@ -136,8 +136,8 @@ function data(page = 1) {
         ],
         dividends: [
             {
-                id: "dividend-1",
-                holdingId: "holding-aud",
+                id: "dividend_01M4QMYT73B7FANB0FQAXJ2601",
+                holdingId: "holding_01M4QMYT73B7FANB0FQAXJ2601",
                 holdingName: "Australian fund",
                 currency: "AUD",
                 amount: 100,
@@ -148,7 +148,7 @@ function data(page = 1) {
         ],
         superAccounts: [
             {
-                id: "super-1",
+                id: "super_01M4QMYT73B7FANB0FQAXJ2601",
                 name: "Retirement fund",
                 currency: "AUD",
                 balance: 5000,
@@ -157,8 +157,8 @@ function data(page = 1) {
         ],
         superContributions: [
             {
-                id: "contribution-1",
-                accountId: "super-1",
+                id: "contribution_01M4QMYT73B7FANB0FQAXJ2601",
+                accountId: "super_01M4QMYT73B7FANB0FQAXJ2601",
                 accountName: "Retirement fund",
                 currency: "AUD",
                 type: "employer",
@@ -169,7 +169,7 @@ function data(page = 1) {
         ],
         snapshots: [
             {
-                id: "snapshot-1",
+                id: "snapshot_01M4QMYT73B7FANB0FQAXJ2601",
                 currency: "AUD",
                 assets: 1000,
                 liabilities: 200,
@@ -181,8 +181,8 @@ function data(page = 1) {
         ],
         valuations: [
             {
-                id: "valuation-1",
-                assetId: "property-1",
+                id: "valuation_01M4QMYT73B7FANB0FQAXJ2601",
+                assetId: "property_01M4QMYT73B7FANB0FQAXJ2601",
                 assetName: "Investment property",
                 currency: "USD",
                 kind: "property",
@@ -192,8 +192,8 @@ function data(page = 1) {
         ],
         liabilityPayments: [
             {
-                id: "payment-1",
-                liabilityId: "loan-1",
+                id: "payment_01M4QMYT73B7FANB0FQAXJ2601",
+                liabilityId: "liability_01M4QMYT73B7FANB0FQAXJ2601",
                 liabilityName: "Home loan",
                 currency: "AUD",
                 principal: 100,
@@ -309,7 +309,7 @@ describe("wealth collection page boundaries", () => {
         );
         expect(
             container.querySelector(
-                'a[href="/transactions?account=loan%2Fbank"]',
+                'a[href="/transactions?account=account_01M4QMYT73B7FANB0FQAXJ2601"]',
             ),
         ).not.toBeNull();
         expect(
@@ -400,7 +400,7 @@ describe("wealth collection page boundaries", () => {
         const command = mocks.save.mock.calls[0][0];
         expect(command).toMatchObject({
             action: "liability.payment",
-            id: "loan-1",
+            id: "liability_01M4QMYT73B7FANB0FQAXJ2601",
             principal: 100,
             interest: 10,
             fees: 5,

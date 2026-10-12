@@ -26,7 +26,7 @@ vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
 const goal = {
-    id: "goal",
+    id: "goal_01ARZ3NDEKTSV4RRFFQ69G5FA0",
     name: "Buffer",
     currency: "AUD",
     targetAmount: 1000,
@@ -34,20 +34,20 @@ const goal = {
     targetDate: null,
 };
 const allocation: SavingsAllocation = {
-    id: "saving",
+    id: "allocation_01ARZ3NDEKTSV4RRFFQ69G5FA1",
     name: "Emergency fund",
     preset: "emergency_fund",
     mode: "fixed",
     amount: 250,
-    accountId: "savings",
-    goalId: "goal",
+    accountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FA2",
+    goalId: "goal_01ARZ3NDEKTSV4RRFFQ69G5FA0",
     enabled: true,
 };
 const base = composeBudgetPlan(
     {
         budgets: [
             {
-                id: "pay",
+                id: "budget_01ARZ3NDEKTSV4RRFFQ69G5FA3",
                 name: "Salary",
                 currency: "AUD",
                 direction: "income",
@@ -56,7 +56,7 @@ const base = composeBudgetPlan(
                 nextDue: "2026-10-01",
             },
             {
-                id: "bill",
+                id: "budget_01ARZ3NDEKTSV4RRFFQ69G5FA4",
                 name: "Utilities",
                 currency: "AUD",
                 direction: "expense",
@@ -75,31 +75,31 @@ const plan = allocateBudget(
     base,
     [
         {
-            sourceKey: "budget:pay",
+            sourceKey: "budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FA3",
             category: "Salary",
             merchant: "",
-            accountId: "pay",
+            accountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FA3",
             fundingSourceKey: null,
         },
         {
-            sourceKey: "budget:bill",
+            sourceKey: "budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FA4",
             category: "Utilities",
             merchant: "Electric Co",
-            accountId: "pay",
+            accountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FA3",
             fundingSourceKey: null,
         },
     ],
     [allocation],
     [
         {
-            id: "pay",
+            id: "account_01ARZ3NDEKTSV4RRFFQ69G5FA3",
             name: "Daily account",
             currency: "AUD",
             institution: "Bank",
             type: "TRANSACTION",
         },
         {
-            id: "savings",
+            id: "account_01ARZ3NDEKTSV4RRFFQ69G5FA2",
             name: "Savings account",
             currency: "AUD",
             institution: "Bank",
@@ -164,7 +164,7 @@ async function submit() {
 }
 
 describe("budget allocation workflow", () => {
-    it("opens a remainder preset with a readable name and submits it once with a stable identity", async () => {
+    it("opens a remainder preset and retains separate entity and request IDs after a failed save", async () => {
         await act(async () =>
             root.render(
                 <BudgetSavings
@@ -178,9 +178,12 @@ describe("budget allocation workflow", () => {
         expect(
             document.querySelector<HTMLInputElement>('[name="name"]')?.value,
         ).toBe("Cash savings");
+        save.mockRejectedValueOnce(new Error("Try again"));
         await submit();
-        expect(save).toHaveBeenCalledOnce();
+        await submit();
+        expect(save).toHaveBeenCalledTimes(2);
         const command = save.mock.calls[0][0];
+        expect(save.mock.calls[1][0]).toEqual(command);
         expect(command.allocation).toMatchObject({
             name: "Cash savings",
             preset: "cash_savings",
@@ -190,7 +193,10 @@ describe("budget allocation workflow", () => {
             goalId: null,
             enabled: true,
         });
-        expect(command.allocation.id).toBe(command.requestId);
+        expect(command.allocation.id).toMatch(
+            /^allocation_[0-7][0-9A-HJKMNP-TV-Z]{25}$/,
+        );
+        expect(command.allocation.id).not.toBe(command.requestId);
     });
     it("retains the chosen account and text goal identity when editing a masked amount", async () => {
         await act(async () =>
@@ -208,10 +214,10 @@ describe("budget allocation workflow", () => {
         });
         await submit();
         expect(save.mock.calls[0][0].allocation).toMatchObject({
-            id: "saving",
+            id: "allocation_01ARZ3NDEKTSV4RRFFQ69G5FA1",
             amount: 1250.5,
-            accountId: "savings",
-            goalId: "goal",
+            accountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FA2",
+            goalId: "goal_01ARZ3NDEKTSV4RRFFQ69G5FA0",
         });
     });
     it("saves source categories, payees and account assignments without changing the source amount", async () => {
@@ -225,10 +231,10 @@ describe("budget allocation workflow", () => {
         expect(save.mock.calls[0][0]).toMatchObject({
             action: "assignment.save",
             assignment: {
-                sourceKey: "budget:bill",
+                sourceKey: "budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FA4",
                 category: "Utilities",
                 merchant: "Electric Co",
-                accountId: "pay",
+                accountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FA3",
                 fundingSourceKey: null,
             },
         });

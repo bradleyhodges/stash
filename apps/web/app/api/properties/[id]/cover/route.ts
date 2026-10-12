@@ -1,3 +1,7 @@
+import {
+    fromPublicId,
+    IdentifierError,
+} from "@repo/database/records/identifiers";
 import { type NextRequest, NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
@@ -20,6 +24,11 @@ const headers = {
 };
 type Context = { params: Promise<{ id: string }> };
 function failure(error: unknown) {
+    if (error instanceof IdentifierError)
+        return NextResponse.json(
+            { error: error.message },
+            { status: 400, headers },
+        );
     if (error instanceof WealthAccessError)
         return NextResponse.json(
             { error: error.message },
@@ -49,9 +58,12 @@ export async function GET(_request: NextRequest, context: Context) {
     try {
         const user = await requireWealthUser();
         const { id } = await context.params;
-        return new NextResponse(await readPropertyCover(user, id), {
-            headers: { ...headers, "Content-Type": "image/webp" },
-        });
+        return new NextResponse(
+            await readPropertyCover(user, fromPublicId("property", id)),
+            {
+                headers: { ...headers, "Content-Type": "image/webp" },
+            },
+        );
     } catch (error) {
         return failure(error);
     }
@@ -60,9 +72,16 @@ export async function PUT(request: NextRequest, context: Context) {
     try {
         const user = await mutationUser(request);
         const { id } = await context.params;
-        return NextResponse.json(await savePropertyCover(user, id, request), {
-            headers,
-        });
+        return NextResponse.json(
+            await savePropertyCover(
+                user,
+                fromPublicId("property", id),
+                request,
+            ),
+            {
+                headers,
+            },
+        );
     } catch (error) {
         return failure(error);
     }
@@ -71,9 +90,12 @@ export async function DELETE(request: NextRequest, context: Context) {
     try {
         const user = await mutationUser(request);
         const { id } = await context.params;
-        return NextResponse.json(await removePropertyCover(user, id), {
-            headers,
-        });
+        return NextResponse.json(
+            await removePropertyCover(user, fromPublicId("property", id)),
+            {
+                headers,
+            },
+        );
     } catch (error) {
         return failure(error);
     }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
@@ -9,12 +10,15 @@ import {
     initialBudgetFilters,
 } from "./budget-view";
 
+const testId = (seed: string) =>
+    `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
+
 const plan = allocateBudget(
     composeBudgetPlan(
         {
             budgets: [
                 {
-                    id: "annual",
+                    id: testId("annual"),
                     name: "Annual",
                     direction: "expense",
                     amount: 1200,
@@ -23,7 +27,7 @@ const plan = allocateBudget(
                     nextDue: "2026-10-12",
                 },
                 {
-                    id: "weekly",
+                    id: testId("weekly"),
                     name: "Weekly",
                     direction: "expense",
                     amount: 50,
@@ -100,8 +104,14 @@ describe("budget amount columns", () => {
                 { column, direction: "desc" },
                 false,
             ).flatMap((group) => group.entries.map((entry) => entry.id));
-        expect(sorted("amount")).toEqual(["budget:annual", "budget:weekly"]);
-        expect(sorted("percent")).toEqual(["budget:weekly", "budget:annual"]);
+        expect(sorted("amount")).toEqual([
+            `budget:${testId("annual")}`,
+            `budget:${testId("weekly")}`,
+        ]);
+        expect(sorted("percent")).toEqual([
+            `budget:${testId("weekly")}`,
+            `budget:${testId("annual")}`,
+        ]);
     });
 });
 
@@ -113,14 +123,14 @@ describe("budget income grouping", () => {
             { ...plan.entries[1], category: "Salary" },
             {
                 ...plan.entries[0],
-                id: "employment:salary",
+                id: `employment:${testId("salary")}`,
                 category: "Salary",
                 direction: "income",
                 source: "employment",
             },
             {
                 ...plan.entries[1],
-                id: "rental:rent",
+                id: `rental:${testId("rent")}`,
                 category: "Rental income",
                 direction: "income",
                 source: "rental",
@@ -132,15 +142,15 @@ describe("budget income grouping", () => {
             const groups = budgetGroups(
                 current,
                 ["Bills", "Salary", "Rental income"],
-                ["rental:rent", "employment:salary"],
+                [`rental:${testId("rent")}`, `employment:${testId("salary")}`],
                 initialBudgetFilters,
                 null,
                 editing,
             );
             expect(groups[0].category).toBe("Income");
             expect(groups[0].entries.map((entry) => entry.id)).toEqual([
-                "rental:rent",
-                "employment:salary",
+                `rental:${testId("rent")}`,
+                `employment:${testId("salary")}`,
             ]);
             expect(groups[0].entries.map((entry) => entry.category)).toEqual([
                 "Rental income",
@@ -150,7 +160,7 @@ describe("budget income grouping", () => {
                 groups
                     .find((group) => group.category === "Salary")
                     ?.entries.map((entry) => entry.id),
-            ).toEqual(["budget:weekly"]);
+            ).toEqual([`budget:${testId("weekly")}`]);
             expect(
                 groups.some((group) => group.category === "Rental income"),
             ).toBe(false);
@@ -167,8 +177,8 @@ describe("budget income grouping", () => {
         );
         expect(income.map((group) => group.category)).toEqual(["Income"]);
         expect(income[0].entries.map((entry) => entry.id)).toEqual([
-            "rental:rent",
-            "employment:salary",
+            `rental:${testId("rent")}`,
+            `employment:${testId("salary")}`,
         ]);
         expect(
             budgetGroups(

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { budgetItemsSaveSchema } from "@repo/database/budget/editor-schemas";
@@ -10,12 +11,15 @@ import {
     setDraftItem,
 } from "./budget-editor";
 
+const testId = (seed: string) =>
+    `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
+
 function fixture() {
     const plan = allocateBudget(
         composeBudgetPlan(
             {
                 budgets: ["income", "first", "second", "third"].map((id) => ({
-                    id,
+                    id: testId(id),
                     name: id,
                     direction: id === "income" ? "income" : "expense",
                     amount: id === "income" ? 1000 : 100,
@@ -35,7 +39,7 @@ function fixture() {
         [],
     );
     plan.categories = ["Groceries", "Insurance"].map((name) => ({
-        id: name,
+        id: testId(name),
         name,
         group: "Group",
         colour: null,
@@ -44,15 +48,20 @@ function fixture() {
     const draft = createBudgetDraft(plan);
     draft.items = draft.items.map((item) => ({
         ...item,
-        category: item.sourceKey === "budget:third" ? "Insurance" : "Groceries",
+        category:
+            item.sourceKey === `budget:${testId("third")}`
+                ? "Insurance"
+                : "Groceries",
         fundingSourceKey:
-            item.sourceKey === "budget:income" ? null : "budget:income",
+            item.sourceKey === `budget:${testId("income")}`
+                ? null
+                : `budget:${testId("income")}`,
     }));
     draft.itemOrder = [
-        "budget:income",
-        "budget:first",
-        "budget:second",
-        "budget:third",
+        `budget:${testId("income")}`,
+        `budget:${testId("first")}`,
+        `budget:${testId("second")}`,
+        `budget:${testId("third")}`,
     ];
     return draft;
 }
@@ -62,28 +71,32 @@ describe("bulk budget draft actions", () => {
         const draft = fixture();
         const moved = applyBudgetBulkAction(
             draft,
-            ["budget:second", "budget:first"],
+            [`budget:${testId("second")}`, `budget:${testId("first")}`],
             { type: "category", category: "Insurance" },
         );
         expect(
             moved.items
                 .filter((item) => item.category === "Insurance")
                 .map((item) => item.sourceKey),
-        ).toEqual(["budget:first", "budget:second", "budget:third"]);
+        ).toEqual([
+            `budget:${testId("first")}`,
+            `budget:${testId("second")}`,
+            `budget:${testId("third")}`,
+        ]);
         expect(moved.itemOrder).toEqual([
-            "budget:income",
-            "budget:third",
-            "budget:first",
-            "budget:second",
+            `budget:${testId("income")}`,
+            `budget:${testId("third")}`,
+            `budget:${testId("first")}`,
+            `budget:${testId("second")}`,
         ]);
         expect(
-            applyBudgetBulkAction(moved, ["budget:first"], {
+            applyBudgetBulkAction(moved, [`budget:${testId("first")}`], {
                 type: "category",
                 category: "Insurance",
             }),
         ).toBe(moved);
         expect(
-            applyBudgetBulkAction(draft, ["budget:first"], {
+            applyBudgetBulkAction(draft, [`budget:${testId("first")}`], {
                 type: "category",
                 category: "Missing",
             }),
@@ -93,7 +106,7 @@ describe("bulk budget draft actions", () => {
         const draft = fixture();
         const changed = applyBudgetBulkAction(
             draft,
-            ["budget:first", "budget:second"],
+            [`budget:${testId("first")}`, `budget:${testId("second")}`],
             { type: "priority", priority: "essential" },
         );
         expect(changed.items.map((item) => item.priority)).toEqual([
@@ -110,8 +123,8 @@ describe("bulk budget draft actions", () => {
         const draft = fixture();
         draft.matchingRules = [
             {
-                id: "00000000-0000-4000-8000-000000000002",
-                sourceKey: "budget:first",
+                id: testId("00000000-0000-4000-8000-000000000002"),
+                sourceKey: `budget:${testId("first")}`,
                 name: "First bill",
                 currency: "AUD",
                 enabled: true,
@@ -127,11 +140,17 @@ describe("bulk budget draft actions", () => {
         ];
         const removed = applyBudgetBulkAction(
             draft,
-            ["budget:income", "budget:first"],
+            [`budget:${testId("income")}`, `budget:${testId("first")}`],
             { type: "delete" },
         );
-        expect(removed.deletedBudgetIds).toEqual(["income", "first"]);
-        expect(removed.itemOrder).toEqual(["budget:second", "budget:third"]);
+        expect(removed.deletedBudgetIds).toEqual([
+            testId("income"),
+            testId("first"),
+        ]);
+        expect(removed.itemOrder).toEqual([
+            `budget:${testId("second")}`,
+            `budget:${testId("third")}`,
+        ]);
         expect(removed.matchingRules).toEqual([]);
         expect(
             removed.items.every((item) => item.fundingSourceKey === null),
@@ -146,19 +165,23 @@ describe("bulk budget draft actions", () => {
         if (!budget) throw new Error("Missing manual budget fixture");
         const created = setDraftItem(draft, {
             ...draft.items[1],
-            sourceKey: "budget:new",
-            budget: { ...budget, id: "new" },
+            sourceKey: `budget:${testId("new")}`,
+            budget: { ...budget, id: testId("new") },
         });
-        const removed = applyBudgetBulkAction(created, ["budget:new"], {
-            type: "delete",
-        });
+        const removed = applyBudgetBulkAction(
+            created,
+            [`budget:${testId("new")}`],
+            {
+                type: "delete",
+            },
+        );
         expect(removed.deletedBudgetIds).toEqual([]);
         expect(draftChanged(removed)).toBe(false);
     });
     it("refuses mixed deletion containing linked sources", () => {
         const draft = fixture();
         draft.items.push({
-            sourceKey: "liability:loan",
+            sourceKey: `liability:${testId("loan")}`,
             category: "Insurance",
             merchant: "",
             accountId: null,
@@ -166,9 +189,13 @@ describe("bulk budget draft actions", () => {
             priority: "flexible",
         });
         expect(
-            applyBudgetBulkAction(draft, ["budget:first", "liability:loan"], {
-                type: "delete",
-            }),
+            applyBudgetBulkAction(
+                draft,
+                [`budget:${testId("first")}`, `liability:${testId("loan")}`],
+                {
+                    type: "delete",
+                },
+            ),
         ).toBe(draft);
     });
 });
@@ -181,7 +208,7 @@ describe("bulk deletion command validation", () => {
         items: [],
         categoryOrder: [],
         itemOrder: [],
-        deletedBudgetIds: ["old"],
+        deletedBudgetIds: [testId("old")],
     };
     it("accepts explicit manual deletions without changing omission semantics", () => {
         expect(budgetItemsSaveSchema.safeParse(command).success).toBe(true);
@@ -206,9 +233,9 @@ describe("bulk deletion command validation", () => {
     });
     it("rejects duplicates, linked keys and deleted items still in the saved order", () => {
         for (const patch of [
-            { deletedBudgetIds: ["old", "old"] },
-            { deletedBudgetIds: ["liability:loan"] },
-            { itemOrder: ["budget:old"] },
+            { deletedBudgetIds: [testId("old"), testId("old")] },
+            { deletedBudgetIds: [`liability:${testId("loan")}`] },
+            { itemOrder: [`budget:${testId("old")}`] },
         ])
             expect(
                 budgetItemsSaveSchema.safeParse({ ...command, ...patch })
@@ -220,7 +247,7 @@ describe("bulk deletion command validation", () => {
         expect(
             budgetItemsSaveSchema.safeParse({
                 ...command,
-                deletedBudgetIds: ["income"],
+                deletedBudgetIds: [testId("income")],
                 items: [item],
                 itemOrder: [item.sourceKey],
                 categoryOrder: [item.category],

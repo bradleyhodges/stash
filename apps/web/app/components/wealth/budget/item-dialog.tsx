@@ -1,19 +1,20 @@
 "use client";
 
 import type { RoutedEntry } from "@repo/database/budget/allocation-types";
-import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
 import {
     BUDGET_PRIORITIES,
     type BudgetEditorItem,
 } from "@repo/database/budget/editor-types";
 import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
+import { createPublicId } from "@repo/database/records/identifiers";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { type ReactElement, useEffect, useState } from "react";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
 import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { editableBudget } from "@/lib/wealth/budget-editor";
+import { budgetEditorItemSchema } from "@/lib/wealth/budget-schemas";
 import type { Frequency } from "@/lib/wealth/types";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -100,7 +101,7 @@ export function BudgetItemDialog({
                     editor.draft?.items.find(
                         (row) => row.sourceKey === entry.id,
                     );
-                const id = crypto.randomUUID();
+                const id = createPublicId("budget");
                 const next: BudgetEditorItem =
                     existing ??
                     (entry

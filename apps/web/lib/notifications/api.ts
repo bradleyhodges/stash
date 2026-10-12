@@ -1,4 +1,3 @@
-import { adminCommand, notificationCommand } from "@repo/notifications/schemas";
 import {
     NotificationError,
     readAdminSettings,
@@ -15,6 +14,12 @@ import {
     WealthAccessError,
 } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
+import {
+    privateNotificationCommand,
+    publicAdminSettings,
+    publicNotificationSettings,
+} from "./identifiers";
+import { adminCommand, notificationCommand } from "./schemas";
 
 export const privateHeaders = {
     "Cache-Control": "private, no-store",
@@ -47,8 +52,10 @@ export function notificationRoute(admin: boolean) {
                     throw new NotificationError("Choose a valid page");
                 return NextResponse.json(
                     admin
-                        ? await readAdminSettings(id, page)
-                        : await readUserSettings(id),
+                        ? publicAdminSettings(await readAdminSettings(id, page))
+                        : publicNotificationSettings(
+                              await readUserSettings(id),
+                          ),
                     { headers: privateHeaders },
                 );
             } catch (error) {
@@ -85,7 +92,10 @@ export function notificationRoute(admin: boolean) {
                             input.error.issues[0]?.message ??
                                 "Check your notification settings",
                         );
-                    await updateUserSettings(id, input.data);
+                    await updateUserSettings(
+                        id,
+                        privateNotificationCommand(input.data),
+                    );
                 }
                 return NextResponse.json(
                     { success: true },

@@ -2,6 +2,12 @@ import "server-only";
 import { getSession } from "@repo/auth";
 import { createSupabaseServiceClient } from "@repo/database";
 import { DomainError } from "@repo/database/query";
+import { IdentifierError } from "@repo/database/records/identifiers";
+import {
+    privateWealthCommand,
+    publicWealthResult,
+    publicWealthState,
+} from "@repo/database/records/wire/wealth";
 import { readWealth } from "@repo/database/wealth/read";
 import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
@@ -50,7 +56,7 @@ export async function readWealthState(
 ): Promise<WealthState> {
     let data: WealthState;
     try {
-        data = await readWealth(userId, page, limit);
+        data = publicWealthState(await readWealth(userId, page, limit));
     } catch (error) {
         reportWealthFailure("read");
         throw new WealthAccessError(
@@ -76,8 +82,13 @@ export async function executeWealthCommand(
     command: WealthCommand,
 ): Promise<WealthResult> {
     try {
-        return await writeWealth(userId, command);
+        return publicWealthResult(
+            command,
+            await writeWealth(userId, privateWealthCommand(command)),
+        );
     } catch (error) {
+        if (error instanceof IdentifierError)
+            throw new WealthAccessError(error.message, 400);
         if (error instanceof DomainError)
             throw new WealthAccessError(error.message, error.status);
         const code =

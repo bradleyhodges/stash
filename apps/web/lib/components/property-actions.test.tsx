@@ -27,7 +27,7 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 
 const asset: Asset = {
-    id: "home",
+    id: "property_01M4QMYT73B7FANB0FQAXJ2601",
     kind: "property",
     name: "Home",
     currency: "AUD",

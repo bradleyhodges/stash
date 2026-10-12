@@ -4,13 +4,14 @@ import {
     suggestBillConditions,
     transactionIdentity,
 } from "@repo/database/budget-matching/matcher";
-import { billMatchingRuleSchema } from "@repo/database/budget-matching/schemas";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
+import { createPublicId } from "@repo/database/records/identifiers";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { type ReactElement, useId, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingCommand } from "@/lib/wealth/bill-matching";
+import { billMatchingRuleSchema } from "@/lib/wealth/budget-schemas";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
@@ -52,7 +53,7 @@ export function BillRuleDialog({
     const [suggestionKey, setSuggestionKey] = useState(0);
     const id = useId();
     const emptyRule = (): BillMatchingRule => ({
-        id: crypto.randomUUID(),
+        id: createPublicId("matching_rule"),
         sourceKey: source?.id ?? "",
         name: source?.name ?? "",
         enabled: true,

@@ -37,7 +37,7 @@ const rule = {
     pattern: "cus_ABC",
     connectionId: null,
     accountId: null,
-    target: { type: "employment", id: "job" },
+    target: { type: "employment", id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAV" },
     enabled: true,
 };
 describe("income trust boundary schemas", () => {
@@ -159,7 +159,7 @@ describe("income trust boundary schemas", () => {
     });
     it("retains nested selected employer and strips secret or lease fields from DTOs", () => {
         const employer = {
-            id: "employer",
+            id: "employer_01ARZ3NDEKTSV4RRFFQ69G5FAV",
             legalName: "Example",
             abn: "12345678901",
             domain: "example.test",
@@ -167,8 +167,8 @@ describe("income trust boundary schemas", () => {
         };
         const dto = {
             ...employment,
-            id: "job",
-            employerId: "employer",
+            id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            employerId: "employer_01ARZ3NDEKTSV4RRFFQ69G5FAV",
             employerName: "Example",
             employer,
         };

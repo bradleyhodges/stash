@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
@@ -13,12 +14,15 @@ import {
 } from "./budget-editor";
 import { budgetGroups, initialBudgetFilters } from "./budget-view";
 
+const testId = (seed: string) =>
+    `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
+
 const plan = allocateBudget(
     composeBudgetPlan(
         {
             budgets: [
                 {
-                    id: "income",
+                    id: testId("income"),
                     name: "Income",
                     direction: "income",
                     amount: 1000,
@@ -27,7 +31,7 @@ const plan = allocateBudget(
                     nextDue: "2026-10-01",
                 },
                 {
-                    id: "bill",
+                    id: testId("bill"),
                     name: "Insurance",
                     direction: "expense",
                     amount: 1200,
@@ -45,7 +49,7 @@ const plan = allocateBudget(
     [],
     [
         {
-            id: "saving",
+            id: testId("saving"),
             name: "Savings",
             preset: "custom",
             mode: "remainder",
@@ -76,7 +80,7 @@ describe("budget edit session", () => {
                 { ...income, category: "Salary" },
                 {
                     ...income,
-                    id: "rental:rent",
+                    id: `rental:${testId("rent")}`,
                     budget: undefined,
                     source: "rental" as const,
                     category: "Rental income",
@@ -88,7 +92,7 @@ describe("budget edit session", () => {
         const groups = budgetDraftGroups(draft);
         const next = reorderBudgetDraft(draft, {
             ...groups,
-            income: ["rental:rent", income.id],
+            income: [`rental:${testId("rent")}`, income.id],
         });
         expect(next.items.map((item) => item.category)).toEqual(
             draft.items.map((item) => item.category),
@@ -107,7 +111,7 @@ describe("budget edit session", () => {
             },
         });
         expect(budgetDraftGroups(reloaded).income).toEqual([
-            "rental:rent",
+            `rental:${testId("rent")}`,
             income.id,
         ]);
         expect(draftChanged(reloaded)).toBe(false);
@@ -117,7 +121,7 @@ describe("budget edit session", () => {
                 income: [],
                 "category:Uncategorised": [
                     income.id,
-                    "rental:rent",
+                    `rental:${testId("rent")}`,
                     expense.id,
                 ],
             }),
@@ -169,7 +173,7 @@ describe("budget edit session", () => {
     it("recalculates annual bills and remaining savings before a save", () => {
         const draft = createBudgetDraft(plan);
         const bill = draft.items.find(
-            (item) => item.sourceKey === "budget:bill",
+            (item) => item.sourceKey === `budget:${testId("bill")}`,
         );
         if (!bill?.budget) throw new Error("Missing bill fixture");
         const edited = setDraftItem(draft, {
@@ -186,34 +190,45 @@ describe("budget edit session", () => {
     });
     it("can move into an empty category, preserves other items, and detects a reverted move", () => {
         const draft = createBudgetDraft(plan);
-        const moved = moveDraftItem(draft, "budget:bill", "Insurance", 0);
+        const moved = moveDraftItem(
+            draft,
+            `budget:${testId("bill")}`,
+            "Insurance",
+            0,
+        );
         expect(
-            moved.items.find((item) => item.sourceKey === "budget:bill")
-                ?.category,
+            moved.items.find(
+                (item) => item.sourceKey === `budget:${testId("bill")}`,
+            )?.category,
         ).toBe("Insurance");
         expect(new Set(moved.itemOrder).size).toBe(2);
         expect(draftChanged(moved)).toBe(true);
         const originalCategory = draft.items.find(
-            (item) => item.sourceKey === "budget:bill",
+            (item) => item.sourceKey === `budget:${testId("bill")}`,
         )?.category;
         if (!originalCategory) throw new Error("Missing bill fixture");
         expect(
             draftChanged(
-                moveDraftItem(moved, "budget:bill", originalCategory, 1),
+                moveDraftItem(
+                    moved,
+                    `budget:${testId("bill")}`,
+                    originalCategory,
+                    1,
+                ),
             ),
         ).toBe(false);
     });
     it("includes new items in the preview without claiming that they are saved", () => {
         const draft = createBudgetDraft(plan);
         const next = setDraftItem(draft, {
-            sourceKey: "budget:new",
+            sourceKey: `budget:${testId("new")}`,
             category: "Groceries",
             merchant: "",
             accountId: null,
             fundingSourceKey: null,
             priority: "essential",
             budget: {
-                id: "new",
+                id: testId("new"),
                 name: "Groceries",
                 direction: "expense",
                 amount: 60,
@@ -223,7 +238,7 @@ describe("budget edit session", () => {
             },
         });
         expect(previewBudgetDraft(next).monthlyExpenses).toBe(360);
-        expect(next.itemOrder).toContain("budget:new");
+        expect(next.itemOrder).toContain(`budget:${testId("new")}`);
         expect(draftChanged(next)).toBe(true);
     });
     it("canonicalizes interleaved category order without making a fresh draft dirty", () => {
@@ -233,11 +248,19 @@ describe("budget edit session", () => {
             entries: [
                 { ...first, category: "Groceries" },
                 { ...second, category: "Insurance" },
-                { ...second, id: "budget:third", category: "Groceries" },
+                {
+                    ...second,
+                    id: `budget:${testId("third")}`,
+                    category: "Groceries",
+                },
             ],
         };
         const draft = createBudgetDraft(interleaved);
-        expect(draft.itemOrder).toEqual([first.id, "budget:third", second.id]);
+        expect(draft.itemOrder).toEqual([
+            first.id,
+            `budget:${testId("third")}`,
+            second.id,
+        ]);
         expect(draftChanged(draft)).toBe(false);
         expect(
             draftChanged(moveDraftItem(draft, first.id, "Groceries", 0)),
@@ -262,7 +285,7 @@ describe("budget edit session", () => {
         );
         expect(
             groups.flatMap((group) => group.entries).map((entry) => entry.id),
-        ).toEqual(["budget:bill"]);
+        ).toEqual([`budget:${testId("bill")}`]);
         const edit = budgetGroups(
             plan,
             draft.categoryOrder,

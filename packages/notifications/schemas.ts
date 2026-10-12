@@ -1,3 +1,4 @@
+import { ulidSchema } from "@repo/database/records/identifiers";
 import { z } from "zod/v4";
 
 export const channels = ["email", "push", "discord", "sms"] as const;
@@ -151,7 +152,7 @@ export const notificationCommand = z.discriminatedUnion("action", [
             subscription: subscriptionSchema,
         })
         .strict(),
-    z.object({ action: z.literal("unsubscribe"), id: z.uuid() }).strict(),
+    z.object({ action: z.literal("unsubscribe"), id: ulidSchema }).strict(),
     z.object({ action: z.literal("test"), channel: z.enum(channels) }).strict(),
 ]);
 export const adminCommand = z.discriminatedUnion("action", [

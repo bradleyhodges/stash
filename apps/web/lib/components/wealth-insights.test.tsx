@@ -47,7 +47,7 @@ vi.mock("../wealth/bill-matching", () => ({
 }));
 const budgetItems: Budget[] = [
     {
-        id: "rent",
+        id: "budget_01M4QMYT73B7FANB0FQAXJ2601",
         name: "Rent",
         direction: "expense",
         currency: "AUD",
@@ -56,7 +56,7 @@ const budgetItems: Budget[] = [
         nextDue: "2026-10-01",
     },
     {
-        id: "insurance",
+        id: "budget_01M4QMYT73B7FANB0FQAXJ2602",
         name: "Insurance",
         direction: "expense",
         currency: "AUD",
@@ -65,7 +65,7 @@ const budgetItems: Budget[] = [
         nextDue: "2026-11-01",
     },
     {
-        id: "salary",
+        id: "budget_01M4QMYT73B7FANB0FQAXJ2603",
         name: "Salary",
         direction: "income",
         currency: "AUD",
@@ -75,7 +75,7 @@ const budgetItems: Budget[] = [
     },
 ];
 const goal: Goal = {
-    id: "1",
+    id: "goal_01M4QMYT73B7FANB0FQAXJ2601",
     name: "Emergency fund",
     currency: "AUD",
     targetAmount: 1000,
@@ -91,7 +91,13 @@ vi.mock("@/lib/wealth/client", () => ({
                 goals:
                     page === 1
                         ? [goal]
-                        : [{ ...goal, id: "2", name: "Holiday" }],
+                        : [
+                              {
+                                  ...goal,
+                                  id: "goal_01M4QMYT73B7FANB0FQAXJ2602",
+                                  name: "Holiday",
+                              },
+                          ],
                 pagination: {
                     budgets: { page: 1, total: 3, limit: 50, hasMore: false },
                     goals: {

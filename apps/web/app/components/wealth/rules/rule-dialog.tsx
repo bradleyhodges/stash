@@ -1,9 +1,10 @@
 "use client";
+import { createPublicId } from "@repo/database/records/identifiers";
 import { ruleConditionsSchema } from "@repo/database/transactions/rule-conditions";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
-import { type ReactElement, useId, useState } from "react";
+import { type ReactElement, useId, useRef, useState } from "react";
 import { useTransactionCommand } from "@/lib/transactions/client";
 import {
     conditionGroups,
@@ -35,6 +36,7 @@ export function RuleDialog({
     trigger?: ReactElement;
 }) {
     const defaults = rule ?? initial;
+    const draftId = useRef("");
     const [category, setCategory] = useState("");
     const [dragging, setDragging] = useState(false);
     const [conditions, setConditions] = useState<RuleConditionRow[]>([]);
@@ -44,6 +46,7 @@ export function RuleDialog({
         <EntryDialog
             title={rule ? "Edit rule" : "Add rule"}
             onOpen={() => {
+                draftId.current = rule?.id ?? createPublicId("rule");
                 setCategory(
                     rule?.category ??
                         categoryValue(categories, defaults?.category ?? ""),
@@ -65,7 +68,7 @@ export function RuleDialog({
                     />
                 ) : undefined)
             }
-            onSubmit={(form, requestId) => {
+            onSubmit={(form) => {
                 const parsed = ruleConditionsSchema.safeParse(
                     conditionGroups(conditions),
                 );
@@ -76,7 +79,7 @@ export function RuleDialog({
                 return save({
                     action: "rule.save",
                     rule: {
-                        id: rule?.id ?? requestId,
+                        id: rule?.id ?? draftId.current,
                         name: fieldText(form, "name"),
                         pattern: parsed.data[0][0],
                         conditions: parsed.data,

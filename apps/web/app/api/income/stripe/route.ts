@@ -1,6 +1,10 @@
 import { createSupabaseServiceClient } from "@repo/database";
 import { DomainError } from "@repo/database/query";
 import {
+    fromPublicId,
+    publicIdSchema,
+} from "@repo/database/records/identifiers";
+import {
     createStripeReader,
     StripeReadError,
 } from "@repo/database/stripe/client";
@@ -40,7 +44,7 @@ const commandSchema = z.discriminatedUnion("action", [
     }),
     z.strictObject({
         action: z.enum(["sync", "disconnect"]),
-        connectionId: z.uuid(),
+        connectionId: publicIdSchema("connection"),
     }),
 ]);
 
@@ -110,8 +114,15 @@ export async function POST(request: NextRequest) {
             });
         } else {
             if (command.action === "sync")
-                await requestStripeSync(user, command.connectionId);
-            else await disconnectStripe(user, command.connectionId);
+                await requestStripeSync(
+                    user,
+                    fromPublicId("connection", command.connectionId),
+                );
+            else
+                await disconnectStripe(
+                    user,
+                    fromPublicId("connection", command.connectionId),
+                );
         }
         return NextResponse.json({ success: true }, { headers });
     } catch (error) {

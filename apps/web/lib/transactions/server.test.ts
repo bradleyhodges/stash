@@ -42,13 +42,13 @@ function cacheFixture(
     let activeLookups = 0;
     let maxActiveLookups = 0;
     const tables: Record<string, Row[]> = {
-        user_redbark: [{ id: "connection", user: "owner" }],
+        user_redbark: [{ id: "01ARZ3NDEKTSV4RRFFQ69G5FA1", user: "owner" }],
         redbark_account: [
             ...accounts,
             {
-                id: "account",
+                id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
                 name: "Everyday",
-                user_redbark_id: "connection",
+                user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                 user: "owner",
                 deleted_at: null,
             },
@@ -68,7 +68,9 @@ function cacheFixture(
                 changed_at: "2026-10-12",
                 deleted_at: null,
                 "user_redbark.user":
-                    row.user_redbark_id === "connection" ? "owner" : "other",
+                    row.user_redbark_id === "01ARZ3NDEKTSV4RRFFQ69G5FA1"
+                        ? "owner"
+                        : "other",
                 ...row,
             }),
         ),
@@ -214,12 +216,12 @@ function cacheFixture(
 
 function transaction(
     index: number,
-    id = `transaction-${String(index).padStart(5, "0")}-${"x".repeat(64)}`,
+    id = `01ARZ3NDEKTSV4RRFFQ69${String(index).padStart(5, "0")}`,
 ): Row {
     return {
         id,
-        user_redbark_id: "connection",
-        account_id: "account",
+        user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+        account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
         date: "2026-10-01",
         description: "Cached payment",
         merchant_name: null,
@@ -234,7 +236,7 @@ function transaction(
 
 it("uses account nicknames in transaction rows, filters and exports", async () => {
     cacheFixture(
-        [{ ...transaction(0), account_id: "card" }],
+        [{ ...transaction(0), account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA2" }],
         [],
         undefined,
         [],
@@ -242,19 +244,20 @@ it("uses account nicknames in transaction rows, filters and exports", async () =
         [],
         [
             {
-                id: "card",
+                id: "01ARZ3NDEKTSV4RRFFQ69G5FA2",
                 name: "Bank credit product",
                 nickname: "Credit Card",
-                user_redbark_id: "connection",
+                user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                 user: "owner",
                 deleted_at: null,
             },
         ],
     );
     const result = await readTransactions("owner", { page: 1, limit: 25 });
-    expect(result.accounts.find((a) => a.id === "card")?.name).toBe(
-        "Credit Card",
-    );
+    expect(
+        result.accounts.find((a) => a.id === "01ARZ3NDEKTSV4RRFFQ69G5FA2")
+            ?.name,
+    ).toBe("Credit Card");
     expect(result.transactions[0].accountName).toBe("Credit Card");
     expect((await exportTransactions("owner", {}))[0].accountName).toBe(
         "Credit Card",
@@ -264,44 +267,84 @@ it("uses account nicknames in transaction rows, filters and exports", async () =
 it("resolves transaction links by all three identity fields outside the current page", async () => {
     const fixture = cacheFixture([
         ...Array.from({ length: 120 }, (_, i) => transaction(i)),
-        transaction(200, "shared-id"),
+        transaction(200, "01ARZ3NDEKTSV4RRFFQ69G5FA6"),
         {
-            ...transaction(201, "shared-id"),
-            account_id: "other-account",
+            ...transaction(201, "01ARZ3NDEKTSV4RRFFQ69G5FA6"),
+            account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA4",
             description: "Wrong record",
         },
     ]);
     const result = await readTransaction("owner", {
-        id: "shared-id",
-        connectionId: "connection",
-        accountId: "account",
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FA6",
+        connectionId: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+        accountId: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
     });
     expect(result.transaction).toMatchObject({
-        id: "shared-id",
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FA6",
         description: "Cached payment",
-        accountId: "account",
+        accountId: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
     });
     const read = fixture.calls.find((c) => c.table === "redbark_transaction");
     expect(read?.filters).toEqual(
         expect.arrayContaining([
-            { column: "user_redbark_id", operator: "eq", value: "connection" },
-            { column: "account_id", operator: "eq", value: "account" },
-            { column: "id", operator: "eq", value: "shared-id" },
+            {
+                column: "user_redbark_id",
+                operator: "eq",
+                value: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            },
+            {
+                column: "account_id",
+                operator: "eq",
+                value: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+            },
+            {
+                column: "id",
+                operator: "eq",
+                value: "01ARZ3NDEKTSV4RRFFQ69G5FA6",
+            },
         ]),
     );
 });
 
 it("rejects missing, deleted, foreign and mismatched transaction identities", async () => {
     cacheFixture([
-        { ...transaction(0, "deleted"), deleted_at: "2026-10-01" },
-        transaction(1, "valid"),
+        {
+            ...transaction(0, "01ARZ3NDEKTSV4RRFFQ69G5FA8"),
+            deleted_at: "2026-10-01",
+        },
+        transaction(1, "01ARZ3NDEKTSV4RRFFQ69G5FA7"),
     ]);
     for (const [user, id, connectionId, accountId] of [
-        ["owner", "missing", "connection", "account"],
-        ["owner", "deleted", "connection", "account"],
-        ["foreign", "valid", "connection", "account"],
-        ["owner", "valid", "other-connection", "account"],
-        ["owner", "valid", "connection", "other-account"],
+        [
+            "owner",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA9",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+        ],
+        [
+            "owner",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA8",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+        ],
+        [
+            "foreign",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA7",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+        ],
+        [
+            "owner",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA7",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA5",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+        ],
+        [
+            "owner",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA7",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            "01ARZ3NDEKTSV4RRFFQ69G5FA4",
+        ],
     ])
         await expect(
             readTransaction(user, { id, connectionId, accountId }),
@@ -310,21 +353,23 @@ it("rejects missing, deleted, foreign and mismatched transaction identities", as
 
 it("filters expense picker pages and exports by debit direction", async () => {
     cacheFixture([
-        transaction(0, "expense"),
-        { ...transaction(1, "income"), amount: 10000 },
+        transaction(0, "01ARZ3NDEKTSV4RRFFQ69G5FAA"),
+        { ...transaction(1, "01ARZ3NDEKTSV4RRFFQ69G5FAB"), amount: 10000 },
     ]);
     const result = await readTransactions("owner", {
         page: 1,
         limit: 25,
         direction: "expense",
     });
-    expect(result.transactions.map((t) => t.id)).toEqual(["expense"]);
+    expect(result.transactions.map((t) => t.id)).toEqual([
+        "01ARZ3NDEKTSV4RRFFQ69G5FAA",
+    ]);
     expect(result.total).toBe(1);
     expect(
         (await exportTransactions("owner", { direction: "expense" })).map(
             (t) => t.id,
         ),
-    ).toEqual(["expense"]);
+    ).toEqual(["01ARZ3NDEKTSV4RRFFQ69G5FAA"]);
 });
 
 describe("bounded transaction cache lookups", () => {
@@ -392,8 +437,8 @@ describe("bounded transaction cache lookups", () => {
             [
                 {
                     user: "owner",
-                    user_redbark_id: "connection",
-                    account_id: "account",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                    account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
                     transaction_id: rows[505].id,
                     category: "Medical",
                     note: "Reviewed",
@@ -404,7 +449,7 @@ describe("bounded transaction cache lookups", () => {
             [
                 {
                     id: "food",
-                    user_redbark_id: "connection",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                     name: "Groceries",
                     deleted_at: null,
                 },
@@ -455,11 +500,11 @@ describe("bounded transaction cache lookups", () => {
         cacheFixture(
             [
                 transaction(0),
-                { ...transaction(1), account_id: "savings" },
+                { ...transaction(1), account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA3" },
                 { ...transaction(2), account_id: "foreign" },
                 {
                     ...transaction(3),
-                    account_id: "savings",
+                    account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA3",
                     user_redbark_id: "foreign",
                 },
             ],
@@ -470,9 +515,9 @@ describe("bounded transaction cache lookups", () => {
             [],
             [
                 {
-                    id: "savings",
+                    id: "01ARZ3NDEKTSV4RRFFQ69G5FA3",
                     name: "Savings",
-                    user_redbark_id: "connection",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                     user: "owner",
                     deleted_at: null,
                 },
@@ -482,7 +527,11 @@ describe("bounded transaction cache lookups", () => {
             (
                 await readTransactions("owner", {
                     page: 1,
-                    accounts: ["account", "savings", "foreign"],
+                    accounts: [
+                        "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                        "01ARZ3NDEKTSV4RRFFQ69G5FA3",
+                        "foreign",
+                    ],
                 })
             ).total,
         ).toBe(2);
@@ -541,12 +590,12 @@ describe("bounded transaction cache lookups", () => {
                 {
                     id: "housing",
                     name: "Housing",
-                    user_redbark_id: "connection",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                 },
                 {
                     id: "utilities",
                     name: "Utilities",
-                    user_redbark_id: "connection",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                     parent_id: "housing",
                     color: "#C026D3",
                     tabler_icon: "IconBulb",
@@ -554,7 +603,7 @@ describe("bounded transaction cache lookups", () => {
                 {
                     id: "old",
                     name: "Retired",
-                    user_redbark_id: "connection",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                     archived: true,
                 },
                 {
@@ -649,14 +698,15 @@ describe("bounded transaction cache lookups", () => {
         ).toEqual(["merchant"]);
     });
 
-    it("budgets encoded identifier bytes and retains annotation ownership and values", async () => {
-        const feed = Array.from({ length: 50 }, (_, index) =>
-            transaction(index, `${index}-${"界".repeat(120)}`),
-        );
+    it("uses bounded local-ID lookups and retains annotation ownership with long remote IDs", async () => {
+        const feed: Row[] = Array.from({ length: 150 }, (_, index) => ({
+            ...transaction(index),
+            remote_id: `${index}-${"界".repeat(120)}`,
+        }));
         const annotations = feed.map((row) => ({
             user: "owner",
-            user_redbark_id: "connection",
-            account_id: "account",
+            user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
             transaction_id: row.id,
             category: "Utilities",
             note: "My note",
@@ -763,7 +813,7 @@ describe("bounded transaction cache lookups", () => {
         const categories = [
             {
                 id: "groceries",
-                user_redbark_id: "connection",
+                user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                 name: "Groceries",
                 color: " #2f6fed ",
                 icon: " cart ",
@@ -771,7 +821,7 @@ describe("bounded transaction cache lookups", () => {
             },
             {
                 id: "utilities",
-                user_redbark_id: "connection",
+                user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                 name: "Utilities",
                 color: "#d97706",
                 icon: "bolt",
@@ -779,7 +829,7 @@ describe("bounded transaction cache lookups", () => {
             },
             {
                 id: "blank",
-                user_redbark_id: "connection",
+                user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                 name: "Blank",
                 color: "  ",
                 icon: "",
@@ -800,8 +850,8 @@ describe("bounded transaction cache lookups", () => {
             [
                 {
                     user: "owner",
-                    user_redbark_id: "connection",
-                    account_id: "account",
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                    account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
                     transaction_id: transaction(3).id,
                     category: "utilities",
                     note: "",

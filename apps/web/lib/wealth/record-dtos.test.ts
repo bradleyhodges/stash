@@ -25,13 +25,13 @@ const { employerDto, employmentDto, rentalDto, ruleDto, stripeDto } =
 describe("financial response links", () => {
     it("retains property debts and vehicle expense identities through response validation", () => {
         const property = propertyAsset({
-            id: "home",
+            id: "00000000000000000000000001",
             name: "Home",
             currency: "AUD",
             purchase_value: 100,
             current_value: 200,
             valuation_date: null,
-            loan1_linked_liability: "loan",
+            loan1_linked_liability: "00000000000000000000000002",
             loan2_linked_liability: null,
             loan3_linked_liability: null,
             loan4_linked_liability: null,
@@ -46,44 +46,59 @@ describe("financial response links", () => {
             au_realestate_property_id: null,
         } as Tables<"property">);
         const parsed = wealthStateSchema.shape.assets.element.parse(property);
-        expect(parsed.href).toBe("/property/home");
+        expect(parsed.href).toBe(
+            "/property/property_00000000000000000000000001",
+        );
         expect(parsed.links?.liabilities).toEqual([
-            recordLink("liability", "loan"),
+            recordLink("liability", "00000000000000000000000002"),
         ]);
         const vehicle = vehicleAsset({
-            id: "car",
-            loan_linked_liability: "car-loan",
-            registration_linked_budget: "rego",
+            id: "00000000000000000000000003",
+            loan_linked_liability: "00000000000000000000000004",
+            registration_linked_budget: "00000000000000000000000005",
             insurance_linked_budget: null,
-            servicing_linked_budget: "service",
+            servicing_linked_budget: "00000000000000000000000006",
         } as Tables<"vehicle">);
         expect(vehicle).toMatchObject({
-            href: "/vehicles/car",
+            href: "/vehicles/vehicle_00000000000000000000000003",
             links: {
-                liabilities: [recordLink("liability", "car-loan")],
-                registration: recordLink("budget", "rego"),
+                liabilities: [
+                    recordLink("liability", "00000000000000000000000004"),
+                ],
+                registration: recordLink(
+                    "budget",
+                    "00000000000000000000000005",
+                ),
                 insurance: null,
-                servicing: recordLink("budget", "service"),
+                servicing: recordLink("budget", "00000000000000000000000006"),
             },
         });
         expect(
             otherAsset({
-                id: "watch",
+                id: "00000000000000000000000007",
                 linked_liability: null,
             } as Tables<"other_asset">),
-        ).toMatchObject({ href: "/assets/watch", links: { liabilities: [] } });
+        ).toMatchObject({
+            href: "/assets/asset_00000000000000000000000007",
+            links: { liabilities: [] },
+        });
     });
 
     it("adds account, investment and super record destinations without changing their IDs", () => {
         expect(
             liabilityDto(
-                { id: "loan", linked_account: "bank/a" } as Tables<"liability">,
+                {
+                    id: "00000000000000000000000002",
+                    linked_account: "00000000000000000000000008",
+                } as Tables<"liability">,
                 [],
             ),
         ).toMatchObject({
-            href: "/liabilities/loan",
-            linkedAccountId: "bank/a",
-            links: { account: recordLink("account", "bank/a") },
+            href: "/liabilities/liability_00000000000000000000000002",
+            linkedAccountId: "00000000000000000000000008",
+            links: {
+                account: recordLink("account", "00000000000000000000000008"),
+            },
         });
         const portfolio = portfolioFromRows(
             [],
@@ -91,16 +106,24 @@ describe("financial response links", () => {
             [],
             [],
             [],
-            [{ id: "holding" } as Tables<"holding">],
-            [{ id: "fund" } as Tables<"super_account">],
+            [
+                {
+                    id: "00000000000000000000000009",
+                } as Tables<"holding">,
+            ],
+            [{ id: "00000000000000000000000010" } as Tables<"super_account">],
         );
-        expect(portfolio.holdings[0].href).toBe("/investments/holding");
-        expect(portfolio.superAccounts[0].href).toBe("/super/fund");
+        expect(portfolio.holdings[0].href).toBe(
+            "/investments/holding_00000000000000000000000009",
+        );
+        expect(portfolio.superAccounts[0].href).toBe(
+            "/super/super_00000000000000000000000010",
+        );
     });
 
-    it("preserves links on income destinations and resolves Stripe provider IDs to connection IDs", () => {
+    it("preserves income links and scopes Stripe rules to local connections", () => {
         const employer = employerDto({
-            id: "company",
+            id: "00000000000000000000000011",
             legal_name: "Company",
             au_abn: null,
             domain: null,
@@ -108,26 +131,28 @@ describe("financial response links", () => {
         } as Tables<"employer">);
         const job = employmentDto(
             {
-                id: "job",
-                employer: "company",
+                id: "00000000000000000000000012",
+                employer: "00000000000000000000000011",
                 pay_currency: "AUD",
-                linked_pay_account: "bank",
+                linked_pay_account: "00000000000000000000000013",
             } as Tables<"employment">,
             [employer],
         );
         expect(job).toMatchObject({
-            href: "/income/employment/job",
-            employer: { href: "/income/employers/company" },
+            href: "/income/employment/employment_00000000000000000000000012",
+            employer: {
+                href: "/income/employers/employer_00000000000000000000000011",
+            },
             links: {
-                employer: recordLink("employer", "company"),
-                account: recordLink("account", "bank"),
+                employer: recordLink("employer", "00000000000000000000000011"),
+                account: recordLink("account", "00000000000000000000000013"),
             },
         });
         expect(
             employmentDto(
                 {
-                    id: "job",
-                    employer: "foreign",
+                    id: "00000000000000000000000012",
+                    employer: "00000000000000000000000014",
                     pay_currency: "AUD",
                     linked_pay_account: null,
                 } as Tables<"employment">,
@@ -136,74 +161,93 @@ describe("financial response links", () => {
         ).toEqual({ account: null, employer: null });
         const rental = rentalDto(
             {
-                id: "rent",
-                property_id: "home",
+                id: "00000000000000000000000015",
+                property_id: "00000000000000000000000001",
                 linked_account: null,
             } as Tables<"rental_income">,
             "Home",
         );
         expect(rental).toMatchObject({
-            href: "/income/rental/rent",
-            links: { account: null, property: recordLink("property", "home") },
+            href: "/income/rental/rental_00000000000000000000000015",
+            links: {
+                account: null,
+                property: recordLink("property", "00000000000000000000000001"),
+            },
         });
         const stripe = {
-            id: "2405db7e-cb3b-47fd-b04d-f8fb1a412384",
-            account_id: "acct_provider",
+            id: "00000000000000000000000019",
+            remote_id: "acct_provider",
+            user: "owner",
+            name: "Stripe account",
+            livemode: true,
+            disabled_at: null,
+            failure_count: 0,
+            last_error_code: null,
+            last_success_at: null,
+            lease_token: null,
+            lease_until: null,
+            next_sync_at: "2026-10-12T00:00:00Z",
+            sync_cursor: null,
+            sync_from: 0,
+            sync_until: null,
         } as Tables<"stripe_connection">;
-        expect(stripeDto(stripe).href).toBe(`/income/stripe/${stripe.id}`);
+        expect(stripeDto(stripe).href).toBe(
+            `/income/stripe/connection_${stripe.id}`,
+        );
+        expect(stripeDto(stripe)).toMatchObject({
+            id: stripe.id,
+            remoteId: "acct_provider",
+        });
         const rule = ruleDto(
             {
-                id: "rule",
+                id: "00000000000000000000000016",
                 provider: "stripe",
-                account_id: stripe.account_id,
+                account_id: stripe.id,
                 connection_id: null,
                 target_type: "rental",
-                target_id: "rent",
+                target_id: "00000000000000000000000015",
             } as Tables<"income_rule">,
             [stripe],
         );
         const sameProviderAccount = {
             ...stripe,
-            id: "b7b5d44b-d09a-4b09-9b9c-d1a71055c1ed",
+            id: "00000000000000000000000020",
         };
-        const ambiguous = ruleDto(
+        const scoped = ruleDto(
             {
-                id: "rule",
+                id: "00000000000000000000000016",
                 provider: "stripe",
-                account_id: stripe.account_id,
+                account_id: stripe.id,
                 connection_id: null,
                 target_type: "transfer",
                 target_id: null,
             } as Tables<"income_rule">,
             [stripe, sameProviderAccount],
         );
-        expect(ambiguous.links).toMatchObject({
-            stripe: null,
-            stripeConnections: [
-                recordLink("stripe", stripe.id),
-                recordLink("stripe", sameProviderAccount.id),
-            ],
+        expect(scoped.links).toMatchObject({
+            stripe: recordLink("stripe", stripe.id),
+            stripeConnections: [recordLink("stripe", stripe.id)],
         });
         expect(rule.links).toEqual({
             account: null,
             stripe: recordLink("stripe", stripe.id),
             stripeConnections: [recordLink("stripe", stripe.id)],
-            target: recordLink("rental", "rent"),
+            target: recordLink("rental", "00000000000000000000000015"),
         });
     });
 
     it("keeps relationship fields through income validation and rejects forged destinations", () => {
         const links = {
-            account: recordLink("account", "bank"),
+            account: recordLink("account", "00000000000000000000000013"),
             stripe: null,
-            target: recordLink("employment", "job"),
+            target: recordLink("employment", "00000000000000000000000012"),
         };
         const receipt = {
             source: {
                 provider: "bank",
-                accountId: "bank",
-                connectionId: "conn",
-                transactionId: "txn",
+                accountId: "00000000000000000000000013",
+                connectionId: "00000000000000000000000017",
+                transactionId: "00000000000000000000000018",
             },
             accountName: "Bank",
             date: "2026-10-01",
@@ -217,7 +261,7 @@ describe("financial response links", () => {
             kind: "income",
             observedAt: "2026-10-01",
             classification: "manual",
-            target: { type: "employment", id: "job" },
+            target: { type: "employment", id: "00000000000000000000000012" },
             targetName: "Company",
             matchingRuleIds: [],
             links,
@@ -227,25 +271,25 @@ describe("financial response links", () => {
         ).toEqual(links);
         expect(
             incomeStateSchema.shape.accounts.element.parse({
-                id: "bank",
-                href: "/accounts/bank",
+                id: "00000000000000000000000013",
+                href: "/accounts/account_00000000000000000000000013",
                 name: "Bank",
                 currency: "AUD",
-                connectionId: "conn",
+                connectionId: "00000000000000000000000017",
             }).href,
-        ).toBe("/accounts/bank");
+        ).toBe("/accounts/account_00000000000000000000000013");
         expect(
             recordLinkSchema.safeParse({
                 type: "account",
-                id: "bank",
+                id: "account_00000000000000000000000013",
                 href: "https://evil.test/accounts/bank",
             }).success,
         ).toBe(false);
         expect(
             recordLinkSchema.safeParse({
                 type: "account",
-                id: "bank",
-                href: "/accounts/other",
+                id: "account_00000000000000000000000013",
+                href: "/accounts/account_00000000000000000000000014",
             }).success,
         ).toBe(false);
     });

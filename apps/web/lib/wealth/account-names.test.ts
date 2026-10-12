@@ -7,6 +7,7 @@ vi.mock("@repo/database/server", () => ({
     createSupabaseServiceClient: vi.fn(),
 }));
 const { readBankAccounts } = await import("@repo/database/wealth/accounts");
+const card = "01M4QMYT73B7FANB0FQAXJ26CM";
 
 function client(nickname: string | null) {
     const query = {
@@ -19,7 +20,7 @@ function client(nickname: string | null) {
             error: null,
             data: [
                 {
-                    id: "card",
+                    id: card,
                     name: "Westpac Qantas Altitude Black Credit Card",
                     nickname,
                     currency: "AUD",
@@ -37,9 +38,9 @@ function client(nickname: string | null) {
 describe("account display names", () => {
     it("resolves one account without dropping either ownership condition", async () => {
         const fixture = client("Credit Card");
-        const accounts = await readBankAccounts("owner", fixture.db, "card");
-        expect(accounts[0].href).toBe("/accounts/card");
-        expect(fixture.query.eq).toHaveBeenCalledWith("id", "card");
+        const accounts = await readBankAccounts("owner", fixture.db, card);
+        expect(accounts[0].href).toBe(`/accounts/account_${card}`);
+        expect(fixture.query.eq).toHaveBeenCalledWith("id", card);
         expect(fixture.query.eq).toHaveBeenCalledWith("user", "owner");
         expect(fixture.query.eq).toHaveBeenCalledWith(
             "user_redbark.user",

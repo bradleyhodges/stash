@@ -222,7 +222,7 @@ async function stripeCandidates(
     const rows = await collectRows((from, to) => {
         let query = db
             .from("stripe_transaction")
-            .select("*,stripe_connection!inner(user,account_id,name,livemode)")
+            .select("*,stripe_connection!inner(user,name,livemode)")
             .eq("user", user)
             .eq("stripe_connection.user", user)
             .eq("stripe_connection.livemode", q.mode === "live")
@@ -246,7 +246,7 @@ async function stripeCandidates(
             connectionId: r.connection_id,
             transactionId: r.id,
         },
-        providerAccount: r.stripe_connection.account_id,
+        providerAccount: r.connection_id,
         accountName: r.stripe_connection.name,
         date: receiptDate(r.date) ?? "",
         description: r.description,

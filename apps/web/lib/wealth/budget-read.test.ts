@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@repo/database/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -5,6 +6,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/server", () => ({
     createSupabaseServiceClient: vi.fn(),
 }));
+const testId = (seed: string) =>
+    `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
+
 const bank = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock("@repo/database/wealth/accounts", () => ({ readBankAccounts: bank }));
 const matching = vi.hoisted(() =>
@@ -95,7 +99,7 @@ describe("connected plan service queries", () => {
     });
     it("includes live owner-scoped categories even when the budget has no items", async () => {
         const row = {
-            user_redbark_id: "connection",
+            user_redbark_id: testId("connection"),
             "user_redbark.user": "owner",
             deleted_at: null,
             archived: false,
@@ -108,14 +112,19 @@ describe("connected plan service queries", () => {
         };
         const { db } = client({
             redbark_category: [
-                { ...row, id: "car", name: "Car", tabler_icon: "IconCar" },
                 {
                     ...row,
-                    id: "other",
+                    id: testId("car"),
+                    name: "Car",
+                    tabler_icon: "IconCar",
+                },
+                {
+                    ...row,
+                    id: testId("other"),
                     name: "Private",
                     "user_redbark.user": "other",
                 },
-                { ...row, id: "old", name: "Archived", archived: true },
+                { ...row, id: testId("old"), name: "Archived", archived: true },
             ],
         });
         const plan = await readBudgetPlan("owner", "2026-10-12", db);
@@ -124,10 +133,10 @@ describe("connected plan service queries", () => {
             expect.objectContaining({ name: "Car", tablerIcon: "IconCar" }),
         ]);
     });
-    it("disambiguates account names without returning their full numbers or balances", async () => {
+    it("preserves the account name while omitting sensitive account details", async () => {
         bank.mockResolvedValueOnce([
             {
-                id: "account",
+                id: testId("account"),
                 name: "Savings",
                 currency: "AUD",
                 type: "SAVINGS",
@@ -137,7 +146,7 @@ describe("connected plan service queries", () => {
             },
         ]);
         const plan = await readBudgetPlan("owner", "2026-10-09", client({}).db);
-        expect(plan.accounts[0].name).toBe("Savings · Bank · ••6789");
+        expect(plan.accounts[0].name).toBe("Savings");
         expect(plan.accounts[0]).not.toHaveProperty("number");
         expect(plan.accounts[0]).not.toHaveProperty("balance");
     });
@@ -168,31 +177,58 @@ describe("connected plan service queries", () => {
             budget: [
                 ...Array.from({ length: 1201 }, (_, i) => ({
                     ...manual,
-                    id: String(i),
+                    id: testId(String(i)),
                 })),
-                { ...manual, id: "foreign", user: "other", amount: 9999 },
-                { ...manual, id: "archived", deleted_at: "2026-10-01" },
+                {
+                    ...manual,
+                    id: testId("foreign"),
+                    user: "other",
+                    amount: 9999,
+                },
+                { ...manual, id: testId("archived"), deleted_at: "2026-10-01" },
             ],
             property: [
-                { id: "owned", user: "owner", deleted_at: null, name: "Home" },
                 {
-                    id: "foreign",
+                    id: testId("owned"),
+                    user: "owner",
+                    deleted_at: null,
+                    name: "Home",
+                },
+                {
+                    id: testId("foreign"),
                     user: "other",
                     deleted_at: null,
                     name: "Private",
                 },
                 {
-                    id: "archived",
+                    id: testId("archived"),
                     user: "owner",
                     deleted_at: "2026-10-01",
                     name: "Old",
                 },
             ],
             rental_income: [
-                { ...rental, id: "valid", property_id: "owned" },
-                { ...rental, id: "invalid", property_id: "foreign" },
-                { ...rental, id: "old", property_id: "archived" },
-                { ...rental, id: "other", user: "other", property_id: "owned" },
+                {
+                    ...rental,
+                    id: testId("valid"),
+                    property_id: testId("owned"),
+                },
+                {
+                    ...rental,
+                    id: testId("invalid"),
+                    property_id: testId("foreign"),
+                },
+                {
+                    ...rental,
+                    id: testId("old"),
+                    property_id: testId("archived"),
+                },
+                {
+                    ...rental,
+                    id: testId("other"),
+                    user: "other",
+                    property_id: testId("owned"),
+                },
             ],
         });
         const plan = await readBudgetPlan("owner", "2026-10-09", db);
@@ -203,7 +239,7 @@ describe("connected plan service queries", () => {
             plan.entries
                 .filter((e) => e.source === "rental")
                 .map((e) => e.sourceId),
-        ).toEqual(["valid"]);
+        ).toEqual([testId("valid")]);
         expect(plan.monthlyExpenses).toBe(1201);
         expect(
             ranges
@@ -220,7 +256,7 @@ describe("connected plan service queries", () => {
     });
     it("scopes saved account assignments, allocations and goals to the owner", async () => {
         const saving = {
-            id: "saving",
+            id: testId("saving"),
             user: "owner",
             deleted_at: null,
             name: "My savings",
@@ -228,11 +264,11 @@ describe("connected plan service queries", () => {
             mode: "fixed",
             amount: 20,
             account_id: null,
-            goal_id: "goal",
+            goal_id: testId("goal"),
             enabled: true,
         };
         const goal = {
-            id: "goal",
+            id: testId("goal"),
             user: "owner",
             deleted_at: null,
             name: "My goal",
@@ -244,7 +280,7 @@ describe("connected plan service queries", () => {
         const { db } = client({
             budget: [
                 {
-                    id: "bill",
+                    id: testId("bill"),
                     user: "owner",
                     deleted_at: null,
                     name: "Bill",
@@ -258,7 +294,7 @@ describe("connected plan service queries", () => {
             budget_assignment: [
                 {
                     user: "other",
-                    source_key: "budget:bill",
+                    source_key: `budget:${testId("bill")}`,
                     category: "Private category",
                     merchant: "Private",
                     account_id: null,
@@ -272,7 +308,7 @@ describe("connected plan service queries", () => {
                     show_category_totals: false,
                     show_cents: true,
                     category_order: ["Private"],
-                    item_order: ["budget:private"],
+                    item_order: [`budget:${testId("private")}`],
                     visible_columns: ["yearly"],
                 },
                 {
@@ -281,24 +317,24 @@ describe("connected plan service queries", () => {
                     show_category_totals: true,
                     show_cents: false,
                     category_order: ["Bills"],
-                    item_order: ["budget:bill"],
+                    item_order: [`budget:${testId("bill")}`],
                     visible_columns: ["monthly", "status"],
                 },
             ],
             budget_allocation: [
                 saving,
-                { ...saving, id: "foreign", user: "other" },
-                { ...saving, id: "archived", deleted_at: "2026-10-01" },
+                { ...saving, id: testId("foreign"), user: "other" },
+                { ...saving, id: testId("archived"), deleted_at: "2026-10-01" },
             ],
             wealth_goal: [
                 goal,
-                { ...goal, id: "foreign", user: "other" },
-                { ...goal, id: "archived", deleted_at: "2026-10-01" },
+                { ...goal, id: testId("foreign"), user: "other" },
+                { ...goal, id: testId("archived"), deleted_at: "2026-10-01" },
             ],
         });
         const plan = await readBudgetPlan("owner", "2026-10-09", db);
-        expect(plan.allocations.map((a) => a.id)).toEqual(["saving"]);
-        expect(plan.goals.map((g) => g.id)).toEqual(["goal"]);
+        expect(plan.allocations.map((a) => a.id)).toEqual([testId("saving")]);
+        expect(plan.goals.map((g) => g.id)).toEqual([testId("goal")]);
         expect(plan.entries[0].category).toBe("Uncategorised");
         expect(plan.entries[0].merchant).toBe("");
         expect(plan.editor).toEqual({
@@ -306,7 +342,7 @@ describe("connected plan service queries", () => {
             showCategoryTotals: true,
             showCents: false,
             categoryOrder: ["Bills"],
-            itemOrder: ["budget:bill"],
+            itemOrder: [`budget:${testId("bill")}`],
             visibleColumns: ["monthly", "status"],
         });
         expect(matching).toHaveBeenCalledWith(

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
     BudgetAssignment,
     PlanAccount,
@@ -6,11 +7,15 @@ import type {
 import { allocateBudget, paydayPlan } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { budgetPlanCommandSchema } from "@repo/database/budget/schemas";
+import { recordLink } from "@repo/database/records/links";
 import type { Budget, Goal } from "@repo/database/wealth/types";
 import { describe, expect, it } from "vitest";
 
+const testId = (seed: string) =>
+    `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
+
 const accounts: PlanAccount[] = ["pay", "bills", "savings"].map((id) => ({
-    id,
+    id: testId(id),
     name: id,
     currency: "AUD",
     institution: "Bank",
@@ -22,7 +27,7 @@ const item = (
     direction: Budget["direction"] = "expense",
     frequency: Budget["frequency"] = "month",
 ): Budget => ({
-    id,
+    id: testId(id),
     name: id,
     amount,
     direction,
@@ -40,27 +45,27 @@ const assignment = (
     accountId: string | null = "bills",
     fundingSourceKey: string | null = null,
 ): BudgetAssignment => ({
-    sourceKey: `budget:${id}`,
+    sourceKey: `budget:${testId(id)}`,
     category: "Home",
     merchant: "Supplier",
-    accountId,
+    accountId: accountId === null ? null : testId(accountId),
     fundingSourceKey,
 });
 const allocation = (
     overrides: Partial<SavingsAllocation> = {},
 ): SavingsAllocation => ({
-    id: "9b128b52-2166-4d24-9c4b-f414e076dfdd",
+    id: testId("9b128b52-2166-4d24-9c4b-f414e076dfdd"),
     name: "Emergency fund",
     preset: "emergency_fund",
     mode: "fixed",
     amount: 500,
-    accountId: "savings",
+    accountId: testId("savings"),
     goalId: null,
     enabled: true,
     ...overrides,
 });
 const goal: Goal = {
-    id: "goal-not-a-uuid",
+    id: testId("goal-not-a-uuid"),
     name: "Emergency fund",
     currency: "AUD",
     targetAmount: 5000,
@@ -77,53 +82,46 @@ describe("connected savings allocations", () => {
     it("exposes source, funding, account and goal identities in the resolved plan", () => {
         const plan = allocateBudget(
             source(),
-            [assignment("rent", "bills", "budget:salary")],
+            [assignment("rent", "bills", `budget:${testId("salary")}`)],
             [allocation({ goalId: goal.id })],
             accounts,
             [goal],
         );
         expect(plan.entries[1]).toMatchObject({
-            sourceId: "rent",
-            href: "/budget/rent",
+            sourceId: testId("rent"),
+            href: `/budget/budget_${testId("rent")}`,
             links: {
-                source: { type: "budget", id: "rent", href: "/budget/rent" },
-                funding: {
-                    type: "budget",
-                    id: "salary",
-                    href: "/budget/salary",
-                },
-                account: {
-                    type: "account",
-                    id: "bills",
-                    href: "/accounts/bills",
-                },
+                source: recordLink("budget", testId("rent")),
+                funding: recordLink("budget", testId("salary")),
+                account: recordLink("account", testId("bills")),
             },
         });
         expect(plan.allocations[0]).toMatchObject({
-            href: `/budget/allocations/${allocation().id}`,
+            href: `/budget/allocations/allocation_${allocation().id}`,
             links: {
-                account: {
-                    type: "account",
-                    id: "savings",
-                    href: "/accounts/savings",
-                },
-                goal: { type: "goal", id: goal.id, href: `/goals/${goal.id}` },
+                account: recordLink("account", testId("savings")),
+                goal: recordLink("goal", goal.id),
             },
         });
-        const payday = present(paydayPlan(plan, "budget:salary"));
+        const payday = present(paydayPlan(plan, `budget:${testId("salary")}`));
         expect(
-            payday.destinations.find((d) => d.accountId === "bills"),
+            payday.destinations.find((d) => d.accountId === testId("bills")),
         ).toMatchObject({
-            links: { account: { id: "bills", href: "/accounts/bills" } },
-            items: [{ link: { id: "rent", href: "/budget/rent" } }],
+            links: { account: recordLink("account", testId("bills")) },
+            items: [{ link: recordLink("budget", testId("rent")) }],
         });
     });
 
     it("keeps unavailable destinations unresolved without inventing record links", () => {
         const plan = allocateBudget(
             source(),
-            [assignment("rent", "unknown", "budget:missing")],
-            [allocation({ accountId: "unknown", goalId: "missing" })],
+            [assignment("rent", "unknown", `budget:${testId("missing")}`)],
+            [
+                allocation({
+                    accountId: testId("unknown"),
+                    goalId: testId("missing"),
+                }),
+            ],
             accounts,
             [goal],
         );
@@ -142,8 +140,16 @@ describe("connected savings allocations", () => {
             [],
             [
                 allocation(),
-                allocation({ id: "percent", mode: "percent", amount: 10 }),
-                allocation({ id: "remainder", mode: "remainder", amount: 0 }),
+                allocation({
+                    id: testId("percent"),
+                    mode: "percent",
+                    amount: 10,
+                }),
+                allocation({
+                    id: testId("remainder"),
+                    mode: "remainder",
+                    amount: 0,
+                }),
             ],
             accounts,
             [goal],
@@ -163,7 +169,11 @@ describe("connected savings allocations", () => {
             [],
             [
                 allocation({ goalId: goal.id }),
-                allocation({ id: "remaining", mode: "remainder", amount: 0 }),
+                allocation({
+                    id: testId("remaining"),
+                    mode: "remainder",
+                    amount: 0,
+                }),
             ],
             accounts,
             [goal],
@@ -205,7 +215,7 @@ describe("connected savings allocations", () => {
         const paused = allocateBudget(
             source(),
             [],
-            [allocation({ enabled: false, goalId: "missing" })],
+            [allocation({ enabled: false, goalId: testId("missing") })],
             accounts,
             [],
         );
@@ -218,7 +228,11 @@ describe("connected savings allocations", () => {
             [],
             [
                 allocation({ amount: 3000 }),
-                allocation({ id: "remaining", mode: "remainder", amount: 0 }),
+                allocation({
+                    id: testId("remaining"),
+                    mode: "remainder",
+                    amount: 0,
+                }),
             ],
             accounts,
             [],
@@ -230,26 +244,33 @@ describe("connected savings allocations", () => {
         const base = source();
         const entry = base.entries[0];
         base.entries = [
-            { ...entry, id: "employment:job", source: "employment" },
-            { ...entry, id: "rental:rent", source: "rental" },
+            {
+                ...entry,
+                id: `employment:${testId("job")}`,
+                source: "employment",
+            },
+            { ...entry, id: `rental:${testId("rent")}`, source: "rental" },
         ];
         const plan = allocateBudget(
             base,
             [
                 {
                     ...assignment("salary"),
-                    sourceKey: "employment:job",
-                    accountId: "wrong",
+                    sourceKey: `employment:${testId("job")}`,
+                    accountId: testId("wrong"),
                 },
             ],
             [],
             accounts,
             [],
-            { "employment:job": "pay", "rental:rent": "savings" },
+            {
+                [`employment:${testId("job")}`]: testId("pay"),
+                [`rental:${testId("rent")}`]: testId("savings"),
+            },
         );
         expect(plan.entries.map((e) => e.accountId)).toEqual([
-            "pay",
-            "savings",
+            testId("pay"),
+            testId("savings"),
         ]);
     });
 });
@@ -263,12 +284,12 @@ describe("payday transfer plan", () => {
             accounts,
             [],
         );
-        const payday = paydayPlan(plan, "budget:salary");
+        const payday = paydayPlan(plan, `budget:${testId("salary")}`);
         expect(
             payday?.destinations.map((d) => [d.accountId, d.amount]),
         ).toEqual([
-            ["pay", 1200],
-            ["savings", 500],
+            [testId("pay"), 1200],
+            [testId("savings"), 500],
         ]);
         expect(payday?.unallocated).toBe(2300);
         expect(payday?.issues).toEqual([]);
@@ -283,24 +304,27 @@ describe("payday transfer plan", () => {
         const plan = allocateBudget(
             base,
             [
-                assignment("mortgage", "bills", "budget:rental"),
+                assignment("mortgage", "bills", `budget:${testId("rental")}`),
                 assignment("living"),
             ],
             [allocation({ mode: "remainder", amount: 0 })],
             accounts,
             [],
         );
-        const salary = present(paydayPlan(plan, "budget:salary"));
-        const rental = present(paydayPlan(plan, "budget:rental"));
+        const salary = present(paydayPlan(plan, `budget:${testId("salary")}`));
+        const rental = present(paydayPlan(plan, `budget:${testId("rental")}`));
         // Salary funds 800 of shared costs; rent funds 400 + its own 1800, so it has a 200 shortfall.
         expect(
-            salary.destinations.find((d) => d.accountId === "bills")?.amount,
+            salary.destinations.find((d) => d.accountId === testId("bills"))
+                ?.amount,
         ).toBe(800);
         expect(
-            salary.destinations.find((d) => d.accountId === "savings")?.amount,
+            salary.destinations.find((d) => d.accountId === testId("savings"))
+                ?.amount,
         ).toBe(3000);
         expect(
-            rental.destinations.find((d) => d.accountId === "bills")?.amount,
+            rental.destinations.find((d) => d.accountId === testId("bills"))
+                ?.amount,
         ).toBe(2200);
         expect(rental.unallocated).toBe(-200);
         expect(salary.unallocated).toBe(200);
@@ -322,7 +346,7 @@ describe("payday transfer plan", () => {
             [],
         );
         const days = ["a", "b", "c"].map((id) =>
-            present(paydayPlan(plan, `budget:${id}`)),
+            present(paydayPlan(plan, `budget:${testId(id)}`)),
         );
         expect(days.reduce((sum, p) => sum + cents(p.required), 0)).toBe(86336);
         for (const p of days) {
@@ -345,7 +369,7 @@ describe("payday transfer plan", () => {
             accounts,
             [],
         );
-        const payday = present(paydayPlan(plan, "budget:salary"));
+        const payday = present(paydayPlan(plan, `budget:${testId("salary")}`));
         expect(payday.required).toBe(692.31);
         expect(
             payday.destinations.reduce((sum, d) => sum + cents(d.amount), 0),
@@ -366,8 +390,12 @@ describe("payday transfer plan", () => {
             [],
         );
         expect(plan.monthlyExpenses).toBe(0.83);
-        expect(paydayPlan(plan, "budget:pay")?.required).toBe(2000);
-        expect(paydayPlan(plan, "budget:pay")?.unallocated).toBe(0);
+        expect(paydayPlan(plan, `budget:${testId("pay")}`)?.required).toBe(
+            2000,
+        );
+        expect(paydayPlan(plan, `budget:${testId("pay")}`)?.unallocated).toBe(
+            0,
+        );
     });
     it("includes missing-account amounts and clearly discloses unusable funding sources and currencies", () => {
         const base = { ...source(), excludedCurrencies: ["USD"] };
@@ -378,7 +406,7 @@ describe("payday transfer plan", () => {
             accounts,
             [],
         );
-        const payday = present(paydayPlan(plan, "budget:salary"));
+        const payday = present(paydayPlan(plan, `budget:${testId("salary")}`));
         expect(payday.destinations[0]).toMatchObject({
             accountId: null,
             amount: 1700,
@@ -388,15 +416,15 @@ describe("payday transfer plan", () => {
         expect(payday.issues.join(" ")).toContain("amounts remain included");
         const orphan = allocateBudget(
             base,
-            [assignment("rent", "bills", "budget:gone")],
+            [assignment("rent", "bills", `budget:${testId("gone")}`)],
             [],
             accounts,
             [],
         );
-        expect(paydayPlan(orphan, "budget:salary")?.issues.join(" ")).toContain(
-            "funding income is unavailable",
-        );
-        expect(paydayPlan(plan, "budget:gone")).toBeNull();
+        expect(
+            paydayPlan(orphan, `budget:${testId("salary")}`)?.issues.join(" "),
+        ).toContain("funding income is unavailable");
+        expect(paydayPlan(plan, `budget:${testId("gone")}`)).toBeNull();
     });
 });
 
@@ -406,7 +434,7 @@ describe("allocation command validation", () => {
         requestId: "ef46ef06-fb67-4304-9605-1cdd3a23c030",
         allocation: allocation({ goalId: goal.id }),
     };
-    it("accepts existing text goal IDs and rejects forged ownership", () => {
+    it("accepts ULID goal IDs and rejects forged ownership", () => {
         expect(budgetPlanCommandSchema.safeParse(command).success).toBe(true);
         expect(
             budgetPlanCommandSchema.safeParse({ ...command, user: "other" })

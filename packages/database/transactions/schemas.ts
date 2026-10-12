@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ulidSchema } from "../records/identifiers";
 import { selectionFields, transactionDate, validFilterRange } from "./filters";
 import { ruleConditionsSchema } from "./rule-conditions";
 
@@ -45,7 +46,7 @@ export const transactionCommand = z.discriminatedUnion("action", [
             action: z.literal("rule.save"),
             rule: z
                 .object({
-                    id: z.uuid(),
+                    id: ulidSchema,
                     name: z.string().trim().min(1).max(120),
                     pattern: z.string().trim().min(2).max(160),
                     conditions: ruleConditionsSchema.nullish(),
@@ -61,7 +62,7 @@ export const transactionCommand = z.discriminatedUnion("action", [
                 }),
         })
         .strict(),
-    z.object({ action: z.literal("rule.delete"), id: z.uuid() }).strict(),
+    z.object({ action: z.literal("rule.delete"), id: ulidSchema }).strict(),
     z
         .object({
             action: z.enum(["recurring.accept", "recurring.dismiss"]),

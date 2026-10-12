@@ -21,25 +21,29 @@ vi.mock("./property-cover-server", () => ({
 const { GET, PUT, DELETE } = await import(
     "../../app/api/properties/[id]/cover/route"
 );
-const context = { params: Promise.resolve({ id: "property" }) };
+const propertyId = "01M4QMYT73B7FANB0FQAXJ26CM";
+const context = { params: Promise.resolve({ id: `property_${propertyId}` }) };
 const token = "a".repeat(128);
 function request(method = "GET", headers = {}) {
-    return new NextRequest("https://stash.test/api/properties/property/cover", {
-        method,
-        headers: {
-            Origin: "https://stash.test",
-            Cookie: `csrfToken=${token}`,
-            "x-portal-csrf-token": token,
-            ...headers,
+    return new NextRequest(
+        `https://stash.test/api/properties/property_${propertyId}/cover`,
+        {
+            method,
+            headers: {
+                Origin: "https://stash.test",
+                Cookie: `csrfToken=${token}`,
+                "x-portal-csrf-token": token,
+                ...headers,
+            },
         },
-    });
+    );
 }
 beforeEach(() => {
     vi.resetAllMocks();
     mocks.user.mockResolvedValue("owner");
     mocks.read.mockResolvedValue(new Blob(["image"]));
     mocks.save.mockResolvedValue({
-        coverPhotoUrl: "/api/properties/property/cover?v=1",
+        coverPhotoUrl: `/api/properties/property_${propertyId}/cover?v=1`,
     });
     mocks.remove.mockResolvedValue({ coverPhotoUrl: null });
 });
@@ -79,14 +83,27 @@ it("serves private images without optimizer or public cache access", async () =>
     expect(response.headers.get("content-type")).toBe("image/webp");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(mocks.read).toHaveBeenCalledWith("owner", "property");
+    expect(mocks.read).toHaveBeenCalledWith("owner", propertyId);
 });
 it("passes only the verified owner to mutation handlers", async () => {
     const upload = request("PUT");
     expect((await PUT(upload, context)).status).toBe(200);
-    expect(mocks.save).toHaveBeenCalledWith("owner", "property", upload);
+    expect(mocks.save).toHaveBeenCalledWith("owner", propertyId, upload);
     expect((await DELETE(request("DELETE"), context)).status).toBe(200);
-    expect(mocks.remove).toHaveBeenCalledWith("owner", "property");
+    expect(mocks.remove).toHaveBeenCalledWith("owner", propertyId);
+});
+it("rejects bare and wrong-resource photo IDs before accessing storage", async () => {
+    for (const id of [propertyId, `account_${propertyId}`, "property_remote"]) {
+        for (const handler of [GET, PUT, DELETE]) {
+            const response = await handler(request(), {
+                params: Promise.resolve({ id }),
+            });
+            expect(response.status).toBe(400);
+        }
+    }
+    expect(mocks.read).not.toHaveBeenCalled();
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
 });
 it("returns safe errors for missing properties and infrastructure failures", async () => {
     mocks.read.mockRejectedValue(

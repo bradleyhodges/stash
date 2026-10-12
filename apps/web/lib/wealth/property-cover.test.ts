@@ -14,6 +14,7 @@ const { normalizePropertyPhoto, readPropertyPhoto } = await import(
 );
 const { readPropertyCover, savePropertyCover, removePropertyCover } =
     await import("./property-cover-server");
+const homeId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const image = () =>
     sharp({
         create: {
@@ -26,13 +27,13 @@ const image = () =>
         .jpeg()
         .toBuffer();
 const request = async () =>
-    new Request("https://stash.test/api/properties/home/cover", {
+    new Request(`https://stash.test/api/properties/property_${homeId}/cover`, {
         method: "PUT",
         headers: { "content-type": "image/jpeg" },
         body: new Uint8Array(await image()),
     });
 const prefix = createHash("sha256")
-    .update(JSON.stringify(["owner", "home"]))
+    .update(JSON.stringify(["owner", homeId]))
     .digest("hex");
 const oldPath = `${prefix}/b1d952fc-527b-467f-a6c3-ad08fe899bb2.webp`;
 
@@ -43,7 +44,7 @@ function fixture(path: string | null = oldPath) {
         is: vi.fn(),
         update: vi.fn(),
         maybeSingle: vi.fn().mockResolvedValue({
-            data: { id: "home", cover_photo_path: path },
+            data: { id: homeId, cover_photo_path: path },
             error: null,
         }),
     };
@@ -138,14 +139,14 @@ describe("private property covers", () => {
     it("checks ownership and active status before reading or accepting bytes", async () => {
         const { query, storage } = fixture();
         query.maybeSingle.mockResolvedValue({ data: null, error: null });
-        await expect(readPropertyCover("other", "home")).rejects.toMatchObject({
+        await expect(readPropertyCover("other", homeId)).rejects.toMatchObject({
             status: 404,
         });
         await expect(
-            savePropertyCover("other", "home", await request()),
+            savePropertyCover("other", homeId, await request()),
         ).rejects.toMatchObject({ status: 404 });
         await expect(
-            removePropertyCover("other", "home"),
+            removePropertyCover("other", homeId),
         ).rejects.toMatchObject({ status: 404 });
         expect(query.eq).toHaveBeenCalledWith("user", "other");
         expect(query.is).toHaveBeenCalledWith("deleted_at", null);
@@ -156,7 +157,7 @@ describe("private property covers", () => {
         const { storage } = fixture(
             `${"f".repeat(64)}/b1d952fc-527b-467f-a6c3-ad08fe899bb2.webp`,
         );
-        await expect(readPropertyCover("owner", "home")).rejects.toThrow(
+        await expect(readPropertyCover("owner", homeId)).rejects.toThrow(
             "scope",
         );
         expect(storage.download).not.toHaveBeenCalled();
@@ -165,7 +166,7 @@ describe("private property covers", () => {
         const { query, storage } = fixture();
         const result = await savePropertyCover(
             "owner",
-            "home",
+            homeId,
             await request(),
         );
         const path = storage.upload.mock.calls[0][0];
@@ -173,7 +174,9 @@ describe("private property covers", () => {
         expect(query.update).toHaveBeenCalledWith({ cover_photo_path: path });
         expect(query.eq).toHaveBeenCalledWith("cover_photo_path", oldPath);
         expect(storage.remove).toHaveBeenCalledWith([oldPath]);
-        expect(result.coverPhotoUrl).toContain("/api/properties/home/cover?v=");
+        expect(result.coverPhotoUrl).toContain(
+            `/api/properties/property_${homeId}/cover?v=`,
+        );
         expect(storage.remove.mock.invocationCallOrder[0]).toBeGreaterThan(
             query.update.mock.invocationCallOrder[0],
         );
@@ -184,7 +187,7 @@ describe("private property covers", () => {
             error: new Error("storage unavailable"),
         });
         await expect(
-            savePropertyCover("owner", "home", await request()),
+            savePropertyCover("owner", homeId, await request()),
         ).rejects.toThrow("upload");
         expect(query.update).not.toHaveBeenCalled();
         expect(storage.remove).not.toHaveBeenCalledWith([oldPath]);
@@ -193,12 +196,12 @@ describe("private property covers", () => {
         const { query, storage } = fixture();
         query.maybeSingle
             .mockResolvedValueOnce({
-                data: { id: "home", cover_photo_path: oldPath },
+                data: { id: homeId, cover_photo_path: oldPath },
                 error: null,
             })
             .mockResolvedValueOnce({ data: null, error: null });
         await expect(
-            savePropertyCover("owner", "home", await request()),
+            savePropertyCover("owner", homeId, await request()),
         ).rejects.toMatchObject({ status: 409 });
         expect(storage.remove).toHaveBeenCalledWith([
             storage.upload.mock.calls[0][0],
@@ -207,13 +210,13 @@ describe("private property covers", () => {
     });
     it("clears the reference before deleting and supports repeated removal", async () => {
         const { query, storage } = fixture();
-        expect(await removePropertyCover("owner", "home")).toEqual({
+        expect(await removePropertyCover("owner", homeId)).toEqual({
             coverPhotoUrl: null,
         });
         expect(query.update).toHaveBeenCalledWith({ cover_photo_path: null });
         expect(storage.remove).toHaveBeenCalledWith([oldPath]);
         fixture(null);
-        expect(await removePropertyCover("owner", "home")).toEqual({
+        expect(await removePropertyCover("owner", homeId)).toEqual({
             coverPhotoUrl: null,
         });
     });
@@ -221,20 +224,20 @@ describe("private property covers", () => {
         const { query, storage } = fixture();
         query.maybeSingle
             .mockResolvedValueOnce({
-                data: { id: "home", cover_photo_path: oldPath },
+                data: { id: homeId, cover_photo_path: oldPath },
                 error: null,
             })
             .mockResolvedValueOnce({ data: null, error: { code: "timeout" } })
             .mockImplementationOnce(async () => ({
                 data: {
-                    id: "home",
+                    id: homeId,
                     cover_photo_path: storage.upload.mock.calls[0][0],
                 },
                 error: null,
             }));
         const result = await savePropertyCover(
             "owner",
-            "home",
+            homeId,
             await request(),
         );
         expect(result.coverPhotoUrl).toContain("/cover?v=");
@@ -248,7 +251,7 @@ describe("private property covers", () => {
         storage.remove.mockResolvedValue({
             error: new Error("cleanup unavailable"),
         });
-        await savePropertyCover("owner", "home", await request());
+        await savePropertyCover("owner", homeId, await request());
         expect(mocks.report).toHaveBeenCalledWith("property_cover_cleanup");
     });
 });

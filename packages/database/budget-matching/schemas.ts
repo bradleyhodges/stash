@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { budgetMoneySchema } from "../budget/fields";
+import { ulidSchema } from "../records/identifiers";
 import { billTransactionKey } from "./types";
 
 export const transactionIdentitySchema = z.strictObject({
@@ -16,7 +17,7 @@ const identities = z
     );
 export const billMatchingRuleSchema = z
     .strictObject({
-        id: z.uuid(),
+        id: ulidSchema,
         sourceKey: z
             .string()
             .max(160)
@@ -86,7 +87,7 @@ export const billMatchingCommandSchema = z.discriminatedUnion("action", [
     z.strictObject({
         action: z.literal("rule.delete"),
         requestId: z.uuid(),
-        id: z.uuid(),
+        id: ulidSchema,
     }),
     z.strictObject({
         action: z.literal("suggest"),

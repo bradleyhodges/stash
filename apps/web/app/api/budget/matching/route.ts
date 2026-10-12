@@ -1,8 +1,14 @@
 import { readBillMatchingRules } from "@repo/database/budget-matching/read";
 import { writeBillMatching } from "@repo/database/budget-matching/write";
 import { DomainError } from "@repo/database/query";
+import {
+    privateMatchingCommand,
+    publicMatchingResult,
+    publicMatchingState,
+} from "@repo/database/records/wire/budget";
 import { type NextRequest, NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
+import { billMatchingCommandSchema } from "@/lib/wealth/budget-schemas";
 import {
     readWealthJson,
     validWealthCsrf,
@@ -30,7 +36,9 @@ function failure(error: unknown) {
 export async function GET() {
     try {
         return NextResponse.json(
-            await readBillMatchingRules(await requireWealthUser()),
+            publicMatchingState(
+                await readBillMatchingRules(await requireWealthUser()),
+            ),
             { headers },
         );
     } catch (error) {
@@ -51,8 +59,18 @@ export async function POST(request: NextRequest) {
                 { error: "Reload the page and try again" },
                 { status: 403, headers },
             );
+        const parsed = billMatchingCommandSchema.safeParse(
+            await readWealthJson(request),
+        );
+        if (!parsed.success)
+            throw new DomainError("Check the bill matching conditions", 400);
         return NextResponse.json(
-            await writeBillMatching(user, await readWealthJson(request)),
+            publicMatchingResult(
+                await writeBillMatching(
+                    user,
+                    privateMatchingCommand(parsed.data),
+                ),
+            ),
             { headers },
         );
     } catch (error) {

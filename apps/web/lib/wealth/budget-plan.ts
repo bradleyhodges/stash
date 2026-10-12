@@ -57,6 +57,6 @@ export function useBudgetPlanCommand() {
                     : []),
             ]);
         }
-        return body as { success: true; id: string };
+        return body as { success: true; id?: string };
     };
 }

@@ -24,7 +24,11 @@ describe("asset budget options", () => {
     it("uses the authenticated owner and prevents shared caching", async () => {
         mocks.user.mockResolvedValue("owner ");
         mocks.read.mockResolvedValue([
-            { id: "b", name: "Registration", currency: "AUD" },
+            {
+                id: "01M4QMYT73B7FANB0FQAXJ26CM",
+                name: "Registration",
+                currency: "AUD",
+            },
         ]);
         const response = await GET();
         expect(mocks.read).toHaveBeenCalledWith("owner ");

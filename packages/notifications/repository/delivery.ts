@@ -1,4 +1,5 @@
 import "server-only";
+import { ulidSchema } from "@repo/database/records/identifiers";
 import {
     inTransaction,
     lockOwner,
@@ -71,7 +72,7 @@ export async function claimDeliveryInTransaction(sql: Transaction) {
 }
 export const claimDelivery = () => inTransaction(claimDeliveryInTransaction);
 const finishSchema = z.object({
-    id: z.uuid(),
+    id: ulidSchema,
     lease: z.uuid(),
     status: z.enum(["pending", "accepted", "failed", "uncertain", "cancelled"]),
     code: z.string().max(80).nullish(),

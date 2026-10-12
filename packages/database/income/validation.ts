@@ -65,7 +65,7 @@ export async function checkRule(
             );
         if (rule.accountId)
             requireRow(
-                await sql`select id from public.stripe_connection where "user"=${user} and account_id=${rule.accountId} and (${rule.connectionId}::text is null or id::text=${rule.connectionId}) limit 1`,
+                await sql`select id from public.stripe_connection where "user"=${user} and id=${rule.accountId} and (${rule.connectionId}::text is null or id::text=${rule.connectionId}) limit 1`,
                 "Provider scope is unavailable",
             );
     } else {

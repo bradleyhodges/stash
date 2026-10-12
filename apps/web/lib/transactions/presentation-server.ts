@@ -9,6 +9,7 @@ import { receiptDate, sourceKey } from "@repo/database/income/matching";
 import { incomeContext } from "@repo/database/income/read";
 import { classifyIncomeCandidates } from "@repo/database/income/receipts";
 import { collectRows, queryTimeout } from "@repo/database/query";
+import { toPublicId } from "@repo/database/records/identifiers";
 import { recordLink } from "@repo/database/records/links";
 import type { SupabaseClient } from "@repo/database/server";
 import { fromMinorUnits } from "./money";
@@ -193,7 +194,7 @@ export async function presentTransactions(
                             ...recordLink("employment", employment.id),
                         },
                         logo: employment.employerId
-                            ? `/api/employers/${encodeURIComponent(employment.employerId)}/logo`
+                            ? `/api/employers/${toPublicId("employer", employment.employerId)}/logo`
                             : null,
                     },
                 };

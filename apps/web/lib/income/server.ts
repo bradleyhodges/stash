@@ -4,11 +4,21 @@ import {
     type ReceiptQuery,
     readIncomeReceipts as readReceipts,
 } from "@repo/database/income/receipts";
+import {
+    incomeReceiptsSchema,
+    incomeStateSchema,
+} from "@repo/database/income/schemas";
 import { writeIncome } from "@repo/database/income/write";
 import { DomainError } from "@repo/database/query";
+import {
+    privateIncomeCommand,
+    publicIncomeReceipts,
+    publicIncomeResult,
+    publicIncomeState,
+} from "@repo/database/records/wire/income";
 import { WealthAccessError } from "../wealth/security";
 import { reportWealthFailure } from "../wealth/server";
-import { incomeReceiptsSchema, incomeStateSchema } from "./schemas";
+import { incomeCommandSchema } from "./schemas";
 import type {
     IncomeCommand,
     IncomeReceipts,
@@ -62,7 +72,7 @@ export async function readIncomeState(
                 503,
             );
         }
-        return parsed.data;
+        return publicIncomeState(parsed.data);
     });
 }
 export async function readIncomeReceipts(
@@ -80,12 +90,24 @@ export async function readIncomeReceipts(
                 503,
             );
         }
-        return parsed.data;
+        return publicIncomeReceipts(parsed.data);
     });
 }
 export async function executeIncomeCommand(
     user: string,
     command: IncomeCommand,
 ): Promise<IncomeResult> {
-    return incomeOperation("income_command", () => writeIncome(user, command));
+    return incomeOperation("income_command", async () => {
+        const parsed = incomeCommandSchema.safeParse(command);
+        if (!parsed.success)
+            throw new WealthAccessError(
+                "Check the income fields and identifiers",
+                400,
+            );
+        const result = await writeIncome(
+            user,
+            privateIncomeCommand(parsed.data),
+        );
+        return publicIncomeResult(parsed.data, result);
+    });
 }

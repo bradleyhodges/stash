@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
     composeBudgetPlan,
     type PlanInputs,
@@ -10,9 +11,12 @@ import type { Employment } from "@repo/database/income/types";
 import type { Budget, Liability } from "@repo/database/wealth/types";
 import { describe, expect, it } from "vitest";
 
+const testId = (seed: string) =>
+    `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
+
 const job: Employment = {
-    id: "job",
-    employerId: "employer",
+    id: testId("job"),
+    employerId: testId("employer"),
     employerName: "Example employer",
     employer: null,
     type: "full",
@@ -33,10 +37,10 @@ const job: Employment = {
     bonusFrequency: "annum",
     superPercent: 12,
     claimTaxFreeThreshold: true,
-    linkedAccountId: "everyday",
+    linkedAccountId: testId("everyday"),
 };
 const loan: Liability = {
-    id: "loan",
+    id: testId("loan"),
     name: "Variable mortgage",
     type: "mortgage",
     currency: "AUD",
@@ -53,7 +57,7 @@ const loan: Liability = {
     bankObservedAt: null,
 };
 const budget: Budget = {
-    id: "bill",
+    id: testId("bill"),
     name: "Insurance",
     direction: "expense",
     currency: "AUD",
@@ -67,9 +71,9 @@ const inputs = (overrides: Partial<PlanInputs> = {}): PlanInputs => ({
     liabilities: [loan],
     rentals: [
         {
-            id: "rent",
+            id: testId("rent"),
             name: "Unit rent",
-            propertyId: "property",
+            propertyId: testId("property"),
             propertyName: "Unit",
             amount: 500,
             currency: "AUD",
@@ -77,7 +81,7 @@ const inputs = (overrides: Partial<PlanInputs> = {}): PlanInputs => ({
             startDate: "2026-01-01",
             endDate: null,
             nextDue: "2026-10-01",
-            linkedAccountId: "everyday",
+            linkedAccountId: testId("everyday"),
         },
     ],
     ...overrides,
@@ -163,7 +167,7 @@ describe("connected budget", () => {
                     },
                     {
                         ...job,
-                        id: "ended",
+                        id: testId("ended"),
                         status: "resigned",
                         endDate: "2026-09-30",
                     },
@@ -189,11 +193,11 @@ describe("connected budget", () => {
                 liabilities: [
                     loan,
                     loan,
-                    { ...loan, id: "fixed" },
-                    { ...loan, id: "paid", effectiveBalance: 0 },
+                    { ...loan, id: testId("fixed") },
+                    { ...loan, id: testId("paid"), effectiveBalance: 0 },
                     {
                         ...loan,
-                        id: "unknown",
+                        id: testId("unknown"),
                         balanceSource: "bank",
                         effectiveBalance: null,
                     },
@@ -222,7 +226,7 @@ describe("connected budget", () => {
             inputs({
                 budgets: Array.from({ length: 601 }, (_, i) => ({
                     ...budget,
-                    id: `${i}`,
+                    id: testId(String(i)),
                     frequency: "month",
                     amount: 1,
                     direction: "income",

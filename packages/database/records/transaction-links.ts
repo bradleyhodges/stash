@@ -1,4 +1,6 @@
-/** Provider transaction IDs are scoped by connection and account. */
+import { toPublicId } from "./identifiers";
+
+/** Local transaction IDs remain scoped by owned connection and account at the destination. */
 export function transactionHref({
     id,
     connectionId,
@@ -9,8 +11,8 @@ export function transactionHref({
     accountId: string;
 }): string {
     const query = new URLSearchParams({
-        connection: connectionId,
-        account: accountId,
+        connection: toPublicId("connection", connectionId),
+        account: toPublicId("account", accountId),
     });
-    return `/transactions/${encodeURIComponent(id)}?${query}`;
+    return `/transactions/${toPublicId("txn", id)}?${query}`;
 }

@@ -27,8 +27,8 @@ function fixture(amount: number, nickname: string | null = null) {
         "Telco broadband manual",
     ].map((description, index) => ({
         id: String(index),
-        user_redbark_id: "connection",
-        account_id: "account",
+        user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+        account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
         date: "2026-10-01",
         description,
         merchant_name: "Telco",
@@ -64,8 +64,8 @@ function fixture(amount: number, nickname: string | null = null) {
         transaction_annotation: [
             {
                 user: "owner",
-                user_redbark_id: "connection",
-                account_id: "account",
+                user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
                 transaction_id: "3",
                 category: "Utilities",
                 note: "",

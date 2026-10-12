@@ -13,7 +13,7 @@ import type {
 import { describe, expect, it } from "vitest";
 
 const rule: TransactionRule = {
-    id: "0b8b91d8-f132-4af2-a668-555fe53270ff",
+    id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
     name: "Internet bills",
     pattern: "telco",
     category: "Utilities",

@@ -1,7 +1,15 @@
 import { DomainError } from "@repo/database/query";
-import type { RecordKind } from "@repo/database/records/links";
+import {
+    fromPublicId,
+    IdentifierError,
+} from "@repo/database/records/identifiers";
+import {
+    type RecordKind,
+    recordResourceKind,
+} from "@repo/database/records/links";
 import { readRecord } from "@repo/database/records/read";
 import type { RecordDetail } from "@repo/database/records/types";
+import { publicRecordDetail } from "@repo/database/records/wire/detail";
 import { notFound, redirect } from "next/navigation";
 import {
     reportWealthFailure,
@@ -23,8 +31,11 @@ export async function RecordPage({
 }) {
     let detail: RecordDetail;
     try {
-        detail = await readRecord(await requireWealthUser(), kind, id);
+        const user = await requireWealthUser();
+        const localId = fromPublicId(recordResourceKind(kind), id);
+        detail = publicRecordDetail(await readRecord(user, kind, localId));
     } catch (error) {
+        if (error instanceof IdentifierError) notFound();
         if (error instanceof DomainError && error.status === 404) notFound();
         if (error instanceof WealthAccessError && error.status === 401)
             redirect("/auth");

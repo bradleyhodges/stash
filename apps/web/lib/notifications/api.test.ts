@@ -95,6 +95,76 @@ describe("notification API boundaries", () => {
         expect(response.headers.get("cache-control")).toContain("no-store");
         expect(mocks.write.mock.calls[0][1].preferences.email).toEqual([]);
     });
+    it("returns public device and delivery identifiers", async () => {
+        const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+        mocks.read.mockResolvedValue({
+            devices: [{ id, label: "Browser" }],
+            history: [{ id, status: "delivered" }],
+        });
+        const response = await personal.GET(
+            new NextRequest("https://stash.test/api/notifications"),
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+            devices: [{ id: `device_${id}` }],
+            history: [{ id: `notification_${id}` }],
+        });
+    });
+    it("returns public admin history and audit IDs, keeps auth user IDs and omits the worker ID", async () => {
+        const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+        mocks.adminRead.mockResolvedValue({
+            users: [{ id: "auth-user" }],
+            history: [{ id }],
+            audit: [{ id }],
+            job: {
+                id: true,
+                failures: 0,
+                last_finished_at: null,
+                last_started_at: null,
+                processed: 0,
+                status: "never_run",
+            },
+        });
+        const response = await admin.GET(
+            new NextRequest("https://stash.test/api/admin/settings"),
+        );
+        expect(response.status).toBe(200);
+        const data = await response.json();
+        expect(data).toMatchObject({
+            users: [{ id: "auth-user" }],
+            history: [{ id: `notification_${id}` }],
+            audit: [{ id: `audit_${id}` }],
+        });
+        expect(data.job).not.toHaveProperty("id");
+    });
+    it("decodes device IDs only after strict public validation", async () => {
+        const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+        for (const invalid of [
+            id,
+            `notification_${id}`,
+            "11111111-1111-4111-8111-111111111111",
+        ]) {
+            expect(
+                (
+                    await personal.POST(
+                        request({ action: "unsubscribe", id: invalid }),
+                    )
+                ).status,
+            ).toBe(400);
+        }
+        expect(mocks.write).not.toHaveBeenCalled();
+        expect(
+            (
+                await personal.POST(
+                    request({ action: "unsubscribe", id: `device_${id}` }),
+                )
+            ).status,
+        ).toBe(200);
+        expect(mocks.write).toHaveBeenCalledWith("verified-user", {
+            action: "unsubscribe",
+            id,
+        });
+    });
     it("surfaces server-side admin denial without reading credentials", async () => {
         mocks.adminRead.mockRejectedValue(
             new NotificationError("Administrator access required", 403),

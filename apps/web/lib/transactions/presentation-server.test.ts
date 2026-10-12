@@ -56,9 +56,9 @@ beforeEach(() => {
     mocks.context.mockResolvedValue({
         employmentDtos: [
             {
-                id: "job",
+                id: "01ARZ3NDEKTSV4RRFFQ69G5FAA",
                 employerName: "Example Employer",
-                employerId: "employer",
+                employerId: "01ARZ3NDEKTSV4RRFFQ69G5FAC",
             },
         ],
         rentalDtos: [
@@ -66,14 +66,14 @@ beforeEach(() => {
                 id: "rental",
                 name: "Rent stream",
                 propertyName: "My property",
-                propertyId: "property",
+                propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FAB",
             },
         ],
     });
 });
 it("links matched bill charges to their source and preserves the bank description", async () => {
     const charge = { ...row("bill"), amount: -100 };
-    const rule = { id: "rule", sourceKey: "budget:internet" };
+    const rule = { id: "rule", sourceKey: "budget:01ARZ3NDEKTSV4RRFFQ69G5FAD" };
     mocks.bills.mockResolvedValue({
         links: new Map([
             [
@@ -101,8 +101,8 @@ it("links matched bill charges to their source and preserves the bank descriptio
         link: {
             prefix: "Payment for",
             name: "Internet",
-            href: "/budget/internet",
-            id: "internet",
+            href: "/budget/budget_01ARZ3NDEKTSV4RRFFQ69G5FAD",
+            id: "budget_01ARZ3NDEKTSV4RRFFQ69G5FAD",
             type: "budget",
         },
     });
@@ -110,7 +110,10 @@ it("links matched bill charges to their source and preserves the bank descriptio
 });
 it("uses existing income matches, property names and raw descriptions", async () => {
     mocks.classify.mockResolvedValue([
-        receipt("salary", { type: "employment", id: "job" }),
+        receipt("salary", {
+            type: "employment",
+            id: "01ARZ3NDEKTSV4RRFFQ69G5FAA",
+        }),
         receipt("rent", { type: "rental", id: "rental" }),
         receipt("ambiguous", null),
     ]);
@@ -128,19 +131,21 @@ it("uses existing income matches, property names and raw descriptions", async ()
     expect(
         rows.every((r) => r.description === "  RAW BANK DESCRIPTION  "),
     ).toBe(true);
-    expect(rows[0].presentation?.logo).toBe("/api/employers/employer/logo");
+    expect(rows[0].presentation?.logo).toBe(
+        "/api/employers/employer_01ARZ3NDEKTSV4RRFFQ69G5FAC/logo",
+    );
     expect(rows[0].presentation?.link).toEqual({
         prefix: "Salary from",
         name: "Example Employer",
-        href: "/income/employment/job",
-        id: "job",
+        href: "/income/employment/employment_01ARZ3NDEKTSV4RRFFQ69G5FAA",
+        id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAA",
         type: "employment",
     });
     expect(rows[1].presentation?.link).toEqual({
         prefix: "Rental income for",
         name: "My property",
-        href: "/property/property",
-        id: "property",
+        href: "/property/property_01ARZ3NDEKTSV4RRFFQ69G5FAB",
+        id: "property_01ARZ3NDEKTSV4RRFFQ69G5FAB",
         type: "property",
     });
     expect(rows[2].presentation?.link).toBeUndefined();

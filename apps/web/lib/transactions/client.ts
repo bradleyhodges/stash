@@ -1,8 +1,7 @@
 "use client";
-import {
-    type CashFlow,
-    type CashFlowFilters,
-    cashFlowFilters,
+import type {
+    CashFlow,
+    CashFlowFilters,
 } from "@repo/database/transactions/cash-flow";
 import {
     type TransactionSelection,
@@ -10,6 +9,7 @@ import {
 } from "@repo/database/transactions/filters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
+import { cashFlowFilters } from "./schemas";
 import type {
     SuggestionState,
     TransactionCommand,

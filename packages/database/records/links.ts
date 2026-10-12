@@ -16,20 +16,26 @@ export const RECORD_PATHS = {
 } as const;
 
 export type RecordKind = keyof typeof RECORD_PATHS;
+export const recordResourceKind = (kind: RecordKind): ResourceKind =>
+    kind === "stripe" ? "connection" : kind;
 export interface RecordLink {
     type: RecordKind;
     id: string;
     href: string;
 }
 
-/** IDs stay opaque; encode delimiters while rejecting browser-normalized dot segments. */
+/** The creation action has its own route; existing records always use public IDs. */
 export function recordHref(type: RecordKind, id: string): string {
-    if (!id.trim() || id === "." || id === "..")
-        throw new Error("Invalid financial record ID");
-    return `${RECORD_PATHS[type]}/${encodeURIComponent(id)}`;
+    return `${RECORD_PATHS[type]}/${id === "new" ? "new" : toPublicId(recordResourceKind(type), id)}`;
 }
 
 /** Links identify records; the destination reader still enforces ownership. */
 export function recordLink(type: RecordKind, id: string): RecordLink {
-    return { type, id, href: recordHref(type, id) };
+    return {
+        type,
+        id: toPublicId(recordResourceKind(type), id),
+        href: recordHref(type, id),
+    };
 }
+
+import { type ResourceKind, toPublicId } from "./identifiers";

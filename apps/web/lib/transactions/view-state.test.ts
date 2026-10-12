@@ -10,19 +10,22 @@ afterEach(() => vi.useRealTimers());
 describe("transaction page selections", () => {
     it("preserves repeated categories, legacy accounts and explicit all-history links", () => {
         const params = new URLSearchParams({
-            account: "legacy",
+            account: "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
             range: "all",
             page: "3",
             limit: "50",
             search: "Coffee",
         });
-        params.append("accounts", "savings");
+        params.append("accounts", "account_01ARZ3NDEKTSV4RRFFQ69G5FA1");
         params.append("categories", "Food, drink");
         params.append("categories", "Housing & bills");
         const state = initialTransactionFilters(params);
         expect(state).toMatchObject({
             account: "",
-            accounts: ["savings", "legacy"],
+            accounts: [
+                "account_01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+            ],
             categories: ["Food, drink", "Housing & bills"],
             from: "",
             to: "",
@@ -32,7 +35,10 @@ describe("transaction page selections", () => {
         const saved = new URL(transactionFilterUrl(state), "https://stash.test")
             .searchParams;
         expect(saved.get("range")).toBe("all");
-        expect(saved.getAll("accounts")).toEqual(["legacy", "savings"]);
+        expect(saved.getAll("accounts")).toEqual([
+            "account_01ARZ3NDEKTSV4RRFFQ69G5FA0",
+            "account_01ARZ3NDEKTSV4RRFFQ69G5FA1",
+        ]);
         expect(saved.getAll("categories")).toEqual([
             "Food, drink",
             "Housing & bills",

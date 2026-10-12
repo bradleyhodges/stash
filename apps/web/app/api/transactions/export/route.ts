@@ -1,4 +1,8 @@
 import { DomainError } from "@repo/database/query";
+import {
+    privateTransactionFilters,
+    publicTransaction,
+} from "@repo/database/records/wire/transactions";
 import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { type NextRequest, NextResponse } from "next/server";
 import {
@@ -34,7 +38,7 @@ export async function GET(request: NextRequest) {
             );
         const rows = await exportTransactions(
             user,
-            parsed.data,
+            privateTransactionFilters(parsed.data),
             request.signal,
         );
         const contentType = {
@@ -42,13 +46,16 @@ export async function GET(request: NextRequest) {
             json: "application/json",
             txt: "text/plain",
         }[format];
-        return new NextResponse(serializeTransactions(rows, format), {
-            headers: {
-                ...headers,
-                "Content-Type": `${contentType}; charset=utf-8`,
-                "Content-Disposition": `attachment; filename="transactions-${new Date().toISOString().slice(0, 10)}.${format}"`,
+        return new NextResponse(
+            serializeTransactions(rows.map(publicTransaction), format),
+            {
+                headers: {
+                    ...headers,
+                    "Content-Type": `${contentType}; charset=utf-8`,
+                    "Content-Disposition": `attachment; filename="transactions-${new Date().toISOString().slice(0, 10)}.${format}"`,
+                },
             },
-        });
+        );
     } catch (error) {
         if (error instanceof WealthAccessError || error instanceof DomainError)
             return NextResponse.json(

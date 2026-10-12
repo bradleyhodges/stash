@@ -42,8 +42,8 @@ vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "" }, figtree: { className: "" } },
 }));
 vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
-const incomeId = "00000000-0000-4000-8000-000000000001";
-const billId = "00000000-0000-4000-8000-000000000002";
+const incomeId = "budget_01ARZ3NDEKTSV4RRFFQ69G5FA0";
+const billId = "budget_01ARZ3NDEKTSV4RRFFQ69G5FA1";
 const plan = allocateBudget(
     composeBudgetPlan(
         {
@@ -86,8 +86,8 @@ const plan = allocateBudget(
     [],
     [],
 );
-plan.categories = ["Insurance", "Pets"].map((name) => ({
-    id: name,
+plan.categories = ["Insurance", "Pets"].map((name, index) => ({
+    id: `category_01ARZ3NDEKTSV4RRFFQ69G5FA${index}`,
     name,
     group: "Group",
     colour: null,
@@ -285,14 +285,14 @@ describe("budget table display preferences", () => {
         await act(async () => session.beginEdit());
         await act(async () =>
             session.updateItem({
-                sourceKey: "budget:weekly",
+                sourceKey: "budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FA3",
                 category: "Home & utilities",
                 merchant: "",
                 accountId: null,
                 fundingSourceKey: null,
                 priority: "flexible",
                 budget: {
-                    id: "weekly",
+                    id: "budget_01ARZ3NDEKTSV4RRFFQ69G5FA3",
                     name: "Weekly bill",
                     amount: 50,
                     frequency: "week",
@@ -307,7 +307,9 @@ describe("budget table display preferences", () => {
         );
         expect(payment.value).toBe("50.00");
         expect(
-            element('[data-budget-item="budget:weekly"]').textContent,
+            element(
+                '[data-budget-item="budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FA3"]',
+            ).textContent,
         ).toContain("68.4%");
         await input(
             'input[aria-label="Weekly bill payment amount in AUD"]',
@@ -315,7 +317,9 @@ describe("budget table display preferences", () => {
         );
         expect(session.preview?.monthlyExpenses).toBe(533.33);
         expect(
-            element('[data-budget-item="budget:weekly"]').textContent,
+            element(
+                '[data-budget-item="budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FA3"]',
+            ).textContent,
         ).toContain("81.3%");
         expect(mocks.save).not.toHaveBeenCalled();
     });
@@ -424,7 +428,7 @@ describe("budget editor", () => {
         );
         await act(async () =>
             session.updateRule({
-                id: "00000000-0000-4000-8000-000000000003",
+                id: "matching_rule_01ARZ3NDEKTSV4RRFFQ69G5FA2",
                 sourceKey: `budget:${incomeId}`,
                 name: "Draft matching rule",
                 currency: "AUD",
@@ -445,8 +449,12 @@ describe("budget editor", () => {
         await act(async () =>
             session.updateItem({
                 ...original.items[1],
-                sourceKey: "budget:new",
-                budget: { ...budget, id: "new", amount: 500 },
+                sourceKey: "budget:budget_01ARZ3NDEKTSV4RRFFQ69G5FA4",
+                budget: {
+                    ...budget,
+                    id: "budget_01ARZ3NDEKTSV4RRFFQ69G5FA4",
+                    amount: 500,
+                },
             }),
         );
         await act(async () => session.saveColumns(["monthly"]));

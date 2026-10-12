@@ -9,6 +9,7 @@ vi.mock("@repo/database/server", () => ({
     createSupabaseServiceClient: mocks.client,
 }));
 const { readWealth } = await import("@repo/database/wealth/read");
+const testId = (value: number) => value.toString().padStart(26, "0");
 
 function fixture(tables: Record<string, object[]>) {
     const owners: [string, string][] = [];
@@ -51,7 +52,7 @@ describe("wealth read contract", () => {
         const owners = fixture({
             other_asset: [
                 {
-                    id: "asset",
+                    id: testId(1),
                     name: "Watch",
                     currency: "AUD",
                     purchase_value: 100,
@@ -63,7 +64,7 @@ describe("wealth read contract", () => {
             ],
             liability: [
                 {
-                    id: "debt",
+                    id: testId(2),
                     name: "Loan",
                     wealth_type: "personal",
                     currency: "AUD",
@@ -80,7 +81,7 @@ describe("wealth read contract", () => {
             ],
             holding: [
                 {
-                    id: "holding",
+                    id: testId(3),
                     symbol: "ABC",
                     name: "Holding",
                     type: "share",
@@ -92,7 +93,7 @@ describe("wealth read contract", () => {
             ],
             super_account: [
                 {
-                    id: "super",
+                    id: testId(4),
                     name: "Fund",
                     currency: "AUD",
                     balance: 100,
@@ -101,7 +102,7 @@ describe("wealth read contract", () => {
             ],
             budget: [
                 {
-                    id: "bill",
+                    id: testId(5),
                     name: "Internet",
                     direction: "expense",
                     amount: 10,
@@ -112,7 +113,7 @@ describe("wealth read contract", () => {
             ],
             wealth_goal: [
                 {
-                    id: "goal",
+                    id: testId(6),
                     name: "Savings",
                     currency: "AUD",
                     target_amount: 100,
@@ -122,8 +123,8 @@ describe("wealth read contract", () => {
             ],
             trade: [
                 {
-                    id: "trade",
-                    holding_id: "holding",
+                    id: testId(7),
+                    holding_id: testId(3),
                     side: "buy",
                     units: 1,
                     price: 1,
@@ -133,8 +134,8 @@ describe("wealth read contract", () => {
             ],
             dividend: [
                 {
-                    id: "dividend",
-                    holding_id: "holding",
+                    id: testId(8),
+                    holding_id: testId(3),
                     amount: 1,
                     franking: 0,
                     withheld: 0,
@@ -143,8 +144,8 @@ describe("wealth read contract", () => {
             ],
             super_contribution: [
                 {
-                    id: "contribution",
-                    account_id: "super",
+                    id: testId(9),
+                    account_id: testId(4),
                     type: "employer",
                     amount: 1,
                     tax: 0,
@@ -153,8 +154,8 @@ describe("wealth read contract", () => {
             ],
             liability_payment: [
                 {
-                    id: "payment",
-                    liability_id: "debt",
+                    id: testId(10),
+                    liability_id: testId(2),
                     principal: 1,
                     interest: 0,
                     fees: 0,
@@ -163,8 +164,8 @@ describe("wealth read contract", () => {
             ],
             asset_valuation: [
                 {
-                    id: "valuation",
-                    asset_id: "asset",
+                    id: testId(11),
+                    asset_id: testId(1),
                     kind: "other",
                     value: 100,
                     date,
@@ -172,22 +173,22 @@ describe("wealth read contract", () => {
             ],
         });
         const state = wealthStateSchema.parse(await readWealth("owner"));
-        expect(state.budgets[0].href).toBe("/budget/bill");
-        expect(state.goals[0].href).toBe("/goals/goal");
+        expect(state.budgets[0].href).toBe(`/budget/budget_${testId(5)}`);
+        expect(state.goals[0].href).toBe(`/goals/goal_${testId(6)}`);
         expect(state.trades[0].links).toEqual({
-            holding: recordLink("holding", "holding"),
+            holding: recordLink("holding", testId(3)),
         });
         expect(state.dividends[0].links).toEqual({
-            holding: recordLink("holding", "holding"),
+            holding: recordLink("holding", testId(3)),
         });
         expect(state.superContributions[0].links).toEqual({
-            super: recordLink("super", "super"),
+            super: recordLink("super", testId(4)),
         });
         expect(state.liabilityPayments[0].links).toEqual({
-            liability: recordLink("liability", "debt"),
+            liability: recordLink("liability", testId(2)),
         });
         expect(state.valuations[0].links).toEqual({
-            asset: recordLink("asset", "asset"),
+            asset: recordLink("asset", testId(1)),
         });
         expect(owners.length).toBeGreaterThan(10);
         expect(owners.every(([, user]) => user === "owner")).toBe(true);

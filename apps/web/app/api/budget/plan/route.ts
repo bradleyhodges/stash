@@ -1,10 +1,15 @@
 import { readBudgetPlan } from "@repo/database/budget/read";
-import { budgetPlanCommandSchema } from "@repo/database/budget/schemas";
 import { writeBudgetPlan } from "@repo/database/budget/write";
 import { DomainError } from "@repo/database/query";
+import {
+    privateBudgetCommand,
+    publicAllocationPlan,
+    publicBudgetResult,
+} from "@repo/database/records/wire/budget";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
+import { budgetPlanCommandSchema } from "@/lib/wealth/budget-schemas";
 import {
     readWealthJson,
     validWealthCsrf,
@@ -27,7 +32,14 @@ export async function GET(request: Request) {
                 { status: 400, headers },
             );
         return NextResponse.json(
-            await readBudgetPlan(user, parsed.data, undefined, request.signal),
+            publicAllocationPlan(
+                await readBudgetPlan(
+                    user,
+                    parsed.data,
+                    undefined,
+                    request.signal,
+                ),
+            ),
             { headers },
         );
     } catch (error) {
@@ -68,9 +80,15 @@ export async function POST(request: NextRequest) {
                 { error: "Check the allocation fields" },
                 { status: 400, headers },
             );
-        return NextResponse.json(await writeBudgetPlan(user, parsed.data), {
-            headers,
-        });
+        return NextResponse.json(
+            publicBudgetResult(
+                parsed.data,
+                await writeBudgetPlan(user, privateBudgetCommand(parsed.data)),
+            ),
+            {
+                headers,
+            },
+        );
     } catch (error) {
         if (error instanceof WealthAccessError || error instanceof DomainError)
             return NextResponse.json(

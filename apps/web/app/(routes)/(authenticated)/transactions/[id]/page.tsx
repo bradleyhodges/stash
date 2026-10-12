@@ -1,4 +1,9 @@
 import { DomainError } from "@repo/database/query";
+import { fromPublicId } from "@repo/database/records/identifiers";
+import {
+    publicTransaction,
+    publicTransactionCategory,
+} from "@repo/database/records/wire/transactions";
 import { notFound } from "next/navigation";
 import { TextLink } from "@/app/components/wealth/shared/text-link";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
@@ -20,13 +25,23 @@ export default async function Page({
     )
         notFound();
     const user = await requireWealthUser();
+    let identity: { id: string; connectionId: string; accountId: string };
+    try {
+        identity = {
+            id: fromPublicId("txn", id),
+            connectionId: fromPublicId("connection", query.connection),
+            accountId: fromPublicId("account", query.account),
+        };
+    } catch {
+        notFound();
+    }
     let detail: Awaited<ReturnType<typeof readTransaction>>;
     try {
-        detail = await readTransaction(user, {
-            id,
-            connectionId: query.connection,
-            accountId: query.account,
-        });
+        const raw = await readTransaction(user, identity);
+        detail = {
+            transaction: publicTransaction(raw.transaction),
+            categories: raw.categories.map(publicTransactionCategory),
+        };
     } catch (error) {
         if (error instanceof DomainError && error.status === 404) notFound();
         reportWealthFailure("transaction_detail");

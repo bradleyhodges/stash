@@ -85,4 +85,24 @@ describe("wealth authenticated owner", () => {
             "secret SQL data",
         );
     });
+    it("decodes the account ID for owned writes and encodes the resulting ID", async () => {
+        const id = "01M4QMYT73B7FANB0FQAXJ26CM";
+        const command = {
+            action: "account.nickname",
+            requestId: "66b60f01-2c29-481b-826f-92b91f701b30",
+            id: `account_${id}`,
+            nickname: "Credit Card",
+        } as const;
+        mocks.write.mockResolvedValue({ success: true, id });
+        await expect(executeWealthCommand("owner", command)).resolves.toEqual({
+            success: true,
+            id: command.id,
+        });
+        expect(mocks.write).toHaveBeenCalledWith("owner", { ...command, id });
+        mocks.write.mockClear();
+        await expect(
+            executeWealthCommand("owner", { ...command, id }),
+        ).rejects.toMatchObject({ status: 400 });
+        expect(mocks.write).not.toHaveBeenCalled();
+    });
 });

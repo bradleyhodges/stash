@@ -161,7 +161,7 @@ export interface IncomeReceipt {
 export interface StripeConnection {
     href?: string;
     id: string;
-    accountId: string;
+    remoteId: string;
     name: string;
     livemode: boolean;
     disabledAt: string | null;

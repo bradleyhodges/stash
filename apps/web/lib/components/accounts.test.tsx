@@ -33,7 +33,7 @@ vi.mock("@/lib/wealth/client", () => ({
 
 const accounts: BankAccount[] = [
     {
-        id: "everyday",
+        id: "account_01M4QMYT73B7FANB0FQAXJ2601",
         name: "Everyday",
         type: "transaction",
         currency: "AUD",
@@ -44,7 +44,7 @@ const accounts: BankAccount[] = [
         observedAt: new Date().toISOString(),
     },
     {
-        id: "saver",
+        id: "account_01M4QMYT73B7FANB0FQAXJ2602",
         name: "Saver",
         type: "savings",
         currency: "AUD",
@@ -55,7 +55,7 @@ const accounts: BankAccount[] = [
         observedAt: "2020-01-01T00:00:00Z",
     },
     {
-        id: "travel",
+        id: "account_01M4QMYT73B7FANB0FQAXJ2603",
         name: "Travel",
         type: "transaction",
         currency: "USD",
@@ -168,7 +168,7 @@ it("saves a nickname from an action separate from the transaction link", async (
     await act(async () => button("Save").click());
     expect(save).toHaveBeenCalledWith({
         action: "account.nickname",
-        id: "everyday",
+        id: "account_01M4QMYT73B7FANB0FQAXJ2601",
         nickname: "Daily spending",
         requestId: expect.any(String),
     });
@@ -244,9 +244,9 @@ describe("Accounts", () => {
         expect(query).toHaveBeenCalledTimes(1);
         expect(accountLinks().map((link) => link.getAttribute("href"))).toEqual(
             [
-                "/transactions?account=everyday",
-                "/transactions?account=saver",
-                "/transactions?account=travel",
+                "/transactions?account=account_01M4QMYT73B7FANB0FQAXJ2601",
+                "/transactions?account=account_01M4QMYT73B7FANB0FQAXJ2602",
+                "/transactions?account=account_01M4QMYT73B7FANB0FQAXJ2603",
             ],
         );
         expect(accountLinks()[0].textContent).not.toContain("(AUD)");
@@ -263,7 +263,7 @@ describe("Accounts", () => {
         await choose("Account type", "Savings");
         await choose("Balance status", "Needs attention");
         expect(accountLinks().map((link) => link.id)).toEqual([
-            "account-saver",
+            "account-account_01M4QMYT73B7FANB0FQAXJ2602",
         ]);
         await act(async () => button("Clear filters").click());
         expect(accountLinks()).toHaveLength(3);
@@ -354,7 +354,11 @@ describe("Accounts", () => {
         );
     });
     it("seeks a linked account on the next page and focuses its mounted row", async () => {
-        window.history.replaceState(null, "", "/accounts#account-travel");
+        window.history.replaceState(
+            null,
+            "",
+            "/accounts#account-account_01M4QMYT73B7FANB0FQAXJ2603",
+        );
         query.mockImplementation((page: number) => ({
             ...state,
             refetch,
@@ -367,7 +371,9 @@ describe("Accounts", () => {
         }));
         await render();
         expect(query).toHaveBeenLastCalledWith(2);
-        expect(document.activeElement?.id).toBe("account-travel");
+        expect(document.activeElement?.id).toBe(
+            "account-account_01M4QMYT73B7FANB0FQAXJ2603",
+        );
         expect(document.activeElement?.hasAttribute("data-linked-record")).toBe(
             true,
         );

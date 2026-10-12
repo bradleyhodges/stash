@@ -36,9 +36,9 @@ const categories: TransactionCategory[] = [
     },
 ];
 const transaction: Transaction = {
-    id: "payment",
-    connectionId: "connection",
-    accountId: "account",
+    id: "txn_01M4QMYT73B7FANB0FQAXJ2601",
+    connectionId: "connection_01M4QMYT73B7FANB0FQAXJ2601",
+    accountId: "account_01M4QMYT73B7FANB0FQAXJ2601",
     accountName: "Everyday",
     date: "2026-10-10",
     description: "PAYPAL *USENETBLOCK 123456",

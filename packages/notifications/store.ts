@@ -178,7 +178,9 @@ export async function readAdminSettings(userId: string, page = 1) {
             .then(check),
         db
             .from("notification_job")
-            .select("*")
+            .select(
+                "failures,last_finished_at,last_started_at,processed,status",
+            )
             .eq("id", true)
             .abortSignal(timeout())
             .single()

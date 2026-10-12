@@ -14,8 +14,8 @@ const { readBillRulesInTransaction } = await import(
 );
 
 const rule: BillMatchingRule = {
-    id: "fb5c865c-8c47-44f1-819d-b9fbd941a070",
-    sourceKey: "budget:internet",
+    id: "01M4QMYT73B7FANB0FQAXJ2601",
+    sourceKey: "budget:01M4QMYT73B7FANB0FQAXJ2602",
     name: "Internet",
     enabled: true,
     currency: "AUD",
@@ -26,13 +26,15 @@ const rule: BillMatchingRule = {
     intervalDays: 30,
     intervalToleranceDays: 5,
     descriptionKeywords: [],
-    links: { source: recordLink("budget", "internet") },
+    links: { source: recordLink("budget", "01M4QMYT73B7FANB0FQAXJ2602") },
     seedTransactions: [
         {
-            connectionId: "connection",
-            accountId: "bank",
-            transactionId: "charge",
-            links: { account: recordLink("account", "bank") },
+            connectionId: "01M4QMYT73B7FANB0FQAXJ2603",
+            accountId: "01M4QMYT73B7FANB0FQAXJ2604",
+            transactionId: "01M4QMYT73B7FANB0FQAXJ2605",
+            links: {
+                account: recordLink("account", "01M4QMYT73B7FANB0FQAXJ2604"),
+            },
         },
     ],
 };
@@ -62,9 +64,9 @@ describe("bill record links", () => {
             }).matchingRules,
         ).toEqual([input]);
         expect(transactionIdentityInput(rule.seedTransactions[0])).toEqual({
-            connectionId: "connection",
-            accountId: "bank",
-            transactionId: "charge",
+            connectionId: "01M4QMYT73B7FANB0FQAXJ2603",
+            accountId: "01M4QMYT73B7FANB0FQAXJ2604",
+            transactionId: "01M4QMYT73B7FANB0FQAXJ2605",
         });
         expect(
             billMatchingCommandSchema.safeParse({
