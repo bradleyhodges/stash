@@ -56,6 +56,7 @@ export function BudgetPage() {
                                 />
                                 Overview
                             </TabsTrigger>
+
                             <TabsTrigger value="items">
                                 <IconTable stroke={2} aria-hidden="true" />
                                 Budget items
@@ -63,6 +64,7 @@ export function BudgetPage() {
                         </TabsList>
                         <BudgetTabsAside />
                     </div>
+
                     <TabsContent value="overview">
                         <BudgetPlanContent>
                             <BudgetOverview
@@ -237,28 +239,10 @@ export function BudgetPage() {
                             </BudgetOverview>
                         </BudgetPlanContent>
                     </TabsContent>
+
                     <TabsContent value="items">
                         <BudgetPlanContent>
-                            <BudgetItems
-                                sectionHeader={
-                                    <SectionHeader>
-                                        <div>
-                                            <SectionTitle>
-                                                One connected plan
-                                            </SectionTitle>
-                                            <SectionDescription>
-                                                Income and repayments update
-                                                from their original records.
-                                                Organise each item by category
-                                                and the account it uses.
-                                            </SectionDescription>
-                                        </div>
-                                        <TextLink href="/bills">
-                                            Open bills calendar
-                                        </TextLink>
-                                    </SectionHeader>
-                                }
-                            />
+                            <BudgetItems />
                         </BudgetPlanContent>
                     </TabsContent>
                 </Tabs>

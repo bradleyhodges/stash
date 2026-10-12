@@ -19,7 +19,10 @@ export function SelectItem({
     return (
         <BaseSelectItem
             data-haptic="selection"
-            className={cn("cursor-pointer transition-colors", className)}
+            className={cn(
+                "cursor-pointer text-base transition-colors",
+                className,
+            )}
             {...props}
         />
     );
@@ -51,32 +54,23 @@ export function SelectTrigger({
     arrowClassName?: string;
     containerClassName?: string;
 }) {
-    if (!appearance && !arrowClassName && !containerClassName) {
-        return (
-            <BaseSelectTrigger className={className} {...props}>
-                {children}
-            </BaseSelectTrigger>
-        );
-    }
+    // if (!appearance && !arrowClassName && !containerClassName) {
+    //     return (
+    //         <BaseSelectTrigger className={cn("h-9", className)} {...props}>
+    //             {children}
+    //         </BaseSelectTrigger>
+    //     );
+    // }
+
     return (
         <div
             data-slot="input-container"
-            className={cn(
-                "group relative w-full",
-                appearance === "compact" ? "h-10.5" : "h-13",
-                containerClassName,
-            )}
+            className={cn("group relative h-9 w-full", containerClassName)}
         >
             <BaseSelectTrigger
                 className={cn(
                     "peer group/select-trigger relative z-20 h-[inherit] w-full transition-[border-color,box-shadow,background-color] duration-200 data-placeholder:text-slate-400 [&>svg:last-child]:hidden",
-                    appearance === "auth"
-                        ? "rounded-md bg-transparent px-3 py-1 text-base"
-                        : "rounded-xl border-slate-300 bg-white focus-visible:ring-ring",
-                    appearance !== "auth" &&
-                        (appearance === "compact"
-                            ? "px-3.5 py-1 text-base"
-                            : "p-4 text-[16px] md:text-lg"),
+                    "rounded-lg px-3.5 py-0 text-[16px] placeholder:text-sm md:text-base",
                     className,
                 )}
                 {...props}
@@ -91,6 +85,7 @@ export function SelectTrigger({
                     />
                 </span>
             </BaseSelectTrigger>
+
             <div
                 aria-hidden="true"
                 data-slot="input-border"

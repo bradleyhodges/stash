@@ -171,12 +171,14 @@ export function ListSelectField({
                     id={id}
                     aria-describedby={hint ? `${id}-hint` : undefined}
                     className={cn(
-                        "h-11! w-full min-w-0 font-medium text-[16px]! data-placeholder:text-muted-foreground",
+                        "w-full min-w-0 font-semibold text-base data-placeholder:text-muted-foreground",
+                        /** If the current value is "all", we will treat it as a placeholder */
+                        // value === "all" && "data-placeholder:text-kumo-subtle",
                         className,
                     )}
                 >
                     {icon && icon}
-                    <SelectValue className="text-[16px]" />
+                    <SelectValue className="" />
                 </SelectTrigger>
 
                 <SelectContent position="popper">

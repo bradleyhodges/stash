@@ -25,7 +25,7 @@ const initialFilters: BudgetItemFilters = {
     account: "all",
 };
 
-export function BudgetItems({ sectionHeader }: { sectionHeader: ReactNode }) {
+export function BudgetItems() {
     const { data } = useBudgetPagePlan();
     const [filters, setFilters] = useState(initialFilters);
     const [page, setPage] = useState(1);
@@ -59,36 +59,26 @@ export function BudgetItems({ sectionHeader }: { sectionHeader: ReactNode }) {
     const linkedCount = entries.filter(
         (entry) => entry.source !== "budget",
     ).length;
+
     return (
-        <Section>
-            {sectionHeader}
+        <section>
+            <BudgetFilters
+                filters={filters}
+                entries={entries}
+                accounts={data.accounts}
+                count={filtered.length}
+                hasFilters={hasFilters}
+                onChange={(field, value) => {
+                    setFilters((current) => ({
+                        ...current,
+                        [field]: value,
+                    }));
+                    setPage(1);
+                }}
+                onReset={reset}
+            />
+
             <SectionContent className="space-y-0 p-0 sm:p-0">
-                <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b px-4 py-3 text-sm">
-                    <ToneBadge tone="blue">
-                        {linkedCount} linked{" "}
-                        {linkedCount === 1 ? "source" : "sources"}
-                    </ToneBadge>
-                    <span className="text-kumo-subtle">
-                        Manage <TextLink href="/income">income</TextLink> or{" "}
-                        <TextLink href="/liabilities">loan repayments</TextLink>{" "}
-                        at the source.
-                    </span>
-                </div>
-                <BudgetFilters
-                    filters={filters}
-                    entries={entries}
-                    accounts={data.accounts}
-                    count={filtered.length}
-                    hasFilters={hasFilters}
-                    onChange={(field, value) => {
-                        setFilters((current) => ({
-                            ...current,
-                            [field]: value,
-                        }));
-                        setPage(1);
-                    }}
-                    onReset={reset}
-                />
                 {visible.length ? (
                     <Table>
                         <TableHeader>
@@ -149,7 +139,19 @@ export function BudgetItems({ sectionHeader }: { sectionHeader: ReactNode }) {
                     hasMore={page * 50 < filtered.length}
                     onPage={setPage}
                 />
+
+                <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b px-4 py-3 text-sm">
+                    <ToneBadge tone="blue">
+                        {linkedCount} linked{" "}
+                        {linkedCount === 1 ? "source" : "sources"}
+                    </ToneBadge>
+                    <span className="text-kumo-subtle">
+                        Manage <TextLink href="/income">income</TextLink> or{" "}
+                        <TextLink href="/liabilities">loan repayments</TextLink>{" "}
+                        at the source.
+                    </span>
+                </div>
             </SectionContent>
-        </Section>
+        </section>
     );
 }

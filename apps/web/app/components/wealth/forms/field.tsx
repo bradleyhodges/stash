@@ -80,7 +80,7 @@ export function Field({
             ) : (
                 <Input
                     {...control}
-                    className={cn("h-11 text-[16px]!", className)}
+                    className={cn("h-9", className)}
                     {...props}
                 />
             )}

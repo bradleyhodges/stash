@@ -39,6 +39,7 @@ export function FormFilters({
     const accountTypes = [...new Set(accounts.map((account) => account.type))]
         .filter(Boolean)
         .sort((a, b) => accountTypeLabel(a).localeCompare(accountTypeLabel(b)));
+
     return (
         <div className="flex flex-wrap items-end gap-3 border-kumo-line border-b p-2 sm:p-3">
             <div className="flex min-w-0 flex-1 basis-full flex-wrap gap-3 xl:basis-auto">
@@ -60,6 +61,7 @@ export function FormFilters({
                     className="z-10 pl-9"
                     containerClassName="min-w-0 basis-full xl:min-w-52 xl:flex-1 xl:basis-auto"
                 />
+
                 <ListSelectField
                     label="Account type"
                     groupLabel="Account type"
@@ -80,6 +82,7 @@ export function FormFilters({
                         })),
                     ]}
                 />
+
                 <ListSelectField
                     label="Balance status"
                     groupLabel="Balance status"
@@ -101,6 +104,7 @@ export function FormFilters({
                     ]}
                 />
             </div>
+
             <div className="flex flex-wrap gap-2">
                 {(filters.search ||
                     filters.type ||
