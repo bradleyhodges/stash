@@ -81,6 +81,9 @@ export interface Liability {
 export interface BankAccount {
     id: string;
     name: string;
+    /** User label, separate from the provider's name; absent on older responses. */
+    nickname?: string | null;
+    bankName?: string;
     type: string;
     currency: string;
     number: string | null;
@@ -273,6 +276,7 @@ export type FinanceInput =
     | { mode: "new"; liability: LiabilityInput };
 /** Every mutation has a caller-generated UUID key; retries must reuse the same key/body. */
 export type WealthCommand = { requestId: string } & (
+    | { action: "account.nickname"; id: string; nickname: string | null }
     | { action: "asset.create"; asset: AssetInput; finance: FinanceInput }
     | {
           action: "asset.update";

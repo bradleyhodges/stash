@@ -140,6 +140,12 @@ export const wealthCommandSchema = z
     .discriminatedUnion("action", [
         z.strictObject({
             ...base,
+            action: z.literal("account.nickname"),
+            id,
+            nickname: optionalText(80),
+        }),
+        z.strictObject({
+            ...base,
             action: z.literal("asset.create"),
             asset,
             finance: z.discriminatedUnion("mode", [
@@ -346,6 +352,8 @@ export const wealthStateSchema = z.object({
         z.object({
             id,
             name: z.string(),
+            nickname: z.string().nullable().optional(),
+            bankName: z.string().optional(),
             number: z.string().nullable(),
             type: z.string(),
             currency: z.string(),

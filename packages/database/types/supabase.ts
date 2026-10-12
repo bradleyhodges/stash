@@ -1582,6 +1582,7 @@ export type Database = {
                     is_livemode: boolean | null;
                     last_updated_at: string | null;
                     name: string | null;
+                    nickname: string | null;
                     observed_at: string | null;
                     payload: Json | null;
                     provider: string | null;
@@ -1605,6 +1606,7 @@ export type Database = {
                     is_livemode?: boolean | null;
                     last_updated_at?: string | null;
                     name?: string | null;
+                    nickname?: string | null;
                     observed_at?: string | null;
                     payload?: Json | null;
                     provider?: string | null;
@@ -1628,6 +1630,7 @@ export type Database = {
                     is_livemode?: boolean | null;
                     last_updated_at?: string | null;
                     name?: string | null;
+                    nickname?: string | null;
                     observed_at?: string | null;
                     payload?: Json | null;
                     provider?: string | null;
