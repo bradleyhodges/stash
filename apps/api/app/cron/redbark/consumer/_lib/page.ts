@@ -156,7 +156,7 @@ export function pageCommit(
         return {
             records,
             children: discovered,
-            state: { windows, page, visited },
+            state: { ...(windows ? { windows } : {}), page, visited },
             complete: false,
         };
     }

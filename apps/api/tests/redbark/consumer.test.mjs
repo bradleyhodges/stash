@@ -229,6 +229,34 @@ test("scope evaluation recognizes write-implies-read without inventing write acc
     assert.equal(hasScope({ key: null }, "events:read"), true);
 });
 
+test("non-windowed pagination checkpoints contain only JSON values and resume to completion", () => {
+    const spec = job(
+        "list_institutions",
+        { query: { provider: "fiskil", limit: 100 } },
+        "institution",
+        "",
+        false,
+    );
+    const expected = new URL("https://api.redbark.com/v2/institutions");
+    const first = pageCommit(
+        task(spec),
+        list([], "?page=next"),
+        meta,
+        expected,
+        started,
+    );
+    // The database command validates JSON before serializing; undefined is rejected there.
+    assert.deepEqual(first.state, JSON.parse(JSON.stringify(first.state)));
+    assert.equal(first.complete, false);
+    const resumed = task(spec, first.state);
+    assert.deepEqual(requestInput(resumed), {
+        query: { provider: "fiskil", limit: 100, page: "next" },
+    });
+    const last = pageCommit(resumed, list(), meta, expected, started);
+    assert.equal(last.complete, true);
+    assert.deepEqual(last.state, {});
+});
+
 test("pagination stores opaque tokens and preserves immutable account/date filters", () => {
     const t = transactionTask();
     const commit = pageCommit(
