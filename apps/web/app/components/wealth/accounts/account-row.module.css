@@ -1,0 +1,43 @@
+.row::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background-color: color-mix(
+        in srgb,
+        var(--color-yellow-300) 35%,
+        transparent
+    );
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+}
+
+:global(.dark) .row::before {
+    background-color: color-mix(
+        in srgb,
+        var(--color-yellow-400) 18%,
+        transparent
+    );
+}
+
+.row[data-linked-record]::before {
+    animation: linkedRecordHighlight
+        var(--linked-record-highlight-duration, 500ms) ease-out;
+}
+
+@keyframes linkedRecordHighlight {
+    0%,
+    25% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .row[data-linked-record]::before {
+        animation: none;
+        opacity: 1;
+    }
+}

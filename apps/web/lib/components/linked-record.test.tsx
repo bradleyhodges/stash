@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { useLinkedRecord } from "../wealth/use-linked-record";
@@ -11,17 +11,20 @@ function Collection({
     page = 1,
     hasMore = false,
     id,
+    highlightDurationMs,
 }: {
     ready?: boolean;
     page?: number;
     hasMore?: boolean;
     id?: string;
+    highlightDurationMs?: number;
 }) {
     const missing = useLinkedRecord({
         prefix: "account",
         ready,
         pagination: { page, hasMore },
         onPage,
+        highlightDurationMs,
     });
     return (
         <>
@@ -46,6 +49,7 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.useRealTimers();
 });
 it("waits for fetched content, then scrolls and focuses the record only once", async () => {
     await act(async () => root.render(<Collection ready={false} />));
@@ -93,6 +97,145 @@ it("clears the previous highlight when the hash is removed", async () => {
         window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(container.querySelector("[data-linked-record]")).toBeNull();
+});
+it("starts the temporary highlight only after an asynchronously loaded target mounts", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () =>
+        root.render(<Collection ready={false} highlightDurationMs={500} />),
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    await act(async () => vi.advanceTimersByTime(1000));
+    await act(async () =>
+        root.render(
+            <Collection id="account-saver" highlightDurationMs={500} />,
+        ),
+    );
+    const record = document.getElementById("account-saver");
+    expect(record?.hasAttribute("data-linked-record")).toBe(true);
+    expect(
+        record?.style.getPropertyValue("--linked-record-highlight-duration"),
+    ).toBe("500ms");
+    expect(scroll).toHaveBeenCalledWith({ block: "center" });
+    expect(document.activeElement).toBe(record);
+
+    await act(async () => vi.advanceTimersByTime(250));
+    await act(async () =>
+        root.render(
+            <Collection id="account-saver" highlightDurationMs={500} />,
+        ),
+    );
+    await act(async () => vi.advanceTimersByTime(249));
+    expect(record?.hasAttribute("data-linked-record")).toBe(true);
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(record?.hasAttribute("data-linked-record")).toBe(false);
+    expect(
+        record?.style.getPropertyValue("--linked-record-highlight-duration"),
+    ).toBe("");
+    expect(document.activeElement).toBe(record);
+    expect(scroll).toHaveBeenCalledTimes(1);
+});
+it("keeps seeking later pages without starting the highlight while fetching", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () =>
+        root.render(<Collection hasMore highlightDurationMs={500} />),
+    );
+    expect(onPage).toHaveBeenLastCalledWith(2);
+    await act(async () =>
+        root.render(
+            <Collection
+                page={2}
+                ready={false}
+                hasMore
+                highlightDurationMs={500}
+            />,
+        ),
+    );
+    expect(onPage).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    await act(async () =>
+        root.render(<Collection page={2} hasMore highlightDurationMs={500} />),
+    );
+    expect(onPage).toHaveBeenLastCalledWith(3);
+    await act(async () =>
+        root.render(
+            <Collection
+                page={3}
+                id="account-saver"
+                highlightDurationMs={500}
+            />,
+        ),
+    );
+    expect(onPage).toHaveBeenCalledTimes(2);
+    expect(document.activeElement?.id).toBe("account-saver");
+    await act(async () => vi.advanceTimersByTime(0));
+    expect(vi.getTimerCount()).toBe(1);
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(container.querySelector("[data-linked-record]")).toBeNull();
+});
+it("can focus and highlight the same account again after another navigation event", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () =>
+        root.render(
+            <Collection id="account-saver" highlightDurationMs={500} />,
+        ),
+    );
+    await act(async () => vi.advanceTimersByTime(500));
+    await act(async () =>
+        window.dispatchEvent(new HashChangeEvent("hashchange")),
+    );
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(document.activeElement?.hasAttribute("data-linked-record")).toBe(
+        true,
+    );
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(container.querySelector("[data-linked-record]")).toBeNull();
+});
+it("cancels a temporary highlight when the hash is removed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () =>
+        root.render(
+            <Collection id="account-saver" highlightDurationMs={500} />,
+        ),
+    );
+    await act(async () => vi.advanceTimersByTime(0));
+    expect(vi.getTimerCount()).toBe(1);
+    await act(async () => {
+        window.history.replaceState(null, "", "/accounts");
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(container.querySelector("[data-linked-record]")).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+});
+it("removes temporary highlights and pending timers when the collection unmounts", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () =>
+        root.render(
+            <StrictMode>
+                <Collection id="account-saver" highlightDurationMs={500} />
+            </StrictMode>,
+        ),
+    );
+    const record = document.getElementById("account-saver");
+    expect(record?.hasAttribute("data-linked-record")).toBe(true);
+    await act(async () => vi.advanceTimersByTime(0));
+    expect(vi.getTimerCount()).toBe(1);
+    await act(async () => root.render(null));
+    await act(async () => vi.advanceTimersByTime(0));
+    expect(record?.hasAttribute("data-linked-record")).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    await act(async () =>
+        window.dispatchEvent(new HashChangeEvent("hashchange")),
+    );
+    expect(vi.getTimerCount()).toBe(0);
+});
+it("preserves persistent highlighting for collections that do not opt in", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => root.render(<Collection id="account-saver" />));
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(document.activeElement?.hasAttribute("data-linked-record")).toBe(
+        true,
+    );
+    expect(vi.getTimerCount()).toBe(0);
 });
 it.each(["", "#property-saver", "#account-%E0%A4%A"])(
     "ignores unrelated or malformed hashes: %s",

@@ -4,6 +4,7 @@ import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { money } from "@/lib/wealth/format";
 import type { BankAccount } from "@/lib/wealth/types";
 import { Status } from "../shared/status";
+import styles from "./account-row.module.css";
 import { AccountNicknameDialog } from "./nickname-dialog";
 
 export function AccountRow({
@@ -20,7 +21,7 @@ export function AccountRow({
                 href={`/transactions?account=${encodeURIComponent(account.id)}`}
                 prefetch={false}
                 id={`account-${account.id}`}
-                className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 py-2 pr-14 pl-4 text-base text-body transition-colors target:bg-info-soft hover:bg-primary/5 focus-visible:bg-primary/5 data-linked-record:bg-info-soft xl:gap-6"
+                className={`group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 py-2 pr-14 pl-4 text-base text-body transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 xl:gap-6 ${styles.row}`}
             >
                 <span className="space-1.5 flex min-w-0 flex-col">
                     <span className="wrap-break-word font-medium">

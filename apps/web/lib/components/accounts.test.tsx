@@ -123,6 +123,7 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.useRealTimers();
 });
 
 function button(text: string) {
@@ -354,6 +355,7 @@ describe("Accounts", () => {
         );
     });
     it("seeks a linked account on the next page and focuses its mounted row", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         window.history.replaceState(
             null,
             "",
@@ -378,6 +380,11 @@ describe("Accounts", () => {
             true,
         );
         expect(scroll).toHaveBeenCalledTimes(1);
+        await act(async () => vi.advanceTimersByTime(500));
+        expect(document.activeElement?.id).toBe(
+            "account-account_01M4QMYT73B7FANB0FQAXJ2603",
+        );
+        expect(container.querySelector("[data-linked-record]")).toBeNull();
     });
     it("opens and closes the server-composed account explanation", async () => {
         await render();

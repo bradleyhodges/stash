@@ -21,6 +21,7 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
         pagination: query.data?.pagination.accounts,
         ready: !query.isFetching && !query.error,
         onPage: setPage,
+        highlightDurationMs: 500,
     });
 
     return (
