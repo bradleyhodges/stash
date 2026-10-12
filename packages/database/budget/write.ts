@@ -65,7 +65,12 @@ async function dispatch(
     command: BudgetPlanCommand,
 ) {
     if (command.action === "preferences.save") {
-        await sql`insert into public.budget_editor_state("user",visible_columns) values(${user},${command.visibleColumns}) on conflict("user") do update set visible_columns=excluded.visible_columns,updated_at=now()`;
+        await sql`insert into public.budget_editor_state("user") values(${user}) on conflict("user") do nothing`;
+        await sql`update public.budget_editor_state set
+            visible_columns=coalesce(${command.visibleColumns ?? null}::text[],visible_columns),
+            show_category_totals=coalesce(${command.showCategoryTotals ?? null},show_category_totals),
+            show_cents=coalesce(${command.showCents ?? null},show_cents),
+            updated_at=now() where "user"=${user}`;
         return user;
     }
     if (command.action === "items.save")

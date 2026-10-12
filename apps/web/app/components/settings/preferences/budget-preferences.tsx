@@ -1,0 +1,78 @@
+"use client";
+
+import type { BudgetEditorState } from "@repo/database/budget/editor-types";
+import { useState } from "react";
+import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+import { LoadState } from "../../wealth/shared/load-state";
+import { ToggleRow } from "../shared/toggle-row";
+
+type DisplayPreference = keyof Pick<
+    BudgetEditorState,
+    "showCategoryTotals" | "showCents"
+>;
+
+export function BudgetPreferences() {
+    const query = useBudgetPlan();
+    const save = useBudgetPlanCommand();
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [saved, setSaved] = useState(false);
+
+    async function update(key: DisplayPreference, value: boolean) {
+        setPending(true);
+        setError(null);
+        setSaved(false);
+        try {
+            await save({
+                action: "preferences.save",
+                requestId: crypto.randomUUID(),
+                [key]: value,
+            });
+            setSaved(true);
+        } catch (failure) {
+            setError(
+                failure instanceof Error
+                    ? failure.message
+                    : "Unable to update your preference.",
+            );
+        } finally {
+            setPending(false);
+        }
+    }
+
+    if (!query.data)
+        return (
+            <LoadState error={query.error} retry={() => void query.refetch()} />
+        );
+
+    return (
+        <div aria-busy={pending}>
+            <ToggleRow
+                label="Show category totals"
+                description="Show combined monthly, weekly and yearly amounts in each category heading."
+                checked={query.data.editor?.showCategoryTotals ?? false}
+                disabled={pending}
+                onChange={(value) => void update("showCategoryTotals", value)}
+            />
+            <ToggleRow
+                label="Show cents"
+                description="Show cents in budget item amounts and category totals. Editing always keeps the exact amount."
+                checked={query.data.editor?.showCents ?? true}
+                disabled={pending}
+                onChange={(value) => void update("showCents", value)}
+            />
+            <p role="status" className="min-h-5 text-kumo-subtle text-sm">
+                {pending
+                    ? "Saving…"
+                    : saved
+                      ? "Preferences saved."
+                      : "Changes save automatically."}
+            </p>
+            {error && (
+                <p role="alert" className="mt-2 text-destructive text-sm">
+                    {error}
+                </p>
+            )}
+        </div>
+    );
+}

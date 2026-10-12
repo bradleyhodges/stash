@@ -8,6 +8,7 @@ import {
 import { TextLink } from "../../wealth/shared/text-link";
 import { Workspace } from "../../wealth/shared/workspace";
 import { AccountDetails } from "./account-details";
+import { BudgetPreferences } from "./budget-preferences";
 import { ThemePreference } from "./theme-preference";
 import { WeekPreference } from "./week-preference";
 
@@ -43,6 +44,14 @@ export function PreferencesPage() {
                     </SectionHeader>
                     <SectionContent>
                         <WeekPreference />
+                    </SectionContent>
+                </Section>
+                <Section>
+                    <SectionHeader>
+                        <SectionTitle>Budget items</SectionTitle>
+                    </SectionHeader>
+                    <SectionContent>
+                        <BudgetPreferences />
                     </SectionContent>
                 </Section>
                 <Section>

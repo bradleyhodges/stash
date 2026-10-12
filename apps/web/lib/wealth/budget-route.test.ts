@@ -104,6 +104,35 @@ describe("budget allocation mutations", () => {
         ).toBe(403);
         expect(mocks.write).not.toHaveBeenCalled();
     });
+    it("accepts boolean preference patches and rejects empty, coerced or foreign-owner settings", async () => {
+        const preference = {
+            action: "preferences.save",
+            requestId: body.requestId,
+        };
+        for (const value of [
+            { showCents: false },
+            { showCategoryTotals: true },
+            { visibleColumns: [] },
+        ]) {
+            expect((await POST(post({ ...preference, ...value }))).status).toBe(
+                200,
+            );
+            expect(mocks.write).toHaveBeenLastCalledWith("owner", {
+                ...preference,
+                ...value,
+            });
+        }
+        for (const value of [
+            {},
+            { showCents: "false" },
+            { showCategoryTotals: null },
+            { showCents: false, user: "other" },
+        ]) {
+            expect((await POST(post({ ...preference, ...value }))).status).toBe(
+                400,
+            );
+        }
+    });
     it("validates bounded JSON and uses only the session owner", async () => {
         expect((await POST(post({ ...body, user: "other" }))).status).toBe(400);
         expect(

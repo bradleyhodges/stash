@@ -141,8 +141,18 @@ export const budgetItemsSaveSchema = z
                     "Include every edited item and category in the saved order",
             });
     });
-export const budgetPreferencesSaveSchema = z.strictObject({
-    action: z.literal("preferences.save"),
-    requestId: z.uuid(),
-    visibleColumns: visibleColumnsSchema,
-});
+export const budgetPreferencesSaveSchema = z
+    .strictObject({
+        action: z.literal("preferences.save"),
+        requestId: z.uuid(),
+        visibleColumns: visibleColumnsSchema.optional(),
+        showCategoryTotals: z.boolean().optional(),
+        showCents: z.boolean().optional(),
+    })
+    .refine(
+        (command) =>
+            command.visibleColumns !== undefined ||
+            command.showCategoryTotals !== undefined ||
+            command.showCents !== undefined,
+        "Choose a preference to update",
+    );

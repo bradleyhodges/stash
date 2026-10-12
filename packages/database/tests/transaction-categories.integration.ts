@@ -43,6 +43,11 @@ async function main() {
                 "20261008074251_redbark_relational_resources.sql",
             );
             await sql.unsafe(
+                await migration(
+                    "20261012074502_budget_display_preferences.sql",
+                ),
+            );
+            await sql.unsafe(
                 relational.slice(
                     relational.indexOf("CREATE TABLE public.redbark_category"),
                     relational.indexOf(
@@ -374,6 +379,41 @@ async function main() {
                         ...body,
                     }),
                 );
+            await budgetRun({
+                action: "preferences.save",
+                showCategoryTotals: true,
+            });
+            await budgetRun({ action: "preferences.save", showCents: false });
+            await budgetRun({
+                action: "preferences.save",
+                visibleColumns: ["yearly"],
+            });
+            await budgetRun(
+                { action: "preferences.save", showCents: true },
+                "other",
+            );
+            const preferenceRows =
+                await sql`select "user",show_category_totals,show_cents,visible_columns,revision from public.budget_editor_state order by "user"`;
+            assert.deepEqual(
+                [...preferenceRows],
+                [
+                    {
+                        user: "other",
+                        show_category_totals: false,
+                        show_cents: true,
+                        visible_columns: ["monthly", "weekly"],
+                        revision: "initial",
+                    },
+                    {
+                        user: "owner",
+                        show_category_totals: true,
+                        show_cents: false,
+                        visible_columns: ["yearly"],
+                        revision: "initial",
+                    },
+                ],
+                "preferences patch only the current owner and preserve omitted values and draft revision",
+            );
             for (const category of [
                 "New live category",
                 "Old budget group",
@@ -420,8 +460,15 @@ async function main() {
                 (
                     await sql`select visible_columns from public.budget_editor_state where "user"='owner'`
                 )[0].visible_columns,
-                ["monthly", "weekly"],
+                ["yearly"],
                 "older budget commands preserve saved column preferences",
+            );
+            assert.deepEqual(
+                (
+                    await sql`select show_category_totals,show_cents from public.budget_editor_state where "user"='owner'`
+                )[0],
+                { show_category_totals: true, show_cents: false },
+                "budget saves preserve display preferences",
             );
             await budgetRun({
                 action: "items.save",

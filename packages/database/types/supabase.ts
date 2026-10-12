@@ -207,6 +207,8 @@ export type Database = {
             };
             budget_editor_state: {
                 Row: {
+                    show_category_totals: boolean;
+                    show_cents: boolean;
                     user: string;
                     revision: string;
                     category_order: string[];
@@ -215,6 +217,8 @@ export type Database = {
                     updated_at: string;
                 };
                 Insert: {
+                    show_category_totals?: boolean;
+                    show_cents?: boolean;
                     user: string;
                     revision?: string;
                     category_order?: string[];
@@ -223,6 +227,8 @@ export type Database = {
                     updated_at?: string;
                 };
                 Update: {
+                    show_category_totals?: boolean;
+                    show_cents?: boolean;
                     user?: string;
                     revision?: string;
                     category_order?: string[];

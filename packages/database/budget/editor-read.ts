@@ -24,6 +24,8 @@ export async function readBudgetEditor(
         revision: row?.revision ?? "initial",
         categoryOrder: row?.category_order ?? [],
         itemOrder: row?.item_order ?? [],
+        showCategoryTotals: row?.show_category_totals ?? false,
+        showCents: row?.show_cents ?? true,
         visibleColumns: row
             ? BUDGET_COLUMNS.filter((c) => row.visible_columns.includes(c))
             : [...DEFAULT_BUDGET_COLUMNS],

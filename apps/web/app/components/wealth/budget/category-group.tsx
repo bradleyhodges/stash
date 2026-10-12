@@ -132,9 +132,10 @@ export function BudgetCategoryGroup({
                         key={column}
                         className="px-3 py-2 text-right font-semibold text-sm tabular-nums"
                     >
-                        {(column === "monthly" ||
-                            column === "weekly" ||
-                            column === "yearly") &&
+                        {plan.editor?.showCategoryTotals &&
+                            (column === "monthly" ||
+                                column === "weekly" ||
+                                column === "yearly") &&
                             (currencies.length > 1 ? (
                                 <span className="font-normal text-kumo-subtle text-xs">
                                     Mixed currencies
@@ -143,6 +144,7 @@ export function BudgetCategoryGroup({
                                 money(
                                     (monthly * 12) / periodFactor[column],
                                     currencies[0] ?? "AUD",
+                                    !(plan.editor?.showCents ?? true),
                                 )
                             ))}
                     </td>

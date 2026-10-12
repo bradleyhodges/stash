@@ -85,6 +85,14 @@ describe("connected plan service queries", () => {
         bank.mockClear();
         matching.mockClear();
     });
+    it("defaults budget display preferences for users without saved editor state", async () => {
+        const { db } = client({});
+        const plan = await readBudgetPlan("owner", "2026-10-09", db);
+        expect(plan.editor).toMatchObject({
+            showCategoryTotals: false,
+            showCents: true,
+        });
+    });
     it("includes live owner-scoped categories even when the budget has no items", async () => {
         const row = {
             user_redbark_id: "connection",
@@ -261,6 +269,8 @@ describe("connected plan service queries", () => {
                 {
                     user: "other",
                     revision: "private",
+                    show_category_totals: false,
+                    show_cents: true,
                     category_order: ["Private"],
                     item_order: ["budget:private"],
                     visible_columns: ["yearly"],
@@ -268,6 +278,8 @@ describe("connected plan service queries", () => {
                 {
                     user: "owner",
                     revision: "owned",
+                    show_category_totals: true,
+                    show_cents: false,
                     category_order: ["Bills"],
                     item_order: ["budget:bill"],
                     visible_columns: ["monthly", "status"],
@@ -291,6 +303,8 @@ describe("connected plan service queries", () => {
         expect(plan.entries[0].merchant).toBe("");
         expect(plan.editor).toEqual({
             revision: "owned",
+            showCategoryTotals: true,
+            showCents: false,
             categoryOrder: ["Bills"],
             itemOrder: ["budget:bill"],
             visibleColumns: ["monthly", "status"],

@@ -138,6 +138,7 @@ beforeAll(() => {
     });
 });
 beforeEach(async () => {
+    plan.editor = undefined;
     mocks.save.mockReset().mockResolvedValue({ success: true });
     container = document.createElement("div");
     document.body.append(container);
@@ -156,6 +157,66 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
     vi.restoreAllMocks();
+});
+
+describe("budget table display preferences", () => {
+    const category = () =>
+        element<HTMLTableSectionElement>(
+            '[data-budget-category="Home & utilities"]',
+        );
+    async function display(showCategoryTotals: boolean, showCents: boolean) {
+        plan.editor = {
+            revision: "initial",
+            categoryOrder: [],
+            itemOrder: [],
+            visibleColumns: ["monthly", "weekly", "yearly"],
+            showCategoryTotals,
+            showCents,
+        };
+        await act(async () =>
+            root.render(
+                <BudgetPlanProvider>
+                    <Probe />
+                    <BudgetTabsAside />
+                    <BudgetItems />
+                </BudgetPlanProvider>,
+            ),
+        );
+    }
+    it("defaults to hidden category amounts and visible cents", () => {
+        expect(category().rows[0].textContent).not.toContain("$");
+        expect(category().rows[1].textContent).toContain("$100.00");
+        expect(category().rows[1].textContent).toContain("$23.08");
+    });
+    it("shows saved category totals and rounds display amounts without changing the budget", async () => {
+        await display(true, false);
+        expect(category().rows[0].textContent).toContain("$1,200");
+        expect(category().textContent).not.toContain(".00");
+        expect(category().textContent).not.toContain(".08");
+        expect(category().rows[1].textContent).toContain("$23");
+        expect(session.preview?.monthlyExpenses).toBe(100);
+        await act(async () => session.beginEdit());
+        const weekly = element<HTMLInputElement>(
+            'input[aria-label="Internet weekly amount in AUD"]',
+        );
+        expect(weekly.value).toBe("23");
+        await act(async () => weekly.focus());
+        expect(weekly.value).toBe("23.08");
+        await act(async () => weekly.blur());
+        expect(weekly.value).toBe("23");
+        expect(session.dirty).toBe(false);
+    });
+    it("formats category totals with cents and keeps them current during edits", async () => {
+        await display(true, true);
+        expect(category().rows[0].textContent).toContain("$23.08");
+        await act(async () => session.beginEdit());
+        await input(
+            'input[aria-label="Internet monthly amount in AUD"]',
+            "101.23",
+        );
+        expect(category().rows[0].textContent).toContain("$101.23");
+        expect(category().rows[0].textContent).toContain("$1,214.76");
+    });
 });
 
 describe("budget editor", () => {

@@ -26,6 +26,8 @@ export interface BudgetEditorState {
     categoryOrder: string[];
     itemOrder: string[];
     visibleColumns: BudgetColumn[];
+    showCategoryTotals: boolean;
+    showCents: boolean;
 }
 /** Linked sources carry routing only; their amounts remain owned by their source. */
 export interface BudgetEditorItem extends BudgetAssignment {

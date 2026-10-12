@@ -72,6 +72,8 @@ describe("budget edit session", () => {
             editor: {
                 revision: "initial",
                 visibleColumns: [] as [],
+                showCategoryTotals: false,
+                showCents: true,
                 itemOrder: [],
                 categoryOrder: ["Home & utilities", "Pets"],
             },

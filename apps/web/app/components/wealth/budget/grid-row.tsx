@@ -30,9 +30,11 @@ export const periodFactor = { monthly: 12, weekly: 52, yearly: 1 };
 function AmountInput({
     entry,
     period,
+    showCents,
 }: {
     entry: RoutedEntry;
     period: keyof typeof periodFactor;
+    showCents: boolean;
 }) {
     const editor = useBudgetEditor();
     const value =
@@ -58,7 +60,7 @@ function AmountInput({
             step="0.01"
             aria-label={`${entry.name} ${period} amount in ${entry.currency}`}
             className="h-10 w-28 min-w-20 text-right text-sm tabular-nums invalid:border-red-600"
-            value={text ?? value.toFixed(2)}
+            value={text ?? value.toFixed(showCents ? 2 : 0)}
             onFocus={() => setText(value.toFixed(2))}
             onBlur={(event) => {
                 if (event.currentTarget.validity.valid) setText(null);
@@ -203,7 +205,11 @@ export function BudgetGridRow({
                         column === "weekly" ||
                         column === "yearly") &&
                         (editor.editing && entry.budget ? (
-                            <AmountInput entry={entry} period={column} />
+                            <AmountInput
+                                entry={entry}
+                                period={column}
+                                showCents={plan.editor?.showCents ?? true}
+                            />
                         ) : (
                             <span
                                 className={cn(
@@ -221,6 +227,7 @@ export function BudgetGridRow({
                                               ]) /
                                               periodFactor[column],
                                           entry.currency,
+                                          !(plan.editor?.showCents ?? true),
                                       )}
                             </span>
                         ))}
