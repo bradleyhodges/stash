@@ -168,6 +168,21 @@ describe("shared unsaved navigation", () => {
         expect(confirm).toHaveBeenCalledTimes(1);
     });
 
+    it("checks silent changes on unload without an input event or React render", async () => {
+        let dirty = false;
+        function SilentParticipant() {
+            useUnsavedChanges(() => dirty);
+            return null;
+        }
+        await act(async () => root.render(<SilentParticipant />));
+        expect(unload().defaultPrevented).toBe(false);
+        dirty = true;
+        expect(unload().defaultPrevented).toBe(true);
+        dirty = false;
+        expect(unload().defaultPrevented).toBe(false);
+        expect(confirm).not.toHaveBeenCalled();
+    });
+
     it("guards nested form edits before Apply and unregisters on Cancel", async () => {
         await act(async () =>
             root.render(

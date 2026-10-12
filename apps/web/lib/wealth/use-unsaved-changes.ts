@@ -32,7 +32,6 @@ function listen() {
         .navigation;
     let approvedUrl: string | null = null;
     let approvedUnload = false;
-    let unloadAttached = false;
     let currentUrl = location.href;
     let currentState: unknown = history.state;
 
@@ -50,13 +49,7 @@ function listen() {
         event.returnValue = "";
     };
     const sync = () => {
-        const dirty = hasChanges();
-        if (dirty !== unloadAttached) {
-            if (dirty) window.addEventListener("beforeunload", unload);
-            else window.removeEventListener("beforeunload", unload);
-            unloadAttached = dirty;
-        }
-        if (!dirty) clearApproval();
+        if (!hasChanges()) clearApproval();
     };
     const rememberLocation = () => {
         currentUrl = location.href;
@@ -154,6 +147,9 @@ function listen() {
         clearApproval();
     };
 
+    // Calendar and hidden field updates may emit no input event or parent render.
+    // Keep the listener active and evaluate live values when the exit occurs.
+    window.addEventListener("beforeunload", unload);
     document.addEventListener("click", click, true);
     for (const type of ["input", "change", "pointerdown", "keydown"]) {
         document.addEventListener(type, interaction, true);
