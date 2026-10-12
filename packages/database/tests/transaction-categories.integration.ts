@@ -2,9 +2,15 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
+import { budgetPlanCommandSchema } from "../budget/schemas";
+import { writeBudgetPlanInTransaction } from "../budget/write";
+import {
+    MAX_BUDGET_CATEGORY_ORDER,
+    MAX_BUDGET_ITEM_ORDER,
+} from "../transactions/category-limits";
 import { writeTransactionInTransaction } from "../transactions/write";
 
-/** Exercise the migration and actual writer only against a disposable local database. */
+/** Migrations and fixtures run only in a disposable local database and roll back together. */
 async function main() {
     const url = process.env.CATEGORIES_TEST_DATABASE_URL;
     if (
@@ -31,66 +37,207 @@ async function main() {
                 create table public.redbark_account(id text, user_redbark_id text, "user" text, deleted_at timestamptz);
                 create table public.redbark_transaction(id text, account_id text, user_redbark_id text, deleted_at timestamptz);
                 create table public.wealth_budget(id text primary key);
+                create table public.budget_editor_state("user" text primary key,revision text default 'initial',category_order text[] default '{}',item_order text[] default '{}',updated_at timestamptz,check(cardinality(category_order)<=100 and cardinality(item_order)<=1000));
             `);
+            const relational = await migration(
+                "20261008074251_redbark_relational_resources.sql",
+            );
+            await sql.unsafe(
+                relational.slice(
+                    relational.indexOf("CREATE TABLE public.redbark_category"),
+                    relational.indexOf(
+                        "CREATE TABLE public.redbark_account_details",
+                    ),
+                ),
+            );
+            await sql.unsafe(
+                await migration(
+                    "20261012052515_redbark_category_tabler_icon.sql",
+                ),
+            );
             await sql.unsafe(
                 await migration("20261009065000_transaction_automation.sql"),
             );
-            await sql`insert into public."User" values ('owner'),('other')`;
-            await sql`insert into public.user_redbark values ('connection','owner')`;
+            await sql`insert into public."User" values ('owner'),('other'),('no-feed')`;
+            await sql`insert into public.user_redbark values ('connection','owner'),('connection-two','owner'),('foreign','other')`;
             await sql`insert into public.redbark_account values ('account','connection','owner',null)`;
             await sql`insert into public.redbark_transaction values ('payment','account','connection',null)`;
             await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category) values ('owner','connection','account','payment','Legacy category')`;
+            const legacyRuleId = randomUUID();
+            await sql`insert into public.transaction_rule(id,"user",name,pattern,category) values (${legacyRuleId},'owner','Legacy rule','Legacy','Legacy category')`;
             await sql.unsafe(
                 await migration(
                     "20261010064322_shared_transaction_categories.sql",
                 ),
             );
-            // This isolated fixture tests categories; the current writer also persists rule conditions.
             await sql`alter table public.transaction_rule add column conditions jsonb`;
-            const [count] =
-                await sql`select count(*)::int as total, count(distinct group_name)::int as groups from public.transaction_category`;
-            assert.deepEqual(count, { total: 24, groups: 10 });
+            await sql.unsafe(
+                await migration(
+                    "20261012072155_live_transaction_categories.sql",
+                ),
+            );
+            const add = async (
+                id: string,
+                name: string,
+                options: {
+                    connection?: string;
+                    parent?: string;
+                    unresolved?: boolean;
+                    archived?: boolean;
+                    deleted?: boolean;
+                } = {},
+            ) => {
+                await sql`insert into public.redbark_category(user_redbark_id,id,payload,parent_id,observed_at,changed_at,deleted_at) values(${options.connection ?? "connection"},${id},${sql.json({ name, parent: options.parent ?? null, archived: options.archived ?? false })},${options.unresolved ? null : (options.parent ?? null)},now(),now(),${options.deleted ? "2026-10-01" : null})`;
+            };
+            await add("housing", "Housing");
+            for (const name of [
+                "Utilities",
+                "New live category",
+                " Padded live category ",
+            ])
+                await add(name, name, { parent: "housing" });
+            await add("archived", "Archived", {
+                parent: "housing",
+                archived: true,
+            });
+            await add("deleted", "Deleted", {
+                parent: "housing",
+                deleted: true,
+            });
+            await add("orphan", "Unresolved", {
+                parent: "unobserved",
+                unresolved: true,
+            });
+            await add("retired-parent", "Retired group", { archived: true });
+            await add("retired-child", "Unavailable ancestor", {
+                parent: "retired-parent",
+            });
+            await add("deleted-parent", "Deleted group", { deleted: true });
+            await add("deleted-child", "Deleted ancestor", {
+                parent: "deleted-parent",
+            });
+            await add("foreign-category", "Other owner category", {
+                connection: "foreign",
+            });
+            await add("housing", "Second group", {
+                connection: "connection-two",
+            });
+            await add("second", "Second connection category", {
+                connection: "connection-two",
+                parent: "housing",
+            });
+            await add("nested-parent", "Nested group", { parent: "housing" });
+            await add("nested-leaf", "Nested leaf", {
+                parent: "nested-parent",
+            });
+            await add("cycle-one", "Cycle one", {
+                parent: "cycle-two",
+                unresolved: true,
+            });
+            await add("cycle-two", "Cycle two", { parent: "cycle-one" });
+            await sql`update public.redbark_category set parent_id='cycle-two' where id='cycle-one'`;
+            assert.equal(
+                (
+                    await sql`select count(*)::int as total from public.transaction_category`
+                )[0].total,
+                24,
+            );
+            assert.equal(
+                (
+                    await sql`select count(*)::int as total from pg_constraint where conname in ('transaction_annotation_category_fkey','transaction_rule_category_fkey')`
+                )[0].total,
+                0,
+            );
+            const functions =
+                await sql`select prosecdef,proconfig from pg_proc where proname in ('stash_validate_transaction_category','stash_transaction_category_available','stash_transaction_category_names')`;
+            assert.equal(functions.length, 3);
+            for (const fn of functions) {
+                assert.equal(fn.prosecdef, false);
+                assert.ok(fn.proconfig.includes('search_path=""'));
+            }
+            for (const role of ["anon", "authenticated"]) {
+                assert.equal(
+                    (
+                        await sql`select has_function_privilege(${role},'public.stash_transaction_category_names(text)','EXECUTE') as allowed`
+                    )[0].allowed,
+                    false,
+                );
+                assert.equal(
+                    (
+                        await sql`select has_function_privilege(${role},'public.stash_transaction_category_available(text,text)','EXECUTE') as allowed`
+                    )[0].allowed,
+                    false,
+                );
+                await assert.rejects(
+                    () =>
+                        sql.savepoint(async (tx) => {
+                            await tx`set local role ${tx(role)}`;
+                            await tx`select public.stash_transaction_category_available('other','Other owner category')`;
+                        }),
+                    (error: unknown) =>
+                        error instanceof postgres.PostgresError &&
+                        error.code === "42501",
+                );
+            }
+            const rule = {
+                id: legacyRuleId,
+                name: "Utility payments",
+                pattern: "Provider",
+                category: "Legacy category",
+                direction: "expense" as const,
+                isTransfer: false,
+                enabled: true,
+            };
+            for (const insert of [
+                () =>
+                    sql.savepoint(async (tx) => {
+                        await tx`insert into public.transaction_rule("user",name,pattern,category) values ('owner','New rule','Provider','Legacy category')`;
+                    }),
+                () =>
+                    sql.savepoint(async (tx) => {
+                        await tx`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category) values ('owner','connection','account','new-payment','Legacy category')`;
+                    }),
+            ])
+                await assert.rejects(
+                    insert,
+                    (error: unknown) =>
+                        error instanceof postgres.PostgresError &&
+                        error.code === "23514",
+                );
+            const annotation = {
+                action: "annotate" as const,
+                connectionId: "connection",
+                accountId: "account",
+                transactionId: "payment",
+                category: "Legacy category",
+                note: "Reviewed",
+                isTransfer: false,
+            };
+            await writeTransactionInTransaction(sql, "owner", annotation);
+            await writeTransactionInTransaction(sql, "owner", {
+                action: "rule.save",
+                rule,
+            });
             assert.equal(
                 (
                     await sql`select category from public.transaction_annotation`
                 )[0].category,
                 "Legacy category",
             );
-            await sql.savepoint(async (tx) => {
-                await tx`set local role authenticated`;
-                assert.equal(
-                    (await tx`select id from public.transaction_category`)
-                        .length,
-                    24,
-                );
-                for (const role of ["anon", "authenticated"])
-                    assert.equal(
-                        (
-                            await tx`select has_table_privilege(${role}, 'public.transaction_category', 'INSERT,UPDATE,DELETE') as allowed`
-                        )[0].allowed,
-                        false,
-                    );
-                await tx`reset role`;
-            });
-            const rule = {
-                id: randomUUID(),
-                name: "Utility payments",
-                pattern: "Provider",
-                category: "Utilities",
-                direction: "expense" as const,
-                isTransfer: false,
-                enabled: true,
-            };
-            const annotation = {
-                action: "annotate" as const,
-                connectionId: "connection",
-                accountId: "account",
-                transactionId: "payment",
-                category: "Utilities",
-                note: "Reviewed",
-                isTransfer: false,
-            };
-            for (const category of ["Custom category", "utilities", "Housing"])
+            const invalid = [
+                "Invented",
+                "utilities",
+                "Housing",
+                "Other owner category",
+                "Archived",
+                "Deleted",
+                "Unresolved",
+                "Unavailable ancestor",
+                "Deleted ancestor",
+                "Nested group",
+                "Cycle one",
+            ];
+            for (const category of invalid) {
                 for (const command of [
                     { ...annotation, category },
                     {
@@ -107,11 +254,57 @@ async function main() {
                             ),
                         /Choose an available category/,
                     );
-            await writeTransactionInTransaction(sql, "owner", annotation);
-            await writeTransactionInTransaction(sql, "owner", {
-                action: "rule.save",
-                rule,
-            });
+                for (const table of [
+                    "transaction_annotation",
+                    "transaction_rule",
+                ])
+                    await assert.rejects(
+                        () =>
+                            sql.savepoint(async (tx) => {
+                                await tx`update public.${tx(table)} set category=${category}`;
+                            }),
+                        (error: unknown) =>
+                            error instanceof postgres.PostgresError &&
+                            error.code === "23514",
+                    );
+            }
+            await assert.rejects(
+                () =>
+                    writeTransactionInTransaction(sql, "owner", {
+                        action: "rule.save",
+                        rule: { ...rule, id: randomUUID() },
+                    }),
+                /Choose an available category/,
+            );
+            await assert.rejects(
+                () =>
+                    sql.savepoint(async (tx) => {
+                        await tx`update public.transaction_rule set "user"='other' where id=${rule.id}`;
+                    }),
+                /Choose an available category/,
+            );
+            for (const category of [
+                "Utilities",
+                "New live category",
+                "Second connection category",
+                "Nested leaf",
+                " Padded live category ",
+            ]) {
+                await writeTransactionInTransaction(sql, "owner", {
+                    ...annotation,
+                    category,
+                });
+                await writeTransactionInTransaction(sql, "owner", {
+                    action: "rule.save",
+                    rule: { ...rule, category },
+                });
+                assert.equal(
+                    (
+                        await sql`select category from public.transaction_annotation`
+                    )[0].category,
+                    category,
+                );
+            }
             await assert.rejects(
                 () => writeTransactionInTransaction(sql, "other", annotation),
                 /Transaction is unavailable/,
@@ -124,35 +317,229 @@ async function main() {
                     }),
                 /Rule is unavailable/,
             );
+            await sql`update public.redbark_category set payload=payload||'{"archived":true}'::jsonb where id=' Padded live category '`;
+            await writeTransactionInTransaction(sql, "owner", {
+                ...annotation,
+                category: " Padded live category ",
+                note: "Still editable",
+            });
             await assert.rejects(
                 () =>
-                    sql.savepoint(async (tx) => {
-                        await tx`update public.transaction_annotation set category='Invented'`;
+                    writeTransactionInTransaction(sql, "owner", {
+                        action: "rule.save",
+                        rule: {
+                            ...rule,
+                            id: randomUUID(),
+                            category: " Padded live category ",
+                        },
                     }),
-                (error: unknown) =>
-                    error instanceof postgres.PostgresError &&
-                    error.code === "23503",
-            );
-            await sql`update public.transaction_category set active=false where name='Utilities'`;
-            await assert.rejects(
-                () => writeTransactionInTransaction(sql, "owner", annotation),
                 /Choose an available category/,
             );
-            await sql`update public.transaction_category set name='Utility bills',active=true where name='Utilities'`;
+            await sql`update public.transaction_category set name='Renamed dormant label' where name='Utilities'`;
             assert.equal(
                 (
                     await sql`select category from public.transaction_rule where id=${rule.id}`
                 )[0].category,
-                "Utility bills",
+                " Padded live category ",
             );
+
+            await sql.unsafe(`
+                create table public.budget(id text primary key,"user" text,name text,direction text,currency text,amount numeric,frequency text,next_due date,deleted_at timestamptz);
+                create table public.employment(id text,"user" text,pay_currency text,deleted_at timestamptz);
+                create table public.liability(id text,"user" text,currency text,deleted_at timestamptz);
+                create table public.property(id text,"user" text,deleted_at timestamptz);
+                create table public.rental_income(id text,"user" text,property_id text,currency text,deleted_at timestamptz);
+                create table public.budget_assignment("user" text,source_key text,category text,merchant text,account_id text,funding_source_key text,priority text,updated_at timestamptz,primary key("user",source_key));
+                create table public.wealth_request("user" text,request_id uuid,command jsonb,result jsonb,created_at timestamptz default now(),primary key("user",request_id));
+                insert into public.budget values ('manual','owner','Manual','expense','AUD',10,'month','2026-10-12',null),('legacy','owner','Legacy','expense','AUD',10,'month','2026-10-12',null),('foreign','other','Foreign','expense','AUD',10,'month','2026-10-12',null);
+                insert into public.budget_assignment("user",source_key,category) values ('owner','budget:legacy','Old budget group'),('other','budget:foreign','Foreign budget group');
+                insert into public.employment values ('job','owner','AUD',null);
+                insert into public.liability values ('loan','owner','AUD',null);
+                insert into public.property values ('home','owner',null);
+                insert into public.rental_income values ('rent','owner','home','AUD',null);
+            `);
+            const assignment = {
+                sourceKey: "budget:manual",
+                category: "New live category",
+                merchant: "",
+                accountId: null,
+                fundingSourceKey: null,
+            };
+            const budgetRun = (body: object, user = "owner") =>
+                writeBudgetPlanInTransaction(
+                    sql,
+                    user,
+                    budgetPlanCommandSchema.parse({
+                        requestId: randomUUID(),
+                        ...body,
+                    }),
+                );
+            for (const category of [
+                "New live category",
+                "Old budget group",
+                "Loan repayments",
+                "Salary",
+                "Rental income",
+                "Uncategorised",
+            ])
+                await budgetRun({
+                    action: "assignment.save",
+                    assignment: { ...assignment, category },
+                });
+            for (const category of [
+                "Invented",
+                "Foreign budget group",
+                "Other owner category",
+                "Housing",
+                "Archived",
+            ])
+                await assert.rejects(
+                    () =>
+                        budgetRun({
+                            action: "assignment.save",
+                            assignment: { ...assignment, category },
+                        }),
+                    /Choose an available category/,
+                );
+            await budgetRun({
+                action: "items.save",
+                expectedRevision: "initial",
+                items: [
+                    {
+                        ...assignment,
+                        category: "Old budget group",
+                        priority: "flexible",
+                    },
+                ],
+                categoryOrder: ["Old budget group"],
+                itemOrder: ["budget:manual"],
+            });
+            const [{ revision }] =
+                await sql`select revision from public.budget_editor_state where "user"='owner'`;
+            await budgetRun({
+                action: "items.save",
+                expectedRevision: revision,
+                items: [],
+                categoryOrder: ["Stale empty category"],
+                itemOrder: [],
+            });
+            assert.deepEqual(
+                (
+                    await sql`select category_order from public.budget_editor_state where "user"='owner'`
+                )[0].category_order,
+                [],
+            );
+            await sql`insert into public.budget(id,"user",name,direction,currency) values ('last-in-group','owner','Last legacy item','expense','AUD')`;
+            await sql`insert into public.budget_assignment("user",source_key,category) values ('owner','budget:last-in-group','Last legacy group')`;
+            const currentRevision = async () =>
+                (
+                    await sql`select revision from public.budget_editor_state where "user"='owner'`
+                )[0].revision;
+            await budgetRun({
+                action: "items.save",
+                expectedRevision: await currentRevision(),
+                deletedBudgetIds: ["last-in-group"],
+                items: [],
+                categoryOrder: ["Last legacy group"],
+                itemOrder: [],
+            });
+            assert.deepEqual(
+                (
+                    await sql`select category_order from public.budget_editor_state where "user"='owner'`
+                )[0].category_order,
+                [],
+            );
+            assert.ok(
+                (
+                    await sql`select deleted_at from public.budget where id='last-in-group'`
+                )[0].deleted_at,
+            );
+            const invalidItemRevision = await currentRevision();
+            await assert.rejects(
+                () =>
+                    budgetRun({
+                        action: "items.save",
+                        expectedRevision: invalidItemRevision,
+                        items: [
+                            {
+                                ...assignment,
+                                category: "Invented",
+                                priority: "flexible",
+                            },
+                        ],
+                        categoryOrder: ["Invented"],
+                        itemOrder: [assignment.sourceKey],
+                    }),
+                /Choose an available category/,
+            );
+            const largeCatalogue = Array.from(
+                { length: 150 },
+                (_, i) => `Live ${i}`,
+            );
+            for (const name of largeCatalogue)
+                await add(name, name, { parent: "housing" });
+            await budgetRun({
+                action: "items.save",
+                expectedRevision: await currentRevision(),
+                items: [],
+                categoryOrder: largeCatalogue,
+                itemOrder: [],
+            });
             assert.equal(
                 (
-                    await sql`select category from public.transaction_annotation`
-                )[0].category,
-                "Utility bills",
+                    await sql`select cardinality(category_order) as count from public.budget_editor_state where "user"='owner'`
+                )[0].count,
+                150,
+            );
+            await sql.savepoint(async (tx) => {
+                await tx`update public.budget_editor_state set category_order=array_fill('Limit'::text,ARRAY[${MAX_BUDGET_CATEGORY_ORDER}::int]) where "user"='owner'`;
+                await assert.rejects(
+                    () =>
+                        tx.savepoint(async (nested) => {
+                            await nested`update public.budget_editor_state set category_order=array_fill('Over limit'::text,ARRAY[${MAX_BUDGET_CATEGORY_ORDER + 1}::int]) where "user"='owner'`;
+                        }),
+                    (error: unknown) =>
+                        error instanceof postgres.PostgresError &&
+                        error.code === "23514",
+                );
+                await assert.rejects(
+                    () =>
+                        tx.savepoint(async (nested) => {
+                            await nested`update public.budget_editor_state set item_order=array_fill('budget:id'::text,ARRAY[${MAX_BUDGET_ITEM_ORDER + 1}::int]) where "user"='owner'`;
+                        }),
+                    (error: unknown) =>
+                        error instanceof postgres.PostgresError &&
+                        error.code === "23514",
+                );
+            });
+            await budgetRun(
+                {
+                    action: "items.save",
+                    expectedRevision: "initial",
+                    items: [
+                        {
+                            ...assignment,
+                            sourceKey: "budget:new-manual",
+                            category: "Uncategorised",
+                            priority: "flexible",
+                            budget: {
+                                id: "new-manual",
+                                name: "New manual",
+                                direction: "expense",
+                                currency: "AUD",
+                                amount: 10,
+                                frequency: "month",
+                                nextDue: "2026-10-12",
+                            },
+                        },
+                    ],
+                    categoryOrder: ["Uncategorised"],
+                    itemOrder: ["budget:new-manual"],
+                },
+                "no-feed",
             );
             console.log(
-                "Verified 24 shared categories, read-only grants, legacy retention, catalogue validation, ownership, database constraints and rename cascades.",
+                "Verified live category migration, exact labels, hierarchy, ownership, invoker grants, legacy updates, transaction writers and budget save boundaries in a disposable database.",
             );
             throw rollback;
         });

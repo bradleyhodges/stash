@@ -6,6 +6,7 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { requireBudgetCategories } from "./category-validation";
 import { saveEditorItems } from "./editor-write";
 import { type BudgetPlanCommand, budgetPlanCommandSchema } from "./schemas";
 
@@ -72,6 +73,7 @@ async function dispatch(
     if (command.action === "assignment.save") {
         const a = command.assignment;
         const original = await source(sql, user, a.sourceKey);
+        await requireBudgetCategories(sql, user, [a.category]);
         if (
             (original.kind === "employment" || original.kind === "rental") &&
             a.accountId

@@ -7,6 +7,7 @@
         "typecheck:merchants": "tsc --project tsconfig.merchants.json --noEmit --emitDeclarationOnly false",
         "test:merchant-rules": "tsx --conditions=react-server tests/merchant-rules.integration.ts",
         "test:transaction-categories": "tsx --conditions=react-server tests/transaction-categories.integration.ts",
+        "test:transaction-category-reader": "tsx --conditions=react-server --test tests/transaction-category-reader.test.ts",
         "test:liability-account-linking": "tsx --conditions=react-server tests/liability-account-linking.integration.ts",
         "db-types": "npx supabase gen types --lang=typescript --project-id povjzlybledcbjhiqwup --schema public,realtime,storage,pgmq_public > types/supabase.ts && pnpm format",
         "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json",

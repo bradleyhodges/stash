@@ -42,6 +42,13 @@ async function main() {
                     const connection = randomUUID(),
                         account = `fixture-${randomUUID()}`;
                     await sql`insert into public.user_redbark(id,"user",account_id) values(${connection},${owner},${`fixture-${randomUUID()}`})`;
+                    for (const name of [
+                        "Fixture category",
+                        "Mortgage",
+                        "Rent",
+                        "Utilities",
+                    ])
+                        await sql`insert into public.redbark_category(user_redbark_id,id,payload,observed_at,changed_at) values(${connection},${name},${sql.json({ name, archived: false })},now(),now())`;
                     await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency) values(${account},${owner},${connection},'Fixture account','AUD')`;
                     accounts.push(account);
                     const [goal] = await sql<

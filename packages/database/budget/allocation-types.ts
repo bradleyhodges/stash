@@ -1,5 +1,6 @@
 import type { BillMatchingStatus } from "../budget-matching/types";
 import type { RecordLink } from "../records/links";
+import type { TransactionCategory } from "../transactions/types";
 import type { BankAccount, Goal } from "../wealth/types";
 import type { BudgetEditorState, BudgetPriority } from "./editor-types";
 import type { BudgetPlan, PlanEntry } from "./types";
@@ -56,6 +57,7 @@ export interface ResolvedAllocation extends SavingsAllocation {
     goalRemaining: number | null;
 }
 export interface AllocationPlan extends BudgetPlan {
+    categories?: TransactionCategory[];
     editor?: BudgetEditorState;
     entries: RoutedEntry[];
     accounts: PlanAccount[];

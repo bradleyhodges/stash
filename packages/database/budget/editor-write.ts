@@ -2,6 +2,10 @@ import "server-only";
 import { saveBillRuleInTransaction } from "../budget-matching/write";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
+import {
+    availableBudgetCategories,
+    requireBudgetCategories,
+} from "./category-validation";
 import type { BudgetPlanCommand } from "./schemas";
 
 type Source = {
@@ -73,6 +77,9 @@ export async function saveEditorItems(
         throw new DomainError(
             "A source is no longer available. Reload your budget.",
         );
+    await requireBudgetCategories(sql, user, [
+        ...command.items.map((item) => item.category),
+    ]);
     const accountIds = [
         ...new Set(
             command.items.flatMap((i) => (i.accountId ? [i.accountId] : [])),
@@ -116,6 +123,14 @@ export async function saveEditorItems(
         await sql`insert into public.budget_assignment ${sql(command.items.map((i) => ({ user, source_key: i.sourceKey, category: i.category, merchant: i.merchant, account_id: i.accountId, funding_source_key: i.fundingSourceKey, priority: i.priority })))} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,priority=excluded.priority,updated_at=now()`;
     for (const rule of command.matchingRules ?? [])
         await saveBillRuleInTransaction(sql, user, rule);
-    await sql`insert into public.budget_editor_state("user",category_order,item_order,revision) values(${user},${command.categoryOrder},${command.itemOrder},gen_random_uuid()::text) on conflict("user") do update set category_order=excluded.category_order,item_order=excluded.item_order,revision=excluded.revision,updated_at=now()`;
+    const available = await availableBudgetCategories(
+        sql,
+        user,
+        command.categoryOrder,
+    );
+    const categoryOrder = command.categoryOrder.filter((name) =>
+        available.has(name),
+    );
+    await sql`insert into public.budget_editor_state("user",category_order,item_order,revision) values(${user},${categoryOrder},${command.itemOrder},gen_random_uuid()::text) on conflict("user") do update set category_order=excluded.category_order,item_order=excluded.item_order,revision=excluded.revision,updated_at=now()`;
     return user;
 }

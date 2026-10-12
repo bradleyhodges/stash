@@ -10,9 +10,9 @@ import { transactionCommand } from "./schemas";
 import type { RecurringSuggestion, TransactionCommand } from "./types";
 
 /** Reject invented or retired categories at the write boundary, including direct API calls. */
-async function requireCategory(sql: Transaction, name: string) {
+async function requireCategory(sql: Transaction, user: string, name: string) {
     requireRow(
-        await sql`select id from public.transaction_category where name=${name} and active=true for share`,
+        await sql`select 1 where public.stash_transaction_category_available(${user},${name})`,
         "Choose an available category from the list",
     );
 }
@@ -32,15 +32,19 @@ export async function writeTransactionInTransaction(
                 await sql`select t.id from public.redbark_transaction t join public.user_redbark u on u.id=t.user_redbark_id join public.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id where u."user"=${user} and a."user"=${user} and a.deleted_at is null and t.user_redbark_id=${command.connectionId} and t.account_id=${command.accountId} and t.id=${command.transactionId} and t.deleted_at is null`,
                 "Transaction is unavailable",
             );
-            await requireCategory(sql, command.category);
+            const [existing] = await sql<
+                { category: string }[]
+            >`select category from public.transaction_annotation where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
+            if (existing?.category !== command.category)
+                await requireCategory(sql, user, command.category);
             await sql`insert into public.transaction_annotation ${sql({ user, user_redbark_id: command.connectionId, account_id: command.accountId, transaction_id: command.transactionId, category: command.category, note: command.note, is_transfer: command.isTransfer })} on conflict("user",user_redbark_id,account_id,transaction_id) do update set category=excluded.category,note=excluded.note,is_transfer=excluded.is_transfer,updated_at=now()`;
             break;
         }
         case "rule.save": {
             const r = command.rule;
             const [existing] = await sql<
-                { user: string }[]
-            >`select "user" from public.transaction_rule where id=${r.id}`;
+                { user: string; category: string }[]
+            >`select "user",category from public.transaction_rule where id=${r.id}`;
             if (existing && existing.user !== user)
                 throw new DomainError("Rule is unavailable");
             if (!existing) {
@@ -52,7 +56,8 @@ export async function writeTransactionInTransaction(
                         "Remove a transaction rule before adding another",
                     );
             }
-            await requireCategory(sql, r.category);
+            if (existing?.category !== r.category)
+                await requireCategory(sql, user, r.category);
             // The conflict predicate also fences a concurrent insert by a different owner.
             requireRow(
                 await sql`insert into public.transaction_rule ${sql({ id: r.id, user, name: r.name, pattern: r.pattern, conditions: sql.json(r.conditions), category: r.category, direction: r.direction, is_transfer: r.isTransfer, enabled: r.enabled })} on conflict(id) do update set name=excluded.name,pattern=excluded.pattern,conditions=excluded.conditions,category=excluded.category,direction=excluded.direction,is_transfer=excluded.is_transfer,enabled=excluded.enabled where transaction_rule."user"=${user} returning id`,

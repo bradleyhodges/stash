@@ -10,6 +10,7 @@ import type {
     SavingsAllocation,
     TransferDestination,
 } from "./allocation-types";
+import { defaultBudgetCategory } from "./categories";
 import { ANNUAL_PAYMENTS } from "./schedule";
 import type { BudgetPlan } from "./types";
 
@@ -51,14 +52,7 @@ export function allocateBudget(
             },
             priority: assignment?.priority ?? "flexible",
             category:
-                assignment?.category ??
-                (entry.source === "liability"
-                    ? "Loan repayments"
-                    : entry.source === "employment"
-                      ? "Salary"
-                      : entry.source === "rental"
-                        ? "Rental income"
-                        : "Uncategorised"),
+                assignment?.category ?? defaultBudgetCategory(entry.source),
             merchant: assignment?.merchant ?? "",
             accountId:
                 entry.source === "employment" || entry.source === "rental"

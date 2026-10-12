@@ -77,13 +77,14 @@ export interface TransactionState {
     limit: number;
     total: number;
 }
-/** Shared Stash taxonomy, seeded from the approved Redbark category snapshot. */
+/** Selectable category from an owned, active Redbark connection. */
 export interface TransactionCategory {
     id: string;
     name: string;
     group: string;
     colour: string | null;
     icon: string | null;
+    tablerIcon?: string | null;
 }
 export interface SuggestionState {
     suggestions: RecurringSuggestion[];

@@ -26,7 +26,11 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
         requestId: z.uuid(),
         assignment: z.strictObject({
             sourceKey,
-            category: z.string().trim().min(1).max(100),
+            category: z
+                .string()
+                .min(1)
+                .max(100)
+                .refine((value) => value.trim().length > 0),
             merchant: z.string().trim().max(160),
             accountId,
             fundingSourceKey: sourceKey.nullable(),

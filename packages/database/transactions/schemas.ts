@@ -3,6 +3,11 @@ import { selectionFields, transactionDate, validFilterRange } from "./filters";
 import { ruleConditionsSchema } from "./rule-conditions";
 
 const id = z.string().min(1).max(200);
+const category = z
+    .string()
+    .min(1)
+    .max(100)
+    .refine((value) => value.trim().length > 0);
 const date = z.union([z.literal(""), transactionDate]);
 export const transactionFilters = z
     .object({
@@ -30,7 +35,7 @@ export const transactionCommand = z.discriminatedUnion("action", [
             connectionId: id,
             accountId: id,
             transactionId: id,
-            category: z.string().trim().min(1).max(100),
+            category,
             note: z.string().trim().max(1000),
             isTransfer: z.boolean(),
         })
@@ -44,7 +49,7 @@ export const transactionCommand = z.discriminatedUnion("action", [
                     name: z.string().trim().min(1).max(120),
                     pattern: z.string().trim().min(2).max(160),
                     conditions: ruleConditionsSchema.nullish(),
-                    category: z.string().trim().min(1).max(100),
+                    category,
                     direction: z.enum(["any", "income", "expense"]),
                     isTransfer: z.boolean(),
                     enabled: z.boolean(),

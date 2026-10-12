@@ -68,6 +68,7 @@ async function main() {
                         other,
                         foreignAccount,
                     );
+                await sql`insert into public.redbark_category(user_redbark_id,id,payload,observed_at,changed_at) values (${connection},'fixture-bills','{"name":"Bills","archived":false}',now(),now())`;
                 const revision = async () => {
                     const [r] = await sql<
                         { revision: string }[]
@@ -404,7 +405,7 @@ async function main() {
                 await match({ action: "rule.delete", id: batchRule });
                 const [category] = await sql<
                     { name: string }[]
-                >`select name from public.transaction_category where active order by name limit 1`;
+                >`select name from public.redbark_category where user_redbark_id=${connection} and public.stash_transaction_category_available(${user},name) order by name limit 1`;
                 assert.ok(category);
                 await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,note,is_transfer) values(${user},${connection},${account},${nextId},${category.name},'',true)`;
                 projection = await readBillMatchingProjectionInTransaction(

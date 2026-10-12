@@ -3,6 +3,7 @@ import { readBillMatchingProjection } from "../budget-matching/read";
 import { employerDto, employmentDto, rentalDto } from "../income/read";
 import { collectRows, DomainError, queryTimeout } from "../query";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { readTransactionCategories } from "../transactions/categories";
 import { readBankAccounts } from "../wealth/accounts";
 import { liabilityDto } from "../wealth/read";
 import type { Budget } from "../wealth/types";
@@ -31,6 +32,7 @@ export async function readBudgetPlan(
         assignments,
         allocations,
         goals,
+        categories,
     ] = await Promise.all([
         collectRows((from, to) =>
             client
@@ -112,6 +114,7 @@ export async function readBudgetPlan(
                 .range(from, to)
                 .abortSignal(queryTimeout(signal)),
         ),
+        readTransactionCategories(user, client, signal),
     ]);
     // Shared employer names are only accessible through this owner's employment references.
     const ids = [
@@ -269,6 +272,7 @@ export async function readBudgetPlan(
             409,
         );
     allocated.editor = editor;
+    allocated.categories = categories;
     for (const entry of allocated.entries) {
         if (entry.direction === "expense")
             entry.matching = matching.statuses.get(entry.id) ?? {

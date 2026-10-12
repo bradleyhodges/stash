@@ -2832,13 +2832,6 @@ export type Database = {
                         referencedRelation: "User";
                         referencedColumns: ["id"];
                     },
-                    {
-                        foreignKeyName: "transaction_annotation_category_fkey";
-                        columns: ["category"];
-                        isOneToOne: false;
-                        referencedRelation: "transaction_category";
-                        referencedColumns: ["name"];
-                    },
                 ];
             };
             transaction_rule: {
@@ -2885,13 +2878,6 @@ export type Database = {
                         isOneToOne: false;
                         referencedRelation: "User";
                         referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "transaction_rule_category_fkey";
-                        columns: ["category"];
-                        isOneToOne: false;
-                        referencedRelation: "transaction_category";
-                        referencedColumns: ["name"];
                     },
                 ];
             };
@@ -4160,6 +4146,14 @@ export type Database = {
                     p_user: string;
                 };
                 Returns: undefined;
+            };
+            stash_transaction_category_available: {
+                Args: { p_name: string; p_user: string };
+                Returns: boolean;
+            };
+            stash_transaction_category_names: {
+                Args: { p_user: string };
+                Returns: string[];
             };
             stripe_authorize_attempt: {
                 Args: { p_user: string };

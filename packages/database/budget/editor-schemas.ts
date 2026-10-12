@@ -1,5 +1,9 @@
 import { z } from "zod/v4";
 import { billMatchingRuleSchema } from "../budget-matching/schemas";
+import {
+    MAX_BUDGET_CATEGORY_ORDER,
+    MAX_BUDGET_ITEM_ORDER,
+} from "../transactions/category-limits";
 import { BUDGET_COLUMNS } from "./editor-types";
 import { budgetMoneySchema } from "./fields";
 
@@ -17,7 +21,11 @@ const unique = <T>(values: T[]) => new Set(values).size === values.length;
 export const budgetEditorItemSchema = z
     .strictObject({
         sourceKey: budgetSourceKeySchema,
-        category: z.string().trim().min(1).max(100),
+        category: z
+            .string()
+            .min(1)
+            .max(100)
+            .refine((value) => value.trim().length > 0),
         merchant: z.string().trim().max(160),
         accountId: z.string().min(1).max(128).nullable(),
         fundingSourceKey: budgetSourceKeySchema.nullable(),
@@ -82,12 +90,18 @@ export const budgetItemsSaveSchema = z
             )
             .optional(),
         categoryOrder: z
-            .array(z.string().trim().min(1).max(100))
-            .max(100)
+            .array(
+                z
+                    .string()
+                    .min(1)
+                    .max(100)
+                    .refine((value) => value.trim().length > 0),
+            )
+            .max(MAX_BUDGET_CATEGORY_ORDER)
             .refine(unique, "Each category must appear once"),
         itemOrder: z
             .array(budgetSourceKeySchema)
-            .max(1000)
+            .max(MAX_BUDGET_ITEM_ORDER)
             .refine(unique, "Each item must appear once"),
     })
     .superRefine((command, ctx) => {

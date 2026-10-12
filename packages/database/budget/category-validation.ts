@@ -1,0 +1,49 @@
+import "server-only";
+import { DomainError } from "../query";
+import type { Transaction } from "../transaction";
+import { defaultBudgetCategory } from "./categories";
+import type { PlanSource } from "./types";
+
+/** Preserve occupied/source groups while limiting new choices to the owner's live catalogue. */
+export async function availableBudgetCategories(
+    sql: Transaction,
+    user: string,
+    categories: string[],
+) {
+    const names = [...new Set(categories)];
+    if (!names.length) return new Set<string>();
+    const sources = await sql<
+        { category: string | null; source: PlanSource }[]
+    >`
+        with sources as (
+            select 'budget:'||id as key,'budget' as source from public.budget where "user"=${user} and deleted_at is null
+            union all select 'employment:'||id,'employment' from public.employment where "user"=${user} and deleted_at is null
+            union all select 'liability:'||id,'liability' from public.liability where "user"=${user} and deleted_at is null
+            union all select 'rental:'||r.id,'rental' from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null
+        )
+        select a.category,s.source from sources s left join public.budget_assignment a on a."user"=${user} and a.source_key=s.key`;
+    const allowed = new Set(
+        sources.flatMap((source) => [
+            defaultBudgetCategory(source.source),
+            ...(source.category ? [source.category] : []),
+        ]),
+    );
+    const choices = names.filter((name) => !allowed.has(name));
+    if (!choices.length) return allowed;
+    const live = await sql<
+        { name: string }[]
+    >`select name from public.stash_transaction_category_names(${user}) as category(name) where name=any(${sql.array(choices)}::text[])`;
+    for (const { name } of live) allowed.add(name);
+    return allowed;
+}
+
+/** Validate assignments; obsolete ordering-only labels can instead be safely omitted. */
+export async function requireBudgetCategories(
+    sql: Transaction,
+    user: string,
+    categories: string[],
+) {
+    const available = await availableBudgetCategories(sql, user, categories);
+    if (categories.some((name) => !available.has(name)))
+        throw new DomainError("Choose an available category from the list");
+}
