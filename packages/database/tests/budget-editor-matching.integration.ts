@@ -26,7 +26,7 @@ async function main() {
                 if (!installed.table)
                     await sql.unsafe(
                         await readFile(
-                            "../setup/supabase/migrations/20261012034939_budget_editor_and_matching.sql",
+                            "../setup/supabase/migrations/20261012043021_budget_editor_and_matching.sql",
                             "utf8",
                         ),
                     );
