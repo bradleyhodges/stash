@@ -1732,28 +1732,36 @@ export type Database = {
                     user_redbark_id?: string;
                 };
                 Relationships: [
-          {
-            foreignKeyName: "redbark_account_institution_fkey"
-            columns: ["user_redbark_id", "provider", "institution_id"]
-            isOneToOne: false
-            referencedRelation: "redbark_institution"
-            referencedColumns: ["user_redbark_id", "provider", "id"]
-          },
-          {
-            foreignKeyName: "redbark_account_owner_fkey"
-            columns: ["user_redbark_id", "user"]
-            isOneToOne: false
-            referencedRelation: "user_redbark"
-            referencedColumns: ["id", "user"]
-          },
-          {
-            foreignKeyName: "redbark_account_user_fkey"
-            columns: ["user"]
-            isOneToOne: false
-            referencedRelation: "User"
-            referencedColumns: ["id"]
-          },
-        ];
+                    {
+                        foreignKeyName: "redbark_account_institution_fkey";
+                        columns: [
+                            "user_redbark_id",
+                            "provider",
+                            "institution_id",
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_institution";
+                        referencedColumns: [
+                            "user_redbark_id",
+                            "provider",
+                            "id",
+                        ];
+                    },
+                    {
+                        foreignKeyName: "redbark_account_owner_fkey";
+                        columns: ["user_redbark_id", "user"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["id", "user"];
+                    },
+                    {
+                        foreignKeyName: "redbark_account_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
             };
             redbark_account_details: {
                 Row: {
@@ -2903,35 +2911,51 @@ export type Database = {
                     user_redbark_id?: string;
                 };
                 Relationships: [
-          {
-            foreignKeyName: "transaction_annotation_owner_fkey"
-            columns: ["user", "user_redbark_id"]
-            isOneToOne: false
-            referencedRelation: "user_redbark"
-            referencedColumns: ["user", "id"]
-          },
-          {
-            foreignKeyName: "transaction_annotation_transaction_fkey"
-            columns: ["user_redbark_id", "account_id", "transaction_id"]
-            isOneToOne: false
-            referencedRelation: "redbark_transaction"
-            referencedColumns: ["user_redbark_id", "account_id", "id"]
-          },
-          {
-            foreignKeyName: "transaction_annotation_transaction_fkey"
-            columns: ["user_redbark_id", "account_id", "transaction_id"]
-            isOneToOne: false
-            referencedRelation: "redbark_transactions"
-            referencedColumns: ["user_redbark_id", "account_id", "id"]
-          },
-          {
-            foreignKeyName: "transaction_annotation_user_fkey"
-            columns: ["user"]
-            isOneToOne: false
-            referencedRelation: "User"
-            referencedColumns: ["id"]
-          },
-        ];
+                    {
+                        foreignKeyName: "transaction_annotation_owner_fkey";
+                        columns: ["user", "user_redbark_id"];
+                        isOneToOne: false;
+                        referencedRelation: "user_redbark";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "transaction_annotation_transaction_fkey";
+                        columns: [
+                            "user_redbark_id",
+                            "account_id",
+                            "transaction_id",
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_transaction";
+                        referencedColumns: [
+                            "user_redbark_id",
+                            "account_id",
+                            "id",
+                        ];
+                    },
+                    {
+                        foreignKeyName: "transaction_annotation_transaction_fkey";
+                        columns: [
+                            "user_redbark_id",
+                            "account_id",
+                            "transaction_id",
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "redbark_transactions";
+                        referencedColumns: [
+                            "user_redbark_id",
+                            "account_id",
+                            "id",
+                        ];
+                    },
+                    {
+                        foreignKeyName: "transaction_annotation_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
             };
             transaction_category: {
                 Row: {
