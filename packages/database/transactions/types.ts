@@ -8,6 +8,7 @@ export interface Transaction {
     connectionId: string;
     accountId: string;
     accountName: string;
+    accountLogo?: string | null;
     date: string | null;
     description: string;
     merchant: string;
@@ -20,6 +21,11 @@ export interface Transaction {
     categoryIcon: string | null;
     note: string;
     isTransfer: boolean;
+    /** Confirmed display pairing; independent of the saved category or transfer override. */
+    transfer?: {
+        direction: "outgoing" | "incoming";
+        counterpartId: string;
+    };
     categorisedBy: "you" | "rule" | "bank";
     /** A linked source label; the original description is always retained separately. */
     presentation?: {
@@ -76,6 +82,8 @@ export interface TransactionState {
     page: number;
     limit: number;
     total: number;
+    /** Pagination counts a confirmed transfer pair as one entry. */
+    totalEntries?: number;
 }
 /** Selectable category from an owned, active Redbark connection. */
 export interface TransactionCategory {

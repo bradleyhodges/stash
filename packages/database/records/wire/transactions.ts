@@ -37,6 +37,17 @@ export function publicTransaction(transaction: Transaction): Transaction {
                 ? null
                 : toPublicId("merchant", transaction.merchantId),
         href: transactionHref(identity),
+        ...(transaction.transfer
+            ? {
+                  transfer: {
+                      ...transaction.transfer,
+                      counterpartId: toPublicId(
+                          "txn",
+                          transaction.transfer.counterpartId,
+                      ),
+                  },
+              }
+            : {}),
         ...(transaction.links
             ? { links: { account: recordLink("account", identity.accountId) } }
             : {}),

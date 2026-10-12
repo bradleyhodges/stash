@@ -9,6 +9,10 @@ import { recordHref, recordLink } from "@repo/database/records/links";
 import { transactionHref } from "@repo/database/records/transaction-links";
 import { readTransactionCategories } from "@repo/database/transactions/categories";
 import {
+    readTransactionFeed,
+    type TransactionFeedRow,
+} from "@repo/database/transactions/feed";
+import {
     filterDay,
     matchesTransactionCategory,
     matchesTransactionDate,
@@ -23,7 +27,7 @@ import { accountDisplayName } from "@repo/database/wealth/account-name";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
 import { applyRules, detectRecurring } from "./automation";
 import { fromMinorUnits } from "./money";
-import { safeLogo } from "./presentation";
+import { safeLogo, type TransferAccount, transactionKey } from "./presentation";
 import { presentTransactions } from "./presentation-server";
 import type {
     RecurringSuggestion,
@@ -310,7 +314,12 @@ async function shape(
                 .slice(offset, offset + LOOKUP_CONCURRENCY)
                 .map((lookup) => lookup()),
         );
-    const accounts = new Map(ctx.accounts.map((row) => [row.id, row.name]));
+    const accounts = new Map(
+        ctx.transferAccounts.map((row) => [
+            JSON.stringify([row.connectionId, row.id]),
+            row,
+        ]),
+    );
     return rows.map((row) => {
         const annotation = annotations.get(
             JSON.stringify([row.user_redbark_id, row.account_id, row.id]),
@@ -343,7 +352,14 @@ async function shape(
                     connectionId: row.user_redbark_id,
                     accountId: row.account_id,
                 }),
-                accountName: accounts.get(row.account_id) ?? "Archived account",
+                accountName:
+                    accounts.get(
+                        JSON.stringify([row.user_redbark_id, row.account_id]),
+                    )?.name ?? "Archived account",
+                accountLogo:
+                    accounts.get(
+                        JSON.stringify([row.user_redbark_id, row.account_id]),
+                    )?.logo ?? null,
                 date: row.date,
                 description: row.description ?? "",
                 merchant:
@@ -449,6 +465,48 @@ export async function exportTransactions(
     return matchingTransactions(db, user, ctx, filters, signal);
 }
 
+async function presentFeed(
+    db: Database,
+    userId: string,
+    rows: TransactionFeedRow[],
+    ctx: Awaited<ReturnType<typeof context>>,
+) {
+    const shaped = await shape(db, userId, rows, ctx);
+    const accounts = new Map(
+        ctx.transferAccounts.map((account) => [
+            JSON.stringify([account.connectionId, account.id]),
+            account,
+        ]),
+    );
+    const counterparts = new Map<string, TransferAccount>();
+    const transactions = shaped.map((transaction, index): Transaction => {
+        const row = rows[index];
+        const account = accounts.get(
+            JSON.stringify([
+                row.presentation_transfer_connection_id,
+                row.presentation_transfer_account_id,
+            ]),
+        );
+        if (account) counterparts.set(transactionKey(transaction), account);
+        if (!row.transfer_counterpart_id) return transaction;
+        return {
+            ...transaction,
+            transfer: {
+                direction:
+                    (transaction.amount ?? 0) < 0 ? "outgoing" : "incoming",
+                counterpartId: row.transfer_counterpart_id,
+            },
+        };
+    });
+    return presentTransactions(
+        db,
+        userId,
+        transactions,
+        ctx.transferAccounts,
+        counterparts,
+    );
+}
+
 /** Reads the owned, synchronised cache only. No provider request occurs here. */
 export async function readTransactions(
     userId: string,
@@ -466,65 +524,26 @@ export async function readTransactions(
         page: filters.page,
         limit,
         total: 0,
+        totalEntries: 0,
     };
     if (!ctx.connections.length || !ctx.accounts.length) return empty;
-    const query = feedQuery(db, ctx, filters);
-    if (filters.categories?.length || filters.from || filters.to) {
-        const matching = await matchingTransactions(
-            db,
-            userId,
-            ctx,
-            filters,
-            signal,
-        );
-        const page = Math.min(
-            filters.page,
-            Math.max(1, Math.ceil(matching.length / limit)),
-        );
-        return {
-            ...empty,
-            page,
-            total: matching.length,
-            transactions: await presentTransactions(
-                db,
-                userId,
-                matching.slice((page - 1) * limit, page * limit),
-                ctx.transferAccounts,
-            ),
-        };
-    }
-    let page = filters.page;
-    let result = await query
-        .range((page - 1) * limit, page * limit - 1)
-        .abortSignal(queryTimeout(signal));
-    // PostgREST omits the count on a 416 response after the last page shrinks.
-    if (result.error?.code === "PGRST103")
-        result = await query.range(0, 0).abortSignal(timeout());
-    if (
-        result.count !== null &&
-        page > Math.max(1, Math.ceil(result.count / limit))
-    ) {
-        page = Math.max(1, Math.ceil(result.count / limit));
-        result = await query
-            .range((page - 1) * limit, page * limit - 1)
-            .abortSignal(timeout());
-    }
-    const transactions = await shape(
+    const matching =
+        filters.categories?.length || filters.from || filters.to
+            ? await matchingTransactions(db, userId, ctx, filters, signal)
+            : undefined;
+    const result = await readTransactionFeed(
         db,
         userId,
-        checked(result, "list") ?? [],
-        ctx,
+        { ...filters, limit },
+        matching,
+        signal,
     );
     return {
         ...empty,
-        page,
-        transactions: await presentTransactions(
-            db,
-            userId,
-            transactions,
-            ctx.transferAccounts,
-        ),
-        total: result.count ?? 0,
+        page: result.page,
+        transactions: await presentFeed(db, userId, result.rows, ctx),
+        total: result.total,
+        totalEntries: result.totalEntries,
     };
 }
 
@@ -555,19 +574,14 @@ export async function readTransaction(
         )
     )
         unavailable();
-    const result = await db
-        .from("redbark_transaction")
-        .select(selection)
-        .eq("user_redbark_id", identity.connectionId)
-        .eq("account_id", identity.accountId)
-        .eq("id", identity.id)
-        .is("deleted_at", null)
-        .limit(1)
-        .abortSignal(timeout());
-    if (result.error?.code === "22P02") unavailable();
-    const [row] = checked(result, "detail") ?? [];
-    if (!row) return unavailable();
-    const [transaction] = await shape(db, userId, [row], ctx);
+    const result = await readTransactionFeed(
+        db,
+        userId,
+        { page: 1, limit: 1 },
+        [identity],
+    );
+    if (!result.rows.length) return unavailable();
+    const [transaction] = await presentFeed(db, userId, result.rows, ctx);
     return { transaction, categories: ctx.categories };
 }
 /** Limit scans to the latest 5,000 rows and disclose the sample boundary. */

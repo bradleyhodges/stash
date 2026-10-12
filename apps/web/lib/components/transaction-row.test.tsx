@@ -11,6 +11,11 @@ vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
+vi.mock("../../app/components/wealth/shared/bank-logo", () => ({
+    BankLogo: ({ src }: { src?: string | null }) => (
+        <span data-bank-logo={src ?? "fallback"} />
+    ),
+}));
 
 const transaction: Transaction = {
     id: "txn_01M4QMYT73B7FANB0FQAXJ2601",
@@ -67,6 +72,49 @@ it("keeps unknown amounts unavailable instead of displaying zero", async () => {
     const row = await render({ ...transaction, amount: null });
     expect(row.children[5].textContent).toBe("Not available");
     expect(row.textContent).not.toContain("$0.00");
+});
+it("links the account nickname to its loaded row and uses the shared bank logo", async () => {
+    const row = await render({
+        ...transaction,
+        accountName: "Credit Card",
+        accountLogo: "https://www.westpac.com.au/logo.png",
+    });
+    const account = row.children[2].querySelector("a");
+    expect(account?.getAttribute("href")).toBe(
+        `/accounts#account-${transaction.accountId}`,
+    );
+    expect(account?.textContent).toBe("Credit Card");
+    expect(
+        account
+            ?.querySelector("[data-bank-logo]")
+            ?.getAttribute("data-bank-logo"),
+    ).toBe("https://www.westpac.com.au/logo.png");
+});
+it("indents incoming transfers beside their receiving bank without losing the date or review action", async () => {
+    const row = await render({
+        ...transaction,
+        status: "posted",
+        amount: 860.72,
+        accountLogo: "https://www.anz.com/logo.png",
+        transfer: {
+            direction: "incoming",
+            counterpartId: "txn_01M4QMYT73B7FANB0FQAXJ2602",
+        },
+    });
+    const date = row.children[0].querySelector("time");
+    expect(date?.classList.contains("sr-only")).toBe(true);
+    expect(date?.getAttribute("dateTime")).toBe("2026-10-10");
+    expect(
+        row.children[1].querySelector("[data-transfer-arrow]"),
+    ).not.toBeNull();
+    expect(
+        row.children[1]
+            .querySelector("[data-bank-logo]")
+            ?.getAttribute("data-bank-logo"),
+    ).toBe("https://www.anz.com/logo.png");
+    expect(row.children[3].textContent).toBe("Transfer");
+    expect(row.children[5].textContent).toBe("$860.72");
+    expect(row.children[6].querySelector("a,button")).not.toBeNull();
 });
 it("keeps linked sources, exact descriptions and collision-safe transaction anchors", async () => {
     const source: Transaction = {

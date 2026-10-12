@@ -4356,6 +4356,22 @@ export type Database = {
                 Args: { p_user: string };
                 Returns: string[];
             };
+            stash_transaction_feed: {
+                Args: {
+                    p_user: string;
+                    p_accounts?: string[];
+                    p_direction?: string;
+                    p_search?: string;
+                    p_selection?: Json;
+                    p_page?: number;
+                    p_limit?: number;
+                };
+                Returns: Json;
+            };
+            stash_transaction_feed_instant: {
+                Args: { p_date: string };
+                Returns: string;
+            };
             stripe_authorize_attempt: {
                 Args: { p_user: string };
                 Returns: undefined;

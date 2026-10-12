@@ -81,7 +81,11 @@ export function TransactionsContent({
                         )}
                         <TransactionPagination
                             page={data.page}
-                            total={data.total}
+                            total={data.totalEntries ?? data.total}
+                            grouped={
+                                data.totalEntries !== undefined &&
+                                data.totalEntries !== data.total
+                            }
                             limit={data.limit}
                             busy={query.isFetching}
                             onLimit={(limit) =>

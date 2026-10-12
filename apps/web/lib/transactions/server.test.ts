@@ -205,9 +205,112 @@ function cacheFixture(
         };
         return query;
     });
-    mocks.client.mockResolvedValue({ from });
+    const rpc = vi.fn(
+        (
+            name: string,
+            args: {
+                p_user: string;
+                p_accounts: string[];
+                p_direction: string;
+                p_search: string;
+                p_selection?: {
+                    id: string;
+                    user_redbark_id: string;
+                    account_id: string;
+                }[];
+                p_page: number;
+                p_limit: number;
+            },
+        ) => ({
+            abortSignal: vi.fn(async () => {
+                expect(name).toBe("stash_transaction_feed");
+                const rows = feed
+                    .filter(
+                        (row) =>
+                            row.deleted_at === null &&
+                            tables.user_redbark.some(
+                                (connection) =>
+                                    connection.id === row.user_redbark_id &&
+                                    connection.user === args.p_user,
+                            ) &&
+                            tables.redbark_account.some(
+                                (account) =>
+                                    account.id === row.account_id &&
+                                    account.user_redbark_id ===
+                                        row.user_redbark_id &&
+                                    account.user === args.p_user &&
+                                    account.deleted_at === null,
+                            ) &&
+                            (!args.p_accounts.length ||
+                                args.p_accounts.includes(
+                                    String(row.account_id),
+                                )) &&
+                            (args.p_direction === "any" ||
+                                (args.p_direction === "income"
+                                    ? Number(row.amount) > 0
+                                    : Number(row.amount) < 0)) &&
+                            (!args.p_selection ||
+                                args.p_selection.some(
+                                    (selected) =>
+                                        selected.id === row.id &&
+                                        selected.account_id ===
+                                            row.account_id &&
+                                        selected.user_redbark_id ===
+                                            row.user_redbark_id,
+                                )) &&
+                            (!args.p_search ||
+                                [
+                                    row.description,
+                                    row.reference,
+                                    row.merchant_name,
+                                ].some((value) =>
+                                    String(value ?? "")
+                                        .toLowerCase()
+                                        .includes(args.p_search.toLowerCase()),
+                                )),
+                    )
+                    .sort(
+                        (a, b) =>
+                            Number(b.status === "pending") -
+                                Number(a.status === "pending") ||
+                            String(b.date ?? "").localeCompare(
+                                String(a.date ?? ""),
+                            ) ||
+                            String(a.id).localeCompare(String(b.id)),
+                    );
+                const page = Math.min(
+                    args.p_page,
+                    Math.max(1, Math.ceil(rows.length / args.p_limit)),
+                );
+                return {
+                    error: null,
+                    data: {
+                        page,
+                        total: rows.length,
+                        totalEntries: rows.length,
+                        rows: rows
+                            .slice(
+                                (page - 1) * args.p_limit,
+                                page * args.p_limit,
+                            )
+                            .map((row) => ({
+                                transfer_counterpart_id: null,
+                                transfer_counterpart_connection_id: null,
+                                transfer_counterpart_account_id: null,
+                                presentation_transfer_account_id: null,
+                                presentation_transfer_connection_id: null,
+                                ...row,
+                            })),
+                    },
+                };
+            }),
+        }),
+    );
+    mocks.client.mockResolvedValue({ from, rpc });
     return {
         calls,
+        rpc,
+        from,
         get maxActiveLookups() {
             return maxActiveLookups;
         },
@@ -233,6 +336,112 @@ function transaction(
         deleted_at: null,
     };
 }
+
+it("paginates pending entries ahead of newer posted transactions", async () => {
+    const posted: Row = { ...transaction(0), date: "2026-10-12" };
+    const pending: Row = {
+        ...transaction(1),
+        date: "2026-09-01",
+        status: "pending",
+    };
+    cacheFixture([posted, pending]);
+    const first = await readTransactions("owner", { page: 1, limit: 1 });
+    expect(first.transactions.map((row) => row.id)).toEqual([pending.id]);
+    expect(first.totalEntries).toBe(2);
+    const second = await readTransactions("owner", { page: 2, limit: 1 });
+    expect(second.transactions.map((row) => row.id)).toEqual([posted.id]);
+});
+
+it("keeps pending first after effective category and date selection", async () => {
+    cacheFixture([
+        { ...transaction(0), date: "2026-10-12" },
+        { ...transaction(1), date: "2026-09-01", status: "pending" },
+    ]);
+    const result = await readTransactions("owner", {
+        page: 1,
+        limit: 1,
+        from: "2026-09-01",
+        categories: ["Uncategorised"],
+    });
+    expect(result.transactions[0].id).toBe(transaction(1).id);
+    expect(result.total).toBe(2);
+});
+
+it("preserves both confirmed feed legs and original categorisation while showing each account logo", async () => {
+    const connection = "01ARZ3NDEKTSV4RRFFQ69G5FA1";
+    const destination = "01ARZ3NDEKTSV4RRFFQ69G5FA2";
+    const debit = transaction(0);
+    const credit = {
+        ...transaction(1),
+        account_id: destination,
+        amount: 10000,
+    };
+    const fixture = cacheFixture(
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+            {
+                id: destination,
+                user_redbark_id: connection,
+                name: "Savings",
+                user: "owner",
+                institution_logo: "https://savings.example/logo.png",
+                deleted_at: null,
+            },
+        ],
+    );
+    mocks.client.mockResolvedValue({
+        from: fixture.from,
+        rpc: vi.fn(() => ({
+            abortSignal: vi.fn(async () => ({
+                error: null,
+                data: {
+                    page: 1,
+                    total: 2,
+                    totalEntries: 1,
+                    rows: [debit, credit].map((row, index) => ({
+                        ...row,
+                        transfer_counterpart_id:
+                            index === 0 ? transaction(1).id : debit.id,
+                        transfer_counterpart_connection_id: connection,
+                        transfer_counterpart_account_id:
+                            index === 0 ? destination : debit.account_id,
+                        presentation_transfer_connection_id: connection,
+                        presentation_transfer_account_id:
+                            index === 0 ? destination : debit.account_id,
+                    })),
+                },
+            })),
+        })),
+    });
+    const result = await readTransactions("owner", { page: 1, limit: 1 });
+    expect(result.total).toBe(2);
+    expect(result.totalEntries).toBe(1);
+    expect(result.transactions).toHaveLength(2);
+    expect(result.transactions.map((row) => row.transfer?.direction)).toEqual([
+        "outgoing",
+        "incoming",
+    ]);
+    expect(result.transactions.map((row) => row.presentation?.label)).toEqual([
+        "Transfer to Savings",
+        "Transfer from Everyday",
+    ]);
+    expect(result.transactions[1].accountLogo).toBe(
+        "https://savings.example/logo.png",
+    );
+    expect(
+        result.transactions.every(
+            (row) => row.category === "Uncategorised" && !row.isTransfer,
+        ),
+    ).toBe(true);
+    expect(
+        fixture.calls.some((call) => call.table === "redbark_transaction"),
+    ).toBe(false);
+});
 
 it("uses account nicknames in transaction rows, filters and exports", async () => {
     cacheFixture(
@@ -284,25 +493,17 @@ it("resolves transaction links by all three identity fields outside the current 
         description: "Cached payment",
         accountId: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
     });
-    const read = fixture.calls.find((c) => c.table === "redbark_transaction");
-    expect(read?.filters).toEqual(
-        expect.arrayContaining([
-            {
-                column: "user_redbark_id",
-                operator: "eq",
-                value: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
-            },
-            {
-                column: "account_id",
-                operator: "eq",
-                value: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
-            },
-            {
-                column: "id",
-                operator: "eq",
-                value: "01ARZ3NDEKTSV4RRFFQ69G5FA6",
-            },
-        ]),
+    expect(fixture.rpc).toHaveBeenCalledWith(
+        "stash_transaction_feed",
+        expect.objectContaining({
+            p_selection: [
+                {
+                    user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                    account_id: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+                    id: "01ARZ3NDEKTSV4RRFFQ69G5FA6",
+                },
+            ],
+        }),
     );
 });
 
@@ -349,6 +550,42 @@ it("rejects missing, deleted, foreign and mismatched transaction identities", as
         await expect(
             readTransaction(user, { id, connectionId, accountId }),
         ).rejects.toMatchObject({ status: 404 });
+});
+
+it("keeps a confirmed transfer title on a single transaction review without inventing a grouped row", async () => {
+    const destination = "01ARZ3NDEKTSV4RRFFQ69G5FA2";
+    cacheFixture(
+        [
+            {
+                ...transaction(0),
+                presentation_transfer_account_id: destination,
+                presentation_transfer_connection_id:
+                    "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+            },
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+            {
+                id: destination,
+                user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+                user: "owner",
+                name: "Savings",
+                deleted_at: null,
+            },
+        ],
+    );
+    const result = await readTransaction("owner", {
+        id: String(transaction(0).id),
+        connectionId: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
+        accountId: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
+    });
+    expect(result.transaction.presentation?.label).toBe("Transfer to Savings");
+    expect(result.transaction.transfer).toBeUndefined();
+    expect(result.transaction.isTransfer).toBe(false);
 });
 
 it("filters expense picker pages and exports by debit direction", async () => {
@@ -560,8 +797,10 @@ describe("bounded transaction cache lookups", () => {
         const list = await readTransactions("owner", { ...range, page: 1 });
         expect(list.total).toBe(2);
         expect(
-            (await exportTransactions("owner", range)).map((row) => row.id),
-        ).toEqual(list.transactions.map((row) => row.id));
+            (await exportTransactions("owner", range))
+                .map((row) => row.id)
+                .sort(),
+        ).toEqual(list.transactions.map((row) => row.id).sort());
     });
 
     it("never silently truncates exports and honours cancellation", async () => {

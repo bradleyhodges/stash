@@ -22,6 +22,7 @@ export function TransactionPagination({
     page,
     limit,
     total,
+    grouped = false,
     busy,
     onPage,
     onLimit,
@@ -29,6 +30,7 @@ export function TransactionPagination({
     page: number;
     limit: number;
     total: number;
+    grouped?: boolean;
     busy: boolean;
     onPage: (page: number) => void;
     onLimit: (limit: number) => void;
@@ -45,7 +47,9 @@ export function TransactionPagination({
             className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm"
         >
             <div className="flex items-center gap-3">
-                <label htmlFor={id}>Rows per page</label>
+                <label htmlFor={id}>
+                    {grouped ? "Entries" : "Rows"} per page
+                </label>
                 <Select
                     items={sizes}
                     value={String(limit)}
@@ -78,6 +82,7 @@ export function TransactionPagination({
                     {total ? (page - 1) * limit + 1 : 0}–
                     {Math.min(page * limit, total)} of{" "}
                     {total.toLocaleString("en-AU")}
+                    {grouped && " entries"}
                 </p>
                 <div className="flex gap-1">
                     <Button

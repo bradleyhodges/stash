@@ -57,6 +57,29 @@ const row: Transaction = {
 };
 
 describe("transaction public identifiers", () => {
+    it("prefixes transfer counterpart identities and preserves grouped entry counts", () => {
+        const result = publicTransactionState({
+            transactions: [
+                {
+                    ...row,
+                    transfer: { direction: "outgoing", counterpartId: raw },
+                },
+            ],
+            accounts: [],
+            categories: [],
+            rules: [],
+            page: 1,
+            limit: 10,
+            total: 2,
+            totalEntries: 1,
+        });
+        expect(result.transactions[0].transfer).toEqual({
+            direction: "outgoing",
+            counterpartId: id("txn"),
+        });
+        expect(result.total).toBe(2);
+        expect(result.totalEntries).toBe(1);
+    });
     it("encodes every identifier family, nested link and transaction URL", () => {
         const result = publicTransactionState({
             transactions: [row],

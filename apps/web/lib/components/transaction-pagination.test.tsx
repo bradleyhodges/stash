@@ -93,3 +93,24 @@ it("disables impossible navigation and all controls while fetching", async () =>
         [...container.querySelectorAll("button")].every((b) => b.disabled),
     ).toBe(true);
 });
+
+it("counts paired transfers as entries without offering an empty extra page", async () => {
+    await act(async () =>
+        root.render(
+            <TransactionPagination
+                page={2}
+                limit={10}
+                total={11}
+                grouped
+                busy={false}
+                onPage={vi.fn()}
+                onLimit={vi.fn()}
+            />,
+        ),
+    );
+    expect(container.querySelector("label")?.textContent).toBe(
+        "Entries per page",
+    );
+    expect(container.textContent).toContain("11–11 of 11 entries");
+    expect(button("Next page").disabled).toBe(true);
+});

@@ -21,6 +21,7 @@
 }
 
 .row[data-linked-record]::before {
+    opacity: 1;
     animation: linkedRecordHighlight
         var(--linked-record-highlight-duration, 500ms) ease-out;
 }

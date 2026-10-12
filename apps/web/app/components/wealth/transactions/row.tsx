@@ -1,11 +1,14 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
+import { IconCornerDownRight } from "@tabler/icons-react";
 import { md5 } from "js-md5";
+import Link from "next/link";
 import type {
     Transaction,
     TransactionCategory,
 } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { BankLogo } from "../shared/bank-logo";
 import { Status } from "../shared/status";
 import { transactionDescription } from "./description";
 import { MerchantLogo } from "./merchant-logo";
@@ -23,19 +26,43 @@ export function TransactionRow({
     const description = transactionDescription(row.description);
     const isDebit = (row.amount ?? 0) < 0;
     const isZero = (row.amount ?? 0) === 0;
+    const incoming = row.transfer?.direction === "incoming";
     return (
         <div
             id={`transaction-${id}`}
             className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-4 py-3 text-base text-body transition-colors last:border-0 target:bg-info-soft focus-within:bg-primary/5 hover:bg-primary/5 xl:gap-6 xl:py-1"
         >
             <span className="col-start-1 row-start-3 text-kumo-subtle text-xs xl:col-start-auto xl:row-start-auto xl:text-base">
-                {row.status !== "pending"
-                    ? dateLabel(row.date?.slice(0, 10))
-                    : "—"}
+                {row.status !== "pending" ? (
+                    <time
+                        dateTime={row.date?.slice(0, 10)}
+                        className={incoming ? "sr-only" : undefined}
+                    >
+                        {dateLabel(row.date?.slice(0, 10))}
+                    </time>
+                ) : (
+                    "—"
+                )}
             </span>
             <div className="col-span-2 col-start-1 row-start-1 flex min-w-0 flex-col xl:col-span-1 xl:col-start-auto xl:row-start-auto">
                 <div className="flex max-w-sm items-center gap-1.5">
-                    <MerchantLogo transaction={row} />
+                    {incoming && (
+                        <IconCornerDownRight
+                            data-transfer-arrow
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-kumo-subtle"
+                        />
+                    )}
+                    {row.transfer ? (
+                        <BankLogo
+                            src={row.accountLogo}
+                            containerClassName="size-8 rounded-full"
+                            className="size-6 rounded-full"
+                            iconClassName="size-4"
+                        />
+                    ) : (
+                        <MerchantLogo transaction={row} />
+                    )}
                     <div className="flex min-w-0 flex-col gap-0.5">
                         <div className="flex flex-row items-center gap-0.5">
                             <TransactionTitle
@@ -64,7 +91,21 @@ export function TransactionRow({
                 </div>
             </div>
             <span className="col-start-1 row-start-2 truncate text-kumo-subtle text-xs xl:col-start-auto xl:row-start-auto xl:text-base">
-                {row.accountName}
+                <Link
+                    href={`/accounts#account-${row.accountId}`}
+                    prefetch={false}
+                    scroll={false}
+                    title={row.accountName}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-sm text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                >
+                    <BankLogo
+                        src={row.accountLogo}
+                        containerClassName="size-5 rounded-full"
+                        className="size-4 rounded-full"
+                        iconClassName="size-3"
+                    />
+                    <span className="truncate">{row.accountName}</span>
+                </Link>
             </span>
             <span className="col-start-1 row-start-4 xl:col-start-auto xl:row-start-auto">
                 <Badge className="gap-1.5 bg-muted text-foreground">
@@ -75,7 +116,7 @@ export function TransactionRow({
                             style={{ backgroundColor: row.categoryColour }}
                         />
                     )}
-                    {row.isTransfer ? "Transfer" : row.category}
+                    {row.transfer || row.isTransfer ? "Transfer" : row.category}
                 </Badge>
             </span>
             <span

@@ -8,14 +8,11 @@ import { billTransactionKey } from "@repo/database/budget-matching/types";
 import { receiptDate, sourceKey } from "@repo/database/income/matching";
 import { incomeContext } from "@repo/database/income/read";
 import { classifyIncomeCandidates } from "@repo/database/income/receipts";
-import { collectRows, queryTimeout } from "@repo/database/query";
 import { toPublicId } from "@repo/database/records/identifiers";
 import { recordLink } from "@repo/database/records/links";
 import type { SupabaseClient } from "@repo/database/server";
-import { fromMinorUnits } from "./money";
 import {
     type TransferAccount,
-    type TransferRecord,
     transactionKey,
     transferCounterpart,
     transferPresentation,
@@ -28,6 +25,7 @@ export async function presentTransactions(
     user: string,
     rows: Transaction[],
     accounts: TransferAccount[],
+    counterparts: ReadonlyMap<string, TransferAccount> = new Map(),
 ): Promise<Transaction[]> {
     const billDates = rows
         .filter(isBillCharge)
@@ -49,7 +47,11 @@ export async function presentTransactions(
         })
         .filter(
             (r) =>
-                r.status === "posted" && (r.amount ?? 0) > 0 && !r.isTransfer,
+                r.status === "posted" &&
+                (r.amount ?? 0) > 0 &&
+                !r.isTransfer &&
+                !r.transfer &&
+                !counterparts.has(transactionKey(r)),
         );
     const context = candidates.length ? await incomeContext(db, user) : null;
     const receipts = context
@@ -82,6 +84,8 @@ export async function presentTransactions(
     const matched = new Map(receipts.map((r) => [sourceKey(r.source), r]));
     const transfers = rows.filter(
         (r) =>
+            r.transfer ||
+            counterparts.has(transactionKey(r)) ||
             r.isTransfer ||
             matched.get(
                 sourceKey({
@@ -92,50 +96,12 @@ export async function presentTransactions(
                 }),
             )?.target?.type === "transfer",
     );
-    const dates = transfers.flatMap((r) => receiptDate(r.date) ?? []).sort();
-    let records: TransferRecord[] = [];
-    if (dates.length) {
-        const addDays = (date: string, n: number) =>
-            new Date(Date.parse(date) + n * 86400000)
-                .toISOString()
-                .slice(0, 10);
-        const nearby = await collectRows((from, to) =>
-            db
-                .from("redbark_transaction")
-                .select(
-                    "id,user_redbark_id,account_id,date,amount,currency,description,reference,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(user,deleted_at),user_redbark!inner(user)",
-                )
-                .eq("redbark_account.user", user)
-                .eq("user_redbark.user", user)
-                .is("redbark_account.deleted_at", null)
-                .is("deleted_at", null)
-                .gte("date", addDays(dates[0], -3))
-                .lt("date", addDays(dates[dates.length - 1], 4))
-                .order("user_redbark_id")
-                .order("account_id")
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout()),
-        );
-        records = nearby.map((r) => ({
-            id: r.id,
-            connectionId: r.user_redbark_id,
-            accountId: r.account_id,
-            date: receiptDate(r.date),
-            amount: fromMinorUnits(r.amount, r.currency),
-            currency: r.currency?.toUpperCase() ?? "XXX",
-            description: r.description ?? "",
-            reference: r.reference,
-        }));
-    }
-    const byId = new Map(records.map((r) => [transactionKey(r), r]));
     const transferIds = new Set(transfers.map(transactionKey));
     return rows.map((row) => {
         if (transferIds.has(transactionKey(row))) {
-            const record = byId.get(transactionKey(row));
-            const counterpart = record
-                ? transferCounterpart(record, records, accounts)
-                : null;
+            const counterpart =
+                counterparts.get(transactionKey(row)) ??
+                transferCounterpart({ ...row, reference: null }, [], accounts);
             const own = accounts.find(
                 (a) =>
                     a.id === row.accountId &&
