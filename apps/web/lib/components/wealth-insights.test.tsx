@@ -23,6 +23,7 @@ const planState = vi.hoisted(() => ({
     observe: vi.fn(),
     refetch: vi.fn(),
 }));
+const flowState = vi.hoisted(() => ({ outflow: 0 }));
 const goalsState = vi.hoisted(() => ({
     total: 1,
     request: vi.fn(),
@@ -126,6 +127,12 @@ vi.mock("@/lib/income/client", () => ({
     useIncome: () => ({ data: { preferences: { startOfWeek: 0 } } }),
 }));
 vi.mock("@/lib/transactions/client", () => ({
+    useCashFlow: () => ({
+        data: {
+            outflow: flowState.outflow,
+            coverage: { unavailable: 0 },
+        },
+    }),
     useSuggestions: () => ({
         data: { suggestions: [], sampleSize: 25, limited: false },
     }),
@@ -158,6 +165,7 @@ beforeEach(() => {
     planState.error = null;
     planState.observe.mockClear();
     planState.refetch.mockClear();
+    flowState.outflow = 0;
     goalsState.total = 1;
     goalsState.request.mockClear();
     container = document.createElement("div");
@@ -193,6 +201,7 @@ describe("wealth insight interactions", () => {
         expect(container.querySelectorAll("h1")).toHaveLength(1);
         expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
         expect(container.textContent).not.toContain("Not on track");
+        expect(container.textContent).toContain("On track");
         expect(container.textContent).toContain("$2,790.00");
         await act(async () => button("Budget items").click());
         expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
@@ -210,6 +219,14 @@ describe("wealth insight interactions", () => {
         await act(async () => button("Overview").click());
         expect(container.textContent).toContain("$2,790.00");
         expect(planState.observe).toHaveBeenCalledOnce();
+    });
+    it("updates the budget status from the current spending pace", async () => {
+        await act(async () => root.render(<BudgetPage />));
+        expect(container.textContent).toContain("On track");
+
+        flowState.outflow = 2000;
+        await act(async () => root.render(<BudgetPage />));
+        expect(container.textContent).toContain("Not on track");
     });
     it("keeps the Budget page shell during loading and errors, then marks stale plan values", async () => {
         planState.available = false;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
 import { Separator } from "@repo/design-system/components/separator";
 import {
     Tooltip,
@@ -9,18 +9,22 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
-import {
-    IconRefresh,
-    IconTrendingDown,
-    IconTrendingUp,
-} from "@tabler/icons-react";
+import { IconTrendingDown, IconTrendingUp } from "@tabler/icons-react";
 import { Fragment } from "react";
+import { useCashFlow } from "@/lib/transactions/client";
+import { assessMonthlySpending } from "@/lib/wealth/budget-spending";
 import { money } from "@/lib/wealth/format";
 import { ProgressTrack } from "../shared/visuals";
 import { useBudgetPagePlan } from "./plan-provider";
 
 export function BudgetTabsAside() {
     const { data: plan, error } = useBudgetPagePlan();
+    const currentMonth = currentFlowMonth();
+    const currentSpending = useCashFlow({
+        ...currentMonth,
+        account: "",
+        search: "",
+    });
     if (!plan)
         return error ? null : (
             <div aria-hidden="true" className="flex items-center gap-8 py-2">
@@ -40,8 +44,18 @@ export function BudgetTabsAside() {
     const missing = plan.entries.filter(
         (entry) => entry.active && entry.currency === "AUD" && entry.issue,
     ).length;
-
-    const budgetOnTrackVsCurrentMonthSpending = false;
+    const spendingAssessment =
+        !plan.incomplete &&
+        currentSpending.data &&
+        currentSpending.data.coverage.unavailable === 0
+            ? assessMonthlySpending(
+                  plan.monthlyExpenses,
+                  currentSpending.data.outflow,
+                  currentMonth.to,
+              )
+            : null;
+    const budgetOnTrackVsCurrentMonthSpending =
+        spendingAssessment?.onTrack ?? null;
 
     return (
         <div className="relative flex h-auto w-fit shrink-0 flex-row items-center justify-end">
@@ -133,48 +147,56 @@ export function BudgetTabsAside() {
                     ))}
                 </div>
 
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <div
-                                tabIndex={0}
-                                role="button"
-                                className={cn(
-                                    "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 font-semibold text-[14px]",
-                                    budgetOnTrackVsCurrentMonthSpending
-                                        ? "border-green-600/10 bg-green-500/5 text-emerald-600"
-                                        : "border-red-600/10 bg-red-500/5 text-red-700",
-                                )}
-                            >
-                                {budgetOnTrackVsCurrentMonthSpending ? (
-                                    <>
-                                        <IconTrendingUp
-                                            stroke={2}
-                                            className="size-5"
-                                        />
-                                        <span>On track</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <IconTrendingDown
-                                            stroke={2}
-                                            className="size-5"
-                                        />
-                                        <span>Not on track</span>
-                                    </>
-                                )}
-                            </div>
-                        }
-                    />
+                {budgetOnTrackVsCurrentMonthSpending !== null &&
+                    spendingAssessment &&
+                    currentSpending.data && (
+                        <Tooltip>
+                            <TooltipTrigger
+                                render={
+                                    <button
+                                        type="button"
+                                        className={cn(
+                                            "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 font-semibold text-[14px]",
+                                            budgetOnTrackVsCurrentMonthSpending
+                                                ? "border-green-600/10 bg-green-500/5 text-emerald-600"
+                                                : "border-red-600/10 bg-red-500/5 text-red-700",
+                                        )}
+                                    >
+                                        {budgetOnTrackVsCurrentMonthSpending ? (
+                                            <>
+                                                <IconTrendingUp
+                                                    stroke={2}
+                                                    className="size-5"
+                                                />
+                                                <span>On track</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <IconTrendingDown
+                                                    stroke={2}
+                                                    className="size-5"
+                                                />
+                                                <span>Not on track</span>
+                                            </>
+                                        )}
+                                    </button>
+                                }
+                            />
 
-                    <TooltipContent className="max-w-58 text-center">
-                        <p>
-                            {budgetOnTrackVsCurrentMonthSpending
-                                ? "Your spending this month is on track with your budget!"
-                                : "You've spent more this month than you allocated in your budget 😟"}
-                        </p>
-                    </TooltipContent>
-                </Tooltip>
+                            <TooltipContent className="max-w-72 text-center">
+                                <p>
+                                    You&apos;ve spent{" "}
+                                    {money(currentSpending.data.outflow)} of{" "}
+                                    {money(spendingAssessment.expectedToDate)}{" "}
+                                    expected by today. At your current daily
+                                    pace, you&apos;re projected to spend{" "}
+                                    {money(spendingAssessment.projectedTotal)}{" "}
+                                    of your {money(plan.monthlyExpenses)}{" "}
+                                    monthly budget.
+                                </p>
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
             </div>
         </div>
     );
