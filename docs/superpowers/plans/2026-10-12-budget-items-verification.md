@@ -1,0 +1,89 @@
+# Budget items editor verification
+
+Verified on master, 12 October 2026. Implementation ends at `9fb9c2a`; this report records the final checks. The signed-in local application was used for browser checks. No test budget items, assignments or matching rules were saved. A column preference was changed, verified after reload, then restored.
+
+## Before and after
+
+| Area | Before | After |
+| --- | --- | --- |
+| Budget items | Existing flat table | Category bands with totals, account logos, sorting and filters; original table retained below |
+| Editing | Individual server mutations | Local draft, movable categories/items, fixed Add item rows and atomic Save |
+| Allocation | Saved plan values | Amount previews from inline fields and open dialogs update percentage/progress; expenses above income show a red warning |
+| Columns | Fixed presentation | Monthly, weekly and yearly plus optional descriptive columns; owner preferences survive reload |
+| Bill linking | No configurable budget matching workflow | Searchable paginated expense selection, suggested AND conditions, configurable rules and current-month payment status |
+| Dialog dismissal | Dismissal could lose edits | Dirty forms require Cancel or successful submit; other dismissal attempts focus and animate Cancel |
+| Navigation | Draft loss possible | Shared live dirty checks protect links, browser navigation and document unload without adding sentinel history entries |
+
+## Validation commands
+
+Commands below ran successfully. Web commands run from `apps/web`; database commands run from the repository root.
+
+| Command | Result |
+| --- | --- |
+| `pnpm exec vitest run --config vitest.components.config.mts` | 32 files, 215 tests passed |
+| `pnpm exec vitest run lib/wealth lib/transactions` | 38 files and 237 tests passed; one existing skipped file/test |
+| `pnpm exec tsc --noEmit` | Passed |
+| `pnpm exec next build` | Passed, including TypeScript and all 28 static pages |
+| `pnpm --filter @repo/database exec tsc --project tsconfig.budget.json --noEmit --emitDeclarationOnly false` | Passed |
+| `pnpm --filter @repo/database exec tsx --conditions=react-server tests/budget-editor-matching.test.ts` | Passed |
+| `pnpm --filter @repo/database exec tsx --conditions=react-server tests/budget-editor-matching.integration.ts` | Passed against installed schema; fixtures rolled back |
+| `pnpm --filter @repo/database exec tsx --conditions=react-server tests/budget-allocations.integration.ts` | Passed against installed schema; fixtures rolled back |
+| Scoped `pnpm exec biome check` and `git diff --check` | Passed |
+
+The database harnesses do not emit assertion counts. They cover ownership, malformed/provider IDs, revision conflicts, request idempotency, atomic new-item/rule creation, stale rules, seed overlap, currency normalization, month boundaries and projection across 10,050 historical charges.
+
+The build still reports the existing `metadataBase` fallback to localhost. Whole-package database type checking has unrelated existing holidays, suburbs and notifications errors; the budget-specific configuration and full web build pass.
+
+## Browser evidence
+
+- Read mode: category collapse/expand, monthly heading sort, original table, bank logos and Needs matching status verified.
+- Edit mode: all 16 categories appear, empty groups are muted, filters animate away, Status is hidden and Save remains visible. Existing source amounts remain managed in Income or Liabilities.
+- Dragging: pointer reorder within Loan repayments; keyboard category reorder; keyboard item move into an empty category; Escape restores the previous placement. Reverting the order returns to a clean draft.
+- New item: a temporary local amount moved allocation from 29% to 133% and displayed the warning before Save. Applying the dialog retained it in the draft. No test item reached server persistence.
+- Matching: searched real booked expenses, selected two payments and received shared merchant/description, exact amount and a 14-day interval. Tolerance remained editable. The pending rule was applied locally only. The separate Bill matching tab loads with its empty state.
+- Column preferences: hid Yearly, reloaded and verified it remained hidden, then restored Yearly.
+- Dirty dialogs: Close remained blocked, Cancel received focus, and its transform showed movement plus scale 1.035 before returning to none. Reduced-motion emulation retained focus and suppressed movement. Cancel discarded the temporary form.
+- Responsive check: 390px viewport; the table scrolls inside its container. A hidden absolute label initially escaped that container; adding its positioning boundary fixed document width to 375px within the 390px viewport.
+- Light and dark themes inspected. Muted text contrast measured approximately 4.73:1 on the light row background and 8.33:1 on the dark row background.
+- No browser console errors after the final fixes. Earlier uncontrolled amount-field warning was fixed by retaining its opening default value.
+- A native unsaved navigation confirmation appeared. The browser automation tool timed out when dismissing that native prompt, so live cancel/Back behavior is not claimed as verified. The dedicated navigation suite covers cancel/accept, clean/reverted forms, nested dialogs and silent date-field changes. A fresh clean Budget items tab was left open; the earlier test tab may still contain its temporary category reorder and prompt.
+
+Screenshots are local, outside the repository because they contain account information:
+
+- `C:/Users/bradley/.codex/visualizations/2026/10/12/01a12e36-e219-7133-9da2-f25939c37043/budget-items-desktop.jpg`
+- `C:/Users/bradley/.codex/visualizations/2026/10/12/01a12e36-e219-7133-9da2-f25939c37043/budget-items-mobile.jpg`
+- `C:/Users/bradley/.codex/visualizations/2026/10/12/01a12e36-e219-7133-9da2-f25939c37043/budget-items-dark.jpg`
+
+## Database deployment
+
+Applied `20261012043021_budget_editor_and_matching.sql` to the connected Stash Supabase project. Confirmed migration history, RLS on both new tables, no direct anon/authenticated CRUD grants, and service-role access. The server routes enforce ownership and existing authentication/CSRF checks. Security advisors introduced only two informational no-policy notices for these intentionally server-only tables, with no new warning/error findings.
+
+Matching is a read-time projection of booked bank expenses. It does not move money or overwrite imported transaction records. Overlapping automatic rules fail closed. Unavailable source rules remain visible for review/removal.
+
+## Design and animation delivery gate
+
+Direction: the supplied category-table reference, adapted to existing Stash typography, neutral surfaces, account-logo treatment and blue actions. Energy 1 / rhythm 1 / motion 2. Category bands create hierarchy; tabular numbers support comparison; dashed rows identify a fixed insertion action. Red is reserved for over-allocation/essential priority. Shadows during dragging convey elevation. No new visual assets or navigation structure were invented.
+
+The gate applies to the changed surface; browser and hardware limits remain explicitly recorded above and below.
+
+| Gate | Status and evidence |
+| --- | --- |
+| R-02, R-15, R-16: copy | PASS: concrete labels such as Save, Cancel, Needs matching and Use selected payments; no promotional copy or ornamental punctuation added |
+| R-03: responsive containment | PASS: 390px browser measurement after the absolute-label fix; both tables have internal horizontal scrolling |
+| R-17, R-18, R-23, R-36, R-38: truthful content/assets | PASS: real plan and transaction data; existing BankLogo; no fabricated statistics, testimonials or assets |
+| R-24, R-26: working navigation/actions | PASS: existing source links, functioning editor and picker actions, component/API coverage and recorded browser interactions |
+| R-25: contrast | PASS: reused theme tokens; measured muted row text contrast in both themes, semantic colors have accompanying text/icons |
+| R-27: states | PASS: loading, retry/error, empty, disabled/save-pending and success states exercised by component/integration suites; live picker loading and rules empty state observed |
+| R-28: FAQ | PASS: no FAQ added |
+| R-32: keyboard/focus | PASS: native table semantics restored, keyboard drag/cancel verified, labeled controls and focusable scroll region; dirty dismissal focuses Cancel |
+| R-33: implementation | PASS: changes live in source components and domain modules; no runtime patching |
+| R-34: themes | PASS: light/dark budget and dialog inspection |
+| R-35: execution/evidence | PASS: production build, full component suite, scoped domain/database tests and browser interaction record; native-dialog tool limitation disclosed |
+| R-37: direction | PASS: supplied reference and Stash style were recorded before implementation in the plan |
+| R-01, R-04, R-06, R-07, R-08, R-09, R-10, R-12, R-13, R-14, R-22: visual purpose | PASS: existing typography/icons, category bands and actual account logos; no decorative hero, gradients, glow, generic illustration or feature-card filler added |
+| R-19: motion | PASS: 180ms filter exit/drag transitions clarify editing and movement; requested one-second Cancel feedback only after blocked dismissal; reduced-motion browser check passed |
+| Liveliness | PASS: explicit dials, blue editing action as focal point, category rhythm and purposeful feedback follow the existing product language |
+| C-1 through C-5, R-05, R-11, R-20, R-21, R-29, R-30, R-31 | PASS: documented visual purposes, functional/domain evidence, existing controls/radii/palette, unchanged tabs and preserved original table; no template-only sections |
+| Code-comment hygiene | PASS: comments explain non-obvious ownership, retries, portal events, calendar inputs or matching boundaries; no placeholder implementation or debugging statements added |
+
+Physical haptics cannot be verified on this desktop. The rapid-tap pattern uses the existing haptics hook, with reduced-motion and cleanup handling covered in tests. No frontend production deployment or Git push was performed.
