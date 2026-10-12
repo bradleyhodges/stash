@@ -192,6 +192,18 @@ describe("bulk deletion command validation", () => {
             }).success,
         ).toBe(true);
     });
+    it("accepts optional draft column preferences and rejects invalid selections", () => {
+        for (const visibleColumns of [[], ["monthly", "account"]])
+            expect(
+                budgetItemsSaveSchema.safeParse({ ...command, visibleColumns })
+                    .success,
+            ).toBe(true);
+        for (const visibleColumns of [["monthly", "monthly"], ["unknown"]])
+            expect(
+                budgetItemsSaveSchema.safeParse({ ...command, visibleColumns })
+                    .success,
+            ).toBe(false);
+    });
     it("rejects duplicates, linked keys and deleted items still in the saved order", () => {
         for (const patch of [
             { deletedBudgetIds: ["old", "old"] },

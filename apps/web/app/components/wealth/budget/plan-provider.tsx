@@ -69,6 +69,16 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
     const [columns, setColumns] = useState<BudgetColumn[] | null>(null);
     const [savingColumns, setSavingColumns] = useState(false);
     const request = useRef<{ body: string; id: string } | null>(null);
+    const resetEditSession = () => {
+        setDraft(null);
+        setSelection([]);
+        setBulkMessage(null);
+        setModalItem(null);
+        setModalDirty(false);
+        setInvalidAmounts([]);
+        setError(null);
+        request.current = null;
+    };
     const previewDraft = useMemo(() => {
         if (!draft || !modalItem) return draft;
         const current = draft.items.find(
@@ -138,14 +148,18 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         },
         editing: draft !== null,
         visibleColumns:
+            draft?.visibleColumns ??
             columns ??
             query.data?.editor?.visibleColumns ??
             DEFAULT_BUDGET_COLUMNS,
         savingColumns,
         beginEdit() {
             const plan = query.data;
-            if (!plan || saving) return;
-            setDraft((current) => current ?? createBudgetDraft(plan));
+            if (!plan || saving || savingColumns) return;
+            setDraft(
+                (current) =>
+                    current ?? createBudgetDraft(plan, columns ?? undefined),
+            );
             setSelection([]);
             setBulkMessage(null);
             setError(null);
@@ -157,12 +171,10 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 !window.confirm("Discard your unsaved budget changes?")
             )
                 return;
-            setDraft(null);
-            setSelection([]);
-            setBulkMessage(null);
-            setModalItem(null);
-            setInvalidAmounts([]);
-            setError(null);
+            resetEditSession();
+        },
+        cancelEdit() {
+            if (!saving) resetEditSession();
         },
         updateItem(item: BudgetEditorItem) {
             if (saving) return;
@@ -170,7 +182,10 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 current
                     ? setDraftItem(current, item)
                     : query.data
-                      ? setDraftItem(createBudgetDraft(query.data), item)
+                      ? setDraftItem(
+                            createBudgetDraft(query.data, columns ?? undefined),
+                            item,
+                        )
                       : null,
             );
         },
@@ -193,9 +208,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         async save() {
             if (!draft || saving || invalidAmounts.length) return;
             if (!draftChanged(draft)) {
-                setDraft(null);
-                setSelection([]);
-                setBulkMessage(null);
+                resetEditSession();
                 return;
             }
             const payload = {
@@ -209,6 +222,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 itemOrder: draft.itemOrder,
                 matchingRules: draft.matchingRules.map(billRuleInput),
                 deletedBudgetIds: draft.deletedBudgetIds,
+                visibleColumns: draft.visibleColumns,
             };
             const body = JSON.stringify(payload);
             if (request.current?.body !== body)
@@ -220,11 +234,8 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                     ...payload,
                     requestId: request.current.id,
                 });
-                setDraft(null);
-                setSelection([]);
-                setBulkMessage(null);
-                setModalItem(null);
-                request.current = null;
+                setColumns(draft.visibleColumns);
+                resetEditSession();
             } catch (failure) {
                 setError(
                     failure instanceof Error
@@ -236,7 +247,13 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             }
         },
         async saveColumns(next: BudgetColumn[]) {
-            if (savingColumns) return;
+            if (saving || savingColumns) return;
+            if (draft) {
+                setDraft((current) =>
+                    current ? { ...current, visibleColumns: next } : current,
+                );
+                return;
+            }
             setSavingColumns(true);
             setError(null);
             try {

@@ -37,7 +37,7 @@ async function main() {
                 create table public.redbark_account(id text, user_redbark_id text, "user" text, deleted_at timestamptz);
                 create table public.redbark_transaction(id text, account_id text, user_redbark_id text, deleted_at timestamptz);
                 create table public.wealth_budget(id text primary key);
-                create table public.budget_editor_state("user" text primary key,revision text default 'initial',category_order text[] default '{}',item_order text[] default '{}',updated_at timestamptz,check(cardinality(category_order)<=100 and cardinality(item_order)<=1000));
+                create table public.budget_editor_state("user" text primary key,revision text default 'initial',category_order text[] default '{}',item_order text[] default '{}',visible_columns text[] default '{monthly,weekly}',updated_at timestamptz,check(cardinality(category_order)<=100 and cardinality(item_order)<=1000));
             `);
             const relational = await migration(
                 "20261008074251_redbark_relational_resources.sql",
@@ -416,13 +416,28 @@ async function main() {
             });
             const [{ revision }] =
                 await sql`select revision from public.budget_editor_state where "user"='owner'`;
+            assert.deepEqual(
+                (
+                    await sql`select visible_columns from public.budget_editor_state where "user"='owner'`
+                )[0].visible_columns,
+                ["monthly", "weekly"],
+                "older budget commands preserve saved column preferences",
+            );
             await budgetRun({
                 action: "items.save",
                 expectedRevision: revision,
+                visibleColumns: [],
                 items: [],
                 categoryOrder: ["Stale empty category"],
                 itemOrder: [],
             });
+            assert.deepEqual(
+                (
+                    await sql`select visible_columns from public.budget_editor_state where "user"='owner'`
+                )[0].visible_columns,
+                [],
+                "column preferences are saved with the budget, including hiding every optional column",
+            );
             assert.deepEqual(
                 (
                     await sql`select category_order from public.budget_editor_state where "user"='owner'`
@@ -460,6 +475,7 @@ async function main() {
                     budgetRun({
                         action: "items.save",
                         expectedRevision: invalidItemRevision,
+                        visibleColumns: ["yearly"],
                         items: [
                             {
                                 ...assignment,
@@ -471,6 +487,13 @@ async function main() {
                         itemOrder: [assignment.sourceKey],
                     }),
                 /Choose an available category/,
+            );
+            assert.deepEqual(
+                (
+                    await sql`select visible_columns from public.budget_editor_state where "user"='owner'`
+                )[0].visible_columns,
+                [],
+                "failed budget saves cannot persist draft column changes",
             );
             const largeCatalogue = Array.from(
                 { length: 150 },

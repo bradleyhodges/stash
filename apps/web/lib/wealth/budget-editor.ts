@@ -2,7 +2,9 @@ import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import {
+    type BudgetColumn,
     type BudgetEditorItem,
+    DEFAULT_BUDGET_COLUMNS,
     DEFAULT_BUDGET_PRIORITY,
 } from "@repo/database/budget/editor-types";
 import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
@@ -18,6 +20,7 @@ export interface BudgetDraft {
     original: string;
     matchingRules: BillMatchingRule[];
     deletedBudgetIds: string[];
+    visibleColumns: BudgetColumn[];
 }
 
 /** Read-only navigation metadata must not enter strict budget mutation payloads. */
@@ -41,6 +44,7 @@ function fingerprint(
         | "itemOrder"
         | "matchingRules"
         | "deletedBudgetIds"
+        | "visibleColumns"
     >,
 ) {
     return JSON.stringify([
@@ -49,11 +53,15 @@ function fingerprint(
         draft.itemOrder,
         draft.matchingRules,
         draft.deletedBudgetIds,
+        draft.visibleColumns,
     ]);
 }
 
 /** Freeze the server snapshot so background refreshes cannot overwrite unsaved edits. */
-export function createBudgetDraft(plan: AllocationPlan): BudgetDraft {
+export function createBudgetDraft(
+    plan: AllocationPlan,
+    visibleColumns = plan.editor?.visibleColumns ?? DEFAULT_BUDGET_COLUMNS,
+): BudgetDraft {
     const items = plan.entries.map(
         (entry): BudgetEditorItem => ({
             sourceKey: entry.id,
@@ -84,6 +92,7 @@ export function createBudgetDraft(plan: AllocationPlan): BudgetDraft {
         original: "",
         matchingRules: [] as BillMatchingRule[],
         deletedBudgetIds: [] as string[],
+        visibleColumns: [...visibleColumns],
     };
     // Global order is canonical by category; dragging without a visible move must stay clean.
     draft.itemOrder = draft.categoryOrder.flatMap((category) =>

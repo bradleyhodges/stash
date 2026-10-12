@@ -18,6 +18,10 @@ export const budgetPrioritySchema = z.enum([
     "optional",
 ]);
 const unique = <T>(values: T[]) => new Set(values).size === values.length;
+const visibleColumnsSchema = z
+    .array(z.enum(BUDGET_COLUMNS))
+    .max(BUDGET_COLUMNS.length)
+    .refine(unique);
 export const budgetEditorItemSchema = z
     .strictObject({
         sourceKey: budgetSourceKeySchema,
@@ -61,6 +65,7 @@ export const budgetItemsSaveSchema = z
         action: z.literal("items.save"),
         requestId: z.uuid(),
         expectedRevision: z.string().max(64),
+        visibleColumns: visibleColumnsSchema.optional(),
         deletedBudgetIds: z
             .array(
                 z
@@ -139,8 +144,5 @@ export const budgetItemsSaveSchema = z
 export const budgetPreferencesSaveSchema = z.strictObject({
     action: z.literal("preferences.save"),
     requestId: z.uuid(),
-    visibleColumns: z
-        .array(z.enum(BUDGET_COLUMNS))
-        .max(BUDGET_COLUMNS.length)
-        .refine(unique),
+    visibleColumns: visibleColumnsSchema,
 });

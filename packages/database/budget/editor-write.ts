@@ -132,5 +132,7 @@ export async function saveEditorItems(
         available.has(name),
     );
     await sql`insert into public.budget_editor_state("user",category_order,item_order,revision) values(${user},${categoryOrder},${command.itemOrder},gen_random_uuid()::text) on conflict("user") do update set category_order=excluded.category_order,item_order=excluded.item_order,revision=excluded.revision,updated_at=now()`;
+    if (command.visibleColumns)
+        await sql`update public.budget_editor_state set visible_columns=${command.visibleColumns} where "user"=${user}`;
     return user;
 }

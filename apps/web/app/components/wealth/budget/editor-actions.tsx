@@ -35,7 +35,7 @@ export function BudgetEditToggle() {
     return (
         <Button
             variant={editor.editing ? "primary" : "secondary"}
-            disabled={!data || editor.saving}
+            disabled={!data || editor.saving || editor.savingColumns}
             aria-pressed={editor.editing}
             onClick={() =>
                 editor.editing ? editor.finishEdit() : editor.beginEdit()
@@ -70,7 +70,7 @@ export function BudgetEditActions() {
                         <DropdownMenuCheckboxItem
                             key={column}
                             checked={editor.visibleColumns.includes(column)}
-                            disabled={editor.savingColumns}
+                            disabled={editor.saving || editor.savingColumns}
                             closeOnClick={false}
                             className="min-h-10"
                             onCheckedChange={(checked) => {
@@ -91,21 +91,32 @@ export function BudgetEditActions() {
                 </DropdownMenuContent>
             </DropdownMenu>
             {editor.editing ? (
-                <Button
-                    key="save-budget"
-                    type="submit"
-                    form="budget-items-form"
-                    variant="primary"
-                    className="min-w-24 bg-blue-600 text-white hover:bg-blue-700"
-                    loading={editor.saving}
-                    icon={<IconCheck className="size-4" />}
-                >
-                    {editor.saving ? "Saving…" : "Save"}
-                </Button>
+                <>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={editor.saving}
+                        onClick={editor.cancelEdit}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        key="save-budget"
+                        type="submit"
+                        form="budget-items-form"
+                        variant="primary"
+                        className="min-w-24 bg-blue-600 text-white hover:bg-blue-700"
+                        loading={editor.saving}
+                        icon={<IconCheck className="size-4" />}
+                    >
+                        {editor.saving ? "Saving…" : "Save"}
+                    </Button>
+                </>
             ) : (
                 <Button
                     key="edit-budget"
                     variant="primary"
+                    disabled={editor.savingColumns}
                     onClick={editor.beginEdit}
                     icon={<IconPencil className="size-4" />}
                 >
