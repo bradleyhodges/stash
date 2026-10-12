@@ -295,45 +295,38 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "budget_allocation_account_id_fkey";
-                        columns: ["account_id"];
+                        columns: ["user", "account_id"];
                         isOneToOne: false;
                         referencedRelation: "bank_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_allocation_account_id_fkey";
-                        columns: ["account_id"];
+                        columns: ["user", "account_id"];
                         isOneToOne: false;
                         referencedRelation: "income_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_allocation_account_id_fkey";
-                        columns: ["account_id"];
+                        columns: ["user", "account_id"];
                         isOneToOne: false;
                         referencedRelation: "redbark_account";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "budget_allocation_account_id_fkey";
-                        columns: ["account_id"];
-                        isOneToOne: false;
-                        referencedRelation: "redbark_accounts";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_allocation_goal_id_fkey";
-                        columns: ["goal_id"];
+                        columns: ["user", "goal_id"];
                         isOneToOne: false;
                         referencedRelation: "wealth_goal";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_allocation_goal_id_fkey";
-                        columns: ["goal_id"];
+                        columns: ["user", "goal_id"];
                         isOneToOne: false;
                         referencedRelation: "wealth_goal_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_allocation_user_fkey";
@@ -381,31 +374,24 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "budget_assignment_account_id_fkey";
-                        columns: ["account_id"];
+                        columns: ["user", "account_id"];
                         isOneToOne: false;
                         referencedRelation: "bank_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_assignment_account_id_fkey";
-                        columns: ["account_id"];
+                        columns: ["user", "account_id"];
                         isOneToOne: false;
                         referencedRelation: "income_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_assignment_account_id_fkey";
-                        columns: ["account_id"];
+                        columns: ["user", "account_id"];
                         isOneToOne: false;
                         referencedRelation: "redbark_account";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "budget_assignment_account_id_fkey";
-                        columns: ["account_id"];
-                        isOneToOne: false;
-                        referencedRelation: "redbark_accounts";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "budget_assignment_user_fkey";
@@ -698,31 +684,24 @@ export type Database = {
                     },
                     {
                         foreignKeyName: "employment_linked_pay_account_fkey";
-                        columns: ["linked_pay_account"];
+                        columns: ["user", "linked_pay_account"];
                         isOneToOne: false;
                         referencedRelation: "bank_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "employment_linked_pay_account_fkey";
-                        columns: ["linked_pay_account"];
+                        columns: ["user", "linked_pay_account"];
                         isOneToOne: false;
                         referencedRelation: "income_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "employment_linked_pay_account_fkey";
-                        columns: ["linked_pay_account"];
+                        columns: ["user", "linked_pay_account"];
                         isOneToOne: false;
                         referencedRelation: "redbark_account";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "employment_linked_pay_account_fkey";
-                        columns: ["linked_pay_account"];
-                        isOneToOne: false;
-                        referencedRelation: "redbark_accounts";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "employment_user_fkey";
@@ -1006,31 +985,24 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "liability_linked_account_fkey";
-                        columns: ["linked_account"];
+                        columns: ["user", "linked_account"];
                         isOneToOne: false;
                         referencedRelation: "bank_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "liability_linked_account_fkey";
-                        columns: ["linked_account"];
+                        columns: ["user", "linked_account"];
                         isOneToOne: false;
                         referencedRelation: "income_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "liability_linked_account_fkey";
-                        columns: ["linked_account"];
+                        columns: ["user", "linked_account"];
                         isOneToOne: false;
                         referencedRelation: "redbark_account";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "liability_linked_account_fkey";
-                        columns: ["linked_account"];
-                        isOneToOne: false;
-                        referencedRelation: "redbark_accounts";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "liability_user_fkey";
@@ -1302,10 +1274,10 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "notification_delivery_device_id_fkey";
-                        columns: ["device_id"];
+                        columns: ["user", "device_id"];
                         isOneToOne: false;
                         referencedRelation: "push_subscription";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "notification_delivery_user_fkey";
@@ -1533,59 +1505,59 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "property_loan1_linked_liability_fkey";
-                        columns: ["loan1_linked_liability"];
+                        columns: ["user", "loan1_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_loan1_linked_liability_fkey";
-                        columns: ["loan1_linked_liability"];
+                        columns: ["user", "loan1_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_loan2_linked_liability_fkey";
-                        columns: ["loan2_linked_liability"];
+                        columns: ["user", "loan2_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_loan2_linked_liability_fkey";
-                        columns: ["loan2_linked_liability"];
+                        columns: ["user", "loan2_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_loan3_linked_liability_fkey";
-                        columns: ["loan3_linked_liability"];
+                        columns: ["user", "loan3_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_loan3_linked_liability_fkey";
-                        columns: ["loan3_linked_liability"];
+                        columns: ["user", "loan3_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_loan4_linked_liability_fkey";
-                        columns: ["loan4_linked_liability"];
+                        columns: ["user", "loan4_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_loan4_linked_liability_fkey";
-                        columns: ["loan4_linked_liability"];
+                        columns: ["user", "loan4_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "property_user_fkey";
@@ -1662,17 +1634,17 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "recurring_decision_budget_id_fkey";
-                        columns: ["budget_id"];
+                        columns: ["user", "budget_id"];
                         isOneToOne: false;
                         referencedRelation: "budget";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "recurring_decision_budget_id_fkey";
-                        columns: ["budget_id"];
+                        columns: ["user", "budget_id"];
                         isOneToOne: false;
                         referencedRelation: "budget_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "recurring_decision_user_fkey";
@@ -1760,36 +1732,28 @@ export type Database = {
                     user_redbark_id?: string;
                 };
                 Relationships: [
-                    {
-                        foreignKeyName: "redbark_account_institution_fkey";
-                        columns: [
-                            "user_redbark_id",
-                            "provider",
-                            "institution_id",
-                        ];
-                        isOneToOne: false;
-                        referencedRelation: "redbark_institution";
-                        referencedColumns: [
-                            "user_redbark_id",
-                            "provider",
-                            "id",
-                        ];
-                    },
-                    {
-                        foreignKeyName: "redbark_account_owner_fkey";
-                        columns: ["user_redbark_id", "user"];
-                        isOneToOne: false;
-                        referencedRelation: "user_redbark";
-                        referencedColumns: ["id", "user"];
-                    },
-                    {
-                        foreignKeyName: "redbark_account_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
+          {
+            foreignKeyName: "redbark_account_institution_fkey"
+            columns: ["user_redbark_id", "provider", "institution_id"]
+            isOneToOne: false
+            referencedRelation: "redbark_institution"
+            referencedColumns: ["user_redbark_id", "provider", "id"]
+          },
+          {
+            foreignKeyName: "redbark_account_owner_fkey"
+            columns: ["user_redbark_id", "user"]
+            isOneToOne: false
+            referencedRelation: "user_redbark"
+            referencedColumns: ["id", "user"]
+          },
+          {
+            foreignKeyName: "redbark_account_user_fkey"
+            columns: ["user"]
+            isOneToOne: false
+            referencedRelation: "User"
+            referencedColumns: ["id"]
+          },
+        ];
             };
             redbark_account_details: {
                 Row: {
@@ -2506,45 +2470,38 @@ export type Database = {
                 Relationships: [
                     {
                         foreignKeyName: "rental_income_linked_account_fkey";
-                        columns: ["linked_account"];
+                        columns: ["user", "linked_account"];
                         isOneToOne: false;
                         referencedRelation: "bank_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "rental_income_linked_account_fkey";
-                        columns: ["linked_account"];
+                        columns: ["user", "linked_account"];
                         isOneToOne: false;
                         referencedRelation: "income_account_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "rental_income_linked_account_fkey";
-                        columns: ["linked_account"];
+                        columns: ["user", "linked_account"];
                         isOneToOne: false;
                         referencedRelation: "redbark_account";
-                        referencedColumns: ["id"];
-                    },
-                    {
-                        foreignKeyName: "rental_income_linked_account_fkey";
-                        columns: ["linked_account"];
-                        isOneToOne: false;
-                        referencedRelation: "redbark_accounts";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "rental_income_property_id_fkey";
-                        columns: ["property_id"];
+                        columns: ["user", "property_id"];
                         isOneToOne: false;
                         referencedRelation: "income_property_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "rental_income_property_id_fkey";
-                        columns: ["property_id"];
+                        columns: ["user", "property_id"];
                         isOneToOne: false;
                         referencedRelation: "property";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "rental_income_user_fkey";
@@ -2946,14 +2903,35 @@ export type Database = {
                     user_redbark_id?: string;
                 };
                 Relationships: [
-                    {
-                        foreignKeyName: "transaction_annotation_user_fkey";
-                        columns: ["user"];
-                        isOneToOne: false;
-                        referencedRelation: "User";
-                        referencedColumns: ["id"];
-                    },
-                ];
+          {
+            foreignKeyName: "transaction_annotation_owner_fkey"
+            columns: ["user", "user_redbark_id"]
+            isOneToOne: false
+            referencedRelation: "user_redbark"
+            referencedColumns: ["user", "id"]
+          },
+          {
+            foreignKeyName: "transaction_annotation_transaction_fkey"
+            columns: ["user_redbark_id", "account_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "redbark_transaction"
+            referencedColumns: ["user_redbark_id", "account_id", "id"]
+          },
+          {
+            foreignKeyName: "transaction_annotation_transaction_fkey"
+            columns: ["user_redbark_id", "account_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "redbark_transactions"
+            referencedColumns: ["user_redbark_id", "account_id", "id"]
+          },
+          {
+            foreignKeyName: "transaction_annotation_user_fkey"
+            columns: ["user"]
+            isOneToOne: false
+            referencedRelation: "User"
+            referencedColumns: ["id"]
+          },
+        ];
             };
             transaction_category: {
                 Row: {
@@ -3362,18 +3340,60 @@ export type Database = {
                 };
                 Relationships: [
                     {
-                        foreignKeyName: "vehicle_loan_linked_liability_fkey";
-                        columns: ["loan_linked_liability"];
+                        foreignKeyName: "vehicle_insurance_linked_budget_fkey";
+                        columns: ["user", "insurance_linked_budget"];
                         isOneToOne: false;
-                        referencedRelation: "liability";
-                        referencedColumns: ["id"];
+                        referencedRelation: "budget";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_insurance_linked_budget_fkey";
+                        columns: ["user", "insurance_linked_budget"];
+                        isOneToOne: false;
+                        referencedRelation: "budget_dto";
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "vehicle_loan_linked_liability_fkey";
-                        columns: ["loan_linked_liability"];
+                        columns: ["user", "loan_linked_liability"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_loan_linked_liability_fkey";
+                        columns: ["user", "loan_linked_liability"];
                         isOneToOne: false;
                         referencedRelation: "liability_dto";
-                        referencedColumns: ["id"];
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_registration_linked_budget_fkey";
+                        columns: ["user", "registration_linked_budget"];
+                        isOneToOne: false;
+                        referencedRelation: "budget";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_registration_linked_budget_fkey";
+                        columns: ["user", "registration_linked_budget"];
+                        isOneToOne: false;
+                        referencedRelation: "budget_dto";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_servicing_linked_budget_fkey";
+                        columns: ["user", "servicing_linked_budget"];
+                        isOneToOne: false;
+                        referencedRelation: "budget";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "vehicle_servicing_linked_budget_fkey";
+                        columns: ["user", "servicing_linked_budget"];
+                        isOneToOne: false;
+                        referencedRelation: "budget_dto";
+                        referencedColumns: ["user", "id"];
                     },
                     {
                         foreignKeyName: "vehicle_user_fkey";
