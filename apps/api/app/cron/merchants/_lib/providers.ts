@@ -230,7 +230,9 @@ export function createProviders(
                     quotaExhausted =
                         error?.type === "insufficient_quota" ||
                         error?.code === "insufficient_quota" ||
-                        error?.code === "credit_balance_exhausted";
+                        error?.code === "credit_balance_exhausted" ||
+                        error?.code === "project_spend_limit_exceeded" ||
+                        error?.code === "organization_usage_limit_exceeded";
                 } catch {
                     /* A malformed rate-limit response must still stop dispatch. */
                 }

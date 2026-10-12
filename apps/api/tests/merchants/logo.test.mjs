@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { merchantLogoResponse } from "../../../web/lib/merchant-logo-response.ts";
 
-const id = "11111111-1111-4111-8111-111111111111";
+const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const content = Buffer.from("RIFF0000WEBPtest");
 const logo = {
     content: `\\x${content.toString("hex")}`,

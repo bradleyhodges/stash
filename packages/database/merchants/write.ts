@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import { claimMerchant, prepareBackfill } from "./claim";
+import { merchantCooldowns } from "./cooldowns";
 import { applyMerchantRules, merchantRulesReady } from "./rules";
 import {
     type MerchantCommand,
@@ -30,6 +31,7 @@ export async function merchantInTransaction(
     if (c.action === "match_rules") return applyMerchantRules(sql, c.limit);
     if (c.action === "claim") return claimMerchant(sql, owner, c);
     if (c.action === "prepare_backfill") return prepareBackfill(sql);
+    if (c.action === "cooldowns") return merchantCooldowns(sql);
     // Ingestion locks merchant before job; keep the same order.
     const [merchant] = await sql<
         { identity: { source?: string; icon_source?: string } | null }[]
@@ -98,6 +100,12 @@ async function reserve(
     c: Extract<MerchantCommand, { action: "reserve" }>,
     job: MerchantJob,
 ) {
+    if (
+        (await merchantCooldowns(sql)).some(
+            (entry) => entry.stage === job.stage,
+        )
+    )
+        throw new DomainError("provider_insufficient_quota", 409);
     if (!(await merchantRulesReady(sql, c.id)))
         throw new DomainError("merchant_rules_pending", 409);
     const openai = c.provider === "openai";

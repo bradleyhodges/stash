@@ -6,6 +6,7 @@
     "scripts": {
         "typecheck:merchants": "tsc --project tsconfig.merchants.json --noEmit --emitDeclarationOnly false",
         "test:merchant-rules": "tsx --conditions=react-server tests/merchant-rules.integration.ts",
+        "test:merchant-cooldown": "tsx --conditions=react-server tests/merchant-cooldown.integration.ts",
         "test:transaction-categories": "tsx --conditions=react-server tests/transaction-categories.integration.ts",
         "test:transaction-category-reader": "tsx --conditions=react-server --test tests/transaction-category-reader.test.ts",
         "test:transaction-feed": "tsx --conditions=react-server tests/transaction-feed.integration.ts",

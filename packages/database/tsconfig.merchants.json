@@ -5,6 +5,7 @@
         "merchants/**/*.ts",
         "redbark/pages.ts",
         "tests/merchant-rules.integration.ts",
+        "tests/merchant-cooldown.integration.ts",
         "tests/queues.integration.ts"
     ],
     "exclude": ["node_modules"]

@@ -21,6 +21,7 @@ export const merchantCommandSchema = z.discriminatedUnion("action", [
         limit: z.number().int().min(1).max(1000).default(200),
     }),
     z.object({ action: z.literal("prepare_backfill") }),
+    z.object({ action: z.literal("cooldowns") }),
     z.object({
         action: z.literal("claim"),
         skip_logos: z.boolean().default(false),

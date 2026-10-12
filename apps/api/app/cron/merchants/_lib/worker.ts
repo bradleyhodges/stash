@@ -1,3 +1,4 @@
+import type { MerchantCooldown } from "@repo/database/merchants/cooldowns";
 import {
     type Candidate,
     type createProviders,
@@ -168,23 +169,24 @@ export async function enrich(
                     error instanceof EnrichmentError
                         ? error.code
                         : "enrichment_failed";
-                await store.call(
-                    code === "provider_insufficient_quota" ||
-                        code === "merchant_rules_pending" ||
-                        code.endsWith("_not_configured")
-                        ? "defer"
-                        : "retry",
-                    { ...data, code },
-                );
-                result.failed++;
-                if (
+                const shouldStop =
                     signal.aborted ||
-                    (error instanceof EnrichmentError && error.stop)
-                ) {
+                    (error instanceof EnrichmentError && error.stop);
+                if (shouldStop) {
                     stopped = true;
                     result.stopReason = code;
-                    break;
                 }
+                const deferred =
+                    code === "provider_insufficient_quota" ||
+                    code === "merchant_rules_pending" ||
+                    code.endsWith("_not_configured");
+                await store.call(deferred ? "defer" : "retry", {
+                    ...data,
+                    code,
+                });
+                if (deferred) result.deferred++;
+                else result.failed++;
+                if (shouldStop) break;
             }
         }
     }
@@ -196,5 +198,15 @@ export async function enrich(
     );
     const failed = settled.find((item) => item.status === "rejected");
     if (failed?.status === "rejected") throw failed.reason;
-    return result;
+    const cooldowns = (await store.call("cooldowns")) as MerchantCooldown[];
+    if (cooldowns.length) result.stopReason ??= "provider_insufficient_quota";
+    return {
+        ...result,
+        cooldowns,
+        status: result.failed
+            ? "failed"
+            : result.deferred || cooldowns.length
+              ? "deferred"
+              : "completed",
+    };
 }

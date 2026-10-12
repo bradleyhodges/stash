@@ -20,6 +20,14 @@ export function createStore(
                     error.message === "merchant_rules_pending"
                 )
                     throw new EnrichmentError("merchant_rules_pending");
+                if (
+                    error instanceof Error &&
+                    error.message === "provider_insufficient_quota"
+                )
+                    throw new EnrichmentError(
+                        "provider_insufficient_quota",
+                        true,
+                    );
                 throw new EnrichmentError(
                     error instanceof Error && error.message === "lease_lost"
                         ? "database_lease_lost"

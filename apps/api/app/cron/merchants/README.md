@@ -189,3 +189,17 @@ database backoff while other jobs continue. `stopReason` distinguishes blocking
 errors and exhausted budgets. OpenAI credit exhaustion is reported as
 `provider_insufficient_quota`; it defers the job without consuming an identification
 failure attempt. Replenish credits before resuming the identity pass.
+
+Quota errors also pause new claims and reservations for the affected stage until
+the existing 24-hour deferral expires. This applies across cron invocations and
+workers; an OpenAI pause does not block Brandfetch fallback or logo jobs. The
+pause is derived from durable quota-error jobs, with an index on their stage and
+retry deadline. Catalogue rules continue to run during the pause.
+
+`GET /cron/merchants` returns HTTP 200 with `status: "deferred"`,
+`stopReason: "provider_insufficient_quota"` and `cooldowns` (stage and `retryAt`)
+when the provider quota is exhausted. This reports scheduled work, not completed
+identification. Unexpected provider or database failures still return 503.
+Transient 429s retain their normal retry backoff. Requests already in flight
+when quota exhaustion is discovered may finish; no new requests are dispatched
+after the shared cooldown is observed.

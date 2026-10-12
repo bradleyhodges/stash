@@ -57,6 +57,10 @@ test("credit exhaustion and malformed rate limits stop provider dispatch", async
                 type: "insufficient_quota",
             },
         }),
+        JSON.stringify({ error: { code: "project_spend_limit_exceeded" } }),
+        JSON.stringify({
+            error: { code: "organization_usage_limit_exceeded" },
+        }),
         "not json",
     ]) {
         const providers = createProviders(
@@ -383,7 +387,7 @@ test("fallback requires a country and does not invent confidence", async () => {
     );
     assert.equal(count, 1);
 });
-function storeFor(jobs, reserve = true) {
+function storeFor(jobs, reserve = true, cooldowns = []) {
     const actions = [];
     return {
         actions,
@@ -398,6 +402,7 @@ function storeFor(jobs, reserve = true) {
                     remaining: false,
                 };
             if (action === "reserve") return reserve;
+            if (action === "cooldowns") return cooldowns;
             return true;
         },
     };
@@ -430,6 +435,7 @@ test("catalogue matching runs before any paid work and reports its own coverage"
                     remaining: true,
                 };
             if (action === "claim") return null;
+            if (action === "cooldowns") return [];
             assert.fail("no provider action should be required");
         },
     };
@@ -497,7 +503,7 @@ test("catalogue identities are never researched and can use only the missing-log
 });
 test("provider errors never trigger Brandfetch fallback", async () => {
     const store = storeFor([{ ...candidate }]);
-    await enrich(
+    const result = await enrich(
         store,
         {
             identify: async () => {
@@ -515,6 +521,8 @@ test("provider errors never trigger Brandfetch fallback", async () => {
         ),
     );
     assert.ok(!store.actions.some(([action]) => action === "fallback"));
+    assert.equal(result.failed, 1);
+    assert.equal(result.status, "failed");
 });
 
 test("inconclusive identification gets one deeper research pass before fallback", async () => {
@@ -567,6 +575,8 @@ test("exhausted provider credits defer work without consuming identification ret
         signal,
     );
     assert.equal(result.stopReason, "provider_insufficient_quota");
+    assert.equal(result.failed, 0);
+    assert.equal(result.deferred, 1);
     assert.ok(
         store.actions.some(
             ([action, data]) =>
@@ -579,6 +589,25 @@ test("exhausted provider credits defer work without consuming identification ret
             ([action]) => action === "retry" || action === "fallback",
         ),
     );
+});
+
+test("a shared quota cooldown reports deferred work on later runs", async () => {
+    const cooldowns = [
+        { stage: "identify", retryAt: "2026-10-13T10:00:00.000Z" },
+    ];
+    const result = await enrich(
+        storeFor([], true, cooldowns),
+        {
+            identify: async () => assert.fail("identification is paused"),
+            fallback: async () => assert.fail(),
+            logo: async () => assert.fail(),
+        },
+        signal,
+    );
+    assert.equal(result.status, "deferred");
+    assert.equal(result.failed, 0);
+    assert.equal(result.stopReason, "provider_insufficient_quota");
+    assert.deepEqual(result.cooldowns, cooldowns);
 });
 
 test("bounded parallel drain overlaps independent merchant requests", async () => {

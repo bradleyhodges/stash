@@ -21,6 +21,7 @@ export async function claimMerchant(
             research_attempt: number;
         }[]
     >`select q.merchant_id,q.stage,q.attempts,q.research_attempt from public.merchant_enrichment_job q join public.merchant x on x.id=q.merchant_id where (q.state='pending' or (q.state='processing' and q.lease_until<now())) and q.available_at<=now() and (not ${c.skip_logos} or q.stage<>'logo') and (not ${c.only_logos} or q.stage='logo') and (not ${c.only_named} or x.merchant_name is not null)
+        and not exists(select 1 from public.merchant_enrichment_job paused where paused.stage=q.stage and paused.last_error='provider_insufficient_quota' and paused.available_at>now())
         and exists(select 1 from public.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null)
         and not exists(select 1 from public.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogueVersion})
         and (x.identity->>'source' is distinct from 'txn_merchant' or (q.stage='logo' and x.identity->>'domain' is not null))
