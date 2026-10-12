@@ -16,11 +16,11 @@ import {
     type ReactElement,
     type ReactNode,
     useCallback,
-    useEffect,
     useRef,
     useState,
 } from "react";
 import { toast } from "sonner";
+import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
 import { FormCurrency } from "./currency-context";
 import { formSnapshot, useDiscardFeedback } from "./discard-feedback";
 import motionStyles from "./form-motion.module.css";
@@ -78,25 +78,15 @@ export function EntryDialog({
     const form = useRef<HTMLFormElement | null>(null);
     const initialSnapshot = useRef<string | null>(null);
     const feedback = useDiscardFeedback();
-    useEffect(() => {
-        if (!open) return;
-        const beforeUnload = (event: BeforeUnloadEvent) => {
-            if (
-                !dirty &&
-                !(
-                    trackFormChanges &&
+    const isDirty = () =>
+        Boolean(
+            dirty ||
+                (trackFormChanges &&
                     form.current &&
                     initialSnapshot.current !== null &&
-                    formSnapshot(form.current) !== initialSnapshot.current
-                )
-            )
-                return;
-            event.preventDefault();
-            event.returnValue = "";
-        };
-        window.addEventListener("beforeunload", beforeUnload);
-        return () => window.removeEventListener("beforeunload", beforeUnload);
-    }, [open, dirty, trackFormChanges]);
+                    formSnapshot(form.current) !== initialSnapshot.current),
+        );
+    useUnsavedChanges(isDirty, open);
     const [currency, setCurrency] = useState("AUD");
     const readCurrency = useCallback((form: HTMLFormElement | null) => {
         if (!form) return;
@@ -142,15 +132,7 @@ export function EntryDialog({
                     setError(null);
                     onOpen?.();
                 }
-                if (
-                    !next &&
-                    (dirty ||
-                        (trackFormChanges &&
-                            form.current &&
-                            initialSnapshot.current !== null &&
-                            formSnapshot(form.current) !==
-                                initialSnapshot.current))
-                ) {
+                if (!next && isDirty()) {
                     details.cancel();
                     feedback.signal();
                     return;
