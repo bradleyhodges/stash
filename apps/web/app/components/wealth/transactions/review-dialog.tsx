@@ -43,7 +43,11 @@ export function ReviewTransaction({
             {...control}
             title="Review transaction"
             onOpen={() => {
-                setCategory(categoryValue(categories, row.category));
+                setCategory(
+                    row.categorisedBy === "you"
+                        ? row.category
+                        : categoryValue(categories, row.category),
+                );
                 setIsTransfer(row.isTransfer);
             }}
             submitDisabled={!category}
@@ -63,7 +67,7 @@ export function ReviewTransaction({
                     connectionId: row.connectionId,
                     accountId: row.accountId,
                     transactionId: row.id,
-                    category: fieldText(form, "category"),
+                    category,
                     note: fieldText(form, "note"),
                     isTransfer: form.get("transfer") === "on",
                 })
@@ -75,6 +79,9 @@ export function ReviewTransaction({
                     value={category}
                     onValueChange={setCategory}
                     previousValue={row.category}
+                    retainedValue={
+                        row.categorisedBy === "you" ? row.category : undefined
+                    }
                 />
                 <Field
                     label="Note"

@@ -7,7 +7,7 @@ import {
     type BudgetColumn,
 } from "@repo/database/budget/editor-types";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import { BUDGET_CATEGORIES } from "./budget-editor";
+import { budgetCategoryNames } from "./budget-categories";
 
 export interface BudgetItemFilters {
     search: string;
@@ -101,13 +101,7 @@ export function budgetGroups(
             a.name.localeCompare(b.name)
         );
     });
-    return [
-        ...new Set([
-            ...categories,
-            ...BUDGET_CATEGORIES,
-            ...rows.map((row) => row.category),
-        ]),
-    ]
+    return budgetCategoryNames({ ...plan, entries: rows }, categories)
         .map((category) => ({
             category,
             entries: rows.filter((row) => row.category === category),

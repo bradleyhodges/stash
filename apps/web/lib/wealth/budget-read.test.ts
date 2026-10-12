@@ -85,6 +85,37 @@ describe("connected plan service queries", () => {
         bank.mockClear();
         matching.mockClear();
     });
+    it("includes live owner-scoped categories even when the budget has no items", async () => {
+        const row = {
+            user_redbark_id: "connection",
+            "user_redbark.user": "owner",
+            deleted_at: null,
+            archived: false,
+            parent_id: null,
+            source_parent_id: null,
+            position: 0,
+            color: null,
+            icon: null,
+            changed_at: "2026-10-12",
+        };
+        const { db } = client({
+            redbark_category: [
+                { ...row, id: "car", name: "Car", tabler_icon: "IconCar" },
+                {
+                    ...row,
+                    id: "other",
+                    name: "Private",
+                    "user_redbark.user": "other",
+                },
+                { ...row, id: "old", name: "Archived", archived: true },
+            ],
+        });
+        const plan = await readBudgetPlan("owner", "2026-10-12", db);
+        expect(plan.entries).toEqual([]);
+        expect(plan.categories).toEqual([
+            expect.objectContaining({ name: "Car", tablerIcon: "IconCar" }),
+        ]);
+    });
     it("disambiguates account names without returning their full numbers or balances", async () => {
         bank.mockResolvedValueOnce([
             {

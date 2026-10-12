@@ -21,6 +21,7 @@ import {
     applyBudgetBulkAction,
     type BudgetBulkAction,
 } from "@/lib/wealth/budget-bulk";
+import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import {
     type BudgetDraft,
     createBudgetDraft,
@@ -201,7 +202,10 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                 action: "items.save" as const,
                 expectedRevision: draft.base.editor?.revision ?? "initial",
                 items: draft.items,
-                categoryOrder: draft.categoryOrder,
+                categoryOrder: budgetCategoryNames(
+                    { ...draft.base, entries: draft.items },
+                    draft.categoryOrder,
+                ),
                 itemOrder: draft.itemOrder,
                 matchingRules: draft.matchingRules.map(billRuleInput),
                 deletedBudgetIds: draft.deletedBudgetIds,

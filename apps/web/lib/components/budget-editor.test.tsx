@@ -86,6 +86,13 @@ const plan = allocateBudget(
     [],
     [],
 );
+plan.categories = ["Insurance", "Pets"].map((name) => ({
+    id: name,
+    name,
+    group: "Group",
+    colour: null,
+    icon: null,
+}));
 let root: Root;
 let container: HTMLDivElement;
 let session: ReturnType<typeof useBudgetEditor>;
@@ -280,6 +287,11 @@ describe("budget editor", () => {
         expect(mocks.save).not.toHaveBeenCalled();
         await act(async () => session.save());
         expect(mocks.save.mock.calls[0][0].deletedBudgetIds).toEqual([billId]);
+        expect(mocks.save.mock.calls[0][0].categoryOrder).toEqual([
+            "Insurance",
+            "Pets",
+            "Uncategorised",
+        ]);
     });
     it("keeps drag accessibility on persistent handles and preserves native table semantics", async () => {
         const category = element<HTMLTableSectionElement>(
@@ -382,7 +394,8 @@ describe("budget editor", () => {
     it("keeps the original table, shows every category in edit mode, and updates totals before saving", async () => {
         expect(container.textContent).toContain("Original table");
         await act(async () => button("Edit budget").click());
-        expect(container.textContent).toContain("Health & personal");
+        expect(container.textContent).toContain("Pets");
+        expect(container.textContent).not.toContain("Health & personal");
         expect(container.textContent).not.toContain("Needs matching");
         await input(
             'input[aria-label="Internet monthly amount in AUD"]',

@@ -45,7 +45,8 @@ export function RuleDialog({
             title={rule ? "Edit rule" : "Add rule"}
             onOpen={() => {
                 setCategory(
-                    categoryValue(categories, defaults?.category ?? ""),
+                    rule?.category ??
+                        categoryValue(categories, defaults?.category ?? ""),
                 );
                 setConditions(ruleConditionRows(defaults));
                 setDragging(false);
@@ -79,7 +80,7 @@ export function RuleDialog({
                         name: fieldText(form, "name"),
                         pattern: parsed.data[0][0],
                         conditions: parsed.data,
-                        category: fieldText(form, "category"),
+                        category,
                         direction: fieldText(
                             form,
                             "direction",
@@ -108,6 +109,7 @@ export function RuleDialog({
                     value={category}
                     onValueChange={setCategory}
                     previousValue={defaults?.category}
+                    retainedValue={rule?.category}
                 />
                 <SelectField
                     label="Applies to"

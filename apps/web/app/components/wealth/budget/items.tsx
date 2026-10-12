@@ -20,6 +20,7 @@ import {
 } from "@/lib/wealth/budget-view";
 import { BudgetBulkActions } from "./bulk-actions";
 import { BudgetCategoryGroup } from "./category-group";
+import { BudgetCategoryIcon } from "./category-icon";
 import { BudgetEditActions, columnLabels } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
 import { LegacyBudgetItems } from "./legacy-items";
@@ -290,14 +291,19 @@ export function BudgetItems({
                                             key={group.category}
                                             {...group}
                                             icon={
-                                                Object.hasOwn(
-                                                    categoryIcons,
-                                                    group.category,
-                                                )
-                                                    ? categoryIcons[
-                                                          group.category
-                                                      ]
-                                                    : undefined
+                                                <BudgetCategoryIcon
+                                                    {...group}
+                                                    configured={
+                                                        Object.hasOwn(
+                                                            categoryIcons,
+                                                            group.category,
+                                                        )
+                                                            ? categoryIcons[
+                                                                  group.category
+                                                              ]
+                                                            : undefined
+                                                    }
+                                                />
                                             }
                                             index={index}
                                             columns={columns}

@@ -35,7 +35,7 @@ function cacheFixture(
     merchantRows?: Row[],
     categories: Row[] = [],
     rules: Row[] = [],
-    sharedCategories: Row[] = [],
+    catalogueCategories: Row[] = [],
     accounts: Row[] = [],
 ) {
     const calls: Call[] = [];
@@ -54,10 +54,24 @@ function cacheFixture(
             },
         ],
         transaction_rule: rules,
-        transaction_category: sharedCategories,
         redbark_transaction: feed,
         transaction_annotation: annotations,
-        redbark_category: categories,
+        redbark_category: [...categories, ...catalogueCategories].map(
+            (row) => ({
+                archived: false,
+                parent_id: null,
+                source_parent_id: null,
+                position: 0,
+                color: null,
+                icon: null,
+                tabler_icon: null,
+                changed_at: "2026-10-12",
+                deleted_at: null,
+                "user_redbark.user":
+                    row.user_redbark_id === "connection" ? "owner" : "other",
+                ...row,
+            }),
+        ),
         merchant:
             merchantRows ??
             [
@@ -516,7 +530,7 @@ describe("bounded transaction cache lookups", () => {
         ).rejects.toThrow();
     });
 
-    it("returns the same shared catalogue to users with and without bank connections and excludes retired categories", async () => {
+    it("uses the owner's live Redbark catalogue and excludes foreign, retired and group rows", async () => {
         const fixture = cacheFixture(
             [],
             [],
@@ -525,47 +539,59 @@ describe("bounded transaction cache lookups", () => {
             [],
             [
                 {
+                    id: "housing",
+                    name: "Housing",
+                    user_redbark_id: "connection",
+                },
+                {
                     id: "utilities",
                     name: "Utilities",
-                    group_name: "Housing",
-                    colour: "#C026D3",
-                    icon: null,
-                    active: true,
+                    user_redbark_id: "connection",
+                    parent_id: "housing",
+                    color: "#C026D3",
+                    tabler_icon: "IconBulb",
                 },
                 {
                     id: "old",
                     name: "Retired",
-                    group_name: "Other",
-                    colour: null,
-                    icon: null,
-                    active: false,
+                    user_redbark_id: "connection",
+                    archived: true,
+                },
+                {
+                    id: "foreign",
+                    name: "Private category",
+                    user_redbark_id: "foreign-connection",
                 },
             ],
         );
         const filters = { page: 1, search: "", account: "", from: "", to: "" };
         const owner = await readTransactions("owner", filters);
         const newcomer = await readTransactions("new-user", filters);
-        expect(newcomer.categories).toEqual(owner.categories);
+        expect(newcomer.categories).toEqual([]);
         expect(owner.categories).toEqual([
-            {
-                id: "utilities",
+            expect.objectContaining({
                 name: "Utilities",
                 group: "Housing",
                 colour: "#C026D3",
                 icon: null,
-            },
+                tablerIcon: "IconBulb",
+            }),
         ]);
         expect(
-            fixture.calls
-                .filter((call) => call.table === "transaction_category")
-                .every(
-                    (call) =>
-                        call.filters.length === 1 &&
-                        call.filters[0].column === "active",
-                ),
+            fixture.calls.some((call) => call.table === "transaction_category"),
+        ).toBe(false);
+        expect(
+            fixture.calls.some(
+                (call) =>
+                    call.table === "redbark_category" &&
+                    call.filters.some(
+                        (filter) =>
+                            filter.column === "user_redbark.user" &&
+                            filter.value === "owner",
+                    ),
+            ),
         ).toBe(true);
     });
-
     it("paginates the full owned history with exact totals and clamps stale last pages", async () => {
         cacheFixture([
             ...Array.from({ length: 121 }, (_, i) => ({

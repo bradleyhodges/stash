@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { RuleDialog } from "../../app/components/wealth/rules/rule-dialog";
 import { ReviewTransaction } from "../../app/components/wealth/transactions/review-dialog";
 import type { Transaction, TransactionCategory } from "../transactions/types";
 
@@ -273,4 +274,81 @@ it("requires a catalogue selection for a legacy category and disables saving whe
     const empty = element<HTMLElement>(document, '[role="dialog"][data-open]');
     expect(empty.textContent).toContain("Categories are currently unavailable");
     expect(button(empty, "Save").disabled).toBe(true);
+});
+
+it("preserves exact provider category names when reviewing or creating a rule", async () => {
+    const name = " Padded live category ";
+    const review = await open({ ...transaction, category: name }, [
+        { ...categories[0], name },
+    ]);
+    expect(button(review, "Save").disabled).toBe(false);
+    await act(async () =>
+        button(review, "Create a rule for similar payments").click(),
+    );
+    const rule = element<HTMLElement>(document, '[data-nested][role="dialog"]');
+    expect(button(rule, "Save").disabled).toBe(false);
+    await submit(rule);
+    expect(save).toHaveBeenLastCalledWith({
+        action: "rule.save",
+        rule: expect.objectContaining({ category: name }),
+    });
+    await submit(review);
+    expect(save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ action: "annotate", category: name }),
+    );
+});
+
+it("keeps a saved review editable without offering its retired label to new rules", async () => {
+    const category = "Retired category";
+    const review = await open(
+        { ...transaction, categorisedBy: "you", category },
+        [],
+    );
+    expect(button(review, "Save").disabled).toBe(false);
+    expect(review.textContent).toContain(
+        "no longer available for new assignments",
+    );
+    await act(async () =>
+        button(review, "Create a rule for similar payments").click(),
+    );
+    const rule = element<HTMLElement>(document, '[data-nested][role="dialog"]');
+    expect(button(rule, "Save").disabled).toBe(true);
+    await act(async () => button(rule, "Cancel").click());
+    await submit(review);
+    expect(save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ action: "annotate", category }),
+    );
+});
+
+it("keeps an existing rule editable after its category leaves the catalogue", async () => {
+    const category = "Retired category";
+    await act(async () =>
+        root.render(
+            <RuleDialog
+                categories={[]}
+                rule={{
+                    id: "rule",
+                    name: "Saved rule",
+                    pattern: "Acme",
+                    category,
+                    direction: "expense",
+                    isTransfer: false,
+                    enabled: true,
+                }}
+            />,
+        ),
+    );
+    await act(async () =>
+        element<HTMLButtonElement>(
+            container,
+            '[data-slot="dialog-trigger"]',
+        ).click(),
+    );
+    const rule = element<HTMLElement>(document, '[role="dialog"]');
+    expect(button(rule, "Save").disabled).toBe(false);
+    await submit(rule);
+    expect(save).toHaveBeenLastCalledWith({
+        action: "rule.save",
+        rule: expect.objectContaining({ category }),
+    });
 });

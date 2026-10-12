@@ -34,6 +34,13 @@ function fixture() {
         [],
         [],
     );
+    plan.categories = ["Groceries", "Insurance"].map((name) => ({
+        id: name,
+        name,
+        group: "Group",
+        colour: null,
+        icon: null,
+    }));
     const draft = createBudgetDraft(plan);
     draft.items = draft.items.map((item) => ({
         ...item,

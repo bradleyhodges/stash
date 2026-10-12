@@ -7,6 +7,7 @@ import {
 import { collectRows, DomainError, queryTimeout } from "@repo/database/query";
 import { recordHref, recordLink } from "@repo/database/records/links";
 import { transactionHref } from "@repo/database/records/transaction-links";
+import { readTransactionCategories } from "@repo/database/transactions/categories";
 import {
     filterDay,
     matchesTransactionCategory,
@@ -50,7 +51,7 @@ function checked<T>(
     return data;
 }
 async function context(db: Database, userId: string) {
-    const [connectionsResult, accountsResult, rulesResult, categoriesResult] =
+    const [connectionsResult, accountsResult, rulesResult, categories] =
         await Promise.all([
             db
                 .from("user_redbark")
@@ -77,29 +78,8 @@ async function context(db: Database, userId: string) {
                 .order("id")
                 .limit(201)
                 .abortSignal(timeout()),
-            db
-                .from("transaction_category")
-                .select("id,name,group_name,colour,icon")
-                .eq("active", true)
-                .order("group_position")
-                .order("position")
-                .order("id")
-                .limit(501)
-                .abortSignal(timeout()),
+            readTransactionCategories(userId, db),
         ]);
-    const categoryRows = checked(categoriesResult, "shared_categories") ?? [];
-    if (categoryRows.length > 500)
-        throw new WealthAccessError(
-            "The category catalogue is too large to load",
-            503,
-        );
-    const categories: TransactionCategory[] = categoryRows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        group: row.group_name,
-        colour: row.colour,
-        icon: row.icon,
-    }));
     const connections = checked(connectionsResult, "connections") ?? [];
     const accounts = checked(accountsResult, "accounts") ?? [];
     const rules: TransactionRule[] = (checked(rulesResult, "rules") ?? []).map(

@@ -48,3 +48,15 @@ it("canonicalises existing category casing without allowing custom values", () =
     expect(categoryValue(categories, " salary ")).toBe("Salary");
     expect(categoryValue(categories, "Custom")).toBe("");
 });
+
+it("preserves exact provider labels before resolving legacy casing", () => {
+    const categories = ["Salary", " Salary "].map((name) => ({
+        id: name,
+        name,
+        group: "Income",
+        colour: null,
+        icon: null,
+    }));
+    expect(categoryValue(categories, " Salary ")).toBe(" Salary ");
+    expect(categoryValue(categories.slice(1), " salary ")).toBe(" Salary ");
+});

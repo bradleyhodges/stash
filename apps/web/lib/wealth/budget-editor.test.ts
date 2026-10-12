@@ -57,7 +57,35 @@ const plan = allocateBudget(
     [],
 );
 
+plan.categories = ["Groceries", "Insurance", "Pets"].map((name) => ({
+    id: name,
+    name,
+    group: "Group",
+    colour: null,
+    icon: null,
+}));
+
 describe("budget edit session", () => {
+    it("initializes only catalogue and occupied categories, preserving saved order and the clean draft", () => {
+        const current = {
+            ...plan,
+            editor: {
+                revision: "initial",
+                visibleColumns: [] as [],
+                itemOrder: [],
+                categoryOrder: ["Home & utilities", "Pets"],
+            },
+        };
+        const draft = createBudgetDraft(current);
+        expect(draft.categoryOrder).toEqual([
+            "Pets",
+            "Groceries",
+            "Insurance",
+            "Uncategorised",
+        ]);
+        expect(draftChanged(draft)).toBe(false);
+        expect(previewBudgetDraft(draft).categories).toEqual(plan.categories);
+    });
     it("keeps navigation metadata out of editable budget commands", () => {
         const linked = {
             ...plan,

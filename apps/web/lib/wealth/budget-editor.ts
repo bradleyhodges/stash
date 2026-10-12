@@ -8,25 +8,7 @@ import {
 import { ANNUAL_PAYMENTS } from "@repo/database/budget/schedule";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import type { Budget } from "@repo/database/wealth/types";
-
-export const BUDGET_CATEGORIES = [
-    "Home & utilities",
-    "Property & mortgage",
-    "Groceries",
-    "Transport",
-    "Insurance",
-    "Health & personal",
-    "Dining & entertainment",
-    "Pets",
-    "Shopping",
-    "Subscriptions",
-    "Business",
-    "Loan repayments",
-    "Salary",
-    "Rental income",
-    "Other income",
-    "Uncategorised",
-];
+import { budgetCategoryNames } from "./budget-categories";
 
 export interface BudgetDraft {
     base: AllocationPlan;
@@ -90,13 +72,7 @@ export function createBudgetDraft(plan: AllocationPlan): BudgetDraft {
     const draft = {
         base: plan,
         items,
-        categoryOrder: [
-            ...new Set([
-                ...(plan.editor?.categoryOrder ?? []),
-                ...BUDGET_CATEGORIES,
-                ...items.map((item) => item.category),
-            ]),
-        ],
+        categoryOrder: budgetCategoryNames(plan),
         itemOrder: [
             ...new Set([
                 ...(plan.editor?.itemOrder ?? []).filter((key) =>

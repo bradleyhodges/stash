@@ -6,7 +6,7 @@ import type {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
-import { BUDGET_CATEGORIES } from "@/lib/wealth/budget-editor";
+import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -15,7 +15,6 @@ import { ListSelectField } from "../forms/select-field";
 import { fieldText } from "../forms/values";
 import { TextLink } from "../shared/text-link";
 
-export const budgetCategories = BUDGET_CATEGORIES;
 export function BudgetAssignmentDialog({
     entry,
     plan,
@@ -56,10 +55,7 @@ export function BudgetAssignmentDialog({
                     requestId,
                     assignment: {
                         sourceKey: entry.id,
-                        category:
-                            category === "custom"
-                                ? fieldText(form, "customCategory")
-                                : category,
+                        category,
                         merchant: fieldText(form, "merchant"),
                         accountId: sourceAccount
                             ? null
@@ -79,9 +75,10 @@ export function BudgetAssignmentDialog({
                     onValueChange={(value) =>
                         setCategory(value ?? "Uncategorised")
                     }
-                    items={[...new Set([...budgetCategories, entry.category])]
-                        .map((value) => ({ value, label: value }))
-                        .concat({ value: "custom", label: "Custom category…" })}
+                    items={budgetCategoryNames(plan).map((value) => ({
+                        value,
+                        label: value,
+                    }))}
                 />
                 <Field
                     name="merchant"
@@ -91,14 +88,6 @@ export function BudgetAssignmentDialog({
                     placeholder="Who this payment is for"
                 />
             </FormGrid>
-            {category === "custom" && (
-                <Field
-                    name="customCategory"
-                    label="Category name"
-                    required
-                    maxLength={100}
-                />
-            )}
             {sourceAccount ? (
                 <p className="text-kumo-subtle text-sm">
                     The receiving account comes from this source’s{" "}

@@ -17,11 +17,13 @@ export function TransactionCategoryField({
     value,
     onValueChange,
     previousValue,
+    retainedValue,
 }: {
     categories: TransactionCategory[];
     value: string;
     onValueChange: (value: string) => void;
     previousValue?: string;
+    retainedValue?: string;
 }) {
     const groups = new Map<string, TransactionCategory[]>();
     for (const category of categories) {
@@ -29,24 +31,37 @@ export function TransactionCategoryField({
         entries.push(category);
         groups.set(category.group, entries);
     }
-    const hint = !categories.length
-        ? "Categories are currently unavailable. Refresh the page to try again."
-        : !value && previousValue
-          ? `Choose a shared category to replace “${previousValue}”.`
-          : undefined;
+    const retained =
+        retainedValue &&
+        !categories.some((category) => category.name === retainedValue)
+            ? retainedValue
+            : null;
+    const hint =
+        retained && value === retained
+            ? "This saved category is no longer available for new assignments."
+            : !categories.length
+              ? "Categories are currently unavailable. Refresh the page to try again."
+              : !value && previousValue
+                ? `Choose a shared category to replace “${previousValue}”.`
+                : undefined;
     return (
         <Field label="Category" hint={hint}>
             {(control) => (
                 <Select<string>
                     name="category"
                     required
-                    disabled={!categories.length}
+                    disabled={!categories.length && !retained}
                     value={value || null}
                     onValueChange={(next) => onValueChange(next ?? "")}
-                    items={categories.map((category) => ({
-                        value: category.name,
-                        label: category.name,
-                    }))}
+                    items={[
+                        ...(retained
+                            ? [{ value: retained, label: retained }]
+                            : []),
+                        ...categories.map((category) => ({
+                            value: category.name,
+                            label: category.name,
+                        })),
+                    ]}
                 >
                     <SelectTrigger
                         {...control}
@@ -55,6 +70,17 @@ export function TransactionCategoryField({
                         <SelectValue placeholder="Choose a category" />
                     </SelectTrigger>
                     <SelectContent position="popper">
+                        {retained && (
+                            <SelectGroup>
+                                <SelectLabel>Saved category</SelectLabel>
+                                <SelectItem
+                                    value={retained}
+                                    className="min-h-10 px-3 text-[15px]"
+                                >
+                                    {retained}
+                                </SelectItem>
+                            </SelectGroup>
+                        )}
                         {Array.from(groups, ([group, entries]) => (
                             <SelectGroup key={group}>
                                 <SelectLabel>{group}</SelectLabel>

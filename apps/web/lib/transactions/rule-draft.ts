@@ -10,11 +10,13 @@ export function categoryValue(
     value: string,
 ) {
     return (
+        categories.find((category) => category.name === value)?.name ??
         categories.find(
             (category) =>
-                category.name.toLocaleLowerCase("en-AU") ===
+                category.name.trim().toLocaleLowerCase("en-AU") ===
                 value.trim().toLocaleLowerCase("en-AU"),
-        )?.name ?? ""
+        )?.name ??
+        ""
     );
 }
 

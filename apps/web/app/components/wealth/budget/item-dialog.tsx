@@ -12,7 +12,8 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { type ReactElement, useEffect, useState } from "react";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
-import { BUDGET_CATEGORIES, editableBudget } from "@/lib/wealth/budget-editor";
+import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
+import { editableBudget } from "@/lib/wealth/budget-editor";
 import type { Frequency } from "@/lib/wealth/types";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -77,10 +78,7 @@ export function BudgetItemDialog({
         );
     const categories = [
         ...new Set([
-            ...(editor.draft?.categoryOrder ??
-                plan.editor?.categoryOrder ??
-                []),
-            ...BUDGET_CATEGORIES,
+            ...budgetCategoryNames(plan, editor.draft?.categoryOrder),
             item?.category ?? category ?? "Uncategorised",
         ]),
     ];
