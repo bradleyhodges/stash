@@ -18,9 +18,10 @@ async function main() {
                 const connections = new Map<string, string>();
                 for (const owner of [user, other]) {
                     await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
-                    const connection = randomUUID();
-                    await sql`insert into public.user_redbark(id,"user",account_id) values(${connection},${owner},${randomUUID()})`;
-                    connections.set(owner, connection);
+                    const [connection] = await sql<{ id: string }[]>`
+                        insert into public.user_redbark("user",remote_id) values(${owner},${randomUUID()}) returning id`;
+                    assert.ok(connection);
+                    connections.set(owner, connection.id);
                 }
                 const account = async (
                     currency: string,
@@ -29,11 +30,14 @@ async function main() {
                     deleted = false,
                     balanceDeleted = false,
                 ) => {
-                    const id = randomUUID();
                     const connection = connections.get(owner);
                     assert.ok(connection);
-                    await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency,deleted_at)
-                        values(${id},${owner},${connection},'Fixture loan account',${currency},${deleted ? "2026-10-01" : null})`;
+                    const [account] = await sql<
+                        { id: string }[]
+                    >`insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency,deleted_at)
+                        values(${randomUUID()},${owner},${connection},'Fixture loan account',${currency},${deleted ? "2026-10-01" : null}) returning id`;
+                    assert.ok(account);
+                    const id = account.id;
                     await sql`insert into public.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at,deleted_at)
                         values(${connection},${id},${sql.json({ currency: balanceCurrency, current: { amount: -100 } })},now(),now(),${balanceDeleted ? "2026-10-01" : null})`;
                     return id;
@@ -114,7 +118,7 @@ async function main() {
                     await account("usd", null),
                     await account("aud", "aud", other),
                     await account("aud", "aud", user, true),
-                    randomUUID(),
+                    "01ARZ3NDEKTSV4RRFFQ69G5FAV",
                 ]) {
                     await assert.rejects(
                         create(linked),

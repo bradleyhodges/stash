@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 import type { RecurringSuggestion } from "../transactions/types";
 import { writeTransactionInTransaction } from "../transactions/write";
@@ -17,8 +18,11 @@ async function main() {
                     other = `test-transactions-${randomUUID()}`;
                 for (const id of [user, other])
                     await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                const [connection] =
+                    await sql`insert into public.user_redbark("user",remote_id) values(${user},${`fixture-${user}`}) returning id`;
+                await sql`insert into public.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values(${connection.id},'groceries','{"name":"Groceries"}',now(),now())`;
                 const rule = {
-                    id: randomUUID(),
+                    id: fromPublicId("rule", createPublicId("rule")),
                     name: "Fixture rule",
                     pattern: "fixture",
                     category: "Groceries",
@@ -50,9 +54,18 @@ async function main() {
                     () =>
                         writeTransactionInTransaction(sql, user, {
                             action: "annotate",
-                            connectionId: "missing",
-                            accountId: "foreign",
-                            transactionId: "missing",
+                            connectionId: fromPublicId(
+                                "connection",
+                                createPublicId("connection"),
+                            ),
+                            accountId: fromPublicId(
+                                "account",
+                                createPublicId("account"),
+                            ),
+                            transactionId: fromPublicId(
+                                "txn",
+                                createPublicId("txn"),
+                            ),
                             category: "Groceries",
                             note: "",
                             isTransfer: false,

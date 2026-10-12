@@ -11,6 +11,7 @@ import {
     userInTransaction,
 } from "../../notifications/repository/settings";
 import { preferencesSchema, settingsSchema } from "../../notifications/schemas";
+import { ulidSchema } from "../records/identifiers";
 import { inTransaction, requireRow, transactionClient } from "../transaction";
 
 /** Read-only migration parity followed by isolated, rolled-back permission and queue checks. */
@@ -44,7 +45,7 @@ async function main() {
             payload = {
                 title: "Fixture",
                 body: "Fixture notification",
-                path: "/dashboard",
+                path: "/dashboard" as const,
             };
         let verified = false;
         try {
@@ -130,6 +131,7 @@ async function main() {
                         { id: string }[]
                     >`select id from public.push_subscription where "user"=${user}`,
                 ).id;
+                assert.equal(ulidSchema.parse(device), device);
                 await userInTransaction(sql, other, {
                     action: "unsubscribe",
                     id: device,
@@ -179,6 +181,7 @@ async function main() {
                 await sql`update public.notification_delivery set available_at='1900-01-01' where "user"=${user} and event='monthly_digest'`;
                 const job = await claimDeliveryInTransaction(sql);
                 assert.ok(job);
+                assert.equal(ulidSchema.parse(job.id), job.id);
                 assert.equal(job.user, user);
                 assert.ok(job.lease_token);
                 const lease = job.lease_token;

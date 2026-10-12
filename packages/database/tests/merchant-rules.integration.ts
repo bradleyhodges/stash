@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { catalogueVersion, createMatcher, rules } from "@repo/txn-merchant";
 import { icons } from "@repo/txn-merchant/icons";
 import postgres from "postgres";
@@ -14,7 +13,7 @@ import { merchantInTransaction } from "../merchants/write";
 import { commitPage } from "../redbark/pages";
 import type { Transaction } from "../transaction";
 
-// Only use a disposable local database; this test creates its fixture schema.
+// Provision the current migrated schema in an empty local merchant_rules_test database.
 async function main() {
     const url = process.env.MERCHANT_TEST_DATABASE_URL;
     if (
@@ -26,70 +25,43 @@ async function main() {
             "MERCHANT_TEST_DATABASE_URL must name local merchant_rules_test",
         );
     const db = postgres(url, { max: 1, onnotice: () => {} });
-    const migration = (name: string) =>
-        readFile(
-            new URL(`../../setup/supabase/migrations/${name}`, import.meta.url),
-            "utf8",
-        );
     try {
         await db.begin(async (sql) => {
-            await sql.unsafe(`
-            create role anon; create role authenticated; create role service_role;
-            create table public.user_redbark(id text primary key, account_id text, "user" text);
-            create table public.redbark_transaction(
-                user_redbark_id text not null references public.user_redbark,
-                account_id text not null, id text not null, payload jsonb not null,
-                description text generated always as (payload->>'description') stored,
-                merchant_name text generated always as (payload->>'merchant_name') stored,
-                merchant_category_code text, reference text, extended_description text,
-                category_id text, source_category_id text generated always as (payload->>'category') stored,
-                amount numeric generated always as ((payload#>>'{amount,amount}')::numeric) stored,
-                currency text generated always as (payload#>>'{amount,currency}') stored,
-                date text, status text, observed_at timestamptz default now(), changed_at timestamptz default now(), deleted_at timestamptz,
-                primary key(user_redbark_id,account_id,id)
-            );
-            create table public.redbark_category(user_redbark_id text,id text);
-            create table public.redbark_resource(source_account_id text,kind text,scope_id text,resource_id text,payload jsonb,seen_cycle uuid,observed_at timestamptz default now(),changed_at timestamptz default now(),deleted_at timestamptz,primary key(source_account_id,kind,scope_id,resource_id));
-            create table public.redbark_consumer_task(id text primary key,state jsonb,revision integer default 0,pages integer default 0,rows_seen integer default 0,attempts integer,error_code text,request_id text,updated_at timestamptz,status text);
-        `);
-            await sql.unsafe(
-                await migration("20261008090127_merchant_enrichment.sql"),
-            );
-            await sql.unsafe(
-                `alter table public.merchant_enrichment_job add column research_attempt integer not null default 0, add column last_attempted_at timestamptz, add column last_completed_at timestamptz`,
-            );
-            await sql.unsafe(
-                await migration(
-                    "20261010044150_transaction_merchant_rules.sql",
+            assert.equal(
+                Number(
+                    (await sql`select count(*) as count from public."User"`)[0]
+                        .count,
                 ),
+                0,
+                "Use an empty disposable schema",
             );
-            await sql`insert into public.user_redbark values('owner-a','source-a','user-a'),('owner-b','source-b','user-b')`;
-            const projection = (
-                await migration(
-                    "20261008075243_redbark_relationship_indexes.sql",
-                )
-            ).match(
-                /CREATE OR REPLACE FUNCTION public\.redbark_project_resource[\s\S]*?\$\$;/,
-            )?.[0];
-            assert.ok(projection);
-            await sql.unsafe(projection);
-            await sql.unsafe(
-                `create function public.test_project() returns trigger language plpgsql as $$ begin perform public.redbark_project_resource(NEW); return NEW; end $$; create trigger test_project after insert or update on public.redbark_resource for each row execute function public.test_project()`,
-            );
+            await sql`insert into public."User"(id,email,username) values('user-a','a@example.invalid','user-a'),('user-b','b@example.invalid','user-b')`;
+            const [{ id: ownerA }] = await sql<
+                { id: string }[]
+            >`insert into public.user_redbark("user",remote_id) values('user-a','source-a') returning id`;
+            const [{ id: ownerB }] = await sql<
+                { id: string }[]
+            >`insert into public.user_redbark("user",remote_id) values('user-b','source-b') returning id`;
+            const [{ id: accountA }] = await sql<
+                { id: string }[]
+            >`insert into public.redbark_account("user",user_redbark_id,remote_id) values('user-a',${ownerA},'account') returning id`;
+            const [{ id: accountB }] = await sql<
+                { id: string }[]
+            >`insert into public.redbark_account("user",user_redbark_id,remote_id) values('user-b',${ownerB},'account') returning id`;
             const insert = async (
                 id: string,
                 amount: number,
-                owner = "owner-a",
+                owner = ownerA,
                 description = "PAYPAL *APPLE.COM/BILL",
             ) => {
-                await sql`insert into public.redbark_transaction(user_redbark_id,account_id,id,payload) values(${owner},'account',${id},${sql.json({ description, merchant_name: "PAYPAL", amount: { amount, currency: "AUD" } })})`;
+                await sql`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at) values(${owner},${owner === ownerA ? accountA : accountB},${id},${sql.json({ description, merchant_name: "PAYPAL", amount: { amount, currency: "AUD" } })},now(),now())`;
             };
             await insert("small", -1999);
             await insert("large", -20000);
-            await insert("small", -1999, "owner-b");
+            await insert("small", -1999, ownerB);
             const [original] = await sql<
                 { merchant_id: string }[]
-            >`select merchant_id from public.redbark_transaction where id='small' and user_redbark_id='owner-a'`;
+            >`select merchant_id from public.redbark_transaction where remote_id='small' and user_redbark_id=${ownerA}`;
             assert.ok(original);
             assert.equal(
                 await merchantRulesReady(
@@ -105,10 +77,12 @@ async function main() {
                 await claimMerchant(sql as Transaction, leaseOwner, claim),
                 null,
             );
+            const apple = rules.find((rule) => rule.id === "paypal-apple-bill");
+            assert.ok(apple);
             const narrow = {
-                ...rules[0],
+                ...apple,
                 match: {
-                    ...rules[0].match,
+                    ...apple.match,
                     amount: { lt: "100" },
                     debit: true,
                 },
@@ -132,9 +106,9 @@ async function main() {
             assert.equal(result.processed, 2);
             assert.equal(result.matched, 1);
             const rows =
-                await sql`select user_redbark_id,id,merchant_id,merchant_rule_id,merchant_rule_version from public.redbark_transaction order by user_redbark_id,id`;
+                await sql`select user_redbark_id,remote_id as id,merchant_id,merchant_rule_id,merchant_rule_version from public.redbark_transaction order by user_redbark_id,id`;
             const small = rows.find(
-                (r) => r.id === "small" && r.user_redbark_id === "owner-a",
+                (r) => r.id === "small" && r.user_redbark_id === ownerA,
             );
             assert.ok(small);
             assert.notEqual(small.merchant_id, original.merchant_id);
@@ -144,7 +118,7 @@ async function main() {
                 original.merchant_id,
             );
             assert.equal(
-                rows.find((r) => r.user_redbark_id === "owner-b")
+                rows.find((r) => r.user_redbark_id === ownerB)
                     ?.merchant_rule_version,
                 null,
             );
@@ -207,7 +181,7 @@ async function main() {
                 removed,
             );
             const [restored] =
-                await sql`select merchant_id,merchant_rule_id from public.redbark_transaction where user_redbark_id='owner-a' and id='small'`;
+                await sql`select merchant_id,merchant_rule_id from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`;
             assert.equal(restored.merchant_id, original.merchant_id);
             assert.equal(restored.merchant_rule_id, null);
             assert.equal(
@@ -239,17 +213,17 @@ async function main() {
             );
 
             // Payload changes immediately invalidate rule provenance.
-            await sql`update public.redbark_transaction set payload=jsonb_set(payload,'{description}','"OTHER"'::jsonb) where user_redbark_id='owner-a' and id='small'`;
+            await sql`update public.redbark_transaction set payload=jsonb_set(payload,'{description}','"OTHER"'::jsonb) where user_redbark_id=${ownerA} and remote_id='small'`;
             assert.equal(
                 (
-                    await sql`select merchant_rule_version from public.redbark_transaction where user_redbark_id='owner-a' and id='small'`
+                    await sql`select merchant_rule_version from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`
                 )[0].merchant_rule_version,
                 null,
             );
             await applyMerchantRules(sql as Transaction, 100);
             assert.equal(
                 (
-                    await sql`select merchant_rule_version from public.redbark_transaction where user_redbark_id='owner-a' and id='small'`
+                    await sql`select merchant_rule_version from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`
                 )[0].merchant_rule_version,
                 catalogueVersion,
             );
@@ -276,7 +250,7 @@ async function main() {
                 ),
                 true,
             );
-            await sql`update public.redbark_transaction set merchant_rule_version=null where user_redbark_id='owner-a' and id='small'`;
+            await sql`update public.redbark_transaction set merchant_rule_version=null where user_redbark_id=${ownerA} and remote_id='small'`;
             await assert.rejects(
                 merchantInTransaction(
                     sql as Transaction,
@@ -345,7 +319,7 @@ async function main() {
                     started_at: new Date().toISOString(),
                 },
                 {
-                    id: "page-fixture",
+                    id: owner,
                     kind: "transaction",
                     scope_id: "account",
                     spec: {},
@@ -373,19 +347,19 @@ async function main() {
                 },
             );
             const [ingested] =
-                await sql`select merchant_rule_id,merchant_rule_version from public.redbark_transaction where user_redbark_id='owner-a' and id='page-transaction'`;
+                await sql`select merchant_rule_id,merchant_rule_version from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='page-transaction'`;
             assert.equal(ingested.merchant_rule_id, "paypal-miatrix");
             assert.equal(ingested.merchant_rule_version, catalogueVersion);
             assert.equal(
                 (
-                    await sql`select id from public.redbark_transaction where user_redbark_id='owner-b' and id='page-transaction'`
+                    await sql`select id from public.redbark_transaction where user_redbark_id=${ownerB} and remote_id='page-transaction'`
                 ).length,
                 0,
             );
             console.log(
                 "Per-transaction matching, exact amounts, owner scope, icons, rematching and provider precedence passed.",
             );
-            // Roll back fixture tables and roles as well as data.
+            // Roll back every fixture and queue change.
             throw "rollback-fixtures";
         });
     } catch (error) {

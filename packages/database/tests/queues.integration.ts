@@ -18,10 +18,13 @@ async function main() {
                 const owner = randomUUID(),
                     other = randomUUID(),
                     user = `test-queue-${randomUUID()}`,
-                    account = `account-${randomUUID()}`,
-                    link = `link-${randomUUID()}`;
+                    account = `account-${randomUUID()}`;
                 await sql`insert into public."User"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
-                await sql`insert into public.user_redbark(id,"user",account_id) values(${link},${user},${account})`;
+                const { id: link } = requireRow(
+                    await sql<
+                        { id: string }[]
+                    >`insert into public.user_redbark("user",remote_id) values(${user},${account}) returning id`,
+                );
                 // The lease edit is invisible outside this short rolled-back transaction.
                 await sql`insert into public.redbark_consumer_lease(id,owner,expires_at) values(true,${owner},now()+interval '5 minutes') on conflict(id) do update set owner=excluded.owner,expires_at=excluded.expires_at`;
                 const rb = (
@@ -93,11 +96,18 @@ async function main() {
                     (await rb("finish", { account })).status,
                     "succeeded",
                 );
-                const mid = randomUUID();
-                await sql`insert into public.merchant(id,lookup_key,descriptor,country_code) values(${mid},${mid},'Fixture','AU')`;
-                await sql`insert into public.redbark_account(id,"user",user_redbark_id) values(${account},${user},${link})`;
-                await sql`insert into public.redbark_transaction(user_redbark_id,account_id,id,payload,observed_at,changed_at) values(${link},${account},'quota-fixture','{}',now(),now())`;
-                await sql`update public.redbark_transaction set merchant_id=${mid},merchant_rule_version=${catalogueVersion} where user_redbark_id=${link} and account_id=${account} and id='quota-fixture'`;
+                const { id: mid } = requireRow(
+                    await sql<
+                        { id: string }[]
+                    >`insert into public.merchant(lookup_key,descriptor,country_code) values(${randomUUID()},'Fixture','AU') returning id`,
+                );
+                const { id: localAccount } = requireRow(
+                    await sql<
+                        { id: string }[]
+                    >`insert into public.redbark_account(remote_id,"user",user_redbark_id) values(${account},${user},${link}) returning id`,
+                );
+                await sql`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at) values(${link},${localAccount},'quota-fixture','{}',now(),now())`;
+                await sql`update public.redbark_transaction set merchant_id=${mid},merchant_rule_version=${catalogueVersion} where user_redbark_id=${link} and account_id=${localAccount} and remote_id='quota-fixture'`;
                 await sql`insert into public.merchant_enrichment_job(merchant_id,state,owner,lease_until) values(${mid},'processing',${owner},now()+interval '4 minutes')`;
                 const merchant = (
                     action: string,

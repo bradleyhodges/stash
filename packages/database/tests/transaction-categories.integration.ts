@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { budgetPlanCommandSchema } from "../budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
+import { createPublicId, fromPublicId } from "../records/identifiers";
 import {
     MAX_BUDGET_CATEGORY_ORDER,
     MAX_BUDGET_ITEM_ORDER,
@@ -31,7 +32,11 @@ async function main() {
     try {
         await db.begin(async (sql) => {
             await sql.unsafe(`
-                create role anon; create role authenticated; create role service_role;
+                do $roles$ begin
+                    if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
+                    if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
+                    if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
+                end $roles$;
                 create table public."User" (id text primary key);
                 create table public.user_redbark(id text primary key, "user" text);
                 create table public.redbark_account(id text, user_redbark_id text, "user" text, deleted_at timestamptz);
@@ -64,12 +69,14 @@ async function main() {
             await sql.unsafe(
                 await migration("20261009065000_transaction_automation.sql"),
             );
+            // The isolated category fixture uses current rule IDs without installing unrelated tables.
+            await sql`alter table public.transaction_rule alter column id drop default, alter column id type text using id::text`;
             await sql`insert into public."User" values ('owner'),('other'),('no-feed')`;
             await sql`insert into public.user_redbark values ('connection','owner'),('connection-two','owner'),('foreign','other')`;
             await sql`insert into public.redbark_account values ('account','connection','owner',null)`;
             await sql`insert into public.redbark_transaction values ('payment','account','connection',null)`;
             await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category) values ('owner','connection','account','payment','Legacy category')`;
-            const legacyRuleId = randomUUID();
+            const legacyRuleId = fromPublicId("rule", createPublicId("rule"));
             await sql`insert into public.transaction_rule(id,"user",name,pattern,category) values (${legacyRuleId},'owner','Legacy rule','Legacy','Legacy category')`;
             await sql.unsafe(
                 await migration(
@@ -197,7 +204,7 @@ async function main() {
             for (const insert of [
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`insert into public.transaction_rule("user",name,pattern,category) values ('owner','New rule','Provider','Legacy category')`;
+                        await tx`insert into public.transaction_rule(id,"user",name,pattern,category) values (${fromPublicId("rule", createPublicId("rule"))},'owner','New rule','Provider','Legacy category')`;
                     }),
                 () =>
                     sql.savepoint(async (tx) => {
@@ -278,7 +285,10 @@ async function main() {
                 () =>
                     writeTransactionInTransaction(sql, "owner", {
                         action: "rule.save",
-                        rule: { ...rule, id: randomUUID() },
+                        rule: {
+                            ...rule,
+                            id: fromPublicId("rule", createPublicId("rule")),
+                        },
                     }),
                 /Choose an available category/,
             );
@@ -335,7 +345,7 @@ async function main() {
                         action: "rule.save",
                         rule: {
                             ...rule,
-                            id: randomUUID(),
+                            id: fromPublicId("rule", createPublicId("rule")),
                             category: " Padded live category ",
                         },
                     }),

@@ -5,6 +5,13 @@ import { readIncomeState } from "../income/read";
 import { readIncomeReceipts } from "../income/receipts";
 import type { EmploymentInput, IncomeCommand } from "../income/types";
 import { writeIncomeInTransaction } from "../income/write";
+import { fromPublicId } from "../records/identifiers";
+import {
+    RECORD_PATHS,
+    type RecordKind,
+    recordHref,
+    recordResourceKind,
+} from "../records/links";
 import { inTransaction, transactionClient } from "../transaction";
 
 function normalize(value: unknown): unknown {
@@ -13,12 +20,33 @@ function normalize(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(normalize);
     if (value && typeof value === "object")
         return Object.fromEntries(
-            Object.entries(value).map(([key, entry]) => [
-                key,
-                normalize(entry),
-            ]),
+            // The legacy RPC predates navigation and next-pay-date fields, checked separately below.
+            Object.entries(value)
+                .filter(
+                    ([key]) => !["href", "links", "nextPayDate"].includes(key),
+                )
+                .map(([key, entry]) => [key, normalize(entry)]),
         );
     return value;
+}
+
+function assertNavigation(value: unknown): void {
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    if (typeof record.href === "string" && typeof record.id === "string") {
+        const kind = (Object.keys(RECORD_PATHS) as RecordKind[]).find((type) =>
+            record.href?.toString().startsWith(`${RECORD_PATHS[type]}/`),
+        );
+        assert.ok(kind, "Income records must use known navigation paths");
+        assert.equal(record.href, recordHref(kind, record.id));
+        if (typeof record.type === "string" && record.type in RECORD_PATHS) {
+            assert.equal(record.type, kind);
+            assert.doesNotThrow(() =>
+                fromPublicId(recordResourceKind(kind), record.id as string),
+            );
+        }
+    }
+    for (const child of Object.values(value)) assertNavigation(child);
 }
 async function main() {
     process.loadEnvFile("../../apps/web/.env");
@@ -28,8 +56,34 @@ async function main() {
             { id: string }[]
         >`select id from public."User" order by id limit 10`;
         for (const { id } of users) {
+            const payDates = new Map(
+                (
+                    await db<{ id: string; next_pay_date: string | null }[]>`
+                    select id,next_pay_date from public.employment where "user"=${id}`
+                ).map((employment) => [
+                    employment.id,
+                    employment.next_pay_date,
+                ]),
+            );
             for (const limit of [1, 100]) {
                 const direct = await readIncomeState(id, 1, limit);
+                assertNavigation(direct);
+                for (const employment of [
+                    ...direct.employments,
+                    ...direct.references.employments,
+                ]) {
+                    assert.ok(employment.links);
+                    assert.equal(
+                        employment.nextPayDate,
+                        payDates.get(employment.id),
+                    );
+                }
+                for (const rental of [
+                    ...direct.rentals,
+                    ...direct.references.rentals,
+                ])
+                    assert.ok(rental.links);
+                for (const rule of direct.rules) assert.ok(rule.links);
                 const [old] = await db<
                     { state: typeof direct }[]
                 >`select public.income_state(${id},1,${limit}) as state`;
@@ -53,6 +107,8 @@ async function main() {
                     limit: 100,
                 };
                 const direct = await readIncomeReceipts(id, q);
+                assertNavigation(direct);
+                for (const receipt of direct.receipts) assert.ok(receipt.links);
                 const [old] = await db<
                     { state: typeof direct }[]
                 >`select public.income_receipts(${id},${q.from}::date,${q.to}::date,${provider},null,1,100,'live') as state`;
@@ -169,7 +225,7 @@ async function main() {
                                 requestId: randomUUID(),
                                 rental: {
                                     name: "Foreign property",
-                                    propertyId: "missing",
+                                    propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
                                     amount: 500,
                                     currency: "AUD",
                                     frequency: "week",

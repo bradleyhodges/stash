@@ -22,7 +22,7 @@ function command(
 }
 
 async function main() {
-    const id = randomUUID();
+    const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     const parsed = command(id, " \tHoliday fund\u00a0");
     assert.equal(parsed.action, "account.nickname");
     if (parsed.action !== "account.nickname") throw new Error("Wrong command");
@@ -62,21 +62,27 @@ async function main() {
             await inTransaction(async (sql) => {
                 const connections = new Map<string, string>();
                 const sources = new Map<string, string>();
+                const remoteAccounts = new Map<string, string>();
                 for (const owner of [user, other]) {
                     await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
-                    const connection = randomUUID();
                     const source = randomUUID();
-                    await sql`insert into public.user_redbark(id,"user",account_id) values(${connection},${owner},${source})`;
-                    connections.set(owner, connection);
+                    const [connection] = await sql<{ id: string }[]>`
+                        insert into public.user_redbark("user",remote_id) values(${owner},${source}) returning id`;
+                    assert.ok(connection);
+                    connections.set(owner, connection.id);
                     sources.set(owner, source);
                 }
                 const account = async (owner = user, deleted = false) => {
-                    const accountId = randomUUID();
+                    const remoteId = randomUUID();
                     const connection = connections.get(owner);
                     assert.ok(connection);
-                    await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency,deleted_at,observed_at,changed_at)
-                        values(${accountId},${owner},${connection},'Everyday account','AUD',${deleted ? "2026-10-01" : null},'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')`;
-                    return accountId;
+                    const [row] = await sql<
+                        { id: string }[]
+                    >`insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency,deleted_at,observed_at,changed_at)
+                        values(${remoteId},${owner},${connection},'Everyday account','AUD',${deleted ? "2026-10-01" : null},'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z') returning id`;
+                    assert.ok(row);
+                    remoteAccounts.set(row.id, remoteId);
+                    return row.id;
                 };
                 const accountId = await account();
                 const read = async () => {
@@ -122,7 +128,7 @@ async function main() {
                 for (const unavailable of [
                     await account(other),
                     await account(user, true),
-                    randomUUID(),
+                    "01ARZ3NDEKTSV4RRFFQ69G5FAW",
                 ]) {
                     await assert.rejects(
                         () =>
@@ -168,9 +174,13 @@ async function main() {
                 const source = sources.get(user);
                 assert.ok(connection);
                 assert.ok(source);
-                const transactionId = randomUUID();
-                await sql`insert into public.redbark_transaction(user_redbark_id,account_id,id,payload,observed_at,changed_at)
-                    values(${connection},${accountId},${transactionId},${sql.json({ amount: { amount: 1000, currency: "AUD" }, description: "Salary", status: "posted", date: "2026-10-01" })},now(),now())`;
+                const remoteTransactionId = randomUUID();
+                const [transaction] = await sql<
+                    { id: string }[]
+                >`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at)
+                    values(${connection},${accountId},${remoteTransactionId},${sql.json({ id: remoteTransactionId, amount: { amount: 1000, currency: "AUD" }, description: "Salary", status: "posted", date: "2026-10-01" })},now(),now()) returning id`;
+                assert.ok(transaction);
+                const transactionId = transaction.id;
                 const assertLabels = async (expected: string) => {
                     const [receipt] = await sql<{ account_name: string }[]>`
                         select account_name from public.income_candidates(${user},'2026-10-01','2026-10-01','bank','AUD','live') where transaction_id=${transactionId}`;
@@ -198,14 +208,16 @@ async function main() {
                 await assertLabels("Holiday fund");
 
                 // Execute the actual account sync projection, including the provider's new raw name.
+                const remoteAccountId = remoteAccounts.get(accountId);
+                assert.ok(remoteAccountId);
                 await sql`select public.redbark_project_resource(jsonb_populate_record(null::public.redbark_resource,${sql.json(
                     {
                         source_account_id: source,
                         kind: "account_item",
                         scope_id: "",
-                        resource_id: accountId,
+                        resource_id: remoteAccountId,
                         payload: {
-                            id: accountId,
+                            id: remoteAccountId,
                             name: "Updated bank product",
                             currency: "AUD",
                             type: "transaction",

@@ -51,6 +51,11 @@ async function main() {
                     { count: number; cursor: string }[]
                 >`select (select count(*)::int from public.stripe_transaction where connection_id=${connection}) as count,sync_cursor as cursor from public.stripe_connection where id=${connection}`;
                 assert.deepEqual(first, { count: 1, cursor: "txn_fixture" });
+                const [identity] = await sql<
+                    { id: string }[]
+                >`select id from public.stripe_transaction where connection_id=${connection} and remote_id=${row.id}`;
+                assert.match(connection, /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+                assert.match(identity.id, /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
                 await assert.rejects(
                     () => cacheStripeRows(sql, connection, randomUUID(), [row]),
                     /lease is unavailable/,
@@ -78,12 +83,14 @@ async function main() {
                 );
                 const [saved] = await sql<
                     {
+                        id: string;
                         description: string;
                         status: string;
                         metadata: Record<string, string>;
                     }[]
-                >`select description,status,metadata from public.stripe_transaction where connection_id=${connection} and id=${row.id}`;
+                >`select id,description,status,metadata from public.stripe_transaction where connection_id=${connection} and remote_id=${row.id}`;
                 assert.deepEqual(saved, {
+                    id: identity.id,
                     description: "Fixture rental",
                     status: "available",
                     metadata: { property: "Fixture" },

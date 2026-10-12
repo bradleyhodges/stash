@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { budgetPlanCommandSchema } from "../budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
+import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 
 async function main() {
@@ -15,10 +16,10 @@ async function main() {
             await inTransaction(async (sql) => {
                 const user = randomUUID(),
                     other = randomUUID();
-                const income = randomUUID(),
-                    bill = randomUUID(),
-                    retained = randomUUID(),
-                    foreign = randomUUID();
+                const income = fromPublicId("budget", createPublicId("budget")),
+                    bill = fromPublicId("budget", createPublicId("budget")),
+                    retained = fromPublicId("budget", createPublicId("budget")),
+                    foreign = fromPublicId("budget", createPublicId("budget"));
                 for (const owner of [user, other])
                     await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                 for (const id of [income, bill, retained, foreign])
@@ -48,7 +49,7 @@ async function main() {
                     );
                 for (const deletedBudgetIds of [
                     [bill, foreign],
-                    [randomUUID()],
+                    [fromPublicId("budget", createPublicId("budget"))],
                 ])
                     await assert.rejects(
                         () =>
@@ -81,7 +82,10 @@ async function main() {
                                             sourceKey: `budget:${retained}`,
                                             category: "Bills",
                                             merchant: "",
-                                            accountId: "missing-account",
+                                            accountId: fromPublicId(
+                                                "account",
+                                                createPublicId("account"),
+                                            ),
                                             fundingSourceKey: null,
                                             priority: "flexible",
                                         },

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 import {
     matchesRuleConditions,
@@ -121,8 +122,21 @@ async function main() {
             });
             for (const owner of [user, other])
                 await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+            const [connection] =
+                await sql`insert into public.user_redbark("user",remote_id) values(${user},${user}) returning id`;
+            const [foreignConnection] =
+                await sql`insert into public.user_redbark("user",remote_id) values(${other},${other}) returning id`;
+            const account = fromPublicId("account", createPublicId("account"));
+            const foreignAccount = fromPublicId(
+                "account",
+                createPublicId("account"),
+            );
+            await sql`insert into public.redbark_account(id,remote_id,"user",user_redbark_id,name,type,currency) values(${account},'fixture-account',${user},${connection.id},'Fixture','transaction','aud'),(${foreignAccount},'foreign-account',${other},${foreignConnection.id},'Foreign','transaction','aud')`;
+            for (const link of [connection.id, foreignConnection.id])
+                for (const name of ["Transfers", "Groceries", "Utilities"])
+                    await sql`insert into public.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values(${link},${name},${sql.json({ name })},now(),now())`;
             const rule = {
-                id: randomUUID(),
+                id: fromPublicId("rule", createPublicId("rule")),
                 name: "Condition fixture",
                 pattern: "old pattern",
                 conditions: [["telco", "broadband"], ["fibre"]],
@@ -139,7 +153,7 @@ async function main() {
                 action: "rule.save",
                 rule: {
                     ...rule,
-                    id: randomUUID(),
+                    id: fromPublicId("rule", createPublicId("rule")),
                     conditions: [["😀", "bill"]],
                     enabled: false,
                 },
@@ -222,13 +236,6 @@ async function main() {
                 rule,
             });
             await sql`update public.transaction_rule set created_at='2000-01-01' where id=${rule.id}`;
-            const [connection] =
-                await sql`insert into public.user_redbark("user",account_id) values(${user},${user}) returning id`;
-            const [foreignConnection] =
-                await sql`insert into public.user_redbark("user",account_id) values(${other},${other}) returning id`;
-            const account = randomUUID();
-            const foreignAccount = randomUUID();
-            await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,type,currency) values(${account},${user},${connection.id},'Fixture','transaction','aud'),(${foreignAccount},${other},${foreignConnection.id},'Foreign','transaction','aud')`;
             const transactions = [
                 { id: "partial", amount: -1000, description: "Telco mobile" },
                 { id: "and", amount: -2000, description: "Telco broadband" },
@@ -257,8 +264,11 @@ async function main() {
             ].map((item) => ({
                 user_redbark_id: connection.id,
                 account_id: account,
-                id: item.id,
+                id: fromPublicId("txn", createPublicId("txn")),
+                remote_id: item.id,
                 payload: sql.json({
+                    id: item.id,
+                    account: "fixture-account",
                     amount: { amount: item.amount, currency: "aud" },
                     description: item.description,
                     status: "posted",
@@ -268,14 +278,16 @@ async function main() {
                 changed_at: "2026-09-01T00:00:00Z",
             }));
             await sql`insert into public.redbark_transaction ${sql(transactions)}`;
-            await sql`insert into public.redbark_transaction(user_redbark_id,account_id,id,payload,observed_at,changed_at) values(${foreignConnection.id},${foreignAccount},'foreign','{"amount":{"amount":-90000,"currency":"aud"},"description":"Telco mobile","status":"posted","date":"2026-09-01"}',now(),now())`;
-            for (const transactionId of ["manual", "income-manual"])
-                await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,is_transfer) values(${user},${connection.id},${account},${transactionId},'Groceries',false)`;
+            await sql`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at) values(${foreignConnection.id},${foreignAccount},'foreign','{"id":"foreign","account":"foreign-account","amount":{"amount":-90000,"currency":"aud"},"description":"Telco mobile","status":"posted","date":"2026-09-01"}',now(),now())`;
+            for (const transaction of transactions.filter((row) =>
+                ["manual", "income-manual"].includes(row.remote_id),
+            ))
+                await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,is_transfer) values(${user},${connection.id},${account},${transaction.id},'Groceries',false)`;
             await writeTransactionInTransaction(sql, other, {
                 action: "rule.save",
                 rule: {
                     ...rule,
-                    id: randomUUID(),
+                    id: fromPublicId("rule", createPublicId("rule")),
                     pattern: "telco",
                     conditions: [["telco", "mobile"]],
                 },
@@ -284,7 +296,7 @@ async function main() {
                 action: "rule.save",
                 rule: {
                     ...rule,
-                    id: randomUUID(),
+                    id: fromPublicId("rule", createPublicId("rule")),
                     conditions: [["telco", "mobile"]],
                     category: "Utilities",
                     isTransfer: false,
@@ -300,7 +312,7 @@ async function main() {
                 ],
             );
             const income =
-                await sql`select transaction_id from public.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live') order by transaction_id`;
+                await sql`select t.remote_id as transaction_id from public.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live') c join public.redbark_transaction t on t.id=c.transaction_id order by t.remote_id`;
             assert.deepEqual(
                 income.map((row) => row.transaction_id),
                 ["income-manual", "income-partial"],

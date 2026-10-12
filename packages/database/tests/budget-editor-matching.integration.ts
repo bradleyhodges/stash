@@ -10,6 +10,7 @@ import {
 } from "../budget-matching/read";
 import { billMatchingCommandSchema } from "../budget-matching/schemas";
 import { writeBillMatchingInTransaction } from "../budget-matching/write";
+import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 
 async function main() {
@@ -48,19 +49,25 @@ async function main() {
                     ]);
                 const user = randomUUID(),
                     other = randomUUID(),
-                    account = randomUUID(),
-                    foreignAccount = randomUUID();
+                    account = fromPublicId(
+                        "account",
+                        createPublicId("account"),
+                    ),
+                    foreignAccount = fromPublicId(
+                        "account",
+                        createPublicId("account"),
+                    );
                 const createConnection = async (owner: string, acc: string) => {
                     await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                     const [created] = await sql<
                         { id: string }[]
-                    >`insert into public.user_redbark("user",account_id) values(${owner},${`fixture-${owner}`}) returning id`;
+                    >`insert into public.user_redbark("user",remote_id) values(${owner},${`fixture-${owner}`}) returning id`;
                     assert.match(
                         created.id,
                         /^[0-9A-HJKMNP-TV-Z]{26}$/,
                         "fixtures use the database's real connection ULID default",
                     );
-                    await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency) values(${acc},${owner},${created.id},'Fixture account','aud')`;
+                    await sql`insert into public.redbark_account(id,remote_id,"user",user_redbark_id,name,currency) values(${acc},${`fixture-account-${owner}`},${owner},${created.id},'Fixture account','aud')`;
                     return created.id;
                 };
                 const connection = await createConnection(user, account),
@@ -68,7 +75,7 @@ async function main() {
                         other,
                         foreignAccount,
                     );
-                await sql`insert into public.redbark_category(user_redbark_id,id,payload,observed_at,changed_at) values (${connection},'fixture-bills','{"name":"Bills","archived":false}',now(),now())`;
+                await sql`insert into public.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values (${connection},'fixture-bills','{"name":"Bills","archived":false}',now(),now())`;
                 const revision = async () => {
                     const [r] = await sql<
                         { revision: string }[]
@@ -93,7 +100,10 @@ async function main() {
                     "initial",
                     "first preferences save also preserves the editor revision",
                 );
-                const budgetId = randomUUID();
+                const budgetId = fromPublicId(
+                    "budget",
+                    createPublicId("budget"),
+                );
                 const item = {
                     sourceKey: `budget:${budgetId}`,
                     category: "Bills",
@@ -153,7 +163,10 @@ async function main() {
                         }),
                     /already used/,
                 );
-                const missingId = randomUUID();
+                const missingId = fromPublicId(
+                    "budget",
+                    createPublicId("budget"),
+                );
                 await assert.rejects(
                     () =>
                         sql.savepoint(async (save) =>
@@ -194,9 +207,9 @@ async function main() {
                     originalRevision,
                     "older mutation routes invalidate a draft",
                 );
-                const seedId = randomUUID(),
-                    nextId = randomUUID(),
-                    foreignId = randomUUID();
+                const seedId = fromPublicId("txn", createPublicId("txn")),
+                    nextId = fromPublicId("txn", createPublicId("txn")),
+                    foreignId = fromPublicId("txn", createPublicId("txn"));
                 for (const [id, conn, acc, date] of [
                     [seedId, connection, account, "2026-09-01"],
                     [nextId, connection, account, "2026-10-01"],
@@ -207,7 +220,8 @@ async function main() {
                         "2026-09-01",
                     ],
                 ]) {
-                    await sql`insert into public.redbark_transaction(id,user_redbark_id,account_id,payload,changed_at,observed_at) values(${id},${conn},${acc},${sql.json({ date, description: "ACME INTERNET PAYMENT", merchant_name: "Acme", amount: { amount: -10000, currency: "aud" }, status: "posted" })},now(),now())`;
+                    const remoteId = `fixture-transaction-${date}`;
+                    await sql`insert into public.redbark_transaction(id,remote_id,user_redbark_id,account_id,payload,changed_at,observed_at) values(${id},${remoteId},${conn},${acc},${sql.json({ id: remoteId, account: `fixture-account-${acc === account ? user : other}`, date, description: "ACME INTERNET PAYMENT", merchant_name: "Acme", amount: { amount: -10000, currency: "aud" }, status: "posted" })},now(),now())`;
                 }
                 const identity = {
                     connectionId: connection,
@@ -237,7 +251,10 @@ async function main() {
                     "bank minor units are converted before inference",
                 );
                 const rule = {
-                    id: randomUUID(),
+                    id: fromPublicId(
+                        "matching_rule",
+                        createPublicId("matching_rule"),
+                    ),
                     sourceKey: item.sourceKey,
                     name: "Internet",
                     enabled: true,
@@ -305,8 +322,14 @@ async function main() {
                     projection.statuses.get(item.sourceKey)?.transactionCount,
                     1,
                 );
-                const batchBudget = randomUUID(),
-                    batchRule = randomUUID();
+                const batchBudget = fromPublicId(
+                        "budget",
+                        createPublicId("budget"),
+                    ),
+                    batchRule = fromPublicId(
+                        "matching_rule",
+                        createPublicId("matching_rule"),
+                    );
                 const batchItem = {
                     ...item,
                     sourceKey: `budget:${batchBudget}`,
@@ -353,7 +376,10 @@ async function main() {
                     1,
                     "new bill and its rule save in the same draft",
                 );
-                const invalidId = randomUUID();
+                const invalidId = fromPublicId(
+                    "budget",
+                    createPublicId("budget"),
+                );
                 await assert.rejects(
                     () =>
                         sql.savepoint(async (save) =>
@@ -378,7 +404,10 @@ async function main() {
                                     matchingRules: [
                                         {
                                             ...rule,
-                                            id: randomUUID(),
+                                            id: fromPublicId(
+                                                "matching_rule",
+                                                createPublicId("matching_rule"),
+                                            ),
                                             sourceKey: `budget:${invalidId}`,
                                             seedTransactions: [
                                                 {
@@ -421,8 +450,11 @@ async function main() {
                 );
                 // More than 10,000 eligible daily charges exercise real keyset pages and interval carryover.
                 // Empty descriptors avoid unrelated merchant enrichment jobs in this rollback fixture.
-                await sql`insert into public.redbark_transaction(id,user_redbark_id,account_id,payload,changed_at,observed_at)
-                    select 'history-'||i,${connection},${account},jsonb_build_object('date',case when i=499 then ('1990-01-01'::date+i+1)::text||'T00:00:00+14:00' when i=501 then ('1990-01-01'::date+i-1)::text||'T23:00:00-12:00' else ('1990-01-01'::date+i)::text end,'amount',jsonb_build_object('amount',-100,'currency','AUD'),'status','posted'),now(),now() from generate_series(0,10049) i`;
+                await sql`insert into public.redbark_transaction(remote_id,user_redbark_id,account_id,payload,changed_at,observed_at)
+                    select 'history-'||i,${connection},${account},jsonb_build_object('id','history-'||i,'account',${`fixture-account-${user}`}::text,'date',case when i=499 then ('1990-01-01'::date+i+1)::text||'T00:00:00+14:00' when i=501 then ('1990-01-01'::date+i-1)::text||'T23:00:00-12:00' else ('1990-01-01'::date+i)::text end,'amount',jsonb_build_object('amount',-100,'currency','AUD'),'status','posted'),now(),now() from generate_series(0,10049) i`;
+                const [historySeed] = await sql<
+                    { id: string }[]
+                >`select id from public.redbark_transaction where user_redbark_id=${connection} and account_id=${account} and remote_id='history-0'`;
                 await match({
                     action: "rule.save",
                     rule: {
@@ -437,7 +469,7 @@ async function main() {
                             {
                                 connectionId: connection,
                                 accountId: account,
-                                transactionId: "history-0",
+                                transactionId: historySeed.id,
                             },
                         ],
                     },
@@ -502,7 +534,10 @@ async function main() {
                 );
                 const replacement = {
                     ...rule,
-                    id: randomUUID(),
+                    id: fromPublicId(
+                        "matching_rule",
+                        createPublicId("matching_rule"),
+                    ),
                     currency: "USD",
                     intervalDays: null,
                     intervalToleranceDays: 0,

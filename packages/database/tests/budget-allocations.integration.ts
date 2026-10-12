@@ -5,9 +5,13 @@ import { budgetPlanCommandSchema } from "../budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import { incomeCommandSchema } from "../income/schemas";
 import { writeIncomeInTransaction } from "../income/write";
+import { createPublicId, fromPublicId } from "../records/identifiers";
 import { inTransaction, transactionClient } from "../transaction";
 import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
+
+const allocationId = () =>
+    fromPublicId("allocation", createPublicId("allocation"));
 
 async function main() {
     process.loadEnvFile("../../apps/web/.env");
@@ -39,18 +43,20 @@ async function main() {
                     budgets: string[] = [];
                 for (const owner of owners) {
                     await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
-                    const connection = randomUUID(),
-                        account = `fixture-${randomUUID()}`;
-                    await sql`insert into public.user_redbark(id,"user",account_id) values(${connection},${owner},${`fixture-${randomUUID()}`})`;
+                    const [connection] = await sql<{ id: string }[]>`
+                        insert into public.user_redbark("user",remote_id) values(${owner},${`fixture-${randomUUID()}`}) returning id`;
+                    assert.ok(connection);
                     for (const name of [
                         "Fixture category",
                         "Mortgage",
                         "Rent",
                         "Utilities",
                     ])
-                        await sql`insert into public.redbark_category(user_redbark_id,id,payload,observed_at,changed_at) values(${connection},${name},${sql.json({ name, archived: false })},now(),now())`;
-                    await sql`insert into public.redbark_account(id,"user",user_redbark_id,name,currency) values(${account},${owner},${connection},'Fixture account','AUD')`;
-                    accounts.push(account);
+                        await sql`insert into public.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values(${connection.id},${name},${sql.json({ id: name, name, archived: false })},now(),now())`;
+                    const [account] = await sql<{ id: string }[]>`
+                        insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency) values(${`fixture-${randomUUID()}`},${owner},${connection.id},'Fixture account','AUD') returning id`;
+                    assert.ok(account);
+                    accounts.push(account.id);
                     const [goal] = await sql<
                         { id: string }[]
                     >`insert into public.wealth_goal("user",name,currency,target_amount,saved_amount) values(${owner},'Fixture goal','AUD',1000,100) returning id`;
@@ -286,7 +292,7 @@ async function main() {
                     },
                 });
                 const allocation = {
-                    id: randomUUID(),
+                    id: allocationId(),
                     name: "Fixture savings",
                     preset: "emergency_fund",
                     mode: "fixed",
@@ -353,7 +359,7 @@ async function main() {
                     () =>
                         run({
                             action: "allocation.save",
-                            allocation: { ...allocation, id: randomUUID() },
+                            allocation: { ...allocation, id: allocationId() },
                         }),
                     /preset is already/,
                 );
@@ -363,7 +369,7 @@ async function main() {
                             action: "allocation.save",
                             allocation: {
                                 ...allocation,
-                                id: randomUUID(),
+                                id: allocationId(),
                                 preset: "custom",
                             },
                         }),
@@ -384,7 +390,7 @@ async function main() {
                 );
                 const remainder = {
                     ...allocation,
-                    id: randomUUID(),
+                    id: allocationId(),
                     preset: "cash_savings",
                     mode: "remainder",
                     amount: 0,
@@ -397,7 +403,7 @@ async function main() {
                             action: "allocation.save",
                             allocation: {
                                 ...remainder,
-                                id: randomUUID(),
+                                id: allocationId(),
                                 preset: "custom",
                             },
                         }),
@@ -406,7 +412,7 @@ async function main() {
                 await run({ action: "allocation.archive", id: remainder.id });
                 await run({
                     action: "allocation.save",
-                    allocation: { ...remainder, id: randomUUID() },
+                    allocation: { ...remainder, id: allocationId() },
                 });
                 const accountCommands = (accountId: string | null) => [
                     ...[assignment.sourceKey, `liability:${loan.id}`].map(
@@ -464,7 +470,7 @@ async function main() {
                     "An archived balance falls back to the account currency",
                 );
                 await rejectAccount(accounts[1]);
-                await rejectAccount(randomUUID());
+                await rejectAccount("01ARZ3NDEKTSV4RRFFQ69G5FAV");
                 await sql`update public.redbark_account set currency='USD' where id=${accounts[0]}`;
                 await rejectAccount();
                 await sql`update public.redbark_account set currency='AUD',deleted_at=now() where id=${accounts[0]}`;
