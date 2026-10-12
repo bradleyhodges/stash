@@ -14,6 +14,7 @@ type BankLogoProps = {
     src?: string | null;
     className?: string;
     containerClassName?: string;
+    iconClassName?: string;
     useDomainIcon?: boolean;
 };
 
@@ -22,6 +23,7 @@ export function BankLogo({
     src,
     className,
     containerClassName,
+    iconClassName,
     useDomainIcon = true,
 }: BankLogoProps) {
     const candidates = getLogoCandidates(src, useDomainIcon);
@@ -35,7 +37,7 @@ export function BankLogo({
             )}
         >
             <IconBuildingBank
-                className="size-4 text-gray-500"
+                className={cn("size-4 text-gray-500", iconClassName)}
                 aria-hidden="true"
             />
             {candidates.length > 0 && (

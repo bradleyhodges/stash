@@ -127,6 +127,7 @@ export function AccountsContent({
                             />
                         </SectionContent>
                     </Section>
+
                     <Notice>
                         Balances are read from your saved bank-feed data.
                         Refreshing this page does not start a new bank sync.

@@ -31,24 +31,31 @@ export function BudgetItemRow({
                         <ToneBadge tone="amber">Needs attention</ToneBadge>
                     )}
                 </div>
+
                 <p className="mt-1 text-kumo-subtle text-sm leading-5">
                     {entry.issue ??
                         (entry.merchant
                             ? `${entry.merchant} · ${entry.detail}`
                             : entry.detail)}
                 </p>
+
                 {!entry.schedule && !entry.issue && (
                     <p className="mt-1 text-kumo-subtle text-sm">
                         Add a payment date to include it in the calendar.
                     </p>
                 )}
             </TableCell>
-            <TableCell className="text-kumo-subtle text-sm">
+
+            <TableCell className="flex items-center gap-3 text-base text-kumo-subtle">
                 {entry.category}
-                {planSources[entry.source] !== entry.category && (
-                    <p className="mt-1 text-xs">{planSources[entry.source]}</p>
+                {planSources[entry.source].label !== entry.category && (
+                    <>
+                        {planSources[entry.source].icon}
+                        <span>{planSources[entry.source].label}</span>
+                    </>
                 )}
             </TableCell>
+
             <TableCell className="min-w-40 max-w-56 text-sm">
                 {plan.accounts.find(
                     (account) =>
@@ -58,6 +65,7 @@ export function BudgetItemRow({
                     <span className="text-kumo-subtle">Not assigned</span>
                 )}
             </TableCell>
+
             <TableCell className="whitespace-nowrap text-right tabular-nums">
                 {entry.amount === null
                     ? "Not set"
@@ -66,6 +74,7 @@ export function BudgetItemRow({
                     {PLAN_FREQUENCIES[entry.frequency]}
                 </div>
             </TableCell>
+
             <TableCell
                 className={`whitespace-nowrap text-right font-medium tabular-nums ${entry.direction === "income" ? "text-emerald-700 dark:text-emerald-400" : ""}`}
             >
@@ -73,6 +82,7 @@ export function BudgetItemRow({
                     ? "Not available"
                     : `${entry.direction === "income" ? "+" : "−"}${money(entry.monthlyAmount, entry.currency)}`}
             </TableCell>
+
             <TableCell>
                 <div className="flex items-center justify-end gap-1">
                     <BudgetAssignmentDialog entry={entry} plan={plan} />

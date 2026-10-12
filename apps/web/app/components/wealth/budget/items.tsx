@@ -9,7 +9,12 @@ import {
     type DragStartEvent,
 } from "@dnd-kit/react";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconArrowDown, IconArrowUp } from "@tabler/icons-react";
+import { cn } from "@repo/design-system/lib/utils";
+import {
+    IconArrowDown,
+    IconArrowsSort,
+    IconArrowUp,
+} from "@tabler/icons-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, useRef, useState } from "react";
 import {
@@ -77,6 +82,20 @@ export function BudgetItems({
                     : null
                 : { column, direction: "asc" },
         );
+
+    // Send budget categories with no items to the end of the groups array, and then
+    // order the remaining categories alphabetically.
+    const orderedGroups = editor.editing
+        ? groups
+        : [...groups]
+              .sort((a, b) => a.category.localeCompare(b.category))
+              .sort((a, b) => {
+                  if (a.income !== b.income) return a.income ? -1 : 1;
+                  if (a.entries.length === 0 && b.entries.length > 0) return 1;
+                  if (a.entries.length > 0 && b.entries.length === 0) return -1;
+                  return 0;
+              });
+
     return (
         <div className="min-w-0 space-y-10">
             <section aria-label="Budget items" className="min-w-0 space-y-3">
@@ -110,9 +129,11 @@ export function BudgetItems({
                             </motion.div>
                         )}
                     </AnimatePresence>
+
                     {editor.editing && <BudgetBulkActions />}
                     <BudgetEditActions />
                 </motion.div>
+
                 {editor.error && (
                     <p
                         role="alert"
@@ -121,6 +142,7 @@ export function BudgetItems({
                         {editor.error}
                     </p>
                 )}
+
                 <DragDropProvider
                     plugins={plugins}
                     onDragStart={() => {
@@ -176,7 +198,7 @@ export function BudgetItems({
                     }}
                 >
                     <div
-                        className="relative max-w-full overflow-x-auto rounded-lg border border-kumo-line"
+                        className="relative max-w-full overflow-x-auto overflow-y-hidden rounded-lg border border-kumo-line"
                         tabIndex={0}
                         role="region"
                         aria-label="Budget table, scroll for more columns"
@@ -192,18 +214,19 @@ export function BudgetItems({
                                 disabled={editor.saving}
                                 className="min-w-0"
                             >
-                                <table className="w-full border-collapse text-left">
+                                <table className="w-full table-auto border-collapse text-left">
                                     <caption className="sr-only">
                                         {editor.editing
                                             ? "Edit your budget. Drag handles also support Space and arrow keys."
                                             : `${count} budget items grouped by category.`}
                                     </caption>
-                                    <thead className="bg-kumo-tint/25 text-kumo-subtle text-xs">
-                                        <tr>
+
+                                    <thead className="items-center gap-2 bg-kumo-tint/50 px-3 py-2.5 font-semibold text-base text-kumo-subtle">
+                                        <tr className="border-kumo-line border-b">
                                             {editor.editing && (
                                                 <th
                                                     scope="col"
-                                                    className="w-12 min-w-12 px-3 py-1"
+                                                    className="w-4 min-w-4 py-1 pl-3"
                                                 >
                                                     <BudgetSelectionCheckbox
                                                         keys={groups.flatMap(
@@ -239,7 +262,19 @@ export function BudgetItems({
                                                                 : "descending"
                                                             : "none"
                                                     }
-                                                    className="px-3 py-1 font-medium"
+                                                    className={cn(
+                                                        "px-3 py-1 font-medium",
+                                                        key === "merchant" &&
+                                                            "min-w-32",
+                                                        [
+                                                            "amount",
+                                                            "percent",
+                                                            "monthly",
+                                                            "weekly",
+                                                            "yearly",
+                                                        ].includes(key) &&
+                                                            "min-w-28",
+                                                    )}
                                                 >
                                                     <button
                                                         type="button"
@@ -249,20 +284,45 @@ export function BudgetItems({
                                                         onClick={() =>
                                                             sortBy(key)
                                                         }
-                                                        className={`flex min-h-10 items-center gap-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary ${["amount", "percent", "monthly", "weekly", "yearly"].includes(key) ? "ml-auto" : ""}`}
+                                                        className={cn(
+                                                            "group flex min-h-10 items-center gap-1 whitespace-nowrap transition-colors hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-primary dark:hover:text-gray-200",
+                                                            [
+                                                                "amount",
+                                                                "percent",
+                                                                "monthly",
+                                                                "weekly",
+                                                                "yearly",
+                                                            ].includes(key) &&
+                                                                "ml-auto",
+                                                        )}
                                                     >
                                                         {label}
                                                         {sort?.column === key &&
                                                             !editor.editing &&
                                                             (sort.direction ===
                                                             "asc" ? (
-                                                                <IconArrowUp className="size-3" />
+                                                                <IconArrowUp
+                                                                    className="-my-0.5 size-3.5 text-primary"
+                                                                    stroke={2.5}
+                                                                />
                                                             ) : (
-                                                                <IconArrowDown className="size-3" />
+                                                                <IconArrowDown
+                                                                    className="-my-0.5 size-3.5 text-primary"
+                                                                    stroke={2.5}
+                                                                />
                                                             ))}
+                                                        {sort?.column !== key &&
+                                                            !editor.editing && (
+                                                                <IconArrowsSort
+                                                                    stroke={2}
+                                                                    className="-my-0.5 size-3.5 opacity-0 transition-opacity group-hover:opacity-50"
+                                                                    data-slot="hover-indicator"
+                                                                />
+                                                            )}
                                                     </button>
                                                 </th>
                                             ))}
+
                                             <th scope="col">
                                                 <span className="sr-only">
                                                     Edit item
@@ -270,7 +330,8 @@ export function BudgetItems({
                                             </th>
                                         </tr>
                                     </thead>
-                                    {groups.map((group, index) => (
+
+                                    {orderedGroups.map((group, index) => (
                                         <BudgetCategoryGroup
                                             key={group.id}
                                             {...group}
@@ -297,6 +358,7 @@ export function BudgetItems({
                                 </table>
                             </fieldset>
                         </form>
+
                         {!groups.length && (
                             <div className="space-y-2 px-6 py-10 text-center">
                                 <p className="font-medium">
@@ -318,6 +380,7 @@ export function BudgetItems({
                         )}
                     </div>
                 </DragDropProvider>
+
                 {editor.editing && (
                     <p className="text-kumo-subtle text-xs">
                         Amounts are averages. Weekly uses 52 payments per year.
@@ -326,6 +389,7 @@ export function BudgetItems({
                     </p>
                 )}
             </section>
+
             <div className="space-y-3">
                 {editor.editing && (
                     <p className="text-kumo-subtle text-sm">

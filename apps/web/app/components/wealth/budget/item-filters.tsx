@@ -3,7 +3,14 @@ import { BUDGET_PRIORITIES } from "@repo/database/budget/editor-types";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type { PlanSource } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconSearch } from "@tabler/icons-react";
+import {
+    IconCreditCard,
+    IconHome,
+    IconSearch,
+    IconTie,
+    IconWallet,
+} from "@tabler/icons-react";
+import type { ReactNode } from "react";
 import {
     type BudgetItemFilters,
     budgetGroups,
@@ -12,11 +19,26 @@ import {
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 
-export const planSources: Record<PlanSource, string> = {
-    employment: "Employment",
-    rental: "Rental income",
-    liability: "Loan repayments",
-    budget: "Other income & spending",
+export const planSources: Record<
+    PlanSource,
+    { label: string; icon: ReactNode }
+> = {
+    employment: {
+        label: "Employment",
+        icon: <IconTie />,
+    },
+    rental: {
+        label: "Rental income",
+        icon: <IconHome />,
+    },
+    liability: {
+        label: "Loan repayments",
+        icon: <IconCreditCard />,
+    },
+    budget: {
+        label: "Other income & spending",
+        icon: <IconWallet />,
+    },
 };
 
 export function BudgetFilters({

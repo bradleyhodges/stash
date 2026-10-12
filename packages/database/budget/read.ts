@@ -228,13 +228,13 @@ export async function readBudgetPlan(
                 institutionLogo,
             }) => {
                 // Distinguish similarly named accounts without exposing full account numbers in the plan.
-                const ending = number?.replace(/\D/g, "").slice(-4);
+                // const ending = number?.replace(/\D/g, "").slice(-4);
                 return {
                     id,
                     name: [
                         name,
-                        institution,
-                        ending?.length === 4 ? `••${ending}` : null,
+                        // institution,
+                        // ending?.length === 4 ? `••${ending}` : null,
                     ]
                         .filter(Boolean)
                         .join(" · "),

@@ -13,10 +13,23 @@ import {
     ANNUAL_PAYMENTS,
     PLAN_FREQUENCIES,
 } from "@repo/database/budget/schedule";
+import { Badge } from "@repo/design-system/components/badge";
 import { Input } from "@repo/design-system/components/input";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconCheck, IconGripVertical } from "@tabler/icons-react";
+import {
+    IconAlertOctagon,
+    IconCheck,
+    IconFlag,
+    IconGripVertical,
+    IconSunglasses,
+    IconTilde,
+} from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
@@ -130,27 +143,29 @@ export function BudgetGridRow({
     );
     const status = entry.matching?.status ?? "needs_matching";
     const expenseShare = budgetExpenseShare(entry, plan);
+
     return (
         <tr
             ref={ref}
             id={`budget-${entry.sourceId}`}
             data-budget-item={entry.id}
             className={cn(
-                "border-kumo-line/60 border-b bg-background text-sm hover:bg-kumo-tint/20",
+                "peer/row border-kumo-line/60 border-b bg-background text-sm hover:bg-kumo-tint/20",
                 isDragging && "relative z-10 shadow-md",
                 editor.selectedKeys.has(entry.id) &&
                     "bg-blue-50/60 dark:bg-blue-950/30",
             )}
         >
             {editor.editing && (
-                <td className="w-12 min-w-12 px-3 py-1.5">
+                <td className="w-4 min-w-4 py-1 pl-3">
                     <BudgetSelectionCheckbox
                         keys={[entry.id]}
                         label={`Select ${entry.name}`}
                     />
                 </td>
             )}
-            <td className="min-w-56 px-3 py-1.5">
+
+            <td className="min-w-56 px-3 py-1">
                 <div className="flex items-center gap-1">
                     {/* A mounted handle keeps dnd-kit accessibility attributes off the table row. */}
                     <Button
@@ -166,13 +181,20 @@ export function BudgetGridRow({
                         )}
                         icon={<IconGripVertical className="size-4" />}
                     />
-                    <div className="min-w-0 py-1.5">
+
+                    <div
+                        className={cn(
+                            "min-w-0 py-1",
+                            !editor.editing && "pl-12.5",
+                        )}
+                    >
                         <span
                             className="block max-w-64 truncate font-medium"
                             title={entry.name}
                         >
                             {entry.name}
                         </span>
+
                         {(entry.issue ||
                             !entry.active ||
                             entry.currency !== "AUD" ||
@@ -183,145 +205,223 @@ export function BudgetGridRow({
                                         ? "Upcoming"
                                         : entry.currency !== "AUD"
                                           ? entry.currency
-                                          : "Income")}
+                                          : `${capitalizeFirstLetter(entry.source)} income`)}
                             </span>
                         )}
                     </div>
                 </div>
             </td>
-            {columns.map((column) => (
-                <td
-                    key={column}
-                    className={cn(
-                        "px-3 py-1.5",
-                        (column in periodFactor ||
-                            column === "amount" ||
-                            column === "percent") &&
-                            "text-right tabular-nums",
-                    )}
-                >
-                    {column === "merchant" && (
-                        <span
-                            className="block max-w-40 truncate text-kumo-subtle"
-                            title={entry.merchant}
-                        >
-                            {entry.merchant || "Not set"}
-                        </span>
-                    )}
-                    {column === "cadence" && (
-                        <span className="whitespace-nowrap text-kumo-subtle">
-                            {PLAN_FREQUENCIES[entry.frequency]}
-                        </span>
-                    )}
-                    {column === "percent" && (
-                        <span
-                            className="whitespace-nowrap"
-                            title="Share of total monthly budget spending"
-                        >
-                            {expenseShare === null
-                                ? "–"
-                                : percent(expenseShare)}
-                        </span>
-                    )}
-                    {(column === "amount" ||
-                        column === "monthly" ||
-                        column === "weekly" ||
-                        column === "yearly") &&
-                        (editor.editing && entry.budget ? (
-                            <AmountInput
-                                entry={entry}
-                                period={column}
-                                showCents={plan.editor?.showCents ?? true}
-                            />
-                        ) : (
+
+            {columns.map((column) => {
+                const PriorityIcon =
+                    entry.priority === "essential"
+                        ? IconAlertOctagon
+                        : entry.priority === "important"
+                          ? IconFlag
+                          : entry.priority === "optional"
+                            ? IconSunglasses
+                            : IconTilde;
+
+                return (
+                    <td
+                        key={column}
+                        className={cn(
+                            "px-3 py-1",
+                            (column in periodFactor ||
+                                column === "amount" ||
+                                column === "percent") &&
+                                "tabular-nums",
+                            column in periodFactor ||
+                                (column === "amount" && "text-right"),
+                            column === "percent" && "text-center",
+                        )}
+                    >
+                        {column === "merchant" && (
                             <span
+                                className="block max-w-40 truncate text-kumo-subtle/50 text-xs"
+                                title={entry.merchant}
+                            >
+                                {entry.merchant || "Not set"}
+                            </span>
+                        )}
+
+                        {column === "cadence" && (
+                            <Badge
                                 className={cn(
                                     "whitespace-nowrap",
-                                    entry.direction === "income" &&
-                                        "text-emerald-700 dark:text-emerald-400",
+                                    entry.frequency === "week" &&
+                                        "bg-green-100/80 text-green-800 dark:bg-green-950 dark:text-green-300",
+                                    entry.frequency === "fortnight" &&
+                                        "bg-blue-100/80 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+                                    entry.frequency === "month" &&
+                                        "bg-purple-100/80 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
+                                    entry.frequency === "quarter" &&
+                                        "bg-red-100/80 text-red-800 dark:bg-red-950 dark:text-red-300",
+                                    entry.frequency === "year" &&
+                                        "bg-yellow-100/80 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300",
+                                    entry.frequency === "four-weeks" &&
+                                        "bg-fuchsia-100/80 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300",
+                                    entry.frequency === "two-months" &&
+                                        "bg-teal-100/80 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
+                                    entry.frequency === "twice-monthly" &&
+                                        "bg-sky-100/80 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
                                 )}
                             >
-                                {entry.amount === null
-                                    ? "Not set"
-                                    : money(
-                                          column === "amount"
-                                              ? entry.amount
-                                              : (entry.amount *
-                                                    ANNUAL_PAYMENTS[
-                                                        entry.frequency
-                                                    ]) /
-                                                    periodFactor[column],
-                                          entry.currency,
-                                          !(plan.editor?.showCents ?? true),
-                                      )}
-                            </span>
-                        ))}
-                    {column === "account" &&
-                        (account ? (
-                            <span className="flex min-w-36 max-w-56 items-center gap-2">
-                                <BankLogo
-                                    src={account.institutionLogo}
-                                    containerClassName="size-5 rounded"
-                                    className="size-4"
-                                />
-                                <span className="truncate" title={account.name}>
-                                    {account.name}
-                                </span>
-                            </span>
-                        ) : (
-                            <span className="whitespace-nowrap text-kumo-subtle">
-                                Not assigned
-                            </span>
-                        ))}
-                    {column === "priority" && (
-                        <span
-                            className={cn(
-                                "whitespace-nowrap font-medium text-xs",
-                                entry.priority === "essential"
-                                    ? "text-red-700 dark:text-red-400"
-                                    : entry.priority === "important"
-                                      ? "text-amber-800 dark:text-amber-300"
-                                      : "text-kumo-subtle",
-                            )}
-                        >
-                            {BUDGET_PRIORITIES[entry.priority ?? "flexible"]}
-                        </span>
-                    )}
-                    {column === "status" &&
-                        (entry.direction === "income" ? (
-                            <span className="text-kumo-subtle">Income</span>
-                        ) : (
-                            <span
-                                className={cn(
-                                    "inline-flex items-center gap-1 whitespace-nowrap text-xs",
-                                    status === "paid"
-                                        ? "text-emerald-700 dark:text-emerald-400"
-                                        : "text-kumo-subtle",
-                                )}
-                                title={
-                                    entry.matching?.lastPaidDate
-                                        ? `Last paid ${entry.matching.lastPaidDate}`
-                                        : undefined
-                                }
-                            >
-                                {status === "paid" && (
-                                    <IconCheck
-                                        aria-hidden="true"
-                                        className="size-3.5"
+                                {PLAN_FREQUENCIES[entry.frequency]}
+                            </Badge>
+                        )}
+
+                        {column === "percent" &&
+                            (expenseShare === null ? (
+                                <span className="whitespace-nowrap">—</span>
+                            ) : (
+                                <Tooltip>
+                                    <TooltipTrigger
+                                        render={
+                                            <span className="whitespace-nowrap">
+                                                {percent(expenseShare)}
+                                            </span>
+                                        }
                                     />
-                                )}
-                                {status === "needs_matching"
-                                    ? "Needs matching"
-                                    : status === "paid"
-                                      ? "Paid this month"
-                                      : "Not paid this month"}
-                            </span>
-                        ))}
-                </td>
-            ))}
+
+                                    <TooltipContent className="max-w-50 text-center">
+                                        <p>
+                                            You allocate{" "}
+                                            <span className="font-semibold">
+                                                {percent(expenseShare)}
+                                            </span>{" "}
+                                            of your budget for this item each
+                                            month.
+                                        </p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            ))}
+
+                        {(column === "amount" ||
+                            column === "monthly" ||
+                            column === "weekly" ||
+                            column === "yearly") &&
+                            (editor.editing && entry.budget ? (
+                                <AmountInput
+                                    entry={entry}
+                                    period={column}
+                                    showCents={plan.editor?.showCents ?? true}
+                                />
+                            ) : (
+                                <span
+                                    className={cn(
+                                        "whitespace-nowrap",
+                                        entry.direction === "income" &&
+                                            "text-emerald-700 dark:text-emerald-400",
+                                    )}
+                                >
+                                    {entry.amount === null
+                                        ? "Not set"
+                                        : money(
+                                              column === "amount"
+                                                  ? entry.amount
+                                                  : (entry.amount *
+                                                        ANNUAL_PAYMENTS[
+                                                            entry.frequency
+                                                        ]) /
+                                                        periodFactor[column],
+                                              entry.currency,
+                                              !(plan.editor?.showCents ?? true),
+                                          )}
+                                </span>
+                            ))}
+                        {column === "account" &&
+                            (account ? (
+                                <span className="flex min-w-36 max-w-56 items-center gap-1">
+                                    <BankLogo
+                                        src={account.institutionLogo}
+                                        containerClassName="size-5 rounded-full"
+                                        className="size-4 rounded-full"
+                                        iconClassName="size-3"
+                                    />
+                                    <span
+                                        className="truncate"
+                                        title={account.name}
+                                    >
+                                        {account.name}
+                                    </span>
+                                </span>
+                            ) : (
+                                <span className="whitespace-nowrap text-kumo-subtle">
+                                    Not assigned
+                                </span>
+                            ))}
+                        {column === "priority" &&
+                            (entry.direction === "income" ? (
+                                <span className="text-center text-kumo-subtle">
+                                    –
+                                </span>
+                            ) : (
+                                <Badge
+                                    className={cn(
+                                        "flex items-center gap-1 whitespace-nowrap rounded-full border-2 font-medium text-xs",
+                                        entry.priority === "essential" &&
+                                            "border-red-100 bg-white text-red-800 dark:bg-red-950/80 dark:text-red-300",
+                                        entry.priority === "important" &&
+                                            "border-amber-100 bg-white text-amber-800 dark:bg-amber-950/80 dark:text-amber-300",
+                                        entry.priority === "flexible" &&
+                                            "border-blue-100 bg-white text-blue-800 dark:bg-blue-950/80 dark:text-blue-300",
+                                        entry.priority === "optional" &&
+                                            "border-gray-100 bg-white text-gray-800 dark:bg-gray-950/80 dark:text-gray-300",
+                                    )}
+                                >
+                                    <PriorityIcon
+                                        stroke={2}
+                                        className="size-4"
+                                    />
+                                    {
+                                        BUDGET_PRIORITIES[
+                                            entry.priority ?? "flexible"
+                                        ]
+                                    }
+                                </Badge>
+                            ))}
+                        {column === "status" &&
+                            (entry.direction === "income" ? (
+                                <span className="text-kumo-subtle">Income</span>
+                            ) : (
+                                <span
+                                    className={cn(
+                                        "inline-flex items-center gap-1 whitespace-nowrap text-xs",
+                                        status === "paid"
+                                            ? "text-emerald-700 dark:text-emerald-400"
+                                            : "text-kumo-subtle",
+                                    )}
+                                    title={
+                                        entry.matching?.lastPaidDate
+                                            ? `Last paid ${entry.matching.lastPaidDate}`
+                                            : undefined
+                                    }
+                                >
+                                    {status === "paid" && (
+                                        <IconCheck
+                                            aria-hidden="true"
+                                            className="size-3.5"
+                                        />
+                                    )}
+                                    {status === "needs_matching"
+                                        ? "Needs matching"
+                                        : status === "paid"
+                                          ? "Paid this month"
+                                          : "Not paid this month"}
+                                </span>
+                            ))}
+                    </td>
+                );
+            })}
             <td className="w-12 px-1 py-1">
                 <BudgetItemDialog entry={entry} />
             </td>
         </tr>
     );
+}
+
+function capitalizeFirstLetter(str: string) {
+    if (!str) return ""; // Handle empty strings
+    return str.charAt(0).toUpperCase() + str.slice(1);
 }

@@ -30,6 +30,7 @@ export function AccountsPage() {
                                     <SectionTitle>
                                         Connected accounts
                                     </SectionTitle>
+
                                     <HelpCallout>
                                         <HelpCalloutTrigger aria-label="About connected accounts" />
                                         <HelpCalloutContent>

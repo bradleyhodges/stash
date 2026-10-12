@@ -166,14 +166,14 @@ export function ListSelectField({
                     <SelectValue className="" />
                 </SelectTrigger>
 
-                <SelectContent position="popper">
+                <SelectContent position="popper" className="min-w-fit p-1">
                     {groupLabel ? (
                         <SelectGroup>
                             <SelectLabel>{groupLabel}</SelectLabel>
 
                             {items.map((item) => (
                                 <SelectItem
-                                    className="min-h-10 px-3 text-[15px]"
+                                    className="min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base"
                                     key={`${id}-${String(item.value)}`}
                                     disabled={item.disabled}
                                     value={item.value}
@@ -185,7 +185,7 @@ export function ListSelectField({
                     ) : (
                         items.map((item) => (
                             <SelectItem
-                                className="min-h-10 px-3 text-[15px]"
+                                className="min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base"
                                 key={`${id}-${String(item.value)}`}
                                 disabled={item.disabled}
                                 value={item.value}

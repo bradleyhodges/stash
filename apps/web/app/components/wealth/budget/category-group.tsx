@@ -65,12 +65,13 @@ export function BudgetCategoryGroup({
         0,
     );
     const expanded = editor.editing || !collapsed;
+
     return (
         <tbody
             ref={ref}
             data-budget-category={category}
             className={cn(
-                "transition-colors duration-150 motion-reduce:transition-none",
+                "transition-colors duration-150 motion-reduce:transition-none [&_tr]:first:border-t-0",
                 !entries.length && !isDropTarget
                     ? "text-kumo-subtle"
                     : "text-foreground",
@@ -79,23 +80,24 @@ export function BudgetCategoryGroup({
         >
             <tr
                 className={cn(
-                    "bg-kumo-tint/50",
+                    "peer/row w-full border-kumo-line border-y bg-kumo-tint",
                     isDropTarget &&
                         editor.editing &&
                         "bg-blue-50 dark:bg-blue-950/40",
                 )}
             >
                 {editor.editing && (
-                    <td className="w-12 min-w-12 px-3 py-1">
+                    <td className="w-4 min-w-4 py-1 pl-3">
                         <BudgetSelectionCheckbox
                             keys={entries.map((entry) => entry.id)}
                             label={`Select all items in ${category}`}
                         />
                     </td>
                 )}
+
                 <th
                     scope="rowgroup"
-                    className="px-3 py-1 text-left font-semibold"
+                    className="w-full px-3 text-left font-semibold"
                 >
                     <div className="flex items-center gap-1">
                         {/* A mounted handle keeps dnd-kit accessibility attributes off the row group. */}
@@ -114,6 +116,7 @@ export function BudgetCategoryGroup({
                             )}
                             icon={<IconGripVertical className="size-4" />}
                         />
+
                         <button
                             type="button"
                             className="flex min-h-11 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
@@ -130,19 +133,25 @@ export function BudgetCategoryGroup({
                                     )}
                                 />
                             )}
+
                             {icon}
                             {category}
                         </button>
-                        <span className="ml-2 font-normal text-kumo-subtle text-xs tabular-nums">
-                            {entries.length}
-                        </span>
                     </div>
                 </th>
-                {columns.map((column) => (
+
+                {columns.map((column, index) => (
                     <td
                         key={column}
-                        className="px-3 py-2 text-right font-semibold text-sm tabular-nums"
+                        className={cn(
+                            "items-center gap-2 px-3 font-semibold text-kumo-subtle/70 text-sm tabular-nums transition-none",
+                            isDropTarget && editor.editing && "opacity-0",
+                            index === 0
+                                ? "text-left font-normal"
+                                : "text-right font-semibold",
+                        )}
                     >
+                        {index === 0 && <span>{entries.length} items</span>}
                         {plan.editor?.showCategoryTotals &&
                             (column === "monthly" ||
                                 column === "weekly" ||
@@ -162,6 +171,7 @@ export function BudgetCategoryGroup({
                 ))}
                 <td />
             </tr>
+
             {expanded && (
                 <>
                     {entries.map((entry, index) => (
@@ -173,35 +183,54 @@ export function BudgetCategoryGroup({
                             plan={plan}
                         />
                     ))}
-                    <tr>
-                        <td
-                            colSpan={columns.length + (editor.editing ? 3 : 2)}
-                            className="px-3 py-2"
-                        >
-                            <BudgetItemDialog
-                                category={income ? undefined : category}
-                                direction={income ? "income" : "expense"}
-                                trigger={
-                                    <Button
-                                        variant="ghost"
-                                        disabled={editor.saving}
-                                        className={cn(
-                                            "min-h-10 w-full justify-start border border-kumo-line border-dashed px-3 text-kumo-subtle text-sm hover:border-primary/50 hover:text-primary",
-                                            isDropTarget &&
-                                                "border-primary/50 text-primary",
-                                        )}
-                                        icon={<IconPlus className="size-4" />}
-                                    >
-                                        Add item
-                                        <span className="sr-only">
-                                            {" "}
-                                            to {category}
-                                        </span>
-                                    </Button>
+
+                    {editor.editing && !isDragging && (
+                        <tr className="mb-4 h-0 hover:[&_[data-slot='add-item']]:h-13 hover:[&_[data-slot='add-item']]:px-3 hover:[&_[data-slot='add-item']]:py-2 peer-hover/row:[&_[data-slot='add-item']]:h-13 peer-hover/row:[&_[data-slot='add-item']]:px-3 peer-hover/row:[&_[data-slot='add-item']]:py-2">
+                            <td
+                                colSpan={
+                                    columns.length + (editor.editing ? 3 : 2)
                                 }
-                            />
-                        </td>
-                    </tr>
+                                className={editor.editing && "w-32!"}
+                            >
+                                <div
+                                    className={cn(
+                                        "h-0 overflow-hidden transition-all will-change-auto",
+                                        entries.length > 0
+                                            ? "ml-8 w-[calc(100%-32px)]"
+                                            : "ml-16 w-[calc(100%-64px)]",
+                                    )}
+                                    data-slot="add-item"
+                                >
+                                    <BudgetItemDialog
+                                        category={income ? undefined : category}
+                                        direction={
+                                            income ? "income" : "expense"
+                                        }
+                                        trigger={
+                                            <Button
+                                                variant="ghost"
+                                                disabled={editor.saving}
+                                                className={cn(
+                                                    "min-h-10 w-full justify-start border border-kumo-line border-dashed px-3 text-kumo-subtle text-sm hover:border-primary/50 hover:text-primary",
+                                                    isDropTarget &&
+                                                        "border-primary/50 text-primary",
+                                                )}
+                                                icon={
+                                                    <IconPlus className="size-4" />
+                                                }
+                                            >
+                                                Add item
+                                                <span className="sr-only">
+                                                    {" "}
+                                                    to {category}
+                                                </span>
+                                            </Button>
+                                        }
+                                    />
+                                </div>
+                            </td>
+                        </tr>
+                    )}
                 </>
             )}
         </tbody>

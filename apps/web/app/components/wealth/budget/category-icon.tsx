@@ -1,5 +1,6 @@
 import type { RoutedEntry } from "@repo/database/budget/allocation-types";
 import { defaultBudgetCategory } from "@repo/database/budget/categories";
+import { cn } from "@repo/design-system/lib/utils";
 import {
     IconCreditCard,
     IconHome,
@@ -13,11 +14,13 @@ export function BudgetCategoryIcon({
     category,
     entries,
     configured,
+    className,
     income = false,
 }: {
     category: string;
     entries: RoutedEntry[];
     configured?: ReactNode;
+    className?: string;
     income?: boolean;
 }) {
     if (configured) return configured;
@@ -39,9 +42,8 @@ export function BudgetCategoryIcon({
         <Icon
             aria-hidden="true"
             focusable="false"
-            size={18}
-            stroke={1.75}
-            className="size-[18px] shrink-0"
+            stroke={2}
+            className={cn("size-4.5 shrink-0 opacity-70", className)}
         />
     ) : null;
 }

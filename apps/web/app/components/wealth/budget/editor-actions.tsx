@@ -21,7 +21,7 @@ import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 export const columnLabels: Record<BudgetColumn, string> = {
     amount: "Amount",
     percent: "Percent",
-    merchant: "Payee / merchant",
+    merchant: "Payee",
     cadence: "Cadence",
     monthly: "Monthly",
     weekly: "Weekly",
@@ -67,6 +67,7 @@ export function BudgetEditActions() {
                         </Button>
                     }
                 />
+
                 <DropdownMenuContent align="end" className="w-52">
                     {BUDGET_COLUMNS.map((column) => (
                         <DropdownMenuCheckboxItem
@@ -74,7 +75,6 @@ export function BudgetEditActions() {
                             checked={editor.visibleColumns.includes(column)}
                             disabled={editor.saving || editor.savingColumns}
                             closeOnClick={false}
-                            className="min-h-10"
                             onCheckedChange={(checked) => {
                                 const next = BUDGET_COLUMNS.filter((key) =>
                                     key === column
@@ -92,6 +92,7 @@ export function BudgetEditActions() {
                     ))}
                 </DropdownMenuContent>
             </DropdownMenu>
+
             {editor.editing ? (
                 <>
                     <Button
