@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive, IconPencil } from "@tabler/icons-react";
@@ -24,6 +25,8 @@ export function BudgetDialog({
     const save = useWealthCommand();
     return (
         <EntryDialog
+            url={recordHref("budget", budget?.id ?? "new")}
+            returnUrl={"/budget#items"}
             {...control}
             title={budget ? "Edit budget item" : "Add budget item"}
             description="Employment, rental income and loan repayments are already included automatically. Add everyday spending, bills and other income here."

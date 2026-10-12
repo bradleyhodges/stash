@@ -18,9 +18,12 @@ vi.mock("../wealth/server", async () => ({
     )),
     reportWealthFailure: mocks.report,
 }));
-const { exportTransactions, readSuggestions, readTransactions } = await import(
-    "./server"
-);
+const {
+    exportTransactions,
+    readSuggestions,
+    readTransactions,
+    readTransaction,
+} = await import("./server");
 
 type Row = Record<string, unknown>;
 type Filter = { column: string; operator: string; value: unknown };
@@ -242,6 +245,53 @@ it("uses account nicknames in transaction rows, filters and exports", async () =
     expect((await exportTransactions("owner", {}))[0].accountName).toBe(
         "Credit Card",
     );
+});
+
+it("resolves transaction links by all three identity fields outside the current page", async () => {
+    const fixture = cacheFixture([
+        ...Array.from({ length: 120 }, (_, i) => transaction(i)),
+        transaction(200, "shared-id"),
+        {
+            ...transaction(201, "shared-id"),
+            account_id: "other-account",
+            description: "Wrong record",
+        },
+    ]);
+    const result = await readTransaction("owner", {
+        id: "shared-id",
+        connectionId: "connection",
+        accountId: "account",
+    });
+    expect(result.transaction).toMatchObject({
+        id: "shared-id",
+        description: "Cached payment",
+        accountId: "account",
+    });
+    const read = fixture.calls.find((c) => c.table === "redbark_transaction");
+    expect(read?.filters).toEqual(
+        expect.arrayContaining([
+            { column: "user_redbark_id", operator: "eq", value: "connection" },
+            { column: "account_id", operator: "eq", value: "account" },
+            { column: "id", operator: "eq", value: "shared-id" },
+        ]),
+    );
+});
+
+it("rejects missing, deleted, foreign and mismatched transaction identities", async () => {
+    cacheFixture([
+        { ...transaction(0, "deleted"), deleted_at: "2026-10-01" },
+        transaction(1, "valid"),
+    ]);
+    for (const [user, id, connectionId, accountId] of [
+        ["owner", "missing", "connection", "account"],
+        ["owner", "deleted", "connection", "account"],
+        ["foreign", "valid", "connection", "account"],
+        ["owner", "valid", "other-connection", "account"],
+        ["owner", "valid", "connection", "other-account"],
+    ])
+        await expect(
+            readTransaction(user, { id, connectionId, accountId }),
+        ).rejects.toMatchObject({ status: 404 });
 });
 
 it("filters expense picker pages and exports by debit direction", async () => {

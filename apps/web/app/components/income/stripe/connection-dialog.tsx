@@ -8,6 +8,8 @@ export function StripeConnectionDialog({ hasKey }: { hasKey: boolean }) {
     const save = useIncomeCommand();
     return (
         <EntryDialog
+            url="/income/stripe/new"
+            returnUrl="/income#stripe"
             title={hasKey ? "Update Stripe connection" : "Connect Stripe"}
             description="Use a restricted key with Accounts and Balance Transaction Sources read access. Stash stores the key encrypted and never makes payments."
             trigger={

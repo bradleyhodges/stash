@@ -75,6 +75,7 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    history.replaceState({}, "", "/transactions");
     save.mockReset().mockResolvedValue(undefined);
     container = document.createElement("div");
     document.body.append(container);
@@ -192,6 +193,9 @@ it("opens a prefilled rule above review and saves only the rule while preserving
         new FormData(element<HTMLFormElement>(review, "form")).get("category"),
     ).toBe("Entertainment");
     await submit(review);
+    await act(async () => {
+        await vi.waitFor(() => expect(location.pathname).toBe("/transactions"));
+    });
     expect(save).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -244,7 +248,13 @@ it("requires a catalogue selection for a legacy category and disables saving whe
     expect(button(review, "Save").disabled).toBe(true);
     await choose(review, "Entertainment");
     expect(button(review, "Save").disabled).toBe(false);
-    await act(async () => button(review, "Cancel").click());
+    await act(async () => {
+        const changed = new Promise((resolve) =>
+            window.addEventListener("popstate", resolve, { once: true }),
+        );
+        button(review, "Cancel").click();
+        await changed;
+    });
     await act(async () =>
         root.render(
             <ReviewTransaction

@@ -1,5 +1,6 @@
 "use client";
 import { isBillCharge } from "@repo/database/budget-matching/matcher";
+import { transactionHref } from "@repo/database/records/transaction-links";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
@@ -14,7 +15,7 @@ import type {
     TransactionCategory,
 } from "@/lib/transactions/types";
 import { money } from "@/lib/wealth/format";
-import { EntryDialog } from "../forms/entry-dialog";
+import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { fieldText } from "../forms/values";
@@ -25,10 +26,11 @@ import { TransactionCategoryField } from "./category-field";
 export function ReviewTransaction({
     transaction: row,
     categories,
+    ...control
 }: {
     transaction: Transaction;
     categories: TransactionCategory[];
-}) {
+} & EntryDialogControl) {
     const [category, setCategory] = useState("");
     const [isTransfer, setIsTransfer] = useState(row.isTransfer);
     const checkboxId = useId();
@@ -36,6 +38,9 @@ export function ReviewTransaction({
 
     return (
         <EntryDialog
+            url={transactionHref(row)}
+            returnUrl="/transactions"
+            {...control}
             title="Review transaction"
             onOpen={() => {
                 setCategory(categoryValue(categories, row.category));

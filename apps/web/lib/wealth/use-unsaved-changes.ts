@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { subscribeLocation } from "../navigation/location";
 
 type DirtyCheck = () => boolean;
 type NavigationEvent = Event & {
@@ -154,7 +155,7 @@ function listen() {
     for (const type of ["input", "change", "pointerdown", "keydown"]) {
         document.addEventListener(type, interaction, true);
     }
-    window.addEventListener("hashchange", rememberLocation);
+    const unsubscribeLocation = subscribeLocation(rememberLocation);
     if (navigation) {
         navigation.addEventListener("navigate", navigate);
         navigation.addEventListener("navigatesuccess", settled);
@@ -167,7 +168,7 @@ function listen() {
         for (const type of ["input", "change", "pointerdown", "keydown"]) {
             document.removeEventListener(type, interaction, true);
         }
-        window.removeEventListener("hashchange", rememberLocation);
+        unsubscribeLocation();
         window.removeEventListener("beforeunload", unload);
         navigation?.removeEventListener("navigate", navigate);
         navigation?.removeEventListener("navigatesuccess", settled);

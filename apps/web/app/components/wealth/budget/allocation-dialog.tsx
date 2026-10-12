@@ -4,6 +4,7 @@ import {
     SAVINGS_PRESETS,
     type SavingsAllocation,
 } from "@repo/database/budget/allocation-types";
+import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
@@ -50,6 +51,14 @@ export function AllocationDialog({
     const allocatedGoal = allocation?.goalId ?? goalId ?? null;
     return (
         <EntryDialog
+            url={
+                allocation
+                    ? recordHref("allocation", allocation.id)
+                    : preset === "custom" && !goalId
+                      ? recordHref("allocation", "new")
+                      : false
+            }
+            returnUrl={"/budget#overview"}
             {...control}
             title={
                 allocation

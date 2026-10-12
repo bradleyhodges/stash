@@ -19,6 +19,7 @@ export function RecordDialog({ detail }: { detail: RecordDetail }) {
     const router = useRouter();
     const control = {
         initiallyOpen: true,
+        url: false as const,
         onClose: () => router.replace(recordCollection(detail.kind)),
     };
     switch (detail.kind) {

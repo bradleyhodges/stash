@@ -13,24 +13,31 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPlus } from "@tabler/icons-react";
 import {
     type ComponentProps,
+    createContext,
     type ReactElement,
     type ReactNode,
     useCallback,
+    useContext,
     useEffect,
     useRef,
     useState,
 } from "react";
 import { toast } from "sonner";
+import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
 import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
 import { FormCurrency } from "./currency-context";
 import { formSnapshot, useDiscardFeedback } from "./discard-feedback";
 import motionStyles from "./form-motion.module.css";
+
+const NestedDialog = createContext(false);
 
 /** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
 export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
     Pick<ComponentProps<typeof DialogContent>, "finalFocus"> & {
         initiallyOpen?: boolean;
         onClose?: () => void;
+        url?: string | false;
+        returnUrl?: string;
     };
 
 /** Keeps a request key stable after a failed save, making a network retry safe. */
@@ -52,6 +59,8 @@ export function EntryDialog({
     handle,
     finalFocus,
     initiallyOpen = false,
+    url,
+    returnUrl,
 }: {
     title: string;
     description?: string;
@@ -84,6 +93,7 @@ export function EntryDialog({
     const form = useRef<HTMLFormElement | null>(null);
     const initialSnapshot = useRef<string | null>(null);
     const feedback = useDiscardFeedback();
+    const nested = useContext(NestedDialog);
     const isDirty = () =>
         !dismissed.current &&
         Boolean(
@@ -126,11 +136,21 @@ export function EntryDialog({
         },
         [readCurrency],
     );
-    const close = () => {
+    const closeDialog = () => {
         feedback.stop();
         dismissed.current = true;
         setOpen(false);
         onClose?.();
+    };
+    const route = useDialogUrl({
+        url: nested ? false : url,
+        returnUrl,
+        onOpen: begin,
+        onClose: closeDialog,
+    });
+    const close = () => {
+        closeDialog();
+        route.close();
     };
     return (
         <Dialog
@@ -148,6 +168,7 @@ export function EntryDialog({
                     return;
                 }
                 if (next && !open) {
+                    route.open();
                     begin();
                     return;
                 }
@@ -240,9 +261,11 @@ export function EntryDialog({
                             disabled={pending}
                             className="space-y-6 disabled:opacity-70"
                         >
-                            <FormCurrency value={currency}>
-                                {children}
-                            </FormCurrency>
+                            <NestedDialog value={true}>
+                                <FormCurrency value={currency}>
+                                    {children}
+                                </FormCurrency>
+                            </NestedDialog>
                         </fieldset>
                         {error && (
                             <p

@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
@@ -18,6 +19,8 @@ export function SuperDialog({
     const save = useWealthCommand();
     return (
         <EntryDialog
+            url={recordHref("super", account?.id ?? "new")}
+            returnUrl={"/super"}
             {...control}
             title={account ? "Update super balance" : "Add super account"}
             trigger={

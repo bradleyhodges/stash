@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type {
@@ -45,6 +46,8 @@ export function RentalForm({
     const save = useIncomeCommand();
     return (
         <EntryDialog
+            url={recordHref("rental", rental?.id ?? "new")}
+            returnUrl={"/income#rental"}
             {...control}
             title={rental ? "Edit rental income" : "Add rental income"}
             trigger={

@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
@@ -22,6 +23,8 @@ export function LoanDialog({
     const save = useWealthCommand();
     return (
         <EntryDialog
+            url={recordHref("liability", loan?.id ?? "new")}
+            returnUrl={"/liabilities"}
             {...control}
             title={loan ? "Edit liability" : "Add liability"}
             trigger={

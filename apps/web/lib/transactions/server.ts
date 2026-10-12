@@ -6,6 +6,7 @@ import {
 } from "@repo/database";
 import { collectRows, DomainError, queryTimeout } from "@repo/database/query";
 import { recordHref, recordLink } from "@repo/database/records/links";
+import { transactionHref } from "@repo/database/records/transaction-links";
 import {
     filterDay,
     matchesTransactionCategory,
@@ -357,6 +358,11 @@ async function shape(
                 connectionId: row.user_redbark_id,
                 accountId: row.account_id,
                 links: { account: recordLink("account", row.account_id) },
+                href: transactionHref({
+                    id: row.id,
+                    connectionId: row.user_redbark_id,
+                    accountId: row.account_id,
+                }),
                 accountName: accounts.get(row.account_id) ?? "Archived account",
                 date: row.date,
                 description: row.description ?? "",
@@ -540,6 +546,49 @@ export async function readTransactions(
         ),
         total: result.count ?? 0,
     };
+}
+
+/** A direct review link resolves one owned provider identity, regardless of table filters. */
+export async function readTransaction(
+    userId: string,
+    identity: { id: string; connectionId: string; accountId: string },
+): Promise<{ transaction: Transaction; categories: TransactionCategory[] }> {
+    const unavailable = () => {
+        throw new DomainError(
+            "This transaction is unavailable or no longer exists.",
+            404,
+        );
+    };
+    if (
+        Object.values(identity).some(
+            (value) => !value.trim() || value.length > 128,
+        )
+    )
+        unavailable();
+    const db = await createSupabaseServiceClient();
+    const ctx = await context(db, userId);
+    if (
+        !ctx.transferAccounts.some(
+            (account) =>
+                account.id === identity.accountId &&
+                account.connectionId === identity.connectionId,
+        )
+    )
+        unavailable();
+    const result = await db
+        .from("redbark_transaction")
+        .select(selection)
+        .eq("user_redbark_id", identity.connectionId)
+        .eq("account_id", identity.accountId)
+        .eq("id", identity.id)
+        .is("deleted_at", null)
+        .limit(1)
+        .abortSignal(timeout());
+    if (result.error?.code === "22P02") unavailable();
+    const [row] = checked(result, "detail") ?? [];
+    if (!row) return unavailable();
+    const [transaction] = await shape(db, userId, [row], ctx);
+    return { transaction, categories: ctx.categories };
 }
 /** Limit scans to the latest 5,000 rows and disclose the sample boundary. */
 export async function readSuggestions(

@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
@@ -55,6 +56,17 @@ export function AssetDialog({
 
     return (
         <EntryDialog
+            url={recordHref(
+                kind === "other" ? "asset" : kind,
+                asset?.id ?? "new",
+            )}
+            returnUrl={
+                kind === "other"
+                    ? "/assets"
+                    : kind === "vehicle"
+                      ? "/vehicles"
+                      : "/property"
+            }
             {...dialogControl}
             title={asset ? `Edit ${label.singular}` : `Add ${label.singular}`}
             onOpen={() =>

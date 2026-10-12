@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
@@ -17,6 +18,8 @@ export function PriceDialog({
     const save = useWealthCommand();
     return (
         <EntryDialog
+            url={recordHref("holding", holding.id)}
+            returnUrl={"/investments#holdings"}
             {...control}
             title="Update holding price"
             description={`Record a price for ${holding.symbol} in ${holding.currency}.`}

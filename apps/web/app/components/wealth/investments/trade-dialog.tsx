@@ -15,6 +15,8 @@ export function TradeDialog({ holding }: { holding?: Holding }) {
     const save = useWealthCommand();
     return (
         <EntryDialog
+            url={holding ? false : "/investments/new"}
+            returnUrl="/investments#holdings"
             title="Record trade"
             description="Record an executed trade from your broker statement. Include fees in the trade currency."
             trigger={

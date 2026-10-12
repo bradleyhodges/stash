@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type { Employment, IncomeState } from "@/lib/income/types";
@@ -26,6 +27,8 @@ export function EmploymentForm({
         state.employers.find((row) => row.id === employment?.employerId);
     return (
         <EntryDialog
+            url={recordHref("employment", employment?.id ?? "new")}
+            returnUrl={"/income#employment"}
             {...control}
             title={employment ? "Edit employment" : "Add employment"}
             trigger={

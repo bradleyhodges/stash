@@ -2,6 +2,7 @@ import type { RecordKind, RecordLink } from "../records/links";
 import type { Frequency } from "../wealth/types";
 
 export interface Transaction {
+    href?: string;
     links?: { account: RecordLink };
     id: string;
     connectionId: string;

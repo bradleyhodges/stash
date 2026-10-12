@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
@@ -18,6 +19,8 @@ export function GoalDialog({
     const save = useWealthCommand();
     return (
         <EntryDialog
+            url={recordHref("goal", goal?.id ?? "new")}
+            returnUrl={"/goals"}
             {...control}
             title={goal ? "Update savings goal" : "Add savings goal"}
             trigger={

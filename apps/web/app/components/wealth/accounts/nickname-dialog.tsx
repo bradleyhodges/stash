@@ -1,4 +1,5 @@
 "use client";
+import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
@@ -15,6 +16,8 @@ export function AccountNicknameDialog({
     const save = useWealthCommand();
     return (
         <EntryDialog
+            url={recordHref("account", account.id)}
+            returnUrl={"/accounts"}
             {...control}
             title="Account nickname"
             description="Use a name you'll recognise throughout Stash."
