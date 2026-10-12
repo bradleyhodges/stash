@@ -130,17 +130,20 @@ export function BudgetGridRow({
         >
             <td className="min-w-56 px-3 py-1.5">
                 <div className="flex items-center gap-1">
-                    {editor.editing && (
-                        <Button
-                            ref={handleRef}
-                            variant="ghost"
-                            shape="square"
-                            disabled={editor.saving}
-                            aria-label={`Move ${entry.name}`}
-                            className="min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing"
-                            icon={<IconGripVertical className="size-4" />}
-                        />
-                    )}
+                    {/* A mounted handle keeps dnd-kit accessibility attributes off the table row. */}
+                    <Button
+                        ref={handleRef}
+                        variant="ghost"
+                        shape="square"
+                        hidden={!editor.editing}
+                        disabled={!editor.editing || editor.saving}
+                        aria-label={`Move ${entry.name}`}
+                        className={cn(
+                            "min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing",
+                            !editor.editing && "hidden",
+                        )}
+                        icon={<IconGripVertical className="size-4" />}
+                    />
                     <div className="min-w-0 py-1.5">
                         <span
                             className="block max-w-64 truncate font-medium"

@@ -78,17 +78,20 @@ export function BudgetCategoryGroup({
                     className="px-3 py-1 text-left font-semibold"
                 >
                     <div className="flex items-center gap-1">
-                        {editor.editing && (
-                            <Button
-                                ref={handleRef}
-                                variant="ghost"
-                                shape="square"
-                                disabled={editor.saving}
-                                aria-label={`Move ${category} category`}
-                                className="min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing"
-                                icon={<IconGripVertical className="size-4" />}
-                            />
-                        )}
+                        {/* A mounted handle keeps dnd-kit accessibility attributes off the row group. */}
+                        <Button
+                            ref={handleRef}
+                            variant="ghost"
+                            shape="square"
+                            hidden={!editor.editing}
+                            disabled={!editor.editing || editor.saving}
+                            aria-label={`Move ${category} category`}
+                            className={cn(
+                                "min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing",
+                                !editor.editing && "hidden",
+                            )}
+                            icon={<IconGripVertical className="size-4" />}
+                        />
                         <button
                             type="button"
                             className="flex min-h-11 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"

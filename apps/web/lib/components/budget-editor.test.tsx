@@ -152,6 +152,79 @@ afterEach(async () => {
 });
 
 describe("budget editor", () => {
+    it("keeps drag accessibility on persistent handles and preserves native table semantics", async () => {
+        const category = element<HTMLTableSectionElement>(
+            'tbody[data-budget-category="Home & utilities"]',
+        );
+        const row = element<HTMLTableRowElement>(
+            `tr[data-budget-item="budget:${billId}"]`,
+        );
+        await vi.waitFor(() =>
+            expect(
+                category.querySelector("[aria-roledescription]") ??
+                    category.getAttribute("aria-roledescription"),
+            ).not.toBeNull(),
+        );
+        const expectTableSemantics = () => {
+            for (const node of [category, row]) {
+                for (const attribute of [
+                    "role",
+                    "tabindex",
+                    "aria-disabled",
+                    "aria-roledescription",
+                    "aria-describedby",
+                    "aria-grabbed",
+                    "aria-pressed",
+                ]) {
+                    expect(node.getAttribute(attribute)).toBeNull();
+                }
+            }
+        };
+        expectTableSemantics();
+        const handles = [
+            element<HTMLButtonElement>(
+                'button[aria-label="Move Home & utilities category"]',
+            ),
+            element<HTMLButtonElement>('button[aria-label="Move Internet"]'),
+        ];
+        for (const handle of handles) {
+            expect(handle.hidden).toBe(true);
+            expect(handle.disabled).toBe(true);
+        }
+        await act(async () => session.beginEdit());
+        await vi.waitFor(() => {
+            for (const handle of handles) {
+                expect(handle.getAttribute("aria-disabled")).toBe("false");
+            }
+        });
+        expectTableSemantics();
+        for (const handle of handles) {
+            expect(handle.isConnected).toBe(true);
+            expect(handle.hidden).toBe(false);
+            expect(handle.disabled).toBe(false);
+        }
+        await act(async () => session.finishEdit());
+        await vi.waitFor(() => {
+            for (const handle of handles) {
+                expect(handle.getAttribute("aria-disabled")).toBe("true");
+            }
+        });
+        expectTableSemantics();
+        for (const handle of handles) {
+            expect(handle.isConnected).toBe(true);
+            expect(handle.hidden).toBe(true);
+        }
+    });
+
+    it("replaces the Edit button before rendering the Save submit control", async () => {
+        const edit = button("Edit budget");
+        await act(async () => edit.click());
+        expect(session.editing).toBe(true);
+        expect(edit.isConnected).toBe(false);
+        expect(button("Save")).not.toBe(edit);
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
+
     it("shows an over-allocation warning immediately and saves column preferences independently", async () => {
         await act(async () => session.beginEdit());
         await input(

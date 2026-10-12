@@ -92,6 +92,7 @@ export function BudgetEditActions() {
             </DropdownMenu>
             {editor.editing ? (
                 <Button
+                    key="save-budget"
                     type="submit"
                     form="budget-items-form"
                     variant="primary"
@@ -103,6 +104,7 @@ export function BudgetEditActions() {
                 </Button>
             ) : (
                 <Button
+                    key="edit-budget"
                     variant="primary"
                     onClick={editor.beginEdit}
                     icon={<IconPencil className="size-4" />}
