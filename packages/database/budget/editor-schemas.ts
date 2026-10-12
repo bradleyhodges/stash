@@ -53,6 +53,17 @@ export const budgetItemsSaveSchema = z
         action: z.literal("items.save"),
         requestId: z.uuid(),
         expectedRevision: z.string().max(64),
+        deletedBudgetIds: z
+            .array(
+                z
+                    .string()
+                    .min(1)
+                    .max(128)
+                    .regex(/^[a-zA-Z0-9_-]+$/),
+            )
+            .max(500)
+            .refine(unique, "Each deleted budget must appear once")
+            .optional(),
         items: z
             .array(budgetEditorItemSchema)
             .max(500)
@@ -80,6 +91,24 @@ export const budgetItemsSaveSchema = z
             .refine(unique, "Each item must appear once"),
     })
     .superRefine((command, ctx) => {
+        const deleted = new Set(
+            command.deletedBudgetIds?.map((id) => `budget:${id}`),
+        );
+        if (
+            command.itemOrder.some((key) => deleted.has(key)) ||
+            command.items.some(
+                (item) =>
+                    deleted.has(item.sourceKey) ||
+                    (item.fundingSourceKey &&
+                        deleted.has(item.fundingSourceKey)),
+            ) ||
+            command.matchingRules?.some((rule) => deleted.has(rule.sourceKey))
+        )
+            ctx.addIssue({
+                code: "custom",
+                message:
+                    "Remove deleted budgets and their references from the draft",
+            });
         if (
             command.items.some(
                 (item) =>

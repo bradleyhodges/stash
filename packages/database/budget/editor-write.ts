@@ -24,6 +24,20 @@ export async function saveEditorItems(
             "Your budget changed while you were editing. Reload it before saving.",
             409,
         );
+    const deletedIds = command.deletedBudgetIds ?? [];
+    if (deletedIds.length) {
+        const archived = await sql<{ id: string }[]>`
+            update public.budget set deleted_at=now()
+            where "user"=${user} and deleted_at is null and id in ${sql(deletedIds)}
+            returning id`;
+        if (archived.length !== deletedIds.length)
+            throw new DomainError(
+                "A budget selected for deletion is no longer available",
+            );
+        const deletedKeys = deletedIds.map((id) => `budget:${id}`);
+        await sql`delete from public.budget_assignment where "user"=${user} and source_key in ${sql(deletedKeys)}`;
+        await sql`update public.budget_assignment set funding_source_key=null,updated_at=now() where "user"=${user} and funding_source_key in ${sql(deletedKeys)}`;
+    }
     const manuals = command.items.flatMap((item) =>
         item.budget ? [item.budget] : [],
     );

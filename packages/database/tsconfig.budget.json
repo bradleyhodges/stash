@@ -5,6 +5,7 @@
         "budget/**/*.ts",
         "budget-matching/**/*.ts",
         "tests/budget-editor-matching*.ts",
+        "tests/budget-editor-bulk.integration.ts",
         "tests/budget-allocations.integration.ts"
     ],
     "exclude": ["node_modules"]
