@@ -186,7 +186,60 @@ describe("budget table display preferences", () => {
     it("defaults to hidden category amounts and visible cents", () => {
         expect(category().rows[0].textContent).not.toContain("$");
         expect(category().rows[1].textContent).toContain("$100.00");
-        expect(category().rows[1].textContent).toContain("$23.08");
+        expect(category().rows[1].textContent).toContain("100%");
+        const headings = Array.from(container.querySelectorAll("thead th")).map(
+            (node) => node.textContent,
+        );
+        expect(headings).toEqual([
+            "Item",
+            expect.stringMatching(/^Payee/),
+            "Amount",
+            "Cadence",
+            "Percent",
+            "Account",
+            "Priority",
+            "Status",
+            "Edit item",
+        ]);
+        expect(category().rows[1].textContent).not.toContain("$23.08");
+    });
+    it("edits the configured payment amount and updates the spending share before saving", async () => {
+        await act(async () => session.beginEdit());
+        await act(async () =>
+            session.updateItem({
+                sourceKey: "budget:weekly",
+                category: "Home & utilities",
+                merchant: "",
+                accountId: null,
+                fundingSourceKey: null,
+                priority: "flexible",
+                budget: {
+                    id: "weekly",
+                    name: "Weekly bill",
+                    amount: 50,
+                    frequency: "week",
+                    direction: "expense",
+                    currency: "AUD",
+                    nextDue: "2026-10-12",
+                },
+            }),
+        );
+        const payment = element<HTMLInputElement>(
+            'input[aria-label="Weekly bill payment amount in AUD"]',
+        );
+        expect(payment.value).toBe("50.00");
+        expect(
+            element('[data-budget-item="budget:weekly"]').textContent,
+        ).toContain("68.4%");
+        await input(
+            'input[aria-label="Weekly bill payment amount in AUD"]',
+            "100",
+        );
+        expect(session.preview?.monthlyExpenses).toBe(533.33);
+        expect(
+            element('[data-budget-item="budget:weekly"]').textContent,
+        ).toContain("81.3%");
+        expect(mocks.save).not.toHaveBeenCalled();
     });
     it("shows saved category totals and rounds display amounts without changing the budget", async () => {
         await display(true, false);
@@ -246,14 +299,14 @@ describe("budget editor", () => {
 
     it("clears invalid input and failed-save state when cancelling", async () => {
         await act(async () => session.beginEdit());
-        await input('input[aria-label="Internet monthly amount in AUD"]', "");
+        await input('input[aria-label="Internet payment amount in AUD"]', "");
         expect(session.dirty).toBe(true);
         await act(async () => button("Cancel").click());
         expect(session.dirty).toBe(false);
         expect(mocks.guard).toHaveBeenLastCalledWith(false);
         await act(async () => session.beginEdit());
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "250",
         );
         mocks.save.mockRejectedValueOnce(new Error("Network unavailable"));
@@ -266,7 +319,7 @@ describe("budget editor", () => {
         expect(mocks.save).toHaveBeenCalledTimes(1);
         await act(async () => session.beginEdit());
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "250",
         );
         await act(async () => session.save());
@@ -280,7 +333,7 @@ describe("budget editor", () => {
         const original = session.draft;
         if (!original) throw new Error("Missing draft");
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "1250",
         );
         expect(container.textContent).toContain("125%");
@@ -559,7 +612,7 @@ describe("budget editor", () => {
     it("shows an over-allocation warning immediately and saves draft columns with budget changes", async () => {
         await act(async () => session.beginEdit());
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "1250",
         );
         expect(container.textContent).toContain("125%");
@@ -591,14 +644,14 @@ describe("budget editor", () => {
         expect(container.textContent).not.toContain("Health & personal");
         expect(container.textContent).not.toContain("Needs matching");
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "250",
         );
         expect(session.preview?.monthlyExpenses).toBe(250);
         expect(session.dirty).toBe(true);
         expect(mocks.save).not.toHaveBeenCalled();
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "100",
         );
         expect(session.dirty).toBe(false);
@@ -606,7 +659,7 @@ describe("budget editor", () => {
     it("keeps a failed draft and reuses the request ID when retrying", async () => {
         await act(async () => session.beginEdit());
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "250",
         );
         mocks.save.mockRejectedValueOnce(new Error("Network unavailable"));
@@ -672,12 +725,12 @@ describe("budget editor", () => {
     });
     it("blocks saving invalid amounts and freezes controls while a save is pending", async () => {
         await act(async () => session.beginEdit());
-        await input('input[aria-label="Internet monthly amount in AUD"]', "");
+        await input('input[aria-label="Internet payment amount in AUD"]', "");
         expect(session.dirty).toBe(true);
         await act(async () => session.save());
         expect(mocks.save).not.toHaveBeenCalled();
         await input(
-            'input[aria-label="Internet monthly amount in AUD"]',
+            'input[aria-label="Internet payment amount in AUD"]',
             "250",
         );
         let finish: (value: unknown) => void = () => {};
@@ -693,7 +746,7 @@ describe("budget editor", () => {
         });
         expect(
             element<HTMLInputElement>(
-                'input[aria-label="Internet monthly amount in AUD"]',
+                'input[aria-label="Internet payment amount in AUD"]',
             ).matches(":disabled"),
         ).toBe(true);
         expect(button("Cancel").disabled).toBe(true);

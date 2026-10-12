@@ -28,6 +28,22 @@ export type BudgetSort = {
     direction: "asc" | "desc";
 } | null;
 
+/** Match the monthly budget total; filtering must not change an expense's share. */
+export function budgetExpenseShare(
+    entry: RoutedEntry,
+    plan: AllocationPlan,
+): number | null {
+    if (
+        entry.direction !== "expense" ||
+        !entry.active ||
+        entry.currency !== plan.currency ||
+        entry.monthlyAmount === null ||
+        plan.monthlyExpenses <= 0
+    )
+        return null;
+    return (entry.monthlyAmount / plan.monthlyExpenses) * 100;
+}
+
 export function budgetGroups(
     plan: AllocationPlan,
     categories: string[],
@@ -63,6 +79,10 @@ export function budgetGroups(
         column: NonNullable<BudgetSort>["column"],
     ): string | number => {
         switch (column) {
+            case "amount":
+                return entry.amount ?? -Infinity;
+            case "percent":
+                return budgetExpenseShare(entry, plan) ?? -Infinity;
             case "monthly":
             case "weekly":
             case "yearly":

@@ -19,7 +19,8 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { money } from "@/lib/wealth/format";
+import { budgetExpenseShare } from "@/lib/wealth/budget-view";
+import { money, percent } from "@/lib/wealth/format";
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
@@ -33,13 +34,18 @@ function AmountInput({
     showCents,
 }: {
     entry: RoutedEntry;
-    period: keyof typeof periodFactor;
+    period: "amount" | keyof typeof periodFactor;
     showCents: boolean;
 }) {
     const editor = useBudgetEditor();
+    const factor =
+        period === "amount"
+            ? ANNUAL_PAYMENTS[entry.frequency]
+            : periodFactor[period];
     const value =
-        ((entry.amount ?? 0) * ANNUAL_PAYMENTS[entry.frequency]) /
-        periodFactor[period];
+        period === "amount"
+            ? (entry.amount ?? 0)
+            : ((entry.amount ?? 0) * ANNUAL_PAYMENTS[entry.frequency]) / factor;
     const [text, setText] = useState<string | null>(null);
     const key = `${entry.id}:${period}`;
     const setInvalid = editor.setInvalidAmount;
@@ -53,12 +59,12 @@ function AmountInput({
             max={
                 Math.floor(
                     ((1_000_000_000 * ANNUAL_PAYMENTS[entry.frequency]) /
-                        periodFactor[period]) *
+                        factor) *
                         100,
                 ) / 100
             }
             step="0.01"
-            aria-label={`${entry.name} ${period} amount in ${entry.currency}`}
+            aria-label={`${entry.name} ${period === "amount" ? "payment" : period} amount in ${entry.currency}`}
             className="h-10 w-28 min-w-20 text-right text-sm tabular-nums invalid:border-red-600"
             value={text ?? value.toFixed(showCents ? 2 : 0)}
             onFocus={() => setText(value.toFixed(2))}
@@ -80,8 +86,7 @@ function AmountInput({
                     return;
                 const perPayment =
                     Math.round(
-                        ((amount * periodFactor[period]) /
-                            ANNUAL_PAYMENTS[entry.frequency] +
+                        ((amount * factor) / ANNUAL_PAYMENTS[entry.frequency] +
                             Number.EPSILON) *
                             100,
                     ) / 100;
@@ -121,6 +126,7 @@ export function BudgetGridRow({
         (account) => account.id === entry.accountId,
     );
     const status = entry.matching?.status ?? "needs_matching";
+    const expenseShare = budgetExpenseShare(entry, plan);
     return (
         <tr
             ref={ref}
@@ -185,7 +191,10 @@ export function BudgetGridRow({
                     key={column}
                     className={cn(
                         "px-3 py-1.5",
-                        column in periodFactor && "text-right tabular-nums",
+                        (column in periodFactor ||
+                            column === "amount" ||
+                            column === "percent") &&
+                            "text-right tabular-nums",
                     )}
                 >
                     {column === "merchant" && (
@@ -201,7 +210,18 @@ export function BudgetGridRow({
                             {PLAN_FREQUENCIES[entry.frequency]}
                         </span>
                     )}
-                    {(column === "monthly" ||
+                    {column === "percent" && (
+                        <span
+                            className="whitespace-nowrap"
+                            title="Share of total monthly budget spending"
+                        >
+                            {expenseShare === null
+                                ? "–"
+                                : percent(expenseShare)}
+                        </span>
+                    )}
+                    {(column === "amount" ||
+                        column === "monthly" ||
                         column === "weekly" ||
                         column === "yearly") &&
                         (editor.editing && entry.budget ? (
@@ -221,11 +241,13 @@ export function BudgetGridRow({
                                 {entry.amount === null
                                     ? "Not set"
                                     : money(
-                                          (entry.amount *
-                                              ANNUAL_PAYMENTS[
-                                                  entry.frequency
-                                              ]) /
-                                              periodFactor[column],
+                                          column === "amount"
+                                              ? entry.amount
+                                              : (entry.amount *
+                                                    ANNUAL_PAYMENTS[
+                                                        entry.frequency
+                                                    ]) /
+                                                    periodFactor[column],
                                           entry.currency,
                                           !(plan.editor?.showCents ?? true),
                                       )}

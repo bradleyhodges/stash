@@ -10,7 +10,9 @@ export const BUDGET_PRIORITIES = {
 export type BudgetPriority = keyof typeof BUDGET_PRIORITIES;
 export const BUDGET_COLUMNS = [
     "merchant",
+    "amount",
     "cadence",
+    "percent",
     "monthly",
     "weekly",
     "yearly",
@@ -19,7 +21,15 @@ export const BUDGET_COLUMNS = [
     "status",
 ] as const;
 export type BudgetColumn = (typeof BUDGET_COLUMNS)[number];
-export const DEFAULT_BUDGET_COLUMNS: BudgetColumn[] = [...BUDGET_COLUMNS];
+export const DEFAULT_BUDGET_COLUMNS: BudgetColumn[] = [
+    "merchant",
+    "amount",
+    "cadence",
+    "percent",
+    "account",
+    "priority",
+    "status",
+];
 export const DEFAULT_BUDGET_PRIORITY: BudgetPriority = "flexible";
 export interface BudgetEditorState {
     revision: string;

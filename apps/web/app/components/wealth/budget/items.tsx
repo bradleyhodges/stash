@@ -265,7 +265,7 @@ export function BudgetItems({
                                                         onClick={() =>
                                                             sortBy(key)
                                                         }
-                                                        className={`flex min-h-10 items-center gap-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary ${["monthly", "weekly", "yearly"].includes(key) ? "ml-auto" : ""}`}
+                                                        className={`flex min-h-10 items-center gap-1 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary ${["amount", "percent", "monthly", "weekly", "yearly"].includes(key) ? "ml-auto" : ""}`}
                                                     >
                                                         {label}
                                                         {sort?.column === key &&

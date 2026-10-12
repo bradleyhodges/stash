@@ -19,6 +19,8 @@ import {
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
 export const columnLabels: Record<BudgetColumn, string> = {
+    amount: "Amount",
+    percent: "Percent",
     merchant: "Payee / merchant",
     cadence: "Cadence",
     monthly: "Monthly",

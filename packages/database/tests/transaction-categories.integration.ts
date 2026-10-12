@@ -38,6 +38,7 @@ async function main() {
                 create table public.redbark_transaction(id text, account_id text, user_redbark_id text, deleted_at timestamptz);
                 create table public.wealth_budget(id text primary key);
                 create table public.budget_editor_state("user" text primary key,revision text default 'initial',category_order text[] default '{}',item_order text[] default '{}',visible_columns text[] default '{monthly,weekly}',updated_at timestamptz,check(cardinality(category_order)<=100 and cardinality(item_order)<=1000));
+                alter table public.budget_editor_state add constraint budget_editor_state_visible_columns_check check (visible_columns <@ array['merchant','cadence','monthly','weekly','yearly','account','priority','status']);
             `);
             const relational = await migration(
                 "20261008074251_redbark_relational_resources.sql",
@@ -607,6 +608,63 @@ async function main() {
                     itemOrder: ["budget:new-manual"],
                 },
                 "no-feed",
+            );
+            await sql`insert into public."User" values ('columns-default'),('columns-custom'),('columns-new')`;
+            await sql`insert into public.budget_editor_state("user",visible_columns) values ('columns-default',array['merchant','cadence','monthly','weekly','yearly','account','priority','status']),('columns-custom',array['monthly','account'])`;
+            await sql.unsafe(
+                await migration(
+                    "20261012075359_budget_item_amount_columns.sql",
+                ),
+            );
+            const newDefault = [
+                "merchant",
+                "amount",
+                "cadence",
+                "percent",
+                "account",
+                "priority",
+                "status",
+            ];
+            assert.deepEqual(
+                (
+                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-default'`
+                )[0].visible_columns,
+                newDefault,
+            );
+            assert.deepEqual(
+                (
+                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-custom'`
+                )[0].visible_columns,
+                ["amount", "percent", "monthly", "account"],
+            );
+            await sql`insert into public.budget_editor_state("user") values ('columns-new')`;
+            assert.deepEqual(
+                (
+                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-new'`
+                )[0].visible_columns,
+                newDefault,
+            );
+            await budgetRun(
+                {
+                    action: "preferences.save",
+                    visibleColumns: ["amount", "cadence", "percent", "weekly"],
+                },
+                "columns-new",
+            );
+            assert.deepEqual(
+                (
+                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-new'`
+                )[0].visible_columns,
+                ["amount", "cadence", "percent", "weekly"],
+            );
+            await assert.rejects(
+                () =>
+                    sql.savepoint(async (tx) => {
+                        await tx`update public.budget_editor_state set visible_columns=array['unknown'] where "user"='columns-new'`;
+                    }),
+                (error: unknown) =>
+                    error instanceof postgres.PostgresError &&
+                    error.code === "23514",
             );
             console.log(
                 "Verified live category migration, exact labels, hierarchy, ownership, invoker grants, legacy updates, transaction writers and budget save boundaries in a disposable database.",
