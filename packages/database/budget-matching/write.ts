@@ -6,6 +6,7 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { transactionIdentityInput } from "./inputs";
 import {
     isBillCharge,
     matchesBillConditions,
@@ -168,7 +169,7 @@ export async function saveBillRuleInTransaction(
     return requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.budget_matching_rule ${sql({ id: rule.id, user, source_key: rule.sourceKey, name: rule.name, enabled: rule.enabled, currency: rule.currency, conditions, seed_transactions: sql.json(rule.seedTransactions.map((i) => ({ ...i }))) })} on conflict(id) do update set source_key=excluded.source_key,name=excluded.name,enabled=excluded.enabled,currency=excluded.currency,conditions=excluded.conditions,seed_transactions=excluded.seed_transactions,updated_at=now() where budget_matching_rule."user"=${user} returning id`,
+        >`insert into public.budget_matching_rule ${sql({ id: rule.id, user, source_key: rule.sourceKey, name: rule.name, enabled: rule.enabled, currency: rule.currency, conditions, seed_transactions: sql.json(rule.seedTransactions.map(transactionIdentityInput)) })} on conflict(id) do update set source_key=excluded.source_key,name=excluded.name,enabled=excluded.enabled,currency=excluded.currency,conditions=excluded.conditions,seed_transactions=excluded.seed_transactions,updated_at=now() where budget_matching_rule."user"=${user} returning id`,
         "Rule is unavailable",
     ).id;
 }

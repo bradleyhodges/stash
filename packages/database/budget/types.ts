@@ -1,3 +1,4 @@
+import type { RecordLink } from "../records/links";
 import type { Budget, Frequency } from "../wealth/types";
 
 export type PlanSource = "employment" | "rental" | "liability" | "budget";
@@ -12,6 +13,13 @@ export type PlanSchedule =
 
 /** A reference to the original record, never a copied budget row. */
 export interface PlanEntry {
+    links?: {
+        source: RecordLink;
+        account?: RecordLink | null;
+        funding?: RecordLink | null;
+        property?: RecordLink | null;
+        employer?: RecordLink | null;
+    };
     id: string;
     sourceId: string;
     source: PlanSource;

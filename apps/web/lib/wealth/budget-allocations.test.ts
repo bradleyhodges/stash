@@ -74,6 +74,68 @@ function present<T>(value: T | null): T {
 const cents = (amount: number) => Math.round(amount * 100);
 
 describe("connected savings allocations", () => {
+    it("exposes source, funding, account and goal identities in the resolved plan", () => {
+        const plan = allocateBudget(
+            source(),
+            [assignment("rent", "bills", "budget:salary")],
+            [allocation({ goalId: goal.id })],
+            accounts,
+            [goal],
+        );
+        expect(plan.entries[1]).toMatchObject({
+            sourceId: "rent",
+            href: "/budget/rent",
+            links: {
+                source: { type: "budget", id: "rent", href: "/budget/rent" },
+                funding: {
+                    type: "budget",
+                    id: "salary",
+                    href: "/budget/salary",
+                },
+                account: {
+                    type: "account",
+                    id: "bills",
+                    href: "/accounts/bills",
+                },
+            },
+        });
+        expect(plan.allocations[0]).toMatchObject({
+            href: `/budget/allocations/${allocation().id}`,
+            links: {
+                account: {
+                    type: "account",
+                    id: "savings",
+                    href: "/accounts/savings",
+                },
+                goal: { type: "goal", id: goal.id, href: `/goals/${goal.id}` },
+            },
+        });
+        const payday = present(paydayPlan(plan, "budget:salary"));
+        expect(
+            payday.destinations.find((d) => d.accountId === "bills"),
+        ).toMatchObject({
+            links: { account: { id: "bills", href: "/accounts/bills" } },
+            items: [{ link: { id: "rent", href: "/budget/rent" } }],
+        });
+    });
+
+    it("keeps unavailable destinations unresolved without inventing record links", () => {
+        const plan = allocateBudget(
+            source(),
+            [assignment("rent", "unknown", "budget:missing")],
+            [allocation({ accountId: "unknown", goalId: "missing" })],
+            accounts,
+            [goal],
+        );
+        expect(plan.entries[1].links).toMatchObject({
+            account: null,
+            funding: null,
+        });
+        expect(plan.allocations[0].links).toEqual({
+            account: null,
+            goal: null,
+        });
+    });
     it("reserves fixed, percentage and remainder savings without counting them as expenses or existing wealth", () => {
         const plan = allocateBudget(
             source(),

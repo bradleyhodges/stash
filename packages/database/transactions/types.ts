@@ -1,6 +1,8 @@
+import type { RecordKind, RecordLink } from "../records/links";
 import type { Frequency } from "../wealth/types";
 
 export interface Transaction {
+    links?: { account: RecordLink };
     id: string;
     connectionId: string;
     accountId: string;
@@ -24,7 +26,13 @@ export interface Transaction {
         kind: "transfer" | "salary" | "rental" | "bill";
         logo: string | null;
         /** The named record in the title, when it has an owned destination. */
-        link?: { prefix: string; name: string; href: string };
+        link?: {
+            prefix: string;
+            name: string;
+            href: string;
+            id?: string;
+            type?: RecordKind;
+        };
     };
 }
 export interface TransactionRule {
@@ -39,6 +47,8 @@ export interface TransactionRule {
     enabled: boolean;
 }
 export interface RecurringSuggestion {
+    accountId?: string;
+    links?: { account: RecordLink };
     key: string;
     name: string;
     accountName: string;
@@ -56,7 +66,12 @@ export interface TransactionState {
     transactions: Transaction[];
     rules: TransactionRule[];
     categories: TransactionCategory[];
-    accounts: { id: string; name: string; lastFour?: string | null }[];
+    accounts: {
+        id: string;
+        href?: string;
+        name: string;
+        lastFour?: string | null;
+    }[];
     page: number;
     limit: number;
     total: number;

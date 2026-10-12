@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import type { WealthCommand } from "./types";
 
 const id = z.string().min(1).max(128);
@@ -333,6 +334,15 @@ export const wealthStateSchema = z.object({
     assets: z.array(
         asset.extend({
             id,
+            href: recordHrefSchema.optional(),
+            links: z
+                .object({
+                    liabilities: z.array(recordLinkSchema),
+                    registration: recordLinkSchema.nullable(),
+                    insurance: recordLinkSchema.nullable(),
+                    servicing: recordLinkSchema.nullable(),
+                })
+                .optional(),
             liabilityIds: links,
             vehicle: vehicleDetails.optional(),
             property: propertyDetails.optional(),
@@ -342,6 +352,10 @@ export const wealthStateSchema = z.object({
     liabilities: z.array(
         liability.extend({
             id,
+            href: recordHrefSchema.optional(),
+            links: z
+                .object({ account: recordLinkSchema.nullable() })
+                .optional(),
             effectiveBalance: numeric.nullable(),
             bankObservedAt: z.string().nullable(),
             bankFreshness: z.string().nullable(),
@@ -351,6 +365,7 @@ export const wealthStateSchema = z.object({
     accounts: z.array(
         z.object({
             id,
+            href: recordHrefSchema.optional(),
             name: z.string(),
             nickname: z.string().nullable().optional(),
             bankName: z.string().optional(),
@@ -364,10 +379,11 @@ export const wealthStateSchema = z.object({
             observedAt: z.string().nullable(),
         }),
     ),
-    budgets: z.array(budget.extend({ id })),
+    budgets: z.array(budget.extend({ id, href: recordHrefSchema.optional() })),
     holdings: z.array(
         z.object({
             id,
+            href: recordHrefSchema.optional(),
             symbol: z.string(),
             name: z.string(),
             type: investmentType,
@@ -381,6 +397,7 @@ export const wealthStateSchema = z.object({
         z.object({
             id,
             holdingId: id,
+            links: z.object({ holding: recordLinkSchema }).optional(),
             holdingName: z.string(),
             currency,
             side: z.enum(["buy", "sell"]),
@@ -394,6 +411,7 @@ export const wealthStateSchema = z.object({
         z.object({
             id,
             holdingId: id,
+            links: z.object({ holding: recordLinkSchema }).optional(),
             holdingName: z.string(),
             currency,
             amount: numeric,
@@ -402,11 +420,14 @@ export const wealthStateSchema = z.object({
             date,
         }),
     ),
-    superAccounts: z.array(account.extend({ id })),
+    superAccounts: z.array(
+        account.extend({ id, href: recordHrefSchema.optional() }),
+    ),
     superContributions: z.array(
         z.object({
             id,
             accountId: id,
+            links: z.object({ super: recordLinkSchema }).optional(),
             accountName: z.string(),
             currency,
             type: z.enum(["employer", "salary-sacrifice", "personal"]),
@@ -415,7 +436,7 @@ export const wealthStateSchema = z.object({
             date,
         }),
     ),
-    goals: z.array(goal.extend({ id })),
+    goals: z.array(goal.extend({ id, href: recordHrefSchema.optional() })),
     snapshots: z.array(
         z.object({
             id,
@@ -432,6 +453,7 @@ export const wealthStateSchema = z.object({
         z.object({
             id,
             liabilityId: id,
+            links: z.object({ liability: recordLinkSchema }).optional(),
             liabilityName: z.string(),
             currency,
             principal: numeric,
@@ -444,6 +466,7 @@ export const wealthStateSchema = z.object({
         z.object({
             id,
             assetId: id,
+            links: z.object({ asset: recordLinkSchema }).optional(),
             assetName: z.string(),
             currency,
             kind,

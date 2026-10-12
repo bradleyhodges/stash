@@ -1,4 +1,5 @@
 import type { BillMatchingStatus } from "../budget-matching/types";
+import type { RecordLink } from "../records/links";
 import type { BankAccount, Goal } from "../wealth/types";
 import type { BudgetEditorState, BudgetPriority } from "./editor-types";
 import type { BudgetPlan, PlanEntry } from "./types";
@@ -30,7 +31,13 @@ export interface SavingsAllocation {
 }
 export type PlanAccount = Pick<
     BankAccount,
-    "id" | "name" | "currency" | "institution" | "type" | "institutionLogo"
+    | "id"
+    | "href"
+    | "name"
+    | "currency"
+    | "institution"
+    | "type"
+    | "institutionLogo"
 >;
 export type RoutedEntry = PlanEntry & {
     priority?: BudgetPriority;
@@ -41,6 +48,8 @@ export type RoutedEntry = PlanEntry & {
     fundingSourceKey: string | null;
 };
 export interface ResolvedAllocation extends SavingsAllocation {
+    href?: string;
+    links?: { account: RecordLink | null; goal: RecordLink | null };
     monthlyAmount: number | null;
     issue: string | null;
     goalName: string | null;
@@ -56,12 +65,18 @@ export interface AllocationPlan extends BudgetPlan {
     monthlyUnallocated: number | null;
 }
 export interface TransferDestination {
+    links?: { account: RecordLink | null };
     accountId: string | null;
     accountName: string;
     amount: number;
     expenseAmount: number;
     savingsAmount: number;
-    items: { name: string; amount: number; saving: boolean }[];
+    items: {
+        name: string;
+        amount: number;
+        saving: boolean;
+        link?: RecordLink;
+    }[];
 }
 export interface PaydayPlan {
     income: RoutedEntry;

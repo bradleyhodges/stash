@@ -1,3 +1,4 @@
+import { recordLink } from "@repo/database/records/links";
 import type { Transaction } from "./types";
 
 export interface TransferAccount {
@@ -110,7 +111,7 @@ export function transferPresentation(
             link: {
                 prefix,
                 name: counterpart?.name ?? row.accountName,
-                href: `/accounts#${encodeURIComponent(`account-${destination.id}`)}`,
+                ...recordLink("account", destination.id),
             },
         }),
     };

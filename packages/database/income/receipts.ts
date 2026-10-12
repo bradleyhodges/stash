@@ -1,6 +1,7 @@
 import "server-only";
 import { fromMinorUnits } from "../money";
 import { collectRows, pageRows, queryTimeout } from "../query";
+import { recordLink } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import { stripeMajor } from "../stripe/money";
 import {
@@ -349,9 +350,28 @@ export async function classifyIncomeCandidates(
                 target,
             );
     }
-    const rules = c.rules.map(ruleDto);
+    const rules = c.rules.map((r) => ruleDto(r, c.stripe));
     return candidates
-        .map((r) => classifyReceipt(r, rules, assigned, targets))
+        .map((r) => {
+            const receipt = classifyReceipt(r, rules, assigned, targets);
+            return {
+                ...receipt,
+                links: {
+                    account:
+                        receipt.source.provider === "bank"
+                            ? recordLink("account", receipt.source.accountId)
+                            : null,
+                    stripe:
+                        receipt.source.provider === "stripe"
+                            ? recordLink("stripe", receipt.source.connectionId)
+                            : null,
+                    target:
+                        receipt.target && "id" in receipt.target
+                            ? recordLink(receipt.target.type, receipt.target.id)
+                            : null,
+                },
+            };
+        })
         .sort((a, b) =>
             a.date === b.date
                 ? sourceKey(a.source) < sourceKey(b.source)

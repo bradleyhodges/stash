@@ -270,7 +270,13 @@ describe("owned cached cash flow", () => {
         );
         const flow = await readCashFlow("owner", filters);
         expect(flow.coverage.transfers).toBe(1);
-        expect(flow.categories).toEqual([
+        expect(flow.categories[0].links).toEqual({
+            accounts: [
+                { type: "account", id: "account", href: "/accounts/account" },
+            ],
+            sources: [],
+        });
+        expect(flow.categories).toMatchObject([
             { name: "Dining", amount: 1, count: 1 },
             { name: "Groceries", amount: 1, count: 1 },
         ]);

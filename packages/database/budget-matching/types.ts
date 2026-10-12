@@ -1,6 +1,8 @@
+import type { RecordLink } from "../records/links";
 import type { Transaction } from "../transactions/types";
 
 export interface TransactionIdentity {
+    links?: { account: RecordLink };
     connectionId: string;
     accountId: string;
     transactionId: string;
@@ -16,6 +18,7 @@ export interface BillConditions {
     descriptionKeywords: string[];
 }
 export interface BillMatchingRule extends BillConditions {
+    links?: { source: RecordLink | null };
     id: string;
     sourceKey: string;
     name: string;

@@ -25,6 +25,49 @@ const row = (
     category = "Groceries",
 ): FlowEntry => ({ cents, source, category, date: "2026-10-02" });
 describe("cash-flow accounting", () => {
+    it("retains distinct accounts and source records when aggregating equal labels", () => {
+        const account = {
+            type: "account",
+            id: "bank",
+            href: "/accounts/bank",
+        } as const;
+        const source = {
+            type: "employment",
+            id: "job",
+            href: "/income/employment/job",
+        } as const;
+        const entry = { ...row(100, "employment"), links: { account, source } };
+        const flow = aggregateCashFlow(
+            [
+                entry,
+                entry,
+                {
+                    ...entry,
+                    links: {
+                        account: {
+                            ...account,
+                            id: "other",
+                            href: "/accounts/other",
+                        },
+                        source,
+                    },
+                },
+            ],
+            q,
+            coverage,
+        );
+        expect(flow.sources[0]).toMatchObject({
+            amount: 3,
+            count: 3,
+            links: {
+                accounts: [
+                    account,
+                    { ...account, id: "other", href: "/accounts/other" },
+                ],
+                sources: [source],
+            },
+        });
+    });
     it("keeps decimal totals exact and distinguishes sources from expenses", () => {
         const flow = aggregateCashFlow(
             [
@@ -44,7 +87,7 @@ describe("cash-flow accounting", () => {
             count: 5,
             interval: "day",
         });
-        expect(flow.sources).toEqual([
+        expect(flow.sources).toMatchObject([
             { name: "Rental income", amount: 0.2, count: 1 },
             { name: "Employment", amount: 0.1, count: 1 },
             { name: "Other credits", amount: 0.05, count: 1 },

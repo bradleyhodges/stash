@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RecordLink } from "../records/links";
 import {
     filterInstant,
     selectionFields,
@@ -21,6 +22,7 @@ export const cashFlowFilters = z
     );
 export type CashFlowFilters = z.infer<typeof cashFlowFilters>;
 export interface FlowEntry {
+    links?: { account: RecordLink | null; source: RecordLink | null };
     date: string;
     /** AUD cents, keeping accumulation exact. */
     cents: number;
@@ -28,6 +30,7 @@ export interface FlowEntry {
     source: "employment" | "rental" | "other";
 }
 export interface FlowAmount {
+    links?: { accounts: RecordLink[]; sources: RecordLink[] };
     name: string;
     amount: number;
     count: number;
@@ -111,8 +114,14 @@ export function aggregateCashFlow(
             outflow: 0n,
         });
     }
-    const sources = new Map<string, { cents: bigint; count: number }>();
-    const categories = new Map<string, { cents: bigint; count: number }>();
+    type Group = {
+        cents: bigint;
+        count: number;
+        accounts: Map<string, RecordLink>;
+        sources: Map<string, RecordLink>;
+    };
+    const sources = new Map<string, Group>();
+    const categories = new Map<string, Group>();
     let inflow = 0n,
         outflow = 0n,
         count = 0;
@@ -137,7 +146,19 @@ export function aggregateCashFlow(
                   other: "Other credits",
               }[row.source]
             : row.category || "Uncategorised";
-        const group = map.get(key) ?? { cents: 0n, count: 0 };
+        const group = map.get(key) ?? {
+            cents: 0n,
+            count: 0,
+            accounts: new Map<string, RecordLink>(),
+            sources: new Map<string, RecordLink>(),
+        };
+        if (row.links?.account)
+            group.accounts.set(row.links.account.id, row.links.account);
+        if (row.links?.source)
+            group.sources.set(
+                `${row.links.source.type}:${row.links.source.id}`,
+                row.links.source,
+            );
         group.cents += amount;
         group.count++;
         map.set(key, group);
@@ -163,6 +184,10 @@ export function aggregateCashFlow(
                 name,
                 amount: major(value.cents),
                 count: value.count,
+                links: {
+                    accounts: [...value.accounts.values()],
+                    sources: [...value.sources.values()],
+                },
             }))
             .sort(
                 (a, b) => b.amount - a.amount || a.name.localeCompare(b.name),

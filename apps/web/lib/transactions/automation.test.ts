@@ -95,6 +95,16 @@ describe("recurring suggestions", () => {
         expect(result).toHaveLength(1);
         expect(result[0].nextDue).toBe("2026-10-31");
         expect(result[0].frequency).toBe("month");
+        expect(result[0]).toMatchObject({
+            accountId: "account",
+            links: {
+                account: {
+                    type: "account",
+                    id: "account",
+                    href: "/accounts/account",
+                },
+            },
+        });
     });
     it("does not mistake irregular shopping, transfers, stale or pending payments for bills", () => {
         expect(

@@ -1,6 +1,7 @@
 import "server-only";
 import { fromMinorUnits } from "../money";
 import { collectRows, queryTimeout } from "../query";
+import { recordHref } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import { accountDisplayName } from "./account-name";
 import type { BankAccount } from "./types";
@@ -9,10 +10,11 @@ import type { BankAccount } from "./types";
 export async function readBankAccounts(
     userId: string,
     db?: SupabaseClient,
+    accountId?: string,
 ): Promise<BankAccount[]> {
     const client = db ?? (await createSupabaseServiceClient());
-    const accounts = await collectRows((from, to) =>
-        client
+    const accounts = await collectRows((from, to) => {
+        const query = client
             .from("redbark_account")
             .select(
                 "id,name,nickname,type,currency,institution_name,account_number,institution_logo,user_redbark_id,user_redbark!redbark_account_owner_fkey!inner(user),redbark_balance!redbark_balance_user_redbark_id_account_id_fkey(current_amount,currency,freshness,observed_at,deleted_at)",
@@ -21,9 +23,11 @@ export async function readBankAccounts(
             .eq("user_redbark.user", userId)
             .is("deleted_at", null)
             .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-    );
+            .range(from, to);
+        return (
+            accountId === undefined ? query : query.eq("id", accountId)
+        ).abortSignal(queryTimeout());
+    });
     return accounts.map((row) => {
         const balance = row.redbark_balance?.deleted_at
             ? null
@@ -35,6 +39,7 @@ export async function readBankAccounts(
         ).toUpperCase();
         return {
             id: row.id,
+            href: recordHref("account", row.id),
             name: accountDisplayName(row),
             bankName: row.name ?? "Bank account",
             nickname: row.nickname,

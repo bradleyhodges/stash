@@ -1,3 +1,4 @@
+import { type RecordLink, recordHref, recordLink } from "../records/links";
 import type { Goal } from "../wealth/types";
 import type {
     AllocationPlan,
@@ -25,8 +26,29 @@ export function allocateBudget(
     const assigned = new Map(assignments.map((row) => [row.sourceKey, row]));
     const entries: RoutedEntry[] = plan.entries.map((entry) => {
         const assignment = assigned.get(entry.id);
+        const accountId =
+            entry.source === "employment" || entry.source === "rental"
+                ? (incomeAccounts[entry.id] ?? null)
+                : (assignment?.accountId ?? null);
+        const funding =
+            entry.direction === "expense"
+                ? plan.entries.find(
+                      (e) => e.id === assignment?.fundingSourceKey,
+                  )
+                : undefined;
         return {
             ...entry,
+            links: {
+                ...entry.links,
+                source: recordLink(entry.source, entry.sourceId),
+                account:
+                    accountId && accounts.some((a) => a.id === accountId)
+                        ? recordLink("account", accountId)
+                        : null,
+                funding: funding
+                    ? recordLink(funding.source, funding.sourceId)
+                    : null,
+            },
             priority: assignment?.priority ?? "flexible",
             category:
                 assignment?.category ??
@@ -67,6 +89,15 @@ export function allocateBudget(
                   : 0;
         return {
             ...allocation,
+            href: recordHref("allocation", allocation.id),
+            links: {
+                account:
+                    allocation.accountId &&
+                    accounts.some((a) => a.id === allocation.accountId)
+                        ? recordLink("account", allocation.accountId)
+                        : null,
+                goal: goal ? recordLink("goal", goal.id) : null,
+            },
             goalName: goal?.name ?? null,
             goalRemaining: remaining === null ? null : remaining / 100,
             issue,
@@ -102,8 +133,11 @@ export function allocateBudget(
     return {
         ...plan,
         entries,
-        accounts,
-        goals,
+        accounts: accounts.map((a) => ({
+            ...a,
+            href: recordHref("account", a.id),
+        })),
+        goals: goals.map((g) => ({ ...g, href: recordHref("goal", g.id) })),
         allocations: resolved,
         monthlySavings: savings / 100,
         monthlyUnallocated:
@@ -168,6 +202,7 @@ export function paydayPlan(
         accountId: string | null;
         monthlyCents: number;
         saving: boolean;
+        link: RecordLink;
     }[] = [];
     const remaining = splitCents(
         cents(weights.reduce((sum, value) => sum + value, 0)),
@@ -208,6 +243,7 @@ export function paydayPlan(
         if (shares[incomeIndex] > 0)
             items.push({
                 name: expense.name,
+                link: recordLink(expense.source, expense.sourceId),
                 accountId: expense.accountId,
                 monthlyCents: shares[incomeIndex],
                 saving: false,
@@ -227,6 +263,7 @@ export function paydayPlan(
         if (amount > 0)
             items.push({
                 name: allocation.name,
+                link: recordLink("allocation", allocation.id),
                 accountId: allocation.accountId,
                 monthlyCents: amount,
                 saving: true,
@@ -249,6 +286,9 @@ export function paydayPlan(
         const key = account?.id ?? "unassigned";
         const destination = grouped.get(key) ?? {
             accountId: account?.id ?? null,
+            links: {
+                account: account ? recordLink("account", account.id) : null,
+            },
             accountName: account?.name ?? "Needs an account",
             amount: 0,
             expenseAmount: 0,
@@ -260,6 +300,7 @@ export function paydayPlan(
             name: item.name,
             amount,
             saving: item.saving,
+            link: item.link,
         });
         destination.amount = (cents(destination.amount) + perPay[index]) / 100;
         if (item.saving)

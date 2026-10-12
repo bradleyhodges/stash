@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import type { IncomeCommand, IncomeReceipts, IncomeState } from "./types";
 
 const id = z.string().min(1).max(128);
@@ -289,6 +290,7 @@ const pageSchema = z.object({
 });
 const employerDtoSchema = z.object({
     id,
+    href: recordHrefSchema.optional(),
     legalName: z.string(),
     abn: z.string().nullable(),
     domain: z.string().nullable(),
@@ -297,23 +299,44 @@ const employerDtoSchema = z.object({
 const employmentDtoSchema = z.object({
     ...employmentFields,
     id,
+    href: recordHrefSchema.optional(),
+    links: z
+        .object({
+            account: recordLinkSchema.nullable(),
+            employer: recordLinkSchema.nullable(),
+        })
+        .optional(),
     employerId: id.nullable(),
     employerName: z.string().nullable(),
     employer: employerDtoSchema.nullable(),
 });
 const rentalDtoSchema = rentalInputSchema.safeExtend({
     id,
+    href: recordHrefSchema.optional(),
+    links: z
+        .object({
+            account: recordLinkSchema.nullable(),
+            property: recordLinkSchema,
+        })
+        .optional(),
     propertyName: z.string(),
 });
 const accountDtoSchema = z.object({
     id,
+    href: recordHrefSchema.optional(),
     connectionId: id,
     name: z.string(),
     currency: z.string(),
 });
-const propertyDtoSchema = z.object({ id, name: z.string(), currency });
+const propertyDtoSchema = z.object({
+    id,
+    href: recordHrefSchema.optional(),
+    name: z.string(),
+    currency,
+});
 const stripeDtoSchema = z.object({
     id: z.uuid(),
+    href: recordHrefSchema.optional(),
     accountId: id,
     name: z.string(),
     livemode: z.boolean(),
@@ -328,7 +351,20 @@ export const incomeStateSchema = z.object({
     employments: z.array(employmentDtoSchema),
     employers: z.array(employerDtoSchema),
     rentals: z.array(rentalDtoSchema),
-    rules: z.array(z.object({ ...ruleFields, id })),
+    rules: z.array(
+        z.object({
+            ...ruleFields,
+            id,
+            links: z
+                .object({
+                    account: recordLinkSchema.nullable(),
+                    stripe: recordLinkSchema.nullable(),
+                    stripeConnections: z.array(recordLinkSchema).optional(),
+                    target: recordLinkSchema.nullable(),
+                })
+                .optional(),
+        }),
+    ),
     accounts: z.array(accountDtoSchema),
     properties: z.array(propertyDtoSchema),
     stripeConnections: z.array(stripeDtoSchema),
@@ -362,6 +398,13 @@ export const incomeReceiptsSchema = z.object({
     receipts: z.array(
         z.object({
             source: sourceSchema,
+            links: z
+                .object({
+                    account: recordLinkSchema.nullable(),
+                    stripe: recordLinkSchema.nullable(),
+                    target: recordLinkSchema.nullable(),
+                })
+                .optional(),
             accountName: z.string(),
             date,
             description: z.string(),

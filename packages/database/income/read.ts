@@ -6,6 +6,7 @@ import {
     queryData,
     queryTimeout,
 } from "../query";
+import { recordHref, recordLink } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { accountDisplayName } from "../wealth/account-name";
@@ -26,6 +27,7 @@ const unique = <T extends { id: string }>(rows: T[]) => [
 ];
 export const employerDto = (r: Tables<"employer">): Employer => ({
     id: r.id,
+    href: recordHref("employer", r.id),
     legalName: r.legal_name ?? "Employer",
     abn: r.au_abn,
     domain: r.domain,
@@ -38,6 +40,13 @@ export function employmentDto(
     const employer = employers.find((e) => e.id === r.employer) ?? null;
     return {
         id: r.id,
+        href: recordHref("employment", r.id),
+        links: {
+            account: r.linked_pay_account
+                ? recordLink("account", r.linked_pay_account)
+                : null,
+            employer: employer ? recordLink("employer", employer.id) : null,
+        },
         employerId: r.employer,
         employerName: employer?.legalName ?? null,
         employer,
@@ -68,6 +77,13 @@ export function rentalDto(
 ): RentalIncome {
     return {
         id: r.id,
+        href: recordHref("rental", r.id),
+        links: {
+            account: r.linked_account
+                ? recordLink("account", r.linked_account)
+                : null,
+            property: recordLink("property", r.property_id),
+        },
         name: r.name,
         propertyId: r.property_id,
         propertyName,
@@ -80,11 +96,39 @@ export function rentalDto(
         linkedAccountId: r.linked_account,
     };
 }
-export function ruleDto(r: Tables<"income_rule">): IncomeRule {
+export function ruleDto(
+    r: Tables<"income_rule">,
+    stripe: Tables<"stripe_connection">[] = [],
+): IncomeRule {
     if (!["employment", "rental", "transfer"].includes(r.target_type))
         throw new DomainError("Income target is invalid", 503);
+    const connections =
+        r.provider === "stripe"
+            ? stripe.filter((c) =>
+                  r.connection_id
+                      ? c.id === r.connection_id
+                      : c.account_id === r.account_id,
+              )
+            : [];
+    const connection = connections.length === 1 ? connections[0] : undefined;
     return {
         id: r.id,
+        links: {
+            account:
+                r.provider === "bank" && r.account_id
+                    ? recordLink("account", r.account_id)
+                    : null,
+            stripe: connection ? recordLink("stripe", connection.id) : null,
+            stripeConnections: connections.map((c) =>
+                recordLink("stripe", c.id),
+            ),
+            target:
+                (r.target_type === "employment" ||
+                    r.target_type === "rental") &&
+                r.target_id
+                    ? recordLink(r.target_type, r.target_id)
+                    : null,
+        },
         name: r.name,
         provider: r.provider as IncomeRule["provider"],
         field: r.field as IncomeRule["field"],
@@ -106,6 +150,7 @@ export function ruleDto(r: Tables<"income_rule">): IncomeRule {
 export function stripeDto(r: Tables<"stripe_connection">): StripeConnection {
     return {
         id: r.id,
+        href: recordHref("stripe", r.id),
         accountId: r.account_id,
         name: r.name,
         livemode: r.livemode,
@@ -273,12 +318,14 @@ export async function readIncomeState(
     );
     const allAccounts = c.accounts.map((a) => ({
         id: a.id,
+        href: recordHref("account", a.id),
         connectionId: a.user_redbark_id,
         name: accountDisplayName(a),
         currency: (a.currency ?? "UNKNOWN").toUpperCase(),
     }));
     const allProperties = c.properties.map((p) => ({
         id: p.id,
+        href: recordHref("property", p.id),
         name: p.name ?? "Property",
         currency: p.currency,
     }));
@@ -297,7 +344,7 @@ export async function readIncomeState(
         rentals: c.rentalDtos.filter(
             (r) => !c.rentals.find((row) => row.id === r.id)?.deleted_at,
         ),
-        rules: c.rules.map(ruleDto),
+        rules: c.rules.map((r) => ruleDto(r, c.stripe)),
         accounts: allAccounts.filter(
             (a) => !c.accounts.find((row) => row.id === a.id)?.deleted_at,
         ),

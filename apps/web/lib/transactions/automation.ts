@@ -1,3 +1,4 @@
+import { recordLink } from "@repo/database/records/links";
 import type { Budget, Frequency } from "../wealth/types";
 import type { RecurringSuggestion, Transaction } from "./types";
 
@@ -175,6 +176,8 @@ export function detectRecurring(
             key,
             name: last.merchant || last.description,
             accountName: last.accountName,
+            accountId: last.accountId,
+            links: { account: recordLink("account", last.accountId) },
             direction: (last.amount ?? 0) > 0 ? "income" : "expense",
             currency: last.currency,
             amount: Math.round(amount * 100) / 100,

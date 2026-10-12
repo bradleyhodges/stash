@@ -1,4 +1,5 @@
 import type { Employment, RentalIncome } from "../income/types";
+import { recordHref, recordLink } from "../records/links";
 import type { Budget, Liability } from "../wealth/types";
 import { ANNUAL_PAYMENTS, recurringSchedule } from "./schedule";
 import type {
@@ -66,6 +67,11 @@ export function composeBudgetPlan(
     const add = (entry: Omit<PlanEntry, "monthlyAmount" | "active">) =>
         entries.push({
             ...entry,
+            href: recordHref(entry.source, entry.sourceId),
+            links: {
+                ...entry.links,
+                source: recordLink(entry.source, entry.sourceId),
+            },
             monthlyAmount:
                 entry.amount === null
                     ? null
@@ -84,7 +90,7 @@ export function composeBudgetPlan(
                 budget.direction === "income"
                     ? "Other income · managed in Budget"
                     : "Managed in Budget",
-            href: "/budget",
+            href: recordHref("budget", budget.id),
             direction: budget.direction,
             currency: budget.currency,
             amount: budget.amount,
@@ -94,7 +100,7 @@ export function composeBudgetPlan(
             endDate: null,
             schedule: recurringSchedule(budget.nextDue, budget.frequency),
             issue: null,
-            budget,
+            budget: { ...budget, href: recordHref("budget", budget.id) },
         });
     for (const job of inputs.employments) {
         // Ended roles without an end date cannot safely supply ongoing income.
@@ -108,7 +114,12 @@ export function composeBudgetPlan(
             source: "employment",
             name: job.employerName ?? "Employment",
             detail: "Take-home pay · after tax and deductions",
-            href: "/income?section=employment",
+            href: recordHref("employment", job.id),
+            links: {
+                source: recordLink("employment", job.id),
+                account: job.links?.account ?? null,
+                employer: job.links?.employer ?? null,
+            },
             direction: "income",
             currency: job.currency,
             amount: uncertain ? null : job.netPay,
@@ -130,7 +141,12 @@ export function composeBudgetPlan(
             source: "rental",
             name: rent.name,
             detail: `${rent.propertyName} · rent before costs`,
-            href: "/income?section=rental",
+            href: recordHref("rental", rent.id),
+            links: {
+                source: recordLink("rental", rent.id),
+                account: rent.links?.account ?? null,
+                property: recordLink("property", rent.propertyId),
+            },
             direction: "income",
             currency: rent.currency,
             amount: rent.amount,
@@ -150,7 +166,11 @@ export function composeBudgetPlan(
             source: "liability",
             name: loan.name,
             detail: "Loan repayment · principal and interest",
-            href: "/liabilities",
+            href: recordHref("liability", loan.id),
+            links: {
+                source: recordLink("liability", loan.id),
+                account: loan.links?.account ?? null,
+            },
             direction: "expense",
             currency: loan.currency,
             amount: missing ? null : loan.minimumPayment,

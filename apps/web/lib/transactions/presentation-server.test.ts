@@ -101,7 +101,9 @@ it("links matched bill charges to their source and preserves the bank descriptio
         link: {
             prefix: "Payment for",
             name: "Internet",
-            href: "/budget#budget-internet",
+            href: "/budget/internet",
+            id: "internet",
+            type: "budget",
         },
     });
     expect(result.description).toBe(charge.description);
@@ -130,12 +132,16 @@ it("uses existing income matches, property names and raw descriptions", async ()
     expect(rows[0].presentation?.link).toEqual({
         prefix: "Salary from",
         name: "Example Employer",
-        href: "/income?section=employment#employment-job",
+        href: "/income/employment/job",
+        id: "job",
+        type: "employment",
     });
     expect(rows[1].presentation?.link).toEqual({
         prefix: "Rental income for",
         name: "My property",
-        href: "/property#property-property",
+        href: "/property/property",
+        id: "property",
+        type: "property",
     });
     expect(rows[2].presentation?.link).toBeUndefined();
     expect(mocks.context).toHaveBeenCalledWith({}, "owner");

@@ -1,5 +1,6 @@
 import "server-only";
 import { collectRows, pageRows, queryData, queryTimeout } from "../query";
+import { recordHref, recordLink } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
@@ -19,6 +20,20 @@ export function propertyAsset(row: Tables<"property">): Asset {
     return {
         id: row.id,
         kind: "property",
+        href: recordHref("property", row.id),
+        links: {
+            liabilities: [
+                row.loan1_linked_liability,
+                row.loan2_linked_liability,
+                row.loan3_linked_liability,
+                row.loan4_linked_liability,
+            ]
+                .filter(defined)
+                .map((id) => recordLink("liability", id)),
+            registration: null,
+            insurance: null,
+            servicing: null,
+        },
         name: row.name ?? "Property",
         currency: row.currency,
         purchaseValue: row.wealth_purchase_value ?? row.purchase_value,
@@ -50,6 +65,21 @@ export function vehicleAsset(row: Tables<"vehicle">): Asset {
     return {
         id: row.id,
         kind: "vehicle",
+        href: recordHref("vehicle", row.id),
+        links: {
+            liabilities: [row.loan_linked_liability]
+                .filter(defined)
+                .map((id) => recordLink("liability", id)),
+            registration: row.registration_linked_budget
+                ? recordLink("budget", row.registration_linked_budget)
+                : null,
+            insurance: row.insurance_linked_budget
+                ? recordLink("budget", row.insurance_linked_budget)
+                : null,
+            servicing: row.servicing_linked_budget
+                ? recordLink("budget", row.servicing_linked_budget)
+                : null,
+        },
         name: row.name ?? "Vehicle",
         currency: row.currency,
         purchaseValue: row.wealth_purchase_value ?? row.purchase_value,
@@ -80,6 +110,15 @@ export function otherAsset(row: Tables<"other_asset">): Asset {
     return {
         id: row.id,
         kind: "other",
+        href: recordHref("asset", row.id),
+        links: {
+            liabilities: [row.linked_liability]
+                .filter(defined)
+                .map((id) => recordLink("liability", id)),
+            registration: null,
+            insurance: null,
+            servicing: null,
+        },
         name: row.name,
         currency: row.currency,
         purchaseValue: row.purchase_value,
@@ -98,6 +137,12 @@ export function liabilityDto(
     return {
         id: row.id,
         name: row.name ?? "Liability",
+        href: recordHref("liability", row.id),
+        links: {
+            account: row.linked_account
+                ? recordLink("account", row.linked_account)
+                : null,
+        },
         type: (row.wealth_type ??
             { car: "vehicle", credit_card: "credit", loan: "personal" }[
                 row.type as "car" | "credit_card" | "loan"
@@ -225,6 +270,7 @@ export function portfolioFromRows(
         .map((l) => liabilityDto(l, accounts));
     const holdingDtos: Holding[] = holdings.map((h) => ({
         id: h.id,
+        href: recordHref("holding", h.id),
         symbol: h.symbol,
         name: h.name,
         type: h.type as Holding["type"],
@@ -235,6 +281,7 @@ export function portfolioFromRows(
     }));
     const superAccounts = supers.map((s) => ({
         id: s.id,
+        href: recordHref("super", s.id),
         name: s.name,
         currency: s.currency,
         balance: s.balance,
@@ -354,6 +401,7 @@ export async function readWealth(
         const h = portfolio.holdings.find((h) => h.id === id);
         return {
             holdingId: id,
+            links: { holding: recordLink("holding", id) },
             holdingName: h?.name ?? "Investment",
             currency: h?.currency ?? "UNKNOWN",
         };
@@ -366,6 +414,7 @@ export async function readWealth(
         superAccounts: superAccounts.rows,
         budgets: (queryData(budgets) ?? []).map((b) => ({
             id: b.id,
+            href: recordHref("budget", b.id),
             name: b.name,
             direction: b.direction as "income" | "expense",
             amount: b.amount,
@@ -375,6 +424,7 @@ export async function readWealth(
         })),
         goals: (queryData(goals) ?? []).map((g) => ({
             id: g.id,
+            href: recordHref("goal", g.id),
             name: g.name,
             currency: g.currency,
             targetAmount: g.target_amount,
@@ -405,6 +455,7 @@ export async function readWealth(
             return {
                 id: c.id,
                 accountId: c.account_id,
+                links: { super: recordLink("super", c.account_id) },
                 accountName: a?.name ?? "Superannuation",
                 currency: a?.currency ?? "UNKNOWN",
                 type: c.type as "employer" | "salary-sacrifice" | "personal",
@@ -420,6 +471,7 @@ export async function readWealth(
             return {
                 id: p.id,
                 liabilityId: p.liability_id,
+                links: { liability: recordLink("liability", p.liability_id) },
                 liabilityName: l?.name ?? "Liability",
                 currency: l?.currency ?? "UNKNOWN",
                 principal: p.principal,
@@ -435,6 +487,14 @@ export async function readWealth(
             return {
                 id: v.id,
                 assetId: v.asset_id,
+                links: {
+                    asset: recordLink(
+                        v.kind === "other"
+                            ? "asset"
+                            : (v.kind as "property" | "vehicle"),
+                        v.asset_id,
+                    ),
+                },
                 assetName: a?.name ?? "Asset",
                 currency: a?.currency ?? "UNKNOWN",
                 kind: v.kind as Asset["kind"],

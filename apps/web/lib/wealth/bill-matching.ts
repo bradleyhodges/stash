@@ -1,5 +1,9 @@
 "use client";
 
+import {
+    billRuleInput,
+    transactionIdentityInput,
+} from "@repo/database/budget-matching/inputs";
 import type { BillMatchingCommand } from "@repo/database/budget-matching/schemas";
 import type {
     BillConditions,
@@ -70,7 +74,18 @@ export function useBillMatchingCommand() {
                 "Content-Type": "application/json",
                 "x-portal-csrf-token": csrfToken,
             },
-            body: JSON.stringify(command),
+            body: JSON.stringify(
+                command.action === "rule.save"
+                    ? { ...command, rule: billRuleInput(command.rule) }
+                    : command.action === "suggest"
+                      ? {
+                            ...command,
+                            transactionIds: command.transactionIds.map(
+                                transactionIdentityInput,
+                            ),
+                        }
+                      : command,
+            ),
         });
         const body = await response.json();
         if (!response.ok)

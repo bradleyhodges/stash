@@ -1,5 +1,6 @@
 import "server-only";
 import { collectRows, queryTimeout } from "../query";
+import { recordHref } from "../records/links";
 import { createSupabaseServiceClient } from "../server";
 import { readBankAccounts } from "./accounts";
 import { liabilityDto } from "./read";
@@ -8,7 +9,7 @@ import { liabilityDto } from "./read";
 export async function readAssetBudgetOptions(user: string) {
     const db = await createSupabaseServiceClient();
     const signal = queryTimeout();
-    return collectRows(
+    const rows = await collectRows(
         (from, to) =>
             db
                 .from("budget")
@@ -21,6 +22,7 @@ export async function readAssetBudgetOptions(user: string) {
                 .abortSignal(signal),
         2000,
     );
+    return rows.map((row) => ({ ...row, href: recordHref("budget", row.id) }));
 }
 
 /** All active loan choices, including splits outside the current portfolio page. */

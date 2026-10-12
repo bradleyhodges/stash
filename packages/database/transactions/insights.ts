@@ -7,6 +7,7 @@ import {
 import { assignmentsByIds, classifyIncomeCandidates } from "../income/receipts";
 import { fromMinorUnits } from "../money";
 import { collectRows, queryTimeout } from "../query";
+import { recordLink } from "../records/links";
 import { createSupabaseServiceClient } from "../server";
 import { accountDisplayName } from "../wealth/account-name";
 import {
@@ -148,6 +149,7 @@ export async function readCashFlow(
                 id: r.id,
                 connectionId: r.user_redbark_id,
                 accountId: r.account_id,
+                links: { account: recordLink("account", r.account_id) },
                 accountName: accountDisplayName(r.redbark_account),
                 date,
                 description: r.description ?? "",
@@ -189,6 +191,10 @@ export async function readCashFlow(
                 cents: r.amount,
                 category: transaction.category,
                 source: "other",
+                links: {
+                    account: recordLink("account", r.account_id),
+                    source: null,
+                },
             });
         if (r.amount > 0)
             candidates.push({
@@ -237,6 +243,16 @@ export async function readCashFlow(
         if (amount === null || amount === undefined) continue;
         entries.push({
             date: r.date,
+            links: {
+                account:
+                    r.source.provider === "bank"
+                        ? recordLink("account", r.source.accountId)
+                        : null,
+                source:
+                    r.target && "id" in r.target
+                        ? recordLink(r.target.type, r.target.id)
+                        : null,
+            },
             cents: amount,
             category: "",
             source:

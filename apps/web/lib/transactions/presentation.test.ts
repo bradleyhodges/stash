@@ -67,7 +67,9 @@ describe("linked transaction presentation", () => {
             link: {
                 prefix: "Transfer from",
                 name: "Savings",
-                href: "/accounts#account-saver",
+                href: "/accounts/saver",
+                id: "saver",
+                type: "account",
             },
             logo: accounts[0].logo,
             kind: "transfer",
@@ -77,7 +79,9 @@ describe("linked transaction presentation", () => {
             link: {
                 prefix: "Transfer to",
                 name: "Home loan",
-                href: "/accounts#account-loan",
+                href: "/accounts/loan",
+                id: "loan",
+                type: "account",
             },
             logo: accounts[0].logo,
             kind: "transfer",
@@ -168,7 +172,9 @@ describe("linked transaction presentation", () => {
         ).toEqual({
             prefix: "Transfer from",
             name: "Savings",
-            href: "/accounts#account-bank%2Faccount%20%231",
+            href: "/accounts/bank%2Faccount%20%231",
+            id: "bank/account #1",
+            type: "account",
         });
         expect(
             transferPresentation(

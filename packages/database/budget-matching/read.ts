@@ -1,6 +1,7 @@
 import "server-only";
 import { receiptDate } from "../income/matching";
 import { DomainError } from "../query";
+import { recordLink } from "../records/links";
 import {
     inTransaction,
     type Transaction as SqlTransaction,
@@ -8,6 +9,7 @@ import {
 import { applyRules } from "../transactions/classification";
 import { readRuleConditions } from "../transactions/rule-conditions";
 import type { Transaction, TransactionRule } from "../transactions/types";
+import { transactionIdentityInput } from "./inputs";
 import {
     compareBillTransactions,
     createBillMatcher,
@@ -55,8 +57,8 @@ export async function readBillRulesInTransaction(
       where r."user"=${user} order by r.id limit 201`;
     if (rows.length > 200)
         throw new DomainError("Reduce the number of bill matching rules", 422);
-    return rows.map((row) => ({
-        rule: billMatchingRuleSchema.parse({
+    return rows.map((row) => {
+        const parsed = billMatchingRuleSchema.parse({
             ...row.conditions,
             id: row.id,
             sourceKey: row.source_key,
@@ -64,10 +66,33 @@ export async function readBillRulesInTransaction(
             enabled: row.enabled,
             currency: row.currency,
             seedTransactions: row.seed_transactions,
-        }),
-        name: row.source_name,
-        issue: row.source_issue,
-    }));
+        });
+        const separator = parsed.sourceKey.indexOf(":");
+        const type =
+            parsed.sourceKey.slice(0, separator) === "budget"
+                ? "budget"
+                : "liability";
+        return {
+            rule: {
+                ...parsed,
+                links: {
+                    source:
+                        row.source_issue === null
+                            ? recordLink(
+                                  type,
+                                  parsed.sourceKey.slice(separator + 1),
+                              )
+                            : null,
+                },
+                seedTransactions: parsed.seedTransactions.map((seed) => ({
+                    ...seed,
+                    links: { account: recordLink("account", seed.accountId) },
+                })),
+            },
+            name: row.source_name,
+            issue: row.source_issue,
+        };
+    });
 }
 export async function readBillMatchingRules(
     user: string,
@@ -197,7 +222,7 @@ async function readChargePage(
     const after = "after" in selection ? selection.after : undefined;
     const predicate =
         "identities" in selection
-            ? sql`(t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(selection.identities.map((i) => ({ ...i })))}::jsonb))`
+            ? sql`(t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(selection.identities.map(transactionIdentityInput))}::jsonb))`
             : sql`t.date>=${shiftDay(selection.from, -2)} and t.date<${shiftDay(selection.to, 2)} and (${candidatePredicate(sql, selection.rules)})`;
     return sql<
         ChargeRow[]
@@ -212,6 +237,7 @@ function shapeCharge(
             id: row.id,
             connectionId: row.user_redbark_id,
             accountId: row.account_id,
+            links: { account: recordLink("account", row.account_id) },
             accountName: row.account_name,
             date: receiptDate(row.date),
             description: row.description ?? "",

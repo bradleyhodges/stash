@@ -9,6 +9,7 @@ import { receiptDate, sourceKey } from "@repo/database/income/matching";
 import { incomeContext } from "@repo/database/income/read";
 import { classifyIncomeCandidates } from "@repo/database/income/receipts";
 import { collectRows, queryTimeout } from "@repo/database/query";
+import { recordLink } from "@repo/database/records/links";
 import type { SupabaseClient } from "@repo/database/server";
 import { fromMinorUnits } from "./money";
 import {
@@ -160,10 +161,10 @@ export async function presentTransactions(
                     link: {
                         prefix: "Payment for",
                         name: source.name,
-                        href:
-                            kind === "budget"
-                                ? `/budget#${encodeURIComponent(`budget-${id}`)}`
-                                : `/liabilities#${encodeURIComponent(`liability-${id}`)}`,
+                        ...recordLink(
+                            kind === "budget" ? "budget" : "liability",
+                            id,
+                        ),
                     },
                 },
             };
@@ -189,7 +190,7 @@ export async function presentTransactions(
                         link: {
                             prefix: "Salary from",
                             name: employment.employerName,
-                            href: `/income?section=employment#${encodeURIComponent(`employment-${employment.id}`)}`,
+                            ...recordLink("employment", employment.id),
                         },
                         logo: employment.employerId
                             ? `/api/employers/${encodeURIComponent(employment.employerId)}/logo`
@@ -208,7 +209,7 @@ export async function presentTransactions(
                         link: {
                             prefix: "Rental income for",
                             name: rental.propertyName,
-                            href: `/property#${encodeURIComponent(`property-${rental.propertyId}`)}`,
+                            ...recordLink("property", rental.propertyId),
                         },
                         logo: null,
                     },

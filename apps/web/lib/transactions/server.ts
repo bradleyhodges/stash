@@ -5,6 +5,7 @@ import {
     type Database as DatabaseSchema,
 } from "@repo/database";
 import { collectRows, DomainError, queryTimeout } from "@repo/database/query";
+import { recordHref, recordLink } from "@repo/database/records/links";
 import {
     filterDay,
     matchesTransactionCategory,
@@ -130,6 +131,7 @@ async function context(db: Database, userId: string) {
             )
             .map((row) => ({
                 id: row.id,
+                href: recordHref("account", row.id),
                 name: accountDisplayName(row),
                 lastFour: row.account_number?.slice(-4) ?? null,
             })),
@@ -354,6 +356,7 @@ async function shape(
                 id: row.id,
                 connectionId: row.user_redbark_id,
                 accountId: row.account_id,
+                links: { account: recordLink("account", row.account_id) },
                 accountName: accounts.get(row.account_id) ?? "Archived account",
                 date: row.date,
                 description: row.description ?? "",

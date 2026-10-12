@@ -1,3 +1,5 @@
+import type { RecordLink } from "../records/links";
+
 /** Public financial DTOs. Amounts are decimal numbers; currency stays explicit. */
 export type AssetKind = "property" | "vehicle" | "other";
 export type Frequency = "week" | "fortnight" | "month" | "quarter" | "year";
@@ -15,6 +17,13 @@ export type InvestmentKind =
     | "other";
 
 export interface Asset {
+    href?: string;
+    links?: {
+        liabilities: RecordLink[];
+        registration: RecordLink | null;
+        insurance: RecordLink | null;
+        servicing: RecordLink | null;
+    };
     id: string;
     kind: AssetKind;
     name: string;
@@ -59,6 +68,8 @@ export interface PropertyDetails {
     realestatePropertyId: string | null;
 }
 export interface Liability {
+    href?: string;
+    links?: { account: RecordLink | null };
     id: string;
     name: string;
     type: LiabilityKind;
@@ -79,6 +90,7 @@ export interface Liability {
     bankLogo?: string | null;
 }
 export interface BankAccount {
+    href?: string;
     id: string;
     name: string;
     /** User label, separate from the provider's name; absent on older responses. */
@@ -94,6 +106,7 @@ export interface BankAccount {
     observedAt: string | null;
 }
 export interface Budget {
+    href?: string;
     id: string;
     name: string;
     direction: "income" | "expense";
@@ -103,6 +116,7 @@ export interface Budget {
     nextDue: string;
 }
 export interface Holding {
+    href?: string;
     id: string;
     symbol: string;
     name: string;
@@ -113,6 +127,7 @@ export interface Holding {
     priceDate: string | null;
 }
 export interface Trade {
+    links?: { holding: RecordLink };
     id: string;
     holdingId: string;
     holdingName: string;
@@ -124,6 +139,7 @@ export interface Trade {
     date: string;
 }
 export interface Dividend {
+    links?: { holding: RecordLink };
     id: string;
     holdingId: string;
     holdingName: string;
@@ -134,6 +150,7 @@ export interface Dividend {
     date: string;
 }
 export interface LiabilityPayment {
+    links?: { liability: RecordLink };
     id: string;
     liabilityId: string;
     liabilityName: string;
@@ -144,6 +161,7 @@ export interface LiabilityPayment {
     date: string;
 }
 export interface Valuation {
+    links?: { asset: RecordLink };
     id: string;
     assetId: string;
     assetName: string;
@@ -153,6 +171,7 @@ export interface Valuation {
     date: string;
 }
 export interface SuperAccount {
+    href?: string;
     id: string;
     name: string;
     currency: string;
@@ -160,6 +179,7 @@ export interface SuperAccount {
     balanceDate: string;
 }
 export interface SuperContribution {
+    links?: { super: RecordLink };
     id: string;
     accountId: string;
     accountName: string;
@@ -170,6 +190,7 @@ export interface SuperContribution {
     date: string;
 }
 export interface Goal {
+    href?: string;
     id: string;
     name: string;
     currency: string;
@@ -259,17 +280,29 @@ export interface WealthState {
 /** Omitted details are preserved on update; explicit null clears an optional field. */
 export type AssetInput = Omit<
     Asset,
-    "id" | "liabilityIds" | "vehicle" | "property" | "coverPhotoUrl"
+    | "id"
+    | "href"
+    | "links"
+    | "liabilityIds"
+    | "vehicle"
+    | "property"
+    | "coverPhotoUrl"
 > & {
     vehicle?: Partial<VehicleDetails>;
     property?: Partial<PropertyDetails>;
 };
 export type LiabilityInput = Omit<
     Liability,
-    "id" | "effectiveBalance" | "bankObservedAt" | "bankFreshness" | "bankLogo"
+    | "id"
+    | "href"
+    | "links"
+    | "effectiveBalance"
+    | "bankObservedAt"
+    | "bankFreshness"
+    | "bankLogo"
 >;
-export type BudgetInput = Omit<Budget, "id">;
-export type GoalInput = Omit<Goal, "id">;
+export type BudgetInput = Omit<Budget, "id" | "href">;
+export type GoalInput = Omit<Goal, "id" | "href">;
 export type FinanceInput =
     | { mode: "outright" }
     | { mode: "existing"; liabilityIds: string[] }
@@ -328,8 +361,12 @@ export type WealthCommand = { requestId: string } & (
           withheld: number;
           date: string;
       }
-    | { action: "super.create"; account: Omit<SuperAccount, "id"> }
-    | { action: "super.update"; id: string; account: Omit<SuperAccount, "id"> }
+    | { action: "super.create"; account: Omit<SuperAccount, "id" | "href"> }
+    | {
+          action: "super.update";
+          id: string;
+          account: Omit<SuperAccount, "id" | "href">;
+      }
     | {
           action: "super.contribution";
           accountId: string;

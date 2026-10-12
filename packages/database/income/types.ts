@@ -1,3 +1,5 @@
+import type { RecordLink } from "../records/links";
+
 /** Income configuration uses major currency units; provider cache identities stay explicit. */
 export type EmploymentType =
     | "full"
@@ -36,6 +38,7 @@ export interface EmployerInput {
     domain: string | null;
 }
 export interface Employer {
+    href?: string;
     id: string;
     legalName: string;
     abn: string | null;
@@ -67,6 +70,8 @@ export interface EmploymentInput {
     linkedAccountId: string | null;
 }
 export interface Employment extends Omit<EmploymentInput, "employer"> {
+    links?: { account: RecordLink | null; employer: RecordLink | null };
+    href?: string;
     id: string;
     employerId: string | null;
     employerName: string | null;
@@ -84,6 +89,8 @@ export interface RentalInput {
     linkedAccountId: string | null;
 }
 export interface RentalIncome extends RentalInput {
+    links?: { account: RecordLink | null; property: RecordLink };
+    href?: string;
     id: string;
     propertyName: string;
 }
@@ -113,6 +120,12 @@ export interface IncomeRuleInput {
     enabled: boolean;
 }
 export interface IncomeRule extends IncomeRuleInput {
+    links?: {
+        account: RecordLink | null;
+        stripe: RecordLink | null;
+        stripeConnections?: RecordLink[];
+        target: RecordLink | null;
+    };
     id: string;
 }
 export type IncomeClassification =
@@ -123,6 +136,11 @@ export type IncomeClassification =
     | "ignored"
     | "transfer";
 export interface IncomeReceipt {
+    links?: {
+        account: RecordLink | null;
+        stripe: RecordLink | null;
+        target: RecordLink | null;
+    };
     source: IncomeSource;
     accountName: string;
     date: string;
@@ -141,6 +159,7 @@ export interface IncomeReceipt {
     matchingRuleIds: string[];
 }
 export interface StripeConnection {
+    href?: string;
     id: string;
     accountId: string;
     name: string;
@@ -165,11 +184,12 @@ export interface IncomeState {
     rules: IncomeRule[];
     accounts: {
         id: string;
+        href?: string;
         connectionId: string;
         name: string;
         currency: string;
     }[];
-    properties: { id: string; name: string; currency: string }[];
+    properties: { id: string; href?: string; name: string; currency: string }[];
     stripeConnections: StripeConnection[];
     preferences: {
         startOfWeek: number;
@@ -183,11 +203,17 @@ export interface IncomeState {
         rentals: RentalIncome[];
         accounts: {
             id: string;
+            href?: string;
             connectionId: string;
             name: string;
             currency: string;
         }[];
-        properties: { id: string; name: string; currency: string }[];
+        properties: {
+            id: string;
+            href?: string;
+            name: string;
+            currency: string;
+        }[];
         stripeConnections: StripeConnection[];
     };
     pagination: Record<

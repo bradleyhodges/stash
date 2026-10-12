@@ -35,6 +35,17 @@ function client(nickname: string | null) {
 }
 
 describe("account display names", () => {
+    it("resolves one account without dropping either ownership condition", async () => {
+        const fixture = client("Credit Card");
+        const accounts = await readBankAccounts("owner", fixture.db, "card");
+        expect(accounts[0].href).toBe("/accounts/card");
+        expect(fixture.query.eq).toHaveBeenCalledWith("id", "card");
+        expect(fixture.query.eq).toHaveBeenCalledWith("user", "owner");
+        expect(fixture.query.eq).toHaveBeenCalledWith(
+            "user_redbark.user",
+            "owner",
+        );
+    });
     it("uses the nickname for shared account data while keeping the bank name searchable", async () => {
         const fixture = client("Credit Card");
         const accounts = await readBankAccounts("owner", fixture.db);
