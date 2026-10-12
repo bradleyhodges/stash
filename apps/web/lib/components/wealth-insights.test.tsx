@@ -36,6 +36,12 @@ vi.mock("@repo/design-system/fonts", () => ({
     },
 }));
 vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
+vi.mock("@/lib/wealth/server", () => ({
+    requireWealthUser: async () => "test-owner",
+}));
+vi.mock("@/lib/wealth/budget-category-icons", () => ({
+    readBudgetCategoryIcons: async () => ({}),
+}));
 vi.mock("../wealth/bill-matching", () => ({
     useBillMatchingRules: () => ({ data: { rules: [] }, isPending: false }),
 }));
@@ -200,7 +206,7 @@ function button(text: string) {
 }
 describe("wealth insight interactions", () => {
     it("filters budget details without changing the monthly plan totals and can recover from no matches", async () => {
-        await act(async () => root.render(<BudgetPage />));
+        await act(async () => root.render(await BudgetPage()));
         expect(planState.observe).toHaveBeenCalledOnce();
         expect(container.querySelectorAll("h1")).toHaveLength(1);
         expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
@@ -231,27 +237,27 @@ describe("wealth insight interactions", () => {
         expect(planState.observe).toHaveBeenCalledOnce();
     });
     it("updates the budget status from the current spending pace", async () => {
-        await act(async () => root.render(<BudgetPage />));
+        await act(async () => root.render(await BudgetPage()));
         expect(container.textContent).toContain("On track");
 
         flowState.outflow = 2000;
-        await act(async () => root.render(<BudgetPage />));
+        await act(async () => root.render(await BudgetPage()));
         expect(container.textContent).toContain("Not on track");
     });
     it("keeps the Budget page shell during loading and errors, then marks stale plan values", async () => {
         planState.available = false;
-        await act(async () => root.render(<BudgetPage />));
+        await act(async () => root.render(await BudgetPage()));
         expect(container.querySelectorAll("h1")).toHaveLength(1);
         expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
         planState.error = new Error("Your plan could not be loaded");
-        await act(async () => root.render(<BudgetPage />));
+        await act(async () => root.render(await BudgetPage()));
         expect(
             container.querySelector('[role="alert"]')?.textContent,
         ).toContain("Your plan could not be loaded");
         await act(async () => button("Try again").click());
         expect(planState.refetch).toHaveBeenCalledOnce();
         planState.available = true;
-        await act(async () => root.render(<BudgetPage />));
+        await act(async () => root.render(await BudgetPage()));
         expect(container.textContent).toContain(
             "These are the last loaded amounts",
         );
