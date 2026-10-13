@@ -59,8 +59,8 @@ export function progressChartOptions(
         const outlook = [
             ...loan.history.filter((point) => point.date >= boundary),
             ...loan.forecast.filter(
-                (point) =>
-                    point.date > asOf &&
+                (point, index) =>
+                    (point.date > asOf || (index > 0 && point.date === asOf)) &&
                     (loan.status === "projected" || point.date <= previewEnd),
             ),
         ];
@@ -99,9 +99,67 @@ export function progressChartOptions(
                 },
             },
             emphasis: { focus: "series" },
+            z: 3,
             animation: false,
         }));
     });
+    const bands = loans.flatMap((loan) => {
+        if (!loan.scenarios) return [];
+        const colour = loanChartColour(loan.id, dark);
+        const finite =
+            loan.scenarios.higher.payoffDate !== null &&
+            loan.payoffDate !== null;
+        const points = loan.forecastRange.filter(
+            (point) => finite || point.date <= previewEnd,
+        );
+        // Identical date indices are required for stacking on a time axis.
+        return [0, 1].map((index) => ({
+            id: `${loan.id}-range-${index}`,
+            name: loan.name,
+            type: "line",
+            stack: `${loan.id}-range`,
+            stackStrategy: "all",
+            smooth: false,
+            showSymbol: false,
+            symbol: "none",
+            silent: true,
+            animation: false,
+            z: 1,
+            data: points.map((point) => ({
+                value: [
+                    point.date,
+                    index ? point.upper - point.lower : point.lower,
+                ] as [string, number],
+                loanId: loan.id,
+                source: "projected" as const,
+                scenarioBand: true,
+                lower: point.lower,
+                upper: point.upper,
+            })),
+            lineStyle: { color: colour, width: 0, type: "solid" },
+            itemStyle: { color: colour },
+            areaStyle: {
+                color: {
+                    type: "linear",
+                    x: 0,
+                    y: 0,
+                    x2: 0,
+                    y2: 1,
+                    colorStops: [
+                        { offset: 0, color: `${colour}${index ? "30" : "00"}` },
+                        { offset: 1, color: `${colour}${index ? "10" : "00"}` },
+                    ],
+                },
+            },
+            emphasis: { disabled: true },
+        }));
+    });
+    const ranges = new Map(
+        loans.map((loan) => [
+            loan.id,
+            new Map(loan.forecastRange.map((point) => [point.date, point])),
+        ]),
+    );
     return {
         animation: false,
         grid: { left: 4, right: 12, top: 12, bottom: 4, containLabel: true },
@@ -146,6 +204,7 @@ export function progressChartOptions(
                 for (const entry of entries) {
                     const point = object(entry.data),
                         value = point.value;
+                    if (point.scenarioBand) continue;
                     if (
                         !Array.isArray(value) ||
                         typeof value[0] !== "string" ||
@@ -161,14 +220,42 @@ export function progressChartOptions(
                         sourceLabels[
                             point.source as PerformancePoint["source"]
                         ] ?? "Balance";
+                    const range =
+                        typeof point.loanId === "string"
+                            ? ranges.get(point.loanId)?.get(value[0])
+                            : undefined;
                     rows.push(
-                        `<div style="margin-top:6px"><strong>${escapeHtml(name)}</strong><br/>${label}: ${escapeHtml(money(value[1], currency))}</div>`,
+                        `<div style="margin-top:6px"><strong>${escapeHtml(name)}</strong><br/>${label}: ${escapeHtml(money(value[1], currency))}${range && value[0] > asOf ? `<br/>Historical rate cases: ${escapeHtml(money(range.lower, currency))} – ${escapeHtml(money(range.upper, currency))}` : ""}</div>`,
+                    );
+                }
+                // The higher-rate case can continue after baseline payoff.
+                for (const entry of entries) {
+                    const point = object(entry.data),
+                        value = point.value;
+                    if (
+                        !point.scenarioBand ||
+                        !Array.isArray(value) ||
+                        typeof value[0] !== "string" ||
+                        typeof point.lower !== "number" ||
+                        typeof point.upper !== "number"
+                    )
+                        continue;
+                    if (
+                        [...seen].some((key) =>
+                            key.startsWith(`${point.loanId}:${value[0]}:`),
+                        )
+                    )
+                        continue;
+                    seen.add(`${point.loanId}:${value[0]}:range`);
+                    date = value[0];
+                    rows.push(
+                        `<div style="margin-top:6px"><strong>${escapeHtml(String(entry.seriesName ?? "Loan"))}</strong><br/>Historical rate cases: ${escapeHtml(money(point.lower, currency))} – ${escapeHtml(money(point.upper, currency))}</div>`,
                     );
                 }
                 return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(dateLabel(date))}</strong>${rows.join("")}</div>`;
             },
         },
-        series,
+        series: [...series, ...bands],
     };
 }
 

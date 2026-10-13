@@ -133,7 +133,7 @@ describe("liability performance", () => {
         expect(result.estimatedPastInterest).toBeGreaterThan(900);
         expect(result.estimatedLifetimePayments).toBeGreaterThan(12000);
     });
-    it("annualizes an observed variable-rate trend and changes it only after each projection year", () => {
+    it("keeps today's rate as the baseline and uses history for separate scenarios", () => {
         const value = inputs({
             observations: [
                 {
@@ -153,9 +153,65 @@ describe("liability performance", () => {
         value.loans[0].configuredInterestRate = value.loans[0].interestRate = 5;
         value.loans[0].minimumPayment = 100;
         const result = calculate(value);
-        expect(result.annualRateChange).toBeCloseTo(1, 2);
+        expect(result.annualRateChange).toBe(0);
         expect(result.forecast[12].interestRate).toBe(5);
-        expect(result.forecast[13].interestRate).toBeCloseTo(6, 2);
+        expect(result.forecast[13].interestRate).toBe(5);
+        expect(result.rateEvidence?.sampleCount).toBeGreaterThan(48);
+        expect(result.rateEvidence?.personalSampleCount).toBe(0);
+        expect(result.scenarios?.lower.annualRateAfterYear).toBeLessThan(5);
+        expect(result.scenarios?.higher.annualRateAfterYear).toBeGreaterThan(5);
+        if (result.futureInterest === null)
+            throw new Error("Expected baseline interest");
+        expect(result.scenarios?.lower.futureInterest).toBeLessThan(
+            result.futureInterest,
+        );
+        expect(result.scenarios?.higher.futureInterest).toBeGreaterThan(
+            result.futureInterest,
+        );
+        for (const point of result.forecast) {
+            const range = result.forecastRange.find(
+                (range) => range.date === point.date,
+            );
+            expect(range?.lower).toBeLessThanOrEqual(point.balance);
+            expect(range?.upper).toBeGreaterThanOrEqual(point.balance);
+        }
+        expect(result.forecastRange.at(-1)).toMatchObject({
+            lower: 0,
+            upper: 0,
+        });
+    });
+    it("shows the interest and time saved by the monthly budget acceleration", () => {
+        const value = inputs({ monthlyExtras: { loan: 500 } });
+        value.loans[0].configuredInterestRate = 6;
+        value.loans[0].nextPaymentDate = "2026-10-20";
+        const result = calculate(value);
+        const scheduled = calculate({ ...value, monthlyExtras: {} });
+        if (scheduled.futureInterest === null || result.futureInterest === null)
+            throw new Error("Expected interest totals");
+        expect(result.acceleration?.interestSaved).toBeCloseTo(
+            scheduled.futureInterest - result.futureInterest,
+            2,
+        );
+        expect(result.acceleration?.daysSaved).toBeGreaterThan(0);
+        expect(result.acceleration?.scheduledPayoffDate).toBe(
+            scheduled.payoffDate,
+        );
+        expect(result.issues.join(" ")).not.toContain(
+            "next repayment date is estimated",
+        );
+    });
+    it("does not freeze a scenario after numerical limits stop the simulation", () => {
+        const value = inputs();
+        Object.assign(value.loans[0], {
+            startBalance: 1e12,
+            effectiveBalance: 1e12,
+            configuredInterestRate: 99,
+            minimumPayment: 1000,
+        });
+        const result = calculate(value);
+        expect(result.scenarios?.higher.payoffDate).toBeNull();
+        expect(result.forecastRange.at(-1)?.date).toBe("2031-06-13");
+        expect(result.forecastRange.at(-1)?.upper).toBeGreaterThan(1e12);
     });
     it("holds fixed and sparsely observed rates constant", () => {
         const value = inputs({

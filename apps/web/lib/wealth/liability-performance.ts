@@ -3,7 +3,14 @@ import type {
     LiabilityPerformanceInputs,
     LiabilityPerformanceLoan,
 } from "@repo/database/wealth/liability-performance-read";
+import { bundledRateHistory } from "@repo/database/wealth/rate-history";
 import { wealthToday } from "@repo/database/wealth/reporting-date";
+import { type LoanSimulation, simulateLoan } from "./loan-amortization";
+import {
+    type LoanRateEvidence,
+    loanRateEvidence,
+    type RateHistoryContext,
+} from "./loan-rate-scenarios";
 
 export type PerformanceInputs = LiabilityPerformanceInputs;
 export interface PerformancePoint {
@@ -39,6 +46,15 @@ export interface LoanPerformance {
     historyEstimated: boolean;
     payoffDate: string | null;
     totalFuturePayments: number | null;
+    futureInterest: number | null;
+    rateEvidence: LoanRateEvidence | null;
+    scenarios: { lower: LoanScenario; higher: LoanScenario } | null;
+    forecastRange: { date: string; lower: number; upper: number }[];
+    acceleration: {
+        interestSaved: number | null;
+        daysSaved: number | null;
+        scheduledPayoffDate: string | null;
+    } | null;
     estimatedLifetimePayments: number | null;
     estimatedPastInterest: number | null;
     recordedPastPayments: number;
@@ -49,6 +65,13 @@ export interface LoanPerformance {
         | "beyond-horizon"
         | "unavailable";
     issues: string[];
+}
+export interface LoanScenario {
+    annualRateAfterYear: number;
+    payoffDate: string | null;
+    totalFuturePayments: number | null;
+    futureInterest: number | null;
+    status: LoanSimulation["status"];
 }
 export interface LiabilityPerformance {
     asOf: string;
@@ -129,12 +152,57 @@ function interpolateBalance(
     );
 }
 
+/** Align monthly scenario samples, retaining exact payoff endpoints and zero balances after payoff. */
+function scenarioEnvelope(
+    series: LoanSimulation["points"][],
+): LoanPerformance["forecastRange"] {
+    // Numerical safeguards can stop a growing debt early; its later balance is unknown.
+    const completeThrough = series
+        .flatMap((points) => {
+            const last = points.at(-1);
+            return last && last.balance > 0 ? [last.date] : [];
+        })
+        .sort()[0];
+    const dates = [
+        ...new Set(
+            series.flatMap((points) => points.map((point) => point.date)),
+        ),
+    ]
+        .filter((date) => !completeThrough || date <= completeThrough)
+        .sort();
+    const cursors = series.map(() => 0);
+    return dates.map((date) => {
+        const balances = series.map((points, index) => {
+            while (
+                cursors[index] + 1 < points.length &&
+                points[cursors[index] + 1].date <= date
+            )
+                cursors[index]++;
+            const first = points[cursors[index]],
+                last = points[cursors[index] + 1];
+            if (!last || first.date === date) return first.balance;
+            const fraction =
+                (timestamp(date) - timestamp(first.date)) /
+                (timestamp(last.date) - timestamp(first.date));
+            return cents(
+                first.balance + (last.balance - first.balance) * fraction,
+            );
+        });
+        return {
+            date,
+            lower: Math.min(...balances),
+            upper: Math.max(...balances),
+        };
+    });
+}
+
 function performanceForLoan(
     loan: LiabilityPerformanceLoan,
     asOf: string,
     observations: PerformanceInputs["observations"],
     payments: PerformanceInputs["payments"],
     configuredExtra: number,
+    rateHistory: RateHistoryContext,
 ): LoanPerformance {
     const issues: string[] = [];
     const original = validAmount(loan.startBalance) ? loan.startBalance : 0;
@@ -219,23 +287,19 @@ function performanceForLoan(
             ? (timestamp(lastRate.date) - timestamp(firstRate.date)) /
               (365.25 * 86400000)
             : 0;
-    const hasTrend = loan.rateType === "VARIABLE" && trendYears >= 0.99;
-    const rawTrend =
-        hasTrend && firstRate && lastRate
-            ? (lastRate.interestRate - firstRate.interestRate) / trendYears
-            : 0;
-    const annualRateChange = Math.max(-2, Math.min(2, rawTrend));
-    if (Math.abs(rawTrend) > 2)
-        issues.push(
-            "The observed rate trend is capped at 2 percentage points per year for this estimate.",
-        );
+    const annualRateChange = 0;
+    const rateEvidence = loanRateEvidence(loan, asOf, relevant, rateHistory);
     if (loan.rateType === "FIXED")
         issues.push(
             "The current fixed rate is held constant; a later refix or variable rate is unknown.",
         );
-    else if (!hasTrend)
+    else if (!rateEvidence)
         issues.push(
-            "The current rate is held constant until at least one year of variable-rate history is available.",
+            "Uses the current rate. Historical rate scenarios require a variable-rate Australian mortgage and sufficient comparable data.",
+        );
+    if (rateEvidence?.stale)
+        issues.push(
+            `The historical rate dataset ends on ${rateEvidence.toDate}; recent rate changes may not be reflected in the scenarios.`,
         );
     if (!loan.repaymentType)
         issues.push(
@@ -429,7 +493,11 @@ function performanceForLoan(
     );
     let status: LoanPerformance["status"] = "unavailable";
     let payoffDate: string | null = null,
-        totalFuturePayments: number | null = null;
+        totalFuturePayments: number | null = null,
+        futureInterest: number | null = null;
+    let scenarios: LoanPerformance["scenarios"] = null;
+    let forecastRange: LoanPerformance["forecastRange"] = [];
+    let acceleration: LoanPerformance["acceleration"] = null;
     const forecast: PerformancePoint[] = [];
     const unsupported =
         loan.type === "credit" ||
@@ -443,6 +511,7 @@ function performanceForLoan(
     if (balance === 0) {
         status = "paid-off";
         totalFuturePayments = 0;
+        futureInterest = 0;
     } else if (
         balance !== null &&
         !unsupported &&
@@ -451,45 +520,93 @@ function performanceForLoan(
         monthlyPayment >= 0.01 &&
         monthlyPayment <= 2e12
     ) {
-        let remaining = Math.round(balance * 100),
-            paid = 0;
-        const instalment = Math.round(monthlyPayment * 100);
-        forecast.push({
-            date: asOf,
+        const settings = {
+            asOf,
             balance,
-            interestRate: currentRate,
-            source: "projected",
-        });
-        for (let month = 1; month <= 600 && remaining > 0; month++) {
-            const annualRate = Math.min(
-                100,
-                Math.max(
-                    0,
-                    currentRate +
-                        annualRateChange * Math.floor((month - 1) / 12),
-                ),
+            annualRate: currentRate,
+            payment: loan.minimumPayment,
+            frequency: loan.frequency,
+            nextPaymentDate: loan.nextPaymentDate,
+            extraMonthlyPayment: extra,
+        };
+        const baseline = simulateLoan(settings);
+        status = baseline.status;
+        payoffDate = baseline.payoffDate;
+        totalFuturePayments = baseline.totalPayments;
+        futureInterest = baseline.totalInterest;
+        forecast.push(
+            ...baseline.points.map((point) => ({
+                ...point,
+                source: "projected" as const,
+            })),
+        );
+        if (baseline.assumedPaymentDate)
+            issues.push(
+                "The next repayment date is estimated from the saved cadence; add an upcoming repayment date for a more precise estimate.",
             );
-            const interest = Math.round((remaining * annualRate) / 1200);
-            const payment = Math.min(instalment, remaining + interest);
-            remaining += interest - payment;
-            paid += payment;
-            if (!Number.isSafeInteger(remaining) || remaining > 1e14) break;
-            forecast.push({
-                date: loanMonthDate(asOf, month),
-                balance: remaining / 100,
-                interestRate: annualRate,
-                source: "projected",
+        if (rateEvidence) {
+            const lower = simulateLoan({
+                ...settings,
+                rateChange: rateEvidence.lowerChange,
             });
+            const higher = simulateLoan({
+                ...settings,
+                rateChange: rateEvidence.higherChange,
+            });
+            const summary = (
+                result: LoanSimulation,
+                change: number,
+            ): LoanScenario => ({
+                annualRateAfterYear: Math.max(
+                    0,
+                    Math.min(100, currentRate + change),
+                ),
+                payoffDate: result.payoffDate,
+                totalFuturePayments: result.totalPayments,
+                futureInterest: result.totalInterest,
+                status: result.status,
+            });
+            scenarios = {
+                lower: summary(lower, rateEvidence.lowerChange),
+                higher: summary(higher, rateEvidence.higherChange),
+            };
+            forecastRange = scenarioEnvelope([
+                baseline.points,
+                lower.points,
+                higher.points,
+            ]);
         }
-        if (remaining === 0) {
-            status = "projected";
-            payoffDate = forecast.at(-1)?.date ?? null;
-            totalFuturePayments = paid / 100;
-        } else {
-            status =
-                monthlyPayment <= cents((balance * currentRate) / 1200)
-                    ? "not-repaying"
-                    : "beyond-horizon";
+        if (extra > 0 && baseline.payoffDate) {
+            const scheduled = simulateLoan({
+                ...settings,
+                extraMonthlyPayment: 0,
+            });
+            acceleration = {
+                scheduledPayoffDate: scheduled.payoffDate,
+                daysSaved: scheduled.payoffDate
+                    ? Math.max(
+                          0,
+                          Math.round(
+                              (timestamp(scheduled.payoffDate) -
+                                  timestamp(baseline.payoffDate)) /
+                                  86400000,
+                          ),
+                      )
+                    : null,
+                interestSaved:
+                    scheduled.totalInterest !== null &&
+                    baseline.totalInterest !== null
+                        ? cents(
+                              Math.max(
+                                  0,
+                                  scheduled.totalInterest -
+                                      baseline.totalInterest,
+                              ),
+                          )
+                        : null,
+            };
+        }
+        if (!payoffDate) {
             issues.push(
                 status === "not-repaying"
                     ? "The repayment does not cover current interest; there is no payoff within the 50-year forecast."
@@ -529,12 +646,17 @@ function performanceForLoan(
         paymentSource: extra > 0 ? "budget" : "scheduled",
         annualRate: rateKnown ? currentRate : null,
         annualRateChange,
-        rateTrendYears: hasTrend ? trendYears : 0,
+        rateTrendYears: trendYears,
         history,
         forecast,
         historyEstimated: history.some((point) => point.source === "inferred"),
         payoffDate,
         totalFuturePayments,
+        futureInterest,
+        rateEvidence,
+        scenarios,
+        forecastRange,
+        acceleration,
         estimatedLifetimePayments:
             lifetimeAvailable && totalFuturePayments !== null
                 ? cents(
@@ -554,6 +676,10 @@ function performanceForLoan(
 /** Complete portfolio inputs are grouped once; work is bounded to 1,200 historical and 600 projected months per loan. */
 export function buildLiabilityPerformance(
     inputs: PerformanceInputs,
+    rateHistory: RateHistoryContext = {
+        data: bundledRateHistory,
+        source: "bundled",
+    },
 ): LiabilityPerformance {
     if (!validDate(inputs.asOf))
         throw new Error("A valid performance date is required");
@@ -571,6 +697,7 @@ export function buildLiabilityPerformance(
                 observations.get(loan.id) ?? [],
                 payments.get(loan.id) ?? [],
                 inputs.monthlyExtras[loan.id] ?? 0,
+                rateHistory,
             ),
         ),
     };

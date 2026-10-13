@@ -1,3 +1,4 @@
+import { bundledRateHistory } from "@repo/database/wealth/rate-history";
 import { beforeEach, expect, it, vi } from "vitest";
 import { WealthAccessError } from "./security";
 
@@ -5,6 +6,10 @@ const mocks = vi.hoisted(() => ({
     user: vi.fn(),
     read: vi.fn(),
     report: vi.fn(),
+    rates: vi.fn(),
+}));
+vi.mock("@/lib/wealth/rate-history-server", () => ({
+    loadRateHistory: mocks.rates,
 }));
 vi.mock("@/lib/wealth/server", () => ({
     requireWealthUser: mocks.user,
@@ -19,6 +24,10 @@ const { GET } = await import(
 beforeEach(() => {
     vi.resetAllMocks();
     mocks.user.mockResolvedValue("owner");
+    mocks.rates.mockResolvedValue({
+        data: bundledRateHistory,
+        source: "bundled",
+    });
     mocks.read.mockResolvedValue({
         asOf: "2026-10-13",
         loans: [],
@@ -31,6 +40,7 @@ it("requires authentication before reading financial inputs", async () => {
     mocks.user.mockRejectedValue(new WealthAccessError("Sign in", 401));
     expect((await GET()).status).toBe(401);
     expect(mocks.read).not.toHaveBeenCalled();
+    expect(mocks.rates).not.toHaveBeenCalled();
 });
 it("uses the session owner and prevents shared caching", async () => {
     const response = await GET();

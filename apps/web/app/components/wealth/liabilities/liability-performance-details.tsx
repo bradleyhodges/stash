@@ -216,6 +216,12 @@ export function LiabilityPerformanceDetails({
                             : ` Historical rate scenarios give a final payoff between ${dateLabel(lowerPayoff)} and ${dateLabel(higherPayoff)}.`
                         : " At least one historical rate scenario does not clear all loans within 50 years.")}
                 {hasScenarios && " Shading shows historical rate scenarios."}
+                {loans.some(
+                    (loan) =>
+                        loan.scenarios &&
+                        (!loan.payoffDate || !loan.scenarios.higher.payoffDate),
+                ) &&
+                    " Shading is limited to the next 12 months where a scenario has no payoff date."}
                 {loans.some((loan) => loan.historyEstimated) &&
                     " Earlier balances include estimates."}
             </p>

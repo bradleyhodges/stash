@@ -2,6 +2,7 @@ import { toPublicId } from "@repo/database/records/identifiers";
 import { readLiabilityPerformanceInputs } from "@repo/database/wealth/liability-performance-read";
 import { NextResponse } from "next/server";
 import { buildLiabilityPerformance } from "@/lib/wealth/liability-performance";
+import { loadRateHistory } from "@/lib/wealth/rate-history-server";
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
@@ -12,8 +13,11 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 export async function GET() {
     try {
         const owner = await requireWealthUser();
-        const inputs = await readLiabilityPerformanceInputs(owner);
-        const result = buildLiabilityPerformance(inputs);
+        const [inputs, rateHistory] = await Promise.all([
+            readLiabilityPerformanceInputs(owner),
+            loadRateHistory(),
+        ]);
+        const result = buildLiabilityPerformance(inputs, rateHistory);
         return NextResponse.json(
             {
                 ...result,

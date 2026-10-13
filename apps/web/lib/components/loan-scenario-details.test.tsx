@@ -179,6 +179,9 @@ it("keeps missing scenario payoffs and savings unavailable without inventing a r
         container.firstElementChild?.firstElementChild?.textContent,
     ).toContain("does not clear all loans within 50 years");
     expect(container.textContent).toContain(
+        "Shading is limited to the next 12 months",
+    );
+    expect(container.textContent).toContain(
         "Without the extra, no payoff is projected within 50 years",
     );
     expect(container.textContent).not.toContain("$0.00 in future interest");
