@@ -11,7 +11,7 @@ export function LiabilitiesContent({
     notice,
 }: {
     headers: Record<"liabilities", ReactNode>;
-    notice: ReactNode;
+    notice?: ReactNode;
 }) {
     const { query, setPage } = useLiabilities();
     const data = query.data;

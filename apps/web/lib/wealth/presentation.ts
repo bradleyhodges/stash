@@ -14,6 +14,13 @@ export const FREQUENCY_LABELS: Record<Frequency, string> = {
     quarter: "Quarterly",
     year: "Yearly",
 };
+export const FREQUENCY_LABELS_SINGULAR: Record<Frequency, string> = {
+    week: "Week",
+    fortnight: "Fortnight",
+    month: "Month",
+    quarter: "Quarter",
+    year: "Year",
+};
 
 /** Annualised monthly averages, not a forecast of which bills fall in a month. */
 export function monthlyAmount(item: Budget) {

@@ -16,6 +16,7 @@ export function AccountRow({
     preferredCurrency?: string | null;
 }) {
     const status = accountHealth(account);
+
     return (
         <div className="relative border-b border-b-kumo-line/60 last:border-0">
             <Link

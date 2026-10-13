@@ -1,6 +1,11 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@repo/design-system/components/tooltip";
 import { IconReceipt } from "@tabler/icons-react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";

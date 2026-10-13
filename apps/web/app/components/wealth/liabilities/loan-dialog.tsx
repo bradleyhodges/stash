@@ -2,6 +2,11 @@
 import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@repo/design-system/components/tooltip";
 import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";

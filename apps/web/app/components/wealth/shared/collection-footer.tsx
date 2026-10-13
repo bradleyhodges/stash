@@ -8,18 +8,24 @@ export function CollectionFooter({
     hasMore,
     onPage,
     visible,
+    hideOnSinglePage = false,
 }: {
     page: number;
     total: number;
     hasMore: boolean;
     onPage: (page: number) => void;
     visible?: number;
+    hideOnSinglePage?: boolean;
 }) {
+    if (hideOnSinglePage && page === 1 && !hasMore) {
+        return null;
+    }
+
     if (page === 1 && !hasMore)
         return (
             <p
                 data-collection-footer
-                className="flex items-center gap-2 p-4 pt-2! text-kumo-subtle text-xs tabular-nums sm:p-5"
+                className="flex items-center gap-2 px-4 py-2.5 text-kumo-subtle text-xs! tabular-nums leading-none"
             >
                 {total} {total === 1 ? "record" : "records"}
                 {visible !== undefined && visible !== total && (
@@ -43,6 +49,7 @@ export function CollectionFooter({
                     <span role="status">({visible} visible)</span>
                 )}
             </p>
+
             <div className="flex gap-2">
                 <Button
                     variant="secondary"
