@@ -232,3 +232,22 @@ it("provides distinct empty, loading and retry states", async () => {
     await act(async () => root.render(<LiabilityMetrics />));
     expect(container.textContent).toContain("Add your first liability");
 });
+it("includes increased balances when calculating portfolio progress", async () => {
+    query.data = {
+        ...performance,
+        loans: [
+            ...performance.loans,
+            {
+                ...performance.loans[0],
+                id: "increased",
+                name: "Increased balance",
+                originalBalance: 5000,
+                currentBalance: 7000,
+                principalRepaid: 0,
+            },
+        ],
+    };
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.textContent).toContain("23.5%");
+    expect(container.textContent).toContain("$4,000");
+});

@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import {
     balanceChartTooltip,
     compactAmount,
+    loanBalanceSegments,
     loanChartColour,
     progressChartOptions,
 } from "@/lib/wealth/liability-chart-options";
@@ -79,23 +80,33 @@ export function AllLoansPaydownEstimationChart({
                         </li>
                     ))}
                 </ul>
+                {loans.some(
+                    (loan) =>
+                        loan.status === "not-repaying" ||
+                        loan.status === "beyond-horizon",
+                ) && (
+                    <p className="mt-2 text-kumo-subtle text-xs">
+                        Loans without a payoff date show the next 12 months.
+                        Review their repayment assumptions below.
+                    </p>
+                )}
             </dd>
         </MetricsItem>
     );
 }
 
 const breakdownConfig = {
-    originalBalance: {
-        label: "Original",
-        colors: { light: ["#a3a3a3"], dark: ["#a3a3a3"] },
+    paidDown: {
+        label: "Paid down",
+        colors: { light: ["#047857"], dark: ["#34d399"] },
     },
     currentBalance: {
         label: "Remaining",
-        colors: { light: ["#047857"], dark: ["#34d399"] },
+        colors: { light: ["#be123c"], dark: ["#fb7185"] },
     },
-    lifetimePayments: {
-        label: "Est. lifetime payments",
-        colors: { light: ["#737373"], dark: ["#d4d4d4"] },
+    interestAndFees: {
+        label: "Est. interest and fees",
+        colors: { light: ["#be123c"], dark: ["#fb7185"] },
     },
 } satisfies ChartConfig;
 
@@ -105,18 +116,27 @@ export function AllLoansBreakdownHistoryChart({
     loans: LoanPerformance[];
 }) {
     const { resolvedTheme } = useTheme();
-    const chartData = useMemo(
-        () =>
-            loans.map((loan) => ({
-                loan: loan.name,
-                originalBalance: loan.originalBalance,
-                currentBalance: loan.currentBalance,
-                lifetimePayments: loan.estimatedLifetimePayments,
-            })),
-        [loans],
-    );
+    const chartData = useMemo(() => loans.map(loanBalanceSegments), [loans]);
     const chartOptions = useMemo(
         () => ({
+            xAxis: {
+                type: "category",
+                data: loans.map((loan) => loan.name),
+                axisLine: { show: false },
+                axisTick: { show: false },
+                axisLabel: {
+                    interval: 0,
+                    hideOverlap: false,
+                    fontSize: 10,
+                    color: resolvedTheme === "dark" ? "#a3a3a3" : "#737373",
+                    formatter: (name: string) =>
+                        name.includes(" (")
+                            ? name.replace(" (", "\n(")
+                            : name.length > 20
+                              ? `${name.slice(0, 19)}…`
+                              : name,
+                },
+            },
             tooltip: {
                 trigger: "axis",
                 confine: true,
@@ -136,7 +156,7 @@ export function AllLoansBreakdownHistoryChart({
         <MetricsItem className="col-span-1! flex flex-col gap-3 lg:px-6 lg:py-4">
             <MetricsItemTitle
                 label="Loan balances and lifetime cost"
-                help="Compare the original amount borrowed, today's outstanding principal and estimated total lifetime repayments, including interest. Hatching marks an estimate. Missing payoff or history inputs leave the lifetime bar unavailable."
+                help="Each loan is one stack: principal paid down at the bottom, remaining balance above it, and estimated lifetime interest and recorded fees on top. Paid down and remaining together equal the original borrowing unless the balance has increased. The full height is estimated lifetime payments; missing estimates omit the striped segment."
             />
             <dd className="min-w-0 flex-1">
                 <div className="h-44 w-full" aria-hidden="true">
@@ -145,29 +165,22 @@ export function AllLoansBreakdownHistoryChart({
                         config={breakdownConfig}
                         xDataKey="loan"
                         className="h-full w-full"
-                        stackType="default"
+                        stackType="stacked"
+                        stackSegmentGap={0}
                         animation={false}
                         chartOptions={chartOptions}
                     >
-                        <EChartsBarChart.XAxis
-                            dataKey="loan"
-                            hideDots
-                            tickFormatter={(name) =>
-                                name.length > 15
-                                    ? `${name.slice(0, 14)}…`
-                                    : name
-                            }
-                        />
+                        <EChartsBarChart.XAxis dataKey="loan" hideDots />
                         <EChartsBarChart.YAxis
                             hideDots
                             tickFormatter={(value) =>
                                 compactAmount(Number(value))
                             }
                         />
-                        <EChartsBarChart.Bar dataKey="originalBalance" />
+                        <EChartsBarChart.Bar dataKey="paidDown" />
                         <EChartsBarChart.Bar dataKey="currentBalance" />
                         <EChartsBarChart.Bar
-                            dataKey="lifetimePayments"
+                            dataKey="interestAndFees"
                             variant="hatched"
                         />
                     </EChartsBarChart>
@@ -175,19 +188,29 @@ export function AllLoansBreakdownHistoryChart({
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-kumo-subtle text-xs">
                     <span>
                         <span
-                            className="me-1 inline-block size-2 bg-neutral-400"
+                            className="me-1 inline-block size-2 bg-emerald-700 dark:bg-emerald-400"
                             aria-hidden="true"
                         />
-                        Original
+                        Paid down
                     </span>
                     <span>
                         <span
-                            className="me-1 inline-block size-2 bg-emerald-700 dark:bg-emerald-400"
+                            className="me-1 inline-block size-2 bg-rose-700 dark:bg-rose-400"
                             aria-hidden="true"
                         />
                         Remaining
                     </span>
-                    <span>▨ Estimated lifetime</span>
+                    <span className="inline-flex items-center gap-1">
+                        <span
+                            className="inline-block size-2 text-rose-700 dark:text-rose-400"
+                            style={{
+                                backgroundImage:
+                                    "repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 3px)",
+                            }}
+                            aria-hidden="true"
+                        />
+                        Est. interest &amp; fees
+                    </span>
                 </div>
                 {loans.some(
                     (loan) => loan.estimatedLifetimePayments === null,

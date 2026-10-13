@@ -73,9 +73,8 @@ export function LiabilityMetrics() {
     const remaining = complete
         ? loans.reduce((sum, loan) => sum + (loan.currentBalance ?? 0), 0)
         : null;
-    const principal = complete
-        ? loans.reduce((sum, loan) => sum + (loan.principalRepaid ?? 0), 0)
-        : null;
+    const principal =
+        remaining === null ? null : Math.max(0, original - remaining);
     const progress =
         principal === null || original <= 0
             ? null
@@ -145,8 +144,8 @@ export function LiabilityMetrics() {
                         </MetricsItem>
                         <MetricsItem className="gap-3 border-l-0! lg:px-6 lg:py-4 xl:w-1/2">
                             <MetricsItemTitle
-                                label="Principal repaid"
-                                help="Original borrowing less the current balance. This excludes interest and fees and is not the total of your cash repayments."
+                                label="Net balance paid down"
+                                help="Original borrowing less the combined current balances. Increases on one loan reduce overall progress. This is not the total of your cash repayments."
                             />
                             <MetricsItemValue
                                 value={money(principal, currency, true)}

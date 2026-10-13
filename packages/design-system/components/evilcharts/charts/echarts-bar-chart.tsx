@@ -201,6 +201,8 @@ export interface EChartsBarChartProps<TData extends Record<string, unknown>> {
   xDataKey?: keyof TData & string; // category key — falls back to the axis dataKey / first free column
   className?: string; // extra classes for the chart container
   stackType?: StackType; // how multiple bars combine
+  /** Pixel spacing between stacked segments; use zero when totals must remain exact. */
+  stackSegmentGap?: number;
   layout?: BarLayout; // orientation of the bars
   barRadius?: number; // default corner radius every <Bar> inherits
   animation?: boolean; // master switch for the intro grow-in — false renders instantly
@@ -778,6 +780,7 @@ type OptionBuildContext = {
   barRadius: number;
   isHorizontal: boolean;
   isStacked: boolean;
+  stackSegmentGap: number;
   isPercent: boolean;
   selectedDataKey: string | null;
   hasSelection: boolean;
@@ -1339,7 +1342,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
   // the push re-applies once it exists, in the same frame (see the sync effect).
   const gapUnits =
     (isStacked || isPercent) && series.length > 1 && ctx.valuePxPerUnit
-      ? STACK_SEGMENT_GAP / ctx.valuePxPerUnit
+      ? Math.max(0, ctx.stackSegmentGap) / ctx.valuePxPerUnit
       : 0;
   if (!gapUnits) return series;
 
@@ -1433,6 +1436,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
   xDataKey,
   className,
   stackType = "default",
+  stackSegmentGap = STACK_SEGMENT_GAP,
   layout = "vertical",
   barRadius = DEFAULT_BAR_RADIUS,
   animation = true,
@@ -1579,7 +1583,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
     seriesKeys,
     hasStripped: hasStrippedBars,
     hasBlocks: bars.some((bar) => bar.variant === "blocks"),
-    hasStackGap: (stackType === "stacked" || stackType === "percent") && bars.length > 1,
+    hasStackGap: (stackType === "stacked" || stackType === "percent") && bars.length > 1 && stackSegmentGap > 0,
     expandableKey: bars.find((bar) => bar.variant === "expandable")?.dataKey ?? null,
     barCategoryGap,
     isHorizontal,
@@ -1655,6 +1659,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
       barRadius,
       isHorizontal,
       isStacked,
+      stackSegmentGap,
       isPercent,
       selectedDataKey,
       hasSelection,
@@ -1707,6 +1712,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
     barRadius,
     isHorizontal,
     isStacked,
+    stackSegmentGap,
     isPercent,
     selectedDataKey,
     hasSelection,

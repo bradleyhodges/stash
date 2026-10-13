@@ -50,6 +50,7 @@ export function progressChartOptions(
     dark: boolean,
 ) {
     const boundary = `${Number(asOf.slice(0, 4)) - 1}-12-31`;
+    const previewEnd = `${Number(asOf.slice(0, 4)) + 1}${asOf.slice(4)}`;
     const currency = loans[0]?.currency ?? "AUD";
     const axisColour = dark ? "#a3a3a3" : "#737373";
     const series = loans.flatMap((loan) => {
@@ -57,7 +58,11 @@ export function progressChartOptions(
         const history = loan.history.filter((point) => point.date <= boundary);
         const outlook = [
             ...loan.history.filter((point) => point.date >= boundary),
-            ...loan.forecast.filter((point) => point.date > asOf),
+            ...loan.forecast.filter(
+                (point) =>
+                    point.date > asOf &&
+                    (loan.status === "projected" || point.date <= previewEnd),
+            ),
         ];
         return [history, outlook].map((points, index) => ({
             id: `${loan.id}-${index}`,
@@ -174,6 +179,24 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
             typeof entry.dataIndex === "number" ? entry.dataIndex : -1;
         const loan = loans[index];
         if (!loan) return "";
-        return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(loan.name)}</strong><br/>Original: ${escapeHtml(money(loan.originalBalance, loan.currency))}<br/>Remaining: ${escapeHtml(money(loan.currentBalance, loan.currency))}<br/>Estimated lifetime payments: ${escapeHtml(money(loan.estimatedLifetimePayments, loan.currency))}</div>`;
+        const segments = loanBalanceSegments(loan);
+        return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(loan.name)}</strong><br/>Original: ${escapeHtml(money(loan.originalBalance, loan.currency))}<br/>Paid down: ${escapeHtml(money(segments.paidDown, loan.currency))}<br/>Remaining: ${escapeHtml(money(loan.currentBalance, loan.currency))}<br/>Est. interest and fees: ${escapeHtml(money(segments.interestAndFees, loan.currency))}<br/>Estimated lifetime payments: ${escapeHtml(money(loan.estimatedLifetimePayments, loan.currency))}</div>`;
+    };
+}
+
+/** Stack disjoint portions so the top equals lifetime payments rather than adding comparison totals. */
+export function loanBalanceSegments(loan: LoanPerformance) {
+    const principal = Math.max(loan.originalBalance, loan.currentBalance ?? 0);
+    return {
+        loan: loan.name,
+        currentBalance: loan.currentBalance,
+        paidDown:
+            loan.currentBalance === null
+                ? null
+                : Math.max(0, loan.originalBalance - loan.currentBalance),
+        interestAndFees:
+            loan.estimatedLifetimePayments === null
+                ? null
+                : Math.max(0, loan.estimatedLifetimePayments - principal),
     };
 }

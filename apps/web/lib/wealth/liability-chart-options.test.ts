@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+    loanBalanceSegments,
     loanChartColour,
     progressChartOptions,
 } from "./liability-chart-options";
@@ -70,4 +71,55 @@ it("keeps loan colours stable across filtering", () => {
     expect(loanChartColour("one", false)).toBe(
         loanChartColour(performance.loans[0].id, false),
     );
+});
+it("stacks non-overlapping amounts to the estimated lifetime total", () => {
+    const result = loanBalanceSegments({
+        ...performance.loans[0],
+        originalBalance: 12000,
+        currentBalance: 5000,
+        estimatedLifetimePayments: 16000,
+    });
+    expect(result).toMatchObject({
+        currentBalance: 5000,
+        paidDown: 7000,
+        interestAndFees: 4000,
+    });
+    expect(
+        (result.currentBalance ?? 0) +
+            (result.paidDown ?? 0) +
+            (result.interestAndFees ?? 0),
+    ).toBe(16000);
+    expect(
+        loanBalanceSegments({
+            ...performance.loans[0],
+            currentBalance: null,
+            estimatedLifetimePayments: null,
+        }),
+    ).toMatchObject({
+        currentBalance: null,
+        paidDown: null,
+        interestAndFees: null,
+    });
+});
+it("limits loans without a payoff to a short visible outlook", () => {
+    const loan = {
+        ...performance.loans[0],
+        status: "not-repaying" as const,
+        forecast: [
+            {
+                date: "2027-10-13",
+                balance: 5000,
+                interestRate: 5,
+                source: "projected" as const,
+            },
+            {
+                date: "2076-10-13",
+                balance: 5000000,
+                interestRate: 5,
+                source: "projected" as const,
+            },
+        ],
+    };
+    const options = progressChartOptions([loan], performance.asOf, false);
+    expect(options.series[1].data.at(-1)?.value[0]).toBe("2027-10-13");
 });
