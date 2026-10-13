@@ -54,46 +54,50 @@ export function BudgetEditToggle() {
 export function BudgetEditActions() {
     const editor = useBudgetEditor();
     return (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-            <DropdownMenu>
-                <DropdownMenuTrigger
-                    render={
-                        <Button
-                            variant="secondary"
-                            aria-label="Choose budget columns"
-                            icon={
-                                <IconAdjustmentsHorizontal className="size-4" />
-                            }
-                        >
-                            Columns
-                        </Button>
-                    }
-                />
+        <div className="flex flex-wrap items-center justify-end gap-2 xl:flex-nowrap">
+            {!editor.editing && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger
+                        render={
+                            <Button
+                                variant="secondary"
+                                aria-label="Choose budget columns"
+                                icon={
+                                    <IconAdjustmentsHorizontal className="size-4" />
+                                }
+                            >
+                                Columns
+                            </Button>
+                        }
+                    />
 
-                <DropdownMenuContent align="end" className="w-52">
-                    {BUDGET_COLUMNS.map((column) => (
-                        <DropdownMenuCheckboxItem
-                            key={column}
-                            checked={editor.visibleColumns.includes(column)}
-                            disabled={editor.saving || editor.savingColumns}
-                            closeOnClick={false}
-                            onCheckedChange={(checked) => {
-                                const next = BUDGET_COLUMNS.filter((key) =>
-                                    key === column
-                                        ? checked
-                                        : editor.visibleColumns.includes(key),
-                                );
-                                void editor.saveColumns(next);
-                            }}
-                        >
-                            {columnLabels[column]}
-                            {column === "status" && editor.editing
-                                ? " (view mode)"
-                                : ""}
-                        </DropdownMenuCheckboxItem>
-                    ))}
-                </DropdownMenuContent>
-            </DropdownMenu>
+                    <DropdownMenuContent align="end" className="w-52">
+                        {BUDGET_COLUMNS.map((column) => (
+                            <DropdownMenuCheckboxItem
+                                key={column}
+                                checked={editor.visibleColumns.includes(column)}
+                                disabled={editor.saving || editor.savingColumns}
+                                closeOnClick={false}
+                                onCheckedChange={(checked) => {
+                                    const next = BUDGET_COLUMNS.filter((key) =>
+                                        key === column
+                                            ? checked
+                                            : editor.visibleColumns.includes(
+                                                  key,
+                                              ),
+                                    );
+                                    void editor.saveColumns(next);
+                                }}
+                            >
+                                {columnLabels[column]}
+                                {column === "status" && editor.editing
+                                    ? " (view mode)"
+                                    : ""}
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
 
             {editor.editing ? (
                 <>
@@ -112,6 +116,7 @@ export function BudgetEditActions() {
                                 variant="secondary"
                                 disabled={editor.saving}
                                 icon={<IconPlus className="size-4" />}
+                                className="border border-primary text-primary! hover:bg-primary/10!"
                             >
                                 Add new item
                             </Button>
@@ -122,7 +127,7 @@ export function BudgetEditActions() {
                         type="submit"
                         form="budget-items-form"
                         variant="primary"
-                        className="min-w-24 bg-blue-600 text-white hover:bg-blue-700"
+                        className="min-w-24 items-center justify-center bg-blue-600 text-center text-white hover:bg-blue-700"
                         loading={editor.saving}
                         icon={<IconCheck className="size-4" />}
                     >

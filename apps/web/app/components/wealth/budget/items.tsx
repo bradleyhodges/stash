@@ -114,8 +114,10 @@ export function BudgetItems({
 
             <section aria-label="Budget items" className="min-w-0 space-y-3">
                 <motion.div
-                    layout={!reduced}
-                    className="relative flex flex-wrap items-center justify-end gap-3"
+                    className={cn(
+                        "relative flex flex-row flex-nowrap items-center gap-3",
+                        !editor.editing ? "justify-between" : "justify-end",
+                    )}
                 >
                     <AnimatePresence initial={false} mode="popLayout">
                         {!editor.editing && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSortable } from "@dnd-kit/react/sortable";
+import { useMaskito } from "@maskito/react";
 import type {
     AllocationPlan,
     RoutedEntry,
@@ -31,10 +32,20 @@ import {
     IconTilde,
 } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
-import { useEffect, useState } from "react";
+import {
+    type ComponentProps,
+    type ReactNode,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
+import { numberMask, numericValidity } from "@/lib/maskito";
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
+import { NumberField } from "../forms/number-field";
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetGridRowActions } from "./grid-row-actions";
 import { useBudgetEditor } from "./plan-provider";
@@ -64,10 +75,10 @@ function AmountInput({
     const key = `${entry.id}:${period}`;
     const setInvalid = editor.setInvalidAmount;
     useEffect(() => () => setInvalid(key, false), [key, setInvalid]);
+
     return (
-        <Input
+        <NumberField
             required
-            type="number"
             inputMode="decimal"
             min="0"
             max={
@@ -77,9 +88,12 @@ function AmountInput({
                         100,
                 ) / 100
             }
+            showLabel={false}
             step="0.01"
             aria-label={`${entry.name} ${period === "amount" ? "payment" : period} amount in ${entry.currency}`}
-            className="h-10 w-28 min-w-20 text-right text-sm tabular-nums invalid:border-red-600"
+            label={`${entry.name} ${period === "amount" ? "payment" : period} amount in ${entry.currency}`}
+            className="h-9 w-28 min-w-20 text-right text-sm! tabular-nums invalid:border-red-600"
+            prefix="$"
             value={text ?? value.toFixed(showCents ? 2 : 0)}
             onFocus={() => setText(value.toFixed(2))}
             onBlur={(event) => {
@@ -241,12 +255,16 @@ export function BudgetGridRow({
                                 <span className="text-center text-kumo-subtle">
                                     —
                                 </span>
-                            ) : (
+                            ) : entry?.merchant ? (
                                 <span
-                                    className="block max-w-40 truncate text-kumo-subtle/50 text-xs"
+                                    className="block max-w-40 truncate"
                                     title={entry.merchant}
                                 >
-                                    {entry.merchant || "Not set"}
+                                    {entry.merchant}
+                                </span>
+                            ) : (
+                                <span className="block max-w-40 truncate text-kumo-subtle/50 text-xs">
+                                    Not set
                                 </span>
                             ))}
 
@@ -305,36 +323,59 @@ export function BudgetGridRow({
                         {(column === "amount" ||
                             column === "monthly" ||
                             column === "weekly" ||
-                            column === "yearly") &&
-                            (editor.editing && entry.budget ? (
-                                <AmountInput
-                                    entry={entry}
-                                    period={column}
-                                    showCents={plan.editor?.showCents ?? true}
-                                />
-                            ) : (
-                                <span
-                                    className={cn(
-                                        "whitespace-nowrap",
-                                        entry.direction === "income" &&
-                                            "text-emerald-700 dark:text-emerald-400",
-                                    )}
-                                >
-                                    {entry.amount === null
-                                        ? "Not set"
-                                        : money(
-                                              column === "amount"
-                                                  ? entry.amount
-                                                  : (entry.amount *
-                                                        ANNUAL_PAYMENTS[
-                                                            entry.frequency
-                                                        ]) /
-                                                        periodFactor[column],
-                                              entry.currency,
-                                              !(plan.editor?.showCents ?? true),
-                                          )}
-                                </span>
-                            ))}
+                            column === "yearly") && (
+                            <span
+                                className={cn(
+                                    "whitespace-nowrap",
+                                    entry.direction === "income" &&
+                                        "text-emerald-700 dark:text-emerald-400",
+                                )}
+                            >
+                                {entry.amount === null
+                                    ? "Not set"
+                                    : money(
+                                          column === "amount"
+                                              ? entry.amount
+                                              : (entry.amount *
+                                                    ANNUAL_PAYMENTS[
+                                                        entry.frequency
+                                                    ]) /
+                                                    periodFactor[column],
+                                          entry.currency,
+                                          !(plan.editor?.showCents ?? true),
+                                      )}
+                            </span>
+
+                            // (editor.editing && entry.budget ? (
+                            //     <AmountInput
+                            //         entry={entry}
+                            //         period={column}
+                            //         showCents={plan.editor?.showCents ?? true}
+                            //     />
+                            // ) : (
+                            //     <span
+                            //         className={cn(
+                            //             "whitespace-nowrap",
+                            //             entry.direction === "income" &&
+                            //                 "text-emerald-700 dark:text-emerald-400",
+                            //         )}
+                            //     >
+                            //         {entry.amount === null
+                            //             ? "Not set"
+                            //             : money(
+                            //                   column === "amount"
+                            //                       ? entry.amount
+                            //                       : (entry.amount *
+                            //                             ANNUAL_PAYMENTS[
+                            //                                 entry.frequency
+                            //                             ]) /
+                            //                             periodFactor[column],
+                            //                   entry.currency,
+                            //                   !(plan.editor?.showCents ?? true),
+                            //               )}
+                            //     </span>
+                            //)
+                        )}
                         {column === "account" &&
                             (account ? (
                                 <span className="flex min-w-36 max-w-56 items-center gap-1">

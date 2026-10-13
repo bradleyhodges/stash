@@ -64,8 +64,13 @@ it("escapes loan names in chart tooltips", () => {
             color: "red",
         },
     ]);
+    const colour = loanChartColour(performance.loans[0].id, false);
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img");
+    expect(html.indexOf(`background:${colour}`)).toBeGreaterThan(-1);
+    expect(html.indexOf(`background:${colour}`)).toBeLessThan(
+        html.indexOf("&lt;img"),
+    );
 });
 it("keeps loan colours stable across filtering", () => {
     expect(loanChartColour("one", false)).toBe(

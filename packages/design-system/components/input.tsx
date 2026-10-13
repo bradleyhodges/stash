@@ -25,11 +25,7 @@ function Input({
 
         return (
             <div
-                className={cn(
-                    "group relative w-full",
-                    resolvedAppearance === "compact" ? "h-10.5" : "h-13",
-                    containerClassName,
-                )}
+                className={cn("group relative h-9 w-full", containerClassName)}
                 data-slot="input-container"
             >
                 <BaseInput

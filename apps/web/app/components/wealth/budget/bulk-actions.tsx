@@ -18,6 +18,7 @@ export function BudgetBulkActions() {
     const count = editor.selectedItems.length;
     const disabled = !count || editor.saving;
     const linked = editor.selectedItems.some((item) => !item.budget);
+
     return (
         <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
             <p

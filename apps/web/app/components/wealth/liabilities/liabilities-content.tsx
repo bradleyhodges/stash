@@ -19,6 +19,7 @@ export function LiabilitiesContent({
     return (
         <>
             <LiabilityMetrics />
+
             {!data ? (
                 <LoadState
                     error={query.error}

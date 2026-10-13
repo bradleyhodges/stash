@@ -22,7 +22,7 @@ export function BudgetSelectionCheckbox({
             disabled={editor.saving || !keys.length}
             onCheckedChange={(checked) => editor.selectItems(keys, checked)}
             className={cn(
-                "mx-auto",
+                "mx-auto cursor-pointer bg-white",
                 mixed &&
                     "border-primary bg-primary before:h-0.5 before:w-2 before:bg-primary-foreground [&_svg]:hidden",
             )}

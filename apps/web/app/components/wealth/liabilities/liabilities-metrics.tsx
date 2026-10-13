@@ -81,11 +81,12 @@ export function LiabilityMetrics() {
             : Math.min(100, (principal / original) * 100);
     return (
         <section aria-label="Loan performance" className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-3">
+            {/* <div className="flex flex-wrap items-end justify-between gap-3">
                 <p className="text-kumo-subtle text-xs">
                     {loans.length} {loans.length === 1 ? "loan" : "loans"} ·{" "}
                     {currency} · Estimated monthly repayments
                 </p>
+
                 <div className="flex max-w-full flex-wrap gap-3">
                     {data.currencies.length > 1 && (
                         <SelectField
@@ -116,7 +117,8 @@ export function LiabilityMetrics() {
                         />
                     )}
                 </div>
-            </div>
+            </div> */}
+
             {query.error && (
                 <p role="alert" className="text-sm">
                     The latest refresh failed. Showing the last loaded
@@ -130,10 +132,11 @@ export function LiabilityMetrics() {
                     </button>
                 </p>
             )}
+
             <Metrics className="grid grid-cols-1 items-stretch lg:grid lg:grid-cols-3">
                 <div className="flex min-w-0 flex-col">
                     <div className="flex flex-col border-kumo-line border-b xl:flex-row">
-                        <MetricsItem className="gap-3 border-b lg:px-6 lg:py-4 xl:w-1/2 xl:border-r xl:border-b-0">
+                        <MetricsItem className="gap-3 border-b lg:px-6 lg:py-4 lg:pb-6 xl:w-1/2 xl:border-r xl:border-b-0">
                             <MetricsItemTitle
                                 label="Balance remaining"
                                 help="Outstanding principal across the selected loans, using linked bank balances where available. Future interest is shown in estimated lifetime cost."
@@ -142,7 +145,8 @@ export function LiabilityMetrics() {
                                 value={money(remaining, currency, true)}
                             />
                         </MetricsItem>
-                        <MetricsItem className="gap-3 border-l-0! lg:px-6 lg:py-4 xl:w-1/2">
+
+                        <MetricsItem className="gap-3 border-l-0! lg:px-6 lg:py-4 lg:pb-6 xl:w-1/2">
                             <MetricsItemTitle
                                 label="Net balance paid down"
                                 help="Original borrowing less the combined current balances. Increases on one loan reduce overall progress. This is not the total of your cash repayments."
@@ -174,12 +178,14 @@ export function LiabilityMetrics() {
                         </dd>
                     </MetricsItem>
                 </div>
+
                 <AllLoansPaydownEstimationChart
                     loans={loans}
                     asOf={data.asOf}
                 />
                 <AllLoansBreakdownHistoryChart loans={loans} />
             </Metrics>
+            
             <LiabilityPerformanceDetails loans={loans} asOf={data.asOf} />
         </section>
     );

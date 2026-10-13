@@ -1,3 +1,5 @@
+import { Separator } from "@repo/design-system/components/separator";
+import { renderToString } from "react-dom/server";
 import { dateLabel, money } from "./format";
 import type {
     LoanPerformance,
@@ -172,6 +174,7 @@ export function progressChartOptions(
                 color: axisColour,
                 hideOverlap: true,
                 formatter: "{yyyy}",
+                fontSize: 10,
             },
             splitLine: { show: false },
         },
@@ -181,7 +184,11 @@ export function progressChartOptions(
             splitNumber: 3,
             axisLine: { show: false },
             axisTick: { show: false },
-            axisLabel: { color: axisColour, formatter: compactAmount },
+            axisLabel: {
+                color: axisColour,
+                formatter: compactAmount,
+                fontSize: 10,
+            },
             splitLine: {
                 show: true,
                 lineStyle: { color: dark ? "#ffffff12" : "#0000000c" },
@@ -220,12 +227,16 @@ export function progressChartOptions(
                         sourceLabels[
                             point.source as PerformancePoint["source"]
                         ] ?? "Balance";
+                    const colour = loanChartColour(
+                        typeof point.loanId === "string" ? point.loanId : "",
+                        dark,
+                    );
                     const range =
                         typeof point.loanId === "string"
                             ? ranges.get(point.loanId)?.get(value[0])
                             : undefined;
                     rows.push(
-                        `<div style="margin-top:6px"><strong>${escapeHtml(name)}</strong><br/>${label}: ${escapeHtml(money(value[1], currency))}${range && value[0] > asOf ? `<br/>Historical rate cases: ${escapeHtml(money(range.lower, currency))} – ${escapeHtml(money(range.upper, currency))}` : ""}</div>`,
+                        `<div style="margin-top:6px"><strong><span style="display:inline-block;width:12px;height:2px;margin-right:6px;vertical-align:middle;background:${colour}"></span>${escapeHtml(name)}</strong><br/>${label}: ${escapeHtml(money(value[1], currency))}${range && value[0] > asOf ? `<br/>Historical rate cases: ${escapeHtml(money(range.lower, currency))} – ${escapeHtml(money(range.upper, currency))}` : ""}</div>`,
                     );
                 }
                 // The higher-rate case can continue after baseline payoff.
@@ -267,7 +278,71 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
         const loan = loans[index];
         if (!loan) return "";
         const segments = loanBalanceSegments(loan);
-        return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(loan.name)}</strong><br/>Original: ${escapeHtml(money(loan.originalBalance, loan.currency))}<br/>Paid down: ${escapeHtml(money(segments.paidDown, loan.currency))}<br/>Remaining: ${escapeHtml(money(loan.currentBalance, loan.currency))}<br/>Est. interest and fees: ${escapeHtml(money(segments.interestAndFees, loan.currency))}<br/>Estimated lifetime payments: ${escapeHtml(money(loan.estimatedLifetimePayments, loan.currency))}</div>`;
+
+        const Component = () => {
+            return (
+                <div className="flex max-w-[390px] flex-col gap-1 whitespace-normal">
+                    <p className="-m-2 mb-0 truncate rounded-sm bg-kumo-tint px-2.5 py-2 font-bold leading-none">
+                        {loan.name}
+                    </p>
+
+                    <div className="flex flex-row justify-between gap-4">
+                        <span>Original balance:</span>
+
+                        <span>
+                            {money(loan.originalBalance, loan.currency)}
+                        </span>
+                    </div>
+
+                    <Separator />
+
+                    <div className="flex flex-row justify-between gap-4">
+                        <span>
+                            <span
+                                className="me-1 inline-block size-2 rounded-[2px] bg-green-500 dark:bg-emerald-400"
+                                aria-hidden="true"
+                            />
+                            Paid down:
+                        </span>
+
+                        <span>{money(segments.paidDown, loan.currency)}</span>
+                    </div>
+
+                    <div className="flex flex-row justify-between gap-4">
+                        <span>
+                            <span
+                                className="me-1 inline-block size-2 rounded-[2px] bg-cyan-500 dark:bg-cyan-400"
+                                aria-hidden="true"
+                            />
+                            Remaining:
+                        </span>
+
+                        <span>{money(loan.currentBalance, loan.currency)}</span>
+                    </div>
+
+                    <div className="flex flex-row justify-between gap-4">
+                        <span>
+                            <span
+                                className="me-1 inline-block size-2 rounded-[2px] text-cyan-300 dark:text-cyan-200"
+                                style={{
+                                    backgroundImage:
+                                        "repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 3px)",
+                                }}
+                                aria-hidden="true"
+                            />
+                            Est. interest &amp; fees:
+                        </span>
+
+                        <span>
+                            {money(segments.interestAndFees, loan.currency)}
+                        </span>
+                    </div>
+                </div>
+            );
+        };
+
+        return renderToString(<Component />);
+        // return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(loan.name)}</strong><br/>Original: ${escapeHtml(money(loan.originalBalance, loan.currency))}<br/>Paid down: ${escapeHtml(money(segments.paidDown, loan.currency))}<br/>Remaining: ${escapeHtml(money(loan.currentBalance, loan.currency))}<br/>Est. interest and fees: ${escapeHtml(money(segments.interestAndFees, loan.currency))}<br/>Estimated lifetime payments: ${escapeHtml(money(loan.estimatedLifetimePayments, loan.currency))}</div>`;
     };
 }
 

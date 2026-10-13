@@ -178,23 +178,24 @@ export function LiabilityPerformanceDetails({
     loans: LoanPerformance[];
     asOf: string;
 }) {
-    const projected = loans.filter((loan) => loan.payoffDate);
-    const complete = loans.every(
-        (loan) => loan.status === "paid-off" || loan.status === "projected",
-    );
-    const payoff = complete
-        ? projected
-              .map((loan) => loan.payoffDate ?? "")
-              .sort()
-              .at(-1)
-        : null;
-    const hasScenarios = loans.some((loan) => loan.scenarios);
-    const hasPortfolioRange = complete && hasScenarios;
-    const lowerPayoff = hasScenarios ? scenarioPayoff(loans, "lower") : null;
-    const higherPayoff = hasScenarios ? scenarioPayoff(loans, "higher") : null;
+    // const projected = loans.filter((loan) => loan.payoffDate);
+    // const complete = loans.every(
+    //     (loan) => loan.status === "paid-off" || loan.status === "projected",
+    // );
+    // const payoff = complete
+    //     ? projected
+    //           .map((loan) => loan.payoffDate ?? "")
+    //           .sort()
+    //           .at(-1)
+    //     : null;
+    // const hasScenarios = loans.some((loan) => loan.scenarios);
+    // const hasPortfolioRange = complete && hasScenarios;
+    // const lowerPayoff = hasScenarios ? scenarioPayoff(loans, "lower") : null;
+    // const higherPayoff = hasScenarios ? scenarioPayoff(loans, "higher") : null;
+
     return (
         <div className="space-y-2 text-sm">
-            <p className="text-kumo-subtle">
+            {/* <p className="text-kumo-subtle">
                 {payoff ? (
                     <>
                         At current rates and saved repayments, these loans could
@@ -209,6 +210,7 @@ export function LiabilityPerformanceDetails({
                 ) : (
                     "Some loans need more details or larger repayments before a payoff date can be estimated."
                 )}
+
                 {hasPortfolioRange &&
                     (lowerPayoff && higherPayoff
                         ? lowerPayoff === higherPayoff
@@ -216,6 +218,7 @@ export function LiabilityPerformanceDetails({
                             : ` Historical rate scenarios give a final payoff between ${dateLabel(lowerPayoff)} and ${dateLabel(higherPayoff)}.`
                         : " At least one historical rate scenario does not clear all loans within 50 years.")}
                 {hasScenarios && " Shading shows historical rate scenarios."}
+
                 {loans.some(
                     (loan) =>
                         loan.scenarios &&
@@ -224,11 +227,13 @@ export function LiabilityPerformanceDetails({
                     " Shading is limited to the next 12 months where a scenario has no payoff date."}
                 {loans.some((loan) => loan.historyEstimated) &&
                     " Earlier balances include estimates."}
-            </p>
-            <details className="group">
-                <summary className="w-fit cursor-pointer rounded-sm text-kumo-subtle underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">
+            </p> */}
+
+            <details className="group w-full">
+                <summary className="ml-auto w-fit cursor-pointer rounded-sm text-kumo-subtle/60 text-xs underline decoration-[#f5f5f5] underline-offset-4 transition-colors hover:text-kumo-subtle focus-visible:outline-2 focus-visible:outline-offset-4">
                     Loan estimates and assumptions
                 </summary>
+
                 <div className="mt-3 space-y-4 rounded-lg border border-kumo-line p-4">
                     <p className="text-kumo-subtle text-xs leading-5">
                         Calculated {dateLabel(asOf)}. The baseline holds each

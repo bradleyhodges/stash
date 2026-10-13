@@ -108,7 +108,7 @@ export function NumberField({
                             type="text"
                             inputMode={decimals ? "decimal" : "numeric"}
                             className={cn(
-                                "peer h-11 text-[16px]! tabular-nums",
+                                "peer h-9 text-[16px]! tabular-nums",
                                 prefix &&
                                     (prefix.length > 1 ? "ps-14" : "ps-7"),
                                 suffix && "pe-14",
@@ -148,7 +148,7 @@ export function NumberField({
                         )}
                     </div>
                     {children && (
-                        <div className="-ms-px max-w-[52%] shrink-0 [&_button]:h-11 [&_button]:rounded-s-none [&_button]:shadow-none [&_select]:h-11 [&_select]:rounded-s-none [&_select]:shadow-none">
+                        <div className="-ms-px max-w-[52%] shrink-0 [&_button]:h-9 [&_button]:rounded-s-none [&_button]:shadow-none [&_select]:h-9 [&_select]:rounded-s-none [&_select]:shadow-none">
                             {children}
                         </div>
                     )}
