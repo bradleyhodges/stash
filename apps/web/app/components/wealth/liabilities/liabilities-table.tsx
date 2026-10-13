@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import { FREQUENCY_LABELS } from "@/lib/wealth/presentation";
 import type { WealthState } from "@/lib/wealth/types";
+import { BankLogo } from "../shared/bank-logo";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
@@ -89,13 +90,24 @@ export function LiabilitiesTable({
                                         ].toLowerCase()}
                                     </TableCell>
                                     <TableCell className="text-kumo-subtle">
-                                        {loan.linkedAccountId
-                                            ? (accounts.find(
-                                                  (account) =>
-                                                      account.id ===
-                                                      loan.linkedAccountId,
-                                              )?.name ?? "Linked account")
-                                            : "Manual"}
+                                        {loan.linkedAccountId ? (
+                                            <div className="flex items-center gap-2">
+                                                <BankLogo
+                                                    src={loan.bankLogo}
+                                                    containerClassName="rounded-full"
+                                                    className="size-5 rounded-full"
+                                                />
+                                                <span>
+                                                    {accounts.find(
+                                                        (account) =>
+                                                            account.id ===
+                                                            loan.linkedAccountId,
+                                                    )?.name ?? "Linked account"}
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            "Manual"
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end gap-1">
