@@ -1,7 +1,19 @@
 import type { Asset } from "@/lib/wealth/types";
+import { OTHER_ASSET_LABELS } from "./metal-value";
 
 /** Recognisable identity in the list without exposing VINs or lengthy optional details. */
 export function assetIdentity(asset: Asset): string | null {
+    if (asset.kind === "other" && asset.other && asset.other.type !== "other") {
+        const quantity = asset.other.quantityGrams;
+        return [
+            OTHER_ASSET_LABELS[asset.other.type],
+            quantity === null
+                ? null
+                : `${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 6 }).format(quantity)} g`,
+        ]
+            .filter(Boolean)
+            .join(" · ");
+    }
     if (asset.kind === "vehicle" && asset.vehicle) {
         const vehicle = asset.vehicle;
         return (

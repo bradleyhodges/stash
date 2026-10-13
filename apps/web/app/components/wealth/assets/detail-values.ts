@@ -10,7 +10,21 @@ const numberOrNull = (form: FormData, key: string) =>
 export function readAssetDetails(
     form: FormData,
     kind: AssetKind,
-): Pick<AssetInput, "vehicle" | "property"> {
+): Pick<AssetInput, "vehicle" | "property" | "other"> {
+    if (kind === "other" && form.has("otherType")) {
+        const type = fieldText(form, "otherType") as NonNullable<
+            AssetInput["other"]
+        >["type"];
+        return {
+            other: {
+                type,
+                quantityGrams:
+                    type === "other"
+                        ? null
+                        : fieldNumber(form, "quantityGrams"),
+            },
+        };
+    }
     if (kind === "vehicle")
         return {
             vehicle: {

@@ -41,7 +41,10 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                     <Metrics
                         items={[
                             {
-                                label: "Recorded value",
+                                label:
+                                    kind === "other"
+                                        ? "Asset value"
+                                        : "Recorded value",
                                 detail: "Shown assets · AUD",
                                 value: money(
                                     local.reduce(

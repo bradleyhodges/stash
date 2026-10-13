@@ -17,14 +17,15 @@ import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
 import motionStyles from "../forms/form-motion.module.css";
-import { LoanFields } from "../forms/loan-fields";
 import { readLoan } from "../forms/loan-values";
 import { MoneyField } from "../forms/number-field";
 import { SelectField } from "../forms/select-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
+import { AssetLoanFields } from "./asset-loan-fields";
 import { AssetLoanLinks } from "./asset-loan-links";
 import { readAssetDetails } from "./detail-values";
 import { ASSET_LABELS } from "./labels";
+import { OtherAssetFields } from "./other-asset-fields";
 import {
     PropertyAdditionalFields,
     PropertyAddressFields,
@@ -93,11 +94,16 @@ export function AssetDialog({
                     currency,
                     purchaseValue: fieldNumber(form, "purchaseValue"),
                     currentValue:
-                        asset?.currentValue ??
-                        fieldNumber(form, "currentValue"),
-                    valuationDate: asset
-                        ? asset.valuationDate
-                        : fieldText(form, "valuationDate"),
+                        kind === "other"
+                            ? fieldNumber(form, "currentValue")
+                            : (asset?.currentValue ??
+                              fieldNumber(form, "currentValue")),
+                    valuationDate:
+                        kind === "other"
+                            ? fieldText(form, "valuationDate")
+                            : asset
+                              ? asset.valuationDate
+                              : fieldText(form, "valuationDate"),
                     isPrimaryResidence: form.get("primaryResidence") === "on",
                     ...readAssetDetails(form, kind),
                 };
@@ -116,7 +122,14 @@ export function AssetDialog({
                     });
                 const finance: FinanceInput =
                     financeMode === "new"
-                        ? { mode: "new", liability: readLoan(form, currency) }
+                        ? {
+                              mode: "new",
+                              liability: readLoan(
+                                  form,
+                                  currency,
+                                  fieldText(form, "linkedAccountId") || null,
+                              ),
+                          }
                         : financeMode === "existing"
                           ? { mode: "existing", liabilityIds }
                           : { mode: "outright" };
@@ -164,53 +177,59 @@ export function AssetDialog({
             {kind === "property" && (
                 <PropertyAdditionalFields value={asset?.property} />
             )}
-            <FormSection title="Value">
-                <FormGrid>
-                    <MoneyField
-                        name="purchaseValue"
-                        label="Purchase value"
-                        defaultValue={asset?.purchaseValue}
-                    />
-                    <MoneyField
-                        name="currentValue"
-                        label="Current value"
-                        help="Use a realistic estimate of what the asset is worth today. Record the date of that estimate below. Stash saves valuation history instead of treating this as a live market price."
-                        defaultValue={asset?.currentValue}
-                        readOnly={Boolean(asset)}
-                        hint={
-                            asset
-                                ? "Use Record value to add a dated valuation."
-                                : undefined
-                        }
-                    />
-                </FormGrid>
-                <FormGrid>
-                    <Field
-                        name="valuationDate"
-                        label="Valuation date"
-                        type="date"
-                        max={today()}
-                        defaultValue={asset?.valuationDate ?? today()}
-                        readOnly={Boolean(asset)}
-                        required
-                    />
-                    <CurrencyField value={asset?.currency} />
-                </FormGrid>
-                {kind === "property" && (
-                    <label
-                        htmlFor={`${checkboxId}-1`}
-                        className="flex items-center gap-2 text-sm"
-                    >
-                        <Checkbox
-                            id={`${checkboxId}-1`}
-                            name="primaryResidence"
-                            defaultChecked={asset?.isPrimaryResidence ?? true}
-                            className="size-4"
+            {kind === "other" ? (
+                <OtherAssetFields asset={asset} />
+            ) : (
+                <FormSection title="Value">
+                    <FormGrid>
+                        <MoneyField
+                            name="purchaseValue"
+                            label="Purchase value"
+                            defaultValue={asset?.purchaseValue}
                         />
-                        This is my primary residence
-                    </label>
-                )}
-            </FormSection>
+                        <MoneyField
+                            name="currentValue"
+                            label="Current value"
+                            help="Use a realistic estimate of what the asset is worth today. Record the date of that estimate below. Stash saves valuation history instead of treating this as a live market price."
+                            defaultValue={asset?.currentValue}
+                            readOnly={Boolean(asset)}
+                            hint={
+                                asset
+                                    ? "Use Record value to add a dated valuation."
+                                    : undefined
+                            }
+                        />
+                    </FormGrid>
+                    <FormGrid>
+                        <Field
+                            name="valuationDate"
+                            label="Valuation date"
+                            type="date"
+                            max={today()}
+                            defaultValue={asset?.valuationDate ?? today()}
+                            readOnly={Boolean(asset)}
+                            required
+                        />
+                        <CurrencyField value={asset?.currency} />
+                    </FormGrid>
+                    {kind === "property" && (
+                        <label
+                            htmlFor={`${checkboxId}-1`}
+                            className="flex items-center gap-2 text-sm"
+                        >
+                            <Checkbox
+                                id={`${checkboxId}-1`}
+                                name="primaryResidence"
+                                defaultChecked={
+                                    asset?.isPrimaryResidence ?? true
+                                }
+                                className="size-4"
+                            />
+                            This is my primary residence
+                        </label>
+                    )}
+                </FormSection>
+            )}
             <FormSection title="Finance">
                 <SelectField
                     label="How is it financed?"
@@ -235,7 +254,7 @@ export function AssetDialog({
                 )}
                 {financeMode === "new" && (
                     <div className={motionStyles.reveal}>
-                        <LoanFields
+                        <AssetLoanFields
                             type={
                                 kind === "property"
                                     ? "mortgage"

@@ -10,6 +10,7 @@ import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
+import { usesMetalPrice } from "./metal-value";
 
 export function ValueDialog({
     asset,
@@ -20,6 +21,7 @@ export function ValueDialog({
     trigger?: ReactElement;
 } & EntryDialogControl) {
     const save = useWealthCommand();
+    if (usesMetalPrice(asset)) return null;
     return (
         <EntryDialog
             {...dialogControl}

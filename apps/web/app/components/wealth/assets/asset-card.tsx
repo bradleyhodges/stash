@@ -5,6 +5,7 @@ import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
 import { BankLogo } from "../shared/bank-logo";
 import { assetIdentity } from "./identity";
+import { metalPriceDateLabel, usesMetalPrice } from "./metal-value";
 import { PropertyCoverImage } from "./property-cover-image";
 
 /** Identity first, then the latest dated value; optional details stay in the editor. */
@@ -24,6 +25,7 @@ export function AssetCard({
               ? IconHome
               : IconDiamond;
     const identity = assetIdentity(asset);
+    const metalPrice = usesMetalPrice(asset);
     const change = asset.currentValue - asset.purchaseValue;
     const linkedLoans = asset.liabilityIds.map((id) =>
         loans.find((loan) => loan.id === id),
@@ -59,7 +61,9 @@ export function AssetCard({
                 <dl className="grid @lg:grid-cols-3 grid-cols-2 items-end gap-x-5 gap-y-4 px-5 pb-5">
                     <div className="@lg:col-span-1 col-span-2">
                         <dt className="text-muted-foreground text-sm">
-                            Recorded value{" "}
+                            {metalPrice
+                                ? "Estimated metal value"
+                                : "Recorded value"}{" "}
                             <span className="ml-1">{asset.currency}</span>
                         </dt>
                         <dd className="mt-1 font-semibold text-3xl tabular-nums tracking-tight">
@@ -129,7 +133,9 @@ export function AssetCard({
                                 : "Owned outright"}
                         </div>
                         <div className="mt-1 text-muted-foreground">
-                            Valued {dateLabel(asset.valuationDate)}
+                            {metalPrice
+                                ? metalPriceDateLabel(asset.valuationDate)
+                                : `Valued ${dateLabel(asset.valuationDate)}`}
                         </div>
                     </div>
                     <div className="flex items-center gap-1">{actions}</div>
