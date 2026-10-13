@@ -70,6 +70,7 @@ describe("linked transaction presentation", () => {
                 href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FAA",
                 id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAA",
                 type: "account",
+                logo: accounts[0].logo,
             },
             logo: accounts[0].logo,
             kind: "transfer",
@@ -82,6 +83,7 @@ describe("linked transaction presentation", () => {
                 href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FAB",
                 id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAB",
                 type: "account",
+                logo: accounts[1].logo,
             },
             logo: accounts[0].logo,
             kind: "transfer",
@@ -175,6 +177,7 @@ describe("linked transaction presentation", () => {
             href: "/accounts/account_01ARZ3NDEKTSV4RRFFQ69G5FAC",
             id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAC",
             type: "account",
+            logo: account.logo,
         });
         expect(
             transferPresentation(

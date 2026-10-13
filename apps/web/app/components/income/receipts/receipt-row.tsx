@@ -4,6 +4,7 @@ import { IconChevronDown } from "@tabler/icons-react";
 import { useId, useState } from "react";
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { AccountLabel } from "../../wealth/shared/account-label";
 import { Status } from "../../wealth/shared/status";
 
 import { ReceiptDetails } from "./receipt-details";
@@ -48,7 +49,14 @@ export function ReceiptRow({
                             </span>
                             <span className="mt-1 block text-kumo-subtle text-sm">
                                 {dateLabel(row.date.slice(0, 10))} ·{" "}
-                                {row.accountName}
+                                {row.source.provider === "bank" ? (
+                                    <AccountLabel
+                                        name={row.accountName}
+                                        logo={row.accountLogo}
+                                    />
+                                ) : (
+                                    row.accountName
+                                )}
                             </span>
                         </span>
                     </button>

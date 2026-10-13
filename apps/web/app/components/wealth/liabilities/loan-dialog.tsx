@@ -6,6 +6,7 @@ import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { BankAccount, Liability } from "@/lib/wealth/types";
+import { AccountSelectField } from "../forms/account-select-field";
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { LoanFields } from "../forms/loan-fields";
@@ -68,7 +69,8 @@ export function LoanDialog({
                 );
             }}
         >
-            <SelectField
+            <AccountSelectField
+                accounts={accounts}
                 name="linkedAccountId"
                 label="Matching bank account"
                 value={accountId}
@@ -92,7 +94,7 @@ export function LoanDialog({
                         {account.name} ({account.currency})
                     </option>
                 ))}
-            </SelectField>
+            </AccountSelectField>
             <LoanFields
                 loan={loan}
                 linkedAccountId={accountId || null}

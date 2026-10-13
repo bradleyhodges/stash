@@ -10,13 +10,14 @@ import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { SelectField } from "../forms/select-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
+import { AccountLabel } from "../shared/account-label";
 
 export function ContributionDialog({ account }: { account: SuperAccount }) {
     const save = useWealthCommand();
     return (
         <EntryDialog
             title="Record contribution"
-            description={account.name}
+            description={<AccountLabel name={account.name} />}
             trigger={
                 <Button
                     variant="secondary"

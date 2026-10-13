@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { IncomeState } from "@/lib/income/types";
-import { SelectField } from "../../wealth/forms/select-field";
+import { AccountSelectField } from "../../wealth/forms/account-select-field";
 export function AccountField({
     state,
     value,
@@ -11,7 +11,8 @@ export function AccountField({
 }) {
     const [selected, setSelected] = useState(value ?? "");
     return (
-        <SelectField
+        <AccountSelectField
+            accounts={state.accounts}
             label="Receiving bank account"
             name="linkedAccountId"
             value={selected}
@@ -31,6 +32,6 @@ export function AccountField({
                     {account.name} · {account.currency}
                 </option>
             ))}
-        </SelectField>
+        </AccountSelectField>
     );
 }

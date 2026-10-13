@@ -456,6 +456,7 @@ it("uses account nicknames in transaction rows, filters and exports", async () =
                 id: "01ARZ3NDEKTSV4RRFFQ69G5FA2",
                 name: "Bank credit product",
                 nickname: "Credit Card",
+                institution_logo: "https://bank.example/logo.png",
                 user_redbark_id: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
                 user: "owner",
                 deleted_at: null,
@@ -468,6 +469,10 @@ it("uses account nicknames in transaction rows, filters and exports", async () =
             ?.name,
     ).toBe("Credit Card");
     expect(result.transactions[0].accountName).toBe("Credit Card");
+    expect(
+        result.accounts.find((account) => account.name === "Credit Card")
+            ?.institutionLogo,
+    ).toBe("https://bank.example/logo.png");
     expect((await exportTransactions("owner", {}))[0].accountName).toBe(
         "Credit Card",
     );

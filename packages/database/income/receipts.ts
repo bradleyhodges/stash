@@ -46,7 +46,7 @@ async function bankCandidates(
             let query = db
                 .from("redbark_transaction")
                 .select(
-                    "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,nickname,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
+                    "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,nickname,institution_logo,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
                 )
                 .eq("redbark_account.user", user)
                 .eq("user_redbark.user", user)
@@ -135,6 +135,7 @@ async function bankCandidates(
                 },
                 providerAccount: r.account_id,
                 accountName: accountDisplayName(r.redbark_account),
+                accountLogo: r.redbark_account.institution_logo,
                 date,
                 description,
                 customerId: null,

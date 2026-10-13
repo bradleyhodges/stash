@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { useSuggestions } from "@/lib/transactions/client";
 import { dateLabel, money } from "@/lib/wealth/format";
+import { AccountLabel } from "../shared/account-label";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState } from "../shared/load-state";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
@@ -40,7 +41,11 @@ export function BillsSuggestions({
                                                 {row.direction === "income"
                                                     ? "deposits"
                                                     : "payments"}{" "}
-                                                · {row.accountName}
+                                                ·{" "}
+                                                <AccountLabel
+                                                    name={row.accountName}
+                                                    logo={row.accountLogo}
+                                                />
                                             </div>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-4">

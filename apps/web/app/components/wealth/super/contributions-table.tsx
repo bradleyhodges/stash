@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+import { AccountLabel } from "../shared/account-label";
 import { CollectionFooter } from "../shared/collection-footer";
 import { Section, SectionContent } from "../shared/section";
 
@@ -45,7 +46,9 @@ export function ContributionsTable({
                                     <TableCell>
                                         {dateLabel(item.date)}
                                     </TableCell>
-                                    <TableCell>{item.accountName}</TableCell>
+                                    <TableCell>
+                                        <AccountLabel name={item.accountName} />
+                                    </TableCell>
                                     <TableCell>
                                         {item.type.replaceAll("-", " ")}
                                     </TableCell>

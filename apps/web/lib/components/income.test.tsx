@@ -353,3 +353,7 @@ describe("Income composition", () => {
         expect(data.get("target")).toBe("employment:older-employment");
     });
 });
+
+vi.mock("@/env", () => ({
+    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+}));

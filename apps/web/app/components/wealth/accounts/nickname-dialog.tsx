@@ -1,6 +1,5 @@
 "use client";
 import { recordHref } from "@repo/database/records/links";
-
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { useWealthCommand } from "@/lib/wealth/client";
@@ -8,6 +7,7 @@ import type { BankAccount } from "@/lib/wealth/types";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { fieldText } from "../forms/values";
+import { AccountLabel } from "../shared/account-label";
 
 export function AccountNicknameDialog({
     account,
@@ -41,7 +41,11 @@ export function AccountNicknameDialog({
             }
         >
             <p className="text-kumo-subtle text-sm">
-                Bank name: {account.bankName ?? account.name}
+                Bank name:{" "}
+                <AccountLabel
+                    name={account.bankName ?? account.name}
+                    logo={account.institutionLogo}
+                />
             </p>
             <Field
                 label="Nickname"

@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
 import { EntryDialog } from "../forms/entry-dialog";
+import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { ToneBadge } from "../shared/visuals";
 import { AllocationDialog } from "./allocation-dialog";
@@ -57,13 +58,29 @@ export function BudgetSavings({
                                         )}
                                     </p>
                                     <p className="mt-1 text-kumo-subtle text-sm">
-                                        {plan.accounts.find(
-                                            (account) =>
-                                                account.id ===
-                                                allocation.accountId,
-                                        )?.name ?? "Choose a savings account"}
+                                        {allocation.accountId ? (
+                                            <AccountLabel
+                                                name={
+                                                    plan.accounts.find(
+                                                        (account) =>
+                                                            account.id ===
+                                                            allocation.accountId,
+                                                    )?.name ??
+                                                    "Unavailable account"
+                                                }
+                                                logo={
+                                                    plan.accounts.find(
+                                                        (account) =>
+                                                            account.id ===
+                                                            allocation.accountId,
+                                                    )?.institutionLogo
+                                                }
+                                            />
+                                        ) : (
+                                            "Choose a savings account"
+                                        )}
                                         {allocation.goalName
-                                            ? ` · ${allocation.goalName}`
+                                            ? ` Ã‚· ${allocation.goalName}`
                                             : ""}
                                     </p>
                                     {allocation.issue && (
@@ -73,7 +90,8 @@ export function BudgetSavings({
                                     )}
                                     {allocation.goalRemaining === 0 && (
                                         <p className="mt-1 text-sm text-teal-700 dark:text-teal-300">
-                                            Goal reached · contributions paused
+                                            Goal reached Ã‚· contributions
+                                            paused
                                         </p>
                                     )}
                                 </div>
@@ -87,7 +105,7 @@ export function BudgetSavings({
                                         {allocation.mode === "remainder"
                                             ? "Remaining income"
                                             : allocation.mode === "percent"
-                                              ? `${allocation.amount}% of income · monthly`
+                                              ? `${allocation.amount}% of income Ã‚· monthly`
                                               : "per month"}
                                     </p>
                                 </div>

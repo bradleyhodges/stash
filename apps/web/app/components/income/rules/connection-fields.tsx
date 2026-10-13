@@ -1,5 +1,7 @@
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
+import { AccountSelectField } from "../../wealth/forms/account-select-field";
 import { SelectField } from "../../wealth/forms/select-field";
+import { AccountLabel } from "../../wealth/shared/account-label";
 
 interface ConnectionFieldsProps {
     state: IncomeState;
@@ -25,6 +27,21 @@ export function ConnectionFields({
             <SelectField
                 key={provider}
                 label="Connection"
+                renderItem={(choice) =>
+                    provider === "bank" && choice.value ? (
+                        <AccountLabel
+                            name={choice.label}
+                            logo={
+                                state.accounts.find(
+                                    (account) =>
+                                        account.connectionId === choice.value,
+                                )?.institutionLogo
+                            }
+                        />
+                    ) : (
+                        choice.label
+                    )
+                }
                 name="connectionId"
                 value={selectedConnection ?? ""}
                 onValueChange={(value) => {
@@ -70,7 +87,8 @@ export function ConnectionFields({
                       ))}
             </SelectField>
             {provider === "bank" && (
-                <SelectField
+                <AccountSelectField
+                    accounts={state.accounts}
                     label="Bank account"
                     name="accountId"
                     value={selectedAccount ?? ""}
@@ -99,7 +117,7 @@ export function ConnectionFields({
                                 {row.name}
                             </option>
                         ))}
-                </SelectField>
+                </AccountSelectField>
             )}
         </>
     );

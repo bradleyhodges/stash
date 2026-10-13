@@ -23,6 +23,7 @@ import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { editableBudget } from "@/lib/wealth/budget-editor";
 import { budgetEditorItemSchema } from "@/lib/wealth/budget-schemas";
 import type { Frequency } from "@/lib/wealth/types";
+import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -30,7 +31,6 @@ import { MoneyField } from "../forms/number-field";
 import { FREQUENCIES } from "../forms/recurring-amount";
 import { ListSelectField } from "../forms/select-field";
 import { BillRuleDialog } from "../matching/rule-dialog";
-import { BankLogo } from "../shared/bank-logo";
 import { TextLink } from "../shared/text-link";
 import { BudgetPayoffTab } from "./payoff-tab";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
@@ -376,7 +376,8 @@ export function BudgetItemDialog({
                             .
                         </p>
                     ) : (
-                        <ListSelectField
+                        <AccountSelectField
+                            accounts={plan.accounts}
                             name="accountId"
                             label="Account"
                             value={item.accountId}
@@ -392,28 +393,8 @@ export function BudgetItemDialog({
                                         label: account.name,
                                     })),
                             ]}
-                            renderItem={(choice) => {
-                                const account = plan.accounts.find(
-                                    (account) => account.id === choice.value,
-                                );
-                                return (
-                                    <span className="flex min-w-0 items-center gap-2">
-                                        {account && (
-                                            <BankLogo
-                                                src={account.institutionLogo}
-                                                containerClassName="size-5 rounded-full"
-                                                className="rounded-full"
-                                                iconClassName="size-3"
-                                            />
-                                        )}
-                                        <span className="truncate">
-                                            {choice.label}
-                                        </span>
-                                    </span>
-                                );
-                            }}
                             onValueChange={(value) =>
-                                update({ accountId: value })
+                                update({ accountId: value || null })
                             }
                         />
                     )}

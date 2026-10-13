@@ -119,6 +119,7 @@ async function context(db: Database, userId: string) {
                 href: recordHref("account", row.id),
                 name: accountDisplayName(row),
                 lastFour: row.account_number?.slice(-4) ?? null,
+                institutionLogo: safeLogo(row.institution_logo),
             })),
         rules,
         categories,

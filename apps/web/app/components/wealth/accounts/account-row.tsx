@@ -3,6 +3,7 @@ import Link from "next/link";
 import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { money } from "@/lib/wealth/format";
 import type { BankAccount } from "@/lib/wealth/types";
+import { AccountLabel } from "../shared/account-label";
 import { Status } from "../shared/status";
 import styles from "./account-row.module.css";
 import { AccountNicknameDialog } from "./nickname-dialog";
@@ -25,7 +26,10 @@ export function AccountRow({
             >
                 <span className="space-1.5 flex min-w-0 flex-col">
                     <span className="wrap-break-word font-medium">
-                        {account.name}
+                        <AccountLabel
+                            name={account.name}
+                            logo={account.institutionLogo}
+                        />
                     </span>
                     {preferredCurrency !== account.currency?.toUpperCase() && (
                         <span className="text-kumo-subtle md:block">

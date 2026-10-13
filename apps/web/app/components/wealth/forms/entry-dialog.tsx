@@ -63,7 +63,7 @@ export function EntryDialog({
     returnUrl,
 }: {
     title: string;
-    description?: string;
+    description?: ReactNode;
     trigger?: ReactElement;
     children: ReactNode;
     submitLabel?: string;

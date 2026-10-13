@@ -9,13 +9,14 @@ import {
     PopoverTrigger,
 } from "@repo/design-system/components/popover";
 import { IconFilter } from "@tabler/icons-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Field } from "../forms/field";
 
 export interface FilterOption {
     value: string;
     label: string;
     group?: string;
+    content?: ReactNode;
 }
 export function TransactionSelectionFilter({
     label,
@@ -106,7 +107,7 @@ export function TransactionSelectionFilter({
                                         }
                                     />
                                     <span className="text-sm">
-                                        {option.label}
+                                        {option.content ?? option.label}
                                     </span>
                                 </label>
                             ))}

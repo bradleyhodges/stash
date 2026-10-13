@@ -325,3 +325,7 @@ it("keeps an API rule pristine on open and saves edits without its navigation me
     expect(saved).not.toHaveProperty("links");
     expect(saved.seedTransactions[0]).not.toHaveProperty("links");
 });
+
+vi.mock("@/env", () => ({
+    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+}));

@@ -143,6 +143,7 @@ export interface IncomeReceipt {
     };
     source: IncomeSource;
     accountName: string;
+    accountLogo?: string | null;
     date: string;
     description: string;
     customerId: string | null;
@@ -187,6 +188,7 @@ export interface IncomeState {
         href?: string;
         connectionId: string;
         name: string;
+        institutionLogo?: string | null;
         currency: string;
     }[];
     properties: { id: string; href?: string; name: string; currency: string }[];
@@ -206,6 +208,7 @@ export interface IncomeState {
             href?: string;
             connectionId: string;
             name: string;
+            institutionLogo?: string | null;
             currency: string;
         }[];
         properties: {

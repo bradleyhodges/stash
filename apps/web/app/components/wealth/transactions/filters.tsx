@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { DateSelection } from "@/lib/transactions/date-range";
 import type { TransactionState } from "@/lib/transactions/types";
 import { Field } from "../forms/field";
+import { AccountLabel } from "../shared/account-label";
 import { TransactionDateFilter } from "./date-filter";
 import { TransactionExport } from "./export";
 import { TransactionSelectionFilter } from "./selection-filter";
@@ -66,6 +67,16 @@ export function TransactionFilters({
                     label="Accounts"
                     options={(data?.accounts ?? []).map((account) => ({
                         value: account.id,
+                        content: (
+                            <AccountLabel
+                                name={
+                                    account.lastFour
+                                        ? `${account.name} · ${account.lastFour}`
+                                        : account.name
+                                }
+                                logo={account.institutionLogo}
+                            />
+                        ),
                         label: account.lastFour
                             ? `${account.name} · ${account.lastFour}`
                             : account.name,

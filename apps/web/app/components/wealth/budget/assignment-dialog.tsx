@@ -8,6 +8,7 @@ import { IconAdjustments } from "@tabler/icons-react";
 import { useState } from "react";
 import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -94,7 +95,8 @@ export function BudgetAssignmentDialog({
                     <TextLink href={entry.href}>Income settings</TextLink>.
                 </p>
             ) : (
-                <ListSelectField
+                <AccountSelectField
+                    accounts={available}
                     name="accountId"
                     label={
                         entry.direction === "income"

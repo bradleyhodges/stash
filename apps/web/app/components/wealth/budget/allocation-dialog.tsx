@@ -10,6 +10,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -169,7 +170,8 @@ export function AllocationDialog({
                     />
                 )}
             </FormGrid>
-            <ListSelectField
+            <AccountSelectField
+                accounts={accounts}
                 name="accountId"
                 label="Savings destination"
                 defaultValue={allocation?.accountId ?? null}

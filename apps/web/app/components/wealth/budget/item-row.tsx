@@ -6,6 +6,7 @@ import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import { TableCell, TableRow } from "@repo/design-system/components/table";
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { money } from "@/lib/wealth/format";
+import { AccountLabel } from "../shared/account-label";
 import { TextLink } from "../shared/text-link";
 import { ToneBadge } from "../shared/visuals";
 import { BudgetAssignmentDialog } from "./assignment-dialog";
@@ -19,6 +20,11 @@ export function BudgetItemRow({
     entry: RoutedEntry;
     plan: AllocationPlan;
 }) {
+    const account = plan.accounts.find(
+        (account) =>
+            account.id === entry.accountId &&
+            account.currency === entry.currency,
+    );
     return (
         <TableRow>
             <TableCell className="min-w-56 max-w-sm">
@@ -57,11 +63,12 @@ export function BudgetItemRow({
             </TableCell>
 
             <TableCell className="min-w-40 max-w-56 text-sm">
-                {plan.accounts.find(
-                    (account) =>
-                        account.id === entry.accountId &&
-                        account.currency === entry.currency,
-                )?.name ?? (
+                {account ? (
+                    <AccountLabel
+                        name={account.name}
+                        logo={account.institutionLogo}
+                    />
+                ) : (
                     <span className="text-kumo-subtle">Not assigned</span>
                 )}
             </TableCell>

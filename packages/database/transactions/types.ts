@@ -39,6 +39,7 @@ export interface Transaction {
             href: string;
             id?: string;
             type?: RecordKind;
+            logo?: string | null;
         };
     };
 }
@@ -59,6 +60,7 @@ export interface RecurringSuggestion {
     key: string;
     name: string;
     accountName: string;
+    accountLogo?: string | null;
     direction: "income" | "expense";
     amount: number;
     currency: string;
@@ -78,6 +80,7 @@ export interface TransactionState {
         href?: string;
         name: string;
         lastFour?: string | null;
+        institutionLogo?: string | null;
     }[];
     page: number;
     limit: number;

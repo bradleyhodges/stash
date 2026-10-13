@@ -187,7 +187,15 @@ describe("income trust boundary schemas", () => {
             employers: [],
             rentals: [],
             rules: [],
-            accounts: [],
+            accounts: [
+                {
+                    id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                    connectionId: "connection_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                    name: "Savings",
+                    currency: "AUD",
+                    institutionLogo: "https://bank.example/logo.png",
+                },
+            ],
             properties: [],
             stripeConnections: [],
             preferences: {
@@ -200,7 +208,15 @@ describe("income trust boundary schemas", () => {
                 employments: [dto],
                 employers: [employer],
                 rentals: [],
-                accounts: [],
+                accounts: [
+                    {
+                        id: "account_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                        connectionId: "connection_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                        name: "Savings",
+                        currency: "AUD",
+                        institutionLogo: "https://bank.example/logo.png",
+                    },
+                ],
                 properties: [],
                 stripeConnections: [],
             },
@@ -211,5 +227,11 @@ describe("income trust boundary schemas", () => {
         expect(parsed.employments[0].employer?.abn).toBe("12345678901");
         expect(JSON.stringify(parsed)).not.toContain("sensitive");
         expect(parsed.references.employments).toHaveLength(1);
+        expect(parsed.accounts[0].institutionLogo).toBe(
+            "https://bank.example/logo.png",
+        );
+        expect(parsed.references.accounts[0].institutionLogo).toBe(
+            "https://bank.example/logo.png",
+        );
     });
 });

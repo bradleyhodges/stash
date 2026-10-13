@@ -29,6 +29,8 @@ type SelectFieldProps = Omit<
         children?: ReactNode;
         items?: Choice[];
         className?: string;
+        containerClassName?: string;
+        renderItem?: (item: Choice) => ReactNode;
         value?: string | number | null;
         defaultValue?: string | number | null;
         onValueChange?: (value: string) => void;
@@ -187,6 +189,7 @@ export function ListSelectField({
                                     className="min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base"
                                     key={`${id}-${String(item.value)}`}
                                     disabled={item.disabled}
+                                    label={item.label}
                                     value={item.value}
                                 >
                                     {renderItem ? renderItem(item) : item.label}
@@ -199,6 +202,7 @@ export function ListSelectField({
                                 className="min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base"
                                 key={`${id}-${String(item.value)}`}
                                 disabled={item.disabled}
+                                label={item.label}
                                 value={item.value}
                             >
                                 {renderItem ? renderItem(item) : item.label}

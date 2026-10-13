@@ -313,6 +313,7 @@ const rentalDtoSchema = rentalInputSchema.safeExtend({
     propertyName: z.string(),
 });
 const accountDtoSchema = z.object({
+    institutionLogo: z.string().nullable().optional(),
     id,
     href: recordHrefSchema.optional(),
     connectionId: id,
@@ -397,6 +398,7 @@ export const incomeReceiptsSchema = z.object({
                 })
                 .optional(),
             accountName: z.string(),
+            accountLogo: z.string().nullable().optional(),
             date,
             description: z.string(),
             customerId: z.string().nullable(),

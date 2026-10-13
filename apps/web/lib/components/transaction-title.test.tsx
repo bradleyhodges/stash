@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { TransactionTitle } from "../../app/components/wealth/transactions/title";
 
 let root: Root, container: HTMLDivElement;
@@ -31,6 +31,8 @@ it("links only the source name and retains the exact bank description on hover",
                             prefix: "Transfer from",
                             name: "Savings",
                             href: "/accounts#account-saver",
+                            type: "account",
+                            logo: "https://bankwest.com.au/logo.png",
                         },
                     },
                 }}
@@ -42,6 +44,9 @@ it("links only the source name and retains the exact bank description on hover",
     expect(link?.textContent).toBe("Savings");
     expect(link?.getAttribute("href")).toBe("/accounts#account-saver");
     expect(link?.parentElement?.title).toBe(description);
+    expect(link?.querySelector("img")?.getAttribute("src")).toContain(
+        "cdn.brandfetch.io/domain/bankwest.com.au/",
+    );
 });
 it("keeps unknown transfers and ordinary merchants as plain text", async () => {
     for (const transaction of [
@@ -70,3 +75,7 @@ it("keeps unknown transfers and ordinary merchants as plain text", async () => {
         );
     }
 });
+
+vi.mock("@/env", () => ({
+    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+}));

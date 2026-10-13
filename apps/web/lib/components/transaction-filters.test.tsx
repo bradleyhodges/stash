@@ -87,6 +87,49 @@ it("allows multiple selections, applies together, and discards cancelled drafts"
     expect(apply).toHaveBeenLastCalledWith([]);
 });
 
+it("searches the account name when the visible label contains rich content", async () => {
+    await act(async () =>
+        root.render(
+            <TransactionSelectionFilter
+                label="Accounts"
+                value={[]}
+                onApply={apply}
+                options={[
+                    {
+                        value: "a",
+                        label: "Everyday",
+                        content: <span>Everyday</span>,
+                    },
+                    {
+                        value: "b",
+                        label: "Holiday savings",
+                        content: <span>Holiday savings</span>,
+                    },
+                ]}
+            />,
+        ),
+    );
+    await click("All accounts");
+    const search = document.querySelector<HTMLInputElement>(
+        'input[type="search"]',
+    );
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(search, "holiday");
+        search?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const checks = [
+        ...document.querySelectorAll<HTMLElement>('[role="checkbox"]'),
+    ];
+    expect(checks).toHaveLength(1);
+    expect(checks[0].closest("label")?.textContent).toBe("Holiday savings");
+    await act(async () => checks[0].click());
+    await click("Apply (1)");
+    expect(apply).toHaveBeenCalledWith(["b"]);
+});
+
 it("shows all requested presets, updates the draft range and applies only on confirmation", async () => {
     await act(async () =>
         root.render(

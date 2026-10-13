@@ -18,6 +18,7 @@ import {
 } from "@/lib/wealth/budget-view";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
+import { AccountLabel } from "../shared/account-label";
 
 export const planSources: Record<
     PlanSource,
@@ -123,6 +124,24 @@ export function BudgetFilters({
             {choices.map((choice) => (
                 <ListSelectField
                     key={choice.key}
+                    renderItem={
+                        choice.key === "account"
+                            ? (item) =>
+                                  item.value && item.value !== "unassigned" ? (
+                                      <AccountLabel
+                                          name={item.label}
+                                          logo={
+                                              plan.accounts.find(
+                                                  (account) =>
+                                                      account.id === item.value,
+                                              )?.institutionLogo
+                                          }
+                                      />
+                                  ) : (
+                                      item.label
+                                  )
+                            : undefined
+                    }
                     label={choice.label}
                     showLabel={false}
                     value={

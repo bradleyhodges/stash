@@ -176,6 +176,7 @@ export function detectRecurring(
             key,
             name: last.merchant || last.description,
             accountName: last.accountName,
+            accountLogo: last.accountLogo,
             accountId: last.accountId,
             links: { account: recordLink("account", last.accountId) },
             direction: (last.amount ?? 0) > 0 ? "income" : "expense",

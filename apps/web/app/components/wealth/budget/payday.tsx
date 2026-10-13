@@ -2,10 +2,11 @@
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { paydayPlan } from "@repo/database/budget/allocations";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
-import { IconArrowRight, IconBuildingBank } from "@tabler/icons-react";
+import { IconArrowRight } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { money } from "@/lib/wealth/format";
 import { ListSelectField } from "../forms/select-field";
+import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { TextLink } from "../shared/text-link";
 import { ToneBadge } from "../shared/visuals";
@@ -64,9 +65,14 @@ export function BudgetPayday({
                             </div>
                         </div>
                         <p className="flex items-center gap-2 text-sm">
-                            <IconBuildingBank className="size-4 shrink-0 text-kumo-subtle" />
                             {receiving ? (
-                                `Arrives in ${receiving.name}`
+                                <>
+                                    Arrives in{" "}
+                                    <AccountLabel
+                                        name={receiving.name}
+                                        logo={receiving.institutionLogo}
+                                    />
+                                </>
                             ) : (
                                 <TextLink href={active.href}>
                                     Set the receiving account
@@ -90,7 +96,22 @@ export function BudgetPayday({
                                         <div className="flex flex-wrap items-center gap-2">
                                             <IconArrowRight className="size-4 text-kumo-subtle" />
                                             <p className="font-medium">
-                                                {destination.accountName}
+                                                {destination.accountId ? (
+                                                    <AccountLabel
+                                                        name={
+                                                            destination.accountName
+                                                        }
+                                                        logo={
+                                                            plan.accounts.find(
+                                                                (account) =>
+                                                                    account.id ===
+                                                                    destination.accountId,
+                                                            )?.institutionLogo
+                                                        }
+                                                    />
+                                                ) : (
+                                                    destination.accountName
+                                                )}
                                             </p>
                                             <ToneBadge
                                                 tone={

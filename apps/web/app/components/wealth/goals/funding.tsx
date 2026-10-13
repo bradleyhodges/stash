@@ -2,6 +2,7 @@ import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import type { Goal } from "@repo/database/wealth/types";
 import { money } from "@/lib/wealth/format";
 import { AllocationDialog } from "../budget/allocation-dialog";
+import { AccountLabel } from "../shared/account-label";
 
 export function GoalFunding({
     goal,
@@ -25,9 +26,21 @@ export function GoalFunding({
                             : `${money(allocation.monthlyAmount)} planned each month`}
                 </p>
                 <p className="mt-1 text-kumo-subtle leading-5">
-                    {allocation
-                        ? `${account?.name ?? "Choose a destination account"} · included in Budget and payday transfers`
-                        : "Link an allocation to include this goal in your payday plan."}
+                    {allocation ? (
+                        <>
+                            {account ? (
+                                <AccountLabel
+                                    name={account.name}
+                                    logo={account.institutionLogo}
+                                />
+                            ) : (
+                                "Choose a destination account"
+                            )}{" "}
+                            · included in Budget and payday transfers
+                        </>
+                    ) : (
+                        "Link an allocation to include this goal in your payday plan."
+                    )}
                 </p>
             </div>
             <AllocationDialog

@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Cell, Pie, PieChart } from "recharts";
 import { money } from "@/lib/wealth/format";
 import { ListSelectField } from "../forms/select-field";
+import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 
 const colours = [
@@ -149,7 +150,22 @@ export function BudgetBreakdown({
                                                     colours[i % colours.length],
                                             }}
                                         />
-                                        {row.name}
+                                        {group === "account" &&
+                                        row.id !== "unassigned" &&
+                                        row.id !== "grouped-other" ? (
+                                            <AccountLabel
+                                                name={row.name}
+                                                logo={
+                                                    plan.accounts.find(
+                                                        (account) =>
+                                                            account.id ===
+                                                            row.id,
+                                                    )?.institutionLogo
+                                                }
+                                            />
+                                        ) : (
+                                            row.name
+                                        )}
                                     </dt>
                                     <dd className="shrink-0 text-right font-medium tabular-nums">
                                         {money(row.amount)}

@@ -111,6 +111,7 @@ export function transferPresentation(
             link: {
                 prefix,
                 name: counterpart?.name ?? row.accountName,
+                logo: destination.logo,
                 ...recordLink("account", destination.id),
             },
         }),

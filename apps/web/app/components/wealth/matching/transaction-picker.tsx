@@ -21,6 +21,7 @@ import {
 import { money } from "@/lib/wealth/format";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
+import { AccountLabel } from "../shared/account-label";
 
 const keyFor = (row: Transaction) =>
     billTransactionKey(transactionIdentity(row));
@@ -250,7 +251,11 @@ function PaymentChoices({
                                     {row.description}
                                 </span>
                                 <span className="block text-kumo-subtle text-xs">
-                                    {row.date?.slice(0, 10)} · {row.accountName}
+                                    {row.date?.slice(0, 10)} ·{" "}
+                                    <AccountLabel
+                                        name={row.accountName}
+                                        logo={row.accountLogo}
+                                    />
                                 </span>
                             </span>
                             <span className="shrink-0 text-sm tabular-nums">
