@@ -24,7 +24,6 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import {
     IconAlertOctagon,
-    IconArrowUpRight,
     IconCheck,
     IconFlag,
     IconGripVertical,
@@ -32,13 +31,12 @@ import {
     IconTilde,
 } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
 import { BankLogo } from "../shared/bank-logo";
-import { BudgetItemDialog } from "./item-dialog";
+import { BudgetGridRowActions } from "./grid-row-actions";
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
@@ -426,30 +424,7 @@ export function BudgetGridRow({
 
             <td className="w-12 px-1 py-1">
                 <div className="flex flex-row items-center gap-0.5">
-                    {entry && (
-                        <Tooltip>
-                            <TooltipTrigger
-                                delay={600}
-                                render={
-                                    <Link href={entry.href} target="_blank">
-                                        <Button
-                                            variant="ghost"
-                                            shape="square"
-                                            aria-label={`Manage linked ${entry.source}`}
-                                            icon={
-                                                <IconArrowUpRight className="size-4" />
-                                            }
-                                        />
-                                    </Link>
-                                }
-                            />
-
-                            <TooltipContent>
-                                <p>Manage linked {entry.source}</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    )}
-                    <BudgetItemDialog entry={entry} />
+                    <BudgetGridRowActions entry={entry} />
                 </div>
             </td>
         </tr>

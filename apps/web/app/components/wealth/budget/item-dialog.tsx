@@ -23,7 +23,7 @@ import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { editableBudget } from "@/lib/wealth/budget-editor";
 import { budgetEditorItemSchema } from "@/lib/wealth/budget-schemas";
 import type { Frequency } from "@/lib/wealth/types";
-import { EntryDialog } from "../forms/entry-dialog";
+import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
@@ -40,12 +40,13 @@ export function BudgetItemDialog({
     category,
     direction = "expense",
     trigger,
+    ...control
 }: {
     entry?: RoutedEntry;
     category?: string;
     direction?: "income" | "expense";
     trigger?: ReactElement;
-}) {
+} & Pick<EntryDialogControl, "handle" | "finalFocus">) {
     const editor = useBudgetEditor();
     const { data: plan } = useBudgetPagePlan();
     const [item, setItem] = useState<BudgetEditorItem | null>(null);
@@ -99,6 +100,7 @@ export function BudgetItemDialog({
         entry?.source === "employment" || entry?.source === "rental";
     return (
         <EntryDialog
+            {...control}
             title={entry ? `Edit ${entry.name}` : "Add budget item"}
             submitLabel="Apply to budget"
             successMessage="Applied to your budget draft"

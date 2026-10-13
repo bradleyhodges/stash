@@ -204,6 +204,26 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         cancelEdit() {
             if (!saving) resetEditSession();
         },
+        archiveItem(sourceKey: string) {
+            if (saving || savingColumns) return;
+            setDraft((current) => {
+                const next =
+                    current ??
+                    (query.data
+                        ? createBudgetDraft(query.data, columns ?? undefined)
+                        : null);
+                if (!next) return current;
+                const archived = applyBudgetBulkAction(next, [sourceKey], {
+                    type: "delete",
+                });
+                return archived === next ? current : archived;
+            });
+            setSelection((current) =>
+                current.filter((key) => key !== sourceKey),
+            );
+            setBulkMessage(null);
+            setError(null);
+        },
         updateItem(item: BudgetEditorItem) {
             if (saving) return;
             setDraft((current) =>
