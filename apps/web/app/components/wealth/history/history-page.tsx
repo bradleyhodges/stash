@@ -1,5 +1,10 @@
 import { Notice } from "../shared/notice";
-import { SectionHeader, SectionTitle } from "../shared/section";
+import {
+    SectionDescription,
+    SectionHeader,
+    SectionTitle,
+} from "../shared/section";
+import { TextLink } from "../shared/text-link";
 import { Workspace } from "../shared/workspace";
 import { HistoryContent } from "./history-content";
 
@@ -10,8 +15,13 @@ export function HistoryPage() {
                 headers={{
                     snapshots: (
                         <SectionHeader>
-                            <div className="flex items-center gap-0.5">
-                                <SectionTitle>Net worth snapshots</SectionTitle>
+                            <div>
+                                <SectionTitle>Net worth history</SectionTitle>
+                                <SectionDescription>
+                                    Totals are saved automatically each day. A
+                                    detailed snapshot is saved on the first day
+                                    of every month.
+                                </SectionDescription>
                             </div>
                         </SectionHeader>
                     ),
@@ -34,9 +44,18 @@ export function HistoryPage() {
                 }}
                 notice={
                     <Notice>
-                        Historical entries remain when an asset or liability is
-                        archived. A net worth snapshot captures the available
-                        balances at the time it is recorded.
+                        <p>
+                            History keeps the values available when each record
+                            was saved, even after an asset or liability is
+                            archived.
+                        </p>
+                        <p>
+                            For an optional monthly email report, visit{" "}
+                            <TextLink href="/settings/notifications">
+                                notification settings
+                            </TextLink>
+                            .
+                        </p>
                     </Notice>
                 }
             />

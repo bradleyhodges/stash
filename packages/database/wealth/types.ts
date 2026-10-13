@@ -1,4 +1,5 @@
 import type { RecordLink } from "../records/links";
+import type { WealthSnapshotDetails } from "./snapshot-details";
 
 /** Public financial DTOs. Amounts are decimal numbers; currency stays explicit. */
 export type AssetKind = "property" | "vehicle" | "other";
@@ -246,6 +247,9 @@ export interface Goal {
     targetDate: string | null;
 }
 export interface Snapshot {
+    captureKind?: "manual" | "daily" | "monthly";
+    capturedAt?: string;
+    details?: WealthSnapshotDetails | null;
     id: string;
     date: string;
     currency: string;

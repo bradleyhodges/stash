@@ -1,6 +1,6 @@
 import type { NotificationEmailProps } from "@repo/email/notification";
 import { z } from "zod/v4";
-import { aud, digestSchema, wealthChange } from "./digest";
+import { aud, digestSchema, type WealthMetric, wealthChange } from "./digest";
 import type { ApplicationSettings } from "./schemas";
 
 export const payloadSchema = z.object({
@@ -16,6 +16,14 @@ export const payloadSchema = z.object({
     digest: digestSchema.optional(),
 });
 export type Payload = z.infer<typeof payloadSchema>;
+const wealthMetrics = [
+    { name: "Net worth", metric: "value" },
+    { name: "Assets", metric: "assets" },
+    { name: "Liabilities", metric: "liabilities" },
+    { name: "Superannuation", metric: "super" },
+] satisfies { name: string; metric: WealthMetric }[];
+const formatChange = (change: number) =>
+    `${change >= 0 ? "+" : "−"}${aud(Math.abs(change))} over the month`;
 export function emailProps(
     app: ApplicationSettings,
     payload: Payload,
@@ -60,12 +68,21 @@ export function emailProps(
             month,
             wealth: snapshot ? aud(snapshot.value) : "Not available",
             wealthCaption: snapshot
-                ? `${snapshot.incomplete ? "Partial snapshot" : "Snapshot"} at ${snapshot.date}. Includes superannuation.`
-                : "Record dated snapshots to see your wealth here.",
+                ? `${snapshot.incomplete ? "Partial snapshot" : "Snapshot"} at ${snapshot.date}. Assets exclude superannuation; net worth includes it and subtracts liabilities.`
+                : "Your wealth history builds automatically from daily snapshots. No snapshot is available for this month yet.",
             change:
                 change === null
-                    ? "Monthly change unavailable — complete month-end snapshots needed"
-                    : `${change >= 0 ? "+" : "−"}${aud(Math.abs(change))} over the month`,
+                    ? "Monthly change will appear once automatic history includes complete snapshots at both month ends."
+                    : formatChange(change),
+            wealthSummary: wealthMetrics.map(({ name, metric }) => {
+                const value = snapshot?.[metric];
+                const delta = wealthChange(d, metric);
+                return {
+                    name,
+                    amount: value === undefined ? "Not available" : aud(value),
+                    change: delta === null ? null : formatChange(delta),
+                };
+            }),
             spend: aud(d.spend),
             spendCaption: `${d.count} posted expenses. Previous month in the cache: ${aud(d.previousSpend)}.`,
             categories: d.categories.map((x) => ({

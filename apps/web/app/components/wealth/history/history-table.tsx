@@ -8,6 +8,7 @@ import {
 } from "@repo/design-system/components/table";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+import { SnapshotTable } from "./snapshot-table";
 import type { HistoryCollection } from "./types";
 
 export function HistoryTable({
@@ -17,6 +18,9 @@ export function HistoryTable({
     data: Pick<WealthState, HistoryCollection>;
     view: HistoryCollection;
 }) {
+    if (view === "snapshots") {
+        return <SnapshotTable snapshots={data.snapshots} />;
+    }
     return (
         <Table>
             <TableHeader>
@@ -28,26 +32,6 @@ export function HistoryTable({
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {view === "snapshots" &&
-                    data.snapshots.map((row) => (
-                        <TableRow key={row.id}>
-                            <TableCell>{dateLabel(row.date)}</TableCell>
-                            <TableCell>Net worth</TableCell>
-                            <TableCell>
-                                {money(
-                                    row.assets + row.super - row.liabilities,
-                                    row.currency,
-                                )}
-                            </TableCell>
-                            <TableCell>
-                                {row.incomplete
-                                    ? "Incomplete balances"
-                                    : "Recorded snapshot"}
-                                {row.excludedCurrencies.length > 0 &&
-                                    ` · Excludes ${row.excludedCurrencies.join(", ")}`}
-                            </TableCell>
-                        </TableRow>
-                    ))}
                 {view === "valuations" &&
                     data.valuations.map((row) => {
                         return (

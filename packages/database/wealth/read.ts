@@ -6,6 +6,7 @@ import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
 import { resolveLoanTerms } from "./loan-terms";
+import { snapshotDetailsSchema } from "./snapshot-details";
 import { calculateWealthSummary } from "./summary";
 import {
     type Asset,
@@ -529,6 +530,9 @@ export async function readWealth(
             };
         }),
         snapshots: (queryData(snapshots) ?? []).map((s) => ({
+            captureKind: s.capture_kind as "manual" | "daily" | "monthly",
+            capturedAt: s.created_at,
+            details: s.details ? snapshotDetailsSchema.parse(s.details) : null,
             id: s.id,
             date: s.date,
             currency: s.currency,

@@ -197,14 +197,14 @@ export function NetWorthChart({
                             </span>
                             <p className="font-medium text-sm">
                                 {history.length
-                                    ? "One point in your story"
+                                    ? "Your first saved total"
                                     : range === "all"
-                                      ? "Your history starts with a snapshot"
+                                      ? "Your history is starting"
                                       : "No snapshots in this period"}
                             </p>
                             <p className="max-w-sm text-kumo-subtle text-sm leading-5">
                                 {range === "all"
-                                    ? "Record your current values using Record snapshot above. Two complete dates are needed to show a trend."
+                                    ? "Stash saves your net worth automatically each day. A trend will appear once there are two complete dates."
                                     : "Try a longer period to see more of your recorded history."}
                             </p>
                         </div>

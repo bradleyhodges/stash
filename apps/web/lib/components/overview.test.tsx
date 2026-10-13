@@ -117,7 +117,7 @@ it("keeps unavailable balances distinct from zero and labels incomplete AUD tota
     );
 });
 
-it("retains a snapshot request id after a failed save and refreshes wealth and insights together", async () => {
+it("refreshes wealth and insights without offering manual snapshot capture", async () => {
     const invalidate = vi.spyOn(cache, "invalidateQueries");
     await act(async () =>
         root.render(
@@ -134,18 +134,6 @@ it("retains a snapshot request id after a failed save and refreshes wealth and i
     expect(invalidate).toHaveBeenCalledWith({
         queryKey: ["transactions", "insights"],
     });
-    await act(async () => button("Record snapshot").click());
-    mocks.save.mockRejectedValueOnce(new Error("Please retry"));
-    await act(async () => button("Save").click());
-    const first = mocks.save.mock.calls[0]?.[0];
-    expect(first).toMatchObject({
-        action: "snapshot.create",
-        requestId: expect.any(String),
-        date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-    });
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-        "Please retry",
-    );
-    await act(async () => button("Save").click());
-    expect(mocks.save).toHaveBeenLastCalledWith(first);
+    expect(container.textContent).not.toContain("Record snapshot");
+    expect(mocks.save).not.toHaveBeenCalled();
 });

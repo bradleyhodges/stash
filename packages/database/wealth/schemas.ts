@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
+import { snapshotDetailsSchema } from "./snapshot-details";
 import { LOAN_SYNCED_FIELDS, type WealthCommand } from "./types";
 
 const id = z.string().min(1).max(128);
@@ -505,6 +506,9 @@ export const wealthStateSchema = z.object({
     goals: z.array(goal.extend({ id, href: recordHrefSchema.optional() })),
     snapshots: z.array(
         z.object({
+            captureKind: z.enum(["manual", "daily", "monthly"]).optional(),
+            capturedAt: z.string().optional(),
+            details: snapshotDetailsSchema.nullable().optional(),
             id,
             date,
             currency,

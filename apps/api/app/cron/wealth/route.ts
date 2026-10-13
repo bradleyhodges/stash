@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Capture dated cached values once daily; this job never refreshes bank providers. */
+/** Capture daily totals and first-day monthly details from cached portfolio values. */
 export function GET(request: Request) {
     return handle(request, false, {
         secret: process.env.CRON_SECRET,
@@ -18,13 +18,10 @@ export function GET(request: Request) {
         async run(_enqueue, signal) {
             return captureDailySnapshots(signal);
         },
-        report() {
-            captureSentryException(
-                new Error(
-                    "Wealth snapshot job failed; inspect wealth_snapshot_job",
-                ),
-                { tags: { feature: "wealth.snapshots" } },
-            );
+        report(error) {
+            captureSentryException(error, {
+                tags: { feature: "wealth.snapshots" },
+            });
         },
     });
 }

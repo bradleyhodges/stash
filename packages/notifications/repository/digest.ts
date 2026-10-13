@@ -1,5 +1,5 @@
 import "server-only";
-import { decimalUnits } from "@repo/database/decimal";
+import { decimalUnits, fromDecimalUnits } from "@repo/database/decimal";
 import { queryData, queryTimeout } from "@repo/database/query";
 import { createSupabaseServiceClient } from "@repo/database/server";
 import type { Tables } from "@repo/database/types/supabase";
@@ -36,7 +36,10 @@ function leaders(rows: Spend[], field: "merchant" | "category") {
                   : 1,
         )
         .slice(0, 3)
-        .map(([name, amount]) => ({ name, amount: Number(amount) / 10000 }));
+        .map(([name, amount]) => ({
+            name,
+            amount: fromDecimalUnits(amount, 4),
+        }));
 }
 function snapshot(
     row: Pick<
@@ -52,12 +55,15 @@ function snapshot(
     return row
         ? {
               date: row.date,
-              value:
-                  Number(
-                      decimalUnits(row.assets) +
-                          decimalUnits(row.super) -
-                          decimalUnits(row.liabilities),
-                  ) / 1e8,
+              value: fromDecimalUnits(
+                  decimalUnits(row.assets, 16) +
+                      decimalUnits(row.super, 16) -
+                      decimalUnits(row.liabilities, 16),
+                  16,
+              ),
+              assets: row.assets,
+              liabilities: row.liabilities,
+              super: row.super,
               incomplete: row.incomplete,
               excludedCurrencies: row.excluded_currencies,
           }

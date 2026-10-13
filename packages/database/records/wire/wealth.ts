@@ -1,3 +1,4 @@
+import type { WealthSnapshotDetails } from "../../wealth/snapshot-details";
 import type {
     Asset,
     AssetInput,
@@ -24,6 +25,36 @@ const nullable = (
     kind: ResourceKind,
     value: string | null,
 ) => (value === null ? null : convert(kind, value));
+
+function snapshotDetails(
+    value: WealthSnapshotDetails,
+    convert: ConvertId,
+): WealthSnapshotDetails {
+    return {
+        ...value,
+        assets: value.assets.map((row) => ({
+            ...row,
+            id: convert(assetKind(row.kind), row.id),
+        })),
+        accounts: value.accounts.map((row) => ({
+            ...row,
+            id: convert("account", row.id),
+        })),
+        holdings: value.holdings.map((row) => ({
+            ...row,
+            id: convert("holding", row.id),
+        })),
+        superAccounts: value.superAccounts.map((row) => ({
+            ...row,
+            id: convert("super", row.id),
+        })),
+        liabilities: value.liabilities.map((row) => ({
+            ...row,
+            id: convert("liability", row.id),
+            linkedAccountId: nullable(convert, "account", row.linkedAccountId),
+        })),
+    };
+}
 
 function vehicle<T extends Partial<VehicleDetails>>(
     value: T,
@@ -155,6 +186,9 @@ function state(value: WealthState, convert: ConvertId): WealthState {
         snapshots: value.snapshots.map((row) => ({
             ...row,
             id: convert("snapshot", row.id),
+            ...(row.details
+                ? { details: snapshotDetails(row.details, convert) }
+                : {}),
         })),
         liabilityPayments: value.liabilityPayments.map((row) => ({
             ...row,

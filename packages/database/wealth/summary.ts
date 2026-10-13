@@ -1,4 +1,4 @@
-import { decimalUnits } from "../decimal";
+import { decimalUnits, fromDecimalUnits } from "../decimal";
 import type {
     Asset,
     BankAccount,
@@ -11,11 +11,7 @@ import type {
 const scale = 16;
 const amount = (value: number) => decimalUnits(value, scale);
 function decimalNumber(value: bigint) {
-    const sign = value < 0n ? "-" : "",
-        digits = (value < 0n ? -value : value)
-            .toString()
-            .padStart(scale + 1, "0");
-    return Number(`${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`);
+    return fromDecimalUnits(value, scale);
 }
 /** AUD portfolio totals use all records and exact decimal addition; linked banks are counted once. */
 export function calculateWealthSummary(

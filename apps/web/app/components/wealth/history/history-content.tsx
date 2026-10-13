@@ -11,6 +11,27 @@ import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { HistoryTable } from "./history-table";
 import type { HistoryCollection } from "./types";
 
+const emptyHistory: Record<
+    HistoryCollection,
+    { title: string; description: string }
+> = {
+    snapshots: {
+        title: "Your history is starting",
+        description:
+            "Your first daily total will appear after the next automatic capture. Keep your accounts and asset values up to date to make your history useful.",
+    },
+    valuations: {
+        title: "No asset values recorded",
+        description:
+            "Add a valuation to an asset to keep a record of how its value changes.",
+    },
+    liabilityPayments: {
+        title: "No repayments recorded",
+        description:
+            "Repayments recorded against your liabilities will appear here.",
+    },
+};
+
 export function HistoryContent({
     headers,
     notice,
@@ -41,20 +62,21 @@ export function HistoryContent({
                         error={query.error}
                         retry={() => void query.refetch()}
                     />
-                ) : !data[view].length ? (
-                    <EmptyState
-                        title="No history yet"
-                        description="Record a net worth snapshot, valuation or repayment to start building your history."
-                    />
                 ) : (
                     <Section>
                         {headers[view]}
                         <SectionContent>
-                            <HistoryTable data={data} view={view} />
-                            <CollectionFooter
-                                {...data.pagination[view]}
-                                onPage={setPage}
-                            />
+                            {data[view].length ? (
+                                <>
+                                    <HistoryTable data={data} view={view} />
+                                    <CollectionFooter
+                                        {...data.pagination[view]}
+                                        onPage={setPage}
+                                    />
+                                </>
+                            ) : (
+                                <EmptyState {...emptyHistory[view]} />
+                            )}
                             {notice}
                         </SectionContent>
                     </Section>

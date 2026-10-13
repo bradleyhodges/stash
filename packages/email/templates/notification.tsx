@@ -19,6 +19,7 @@ export interface DigestEmail {
     wealth: string;
     wealthCaption: string;
     change: string;
+    wealthSummary?: { name: string; amount: string; change: string | null }[];
     spend: string;
     spendCaption: string;
     categories: { name: string; amount: string; share: number }[];
@@ -39,6 +40,58 @@ const ink = "#152238",
     blue = "#114df7",
     line = "#e6eaf0";
 const small = { fontSize: "14px", lineHeight: "21px", color: muted };
+
+function WealthSummary({
+    items,
+}: {
+    items: NonNullable<DigestEmail["wealthSummary"]>;
+}) {
+    return (
+        <Section style={{ marginBottom: "12px" }}>
+            {items.map((item, index) => (
+                <Row key={item.name}>
+                    <Column
+                        style={{
+                            fontSize: "14px",
+                            fontWeight: index === 0 ? 700 : 400,
+                            padding: "10px 12px 10px 0",
+                            verticalAlign: "top",
+                        }}
+                    >
+                        {item.name}
+                    </Column>
+                    <Column
+                        align="right"
+                        style={{ padding: "8px 0", verticalAlign: "top" }}
+                    >
+                        <Text
+                            style={{
+                                fontSize: index === 0 ? "26px" : "16px",
+                                lineHeight: index === 0 ? "32px" : "24px",
+                                fontWeight: 700,
+                                margin: 0,
+                            }}
+                        >
+                            {item.amount}
+                        </Text>
+                        {item.change && (
+                            <Text
+                                style={{
+                                    ...small,
+                                    fontSize: "12px",
+                                    margin: 0,
+                                }}
+                            >
+                                {item.change}
+                            </Text>
+                        )}
+                    </Column>
+                </Row>
+            ))}
+        </Section>
+    );
+}
+
 /** Table-based layout and inline styles keep the digest readable in Outlook and mobile clients. */
 export function NotificationEmail({
     application,
@@ -133,28 +186,36 @@ export function NotificationEmail({
                                 }}
                             >
                                 <Text style={{ ...small, margin: "0 0 8px" }}>
-                                    Net wealth · AUD
+                                    Wealth · AUD
                                 </Text>
-                                <Heading
-                                    as="h2"
-                                    style={{
-                                        fontSize: "32px",
-                                        lineHeight: "38px",
-                                        margin: "0 0 8px",
-                                        letterSpacing: "-1px",
-                                    }}
-                                >
-                                    {digest.wealth}
-                                </Heading>
-                                <Text
-                                    style={{
-                                        fontSize: "14px",
-                                        fontWeight: 600,
-                                        margin: "0 0 4px",
-                                    }}
-                                >
-                                    {digest.change}
-                                </Text>
+                                {digest.wealthSummary ? (
+                                    <WealthSummary
+                                        items={digest.wealthSummary}
+                                    />
+                                ) : (
+                                    <Heading
+                                        as="h2"
+                                        style={{
+                                            fontSize: "32px",
+                                            lineHeight: "38px",
+                                            margin: "0 0 8px",
+                                            letterSpacing: "-1px",
+                                        }}
+                                    >
+                                        {digest.wealth}
+                                    </Heading>
+                                )}
+                                {!digest.wealthSummary?.[0]?.change && (
+                                    <Text
+                                        style={{
+                                            fontSize: "14px",
+                                            fontWeight: 600,
+                                            margin: "0 0 8px",
+                                        }}
+                                    >
+                                        {digest.change}
+                                    </Text>
+                                )}
                                 <Text style={{ ...small, margin: 0 }}>
                                     {digest.wealthCaption}
                                 </Text>

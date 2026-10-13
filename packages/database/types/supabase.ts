@@ -3882,37 +3882,46 @@ export type Database = {
             wealth_snapshot: {
                 Row: {
                     assets: number;
+                    capture_kind: string;
                     created_at: string;
                     currency: string;
                     date: string;
+                    details: Json | null;
                     excluded_currencies: string[];
                     id: string;
                     incomplete: boolean;
                     liabilities: number;
+                    net_worth: number | null;
                     super: number;
                     user: string;
                 };
                 Insert: {
                     assets: number;
+                    capture_kind?: string;
                     created_at?: string;
                     currency?: string;
                     date: string;
+                    details?: Json | null;
                     excluded_currencies: string[];
                     id?: string;
                     incomplete: boolean;
                     liabilities: number;
+                    net_worth?: number | null;
                     super: number;
                     user: string;
                 };
                 Update: {
                     assets?: number;
+                    capture_kind?: string;
                     created_at?: string;
                     currency?: string;
                     date?: string;
+                    details?: Json | null;
                     excluded_currencies?: string[];
                     id?: string;
                     incomplete?: boolean;
                     liabilities?: number;
+                    net_worth?: number | null;
                     super?: number;
                     user?: string;
                 };

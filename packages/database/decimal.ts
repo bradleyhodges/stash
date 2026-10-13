@@ -15,3 +15,13 @@ export function decimalUnits(value: string | number, scale = 8): bigint {
     if (digits % divisor !== 0n) throw new Error("Decimal precision exceeded");
     return digits / divisor;
 }
+
+/** Convert once through decimal text so an intermediate float cannot shift rounding boundaries. */
+export function fromDecimalUnits(value: bigint, scale = 8): number {
+    if (scale === 0) return Number(value);
+    const sign = value < 0n ? "-" : "",
+        digits = (value < 0n ? -value : value)
+            .toString()
+            .padStart(scale + 1, "0");
+    return Number(`${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`);
+}
