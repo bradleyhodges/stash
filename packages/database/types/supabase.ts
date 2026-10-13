@@ -3176,6 +3176,7 @@ export type Database = {
                     modified_at: string;
                     start_of_week: number;
                     stripe_api_key: string | null;
+                    use_historical_loan_rate_scenarios: boolean;
                     user: string;
                 };
                 Insert: {
@@ -3205,6 +3206,7 @@ export type Database = {
                     modified_at?: string;
                     start_of_week?: number;
                     stripe_api_key?: string | null;
+                    use_historical_loan_rate_scenarios?: boolean;
                     user: string;
                 };
                 Update: {
@@ -3234,6 +3236,7 @@ export type Database = {
                     modified_at?: string;
                     start_of_week?: number;
                     stripe_api_key?: string | null;
+                    use_historical_loan_rate_scenarios?: boolean;
                     user?: string;
                 };
                 Relationships: [

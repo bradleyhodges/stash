@@ -9,6 +9,7 @@ import { TextLink } from "../../wealth/shared/text-link";
 import { Workspace } from "../../wealth/shared/workspace";
 import { AccountDetails } from "./account-details";
 import { BudgetPreferences } from "./budget-preferences";
+import { LoanProjectionPreferences } from "./loan-projection-preferences";
 import { ThemePreference } from "./theme-preference";
 import { WeekPreference } from "./week-preference";
 
@@ -52,6 +53,14 @@ export function PreferencesPage() {
                     </SectionHeader>
                     <SectionContent>
                         <BudgetPreferences />
+                    </SectionContent>
+                </Section>
+                <Section>
+                    <SectionHeader>
+                        <SectionTitle>Loan projections</SectionTitle>
+                    </SectionHeader>
+                    <SectionContent>
+                        <LoanProjectionPreferences />
                     </SectionContent>
                 </Section>
                 <Section>

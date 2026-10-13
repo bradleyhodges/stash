@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
     read: vi.fn(),
     report: vi.fn(),
     rates: vi.fn(),
+    preferences: vi.fn(),
+}));
+vi.mock("@repo/database/wealth/preferences", () => ({
+    readWealthPreferences: mocks.preferences,
 }));
 vi.mock("@/lib/wealth/rate-history-server", () => ({
     loadRateHistory: mocks.rates,
@@ -24,6 +28,7 @@ const { GET } = await import(
 beforeEach(() => {
     vi.resetAllMocks();
     mocks.user.mockResolvedValue("owner");
+    mocks.preferences.mockResolvedValue({ useHistoricalRateScenarios: true });
     mocks.rates.mockResolvedValue({
         data: bundledRateHistory,
         source: "bundled",
@@ -41,11 +46,13 @@ it("requires authentication before reading financial inputs", async () => {
     expect((await GET()).status).toBe(401);
     expect(mocks.read).not.toHaveBeenCalled();
     expect(mocks.rates).not.toHaveBeenCalled();
+    expect(mocks.preferences).not.toHaveBeenCalled();
 });
 it("uses the session owner and prevents shared caching", async () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(mocks.read).toHaveBeenCalledWith("owner");
+    expect(mocks.preferences).toHaveBeenCalledWith("owner");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("vary")).toBe("Cookie");
     expect(await response.json()).toMatchObject({
@@ -53,6 +60,53 @@ it("uses the session owner and prevents shared caching", async () => {
         loans: [],
         currencies: [],
     });
+});
+it("skips the historical rate feed when the owner opts out", async () => {
+    mocks.preferences.mockResolvedValue({ useHistoricalRateScenarios: false });
+    mocks.read.mockResolvedValue({
+        asOf: "2026-10-13",
+        observations: [],
+        payments: [],
+        monthlyExtras: {},
+        loans: [
+            {
+                id: "00000000000000000000000001",
+                name: "Variable home loan",
+                currency: "AUD",
+                type: "mortgage",
+                rateType: "VARIABLE",
+                repaymentType: "PRINCIPAL_AND_INTEREST",
+                startBalance: 12000,
+                effectiveBalance: 10000,
+                interestRate: 6,
+                configuredInterestRate: 6,
+                paymentFrequencyKnown: true,
+                minimumPayment: 500,
+                frequency: "month",
+                startDate: "2026-01-01",
+            },
+        ],
+    });
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(mocks.rates).not.toHaveBeenCalled();
+    const body = await response.json();
+    expect(body.loans[0]).toMatchObject({
+        status: "projected",
+        scenarios: null,
+        rateEvidence: null,
+        forecastRange: [],
+        payoffDate: expect.any(String),
+    });
+    expect(body.loans[0].history.length).toBeGreaterThan(0);
+    expect(body.loans[0].forecast.length).toBeGreaterThan(0);
+});
+it("does not silently ignore a failed preference read", async () => {
+    mocks.preferences.mockRejectedValue(new Error("secret database error"));
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("secret");
+    expect(mocks.rates).not.toHaveBeenCalled();
 });
 it("returns public liability IDs and does not expose raw financial inputs", async () => {
     mocks.read.mockResolvedValue({

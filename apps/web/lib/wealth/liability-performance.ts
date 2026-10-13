@@ -202,7 +202,7 @@ function performanceForLoan(
     observations: PerformanceInputs["observations"],
     payments: PerformanceInputs["payments"],
     configuredExtra: number,
-    rateHistory: RateHistoryContext,
+    rateHistory: RateHistoryContext | null,
 ): LoanPerformance {
     const issues: string[] = [];
     const original = validAmount(loan.startBalance) ? loan.startBalance : 0;
@@ -288,12 +288,14 @@ function performanceForLoan(
               (365.25 * 86400000)
             : 0;
     const annualRateChange = 0;
-    const rateEvidence = loanRateEvidence(loan, asOf, relevant, rateHistory);
+    const rateEvidence = rateHistory
+        ? loanRateEvidence(loan, asOf, relevant, rateHistory)
+        : null;
     if (loan.rateType === "FIXED")
         issues.push(
             "The current fixed rate is held constant; a later refix or variable rate is unknown.",
         );
-    else if (!rateEvidence)
+    else if (rateHistory && !rateEvidence)
         issues.push(
             "Uses the current rate. Historical rate scenarios require a variable-rate Australian mortgage and sufficient comparable data.",
         );
@@ -673,10 +675,10 @@ function performanceForLoan(
     };
 }
 
-/** Complete portfolio inputs are grouped once; work is bounded to 1,200 historical and 600 projected months per loan. */
+/** Complete inputs are grouped once and bounded to 1,200 historical and 600 projected months per loan. Pass null to disable rate scenarios. */
 export function buildLiabilityPerformance(
     inputs: PerformanceInputs,
-    rateHistory: RateHistoryContext = {
+    rateHistory: RateHistoryContext | null = {
         data: bundledRateHistory,
         source: "bundled",
     },

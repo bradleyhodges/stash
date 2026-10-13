@@ -1,5 +1,6 @@
 import { toPublicId } from "@repo/database/records/identifiers";
 import { readLiabilityPerformanceInputs } from "@repo/database/wealth/liability-performance-read";
+import { readWealthPreferences } from "@repo/database/wealth/preferences";
 import { NextResponse } from "next/server";
 import { buildLiabilityPerformance } from "@/lib/wealth/liability-performance";
 import { loadRateHistory } from "@/lib/wealth/rate-history-server";
@@ -15,7 +16,11 @@ export async function GET() {
         const owner = await requireWealthUser();
         const [inputs, rateHistory] = await Promise.all([
             readLiabilityPerformanceInputs(owner),
-            loadRateHistory(),
+            readWealthPreferences(owner).then((preferences) =>
+                preferences.useHistoricalRateScenarios
+                    ? loadRateHistory()
+                    : null,
+            ),
         ]);
         const result = buildLiabilityPerformance(inputs, rateHistory);
         return NextResponse.json(

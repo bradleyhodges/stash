@@ -40,6 +40,28 @@ const calculate = (value = inputs()) =>
     buildLiabilityPerformance(value).loans[0];
 
 describe("liability performance", () => {
+    it("can disable historical scenarios without changing repayments or balance history", () => {
+        const value = inputs({ monthlyExtras: { loan: 100 } });
+        value.loans[0].interestRate = 6;
+        value.loans[0].configuredInterestRate = 6;
+        const enabled = calculate(value);
+        const disabled = buildLiabilityPerformance(value, null).loans[0];
+        expect(enabled.scenarios).not.toBeNull();
+        expect(enabled.forecastRange.length).toBeGreaterThan(0);
+        expect(disabled).toMatchObject({
+            scenarios: null,
+            forecastRange: [],
+            rateEvidence: null,
+            history: enabled.history,
+            forecast: enabled.forecast,
+            payoffDate: enabled.payoffDate,
+            totalFuturePayments: enabled.totalFuturePayments,
+            acceleration: enabled.acceleration,
+        });
+        expect(disabled.issues.join(" ")).not.toContain(
+            "Historical rate scenarios require",
+        );
+    });
     it("withholds missing rates and cadences instead of treating them as zero or monthly", () => {
         const value = inputs();
         value.loans[0].configuredInterestRate = null;
