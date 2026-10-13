@@ -5,6 +5,7 @@ import { recordHref, recordLink } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
+import { resolveLoanTerms } from "./loan-terms";
 import { calculateWealthSummary } from "./summary";
 import {
     type Asset,
@@ -13,6 +14,8 @@ import {
     type Frequency,
     type Holding,
     type Liability,
+    LOAN_SYNCED_FIELDS,
+    type LoanSyncedField,
     type WealthState,
 } from "./types";
 
@@ -135,47 +138,62 @@ export function liabilityDto(
 ): Liability {
     const bank = accounts.find((a) => a.id === row.linked_account);
     const currentBalance = row.current_balance ?? row.start_balance;
-    return {
-        id: row.id,
-        name: row.name ?? "Liability",
-        href: recordHref("liability", row.id),
-        links: {
-            account: row.linked_account
-                ? recordLink("account", row.linked_account)
-                : null,
+    const syncedFields = (row.synced_fields ?? []).filter(
+        (field): field is LoanSyncedField =>
+            LOAN_SYNCED_FIELDS.some((known) => known === field),
+    );
+    return resolveLoanTerms<Liability>(
+        {
+            id: row.id,
+            name: row.name ?? "Liability",
+            href: recordHref("liability", row.id),
+            links: {
+                account: row.linked_account
+                    ? recordLink("account", row.linked_account)
+                    : null,
+            },
+            type: (row.wealth_type ??
+                { car: "vehicle", credit_card: "credit", loan: "personal" }[
+                    row.type as "car" | "credit_card" | "loan"
+                ] ??
+                "other") as Liability["type"],
+            currency: row.currency,
+            startBalance: row.wealth_start_balance ?? row.start_balance,
+            currentBalance,
+            interestRate:
+                row.wealth_interest_rate ?? row.interest_rate_annum ?? 0,
+            startDate: row.start_date,
+            endDate: row.end_date,
+            repaymentType: row.repayment_type as Liability["repaymentType"],
+            rateType: row.rate_type as Liability["rateType"],
+            syncedFields,
+            bankLoanTerms: bank?.loanTerms ?? null,
+            nextPaymentDate: row.next_payment_date,
+            minimumPayment:
+                row.wealth_minimum_payment ?? row.min_payment_amount ?? 0,
+            frequency: (row.wealth_frequency ??
+                (row.min_payment_freq === "annum"
+                    ? "year"
+                    : row.min_payment_freq === "week"
+                      ? "week"
+                      : row.min_payment_freq === "fortnight"
+                        ? "fortnight"
+                        : "month")) as Frequency,
+            linkedAccountId: row.linked_account,
+            balanceSource: row.balance_source as "manual" | "bank",
+            effectiveBalance:
+                row.balance_source === "bank"
+                    ? bank?.currency === row.currency && bank.balance !== null
+                        ? Math.max(-bank.balance, 0)
+                        : null
+                    : currentBalance,
+            bankFreshness: bank?.freshness ?? null,
+            bankObservedAt: bank?.observedAt ?? null,
+            bankLogo: bank?.institutionLogo ?? null,
         },
-        type: (row.wealth_type ??
-            { car: "vehicle", credit_card: "credit", loan: "personal" }[
-                row.type as "car" | "credit_card" | "loan"
-            ] ??
-            "other") as Liability["type"],
-        currency: row.currency,
-        startBalance: row.wealth_start_balance ?? row.start_balance,
-        currentBalance,
-        interestRate: row.wealth_interest_rate ?? row.interest_rate_annum ?? 0,
-        nextPaymentDate: row.next_payment_date,
-        minimumPayment:
-            row.wealth_minimum_payment ?? row.min_payment_amount ?? 0,
-        frequency: (row.wealth_frequency ??
-            (row.min_payment_freq === "annum"
-                ? "year"
-                : row.min_payment_freq === "week"
-                  ? "week"
-                  : row.min_payment_freq === "fortnight"
-                    ? "fortnight"
-                    : "month")) as Frequency,
-        linkedAccountId: row.linked_account,
-        balanceSource: row.balance_source as "manual" | "bank",
-        effectiveBalance:
-            row.balance_source === "bank"
-                ? bank?.currency === row.currency && bank.balance !== null
-                    ? Math.max(-bank.balance, 0)
-                    : null
-                : currentBalance,
-        bankFreshness: bank?.freshness ?? null,
-        bankObservedAt: bank?.observedAt ?? null,
-        bankLogo: bank?.institutionLogo ?? null,
-    };
+        syncedFields,
+        bank && bank.currency === row.currency ? bank.loanTerms : null,
+    );
 }
 /** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */
 export async function readPortfolio(userId: string, db: SupabaseClient) {

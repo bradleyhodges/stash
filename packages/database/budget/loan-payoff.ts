@@ -1,4 +1,4 @@
-import type { Liability } from "../wealth/types";
+import type { Liability, LoanSyncedField } from "../wealth/types";
 import { ANNUAL_PAYMENTS } from "./schedule";
 
 export interface LoanPayoffDetails {
@@ -54,8 +54,14 @@ export function loanPayoffDetails(
 ): LoanPayoffDetails {
     const details = object(payload);
     const terms = object(details.loan_details);
-    const bankRate = decimal(details.lending_rate);
-    const minimum = decimal(terms.min_instalment_amount);
+    const synced = (field: LoanSyncedField) =>
+        loan.syncedFields === undefined || loan.syncedFields.includes(field);
+    const bankRate = synced("interestRate")
+        ? decimal(details.lending_rate)
+        : null;
+    const minimum = synced("minimumPayment")
+        ? decimal(terms.min_instalment_amount)
+        : null;
     const frequency = lenderFrequencies[String(terms.repayment_frequency)];
     const rates = Array.isArray(details.lending_rates)
         ? details.lending_rates.map(object)
@@ -78,11 +84,14 @@ export function loanPayoffDetails(
                   ? null
                   : configuredRate / 100,
         rateSource: bankRate !== null && bankRate <= 1 ? "bank" : "liability",
-        rateType: typeof rate?.rate_type === "string" ? rate.rate_type : null,
+        rateType:
+            synced("rateType") && typeof rate?.rate_type === "string"
+                ? rate.rate_type
+                : (loan.rateType ?? null),
         repaymentType:
-            typeof terms.repayment_type === "string"
+            synced("repaymentType") && typeof terms.repayment_type === "string"
                 ? terms.repayment_type
-                : null,
+                : (loan.repaymentType ?? null),
         kind: loan.type,
         minimumMonthlyPayment:
             minimum !== null
@@ -97,8 +106,11 @@ export function loanPayoffDetails(
             (loan.minimumPayment * ANNUAL_PAYMENTS[loan.frequency]) / 12,
         scheduledAmount: loan.minimumPayment,
         originalAmount:
-            decimal(terms.original_loan_amount) ?? loan.startBalance,
-        loanEndDate: maturity,
+            (synced("startBalance")
+                ? decimal(terms.original_loan_amount)
+                : null) ?? loan.startBalance,
+        loanEndDate:
+            (synced("endDate") ? maturity : null) ?? loan.endDate ?? null,
         offsetEnabled: terms.offset_account_enabled === true,
         observedAt,
         balanceObservedAt: loan.bankObservedAt,

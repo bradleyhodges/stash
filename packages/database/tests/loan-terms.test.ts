@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loanPayoffDetails } from "../budget/loan-payoff";
+import {
+    availableLoanFields,
+    parseBankLoanTerms,
+    resolveLoanTerms,
+} from "../wealth/loan-terms";
+import type { Liability } from "../wealth/types";
+
+const payload = {
+    lending_rate: "0.0629",
+    lending_rates: [{ rate: "0.0629", rate_type: "VARIABLE" }],
+    loan_details: {
+        original_start_date: "2021-05-31",
+        loan_end_date: "2051-05-31",
+        original_loan_amount: "201660.98",
+        min_instalment_amount: "1183.48",
+        repayment_frequency: "P1M",
+        repayment_type: "PRINCIPAL_AND_INTEREST",
+    },
+};
+test("provider loan fields validate independently and retain major amounts and percent rates", () => {
+    const terms = parseBankLoanTerms(payload, "2026-10-01T09:00:00Z");
+    assert.equal(terms?.interestRate, 6.29);
+    assert.equal(terms?.startBalance, 201660.98);
+    assert.equal(terms?.startDate, "2021-05-31");
+    assert.equal(terms?.minimumPayment, 1183.48);
+    assert.equal(terms?.frequency, "month");
+    assert.equal(availableLoanFields(terms).length, 7);
+    const bad = parseBankLoanTerms({
+        lending_rate: "Infinity",
+        loan_details: {
+            ...payload.loan_details,
+            original_start_date: "2021-02-31",
+            repayment_frequency: "garbage",
+            original_loan_amount: -1,
+        },
+    });
+    assert.equal(bad?.interestRate, undefined);
+    assert.equal(bad?.startDate, undefined);
+    assert.equal(bad?.startBalance, undefined);
+    assert.equal(bad?.minimumPayment, undefined);
+    assert.equal(bad?.frequency, undefined);
+    assert.equal(bad?.endDate, "2051-05-31");
+});
+test("explicit field locks are authoritative and missing bank data never overwrites a manual value", () => {
+    const base = {
+        interestRate: 7,
+        startBalance: 99,
+        minimumPayment: 50,
+        frequency: "week" as const,
+    };
+    assert.deepEqual(
+        resolveLoanTerms(base, [], parseBankLoanTerms(payload)),
+        base,
+    );
+    assert.deepEqual(
+        resolveLoanTerms(
+            base,
+            ["interestRate", "minimumPayment"],
+            parseBankLoanTerms(payload),
+        ),
+        {
+            ...base,
+            interestRate: 6.29,
+            minimumPayment: 1183.48,
+            frequency: "month",
+        },
+    );
+    assert.deepEqual(
+        resolveLoanTerms(
+            base,
+            ["interestRate"],
+            parseBankLoanTerms({ lending_rate: "broken" }),
+        ),
+        base,
+    );
+});
+test("budget payoff respects unlocked manual terms", () => {
+    const loan: Liability = {
+        id: "loan",
+        name: "Loan",
+        type: "mortgage",
+        currency: "AUD",
+        startBalance: 100000,
+        currentBalance: 90000,
+        effectiveBalance: 90000,
+        interestRate: 5,
+        minimumPayment: 800,
+        frequency: "month",
+        linkedAccountId: "bank",
+        balanceSource: "bank",
+        bankObservedAt: null,
+        bankFreshness: null,
+        syncedFields: [],
+        repaymentType: "INTEREST_ONLY",
+        rateType: "FIXED",
+        endDate: "2030-01-01",
+    };
+    const payoff = loanPayoffDetails(loan, payload);
+    assert.equal(payoff.annualRate, 0.05);
+    assert.equal(payoff.minimumMonthlyPayment, 800);
+    assert.equal(payoff.rateType, "FIXED");
+    assert.equal(payoff.repaymentType, "INTEREST_ONLY");
+    assert.equal(payoff.originalAmount, 100000);
+    assert.equal(payoff.loanEndDate, "2030-01-01");
+});
+test("unrepresentable money and inconsistent synced dates stay unavailable", () => {
+    assert.equal(
+        parseBankLoanTerms({
+            loan_details: {
+                original_loan_amount: "1.234",
+                min_instalment_amount: "1.234",
+                repayment_frequency: "P1M",
+            },
+        }),
+        null,
+    );
+    const saved = { startDate: "2025-01-01", endDate: "2030-01-01" };
+    assert.deepEqual(
+        resolveLoanTerms(saved, ["endDate"], {
+            endDate: "2020-01-01",
+            observedAt: null,
+        }),
+        saved,
+    );
+});

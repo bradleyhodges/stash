@@ -3,7 +3,18 @@ import { defaultBudgetCategory } from "../budget/categories";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type SqlRow, type Transaction } from "../transaction";
-import type { LiabilityInput, WealthCommand } from "./types";
+import {
+    availableLoanFields,
+    parseBankLoanTerms,
+    resolveLoanTerms,
+} from "./loan-terms";
+import {
+    type BankLoanTerms,
+    type LiabilityInput,
+    LOAN_SYNCED_FIELDS,
+    type LoanSyncedField,
+    type WealthCommand,
+} from "./types";
 
 /** Asset references include archived assets when changing their historical currency. */
 async function hasAssetLinks(
@@ -26,22 +37,40 @@ export async function saveLiability(
     data: LiabilityInput,
     id?: string,
 ) {
+    const old = id
+        ? requireRow(
+              await sql<
+                  SqlRow<"liability">[]
+              >`select * from public.liability where id=${id} and "user"=${user} and deleted_at is null for update`,
+          )
+        : undefined;
     if (data.balanceSource === "bank" && !data.linkedAccountId)
         throw new DomainError("Choose a bank account for automatic balances");
     let lender: string | null = null;
+    let bankTerms: BankLoanTerms | null = null;
     if (data.linkedAccountId) {
         // Match the normalized currency exposed by readBankAccounts; Redbark may use lowercase.
         const account = await sql<
-            { currency: string; institution_name: string | null }[]
-        >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency,a.institution_name
+            {
+                currency: string;
+                institution_name: string | null;
+                payload: unknown;
+                observed_at: string | null;
+            }[]
+        >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency,a.institution_name,d.payload,d.observed_at
             from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user}
             left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
+            left join public.redbark_account_details d on d.account_id=a.id and d.user_redbark_id=u.id and d.deleted_at is null
             where a.id=${data.linkedAccountId} and a."user"=${user} and a.deleted_at is null`;
         if (!account[0] || account[0].currency !== data.currency)
             throw new DomainError(
                 "Linked account is unavailable or uses another currency",
             );
         lender = account[0].institution_name?.trim() || null;
+        bankTerms = parseBankLoanTerms(
+            account[0].payload,
+            account[0].observed_at,
+        );
         const duplicate =
             await sql`select id from public.liability where "user"=${user} and deleted_at is null and linked_account=${data.linkedAccountId} and id is distinct from ${id ?? null} limit 1`;
         if (duplicate.length)
@@ -49,12 +78,46 @@ export async function saveLiability(
                 "This bank account is already linked to a liability",
             );
     }
-    if (id) {
-        const old = requireRow(
-            await sql<
-                SqlRow<"liability">[]
-            >`select * from public.liability where id=${id} and "user"=${user} and deleted_at is null for update`,
-        );
+    const syncedFields: LoanSyncedField[] = !data.linkedAccountId
+        ? []
+        : (data.syncedFields ??
+          (old
+              ? old.synced_fields.filter((field): field is LoanSyncedField =>
+                    LOAN_SYNCED_FIELDS.some((known) => known === field),
+                )
+              : availableLoanFields(bankTerms)));
+    const preserved: LiabilityInput = { ...data };
+    if (old) {
+        const prior = {
+            interestRate: Number(
+                old.wealth_interest_rate ?? old.interest_rate_annum ?? 0,
+            ),
+            startBalance: Number(old.wealth_start_balance ?? old.start_balance),
+            startDate: old.start_date,
+            endDate: old.end_date,
+            minimumPayment: Number(
+                old.wealth_minimum_payment ?? old.min_payment_amount ?? 0,
+            ),
+            frequency: (old.wealth_frequency ??
+                data.frequency) as LiabilityInput["frequency"],
+            repaymentType:
+                old.repayment_type as LiabilityInput["repaymentType"],
+            rateType: old.rate_type as LiabilityInput["rateType"],
+        };
+        for (const field of syncedFields) {
+            Object.assign(preserved, { [field]: prior[field] });
+            if (field === "minimumPayment")
+                preserved.frequency = prior.frequency;
+        }
+    }
+    data = resolveLoanTerms(preserved, syncedFields, bankTerms);
+    if (data.startDate !== undefined && !data.startDate)
+        throw new DomainError("Enter the loan start date");
+    const startDate = data.startDate ?? old?.start_date;
+    const endDate = data.endDate === undefined ? old?.end_date : data.endDate;
+    if (startDate && endDate && endDate < startDate)
+        throw new DomainError("Loan end date cannot precede its start date");
+    if (id && old) {
         const payments =
             await sql`select id from public.liability_payment where "user"=${user} and liability_id=${id} limit 1`;
         if (
@@ -77,6 +140,13 @@ export async function saveLiability(
             );
     }
     const values = {
+        ...(data.startDate !== undefined ? { start_date: data.startDate } : {}),
+        ...(data.endDate !== undefined ? { end_date: data.endDate } : {}),
+        ...(data.repaymentType !== undefined
+            ? { repayment_type: data.repaymentType }
+            : {}),
+        ...(data.rateType !== undefined ? { rate_type: data.rateType } : {}),
+        synced_fields: syncedFields,
         ...(data.nextPaymentDate !== undefined
             ? { next_payment_date: data.nextPaymentDate }
             : {}),
@@ -109,6 +179,31 @@ export async function saveLiability(
                   { id: string }[]
               >`insert into public.liability ${sql({ ...values, user, start_balance: data.startBalance, type })} returning id`,
           ).id;
+    if (
+        !old ||
+        data.currency !== old.currency ||
+        data.currentBalance !==
+            Number(old.current_balance ?? old.start_balance) ||
+        data.interestRate !==
+            Number(old.wealth_interest_rate ?? old.interest_rate_annum ?? 0) ||
+        data.balanceSource !== old.balance_source
+    ) {
+        const manualBalance =
+            data.balanceSource === "manual" ? data.currentBalance : null;
+        const manualRate = syncedFields.includes("interestRate")
+            ? null
+            : data.interestRate;
+        if (manualBalance !== null || manualRate !== null)
+            await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) values(${user},${savedId},${data.currency},(now() at time zone 'Australia/Perth')::date,now(),${manualBalance},${manualRate},'manual') on conflict (liability_id,source,observed_at) do update set balance=excluded.balance,interest_rate=excluded.interest_rate`;
+    }
+    if (
+        data.linkedAccountId &&
+        (!old ||
+            old.linked_account !== data.linkedAccountId ||
+            old.balance_source !== data.balanceSource ||
+            JSON.stringify(old.synced_fields) !== JSON.stringify(syncedFields))
+    )
+        await sql`select public.capture_liability_bank_observations(${savedId})`;
     if (lender)
         await sql`insert into public.budget_assignment("user",source_key,category,merchant)
             values(${user},${`liability:${savedId}`},${defaultBudgetCategory("liability")},${lender})
@@ -163,5 +258,8 @@ export async function recordLiabilityPayment(
         >`insert into public.liability_payment ${sql({ user, liability_id: command.id, principal: command.principal, interest: command.interest, fees: command.fees, date: command.date })} returning id`,
     );
     await sql`update public.liability set current_balance=coalesce(current_balance,start_balance::numeric)-${command.principal}::numeric,modified_at=now() where id=${command.id} and "user"=${user}`;
+    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,${command.date}::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'payment' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,observed_at) do update set balance=excluded.balance,interest_rate=excluded.interest_rate`;
+    // Recording a backdated payment also changes the balance known now.
+    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,(now() at time zone 'Australia/Perth')::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'manual' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,observed_at) do update set balance=excluded.balance,interest_rate=excluded.interest_rate`;
     return row.id;
 }

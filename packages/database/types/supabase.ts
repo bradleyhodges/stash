@@ -921,6 +921,10 @@ export type Database = {
                     next_payment_date: string | null;
                     start_balance: number;
                     start_date: string | null;
+                    end_date: string | null;
+                    repayment_type: string | null;
+                    rate_type: string | null;
+                    synced_fields: string[];
                     type: Database["public"]["Enums"]["liability_type"];
                     user: string;
                     wealth_frequency: string | null;
@@ -949,6 +953,10 @@ export type Database = {
                     next_payment_date?: string | null;
                     start_balance: number;
                     start_date?: string | null;
+                    end_date?: string | null;
+                    repayment_type?: string | null;
+                    rate_type?: string | null;
+                    synced_fields?: string[];
                     type: Database["public"]["Enums"]["liability_type"];
                     user: string;
                     wealth_frequency?: string | null;
@@ -977,6 +985,10 @@ export type Database = {
                     next_payment_date?: string | null;
                     start_balance?: number;
                     start_date?: string | null;
+                    end_date?: string | null;
+                    repayment_type?: string | null;
+                    rate_type?: string | null;
+                    synced_fields?: string[];
                     type?: Database["public"]["Enums"]["liability_type"];
                     user?: string;
                     wealth_frequency?: string | null;
@@ -1009,6 +1021,57 @@ export type Database = {
                     },
                     {
                         foreignKeyName: "liability_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            liability_observation: {
+                Row: {
+                    id: string;
+                    user: string;
+                    liability_id: string;
+                    date: string;
+                    currency: string;
+                    observed_at: string;
+                    balance: number | null;
+                    interest_rate: number | null;
+                    source: string;
+                };
+                Insert: {
+                    id?: string;
+                    user: string;
+                    liability_id: string;
+                    date: string;
+                    currency: string;
+                    observed_at: string;
+                    balance?: number | null;
+                    interest_rate?: number | null;
+                    source: string;
+                };
+                Update: {
+                    id?: string;
+                    user?: string;
+                    liability_id?: string;
+                    date?: string;
+                    currency?: string;
+                    observed_at?: string;
+                    balance?: number | null;
+                    interest_rate?: number | null;
+                    source?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "liability_observation_user_liability_id_fkey";
+                        columns: ["user", "liability_id"];
+                        isOneToOne: false;
+                        referencedRelation: "liability";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "liability_observation_user_fkey";
                         columns: ["user"];
                         isOneToOne: false;
                         referencedRelation: "User";
@@ -4446,6 +4509,16 @@ export type Database = {
                 Args: { p_conditions: Json; p_pattern: string; p_text: string };
                 Returns: boolean;
             };
+            capture_liability_bank_observations: {
+                Args: { loan_id: string };
+                Returns: undefined;
+            };
+            loan_term_decimal: {
+                Args: { value: string; maximum: number };
+                Returns: number;
+            };
+            loan_term_date: { Args: { value: string }; Returns: string };
+            valid_bank_loan_terms: { Args: { payload: Json }; Returns: Json };
             wealth_bank_major: {
                 Args: { p_amount: number; p_currency: string };
                 Returns: number;

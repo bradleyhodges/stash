@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
-import type { WealthCommand } from "./types";
+import { LOAN_SYNCED_FIELDS, type WealthCommand } from "./types";
 
 const id = z.string().min(1).max(128);
 const name = z.string().trim().min(1).max(160);
@@ -98,6 +98,21 @@ const liability = z.strictObject({
     startBalance: money,
     currentBalance: money,
     interestRate: rate,
+    startDate: date.nullable().optional(),
+    endDate: date.nullable().optional(),
+    repaymentType: z
+        .enum(["PRINCIPAL_AND_INTEREST", "INTEREST_ONLY"])
+        .nullable()
+        .optional(),
+    rateType: z.enum(["FIXED", "VARIABLE"]).nullable().optional(),
+    syncedFields: z
+        .array(z.enum(LOAN_SYNCED_FIELDS))
+        .max(7)
+        .refine(
+            (fields) => new Set(fields).size === fields.length,
+            "Select each bank field once",
+        )
+        .optional(),
     minimumPayment: money,
     nextPaymentDate: date.nullable().optional(),
     frequency,
@@ -329,6 +344,19 @@ export const wealthPaginationSchema = z.strictObject({
 });
 
 const numeric = z.number().finite();
+const bankLoanTerms = z.object({
+    interestRate: rate.optional(),
+    startBalance: money.optional(),
+    startDate: date.optional(),
+    endDate: date.optional(),
+    minimumPayment: money.optional(),
+    frequency: frequency.optional(),
+    repaymentType: z
+        .enum(["PRINCIPAL_AND_INTEREST", "INTEREST_ONLY"])
+        .optional(),
+    rateType: z.enum(["FIXED", "VARIABLE"]).optional(),
+    observedAt: z.string().nullable(),
+});
 /** Validate the shaped repository result before it crosses into the client. */
 export const wealthStateSchema = z.object({
     assets: z.array(
@@ -360,6 +388,7 @@ export const wealthStateSchema = z.object({
             bankObservedAt: z.string().nullable(),
             bankFreshness: z.string().nullable(),
             bankLogo: z.string().nullable().optional(),
+            bankLoanTerms: bankLoanTerms.nullable().optional(),
         }),
     ),
     accounts: z.array(
@@ -377,6 +406,7 @@ export const wealthStateSchema = z.object({
             institutionLogo: z.string().nullable().optional(),
             freshness: z.string().nullable(),
             observedAt: z.string().nullable(),
+            loanTerms: bankLoanTerms.nullable().optional(),
         }),
     ),
     budgets: z.array(budget.extend({ id, href: recordHrefSchema.optional() })),

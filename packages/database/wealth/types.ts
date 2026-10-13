@@ -16,6 +16,31 @@ export type InvestmentKind =
     | "managed-fund"
     | "other";
 
+export const LOAN_SYNCED_FIELDS = [
+    "interestRate",
+    "startBalance",
+    "startDate",
+    "endDate",
+    "minimumPayment",
+    "repaymentType",
+    "rateType",
+] as const;
+export type LoanSyncedField = (typeof LOAN_SYNCED_FIELDS)[number];
+export type LoanRepaymentType = "PRINCIPAL_AND_INTEREST" | "INTEREST_ONLY";
+export type LoanRateType = "FIXED" | "VARIABLE";
+/** Validated bank terms: major currency units and percentage annual rates. */
+export interface BankLoanTerms {
+    interestRate?: number;
+    startBalance?: number;
+    startDate?: string;
+    endDate?: string;
+    minimumPayment?: number;
+    frequency?: Frequency;
+    repaymentType?: LoanRepaymentType;
+    rateType?: LoanRateType;
+    observedAt: string | null;
+}
+
 export interface Asset {
     href?: string;
     links?: {
@@ -77,6 +102,12 @@ export interface Liability {
     startBalance: number;
     currentBalance: number;
     interestRate: number;
+    startDate?: string | null;
+    endDate?: string | null;
+    repaymentType?: LoanRepaymentType | null;
+    rateType?: LoanRateType | null;
+    syncedFields?: LoanSyncedField[];
+    bankLoanTerms?: BankLoanTerms | null;
     minimumPayment: number;
     /** Omitted by older clients; null clears the schedule anchor. */
     nextPaymentDate?: string | null;
@@ -104,6 +135,7 @@ export interface BankAccount {
     institutionLogo?: string | null;
     freshness: string | null;
     observedAt: string | null;
+    loanTerms?: BankLoanTerms | null;
 }
 export interface Budget {
     href?: string;
@@ -300,6 +332,7 @@ export type LiabilityInput = Omit<
     | "bankObservedAt"
     | "bankFreshness"
     | "bankLogo"
+    | "bankLoanTerms"
 >;
 export type BudgetInput = Omit<Budget, "id" | "href">;
 export type GoalInput = Omit<Goal, "id" | "href">;
