@@ -98,6 +98,7 @@ export function BudgetItemDialog({
     const currency = item?.budget?.currency ?? entry?.currency ?? "AUD";
     const sourceAccount =
         entry?.source === "employment" || entry?.source === "rental";
+
     return (
         <EntryDialog
             {...control}
@@ -379,7 +380,7 @@ export function BudgetItemDialog({
                         <AccountSelectField
                             accounts={plan.accounts}
                             name="accountId"
-                            label="Account"
+                            label="Pay from account"
                             value={item.accountId}
                             items={[
                                 { value: null, label: "Not assigned" },

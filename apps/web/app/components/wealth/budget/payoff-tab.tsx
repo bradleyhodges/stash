@@ -16,6 +16,8 @@ import {
     ChartTooltipContent,
 } from "@repo/design-system/components/evilcharts/ui/tooltip";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Slider } from "@repo/design-system/components/slider";
+import { cn } from "@repo/design-system/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import {
     budgetPayoffComparison,
@@ -107,24 +109,107 @@ export function BudgetPayoffTab({
         loan.loanEndDate &&
         comparison.proposed?.payoffDate &&
         comparison.proposed.payoffDate > loan.loanEndDate;
+
+    const sliderMax = Math.floor(
+        loan.balance === null
+            ? 1_000_000_000
+            : loan.balance > 100000
+              ? loan.balance * ((loan.annualRate ?? 0.04) / 12)
+              : loan.balance < 1000
+                ? loan.balance / 4
+                : loan.balance < 5000
+                  ? loan.balance / 52
+                  : loan.balance < 8000
+                    ? loan.balance * (loan.annualRate ?? 0.04)
+                    : loan.balance * ((loan.annualRate ?? 0.04) / 8),
+    );
+    const sliderMaxValue =
+        sliderMax > 1000
+            ? Math.round(sliderMax / 1000) * 1000
+            : Math.round(sliderMax / 100) * 100;
+
     return (
         <div className="space-y-5">
-            <MoneyField
-                name="extraMonthlyPayment"
-                label="Extra each month"
-                currency={currency}
-                value={amountText}
-                max={1_000_000_000}
-                required={false}
-                hint={`Added to your configured ${money(loan.scheduledMonthlyPayment, currency)} monthly payment. Set to zero to remove.`}
-                onInput={(event) => {
-                    setAmountText(event.currentTarget.value);
-                    const value = Number(
-                        event.currentTarget.value.replaceAll(",", ""),
-                    );
-                    if (Number.isFinite(value)) onChange(value);
-                }}
-            />
+            <div className="-mx-2 rounded-xl border border-kumo-line bg-muted/20 px-4 py-2.5">
+                <span
+                    className="flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm"
+                    aria-hidden={true}
+                >
+                    Extra each month
+                </span>
+
+                <div className="mt-2 flex flex-row items-start gap-6">
+                    <MoneyField
+                        name="extraMonthlyPayment"
+                        label="Extra each month"
+                        showLabel={false}
+                        currency={currency}
+                        value={amountText}
+                        max={loan.balance ?? 1_000_000_000}
+                        required={false}
+                        // hint={`Added to your configured ${money(loan.scheduledMonthlyPayment, currency)} monthly payment.`}
+                        onInput={(event) => {
+                            setAmountText(event.currentTarget.value);
+                            const value = Number(
+                                event.currentTarget.value.replaceAll(",", ""),
+                            );
+                            if (Number.isFinite(value)) onChange(value);
+                        }}
+                        className="w-50 w-full"
+                    />
+
+                    <div className="w-full min-w-32 max-w-[80%] pt-4">
+                        <Slider
+                            aria-label="Slider with ticks"
+                            defaultValue={
+                                Number(amountText?.replaceAll(",", "")) ?? 0
+                            }
+                            min={0}
+                            max={sliderMaxValue}
+                            step={10}
+                            onValueChange={(value) => {
+                                let val: number | undefined;
+
+                                if (typeof value === "number") val = value;
+                                else if (Array.isArray(value)) val = value[0];
+                                else return;
+
+                                if (val !== undefined && Number.isFinite(val))
+                                    onChange(val);
+                            }}
+                        />
+
+                        <span
+                            aria-hidden="true"
+                            className="mt-2 flex w-full items-center justify-between gap-1 px-2.5 font-medium text-muted-foreground text-xs"
+                        >
+                            {[...Array(10 + 1)]
+                                .map((_, i) => i)
+                                .map((_, i) => (
+                                    <span
+                                        className="flex w-0 flex-col items-center justify-center gap-2"
+                                        key={String(i)}
+                                    >
+                                        <span
+                                            className={cn(
+                                                "h-1 w-px bg-muted-foreground/70",
+                                                i % 5 !== 0 && "h-0.5",
+                                            )}
+                                        />
+                                        <span
+                                            className={cn(
+                                                i % 5 !== 0 && "opacity-0",
+                                            )}
+                                        >
+                                            {money(i * 100, true)}
+                                        </span>
+                                    </span>
+                                ))}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                 <span className="text-kumo-subtle">
                     Remaining balance{" "}

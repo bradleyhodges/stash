@@ -436,17 +436,6 @@ export function BudgetItems({
                     </p>
                 )}
             </section>
-
-            <div className="space-y-3">
-                {editor.editing && (
-                    <p className="text-kumo-subtle text-sm">
-                        Finish editing to use the original table.
-                    </p>
-                )}
-                <div inert={editor.editing}>
-                    <LegacyBudgetItems />
-                </div>
-            </div>
         </div>
     );
 }
