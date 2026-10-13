@@ -336,3 +336,31 @@ button {
 :root[data-mode="dark"] * {
     color-scheme: dark;
 }
+
+html {
+    counter-reset: nested-dialog-count;
+}
+
+[data-slot="dialog-content"] {
+    @apply shadow-xl;
+
+    transition:
+        transform 0.2s ease-in-out 0.1s,
+        opacity 0.18s ease-out,
+        scale 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-nested-dialog-open] {
+    @apply shadow-2xl opacity-50;
+    filter: blur(12px);
+
+    transform: scale(calc(1 - var(--nested-dialogs) * 0.1))
+        translateY(calc(var(--nested-dialogs) * -10px));
+    transition:
+        transform 0.2s ease-in-out 0.1s,
+        opacity 0.18s ease-in;
+}
+
+[data-slot="dialog-overlay"] {
+    @apply backdrop-blur-sm bg-black/20;
+}

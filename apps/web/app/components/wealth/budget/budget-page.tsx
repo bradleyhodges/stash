@@ -4,13 +4,13 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { IconTable, IconTrendingUpDown, IconWallet } from "@tabler/icons-react";
-import { BudgetEditToggle } from "@/app/components/wealth/budget/editor-actions";
 import { BudgetItems } from "@/app/components/wealth/budget/items";
 import { BudgetOverview } from "@/app/components/wealth/budget/overview";
 import {
     BudgetPlanContent,
     BudgetPlanProvider,
 } from "@/app/components/wealth/budget/plan-provider";
+import { BudgetProgressTiles } from "@/app/components/wealth/budget/progress-tiles";
 import { BudgetTabsAside } from "@/app/components/wealth/budget/tabs-aside";
 import {
     HelpCallout,
@@ -36,13 +36,14 @@ export async function BudgetPage() {
     const categoryIcons = await readBudgetCategoryIcons(
         await requireWealthUser(),
     );
+
     return (
         <BudgetPlanProvider>
             <Workspace
                 refined
                 title="Budget"
                 icon={<IconWallet aria-hidden="true" />}
-                actions={<BudgetEditToggle />}
+                // actions={<BudgetEditToggle />}
             >
                 <UrlTabs
                     values={["overview", "items"]}

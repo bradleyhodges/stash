@@ -16,19 +16,22 @@ export function BudgetCategoryIcon({
     configured,
     className,
     income = false,
+    style,
 }: {
     category: string;
     entries: RoutedEntry[];
-    configured?: ReactNode;
+    configured?: { icon: ReactNode; color: string | null };
     className?: string;
     income?: boolean;
+    style?: React.CSSProperties;
 }) {
-    if (configured) return configured;
+    if (configured) return configured.icon;
     const source = entries.find(
         (entry) =>
             entry.source !== "budget" &&
             defaultBudgetCategory(entry.source) === category,
     )?.source;
+
     const Icon = income
         ? IconWallet
         : source === "liability"
@@ -38,12 +41,14 @@ export function BudgetCategoryIcon({
             : source === "employment"
               ? IconTie
               : null;
+
     return Icon ? (
         <Icon
             aria-hidden="true"
             focusable="false"
             stroke={2}
             className={cn("size-4.5 shrink-0 opacity-70", className)}
+            style={style}
         />
     ) : null;
 }

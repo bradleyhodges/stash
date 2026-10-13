@@ -34,6 +34,7 @@ import { BudgetEditActions, columnLabels } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
 import { LegacyBudgetItems } from "./legacy-items";
 import { useBudgetEditor } from "./plan-provider";
+import { BudgetProgressTiles } from "./progress-tiles";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 const plugins: DragDropManagerInput["plugins"] = (defaults) => [
@@ -53,7 +54,7 @@ const plugins: DragDropManagerInput["plugins"] = (defaults) => [
 export function BudgetItems({
     categoryIcons = {},
 }: {
-    categoryIcons?: Record<string, ReactNode>;
+    categoryIcons?: Record<string, { icon: ReactNode; color: string | null }>;
 }) {
     const editor = useBudgetEditor();
     const plan = editor.preview;
@@ -99,6 +100,18 @@ export function BudgetItems({
 
     return (
         <div className="min-w-0 space-y-10">
+            <BudgetProgressTiles
+                editor={editor}
+                plan={plan}
+                filters={filters}
+                setFilters={setFilters}
+                sort={sort}
+                setSort={setSort}
+                snapshot={snapshot}
+                reduced={reduced ?? false}
+                categories={orderedGroups.filter((group) => !group.income)}
+            />
+
             <section aria-label="Budget items" className="min-w-0 space-y-3">
                 <motion.div
                     layout={!reduced}
@@ -111,7 +124,10 @@ export function BudgetItems({
                                 initial={{ opacity: 0, y: -4 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: -4 }}
-                                transition={{ duration: reduced ? 0 : 0.18 }}
+                                layout
+                                transition={{
+                                    duration: reduced ? 0 : 0.18,
+                                }}
                                 className="min-w-0 flex-1 basis-full 2xl:basis-auto"
                             >
                                 <BudgetFilters
@@ -354,6 +370,16 @@ export function BudgetItems({
                                                                   group.category
                                                               ]
                                                             : undefined
+                                                    }
+                                                    style={
+                                                        {
+                                                            color:
+                                                                categoryIcons[
+                                                                    group
+                                                                        .category
+                                                                ]?.color ??
+                                                                "currentColor",
+                                                        } as React.CSSProperties
                                                     }
                                                 />
                                             }

@@ -5,15 +5,22 @@ import { icons } from "@tabler/icons-react";
 import { createElement, type ReactNode } from "react";
 
 /** Resolve import names on the server; unknown names leave the heading text-only. */
-export function renderCategoryIcon(name: string | null): ReactNode {
+export function renderCategoryIcon(
+    name: string | null,
+    color: string | null,
+): ReactNode {
     const key = name?.trim();
     if (!key || !Object.hasOwn(icons, key)) return null;
+
     return createElement(icons[key as keyof typeof icons], {
         "aria-hidden": true,
         focusable: false,
         size: 18,
-        stroke: 1.75,
+        stroke: 2,
         className: "size-[18px] shrink-0",
+        style: {
+            color: color ?? "currentColor",
+        } as React.CSSProperties,
     });
 }
 
@@ -22,12 +29,14 @@ export async function readBudgetCategoryIcons(
     user: string,
     signal?: AbortSignal,
     db?: SupabaseClient,
-): Promise<Record<string, ReactNode>> {
+): Promise<Record<string, { icon: ReactNode; color: string | null }>> {
     const rows = await readTransactionCategories(user, db, signal);
-    const result = new Map<string, ReactNode>();
+    const result = new Map<string, { icon: ReactNode; color: string | null }>();
+
     for (const row of rows) {
-        const svg = renderCategoryIcon(row.tablerIcon ?? null);
-        if (svg) result.set(row.name, svg);
+        const svg = renderCategoryIcon(row.tablerIcon ?? null, row.colour);
+        if (svg) result.set(row.name, { icon: svg, color: row.colour });
     }
+
     return Object.fromEntries(result);
 }

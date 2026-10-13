@@ -1,4 +1,5 @@
 "use client";
+
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import type { BudgetPlanCommand } from "@repo/database/budget/schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +32,7 @@ export function useBudgetPlan() {
 export function useBudgetPlanCommand() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
+
     return async (command: BudgetPlanCommand) => {
         if (!csrfToken)
             throw new Error("Reload the page to refresh your session");

@@ -308,6 +308,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
 export function BudgetPlanProvider({ children }: { children: ReactNode }) {
     const query = useBudgetPlan();
     const editor = useBudgetEditSession(query);
+
     return (
         <BudgetPlanContext.Provider value={query}>
             <BudgetEditContext.Provider value={editor}>

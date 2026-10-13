@@ -24,6 +24,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import {
     IconAlertOctagon,
+    IconArrowUpRight,
     IconCheck,
     IconFlag,
     IconGripVertical,
@@ -31,6 +32,7 @@ import {
     IconTilde,
 } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
@@ -176,7 +178,7 @@ export function BudgetGridRow({
                         disabled={!editor.editing || editor.saving}
                         aria-label={`Move ${entry.name}`}
                         className={cn(
-                            "min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing",
+                            "ml-6 min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing",
                             !editor.editing && "hidden",
                         )}
                         icon={<IconGripVertical className="size-4" />}
@@ -236,14 +238,19 @@ export function BudgetGridRow({
                             column === "percent" && "text-center",
                         )}
                     >
-                        {column === "merchant" && (
-                            <span
-                                className="block max-w-40 truncate text-kumo-subtle/50 text-xs"
-                                title={entry.merchant}
-                            >
-                                {entry.merchant || "Not set"}
-                            </span>
-                        )}
+                        {column === "merchant" &&
+                            (entry.direction === "income" ? (
+                                <span className="text-center text-kumo-subtle">
+                                    —
+                                </span>
+                            ) : (
+                                <span
+                                    className="block max-w-40 truncate text-kumo-subtle/50 text-xs"
+                                    title={entry.merchant}
+                                >
+                                    {entry.merchant || "Not set"}
+                                </span>
+                            ))}
 
                         {column === "cadence" && (
                             <Badge
@@ -354,14 +361,14 @@ export function BudgetGridRow({
                         {column === "priority" &&
                             (entry.direction === "income" ? (
                                 <span className="text-center text-kumo-subtle">
-                                    –
+                                    —
                                 </span>
                             ) : (
                                 <Badge
                                     className={cn(
                                         "flex items-center gap-1 whitespace-nowrap rounded-full border-2 font-medium text-xs",
                                         entry.priority === "essential" &&
-                                            "border-red-100 bg-white text-red-800 dark:bg-red-950/80 dark:text-red-300",
+                                            "border-pink-100 bg-white text-pink-800 dark:bg-pink-950/80 dark:text-pink-300",
                                         entry.priority === "important" &&
                                             "border-amber-100 bg-white text-amber-800 dark:bg-amber-950/80 dark:text-amber-300",
                                         entry.priority === "flexible" &&
@@ -383,7 +390,9 @@ export function BudgetGridRow({
                             ))}
                         {column === "status" &&
                             (entry.direction === "income" ? (
-                                <span className="text-kumo-subtle">Income</span>
+                                <span className="text-center text-kumo-subtle">
+                                    —
+                                </span>
                             ) : (
                                 <span
                                     className={cn(
@@ -414,8 +423,34 @@ export function BudgetGridRow({
                     </td>
                 );
             })}
+
             <td className="w-12 px-1 py-1">
-                <BudgetItemDialog entry={entry} />
+                <div className="flex flex-row items-center gap-0.5">
+                    {entry && (
+                        <Tooltip>
+                            <TooltipTrigger
+                                delay={600}
+                                render={
+                                    <Link href={entry.href} target="_blank">
+                                        <Button
+                                            variant="ghost"
+                                            shape="square"
+                                            aria-label={`Manage linked ${entry.source}`}
+                                            icon={
+                                                <IconArrowUpRight className="size-4" />
+                                            }
+                                        />
+                                    </Link>
+                                }
+                            />
+
+                            <TooltipContent>
+                                <p>Manage linked {entry.source}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
+                    <BudgetItemDialog entry={entry} />
+                </div>
             </td>
         </tr>
     );

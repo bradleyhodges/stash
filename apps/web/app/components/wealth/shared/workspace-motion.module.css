@@ -132,12 +132,6 @@
     text-wrap: pretty;
 }
 
-.refined .metrics dt,
-.refined .metrics p {
-    font-size: 0.875rem;
-    line-height: 1.5;
-}
-
 .refined button {
     min-height: 36px;
 }

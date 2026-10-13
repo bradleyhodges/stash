@@ -1,4 +1,5 @@
 "use client";
+
 import type { ReactNode } from "react";
 import { LoadState } from "../shared/load-state";
 import { LiabilityMetrics } from "./liabilities-metrics";
@@ -14,6 +15,9 @@ export function LiabilitiesContent({
 }) {
     const { query, setPage } = useLiabilities();
     const data = query.data;
+
+    console.log(data);
+
     return (
         <>
             {!data ? (
