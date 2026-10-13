@@ -60,6 +60,84 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("transaction and matching identifier HTTP boundaries", () => {
+    it("loads saved payment details under the session owner and returns public identities", async () => {
+        mocks.matchingWrite.mockResolvedValue({
+            transactions: [
+                {
+                    id: raw,
+                    connectionId: raw,
+                    accountId: raw,
+                    merchantId: null,
+                    merchant: "Historical payment",
+                    amount: -80,
+                    currency: "AUD",
+                    date: "2024-01-01",
+                },
+            ],
+        });
+        const response = await matching.POST(
+            post("budget/matching", {
+                action: "payments.read",
+                transactionIds: [
+                    {
+                        connectionId: `connection_${raw}`,
+                        accountId: `account_${raw}`,
+                        transactionId: `txn_${raw}`,
+                    },
+                ],
+            }),
+        );
+        expect(response.status).toBe(200);
+        expect(mocks.matchingWrite).toHaveBeenCalledWith("session-owner", {
+            action: "payments.read",
+            transactionIds: [
+                { connectionId: raw, accountId: raw, transactionId: raw },
+            ],
+        });
+        expect(await response.json()).toMatchObject({
+            transactions: [
+                {
+                    id: `txn_${raw}`,
+                    connectionId: `connection_${raw}`,
+                    accountId: `account_${raw}`,
+                    merchant: "Historical payment",
+                    amount: -80,
+                },
+            ],
+        });
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+    });
+    it.each([
+        { transactionIds: [] },
+        {
+            transactionIds: Array.from({ length: 51 }, (_, index) => ({
+                connectionId: `connection_${raw}`,
+                accountId: `account_${raw}`,
+                transactionId: `txn_${raw.slice(0, -2)}${index.toString().padStart(2, "0")}`,
+            })),
+        },
+        {
+            transactionIds: [
+                {
+                    connectionId: `connection_${raw}`,
+                    accountId: `account_${raw}`,
+                    transactionId: raw,
+                },
+            ],
+        },
+    ])(
+        "rejects invalid saved payment lookups before database access",
+        async ({ transactionIds }) => {
+            const response = await matching.POST(
+                post("budget/matching", {
+                    action: "payments.read",
+                    transactionIds,
+                }),
+            );
+            expect(response.status).toBe(400);
+            expect(mocks.matchingWrite).not.toHaveBeenCalled();
+        },
+    );
     it("decodes query IDs under the session owner and encodes returned account choices", async () => {
         const request = new NextRequest(
             `https://stash.test/api/transactions?accounts=account_${raw}&user=foreign`,

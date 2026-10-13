@@ -73,6 +73,9 @@ let root: Root, container: HTMLDivElement, cache: QueryClient;
 const selected = vi.fn();
 const requests: string[] = [];
 const commands: unknown[] = [];
+const paymentReads: unknown[] = [];
+let savedPayments: Transaction[];
+let savedPaymentsError: boolean;
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
@@ -103,6 +106,9 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    savedPayments = [earlier];
+    savedPaymentsError = false;
+    paymentReads.length = 0;
     suggestedPrefill = prefill;
     requests.length = 0;
     commands.length = 0;
@@ -115,7 +121,17 @@ beforeEach(() => {
         vi.fn(async (input: string, init?: RequestInit) => {
             requests.push(input);
             if (init?.method === "POST") {
-                commands.push(JSON.parse(String(init.body)));
+                const command = JSON.parse(String(init.body));
+                if (command.action === "payments.read") {
+                    paymentReads.push(command);
+                    return savedPaymentsError
+                        ? Response.json(
+                              { error: "Saved payments could not be loaded" },
+                              { status: 503 },
+                          )
+                        : Response.json({ transactions: savedPayments });
+                }
+                commands.push(command);
                 return Response.json({
                     ...conditions,
                     prefill: suggestedPrefill,
@@ -166,10 +182,18 @@ it("preserves saved examples and selections across pagination and filtered searc
     );
     await act(async () => button("Choose past payments").click());
     await settle();
-    expect(document.querySelectorAll('[role="checkbox"]').length).toBe(1);
+    expect(document.querySelectorAll('[role="checkbox"]').length).toBe(2);
+    expect(document.body.textContent).toContain("2026-08-01");
+    expect(
+        element('[aria-label="Select Telco on 2026-08-01"]').getAttribute(
+            "aria-checked",
+        ),
+    ).toBe("true");
     expect(document.body.textContent).toContain("1 / 50 selected");
     await act(async () =>
-        element<HTMLButtonElement>('[role="checkbox"]').click(),
+        element<HTMLButtonElement>(
+            '[aria-label="Select Telco on 2026-10-01"]',
+        ).click(),
     );
     await act(async () => button("Load more payments").click());
     await settle();
@@ -200,7 +224,9 @@ it("preserves saved examples and selections across pagination and filtered searc
         ),
     ).toBe(true);
     await act(async () =>
-        element<HTMLButtonElement>('[role="checkbox"]').click(),
+        element<HTMLButtonElement>(
+            '[aria-label="Select Telco on 2026-09-01"]',
+        ).click(),
     );
     expect(document.body.textContent).toContain("3 / 50 selected");
     await act(async () =>
@@ -223,6 +249,167 @@ it("preserves saved examples and selections across pagination and filtered searc
         transactionIdentity(charge),
         transactionIdentity(nextCharge),
     ]);
+    expect(selected.mock.calls[0][0]).toContainEqual(earlier);
+});
+
+it("lets a rule reopened from rules management remove all saved examples while preserving other conditions", async () => {
+    const rule: BillMatchingRule = {
+        ...conditions,
+        id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+        sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+        name: "Telco",
+        enabled: true,
+        seedTransactions: [transactionIdentity(earlier)],
+    };
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    rule={rule}
+                    source={{
+                        id: rule.sourceKey,
+                        name: rule.name,
+                        currency: "AUD",
+                    }}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Edit matching").click());
+    await act(async () => button("Choose past payments").click());
+    await settle();
+    expect(paymentReads).toEqual([
+        { action: "payments.read", transactionIds: rule.seedTransactions },
+    ]);
+    await act(async () =>
+        element<HTMLButtonElement>(
+            '[aria-label="Select Telco on 2026-08-01"]',
+        ).click(),
+    );
+    expect(button("Use selected payments").disabled).toBe(false);
+    await act(async () => button("Use selected payments").click());
+    expect(commands).toEqual([]);
+    await act(async () => button("Save matching rule").click());
+    expect(commands).toEqual([
+        expect.objectContaining({
+            action: "rule.save",
+            rule: expect.objectContaining({
+                merchantNames: ["Telco"],
+                amount: 80,
+                descriptionKeywords: ["telco", "monthly"],
+                seedTransactions: [],
+                intervalDays: null,
+                intervalToleranceDays: 0,
+            }),
+        }),
+    ]);
+});
+
+it("keeps unavailable saved payments removable instead of silently dropping them", async () => {
+    savedPayments = [];
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillTransactionPicker
+                    currency="AUD"
+                    initialIdentities={[transactionIdentity(earlier)]}
+                    onSelect={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Choose past payments").click());
+    await settle();
+    expect(document.body.textContent).toContain("Payment unavailable");
+    expect(document.body.textContent).toContain("1 / 50 selected");
+    await act(async () =>
+        element<HTMLButtonElement>(
+            '[aria-label="Select unavailable payment 1"]',
+        ).click(),
+    );
+    await act(async () => button("Use selected payments").click());
+    expect(selected).toHaveBeenCalledWith([], null, []);
+});
+
+it("does not duplicate saved payments in search results and enforces the shared selection limit", async () => {
+    savedPayments = Array.from({ length: 50 }, (_, index) => ({
+        ...earlier,
+        id: `saved-${index}`,
+    }));
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillTransactionPicker
+                    currency="AUD"
+                    initialIdentities={savedPayments.map(transactionIdentity)}
+                    onSelect={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Choose past payments").click());
+    await settle();
+    const priorCheckbox = element<HTMLButtonElement>(
+        '[aria-label="Select Telco on 2026-08-01"]',
+    );
+    await act(async () => priorCheckbox.click());
+    await act(async () =>
+        element<HTMLButtonElement>(
+            '[aria-label="Select Telco on 2026-10-01"]',
+        ).click(),
+    );
+    expect(document.body.textContent).toContain("50 / 50 selected");
+    expect(priorCheckbox.getAttribute("aria-disabled")).toBe("true");
+});
+
+it("shows a saved payment only once when it is also on the current search page", async () => {
+    savedPayments = [charge];
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillTransactionPicker
+                    currency="AUD"
+                    initialIdentities={[transactionIdentity(charge)]}
+                    onSelect={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Choose past payments").click());
+    await settle();
+    expect(
+        document.querySelectorAll('[aria-label="Select Telco on 2026-10-01"]'),
+    ).toHaveLength(1);
+});
+
+it("shows a retry when saved payment lookup fails and preserves the selection", async () => {
+    savedPaymentsError = true;
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillTransactionPicker
+                    currency="AUD"
+                    initialIdentities={[transactionIdentity(earlier)]}
+                    onSelect={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Choose past payments").click());
+    await settle();
+    expect(document.body.textContent).toContain(
+        "Saved payments could not be loaded",
+    );
+    expect(document.body.textContent).toContain("1 / 50 selected");
+    expect(document.body.textContent).not.toContain("Payment unavailable");
+    savedPaymentsError = false;
+    await act(async () => button("Retry selected payments").click());
+    await settle();
+    expect(
+        element('[aria-label="Select Telco on 2026-08-01"]').getAttribute(
+            "aria-checked",
+        ),
+    ).toBe("true");
 });
 
 it("lets search-only picker changes dismiss normally without discarding a selection", async () => {

@@ -280,6 +280,60 @@ async function main() {
                     await match(ruleCommand),
                     await match(ruleCommand),
                 );
+                const [reopened] = await readBillRulesInTransaction(sql, user);
+                const requestsBefore =
+                    await sql`select count(*) from public.wealth_request where "user"=${user}`;
+                const restored = await writeBillMatchingInTransaction(
+                    sql,
+                    user,
+                    {
+                        action: "payments.read",
+                        transactionIds: [
+                            ...reopened.rule.seedTransactions.map(
+                                ({
+                                    connectionId,
+                                    accountId,
+                                    transactionId,
+                                }) => ({
+                                    connectionId,
+                                    accountId,
+                                    transactionId,
+                                }),
+                            ),
+                            {
+                                connectionId: foreignConnection,
+                                accountId: foreignAccount,
+                                transactionId: foreignId,
+                            },
+                            {
+                                ...identity,
+                                transactionId: fromPublicId(
+                                    "txn",
+                                    createPublicId("txn"),
+                                ),
+                            },
+                        ],
+                    },
+                );
+                assert.ok("transactions" in restored && restored.transactions);
+                assert.equal(
+                    restored.transactions.length,
+                    1,
+                    "saved payment hydration excludes foreign and missing transactions",
+                );
+                assert.equal(restored.transactions[0].id, seedId);
+                assert.equal(restored.transactions[0].date, "2026-09-01");
+                assert.equal(restored.transactions[0].amount, -100);
+                assert.equal(restored.transactions[0].merchant, "Acme");
+                assert.equal(
+                    restored.transactions[0].accountName,
+                    "Fixture account",
+                );
+                assert.deepEqual(
+                    await sql`select count(*) from public.wealth_request where "user"=${user}`,
+                    requestsBefore,
+                    "reading selected payments does not create mutation ledger entries",
+                );
                 await assert.rejects(
                     () =>
                         writeBillMatchingInTransaction(sql, user, {

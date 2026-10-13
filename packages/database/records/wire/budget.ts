@@ -16,6 +16,7 @@ import type {
     BillMatchingState,
     TransactionIdentity,
 } from "../../budget-matching/types";
+import type { Transaction } from "../../transactions/types";
 import {
     fromPublicId,
     privateSourceKey,
@@ -23,7 +24,11 @@ import {
     toPublicId,
 } from "../identifiers";
 import { recordHref } from "../links";
-import { publicRecordLink, publicTransactionCategory } from "./transactions";
+import {
+    publicRecordLink,
+    publicTransaction,
+    publicTransactionCategory,
+} from "./transactions";
 
 const nullableId = (
     convert: typeof fromPublicId,
@@ -90,6 +95,7 @@ function matchingCommand(
         case "rule.delete":
             return { ...command, id: convert("matching_rule", command.id) };
         case "suggest":
+        case "payments.read":
             return {
                 ...command,
                 transactionIds: command.transactionIds.map((identity) =>
@@ -121,8 +127,13 @@ export function publicMatchingState(
 }
 
 export function publicMatchingResult(
-    result: BillConditions | { success: true; id: string },
+    result:
+        | BillConditions
+        | { success: true; id: string }
+        | { transactions: Transaction[] },
 ) {
+    if ("transactions" in result)
+        return { transactions: result.transactions.map(publicTransaction) };
     return "success" in result
         ? { ...result, id: toPublicId("matching_rule", result.id) }
         : {

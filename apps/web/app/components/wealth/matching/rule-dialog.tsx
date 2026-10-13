@@ -308,10 +308,20 @@ export function BillRuleDialog({
                                     const next = {
                                         ...draft.rule,
                                         ...conditions,
+                                        ...(!identities.length
+                                            ? {
+                                                  intervalDays: null,
+                                                  intervalToleranceDays: 0,
+                                              }
+                                            : {}),
                                         seedTransactions: identities,
                                     };
                                     setDraft(
-                                        matchingDraft(next, rows[0]?.merchant),
+                                        matchingDraft(
+                                            next,
+                                            rows[0]?.merchant ??
+                                                draft.merchantLabel,
+                                        ),
                                     );
                                     setSuggestionKey((key) => key + 1);
                                 }}

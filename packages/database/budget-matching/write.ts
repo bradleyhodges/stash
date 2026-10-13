@@ -24,6 +24,12 @@ export async function writeBillMatchingInTransaction(
     input: BillMatchingCommand,
 ) {
     const command = billMatchingCommandSchema.parse(input);
+    if (command.action === "payments.read")
+        return {
+            transactions: await readBillCharges(sql, user, {
+                identities: command.transactionIds,
+            }),
+        };
     if (command.action === "suggest") {
         const rows = await readBillCharges(sql, user, {
             identities: command.transactionIds,

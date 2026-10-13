@@ -9,19 +9,19 @@ import {
     billTransactionKey,
     type TransactionIdentity,
 } from "@repo/database/budget-matching/types";
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconSearch } from "@tabler/icons-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import {
     useBillMatchingCommand,
     useBillTransactions,
+    useSelectedBillPayments,
 } from "@/lib/wealth/bill-matching";
-import { money } from "@/lib/wealth/format";
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { AccountLabel } from "../shared/account-label";
+import { PaymentChoice } from "./payment-choice";
+import { SelectedPayments } from "./selected-payments";
 
 const keyFor = (row: Transaction) =>
     billTransactionKey(transactionIdentity(row));
@@ -37,13 +37,47 @@ export function BillTransactionPicker({
     initialIdentities?: TransactionIdentity[];
     onSelect: (
         rows: Transaction[],
-        conditions: BillConditions,
+        conditions: BillConditions | null,
         identities: TransactionIdentity[],
     ) => void;
 }) {
     const [selected, setSelected] = useState<TransactionIdentity[]>([]);
     const [knownRows, setKnownRows] = useState<Transaction[]>([]);
+    const [prior, setPrior] = useState<TransactionIdentity[]>([]);
+    const [opened, setOpened] = useState(false);
     const [initialKeys, setInitialKeys] = useState("");
+    const saved = useSelectedBillPayments(prior, opened);
+    const allRows = new Map(
+        [...knownRows, ...(saved.data ?? [])].map((row) => [keyFor(row), row]),
+    );
+    const toggle = (
+        identity: TransactionIdentity,
+        checked: boolean,
+        row?: Transaction,
+    ) => {
+        const key = billTransactionKey(identity);
+        if (row)
+            setKnownRows((current) => [
+                ...current.filter((item) => keyFor(item) !== key),
+                row,
+            ]);
+        setSelected((current) => {
+            if (
+                checked &&
+                current.length >= 50 &&
+                !current.some((item) => billTransactionKey(item) === key)
+            )
+                return current;
+            return checked
+                ? [
+                      ...current.filter(
+                          (item) => billTransactionKey(item) !== key,
+                      ),
+                      identity,
+                  ]
+                : current.filter((item) => billTransactionKey(item) !== key);
+        });
+    };
     const suggest = useBillMatchingCommand();
     return (
         <EntryDialog
@@ -56,7 +90,12 @@ export function BillTransactionPicker({
             }
             submitLabel="Use selected payments"
             successMessage="Payments selected"
-            submitDisabled={!selected.length}
+            submitDisabled={
+                saved.isPending &&
+                selected.some(
+                    (identity) => !allRows.has(billTransactionKey(identity)),
+                )
+            }
             trackFormChanges={false}
             dirty={
                 selected.map(billTransactionKey).sort().join("|") !==
@@ -75,12 +114,19 @@ export function BillTransactionPicker({
                     ).values(),
                 ];
                 setSelected(identities);
+                setPrior(identities);
+                setOpened(true);
                 setKnownRows(initial);
                 setInitialKeys(
                     identities.map(billTransactionKey).sort().join("|"),
                 );
             }}
+            onClose={() => setOpened(false)}
             onSubmit={async () => {
+                if (!selected.length) {
+                    onSelect([], null, []);
+                    return;
+                }
                 const conditions = await suggest({
                     action: "suggest",
                     transactionIds: selected,
@@ -91,7 +137,9 @@ export function BillTransactionPicker({
                     );
                 const keys = new Set(selected.map(billTransactionKey));
                 onSelect(
-                    knownRows.filter((row) => keys.has(keyFor(row))),
+                    [...allRows.values()].filter((row) =>
+                        keys.has(keyFor(row)),
+                    ),
                     conditions,
                     selected,
                 );
@@ -100,26 +148,21 @@ export function BillTransactionPicker({
             <PaymentChoices
                 currency={currency}
                 selected={selected}
-                onToggle={(row, checked) => {
-                    const key = keyFor(row);
-                    setKnownRows((current) => [
-                        ...current.filter((item) => keyFor(item) !== key),
-                        row,
-                    ]);
-                    setSelected((current) =>
-                        checked
-                            ? [
-                                  ...current.filter(
-                                      (item) =>
-                                          billTransactionKey(item) !== key,
-                                  ),
-                                  transactionIdentity(row),
-                              ]
-                            : current.filter(
-                                  (item) => billTransactionKey(item) !== key,
-                              ),
-                    );
-                }}
+                prior={prior}
+                onToggle={(row, checked) =>
+                    toggle(transactionIdentity(row), checked, row)
+                }
+                savedChoices={
+                    <SelectedPayments
+                        identities={prior}
+                        rows={allRows}
+                        selected={selected}
+                        pending={saved.isPending}
+                        error={saved.error}
+                        onRetry={() => void saved.refetch()}
+                        onToggle={toggle}
+                    />
+                }
             />
             {selected.length > 0 && (
                 <Button variant="ghost" onClick={() => setSelected([])}>
@@ -134,12 +177,15 @@ function PaymentChoices({
     currency,
     selected,
     onToggle,
+    prior,
+    savedChoices,
 }: {
     currency: string;
     selected: TransactionIdentity[];
     onToggle: (row: Transaction, checked: boolean) => void;
+    prior: TransactionIdentity[];
+    savedChoices: ReactNode;
 }) {
-    const id = useId();
     const [search, setSearch] = useState("");
     const [queryText, setQueryText] = useState("");
     useEffect(() => {
@@ -170,13 +216,15 @@ function PaymentChoices({
         observer.observe(sentinel.current);
         return () => observer.disconnect();
     }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError]);
+    const priorKeys = new Set(prior.map(billTransactionKey));
     const rows = [
         ...new Map(
             (query.data?.pages.flatMap((page) => page.transactions) ?? [])
                 .filter(
                     (row) =>
                         isBillCharge(row) &&
-                        row.currency.toUpperCase() === currency,
+                        row.currency.toUpperCase() === currency &&
+                        !priorKeys.has(keyFor(row)),
                 )
                 .map((row) => [keyFor(row), row]),
         ).values(),
@@ -207,6 +255,10 @@ function PaymentChoices({
                     {selected.length} / 50 selected
                 </span>
             </div>
+            {savedChoices}
+            {prior.length > 0 && (
+                <h3 className="font-medium text-sm">Other payments</h3>
+            )}
             <div
                 ref={viewport}
                 className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
@@ -229,39 +281,13 @@ function PaymentChoices({
                     const key = keyFor(row),
                         checked = selectedKeys.has(key);
                     return (
-                        <label
+                        <PaymentChoice
                             key={key}
-                            htmlFor={`${id}-${key}`}
-                            className="flex min-h-16 cursor-pointer items-center gap-3 border-kumo-line/60 border-b px-3 py-3 last:border-b-0 hover:bg-kumo-tint/40"
-                        >
-                            <Checkbox
-                                id={`${id}-${key}`}
-                                checked={checked}
-                                aria-label={`Select ${row.merchant || row.description} on ${row.date?.slice(0, 10)}`}
-                                disabled={!checked && selected.length >= 50}
-                                onCheckedChange={(value) =>
-                                    onToggle(row, value === true)
-                                }
-                            />
-                            <span className="min-w-0 flex-1">
-                                <span className="block truncate font-medium text-sm">
-                                    {row.merchant || row.description}
-                                </span>
-                                <span className="block truncate text-kumo-subtle text-xs">
-                                    {row.description}
-                                </span>
-                                <span className="block text-kumo-subtle text-xs">
-                                    {row.date?.slice(0, 10)} ·{" "}
-                                    <AccountLabel
-                                        name={row.accountName}
-                                        logo={row.accountLogo}
-                                    />
-                                </span>
-                            </span>
-                            <span className="shrink-0 text-sm tabular-nums">
-                                {money(Math.abs(row.amount ?? 0), row.currency)}
-                            </span>
-                        </label>
+                            row={row}
+                            checked={checked}
+                            disabled={!checked && selected.length >= 50}
+                            onCheckedChange={(value) => onToggle(row, value)}
+                        />
                     );
                 })}
                 {query.error && (

@@ -95,6 +95,10 @@ export const billMatchingCommandSchema = z.discriminatedUnion("action", [
         id: ulidSchema,
     }),
     z.strictObject({
+        action: z.literal("payments.read"),
+        transactionIds: identities.min(1),
+    }),
+    z.strictObject({
         action: z.literal("suggest"),
         transactionIds: identities.refine(
             (v) => v.length > 0,
