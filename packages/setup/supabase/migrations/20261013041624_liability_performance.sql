@@ -19,7 +19,7 @@ create table public.liability_observation (
     source text not null check (source in ('bank-balance','bank-rate','manual','payment')),
     check (balance is not null or interest_rate is not null),
     foreign key ("user",liability_id) references public.liability("user",id) on delete cascade,
-    unique(liability_id,source,observed_at)
+    unique(liability_id,source,currency,date)
 );
 create index liability_observation_owner_date on public.liability_observation("user",date,id);
 alter table public.liability_observation enable row level security;
@@ -89,7 +89,7 @@ begin
     where l.id=loan_id and l.deleted_at is null and l.balance_source='bank'
       and upper(coalesce(b.currency,a.currency))=l.currency
       and public.wealth_bank_major(b.current_amount,upper(coalesce(b.currency,a.currency))) is not null
-    on conflict(liability_id,source,observed_at) do update set balance=excluded.balance;
+    on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at;
     insert into public.liability_observation("user",liability_id,currency,date,observed_at,interest_rate,source)
     select l."user",l.id,l.currency,(d.observed_at at time zone 'Australia/Perth')::date,d.observed_at,
         (public.valid_bank_loan_terms(d.payload)->>'interestRate')::numeric,'bank-rate'
@@ -100,7 +100,7 @@ begin
     where l.id=loan_id and l.deleted_at is null and 'interestRate'=any(l.synced_fields)
       and upper(coalesce(b.currency,a.currency))=l.currency
       and public.valid_bank_loan_terms(d.payload) ? 'interestRate'
-    on conflict(liability_id,source,observed_at) do update set interest_rate=excluded.interest_rate;
+    on conflict(liability_id,source,currency,date) do update set interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at;
 end $$;
 
 create function public.capture_liability_bank_change() returns trigger
@@ -145,4 +145,30 @@ revoke all on function public.loan_term_decimal(text,numeric),public.loan_term_d
 grant execute on function public.loan_term_decimal(text,numeric),public.loan_term_date(text),public.valid_bank_loan_terms(jsonb),public.capture_liability_bank_observations(text),public.capture_liability_bank_change() to service_role;
 
 -- Latest cached bank balances are the only historical source available at migration time.
+-- Fill newly available metadata only. Existing numeric choices and manually dated loans keep their settings.
+with available as (
+    select l.id,public.valid_bank_loan_terms(d.payload) as terms
+    from public.liability l
+    join public.redbark_account a on a.id=l.linked_account and a."user"=l."user" and a.deleted_at is null
+    join public.user_redbark u on u.id=a.user_redbark_id and u."user"=l."user"
+    join public.redbark_account_details d on d.account_id=a.id and d.user_redbark_id=u.id and d.deleted_at is null
+    left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
+    where l.deleted_at is null and upper(coalesce(b.currency,a.currency))=l.currency
+), compatible as (
+    select a.id,a.terms - case when (a.terms->>'endDate')::date < coalesce(l.start_date,(a.terms->>'startDate')::date) then 'endDate' else '' end as terms
+    from available a join public.liability l on l.id=a.id
+)
+update public.liability l set
+    start_date=coalesce(l.start_date,(c.terms->>'startDate')::date),
+    end_date=(c.terms->>'endDate')::date,
+    repayment_type=c.terms->>'repaymentType',
+    rate_type=c.terms->>'rateType',
+    synced_fields=array_remove(array[
+        case when l.start_date is null and c.terms ? 'startDate' then 'startDate' end,
+        case when c.terms ? 'endDate' then 'endDate' end,
+        case when c.terms ? 'repaymentType' then 'repaymentType' end,
+        case when c.terms ? 'rateType' then 'rateType' end
+    ],null)
+from compatible c where l.id=c.id;
+
 select public.capture_liability_bank_observations(id) from public.liability where deleted_at is null and linked_account is not null;

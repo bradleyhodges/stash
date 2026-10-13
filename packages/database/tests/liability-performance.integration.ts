@@ -13,12 +13,6 @@ async function main() {
     let verified = false;
     try {
         await inTransaction(async (sql) => {
-            await sql.unsafe(
-                readFileSync(
-                    "../setup/supabase/migrations/20261013041624_liability_performance.sql",
-                    "utf8",
-                ),
-            );
             const user = randomUUID(),
                 other = randomUUID();
             for (const owner of [user, other])
@@ -43,6 +37,53 @@ async function main() {
             };
             await sql`insert into public.redbark_account_details(user_redbark_id,account_id,payload,observed_at,changed_at) values(${connection.id},${account.id},${sql.json(payload)},'2026-09-20T08:00:00Z','2026-09-20T08:00:00Z')`;
             await sql`insert into public.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at) values(${connection.id},${account.id},${sql.json({ currency: "AUD", current: { amount: -9000000 } })},'2026-09-21T08:00:00Z','2026-09-21T08:00:00Z')`;
+            const [legacy] = await sql<
+                { id: string }[]
+            >`insert into public.liability("user",name,type,start_balance,wealth_start_balance,wealth_interest_rate,wealth_minimum_payment,linked_account,balance_source) values(${user},'Legacy','loan',90000,90000,7,600,${account.id},'bank') returning id`;
+            const [datedAccount] = await sql<
+                { id: string }[]
+            >`insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency) values(${randomUUID()},${user},${connection.id},'Dated loan','AUD') returning id`;
+            await sql`insert into public.redbark_account_details(user_redbark_id,account_id,payload,observed_at,changed_at) values(${connection.id},${datedAccount.id},${sql.json(payload)},'2026-09-20T08:00:00Z','2026-09-20T08:00:00Z')`;
+            const [dated] = await sql<
+                { id: string }[]
+            >`insert into public.liability("user",name,type,start_balance,start_date,linked_account,balance_source) values(${user},'Dated','loan',90000,'2019-01-01',${datedAccount.id},'bank') returning id`;
+            await sql.unsafe(
+                readFileSync(
+                    "../setup/supabase/migrations/20261013041624_liability_performance.sql",
+                    "utf8",
+                ),
+            );
+            const [backfilled] = await sql<
+                {
+                    start_date: string;
+                    end_date: string;
+                    repayment_type: string;
+                    rate_type: string;
+                    synced_fields: string[];
+                    wealth_interest_rate: string;
+                    wealth_minimum_payment: string;
+                    wealth_start_balance: string;
+                }[]
+            >`select start_date,end_date,repayment_type,rate_type,synced_fields,wealth_interest_rate,wealth_minimum_payment,wealth_start_balance from public.liability where id=${legacy.id}`;
+            assert.equal(backfilled.start_date, "2020-01-01");
+            assert.equal(backfilled.end_date, "2040-01-01");
+            assert.equal(backfilled.repayment_type, "PRINCIPAL_AND_INTEREST");
+            assert.equal(backfilled.rate_type, "VARIABLE");
+            assert.deepEqual(backfilled.synced_fields, [
+                "startDate",
+                "endDate",
+                "repaymentType",
+                "rateType",
+            ]);
+            assert.equal(Number(backfilled.wealth_interest_rate), 7);
+            assert.equal(Number(backfilled.wealth_minimum_payment), 600);
+            assert.equal(Number(backfilled.wealth_start_balance), 90000);
+            const [keptDate] = await sql<
+                { start_date: string; synced_fields: string[] }[]
+            >`select start_date,synced_fields from public.liability where id=${dated.id}`;
+            assert.equal(keptDate.start_date, "2019-01-01");
+            assert.ok(!keptDate.synced_fields.includes("startDate"));
+            await sql`update public.liability set deleted_at=now() where id=${legacy.id}`;
             const input: LiabilityInput = {
                 name: "Fixture mortgage",
                 type: "mortgage",
@@ -84,6 +125,10 @@ async function main() {
                 ["2026-09-20", "2026-09-21"],
             );
             assert.equal(Number((await observations())[1].balance), 90000);
+            await sql`update public.redbark_balance set payload=${sql.json({ currency: "AUD", current: { amount: -8990000 } })},observed_at='2026-09-21T10:00:00Z' where account_id=${account.id}`;
+            await sql`update public.redbark_balance set payload=${sql.json({ currency: "AUD", current: { amount: -9990000 } })},observed_at='2026-09-21T09:00:00Z' where account_id=${account.id}`;
+            assert.equal((await observations()).length, 2);
+            assert.equal(Number((await observations())[1].balance), 89900);
             await saveLiability(
                 sql,
                 user,

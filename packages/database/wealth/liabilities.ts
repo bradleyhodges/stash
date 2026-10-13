@@ -194,7 +194,7 @@ export async function saveLiability(
             ? null
             : data.interestRate;
         if (manualBalance !== null || manualRate !== null)
-            await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) values(${user},${savedId},${data.currency},(now() at time zone 'Australia/Perth')::date,now(),${manualBalance},${manualRate},'manual') on conflict (liability_id,source,observed_at) do update set balance=excluded.balance,interest_rate=excluded.interest_rate`;
+            await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) values(${user},${savedId},${data.currency},(now() at time zone 'Australia/Perth')::date,now(),${manualBalance},${manualRate},'manual') on conflict (liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
     }
     if (
         data.linkedAccountId &&
@@ -258,8 +258,8 @@ export async function recordLiabilityPayment(
         >`insert into public.liability_payment ${sql({ user, liability_id: command.id, principal: command.principal, interest: command.interest, fees: command.fees, date: command.date })} returning id`,
     );
     await sql`update public.liability set current_balance=coalesce(current_balance,start_balance::numeric)-${command.principal}::numeric,modified_at=now() where id=${command.id} and "user"=${user}`;
-    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,${command.date}::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'payment' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,observed_at) do update set balance=excluded.balance,interest_rate=excluded.interest_rate`;
+    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,${command.date}::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'payment' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
     // Recording a backdated payment also changes the balance known now.
-    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,(now() at time zone 'Australia/Perth')::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'manual' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,observed_at) do update set balance=excluded.balance,interest_rate=excluded.interest_rate`;
+    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,(now() at time zone 'Australia/Perth')::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'manual' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
     return row.id;
 }
