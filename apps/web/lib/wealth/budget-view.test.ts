@@ -192,3 +192,81 @@ describe("budget income grouping", () => {
         ).toBe("Income");
     });
 });
+
+describe("budget category visibility", () => {
+    const current: AllocationPlan = {
+        ...plan,
+        categories: ["Bills", "Pets"].map((name) => ({
+            id: testId(name),
+            name,
+            group: "Expenses",
+            colour: null,
+            icon: null,
+        })),
+        entries: [{ ...plan.entries[0], category: "Bills" }],
+    };
+
+    it("shows populated groups only when entering edit mode", () => {
+        expect(
+            budgetGroups(
+                current,
+                ["Pets", "Bills"],
+                [],
+                initialBudgetFilters,
+                null,
+                true,
+            ).map((group) => group.category),
+        ).toEqual(["Bills"]);
+    });
+
+    it("retains emptied groups from this visit, including categories outside the catalogue", () => {
+        const empty = { ...current, entries: [] };
+        const retained = new Set([
+            "income",
+            "category:Bills",
+            "category:Legacy",
+        ]);
+        expect(
+            budgetGroups(
+                empty,
+                ["Pets", "Legacy", "Bills"],
+                [],
+                initialBudgetFilters,
+                null,
+                true,
+                retained,
+            ).map((group) => [group.category, group.entries.length]),
+        ).toEqual([
+            ["Income", 0],
+            ["Legacy", 0],
+            ["Bills", 0],
+        ]);
+        expect(
+            budgetGroups(
+                empty,
+                [],
+                [],
+                initialBudgetFilters,
+                null,
+                false,
+                retained,
+            ),
+        ).toEqual([]);
+        expect(
+            budgetGroups(empty, [], [], initialBudgetFilters, null, true),
+        ).toEqual([]);
+    });
+
+    it("ignores filters in edit mode without exposing unrelated empty groups", () => {
+        const filters = {
+            ...initialBudgetFilters,
+            search: "No match",
+            category: "category:Pets",
+        };
+        expect(
+            budgetGroups(current, [], [], filters, null, true).map(
+                (group) => group.category,
+            ),
+        ).toEqual(["Bills"]);
+    });
+});

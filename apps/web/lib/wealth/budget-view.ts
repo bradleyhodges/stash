@@ -55,6 +55,7 @@ export function budgetGroups(
     filters: BudgetItemFilters,
     sort: BudgetSort,
     editing: boolean,
+    retainedGroups: ReadonlySet<string> = new Set(),
 ) {
     const accounts = new Map(
         plan.accounts.map((account) => [account.id, account.name]),
@@ -126,6 +127,11 @@ export function budgetGroups(
         );
     });
     const expenses = rows.filter((row) => row.direction === "expense");
+    const retainedCategories = editing
+        ? [...retainedGroups]
+              .filter((id) => id.startsWith("category:"))
+              .map((id) => ({ category: id.slice(9) }))
+        : [];
     return [
         {
             id: BUDGET_INCOME_GROUP,
@@ -133,13 +139,18 @@ export function budgetGroups(
             income: true,
             entries: rows.filter((row) => row.direction === "income"),
         },
-        ...budgetCategoryNames({ ...plan, entries: expenses }, categories).map(
-            (category) => ({
-                id: `category:${category}`,
-                category,
-                income: false,
-                entries: expenses.filter((row) => row.category === category),
-            }),
-        ),
-    ].filter((group) => editing || group.entries.length);
+        ...budgetCategoryNames(
+            { ...plan, entries: [...expenses, ...retainedCategories] },
+            categories,
+        ).map((category) => ({
+            id: `category:${category}`,
+            category,
+            income: false,
+            entries: expenses.filter((row) => row.category === category),
+        })),
+    ].filter(
+        (group) =>
+            group.entries.length > 0 ||
+            (editing && retainedGroups.has(group.id)),
+    );
 }

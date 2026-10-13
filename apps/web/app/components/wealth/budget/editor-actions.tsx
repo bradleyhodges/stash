@@ -15,7 +15,9 @@ import {
     IconAdjustmentsHorizontal,
     IconCheck,
     IconPencil,
+    IconPlus,
 } from "@tabler/icons-react";
+import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
 export const columnLabels: Record<BudgetColumn, string> = {
@@ -52,7 +54,7 @@ export function BudgetEditToggle() {
 export function BudgetEditActions() {
     const editor = useBudgetEditor();
     return (
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
             <DropdownMenu>
                 <DropdownMenuTrigger
                     render={
@@ -103,6 +105,18 @@ export function BudgetEditActions() {
                     >
                         Cancel
                     </Button>
+                    <BudgetItemDialog
+                        trigger={
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={editor.saving}
+                                icon={<IconPlus className="size-4" />}
+                            >
+                                Add new item
+                            </Button>
+                        }
+                    />
                     <Button
                         key="save-budget"
                         type="submit"

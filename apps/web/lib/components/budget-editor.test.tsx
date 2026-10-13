@@ -159,6 +159,107 @@ afterEach(async () => {
     vi.restoreAllMocks();
 });
 
+describe("budget categories during a page visit", () => {
+    const groupNames = () =>
+        Array.from(
+            container.querySelectorAll<HTMLTableSectionElement>(
+                "tbody[data-budget-category]",
+            ),
+            (group) => group.dataset.budgetCategory,
+        );
+
+    it("keeps emptied and newly used categories through tab switches, Save and Cancel until the page remounts", async () => {
+        await act(async () => session.beginEdit());
+        expect(groupNames()).toEqual(["Income", "Home & utilities"]);
+        await act(async () => session.selectItems([`budget:${billId}`], true));
+        await act(async () =>
+            session.bulkAction({ type: "category", category: "Pets" }),
+        );
+        expect(groupNames()).toEqual(["Income", "Pets", "Home & utilities"]);
+        expect(
+            element('[data-budget-category="Home & utilities"]').textContent,
+        ).toContain("0 items");
+
+        await act(async () =>
+            root.render(
+                <BudgetPlanProvider>
+                    <Probe />
+                </BudgetPlanProvider>,
+            ),
+        );
+        await act(async () =>
+            root.render(
+                <BudgetPlanProvider>
+                    <Probe />
+                    <BudgetItems />
+                </BudgetPlanProvider>,
+            ),
+        );
+        expect(groupNames()).toContain("Home & utilities");
+        await act(async () => session.save());
+        expect(groupNames()).not.toContain("Pets");
+        await act(async () => session.beginEdit());
+        expect(groupNames()).toContain("Pets");
+        await act(async () => session.cancelEdit());
+        await act(async () => session.beginEdit());
+        expect(groupNames()).toContain("Pets");
+
+        await act(async () =>
+            root.render(
+                <BudgetPlanProvider key="next-visit">
+                    <Probe />
+                    <BudgetItems />
+                </BudgetPlanProvider>,
+            ),
+        );
+        await act(async () => session.beginEdit());
+        expect(groupNames()).toEqual(["Income", "Home & utilities"]);
+    });
+
+    it("opens a category-free addition between Cancel and Save and forgets cancelled modal previews", async () => {
+        await act(async () => session.beginEdit());
+        const add = button("Add new item");
+        expect(add.previousElementSibling?.textContent).toBe("Cancel");
+        expect(add.nextElementSibling?.textContent).toBe("Save");
+        await act(async () => add.click());
+        expect(element<HTMLInputElement>('input[name="category"]').value).toBe(
+            "Uncategorised",
+        );
+        await input('input[name="name"]', "New expense");
+        expect(groupNames()).toContain("Uncategorised");
+        await act(async () =>
+            button("Cancel", element('[role="dialog"]')).click(),
+        );
+        expect(groupNames()).not.toContain("Uncategorised");
+        expect(session.dirty).toBe(false);
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
+
+    it("remembers a newly added category after its last item is removed", async () => {
+        await act(async () => session.beginEdit());
+        await act(async () => button("Add new item").click());
+        await input('input[name="name"]', "New expense");
+        await input('input[name="amount"]', "75");
+        await act(async () =>
+            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        const added = session.draft?.items.find(
+            (item) => item.budget?.name === "New expense",
+        );
+        if (!added) throw new Error("Missing new budget item");
+        expect(added.category).toBe("Uncategorised");
+        await act(async () => session.selectItems([added.sourceKey], true));
+        await act(async () => session.bulkAction({ type: "delete" }));
+        expect(groupNames()).toContain("Uncategorised");
+        expect(
+            element('[data-budget-category="Uncategorised"]').textContent,
+        ).toContain("0 items");
+        expect(button("Add item to Uncategorised")).toBeDefined();
+    });
+});
+
 describe("budget table display preferences", () => {
     it("pins Income in view and edit mode with a disabled heading handle and movable rows", async () => {
         const firstGroup = () =>
@@ -723,10 +824,12 @@ describe("budget editor", () => {
             visibleColumns: ["monthly", "account"],
         });
     });
-    it("keeps the original table, shows every category in edit mode, and updates totals before saving", async () => {
+    it("keeps the original table, shows populated categories in edit mode, and updates totals before saving", async () => {
         expect(container.textContent).toContain("Original table");
         await act(async () => button("Edit budget").click());
-        expect(container.textContent).toContain("Pets");
+        expect(
+            container.querySelector('[data-budget-category="Pets"]'),
+        ).toBeNull();
         expect(container.textContent).not.toContain("Health & personal");
         expect(container.textContent).not.toContain("Needs matching");
         await input(

@@ -72,6 +72,7 @@ export function BudgetItems({
         filters,
         sort,
         editor.editing,
+        editor.retainedGroups,
     );
     const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
     const sortBy = (column: NonNullable<BudgetSort>["column"]) =>
@@ -158,6 +159,8 @@ export function BudgetItems({
                         editor.setDraft((current) => {
                             if (!current) return current;
                             const grouped = budgetDraftGroups(current);
+                            for (const group of groups)
+                                grouped[group.id] ??= [];
                             const next = move(grouped, event);
                             if (
                                 JSON.stringify(next) === JSON.stringify(grouped)
@@ -187,11 +190,15 @@ export function BudgetItems({
                                 let index = 0;
                                 return {
                                     ...current,
-                                    categoryOrder: current.categoryOrder.map(
-                                        (category) =>
-                                            visible.has(category)
-                                                ? reordered[index++]
-                                                : category,
+                                    categoryOrder: [
+                                        ...new Set([
+                                            ...current.categoryOrder,
+                                            ...visible,
+                                        ]),
+                                    ].map((category) =>
+                                        visible.has(category)
+                                            ? reordered[index++]
+                                            : category,
                                     ),
                                 };
                             });
@@ -350,7 +357,14 @@ export function BudgetItems({
                                                     }
                                                 />
                                             }
-                                            index={group.income ? 0 : index - 1}
+                                            index={
+                                                group.income
+                                                    ? 0
+                                                    : index -
+                                                      (groups[0]?.income
+                                                          ? 1
+                                                          : 0)
+                                            }
                                             columns={columns}
                                             plan={plan}
                                         />
@@ -362,20 +376,25 @@ export function BudgetItems({
                         {!groups.length && (
                             <div className="space-y-2 px-6 py-10 text-center">
                                 <p className="font-medium">
-                                    No matching budget items
+                                    {editor.editing
+                                        ? "Add your first budget item"
+                                        : "No matching budget items"}
                                 </p>
                                 <p className="text-kumo-subtle text-sm">
-                                    Clear the filters, or enter edit mode to add
-                                    your first item.
+                                    {editor.editing
+                                        ? "Choose Add new item above to get started."
+                                        : "Clear the filters, or enter edit mode to add your first item."}
                                 </p>
-                                <Button
-                                    variant="secondary"
-                                    onClick={() =>
-                                        setFilters(initialBudgetFilters)
-                                    }
-                                >
-                                    Clear filters
-                                </Button>
+                                {!editor.editing && (
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() =>
+                                            setFilters(initialBudgetFilters)
+                                        }
+                                    >
+                                        Clear filters
+                                    </Button>
+                                )}
                             </div>
                         )}
                     </div>

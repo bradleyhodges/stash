@@ -13,6 +13,7 @@ import {
     type ReactNode,
     useCallback,
     useContext,
+    useEffect,
     useMemo,
     useRef,
     useState,
@@ -21,7 +22,10 @@ import {
     applyBudgetBulkAction,
     type BudgetBulkAction,
 } from "@/lib/wealth/budget-bulk";
-import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
+import {
+    budgetCategoryNames,
+    budgetGroupId,
+} from "@/lib/wealth/budget-categories";
 import {
     type BudgetDraft,
     createBudgetDraft,
@@ -102,6 +106,21 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         () => (previewDraft ? previewBudgetDraft(previewDraft) : query.data),
         [previewDraft, query.data],
     );
+    const [retainedGroups, setRetainedGroups] = useState<ReadonlySet<string>>(
+        () => new Set(),
+    );
+    // Page ownership keeps emptied groups through Save, Cancel and tab switches, but not a new visit.
+    useEffect(() => {
+        if (!preview || modalItem) return;
+        const populated = preview.entries
+            .filter((entry) => !entry.endDate || entry.endDate >= preview.asOf)
+            .map(budgetGroupId);
+        setRetainedGroups((current) =>
+            populated.every((id) => current.has(id))
+                ? current
+                : new Set([...current, ...populated]),
+        );
+    }, [preview, modalItem]);
     const dirty =
         modalDirty ||
         invalidAmounts.length > 0 ||
@@ -111,6 +130,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         draft,
         setDraft,
         preview,
+        retainedGroups,
         dirty,
         saving,
         error,

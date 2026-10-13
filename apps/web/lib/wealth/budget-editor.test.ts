@@ -266,7 +266,7 @@ describe("budget edit session", () => {
             draftChanged(moveDraftItem(draft, first.id, "Groceries", 0)),
         ).toBe(false);
     });
-    it("combines filters and sorting in view mode and restores every category in edit mode", () => {
+    it("combines filters and sorting in view mode and restores populated categories in edit mode", () => {
         const draft = createBudgetDraft(plan);
         const filters = {
             ...initialBudgetFilters,
@@ -295,8 +295,6 @@ describe("budget edit session", () => {
             true,
         );
         expect(edit.flatMap((group) => group.entries)).toHaveLength(2);
-        expect(
-            edit.find((group) => group.category === "Pets")?.entries,
-        ).toEqual([]);
+        expect(edit.some((group) => group.category === "Pets")).toBe(false);
     });
 });
