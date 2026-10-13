@@ -16,6 +16,7 @@ export function TagInput({
     minLength = 1,
     required = false,
     disabled = false,
+    inlineTags = true,
     placeholder = "Add a tag",
     "aria-describedby": describedBy,
 }: {
@@ -29,6 +30,7 @@ export function TagInput({
     minLength?: number;
     required?: boolean;
     disabled?: boolean;
+    inlineTags?: boolean;
     placeholder?: string;
     "aria-describedby"?: string;
 }) {
@@ -96,6 +98,8 @@ export function TagInput({
                     })
                 }
                 delimiter={Delimiter.Enter}
+                inlineTags={inlineTags}
+                inputFieldPosition="top"
                 addTagsOnBlur
                 allowDuplicates={false}
                 maxTags={maxTags}
@@ -168,11 +172,18 @@ export function TagInput({
                             .filter(Boolean)
                             .join(" ") || undefined,
                 }}
-                styleClasses={{
-                    inlineTagsContainer:
-                        "border-input rounded-md bg-background shadow-xs transition-[color,box-shadow] focus-within:border-ring outline-none focus-within:ring-[3px] focus-within:ring-ring/50 p-1 gap-1",
-                    input: "w-full min-w-[80px] shadow-none px-2 h-7",
-                }}
+                styleClasses={
+                    inlineTags
+                        ? {
+                              inlineTagsContainer:
+                                  "border-input rounded-md bg-background shadow-xs transition-[color,box-shadow] focus-within:border-ring outline-none focus-within:ring-[3px] focus-within:ring-ring/50 p-1 gap-1",
+                              input: "w-full min-w-[80px] shadow-none px-2 h-7",
+                          }
+                        : {
+                              input: "rounded-md transition-[color,box-shadow] placeholder:text-muted-foreground/70 focus-visible:border-ring outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                              tagList: { container: "gap-1" },
+                          }
+                }
             />
             {error && (
                 <p

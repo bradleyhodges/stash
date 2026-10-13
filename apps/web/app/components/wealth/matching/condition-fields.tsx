@@ -5,7 +5,6 @@ import { billMerchantNames } from "@repo/database/budget-matching/matcher";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { TagInput } from "@repo/design-system/components/tag-input";
-import { Textarea } from "@repo/design-system/components/textarea";
 import { useId } from "react";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -18,7 +17,7 @@ export interface MatchingDraft {
     frequency: boolean;
     keywords: boolean;
     merchantLabel: string;
-    merchantText: string;
+    merchantNames: string[];
 }
 
 export function matchingDraft(
@@ -33,7 +32,7 @@ export function matchingDraft(
         keywords: rule.descriptionKeywords.length > 0,
         merchantLabel:
             merchantLabel || rule.merchantName || "Selected merchant",
-        merchantText: billMerchantNames(rule).join("\n"),
+        merchantNames: billMerchantNames(rule),
     };
 }
 
@@ -45,7 +44,7 @@ export function draftRule(draft: MatchingDraft): BillMatchingRule {
         merchantNames: draft.merchant
             ? billMerchantNames({
                   merchantName: null,
-                  merchantNames: draft.merchantText.split("\n"),
+                  merchantNames: draft.merchantNames,
               })
             : [],
         amount: draft.amount ? draft.rule.amount : null,
@@ -70,6 +69,29 @@ export function MatchingConditionFields({
     const id = useId();
     const change = (patch: Partial<BillMatchingRule>) =>
         onChange({ ...value, rule: { ...value.rule, ...patch } });
+    const merchantNames = [
+        ...new Set([
+            ...(value.rule.merchantId ? [value.merchantLabel] : []),
+            ...value.merchantNames,
+        ]),
+    ];
+    const changeMerchantNames = (names: string[]) =>
+        onChange({
+            ...value,
+            rule: {
+                ...value.rule,
+                merchantId: names.includes(value.merchantLabel)
+                    ? value.rule.merchantId
+                    : null,
+            },
+            // The exact merchant chip represents its ID, not an extra name condition.
+            merchantNames: names.filter(
+                (name) =>
+                    !value.rule.merchantId ||
+                    name !== value.merchantLabel ||
+                    value.merchantNames.includes(name),
+            ),
+        });
     const choices = [
         {
             key: "merchant" as const,
@@ -148,46 +170,26 @@ export function MatchingConditionFields({
                     {value[choice.key] && (
                         <div className="mt-3 pl-7">
                             {choice.key === "merchant" && (
-                                <div className="space-y-3">
-                                    {value.rule.merchantId && (
-                                        <p className="text-sm">
-                                            {value.merchantLabel}
-                                            <span className="ml-2 text-kumo-subtle text-xs">
-                                                Exact match
-                                            </span>
-                                        </p>
+                                <Field
+                                    label="Merchant names to match"
+                                    name="matchingMerchant"
+                                    required
+                                    hint="Press Enter to add a merchant name. Any listed merchant can match; the other selected conditions still apply."
+                                >
+                                    {(control) => (
+                                        <TagInput
+                                            {...control}
+                                            name="matchingMerchant"
+                                            inlineTags={false}
+                                            maxLength={200}
+                                            maxTags={20}
+                                            required
+                                            placeholder="Add a merchant name"
+                                            value={merchantNames}
+                                            onValueChange={changeMerchantNames}
+                                        />
                                     )}
-                                    <Field
-                                        label={
-                                            value.rule.merchantId
-                                                ? "Other merchant names"
-                                                : "Merchant names to match"
-                                        }
-                                        name="matchingMerchant"
-                                        required={!value.rule.merchantId}
-                                        hint="Enter one name per line. Any name can match; the other selected conditions still apply."
-                                    >
-                                        {(control) => (
-                                            <Textarea
-                                                {...control}
-                                                name="matchingMerchant"
-                                                rows={3}
-                                                maxLength={4020}
-                                                required={
-                                                    !value.rule.merchantId
-                                                }
-                                                value={value.merchantText}
-                                                onChange={(event) =>
-                                                    onChange({
-                                                        ...value,
-                                                        merchantText:
-                                                            event.target.value,
-                                                    })
-                                                }
-                                            />
-                                        )}
-                                    </Field>
-                                </div>
+                                </Field>
                             )}
                             {choice.key === "amount" && (
                                 <FormGrid>
