@@ -97,6 +97,28 @@ const asset = z.strictObject({
     isPrimaryResidence: z.boolean(),
     vehicle: vehicleDetails.partial().optional(),
     property: propertyDetails.partial().optional(),
+    other: z
+        .strictObject({
+            type: z.enum(["gold", "silver", "platinum", "other"]),
+            quantityGrams: z
+                .number()
+                .finite()
+                .positive()
+                .max(1_000_000)
+                .refine(
+                    (value) => Number(value.toFixed(6)) === value,
+                    "Use at most six decimal places",
+                )
+                .nullable(),
+        })
+        .refine(
+            (value) =>
+                value.type === "other"
+                    ? value.quantityGrams === null
+                    : value.quantityGrams !== null,
+            "Enter the quantity of metal in grams",
+        )
+        .optional(),
 });
 const liability = z.strictObject({
     name,
@@ -291,7 +313,7 @@ export const wealthCommandSchema = z
             command.action === "asset.create" ||
             command.action === "asset.update"
         ) {
-            for (const detail of ["vehicle", "property"] as const) {
+            for (const detail of ["vehicle", "property", "other"] as const) {
                 if (command.asset[detail] && command.asset.kind !== detail)
                     context.addIssue({
                         code: "custom",
@@ -372,6 +394,7 @@ const bankLoanTerms = z.object({
 export const wealthStateSchema = z.object({
     assets: z.array(
         asset.extend({
+            valuationSource: z.enum(["manual", "goldapi"]).optional(),
             id,
             href: recordHrefSchema.optional(),
             links: z

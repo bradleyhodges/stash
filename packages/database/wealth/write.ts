@@ -15,6 +15,7 @@ import {
     recordLiabilityPayment,
     saveLiability,
 } from "./liabilities";
+import { lockMetalValuations } from "./metals/repository";
 import { savePlanning, writeBudget, writeGoal } from "./planning";
 import { wealthCommandSchema } from "./schemas";
 import { captureSnapshot } from "./snapshots";
@@ -74,6 +75,13 @@ export async function writeWealthInTransaction(
     user: string,
     command: WealthCommand,
 ): Promise<{ success: true; id: string }> {
+    // Quote history takes a User foreign-key lock; acquire the shared asset lock before the owner lock to avoid a cycle.
+    if (
+        "asset" in command
+            ? command.asset.kind === "other"
+            : "kind" in command && command.kind === "other"
+    )
+        await lockMetalValuations(sql);
     await lockOwner(sql, user);
     // Keep the old advisory lock during rolling upgrades, while old application instances exist.
     await sql`select pg_advisory_xact_lock(hashtextextended(${`wealth:${user}`},0))`;

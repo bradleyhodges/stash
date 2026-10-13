@@ -130,6 +130,13 @@ export function otherAsset(row: Tables<"other_asset">): Asset {
         valuationDate: row.valuation_date,
         liabilityIds: [row.linked_liability].filter(defined),
         isPrimaryResidence: false,
+        other: {
+            type: (row.asset_type ?? "other") as NonNullable<
+                Asset["other"]
+            >["type"],
+            quantityGrams: row.quantity_grams ?? null,
+        },
+        valuationSource: row.metal_price_id ? "goldapi" : "manual",
     };
 }
 export function liabilityDto(

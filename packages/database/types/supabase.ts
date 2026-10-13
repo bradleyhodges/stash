@@ -133,6 +133,8 @@ export type Database = {
                     date: string;
                     id: string;
                     kind: string;
+                    metal_price_id: string | null;
+                    quantity_grams: number | null;
                     user: string;
                     value: number;
                 };
@@ -142,6 +144,8 @@ export type Database = {
                     date: string;
                     id?: string;
                     kind: string;
+                    metal_price_id?: string | null;
+                    quantity_grams?: number | null;
                     user: string;
                     value: number;
                 };
@@ -151,10 +155,19 @@ export type Database = {
                     date?: string;
                     id?: string;
                     kind?: string;
+                    metal_price_id?: string | null;
+                    quantity_grams?: number | null;
                     user?: string;
                     value?: number;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "asset_valuation_metal_price_id_fkey";
+                        columns: ["metal_price_id"];
+                        isOneToOne: false;
+                        referencedRelation: "precious_metal_price";
+                        referencedColumns: ["id"];
+                    },
                     {
                         foreignKeyName: "asset_valuation_user_fkey";
                         columns: ["user"];
@@ -1437,42 +1450,58 @@ export type Database = {
             };
             other_asset: {
                 Row: {
+                    asset_type: string;
                     created_at: string;
                     currency: string;
                     current_value: number;
                     deleted_at: string | null;
                     id: string;
                     linked_liability: string | null;
+                    metal_price_id: string | null;
                     name: string;
                     purchase_value: number;
+                    quantity_grams: number | null;
                     user: string;
                     valuation_date: string | null;
                 };
                 Insert: {
+                    asset_type?: string;
                     created_at?: string;
                     currency?: string;
                     current_value: number;
                     deleted_at?: string | null;
                     id?: string;
                     linked_liability?: string | null;
+                    metal_price_id?: string | null;
                     name: string;
                     purchase_value: number;
+                    quantity_grams?: number | null;
                     user: string;
                     valuation_date?: string | null;
                 };
                 Update: {
+                    asset_type?: string;
                     created_at?: string;
                     currency?: string;
                     current_value?: number;
                     deleted_at?: string | null;
                     id?: string;
                     linked_liability?: string | null;
+                    metal_price_id?: string | null;
                     name?: string;
                     purchase_value?: number;
+                    quantity_grams?: number | null;
                     user?: string;
                     valuation_date?: string | null;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "other_asset_metal_price_id_fkey";
+                        columns: ["metal_price_id"];
+                        isOneToOne: false;
+                        referencedRelation: "precious_metal_price";
+                        referencedColumns: ["id"];
+                    },
                     {
                         foreignKeyName: "other_asset_user_fkey";
                         columns: ["user"];
@@ -1533,6 +1562,158 @@ export type Database = {
                         referencedColumns: ["id"];
                     },
                 ];
+            };
+            instance_settings: {
+                Row: {
+                    currency: string;
+                    singleton: boolean;
+                    updated_at: string;
+                };
+                Insert: {
+                    currency?: string;
+                    singleton?: boolean;
+                    updated_at?: string;
+                };
+                Update: {
+                    currency?: string;
+                    singleton?: boolean;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            precious_metal_price: {
+                Row: {
+                    ask: number | null;
+                    bid: number | null;
+                    change: number | null;
+                    change_percent: number | null;
+                    currency: string;
+                    currency_info: Json;
+                    day_range: Json | null;
+                    exchange: string | null;
+                    fetched_at: string;
+                    high_price: number | null;
+                    id: string;
+                    low_price: number | null;
+                    market_open_at: string | null;
+                    melt_price_per_gram: Json;
+                    metal: string;
+                    observed_at: string;
+                    open_price: number | null;
+                    previous_close_price: number | null;
+                    price_date: string;
+                    price_per_gram: number;
+                    price_per_troy_ounce: number;
+                    price_per_unit: Json;
+                    provider: string;
+                    provider_symbol: string | null;
+                    raw_response: Json;
+                    request_id: string;
+                    spread: Json | null;
+                    unit: string;
+                };
+                Insert: {
+                    ask?: number | null;
+                    bid?: number | null;
+                    change?: number | null;
+                    change_percent?: number | null;
+                    currency: string;
+                    currency_info: Json;
+                    day_range?: Json | null;
+                    exchange?: string | null;
+                    fetched_at?: string;
+                    high_price?: number | null;
+                    id?: string;
+                    low_price?: number | null;
+                    market_open_at?: string | null;
+                    melt_price_per_gram: Json;
+                    metal: string;
+                    observed_at: string;
+                    open_price?: number | null;
+                    previous_close_price?: number | null;
+                    price_date: string;
+                    price_per_gram: number;
+                    price_per_troy_ounce: number;
+                    price_per_unit: Json;
+                    provider?: string;
+                    provider_symbol?: string | null;
+                    raw_response: Json;
+                    request_id: string;
+                    spread?: Json | null;
+                    unit?: string;
+                };
+                Update: {
+                    ask?: number | null;
+                    bid?: number | null;
+                    change?: number | null;
+                    change_percent?: number | null;
+                    currency?: string;
+                    currency_info?: Json;
+                    day_range?: Json | null;
+                    exchange?: string | null;
+                    fetched_at?: string;
+                    high_price?: number | null;
+                    id?: string;
+                    low_price?: number | null;
+                    market_open_at?: string | null;
+                    melt_price_per_gram?: Json;
+                    metal?: string;
+                    observed_at?: string;
+                    open_price?: number | null;
+                    previous_close_price?: number | null;
+                    price_date?: string;
+                    price_per_gram?: number;
+                    price_per_troy_ounce?: number;
+                    price_per_unit?: Json;
+                    provider?: string;
+                    provider_symbol?: string | null;
+                    raw_response?: Json;
+                    request_id?: string;
+                    spread?: Json | null;
+                    unit?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "precious_metal_price_request_id_fkey";
+                        columns: ["request_id"];
+                        isOneToOne: true;
+                        referencedRelation: "precious_metal_request";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
+            precious_metal_request: {
+                Row: {
+                    completed_at: string | null;
+                    currency: string;
+                    error_code: string | null;
+                    id: string;
+                    metal: string;
+                    price_date: string;
+                    started_at: string;
+                    status: string;
+                };
+                Insert: {
+                    completed_at?: string | null;
+                    currency: string;
+                    error_code?: string | null;
+                    id?: string;
+                    metal: string;
+                    price_date: string;
+                    started_at?: string;
+                    status?: string;
+                };
+                Update: {
+                    completed_at?: string | null;
+                    currency?: string;
+                    error_code?: string | null;
+                    id?: string;
+                    metal?: string;
+                    price_date?: string;
+                    started_at?: string;
+                    status?: string;
+                };
+                Relationships: [];
             };
             property: {
                 Row: {

@@ -1,0 +1,49 @@
+import "server-only";
+import { inTransaction } from "../../transaction";
+import { claimMetalRequest, recordMetalPrice } from "./repository";
+import type { MetalQuoteInput, MetalSymbol } from "./types";
+
+/** Each daily attempt is committed before fetch; failures never spend quota on automatic retries. */
+export async function syncMetalPrices({
+    signal,
+    readPrice,
+}: {
+    signal: AbortSignal;
+    readPrice: (
+        metal: MetalSymbol,
+        currency: string,
+        signal: AbortSignal,
+    ) => Promise<MetalQuoteInput>;
+}) {
+    let updated = 0,
+        failed = 0,
+        skipped = 0;
+    for (const metal of ["XAU", "XAG", "XPT"] as const) {
+        signal.throwIfAborted();
+        const request = await inTransaction((sql) =>
+            claimMetalRequest(sql, metal),
+        );
+        if (!request) {
+            skipped++;
+            continue;
+        }
+        try {
+            const quote = await readPrice(metal, request.currency, signal);
+            await inTransaction((sql) =>
+                recordMetalPrice(sql, request.id, quote),
+            );
+            updated++;
+        } catch {
+            await inTransaction(async (sql) => {
+                await sql`update public.precious_metal_request set status='failed',completed_at=now(),error_code='price_sync_failed' where id=${request.id} and status='pending'`;
+            });
+            failed++;
+        }
+    }
+    return {
+        updated,
+        failed,
+        skipped,
+        status: failed ? ("partial" as const) : ("complete" as const),
+    };
+}

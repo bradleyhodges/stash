@@ -69,8 +69,14 @@ export interface Asset {
     isPrimaryResidence: boolean;
     vehicle?: VehicleDetails;
     property?: PropertyDetails;
+    other?: OtherAssetDetails;
+    valuationSource?: "manual" | "goldapi";
     /** Authenticated application URL; photo storage paths cannot be set through asset commands. */
     coverPhotoUrl?: string | null;
+}
+export interface OtherAssetDetails {
+    type: "gold" | "silver" | "platinum" | "other";
+    quantityGrams: number | null;
 }
 /** Existing vehicle columns, distinct from values and linked finance. */
 export interface VehicleDetails {
@@ -328,6 +334,7 @@ export type AssetInput = Omit<
     | "vehicle"
     | "property"
     | "coverPhotoUrl"
+    | "valuationSource"
 > & {
     vehicle?: Partial<VehicleDetails>;
     property?: Partial<PropertyDetails>;

@@ -4,6 +4,8 @@ import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 import type { Tables } from "../types/supabase";
 import { saveLiability } from "./liabilities";
+import { recordMetalAssetValue, resolveOtherAsset } from "./metals/assets";
+import { lockMetalValuations } from "./metals/repository";
 import type { PropertyDetails, VehicleDetails, WealthCommand } from "./types";
 
 const vehicleColumns = {
@@ -61,6 +63,7 @@ export async function writeAsset(
     command: AssetCommand,
 ) {
     const kind = "asset" in command ? command.asset.kind : command.kind;
+    if (kind === "other") await lockMetalValuations(sql);
     const table = {
         property: "public.property",
         vehicle: "public.vehicle",
@@ -86,6 +89,14 @@ export async function writeAsset(
             >`update ${sql(table)} set deleted_at=now() where id=${command.id} and "user"=${user} returning id`,
         ).id;
     if (command.action === "asset.value") {
+        if (kind === "other") {
+            const [tracked] =
+                await sql`select id from public.other_asset where id=${command.id} and "user"=${user} and metal_price_id is not null`;
+            if (tracked)
+                throw new DomainError(
+                    "This metal's value is tracked automatically; edit the quantity instead",
+                );
+        }
         if (old?.valuation_date && command.date < old.valuation_date)
             throw new DomainError(
                 "Valuation date precedes the current valuation",
@@ -99,6 +110,15 @@ export async function writeAsset(
         return row.id;
     }
     const data = command.asset;
+    const other =
+        kind === "other"
+            ? await resolveOtherAsset(
+                  sql,
+                  user,
+                  data,
+                  command.action === "asset.update" ? command.id : undefined,
+              )
+            : null;
     if (kind === "vehicle" && data.vehicle) {
         const ids = [
             ...new Set(
@@ -151,8 +171,10 @@ export async function writeAsset(
             old &&
             history.length &&
             (old.currency !== data.currency ||
-                decimalUnits(old.value) !== decimalUnits(data.currentValue) ||
-                old.valuation_date !== data.valuationDate)
+                (!other?.automatic &&
+                    (decimalUnits(old.value) !==
+                        decimalUnits(data.currentValue) ||
+                        old.valuation_date !== data.valuationDate)))
         )
             throw new DomainError(
                 "Recorded values and currency cannot change; add a valuation instead",
@@ -179,7 +201,7 @@ export async function writeAsset(
     const common = {
         name: data.name,
         currency: data.currency,
-        valuation_date: data.valuationDate,
+        valuation_date: other?.valuationDate ?? data.valuationDate,
         ...(kind === "vehicle"
             ? detailColumns(data.vehicle, vehicleColumns)
             : kind === "property"
@@ -191,7 +213,8 @@ export async function writeAsset(
             ? {
                   ...common,
                   purchase_value: data.purchaseValue,
-                  current_value: data.currentValue,
+                  current_value: other?.currentValue ?? data.currentValue,
+                  ...other?.columns,
                   linked_liability: links[0] ?? null,
               }
             : {
@@ -208,18 +231,22 @@ export async function writeAsset(
                         }
                       : { loan_linked_liability: links[0] ?? null }),
               };
-    if (command.action === "asset.update")
-        return requireRow(
+    if (command.action === "asset.update") {
+        const updated = requireRow(
             await sql<
                 { id: string }[]
             >`update ${sql(table)} set ${sql(values)} where id=${command.id} and "user"=${user} returning id`,
         ).id;
+        if (other) await recordMetalAssetValue(sql, user, updated, other);
+        return updated;
+    }
     const row = requireRow(
         await sql<
             { id: string }[]
-        >`insert into ${sql(table)} ${sql({ ...values, user, purchase_value: data.purchaseValue, current_value: data.currentValue })} returning id`,
+        >`insert into ${sql(table)} ${sql({ ...values, user, purchase_value: data.purchaseValue, current_value: other?.currentValue ?? data.currentValue })} returning id`,
     );
-    if (data.valuationDate)
+    if (other?.automatic) await recordMetalAssetValue(sql, user, row.id, other);
+    else if (data.valuationDate)
         await sql`insert into public.asset_valuation ${sql({ user, asset_id: row.id, kind, value: data.currentValue, date: data.valuationDate })}`;
     return row.id;
 }
