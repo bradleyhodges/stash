@@ -13,6 +13,7 @@
         "typecheck": "tsc --noEmit --emitDeclarationOnly false",
         "test:redbark": "node --conditions=react-server --test tests/redbark/*.test.mjs",
         "test:stripe": "node --conditions=react-server --test tests/stripe/*.test.mjs",
+        "test:metals": "pnpm --filter @repo/database exec tsx --experimental-test-module-mocks --conditions=react-server --test ../../apps/api/tests/metals/*.test.mjs",
         "typecheck:redbark": "tsc --project tsconfig.redbark.json --noEmit"
     },
     "dependencies": {
