@@ -105,6 +105,40 @@ describe("bill payment suggestions", () => {
             ),
         ).toMatchObject({ frequency: "two-months", nextDue: "2026-11-30" });
     });
+    it.each([
+        [[40], "2026-02-11", "2026-03-22"],
+        [[37, 43], "2026-03-23", "2026-05-01"],
+        [[40, 41], "2026-03-24", "2026-05-03"],
+        [[40, 41], "2026-05-03", "2026-05-03"],
+        [[40, 41], "2026-05-04", "2026-06-12"],
+        [[40], "2026-07-20", "2026-07-20"],
+    ])(
+        "suggests a date from consistent nonstandard gaps %j without changing cadence",
+        (gaps, asOf, expected) => {
+            let day = Date.parse("2026-01-01");
+            const rows = [charge("2026-01-01")];
+            for (const gap of gaps) {
+                day += gap * 86_400_000;
+                rows.push(charge(new Date(day).toISOString().slice(0, 10)));
+            }
+            expect(suggestBillPaymentPrefill(rows, asOf)).toMatchObject({
+                frequency: null,
+                nextDue: expected,
+            });
+        },
+    );
+    it("does not suggest a date when a gap deviates by more than three days from the mean", () => {
+        expect(
+            suggestBillPaymentPrefill(
+                [
+                    charge("2026-01-01"),
+                    charge("2026-02-06"),
+                    charge("2026-03-22"),
+                ],
+                "2026-03-23",
+            ),
+        ).toMatchObject({ frequency: null, nextDue: null });
+    });
     it("keeps estimates independent of selection order and uses the latest named payee", () => {
         const older = charge("2026-08-01", -10, "Old name"),
             newer = charge("2026-09-01", -20, "New name");

@@ -519,60 +519,86 @@ describe("budget row action menus", () => {
         expect(mocks.save).not.toHaveBeenCalled();
     });
 
-    it("applies confirmed payment details to the current item draft without saving early", async () => {
-        await openRowAction("Internet", "Modify");
-        const onApply = mocks.matchingDialog.mock.lastCall?.[0].onApply;
-        const rule = {
-            id: "matching_rule_01ARZ3NDEKTSV4RRFFQ69G5FA2",
-            sourceKey: `budget:${billId}`,
-            name: "Internet payments",
-            currency: "AUD",
-            enabled: true,
-            merchantId: null,
-            merchantName: "New Telco",
-            amount: 125,
-            amountTolerance: 0,
-            intervalDays: 61,
-            intervalToleranceDays: 5,
-            descriptionKeywords: [],
-            seedTransactions: [],
-        };
-        await act(async () =>
-            onApply(rule, {
-                amount: 125,
-                merchant: "New Telco",
-                frequency: "two-months",
-                nextDue: "2026-12-01",
-            }),
-        );
-        expect(element<HTMLInputElement>('input[name="amount"]').value).toBe(
-            "125",
-        );
-        expect(element<HTMLInputElement>('input[name="frequency"]').value).toBe(
-            "two-months",
-        );
-        expect(session.preview?.monthlyExpenses).toBe(62.5);
-        await act(async () =>
-            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
-                new Event("submit", { bubbles: true, cancelable: true }),
-            ),
-        );
-        expect(
-            session.draft?.items.find(
+    it.each([true, false])(
+        "applies selected payment details without saving early (all fields: %s)",
+        async (allFields) => {
+            await act(async () => session.beginEdit());
+            const original = session.draft?.items.find(
                 (item) => item.sourceKey === `budget:${billId}`,
-            ),
-        ).toMatchObject({
-            merchant: "New Telco",
-            payeeId: null,
-            budget: {
+            );
+            if (!original) throw new Error("Missing bill fixture");
+            const payeeId = "payee_01ARZ3NDEKTSV4RRFFQ69G5FA0";
+            await act(async () => session.updateItem({ ...original, payeeId }));
+            await openRowAction("Internet", "Modify");
+            await input('input[name="amount"]', "112");
+            expect(
+                mocks.matchingDialog.mock.lastCall?.[0].source,
+            ).toMatchObject({
+                amount: 112,
+                merchant: "Telco",
+                frequency: "month",
+                nextDue: "2026-10-01",
+            });
+            const onApply = mocks.matchingDialog.mock.lastCall?.[0].onApply;
+            const rule = {
+                id: "matching_rule_01ARZ3NDEKTSV4RRFFQ69G5FA2",
+                sourceKey: `budget:${billId}`,
+                name: "Internet payments",
+                currency: "AUD",
+                enabled: true,
+                merchantId: null,
+                merchantName: "New Telco",
                 amount: 125,
-                frequency: "two-months",
-                nextDue: "2026-12-01",
-            },
-        });
-        expect(session.draft?.matchingRules).toContainEqual(rule);
-        expect(mocks.save).not.toHaveBeenCalled();
-    });
+                amountTolerance: 0,
+                intervalDays: 61,
+                intervalToleranceDays: 5,
+                descriptionKeywords: [],
+                seedTransactions: [],
+            };
+            await act(async () =>
+                onApply(
+                    rule,
+                    allFields
+                        ? {
+                              amount: 125,
+                              merchant: "New Telco",
+                              frequency: "two-months",
+                              nextDue: "2026-12-01",
+                          }
+                        : { nextDue: "2026-12-01" },
+                ),
+            );
+            expect(
+                element<HTMLInputElement>('input[name="amount"]').value,
+            ).toBe(allFields ? "125" : "112");
+            expect(
+                element<HTMLInputElement>('input[name="frequency"]').value,
+            ).toBe(allFields ? "two-months" : "month");
+            expect(session.preview?.monthlyExpenses).toBe(
+                allFields ? 62.5 : 112,
+            );
+            await act(async () =>
+                element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                    new Event("submit", { bubbles: true, cancelable: true }),
+                ),
+            );
+            expect(
+                session.draft?.items.find(
+                    (item) => item.sourceKey === `budget:${billId}`,
+                ),
+            ).toMatchObject({
+                merchant: allFields ? "New Telco" : "Telco",
+                payeeId: allFields ? null : payeeId,
+                budget: {
+                    amount: allFields ? 125 : 112,
+                    frequency: allFields ? "two-months" : "month",
+                    nextDue: "2026-12-01",
+                },
+            });
+            expect(session.draft?.matchingRules).toContainEqual(rule);
+            expect(mocks.save).not.toHaveBeenCalled();
+        },
+    );
 
     it("keeps chart keys CSS-safe while retaining the complete category label", () => {
         const props = mocks.chart.mock.lastCall?.[0];

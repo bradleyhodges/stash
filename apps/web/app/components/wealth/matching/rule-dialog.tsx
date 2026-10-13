@@ -33,6 +33,8 @@ export interface BillSource {
     currency: string;
     merchant?: string;
     amount?: number | null;
+    frequency?: BillPaymentPrefill["frequency"];
+    nextDue?: string | null;
 }
 
 export function BillRuleDialog({
@@ -48,7 +50,10 @@ export function BillRuleDialog({
     sources?: BillSource[];
     initialTransactions?: Transaction[];
     trigger?: ReactElement;
-    onApply?: (rule: BillMatchingRule, prefill?: BillPaymentPrefill) => void;
+    onApply?: (
+        rule: BillMatchingRule,
+        prefill?: Partial<BillPaymentPrefill>,
+    ) => void;
 }) {
     const save = useBillMatchingCommand();
     const [draft, setDraft] = useState<MatchingDraft | null>(null);
@@ -58,6 +63,7 @@ export function BillRuleDialog({
     const [confirmation, setConfirmation] = useState<{
         rule: BillMatchingRule;
         prefill: BillPaymentPrefill;
+        selected: Record<keyof BillPaymentPrefill, boolean>;
     } | null>(null);
     const usePrefill = useRef(true);
     const id = useId();
@@ -102,7 +108,7 @@ export function BillRuleDialog({
             }
             submitLabel={
                 confirmation
-                    ? "Use suggested details"
+                    ? "Use selected details"
                     : onApply
                       ? "Use this rule"
                       : "Save matching rule"
@@ -126,9 +132,24 @@ export function BillRuleDialog({
             onSubmit={async (_, requestId) => {
                 if (!draft) return;
                 if (confirmation && onApply) {
+                    const { prefill, selected } = confirmation;
+                    const details: Partial<BillPaymentPrefill> = {
+                        ...(selected.amount ? { amount: prefill.amount } : {}),
+                        ...(selected.merchant && prefill.merchant
+                            ? { merchant: prefill.merchant }
+                            : {}),
+                        ...(selected.frequency && prefill.frequency
+                            ? { frequency: prefill.frequency }
+                            : {}),
+                        ...(selected.nextDue && prefill.nextDue
+                            ? { nextDue: prefill.nextDue }
+                            : {}),
+                    };
                     onApply(
                         confirmation.rule,
-                        usePrefill.current ? confirmation.prefill : undefined,
+                        usePrefill.current && Object.keys(details).length
+                            ? details
+                            : undefined,
                     );
                     return;
                 }
@@ -156,6 +177,12 @@ export function BillRuleDialog({
                     setConfirmation({
                         rule: parsed.data,
                         prefill: suggestion.prefill,
+                        selected: {
+                            amount: true,
+                            merchant: true,
+                            frequency: true,
+                            nextDue: true,
+                        },
                     });
                     usePrefill.current = true;
                     return false;
@@ -172,6 +199,23 @@ export function BillRuleDialog({
             {confirmation ? (
                 <BillPrefillConfirmation
                     prefill={confirmation.prefill}
+                    current={
+                        source ??
+                        sources.find(
+                            (item) => item.id === confirmation.rule.sourceKey,
+                        ) ??
+                        {}
+                    }
+                    selected={confirmation.selected}
+                    onSelect={(field, checked) =>
+                        setConfirmation({
+                            ...confirmation,
+                            selected: {
+                                ...confirmation.selected,
+                                [field]: checked,
+                            },
+                        })
+                    }
                     currency={confirmation.rule.currency}
                     count={confirmation.rule.seedTransactions.length}
                     onBack={() => setConfirmation(null)}

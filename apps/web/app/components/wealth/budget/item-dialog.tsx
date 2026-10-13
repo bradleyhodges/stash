@@ -525,6 +525,8 @@ export function BudgetItemDialog({
                                         amount:
                                             item.budget?.amount ??
                                             entry?.amount,
+                                        frequency: item.budget?.frequency,
+                                        nextDue: item.budget?.nextDue,
                                     }}
                                     onApply={(rule, prefill) => {
                                         setLocalRule(rule);
@@ -535,12 +537,18 @@ export function BudgetItemDialog({
                                                 payeeId: null,
                                             });
                                         if (item.budget) {
-                                            setInitialAmount(prefill.amount);
-                                            setAmountVersion(
-                                                (version) => version + 1,
-                                            );
+                                            if (prefill.amount != null) {
+                                                setInitialAmount(
+                                                    prefill.amount,
+                                                );
+                                                setAmountVersion(
+                                                    (version) => version + 1,
+                                                );
+                                            }
                                             updateBudget({
-                                                amount: prefill.amount,
+                                                ...(prefill.amount != null
+                                                    ? { amount: prefill.amount }
+                                                    : {}),
                                                 ...(prefill.frequency
                                                     ? {
                                                           frequency:

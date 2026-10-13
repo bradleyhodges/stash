@@ -5,6 +5,7 @@ import {
 import type {
     BillConditions,
     BillMatchingRule,
+    BillPaymentPrefill,
 } from "@repo/database/budget-matching/types";
 import { recordLink } from "@repo/database/records/links";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -61,12 +62,13 @@ const conditions: BillConditions = {
     intervalToleranceDays: 3,
     descriptionKeywords: ["telco", "monthly"],
 };
-const prefill = {
+const prefill: BillPaymentPrefill = {
     amount: 88,
     merchant: "Telco",
     frequency: "month",
     nextDue: "2026-11-01",
 };
+let suggestedPrefill: BillPaymentPrefill;
 let root: Root, container: HTMLDivElement, cache: QueryClient;
 const selected = vi.fn();
 const requests: string[] = [];
@@ -101,6 +103,7 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    suggestedPrefill = prefill;
     requests.length = 0;
     commands.length = 0;
     selected.mockClear();
@@ -113,7 +116,10 @@ beforeEach(() => {
             requests.push(input);
             if (init?.method === "POST") {
                 commands.push(JSON.parse(String(init.body)));
-                return Response.json({ ...conditions, prefill });
+                return Response.json({
+                    ...conditions,
+                    prefill: suggestedPrefill,
+                });
             }
             const url = new URL(input, "https://test.invalid");
             const page = Number(url.searchParams.get("page"));
@@ -339,7 +345,7 @@ it("keeps an API rule pristine on open and saves edits without its navigation me
     expect(saved.seedTransactions[0]).not.toHaveProperty("links");
 });
 
-it("confirms complete server suggestions before changing bill details", async () => {
+async function openPrefillConfirmation() {
     const rule: BillMatchingRule = {
         ...conditions,
         id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
@@ -361,6 +367,10 @@ it("confirms complete server suggestions before changing bill details", async ()
                         id: rule.sourceKey,
                         name: rule.name,
                         currency: "AUD",
+                        amount: 75,
+                        merchant: "Current payee",
+                        frequency: "quarter",
+                        nextDue: "2026-12-15",
                     }}
                     onApply={selected}
                 />
@@ -381,9 +391,86 @@ it("confirms complete server suggestions before changing bill details", async ()
     expect(document.body.textContent).toContain(
         "Average of all selected payments, plus 10%",
     );
-    await act(async () => button("Use suggested details").click());
+}
+
+it("shows current values and selects all available suggestions by default", async () => {
+    await openPrefillConfirmation();
+    const options = document.querySelectorAll('[role="checkbox"]');
+    expect(options).toHaveLength(4);
+    expect(
+        Array.from(options).every(
+            (node) => node.getAttribute("aria-checked") === "true",
+        ),
+    ).toBe(true);
+    for (const value of [
+        "$75.00",
+        "Current payee",
+        "Quarterly",
+        "15 Dec 2026",
+        "$88.00",
+        "Telco",
+        "Monthly",
+        "1 Nov 2026",
+    ])
+        expect(document.body.textContent).toContain(value);
+    await act(async () => button("Use selected details").click());
     expect(selected).toHaveBeenCalledOnce();
     expect(selected.mock.calls[0][1]).toEqual(prefill);
+});
+
+it("applies only checked suggestions", async () => {
+    await openPrefillConfirmation();
+    for (const label of ["Amount", "Payee", "Cadence"])
+        await act(async () =>
+            element<HTMLButtonElement>(
+                `[role="checkbox"][aria-label="${label}"]`,
+            ).click(),
+        );
+    await act(async () => button("Use selected details").click());
+    expect(selected.mock.calls[0][1]).toEqual({ nextDue: prefill.nextDue });
+});
+
+it("can keep all current details and resets selections when reviewing again", async () => {
+    await openPrefillConfirmation();
+    await act(async () =>
+        element<HTMLButtonElement>(
+            '[role="checkbox"][aria-label="Amount"]',
+        ).click(),
+    );
+    await act(async () => button("Back to matching").click());
+    await act(async () => button("Use this rule").click());
+    expect(
+        element('[role="checkbox"][aria-label="Amount"]').getAttribute(
+            "aria-checked",
+        ),
+    ).toBe("true");
+    for (const checkbox of document.querySelectorAll<HTMLButtonElement>(
+        '[role="checkbox"]',
+    ))
+        await act(async () => checkbox.click());
+    await act(async () => button("Use selected details").click());
+    expect(selected).toHaveBeenCalledOnce();
+    expect(selected.mock.calls[0][1]).toBeUndefined();
+});
+
+it("offers an estimated date even without a standard cadence", async () => {
+    suggestedPrefill = { ...prefill, frequency: null };
+    await openPrefillConfirmation();
+    expect(
+        document.querySelector('[role="checkbox"][aria-label="Cadence"]'),
+    ).toBeNull();
+    expect(
+        element('[role="checkbox"][aria-label="Next due"]').getAttribute(
+            "aria-checked",
+        ),
+    ).toBe("true");
+    expect(document.body.textContent).toContain("within 3 days of the average");
+    await act(async () => button("Use selected details").click());
+    expect(selected.mock.calls[0][1]).toEqual({
+        amount: 88,
+        merchant: "Telco",
+        nextDue: prefill.nextDue,
+    });
 });
 
 it("lets the user edit multiple merchant aliases without losing commas in a name", async () => {

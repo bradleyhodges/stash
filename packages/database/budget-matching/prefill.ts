@@ -20,7 +20,7 @@ const cadences: {
 
 function nextDate(
     anchor: string,
-    cadence: (typeof cadences)[number],
+    cadence: Pick<(typeof cadences)[number], "days" | "months">,
     asOf: string,
     dayOfMonth: number,
 ) {
@@ -31,11 +31,12 @@ function nextDate(
         today.getUTCMonth() -
         start.getUTCMonth();
     const elapsedDays = (today.getTime() - start.getTime()) / DAY;
+    // Include an occurrence that rounds to today when the mean gap is fractional.
     const first = Math.max(
         1,
         cadence.months
             ? Math.floor(elapsedMonths / cadence.months)
-            : Math.ceil(elapsedDays / cadence.days),
+            : Math.ceil((elapsedDays - 0.5) / cadence.days),
     );
     for (let count = first; count <= first + 1; count++) {
         const next = new Date(start);
@@ -44,7 +45,10 @@ function nextDate(
             next.setUTCMonth(start.getUTCMonth() + count * cadence.months + 1);
             next.setUTCDate(0);
             next.setUTCDate(Math.min(dayOfMonth, next.getUTCDate()));
-        } else next.setTime(start.getTime() + count * cadence.days * DAY);
+        } else
+            next.setTime(
+                start.getTime() + Math.round(count * cadence.days) * DAY,
+            );
         const value = next.toISOString().slice(0, 10);
         if (value >= asOf) return value;
     }
@@ -104,6 +108,15 @@ export function suggestBillPaymentPrefill(
               ),
           )
         : undefined;
+    const meanInterval = intervals.length
+        ? intervals.reduce((total, gap) => total + gap, 0) / intervals.length
+        : null;
+    const estimatedSchedule =
+        cadence ??
+        (meanInterval !== null &&
+        intervals.every((gap) => Math.abs(gap - meanInterval) <= 3)
+            ? { days: meanInterval }
+            : null);
     return {
         amount,
         merchant:
@@ -113,10 +126,10 @@ export function suggestBillPaymentPrefill(
                 ?.merchant.trim()
                 .slice(0, 160) ?? null,
         frequency: cadence?.frequency ?? null,
-        nextDue: cadence
+        nextDue: estimatedSchedule
             ? nextDate(
                   days[days.length - 1],
-                  cadence,
+                  estimatedSchedule,
                   asOf,
                   calendarAnchorDay(days),
               )
