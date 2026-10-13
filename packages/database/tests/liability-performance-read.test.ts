@@ -13,7 +13,7 @@ test("performance reads complete pages, scopes every source to the owner and tak
         id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
         user: "owner",
         name: "Loan",
-        type: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        type: "loan",
         wealth_type: "mortgage",
         currency: "AUD",
         start_balance: 100000,
@@ -45,7 +45,20 @@ test("performance reads complete pages, scopes every source to the owner and tak
     }));
     observations.push({ ...observations[500], currency: "USD", balance: 123 });
     const data: Record<string, unknown[]> = {
-        liability: [loan],
+        liability: [
+            loan,
+            {
+                ...loan,
+                id: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+                wealth_interest_rate: null,
+                wealth_frequency: null,
+            },
+            {
+                ...loan,
+                id: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
+                wealth_interest_rate: 0,
+            },
+        ],
         redbark_account: [],
         liability_observation: observations,
         liability_payment: [
@@ -125,6 +138,11 @@ test("performance reads complete pages, scopes every source to the owner and tak
         },
     } as unknown as SupabaseClient;
     const result = await readLiabilityPerformanceInputs("owner", db);
+    assert.equal(result.loans[0].configuredInterestRate, 6);
+    assert.equal(result.loans[0].paymentFrequencyKnown, true);
+    assert.equal(result.loans[1].configuredInterestRate, null);
+    assert.equal(result.loans[1].paymentFrequencyKnown, false);
+    assert.equal(result.loans[2].configuredInterestRate, 0);
     assert.deepEqual(result.observations, [
         {
             liabilityId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",

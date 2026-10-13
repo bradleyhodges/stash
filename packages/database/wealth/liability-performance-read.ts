@@ -6,9 +6,15 @@ import { liabilityDto } from "./read";
 import { wealthToday } from "./snapshots";
 import type { Liability } from "./types";
 
+export interface LiabilityPerformanceLoan extends Liability {
+    /** Annual percentage rate; null means unavailable, distinct from a genuine zero. */
+    configuredInterestRate: number | null;
+    paymentFrequencyKnown: boolean;
+}
+
 export interface LiabilityPerformanceInputs {
     asOf: string;
-    loans: Liability[];
+    loans: LiabilityPerformanceLoan[];
     observations: Array<{
         liabilityId: string;
         date: string;
@@ -110,7 +116,35 @@ export async function readLiabilityPerformanceInputs(
     }
     return {
         asOf,
-        loans: loans.map((loan) => liabilityDto(loan, accounts)),
+        loans: loans.map((loan) => {
+            const dto = liabilityDto(loan, accounts);
+            const bank = accounts.find(
+                (account) =>
+                    account.id === loan.linked_account &&
+                    account.currency === loan.currency,
+            )?.loanTerms;
+            const bankRate = dto.syncedFields?.includes("interestRate")
+                ? bank?.interestRate
+                : undefined;
+            const bankFrequency = dto.syncedFields?.includes("minimumPayment")
+                ? bank?.frequency
+                : undefined;
+            return {
+                ...dto,
+                configuredInterestRate:
+                    bankRate ??
+                    loan.wealth_interest_rate ??
+                    loan.interest_rate_annum,
+                paymentFrequencyKnown:
+                    bankFrequency !== undefined ||
+                    ["week", "fortnight", "month", "quarter", "year"].includes(
+                        loan.wealth_frequency ?? "",
+                    ) ||
+                    ["week", "fortnight", "month", "annum"].includes(
+                        loan.min_payment_freq ?? "",
+                    ),
+            };
+        }),
         observations: [...days.values()],
         payments: payments
             .filter((payment) => active.has(payment.liability_id))

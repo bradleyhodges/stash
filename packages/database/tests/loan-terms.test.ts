@@ -126,3 +126,32 @@ test("unrepresentable money and inconsistent synced dates stay unavailable", () 
         saved,
     );
 });
+test("budget keeps a saved synced repayment when a later bank response has an invalid cadence", () => {
+    const loan: Liability = {
+        id: "loan",
+        name: "Loan",
+        type: "mortgage",
+        currency: "AUD",
+        startBalance: 100000,
+        currentBalance: 90000,
+        effectiveBalance: 90000,
+        interestRate: 5,
+        minimumPayment: 800,
+        frequency: "month",
+        linkedAccountId: "bank",
+        balanceSource: "bank",
+        bankObservedAt: null,
+        bankFreshness: null,
+        syncedFields: ["minimumPayment", "rateType"],
+        rateType: "FIXED",
+    };
+    const payoff = loanPayoffDetails(loan, {
+        lending_rates: [{ rate_type: "garbage" }],
+        loan_details: {
+            min_instalment_amount: "100",
+            repayment_frequency: "garbage",
+        },
+    });
+    assert.equal(payoff.minimumMonthlyPayment, 800);
+    assert.equal(payoff.rateType, "FIXED");
+});
