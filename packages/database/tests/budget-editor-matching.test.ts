@@ -40,7 +40,7 @@ const charge = (
 });
 const seed = charge("seed", "2026-09-01");
 const rule: BillMatchingRule = {
-    id: "00000000-0000-4000-8000-000000000001",
+    id: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
     sourceKey: "budget:internet",
     name: "Internet",
     enabled: true,
@@ -112,7 +112,7 @@ assert.equal(
 );
 const competitor = {
     ...rule,
-    id: "00000000-0000-4000-8000-000000000000",
+    id: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
     sourceKey: "budget:other",
     intervalDays: null,
     intervalToleranceDays: 0,

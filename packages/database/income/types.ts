@@ -29,6 +29,7 @@ export type RentalFrequency =
     | "week"
     | "fortnight"
     | "month"
+    | "two-months"
     | "quarter"
     | "year";
 export interface EmployerInput {

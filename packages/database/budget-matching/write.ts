@@ -9,9 +9,10 @@ import {
 import { transactionIdentityInput } from "./inputs";
 import {
     isBillCharge,
-    matchesBillConditions,
+    isEligibleBillSeed,
     suggestBillConditions,
 } from "./matcher";
+import { suggestBillPaymentPrefill } from "./prefill";
 import { readBillCharges, readBillRulesInTransaction } from "./read";
 import { type BillMatchingCommand, billMatchingCommandSchema } from "./schemas";
 import type { BillMatchingRule } from "./types";
@@ -36,7 +37,10 @@ export async function writeBillMatchingInTransaction(
                 "Choose available booked expenses in one currency",
                 400,
             );
-        return suggestBillConditions(rows);
+        return {
+            ...suggestBillConditions(rows),
+            prefill: suggestBillPaymentPrefill(rows),
+        };
     }
     await lockOwner(sql, user);
     const body = sql.json(JSON.parse(JSON.stringify(command)));
@@ -142,15 +146,16 @@ export async function saveBillRuleInTransaction(
         : [];
     if (
         seeds.length !== rule.seedTransactions.length ||
-        seeds.some((row) => !matchesBillConditions(rule, row))
+        seeds.some((row) => !isEligibleBillSeed(rule, row))
     )
         throw new DomainError(
-            "Selected transactions must be available booked expenses matching these conditions",
+            "Selected payments must be available booked expenses in the bill's currency, excluding transfers",
             400,
         );
     const {
         merchantId,
         merchantName,
+        merchantNames = [],
         amount,
         amountTolerance,
         intervalDays,
@@ -160,6 +165,7 @@ export async function saveBillRuleInTransaction(
     const conditions = sql.json({
         merchantId,
         merchantName,
+        merchantNames,
         amount,
         amountTolerance,
         intervalDays,

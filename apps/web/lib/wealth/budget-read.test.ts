@@ -129,9 +129,15 @@ describe("connected plan service queries", () => {
         });
         const plan = await readBudgetPlan("owner", "2026-10-12", db);
         expect(plan.entries).toEqual([]);
-        expect(plan.categories).toEqual([
-            expect.objectContaining({ name: "Car", tablerIcon: "IconCar" }),
-        ]);
+        expect(plan.categories).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ name: "Car", tablerIcon: "IconCar" }),
+                expect.objectContaining({ name: "Subscriptions" }),
+                expect.objectContaining({ name: "Treats and wants" }),
+                expect.objectContaining({ name: "Hobbies" }),
+                expect.objectContaining({ name: "Business" }),
+            ]),
+        );
     });
     it("preserves the account name while omitting sensitive account details", async () => {
         bank.mockResolvedValueOnce([

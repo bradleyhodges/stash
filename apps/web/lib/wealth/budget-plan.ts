@@ -1,6 +1,7 @@
 "use client";
 
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+import type { BudgetItemsSaveResult } from "@repo/database/budget/editor-types";
 import type { BudgetPlanCommand } from "@repo/database/budget/schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
@@ -59,6 +60,7 @@ export function useBudgetPlanCommand() {
                     : []),
             ]);
         }
-        return body as { success: true; id?: string };
+        await cache.invalidateQueries({ queryKey: ["payees"] });
+        return body as { success: true; id?: string } | BudgetItemsSaveResult;
     };
 }

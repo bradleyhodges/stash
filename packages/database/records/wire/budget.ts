@@ -3,7 +3,11 @@ import type {
     ResolvedAllocation,
     RoutedEntry,
 } from "../../budget/allocation-types";
-import type { BudgetEditorItem } from "../../budget/editor-types";
+import type {
+    BudgetEditorItem,
+    BudgetItemsSaveResult,
+    BudgetPlanResult,
+} from "../../budget/editor-types";
 import type { BudgetPlanCommand } from "../../budget/schemas";
 import type { BillMatchingCommand } from "../../budget-matching/schemas";
 import type {
@@ -136,6 +140,9 @@ function editorItem(
         ...item,
         sourceKey: sourceKey(item.sourceKey),
         accountId: nullableId(convert, "account", item.accountId),
+        ...(item.payeeId !== undefined
+            ? { payeeId: nullableId(convert, "payee", item.payeeId) }
+            : {}),
         fundingSourceKey:
             item.fundingSourceKey === null
                 ? null
@@ -262,6 +269,9 @@ function publicEntry(entry: RoutedEntry): RoutedEntry {
         sourceId: toPublicId(entry.source, entry.sourceId),
         href: recordHref(entry.source, entry.sourceId),
         accountId: nullableId(toPublicId, "account", entry.accountId),
+        ...(entry.payeeId !== undefined
+            ? { payeeId: nullableId(toPublicId, "payee", entry.payeeId) }
+            : {}),
         fundingSourceKey:
             entry.fundingSourceKey === null
                 ? null
@@ -357,8 +367,26 @@ export function publicAllocationPlan(plan: AllocationPlan): AllocationPlan {
 /** Preference and bulk-save results do not expose their internal owner key. */
 export function publicBudgetResult(
     command: BudgetPlanCommand,
-    result: { success: true; id: string },
-): { success: true; id?: string } {
+    result: BudgetPlanResult,
+): { success: true; id?: string } | BudgetItemsSaveResult {
+    if ("savedSourceKeys" in result)
+        return {
+            ...result,
+            savedSourceKeys: result.savedSourceKeys.map(publicSourceKey),
+            savedRuleIds: result.savedRuleIds.map((id) =>
+                toPublicId("matching_rule", id),
+            ),
+            deletedBudgetIds: result.deletedBudgetIds.map((id) =>
+                toPublicId("budget", id),
+            ),
+            failures: result.failures.map((failure) => ({
+                ...failure,
+                sourceKey: publicSourceKey(failure.sourceKey),
+                ...(failure.ruleId
+                    ? { ruleId: toPublicId("matching_rule", failure.ruleId) }
+                    : {}),
+            })),
+        };
     switch (command.action) {
         case "assignment.save":
             return { ...result, id: publicSourceKey(result.id) };

@@ -1,8 +1,11 @@
 "use client";
 
 import { billRuleInput } from "@repo/database/budget-matching/inputs";
+import { billMerchantNames } from "@repo/database/budget-matching/matcher";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
+import { TagInput } from "@repo/design-system/components/tag-input";
+import { Textarea } from "@repo/design-system/components/textarea";
 import { useId } from "react";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -14,8 +17,8 @@ export interface MatchingDraft {
     amount: boolean;
     frequency: boolean;
     keywords: boolean;
-    keywordText: string;
     merchantLabel: string;
+    merchantText: string;
 }
 
 export function matchingDraft(
@@ -24,13 +27,13 @@ export function matchingDraft(
 ): MatchingDraft {
     return {
         rule,
-        merchant: Boolean(rule.merchantId || rule.merchantName),
+        merchant: Boolean(rule.merchantId || billMerchantNames(rule).length),
         amount: rule.amount !== null,
         frequency: rule.intervalDays !== null,
         keywords: rule.descriptionKeywords.length > 0,
-        keywordText: rule.descriptionKeywords.join(", "),
         merchantLabel:
             merchantLabel || rule.merchantName || "Selected merchant",
+        merchantText: billMerchantNames(rule).join("\n"),
     };
 }
 
@@ -38,7 +41,13 @@ export function draftRule(draft: MatchingDraft): BillMatchingRule {
     return {
         ...billRuleInput(draft.rule),
         merchantId: draft.merchant ? draft.rule.merchantId : null,
-        merchantName: draft.merchant ? draft.rule.merchantName : null,
+        merchantName: null,
+        merchantNames: draft.merchant
+            ? billMerchantNames({
+                  merchantName: null,
+                  merchantNames: draft.merchantText.split("\n"),
+              })
+            : [],
         amount: draft.amount ? draft.rule.amount : null,
         amountTolerance: draft.amount ? draft.rule.amountTolerance : 0,
         intervalDays: draft.frequency ? draft.rule.intervalDays : null,
@@ -46,14 +55,7 @@ export function draftRule(draft: MatchingDraft): BillMatchingRule {
             ? draft.rule.intervalToleranceDays
             : 0,
         descriptionKeywords: draft.keywords
-            ? [
-                  ...new Set(
-                      draft.keywordText
-                          .split(",")
-                          .map((value) => value.trim())
-                          .filter(Boolean),
-                  ),
-              ]
+            ? draft.rule.descriptionKeywords
             : [],
     };
 }
@@ -71,8 +73,8 @@ export function MatchingConditionFields({
     const choices = [
         {
             key: "merchant" as const,
-            label: "Merchant name",
-            summary: value.merchantLabel,
+            label: "Merchant names",
+            summary: "Match any listed name",
         },
         {
             key: "amount" as const,
@@ -145,29 +147,48 @@ export function MatchingConditionFields({
                     </label>
                     {value[choice.key] && (
                         <div className="mt-3 pl-7">
-                            {choice.key === "merchant" &&
-                                (value.rule.merchantId ? (
-                                    <p className="text-sm">
-                                        {value.merchantLabel}
-                                        <span className="ml-2 text-kumo-subtle text-xs">
-                                            Exact match
-                                        </span>
-                                    </p>
-                                ) : (
+                            {choice.key === "merchant" && (
+                                <div className="space-y-3">
+                                    {value.rule.merchantId && (
+                                        <p className="text-sm">
+                                            {value.merchantLabel}
+                                            <span className="ml-2 text-kumo-subtle text-xs">
+                                                Exact match
+                                            </span>
+                                        </p>
+                                    )}
                                     <Field
-                                        label="Merchant name to match"
-                                        name="matchingMerchant"
-                                        value={value.rule.merchantName ?? ""}
-                                        required
-                                        maxLength={200}
-                                        onChange={(event) =>
-                                            change({
-                                                merchantName:
-                                                    event.target.value || null,
-                                            })
+                                        label={
+                                            value.rule.merchantId
+                                                ? "Other merchant names"
+                                                : "Merchant names to match"
                                         }
-                                    />
-                                ))}
+                                        name="matchingMerchant"
+                                        required={!value.rule.merchantId}
+                                        hint="Enter one name per line. Any name can match; the other selected conditions still apply."
+                                    >
+                                        {(control) => (
+                                            <Textarea
+                                                {...control}
+                                                name="matchingMerchant"
+                                                rows={3}
+                                                maxLength={4020}
+                                                required={
+                                                    !value.rule.merchantId
+                                                }
+                                                value={value.merchantText}
+                                                onChange={(event) =>
+                                                    onChange({
+                                                        ...value,
+                                                        merchantText:
+                                                            event.target.value,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                    </Field>
+                                </div>
+                            )}
                             {choice.key === "amount" && (
                                 <FormGrid>
                                     <MoneyField
@@ -266,18 +287,29 @@ export function MatchingConditionFields({
                             {choice.key === "keywords" && (
                                 <Field
                                     label="Words or phrases"
-                                    name="matchingKeywords"
                                     required
-                                    value={value.keywordText}
-                                    maxLength={1200}
-                                    onChange={(event) =>
-                                        onChange({
-                                            ...value,
-                                            keywordText: event.target.value,
-                                        })
-                                    }
-                                    hint="Separate words or phrases with commas."
-                                />
+                                    hint="Press Enter to add a word or phrase. Every entry must appear in the description."
+                                >
+                                    {(field) => (
+                                        <TagInput
+                                            {...field}
+                                            name="matchingKeywords"
+                                            value={
+                                                value.rule.descriptionKeywords
+                                            }
+                                            onValueChange={(
+                                                descriptionKeywords,
+                                            ) =>
+                                                change({ descriptionKeywords })
+                                            }
+                                            minLength={2}
+                                            maxLength={100}
+                                            maxTags={12}
+                                            required
+                                            placeholder="Add a word or phrase"
+                                        />
+                                    )}
+                                </Field>
                             )}
                         </div>
                     )}

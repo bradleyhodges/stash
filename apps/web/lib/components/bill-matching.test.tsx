@@ -58,6 +58,12 @@ const conditions: BillConditions = {
     intervalToleranceDays: 3,
     descriptionKeywords: ["telco", "monthly"],
 };
+const prefill = {
+    amount: 88,
+    merchant: "Telco",
+    frequency: "month",
+    nextDue: "2026-11-01",
+};
 let root: Root, container: HTMLDivElement, cache: QueryClient;
 const selected = vi.fn();
 const requests: string[] = [];
@@ -104,7 +110,7 @@ beforeEach(() => {
             requests.push(input);
             if (init?.method === "POST") {
                 commands.push(JSON.parse(String(init.body)));
-                return Response.json(conditions);
+                return Response.json({ ...conditions, prefill });
             }
             const url = new URL(input, "https://test.invalid");
             const page = Number(url.searchParams.get("page"));
@@ -318,12 +324,174 @@ it("keeps an API rule pristine on open and saves edits without its navigation me
             new Event("submit", { bubbles: true, cancelable: true }),
         ),
     );
+    expect(selected).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Use past payment details?");
+    await act(async () => button("Use rule only").click());
     expect(selected).toHaveBeenCalledOnce();
+    expect(selected.mock.calls[0][1]).toBeUndefined();
     const saved = selected.mock.calls[0][0];
     expect(saved.name).toBe("Phone bill");
     expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
     expect(saved).not.toHaveProperty("links");
     expect(saved.seedTransactions[0]).not.toHaveProperty("links");
+});
+
+it("confirms complete server suggestions before changing bill details", async () => {
+    const rule: BillMatchingRule = {
+        ...conditions,
+        id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+        sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+        name: "Telco",
+        enabled: true,
+        seedTransactions: [
+            transactionIdentity(charge),
+            transactionIdentity(nextCharge),
+            transactionIdentity(earlier),
+        ],
+    };
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    rule={rule}
+                    source={{
+                        id: rule.sourceKey,
+                        name: rule.name,
+                        currency: "AUD",
+                    }}
+                    onApply={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Edit matching").click());
+    await act(async () =>
+        element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(selected).not.toHaveBeenCalled();
+    expect(commands).toEqual([
+        { action: "suggest", transactionIds: rule.seedTransactions },
+    ]);
+    expect(document.body.textContent).toContain("3 selected payments");
+    expect(document.body.textContent).toContain(
+        "Average of all selected payments, plus 10%",
+    );
+    await act(async () => button("Use suggested details").click());
+    expect(selected).toHaveBeenCalledOnce();
+    expect(selected.mock.calls[0][1]).toEqual(prefill);
+});
+
+it("lets the user edit multiple merchant aliases without losing commas in a name", async () => {
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    source={{
+                        id: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+                        name: "Shop",
+                        merchant: "Acme",
+                        currency: "AUD",
+                    }}
+                    onApply={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Link payments automatically").click());
+    const field = element<HTMLTextAreaElement>(
+        'textarea[name="matchingMerchant"]',
+    );
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLTextAreaElement.prototype,
+            "value",
+        )?.set?.call(field, "Acme, Ltd\nAcme Online");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () =>
+        element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(selected.mock.calls[0][0]).toMatchObject({
+        merchantName: null,
+        merchantNames: ["Acme, Ltd", "Acme Online"],
+    });
+});
+
+it("keeps a phrase chip intact through draftRule and removes deleted keyword chips", async () => {
+    const rule: BillMatchingRule = {
+        ...conditions,
+        id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+        sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+        name: "Telco",
+        enabled: true,
+        intervalDays: null,
+        intervalToleranceDays: 0,
+        seedTransactions: [],
+    };
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    rule={rule}
+                    source={{
+                        id: rule.sourceKey,
+                        name: rule.name,
+                        currency: "AUD",
+                    }}
+                    onApply={selected}
+                />
+            </QueryClientProvider>,
+        ),
+    );
+    await act(async () => button("Edit matching").click());
+    const field = element<HTMLInputElement>('input[name="matchingKeywords"]');
+    const phrase = "public transport, WA";
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(field, phrase);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+        field.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: "Enter",
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
+    });
+    expect(field.value).toBe("");
+    expect(selected).not.toHaveBeenCalled();
+    expect(
+        Array.from(document.querySelectorAll("span")).some(
+            (node) =>
+                node.textContent === phrase && node.querySelector("button"),
+        ),
+    ).toBe(true);
+
+    const removedChip = Array.from(document.querySelectorAll("span")).find(
+        (node) => node.textContent === "telco" && node.querySelector("button"),
+    );
+    const remove = removedChip?.querySelector<HTMLButtonElement>("button");
+    if (!remove) throw new Error("Missing remove button for telco keyword");
+    await act(async () => remove.click());
+    expect(selected).not.toHaveBeenCalled();
+    expect(removedChip?.isConnected).toBe(false);
+    await act(async () =>
+        element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(selected).toHaveBeenCalledOnce();
+    const saved = selected.mock.calls[0][0];
+    expect(saved.descriptionKeywords).toEqual(["monthly", phrase]);
+    expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
 });
 
 vi.mock("@/env", () => ({

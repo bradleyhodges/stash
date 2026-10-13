@@ -25,7 +25,12 @@ export interface LoanSimulation {
 const DAY = 86400000;
 const HORIZON_MONTHS = 600;
 const MAX_INPUT_AMOUNT = 1e12;
-const MONTHS_PER_PAYMENT = { month: 1, quarter: 3, year: 12 } as const;
+const MONTHS_PER_PAYMENT = {
+    month: 1,
+    "two-months": 2,
+    quarter: 3,
+    year: 12,
+} as const;
 const validAmount = (value: number) =>
     Number.isFinite(value) && value >= 0 && value <= MAX_INPUT_AMOUNT;
 const timestamp = (date: string) => Date.parse(`${date}T00:00:00Z`);
@@ -60,7 +65,10 @@ function repaymentSchedule(
     const anchor = supplied ? timestamp(nextPaymentDate) : asOf;
     const days = frequency === "week" ? 7 : frequency === "fortnight" ? 14 : 0;
     const months =
-        frequency === "month" || frequency === "quarter" || frequency === "year"
+        frequency === "month" ||
+        frequency === "two-months" ||
+        frequency === "quarter" ||
+        frequency === "year"
             ? MONTHS_PER_PAYMENT[frequency]
             : 0;
     if (!days && !months)

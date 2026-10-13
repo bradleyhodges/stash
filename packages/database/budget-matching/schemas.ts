@@ -27,6 +27,10 @@ export const billMatchingRuleSchema = z
         currency: z.string().regex(/^[A-Z]{3}$/),
         merchantId: z.string().min(1).max(200).nullable(),
         merchantName: z.string().trim().min(1).max(200).nullable(),
+        merchantNames: z
+            .array(z.string().trim().min(1).max(200))
+            .max(20)
+            .optional(),
         amount: budgetMoneySchema.nullable(),
         amountTolerance: budgetMoneySchema,
         intervalDays: z.number().int().min(1).max(730).nullable(),
@@ -38,6 +42,7 @@ export const billMatchingRuleSchema = z
         if (
             !rule.merchantId &&
             !rule.merchantName &&
+            !rule.merchantNames?.length &&
             rule.amount === null &&
             !rule.descriptionKeywords.length
         )

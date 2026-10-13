@@ -48,7 +48,7 @@ export function BudgetTabsAside() {
     const surplus = allocationPlan.monthlyUnallocated;
     const allocated =
         allocationPlan.monthlyExpenses + allocationPlan.monthlySavings;
-    const overallocated = allocationPlan.monthlyExpenses > income;
+    const overallocated = allocated > income;
     const missing = plan.entries.filter(
         (entry) => entry.active && entry.currency === "AUD" && entry.issue,
     ).length;
@@ -79,7 +79,7 @@ export function BudgetTabsAside() {
                                         font.figtree.className,
                                     )}
                                 >
-                                    {money(plan.monthlySavings)}
+                                    {money(allocationPlan.monthlySavings)}
                                 </span>
                             ),
                             showLabel: true,
@@ -108,7 +108,7 @@ export function BudgetTabsAside() {
                                                 {overallocated && (
                                                     <IconAlertTriangle
                                                         className="size-4"
-                                                        aria-label="Planned expenses exceed monthly income"
+                                                        aria-label="Planned spending and savings exceed monthly income"
                                                     />
                                                 )}
                                             </p>

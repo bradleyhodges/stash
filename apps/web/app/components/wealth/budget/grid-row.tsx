@@ -23,14 +23,7 @@ import {
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
-import {
-    IconAlertOctagon,
-    IconCheck,
-    IconFlag,
-    IconGripVertical,
-    IconSunglasses,
-    IconTilde,
-} from "@tabler/icons-react";
+import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
 import {
     type ComponentProps,
@@ -49,6 +42,7 @@ import { NumberField } from "../forms/number-field";
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetGridRowActions } from "./grid-row-actions";
 import { useBudgetEditor } from "./plan-provider";
+import { BudgetPriorityIcon } from "./priority-icon";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 export const periodFactor = { monthly: 12, weekly: 52, yearly: 1 };
@@ -227,15 +221,6 @@ export function BudgetGridRow({
             </td>
 
             {columns.map((column) => {
-                const PriorityIcon =
-                    entry.priority === "essential"
-                        ? IconAlertOctagon
-                        : entry.priority === "important"
-                          ? IconFlag
-                          : entry.priority === "optional"
-                            ? IconSunglasses
-                            : IconTilde;
-
                 return (
                     <td
                         key={column}
@@ -416,9 +401,8 @@ export function BudgetGridRow({
                                             "border-gray-100 bg-white text-gray-800 dark:bg-gray-950/80 dark:text-gray-300",
                                     )}
                                 >
-                                    <PriorityIcon
-                                        stroke={2}
-                                        className="size-4"
+                                    <BudgetPriorityIcon
+                                        priority={entry.priority}
                                     />
                                     {
                                         BUDGET_PRIORITIES[

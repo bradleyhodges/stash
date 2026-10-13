@@ -341,36 +341,45 @@ export type Database = {
                 Row: {
                     account_id: string | null;
                     category: string;
+                    description: string;
                     extra_monthly_payment: number;
                     funding_source_key: string | null;
                     id: string;
                     merchant: string;
+                    payee_id: string | null;
                     priority: string;
                     source_key: string;
+                    tags: string[];
                     updated_at: string;
                     user: string;
                 };
                 Insert: {
                     account_id?: string | null;
                     category: string;
+                    description?: string;
                     extra_monthly_payment?: number;
                     funding_source_key?: string | null;
                     id?: string;
                     merchant?: string;
+                    payee_id?: string | null;
                     priority?: string;
                     source_key: string;
+                    tags?: string[];
                     updated_at?: string;
                     user: string;
                 };
                 Update: {
                     account_id?: string | null;
                     category?: string;
+                    description?: string;
                     extra_monthly_payment?: number;
                     funding_source_key?: string | null;
                     id?: string;
                     merchant?: string;
+                    payee_id?: string | null;
                     priority?: string;
                     source_key?: string;
+                    tags?: string[];
                     updated_at?: string;
                     user?: string;
                 };
@@ -394,6 +403,13 @@ export type Database = {
                         columns: ["user", "account_id"];
                         isOneToOne: false;
                         referencedRelation: "redbark_account";
+                        referencedColumns: ["user", "id"];
+                    },
+                    {
+                        foreignKeyName: "budget_assignment_payee_owner";
+                        columns: ["user", "payee_id"];
+                        isOneToOne: false;
+                        referencedRelation: "payee";
                         referencedColumns: ["user", "id"];
                     },
                     {
@@ -1477,6 +1493,44 @@ export type Database = {
                         isOneToOne: false;
                         referencedRelation: "liability_dto";
                         referencedColumns: ["user", "id"];
+                    },
+                ];
+            };
+            payee: {
+                Row: {
+                    archived_at: string | null;
+                    created_at: string;
+                    id: string;
+                    name: string;
+                    normalized_name: string | null;
+                    updated_at: string;
+                    user: string;
+                };
+                Insert: {
+                    archived_at?: string | null;
+                    created_at?: string;
+                    id?: string;
+                    name: string;
+                    normalized_name?: string | null;
+                    updated_at?: string;
+                    user: string;
+                };
+                Update: {
+                    archived_at?: string | null;
+                    created_at?: string;
+                    id?: string;
+                    name?: string;
+                    normalized_name?: string | null;
+                    updated_at?: string;
+                    user?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "payee_user_fkey";
+                        columns: ["user"];
+                        isOneToOne: false;
+                        referencedRelation: "User";
+                        referencedColumns: ["id"];
                     },
                 ];
             };
@@ -4389,6 +4443,10 @@ export type Database = {
                     p_user: string;
                 };
                 Returns: undefined;
+            };
+            stash_budget_tags_valid: {
+                Args: { value: string[] };
+                Returns: boolean;
             };
             stash_decide_recurring: {
                 Args: {

@@ -30,7 +30,14 @@ const precise = z
         "Use at most eight decimal places",
     );
 const kind = z.enum(["property", "vehicle", "other"]);
-const frequency = z.enum(["week", "fortnight", "month", "quarter", "year"]);
+const frequency = z.enum([
+    "week",
+    "fortnight",
+    "month",
+    "two-months",
+    "quarter",
+    "year",
+]);
 const investmentType = z.enum([
     "share",
     "etf",

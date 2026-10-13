@@ -1,5 +1,6 @@
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { toast } from "sonner";
 import {
     afterEach,
     beforeAll,
@@ -12,6 +13,7 @@ import {
 } from "vitest";
 import { EntryDialog } from "../../app/components/wealth/forms/entry-dialog";
 import { Field } from "../../app/components/wealth/forms/field";
+import { writeLocation } from "../navigation/location";
 import { useUnsavedBudget } from "../wealth/use-unsaved-budget";
 import { useUnsavedChanges } from "../wealth/use-unsaved-changes";
 
@@ -35,8 +37,16 @@ function Participant({
     return null;
 }
 
-function Budget({ dirty }: { dirty: boolean }) {
-    useUnsavedBudget(dirty);
+function Budget({
+    dirty,
+    onDiscard,
+    saving = false,
+}: {
+    dirty: boolean;
+    onDiscard?: () => void;
+    saving?: boolean;
+}) {
+    useUnsavedBudget(dirty, onDiscard, saving);
     return null;
 }
 
@@ -131,6 +141,144 @@ afterEach(async () => {
 });
 
 describe("shared unsaved navigation", () => {
+    it("blocks tab switches, links, route changes and reloads during a save without offering discard", async () => {
+        history.replaceState({}, "", "/budget#items");
+        const discard = vi.fn();
+        const notify = vi.spyOn(toast, "info").mockReturnValue("saving");
+        confirm.mockReturnValue(true);
+        await act(async () =>
+            root.render(<Budget dirty saving onDiscard={discard} />),
+        );
+        await act(async () => writeLocation("/budget#overview"));
+        expect(location.hash).toBe("#items");
+        await act(async () => writeLocation("/accounts"));
+        expect(location.pathname).toBe("/budget");
+        expect(clickLink("/budget#overview")).not.toHaveBeenCalled();
+        expect(clickLink("/accounts")).not.toHaveBeenCalled();
+        expect(clickLink("https://example.com/")).not.toHaveBeenCalled();
+        expect(navigate("/budget#overview").defaultPrevented).toBe(true);
+        expect(navigate("/accounts").defaultPrevented).toBe(true);
+        expect(
+            navigate("/budget#items", { type: "reload", sameDocument: false })
+                .defaultPrevented,
+        ).toBe(true);
+        expect(
+            navigate("https://example.com/", {
+                cancelable: false,
+                sameDocument: false,
+            }).defaultPrevented,
+        ).toBe(false);
+        expect(unload().defaultPrevented).toBe(true);
+        expect(discard).not.toHaveBeenCalled();
+        expect(confirm).not.toHaveBeenCalled();
+        expect(notify).toHaveBeenCalledWith(
+            "Your budget is still saving. Please wait before leaving.",
+            { id: "budget-saving-navigation" },
+        );
+        await act(async () =>
+            root.render(<Budget dirty onDiscard={discard} />),
+        );
+        await act(async () => writeLocation("/budget#overview"));
+        expect(location.hash).toBe("#overview");
+        expect(discard).toHaveBeenCalledOnce();
+        expect(confirm).toHaveBeenCalledOnce();
+    });
+
+    it("blocks clean saves and restores legacy navigation before the router sees it", async () => {
+        Object.defineProperty(window, "navigation", {
+            configurable: true,
+            value: undefined,
+        });
+        history.replaceState({ tree: "budget" }, "", "/budget#items");
+        vi.spyOn(toast, "info").mockReturnValue("saving");
+        const discard = vi.fn();
+        await act(async () =>
+            root.render(<Budget dirty={false} saving onDiscard={discard} />),
+        );
+        const router = vi.fn();
+        window.addEventListener("popstate", router);
+        try {
+            for (const destination of ["/budget#overview", "/accounts"]) {
+                history.replaceState({}, "", destination);
+                window.dispatchEvent(new PopStateEvent("popstate"));
+                expect(location.pathname + location.hash).toBe("/budget#items");
+                expect(history.state).toEqual({ tree: "budget" });
+            }
+            expect(router).not.toHaveBeenCalled();
+            expect(discard).not.toHaveBeenCalled();
+            expect(confirm).not.toHaveBeenCalled();
+            expect(unload().defaultPrevented).toBe(true);
+        } finally {
+            window.removeEventListener("popstate", router);
+        }
+    });
+
+    it("blocks switching to Overview until the unsaved budget is discarded", async () => {
+        history.replaceState({}, "", "/budget#items");
+        const discard = vi.fn();
+        await act(async () =>
+            root.render(<Budget dirty onDiscard={discard} />),
+        );
+        await act(async () => writeLocation("/budget#overview"));
+        expect(location.hash).toBe("#items");
+        expect(discard).not.toHaveBeenCalled();
+        expect(confirm).toHaveBeenCalledWith(
+            "Discard your unsaved budget changes and switch tabs?",
+        );
+        confirm.mockReturnValue(true);
+        await act(async () => writeLocation("/budget#overview"));
+        expect(location.hash).toBe("#overview");
+        expect(discard).toHaveBeenCalledOnce();
+        expect(
+            navigate("/budget#overview", { type: "push" }).defaultPrevented,
+        ).toBe(false);
+        expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it("guards browser tab traversal and allows clean tab changes without confirmation", async () => {
+        history.replaceState({}, "", "/budget#items");
+        const discard = vi.fn();
+        await act(async () =>
+            root.render(<Budget dirty onDiscard={discard} />),
+        );
+        expect(navigate("/budget#overview").defaultPrevented).toBe(true);
+        expect(discard).not.toHaveBeenCalled();
+        confirm.mockReturnValue(true);
+        expect(navigate("/budget").defaultPrevented).toBe(false);
+        expect(discard).toHaveBeenCalledOnce();
+        await act(async () =>
+            root.render(<Budget dirty={false} onDiscard={discard} />),
+        );
+        confirm.mockClear();
+        await act(async () => writeLocation("/budget#overview"));
+        expect(location.hash).toBe("#overview");
+        expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("restores the Budget items tab when legacy browser traversal is rejected", async () => {
+        Object.defineProperty(window, "navigation", {
+            configurable: true,
+            value: undefined,
+        });
+        history.replaceState({}, "", "/budget#items");
+        const discard = vi.fn();
+        await act(async () =>
+            root.render(<Budget dirty onDiscard={discard} />),
+        );
+        history.replaceState({}, "", "/budget#overview");
+        await act(async () =>
+            window.dispatchEvent(new PopStateEvent("popstate")),
+        );
+        expect(location.hash).toBe("#items");
+        expect(discard).not.toHaveBeenCalled();
+        confirm.mockReturnValue(true);
+        history.replaceState({}, "", "/budget#overview");
+        await act(async () =>
+            window.dispatchEvent(new PopStateEvent("popstate")),
+        );
+        expect(location.hash).toBe("#overview");
+        expect(discard).toHaveBeenCalledOnce();
+    });
     it("confirms once across page and nested participants before a link reaches the router", async () => {
         await act(async () =>
             root.render(

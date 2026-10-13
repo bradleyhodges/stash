@@ -1,5 +1,6 @@
 import type { RecordLink } from "../records/links";
 import type { Transaction } from "../transactions/types";
+import type { Frequency } from "../wealth/types";
 
 export interface TransactionIdentity {
     links?: { account: RecordLink };
@@ -11,11 +12,21 @@ export interface BillConditions {
     currency: string;
     merchantId: string | null;
     merchantName: string | null;
+    merchantNames?: string[];
     amount: number | null;
     amountTolerance: number;
     intervalDays: number | null;
     intervalToleranceDays: number;
     descriptionKeywords: string[];
+}
+export interface BillPaymentPrefill {
+    amount: number;
+    merchant: string | null;
+    frequency: Frequency | null;
+    nextDue: string | null;
+}
+export interface BillMatchingSuggestion extends BillConditions {
+    prefill: BillPaymentPrefill;
 }
 export interface BillMatchingRule extends BillConditions {
     links?: { source: RecordLink | null };

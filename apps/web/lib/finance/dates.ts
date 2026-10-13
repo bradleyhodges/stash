@@ -5,6 +5,7 @@ const PERIODS: Record<Frequency, number> = {
     week: 52,
     fortnight: 26,
     month: 12,
+    "two-months": 6,
     quarter: 4,
     year: 1,
 };

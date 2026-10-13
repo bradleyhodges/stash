@@ -1,6 +1,7 @@
 import "server-only";
 import { readBillMatchingProjection } from "../budget-matching/read";
 import { employerDto, employmentDto, rentalDto } from "../income/read";
+import { readPayeeNames } from "../payees/read";
 import { collectRows, DomainError, queryTimeout } from "../query";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import { readTransactionCategories } from "../transactions/categories";
@@ -9,6 +10,7 @@ import { liabilityDto } from "../wealth/read";
 import type { Budget } from "../wealth/types";
 import type { SavingsAllocation } from "./allocation-types";
 import { allocateBudget } from "./allocations";
+import { budgetCategoryCatalogue } from "./categories";
 import { composeBudgetPlan } from "./compose";
 import { readBudgetEditor } from "./editor-read";
 import type { BudgetPriority } from "./editor-types";
@@ -228,12 +230,25 @@ export async function readBudgetPlan(
             return [`rental:${dto.id}`, dto.linkedAccountId] as const;
         }),
     ]);
+    const payeeNames = await readPayeeNames(
+        client,
+        user,
+        assignments.flatMap((assignment) =>
+            assignment.payee_id ? [assignment.payee_id] : [],
+        ),
+        signal,
+    );
     const allocated = allocateBudget(
         plan,
         assignments.map((a) => ({
             sourceKey: a.source_key,
             category: a.category,
-            merchant: a.merchant,
+            merchant: a.payee_id
+                ? (payeeNames.get(a.payee_id) ?? a.merchant)
+                : a.merchant,
+            payeeId: a.payee_id,
+            description: a.description,
+            tags: a.tags,
             accountId: a.account_id,
             fundingSourceKey: a.funding_source_key,
             priority: a.priority as BudgetPriority,
@@ -306,7 +321,7 @@ export async function readBudgetPlan(
             409,
         );
     allocated.editor = editor;
-    allocated.categories = categories;
+    allocated.categories = budgetCategoryCatalogue(categories);
     for (const entry of allocated.entries) {
         if (entry.direction === "expense")
             entry.matching = matching.statuses.get(entry.id) ?? {

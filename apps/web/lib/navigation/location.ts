@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 const locationChange = "stash:locationchange";
+export const beforeLocationChange = "stash:beforelocationchange";
 
 /** Read a stable snapshot without exposing the browser origin to consumers. */
 export function getLocation(): string {
@@ -35,6 +36,15 @@ export function writeLocation(
     }
     const next = url.pathname + url.search + url.hash;
     if (next === getLocation()) return;
+    if (
+        !window.dispatchEvent(
+            new CustomEvent(beforeLocationChange, {
+                cancelable: true,
+                detail: url.href,
+            }),
+        )
+    )
+        return;
 
     const state = { ...window.history.state };
     // Next copies these markers back itself. Passing them bypasses its native

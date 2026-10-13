@@ -1,344 +1,204 @@
 "use client";
 
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
-import type { BudgetColumn } from "@repo/database/budget/editor-types";
 import {
     type ChartConfig,
     EChartsPieChart,
 } from "@repo/design-system/components/evilcharts/charts/echarts-pie-chart";
-import { Separator } from "@repo/design-system/components/separator";
-import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArrowRight,
     IconCurrencyDollar,
     IconListDetails,
     IconPercentage30,
 } from "@tabler/icons-react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { rotateHexForDarkMode } from "@/lib/convert-hex-dark";
-import type { BudgetDraft } from "@/lib/wealth/budget-editor";
-import type {
-    BudgetItemFilters,
-    BudgetSort,
-    budgetGroups,
-} from "@/lib/wealth/budget-view";
+import { budgetSummary } from "@/lib/wealth/budget-summary";
 import { money, percent } from "@/lib/wealth/format";
 import { ProgressTrack } from "../shared/visuals";
-import type { useBudgetEditor } from "./plan-provider";
 
 export function BudgetProgressTiles({
-    editor,
     plan,
-    filters,
-    setFilters,
-    sort,
-    setSort,
-    snapshot,
     reduced,
-    categories = [],
 }: {
-    editor: ReturnType<typeof useBudgetEditor>;
     plan: AllocationPlan;
-    filters: BudgetItemFilters;
-    setFilters: (filters: BudgetItemFilters) => void;
-    sort: BudgetSort;
-    setSort: (sort: BudgetSort) => void;
-    snapshot: React.RefObject<BudgetDraft | null>;
     reduced: boolean;
-    categories: ReturnType<typeof budgetGroups>;
 }) {
+    const summary = budgetSummary(plan);
+    const incomplete = summary.unallocated === null;
+    const overallocated = (summary.unallocated ?? 0) < 0;
+    const showCents = plan.editor?.showCents ?? true;
+    const amount = (value: number | null) =>
+        money(value, plan.currency, !showCents);
+    const data = summary.rows.map((row, index) => ({
+        ...row,
+        key: `allocation-${index}`,
+    }));
+    const config = Object.fromEntries(
+        data.map((row) => [
+            row.key,
+            {
+                label: row.name,
+                colors: {
+                    light: [row.color],
+                    dark: [rotateHexForDarkMode(row.color)],
+                },
+            },
+        ]),
+    ) satisfies ChartConfig;
+
     return (
-        <section className="mt-7 mb-12 w-full min-w-0 rounded-xl bg-kumo-line/40 p-1">
-            <motion.div
-                layout={!reduced}
-                className="relative flex w-full flex-row flex-nowrap items-stretch gap-1"
-            >
-                <AnimatePresence mode="popLayout">
-                    {[
-                        <div
-                            className="flex flex-col gap-1 divide-y divide-kumo-line"
-                            key="stacked"
+        <section
+            aria-label="Monthly budget summary"
+            className="mt-7 mb-12 grid min-w-0 gap-px overflow-hidden rounded-xl border border-kumo-line bg-kumo-line md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]"
+        >
+            <div className="divide-y divide-kumo-line bg-background">
+                <div className="flex gap-3.5 px-5 py-4">
+                    <IconCurrencyDollar
+                        aria-hidden="true"
+                        className="mt-1 size-6 shrink-0 text-emerald-700 dark:text-emerald-400"
+                    />
+                    <div className="min-w-0 space-y-1">
+                        <p className="font-medium text-kumo-subtle text-xs">
+                            Monthly income
+                        </p>
+                        <p className="font-bold text-xl tabular-nums">
+                            {amount(plan.monthlyIncome)}
+                        </p>
+                        <Link
+                            href="/income"
+                            className="inline-flex items-center gap-1 text-primary text-xs"
                         >
-                            <MonthlyIncome
-                                income={plan.monthlyIncome}
-                                currency={plan.currency}
+                            Configure income{" "}
+                            <IconArrowRight
+                                aria-hidden="true"
+                                className="size-3.5"
                             />
-                            <TotalBudgeted
-                                income={plan.monthlyIncome}
-                                available={plan.monthlyAvailable}
-                                currency={plan.currency}
-                            />
-                        </div>,
-                        <LeftToAllocate
-                            available={plan.monthlyAvailable}
-                            currency={plan.currency}
-                            key="left-to-allocate"
-                        />,
-                        <AllocationChart
-                            plan={plan}
-                            currency={plan.currency}
-                            categories={categories}
-                            available={plan.monthlyAvailable}
-                            key="allocation-chart"
-                        />,
-                    ].map((item, index) => (
-                        <motion.div
-                            key={item.key}
-                            layout
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{
-                                opacity: 1,
-                                y: 0,
-                                transition: { delay: index * 0.1 },
-                            }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{
-                                duration: reduced ? 0 : 0.18,
-                            }}
-                            className="w-1/4 bg-white px-6 py-4 first:rounded-l-lg first:p-0! last:w-2/4 last:rounded-r-lg last:p-0 first:[&>div>div]:px-6 first:[&>div>div]:py-4 not:last:[&>div]:h-[100px]"
+                        </Link>
+                    </div>
+                </div>
+                <div className="flex gap-3.5 px-5 py-4">
+                    <IconListDetails
+                        aria-hidden="true"
+                        className="mt-1 size-6 shrink-0 text-blue-700 dark:text-blue-400"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                        <p className="font-medium text-kumo-subtle text-xs">
+                            Total budgeted
+                        </p>
+                        <p className="font-bold text-xl tabular-nums">
+                            {amount(summary.allocated)}
+                        </p>
+                        <p className="text-kumo-subtle text-xs">
+                            {summary.incomeShare === null
+                                ? "No planned income"
+                                : `${percent(summary.incomeShare, 0)} of income`}
+                        </p>
+                        <ProgressTrack
+                            value={
+                                summary.incomeShare ??
+                                (summary.allocated > 0 ? 100 : 0)
+                            }
+                            label="Planned income allocated"
+                            tone={overallocated ? "red" : "blue"}
+                            className="mt-2 h-2 w-full"
+                            trackColor="#e8ebf1"
+                        />
+                    </div>
+                </div>
+            </div>
+            <div className="flex gap-3.5 bg-background px-5 py-4">
+                <IconPercentage30
+                    aria-hidden="true"
+                    className="mt-1 size-6 shrink-0 text-indigo-700 dark:text-indigo-400"
+                />
+                <div className="min-w-0 space-y-1">
+                    <p className="font-medium text-kumo-subtle text-xs">
+                        {overallocated ? "Over allocated" : "Left to allocate"}
+                    </p>
+                    <p
+                        className={`font-bold text-xl tabular-nums ${overallocated || incomplete ? "text-amber-700 dark:text-amber-300" : ""}`}
+                    >
+                        {incomplete
+                            ? "Needs review"
+                            : amount(Math.abs(summary.unallocated ?? 0))}
+                    </p>
+                    <p className="max-w-48 text-kumo-subtle text-xs leading-5">
+                        {incomplete
+                            ? "Complete missing amounts and review savings allocations."
+                            : "After planned spending and savings allocations."}
+                    </p>
+                </div>
+            </div>
+            <div className="min-w-0 bg-background p-5 md:col-span-2 xl:col-span-1">
+                <h2 className="font-semibold text-kumo-subtle text-sm">
+                    Budget allocation
+                </h2>
+                {data.length ? (
+                    <div className="mt-3 flex min-w-0 flex-col items-center gap-3 sm:flex-row">
+                        <EChartsPieChart
+                            className="size-40 shrink-0"
+                            data={data}
+                            dataKey="value"
+                            nameKey="key"
+                            config={config}
+                            animation={!reduced}
                         >
-                            {item}
-                        </motion.div>
-                    ))}
-                </AnimatePresence>
-            </motion.div>
+                            <EChartsPieChart.Tooltip />
+                            <EChartsPieChart.Pie
+                                innerRadius={30}
+                                paddingAngle={3}
+                                cornerRadius={5}
+                            />
+                        </EChartsPieChart>
+                        <ul
+                            aria-label="Budget allocation categories"
+                            className="max-h-52 w-full min-w-0 flex-1 overflow-y-auto"
+                        >
+                            {data.map((row) => (
+                                <li
+                                    key={row.id}
+                                    className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-1 text-xs"
+                                >
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        <span
+                                            aria-hidden="true"
+                                            className="size-2.5 shrink-0 rounded-sm bg-[var(--category-color)] dark:bg-[var(--category-color-dark)]"
+                                            style={
+                                                {
+                                                    "--category-color":
+                                                        row.color,
+                                                    "--category-color-dark":
+                                                        rotateHexForDarkMode(
+                                                            row.color,
+                                                        ),
+                                                } as CSSProperties
+                                            }
+                                        />
+                                        <span
+                                            className="truncate text-kumo-subtle"
+                                            title={row.name}
+                                        >
+                                            {row.name}
+                                        </span>
+                                    </span>
+                                    <span className="text-kumo-subtle tabular-nums">
+                                        {percent(row.share, 1)}
+                                    </span>
+                                    <span className="font-semibold tabular-nums">
+                                        {amount(row.value)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : (
+                    <p className="mt-3 text-kumo-subtle text-sm">
+                        Add income and budget items to see your allocation.
+                    </p>
+                )}
+            </div>
         </section>
     );
 }
-
-const MonthlyIncome = ({
-    income,
-    currency,
-}: {
-    income: AllocationPlan["monthlyIncome"];
-    currency: string;
-}) => {
-    return (
-        <motion.div layout className="flex w-full flex-row gap-3.5">
-            <div className="flex size-11 shrink-0 grow-0 items-center justify-center rounded-lg bg-green-500/10 text-green-700 dark:bg-green-700/30 dark:text-green-300">
-                <IconCurrencyDollar stroke={2} className="size-6" />
-            </div>
-
-            <div className="flex flex-col gap-1">
-                <p className="font-medium text-kumo-subtle text-xs">
-                    <span className="hidden lg:inline">Total</span> monthly
-                    income
-                </p>
-                <span className="font-bold text-xl leading-none">
-                    {money(income, currency, true)}
-                </span>
-
-                <Link
-                    href="/income"
-                    className="group mt-2 flex flex-row items-center gap-0 font-medium text-kumo-subtle text-primary text-xs"
-                >
-                    <span>Configure income</span>
-                    <IconArrowRight
-                        stroke={2.5}
-                        className="size-3.5 -translate-x-0.5 opacity-0 transition-all group-hover:translate-x-1 group-hover:opacity-100"
-                    />
-                </Link>
-            </div>
-        </motion.div>
-    );
-};
-
-const TotalBudgeted = ({
-    income,
-    available,
-    currency,
-}: {
-    income: AllocationPlan["monthlyIncome"];
-    available: AllocationPlan["monthlyAvailable"];
-    currency: string;
-}) => {
-    const overallocated = available && available < 0;
-    const surplus = available && available - income;
-    const allocated = income - (available ?? 0);
-
-    return (
-        <motion.div layout className="flex w-full flex-row gap-3.5">
-            <div className="flex size-11 shrink-0 grow-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-700 dark:bg-blue-700/30 dark:text-blue-300">
-                <IconListDetails stroke={2} className="size-6" />
-            </div>
-
-            <div className="flex w-full flex-col gap-1">
-                <p className="font-medium text-kumo-subtle text-xs">
-                    <span className="hidden lg:inline">Total</span> budgeted
-                </p>
-
-                <span className="flex flex-row items-baseline gap-2 font-bold text-xl leading-none">
-                    {money(allocated ?? 0, currency, true)}
-                    <span className="font-normal text-kumo-subtle/80 text-xs">
-                        {percent((allocated / income) * 100, 0)} of income
-                    </span>
-                </span>
-
-                <ProgressTrack
-                    value={income > 0 ? (allocated / income) * 100 : 100}
-                    label="Planned income allocated"
-                    tone={
-                        overallocated
-                            ? "red"
-                            : (surplus ?? 0) < 0
-                              ? "blue"
-                              : "optimism"
-                    }
-                    className="mt-2 h-2 w-full min-w-24 lg:min-w-34 xl:min-w-44"
-                    trackColor="#e8ebf1"
-                />
-            </div>
-        </motion.div>
-    );
-};
-
-const LeftToAllocate = ({
-    available,
-    currency,
-}: {
-    available: AllocationPlan["monthlyAvailable"];
-    currency: string;
-}) => {
-    return (
-        <motion.div layout className="flex w-full flex-row gap-3.5">
-            <div className="flex size-11 shrink-0 grow-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-700 dark:bg-indigo-700/30 dark:text-indigo-300">
-                <IconPercentage30 stroke={2} className="size-6" />
-            </div>
-
-            <div className="flex flex-col gap-1">
-                <p className="font-medium text-kumo-subtle text-xs">
-                    Left to allocate
-                </p>
-
-                <span className="font-bold text-xl leading-none">
-                    {money(available ?? 0, currency, true)}
-                </span>
-            </div>
-        </motion.div>
-    );
-};
-
-const AllocationChart = ({
-    plan,
-    categories,
-    available,
-    currency,
-}: {
-    plan: AllocationPlan;
-    categories: ReturnType<typeof budgetGroups>;
-    currency: string;
-    available: AllocationPlan["monthlyAvailable"];
-}) => {
-    const chartConfig = (plan.categories ?? []).reduce<ChartConfig>(
-        (config, category) => {
-            config[category.name] = {
-                label: category.name,
-                ...(category.colour
-                    ? {
-                          colors: {
-                              light: [category.colour],
-                              dark: [rotateHexForDarkMode(category.colour)],
-                          },
-                      }
-                    : {}),
-            };
-
-            return config;
-        },
-        {},
-    );
-    chartConfig.Unallocated = {
-        label: "Unallocated",
-        colors: {
-            light: ["#00a63e"],
-            dark: ["#00a63e"],
-        },
-    };
-
-    const data = categories.map((category) => {
-        const currencies = [
-            ...new Set(category.entries.map((entry) => entry.currency)),
-        ];
-        const monthly = category.entries.reduce(
-            (sum, entry) => sum + (entry.monthlyAmount ?? 0),
-            0,
-        );
-
-        return {
-            category: category.category,
-            value: monthly,
-            formattedValue: money(monthly, currencies[0] ?? currency, true),
-            percent: (monthly / (plan.monthlyIncome ?? 1)) * 100,
-        };
-    });
-
-    data.push({
-        category: "Unallocated",
-        value: available ?? 0,
-        formattedValue: money(available, currency, true),
-        percent: ((available ?? 0) / (plan.monthlyIncome ?? 1)) * 100,
-    });
-
-    return (
-        <motion.div layout className="relative flex size-full flex-row gap-3.5">
-            <EChartsPieChart
-                className="size-[200px]"
-                data={data}
-                dataKey="value"
-                nameKey="category"
-                config={chartConfig}
-            >
-                <EChartsPieChart.Tooltip />
-                <EChartsPieChart.Pie
-                    isClickable
-                    innerRadius={30}
-                    paddingAngle={4}
-                    cornerRadius={8}
-                >
-                    <EChartsPieChart.Tooltip />
-                </EChartsPieChart.Pie>
-            </EChartsPieChart>
-
-            <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col justify-center pr-6">
-                <h2 className="mb-2 font-semibold text-kumo-subtle text-sm">
-                    Budget allocation
-                </h2>
-
-                {data
-                    ?.sort((a, b) => b.value - a.value)
-                    ?.slice(0, 5)
-                    .map(({ category, value, formattedValue, percent: pc }) => (
-                        <div
-                            key={category}
-                            className="grid grid-cols-12 items-center gap-2 py-1"
-                        >
-                            <div className="col-span-6 flex flex-row items-center gap-2">
-                                <span
-                                    className={cn(
-                                        "size-2.5 shrink-0 grow-0 rounded-[3px]",
-                                    )}
-                                    style={{
-                                        backgroundColor:
-                                            chartConfig[category]?.colors
-                                                ?.light?.[0] ?? "#787878",
-                                    }}
-                                />
-                                <span className="truncate text-muted-foreground text-xs">
-                                    {category}
-                                </span>
-                            </div>
-
-                            <span className="col-span-3 ml-auto text-kumo-subtle text-xs tabular-nums">
-                                {percent(Number(pc ?? 0), 1)}
-                            </span>
-
-                            <span className="col-span-3 ml-auto font-semibold text-primary text-xs tabular-nums">
-                                {formattedValue}
-                            </span>
-                        </div>
-                    ))}
-            </div>
-        </motion.div>
-    );
-};

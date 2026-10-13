@@ -1,0 +1,90 @@
+import "server-only";
+import { queryData, queryTimeout } from "../query";
+import type { SupabaseClient } from "../server";
+import { inTransaction, type Transaction } from "../transaction";
+import { type PayeeListInput, payeeListSchema } from "./schemas";
+import type { PayeeList } from "./types";
+
+/** Search and counts are scoped to the session owner, including archived references. */
+export function readPayees(
+    user: string,
+    input: PayeeListInput,
+): Promise<PayeeList> {
+    return inTransaction(
+        (sql) => readPayeesInTransaction(sql, user, input),
+        "repeatable read",
+    );
+}
+
+export async function readPayeesInTransaction(
+    sql: Transaction,
+    user: string,
+    input: PayeeListInput,
+): Promise<PayeeList> {
+    const { search, status, page, limit } = payeeListSchema.parse(input);
+    const condition = sql`p."user"=${user}
+            and (${status}='all' or (${status}='active' and p.archived_at is null) or (${status}='archived' and p.archived_at is not null))
+            and strpos(p.normalized_name,lower(btrim(regexp_replace(${search}, '[[:space:]]+', ' ', 'g'))))>0`;
+    const rows = await sql<
+        {
+            id: string;
+            name: string;
+            archived_at: string | null;
+            budget_item_count: number;
+        }[]
+    >`
+            select p.id,p.name,p.archived_at,
+                (select count(*)::int from public.budget_assignment a where a."user"=${user} and a.payee_id=p.id) as budget_item_count
+            from public.payee p where ${condition}
+            order by p.normalized_name,p.id limit ${limit} offset ${(page - 1) * limit}`;
+    const [count] = await sql<
+        { total: number }[]
+    >`select count(*)::int as total from public.payee p where ${condition}`;
+    const total = count?.total ?? 0;
+    return {
+        payees: rows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            archivedAt: row.archived_at,
+            budgetItemCount: row.budget_item_count,
+        })),
+        pagination: { page, limit, total, hasMore: page * limit < total },
+    };
+}
+
+/** Archived names remain available to existing linked budget items. */
+export async function readPayeeNames(
+    client: SupabaseClient,
+    user: string,
+    ids: string[],
+    signal?: AbortSignal,
+) {
+    const names = new Map<string, string>();
+    const uniqueIds = [...new Set(ids)];
+    // Bound URL length as well as concurrent requests for large budget collections.
+    for (let start = 0; start < uniqueIds.length; start += 500) {
+        const batches: string[][] = [];
+        for (
+            let offset = start;
+            offset < Math.min(start + 500, uniqueIds.length);
+            offset += 100
+        )
+            batches.push(uniqueIds.slice(offset, offset + 100));
+        const results = await Promise.all(
+            batches.map(async (batch) =>
+                queryData(
+                    await client
+                        .from("payee")
+                        .select("id,name")
+                        .eq("user", user)
+                        .in("id", batch)
+                        .limit(100)
+                        .abortSignal(queryTimeout(signal)),
+                ),
+            ),
+        );
+        for (const rows of results)
+            for (const row of rows ?? []) names.set(row.id, row.name);
+    }
+    return names;
+}

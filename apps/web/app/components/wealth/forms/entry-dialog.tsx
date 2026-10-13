@@ -248,7 +248,11 @@ export function EntryDialog({
                         setPending(true);
                         setError(null);
                         try {
-                            await onSubmit(data, requestId.current);
+                            const result = await onSubmit(
+                                data,
+                                requestId.current,
+                            );
+                            if (result === false) return;
                             close();
                             toast.success(successMessage);
                         } catch (failure) {

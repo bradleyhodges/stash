@@ -5,10 +5,12 @@ import { budgetEditorItemSchema } from "@repo/database/budget/editor-schemas";
 import { describe, expect, it } from "vitest";
 import {
     budgetDraftGroups,
+    changedBudgetItems,
     createBudgetDraft,
     draftChanged,
     moveDraftItem,
     previewBudgetDraft,
+    rebaseBudgetDraft,
     reorderBudgetDraft,
     setDraftItem,
 } from "./budget-editor";
@@ -72,6 +74,53 @@ plan.categories = ["Groceries", "Insurance", "Pets"].map((name) => ({
 }));
 
 describe("budget edit session", () => {
+    it("rebases only successful edits after a partial save and keeps rejected work dirty", () => {
+        let draft = createBudgetDraft(plan);
+        const [income, bill] = draft.items;
+        draft = setDraftItem(draft, { ...income, merchant: "Employer" });
+        draft = setDraftItem(draft, {
+            ...bill,
+            merchant: "Insurer",
+            description: "Cover renewal",
+            tags: ["home"],
+        });
+        const next = rebaseBudgetDraft(draft, {
+            success: true,
+            revision: "partial-revision",
+            savedSourceKeys: [income.sourceKey],
+            savedRuleIds: [],
+            deletedBudgetIds: [],
+            failures: [
+                {
+                    kind: "item",
+                    sourceKey: bill.sourceKey,
+                    error: "Account unavailable",
+                },
+            ],
+        });
+        expect(next.base.editor?.revision).toBe("partial-revision");
+        expect(
+            next.base.entries.find((entry) => entry.id === income.sourceKey)
+                ?.merchant,
+        ).toBe("Employer");
+        expect(
+            next.base.entries.find((entry) => entry.id === bill.sourceKey)
+                ?.merchant,
+        ).toBe(bill.merchant);
+        expect(
+            next.items.find((item) => item.sourceKey === bill.sourceKey),
+        ).toMatchObject({
+            merchant: "Insurer",
+            description: "Cover renewal",
+            tags: ["home"],
+        });
+        expect(draftChanged(next)).toBe(true);
+        expect(changedBudgetItems(next).map((item) => item.sourceKey)).toEqual([
+            bill.sourceKey,
+        ]);
+        expect(draftChanged(createBudgetDraft(next.base))).toBe(false);
+    });
+
     it("keeps reordered income together across source categories after reload", () => {
         const [income, expense] = plan.entries;
         const current = {

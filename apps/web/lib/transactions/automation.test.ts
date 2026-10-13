@@ -37,6 +37,12 @@ const rule: TransactionRule = {
 };
 describe("calendar recurrence", () => {
     it("keeps month-end and leap-year anchors without accumulating drift", () => {
+        expect(occurrenceDate("2026-12-31", "two-months", 1)).toBe(
+            "2027-02-28",
+        );
+        expect(occurrenceDate("2026-12-31", "two-months", 2)).toBe(
+            "2027-04-30",
+        );
         expect(occurrenceDate("2024-01-31", "month", 1)).toBe("2024-02-29");
         expect(occurrenceDate("2024-01-31", "month", 2)).toBe("2024-03-31");
         expect(occurrenceDate("2024-02-29", "year", 1)).toBe("2025-02-28");
@@ -87,6 +93,18 @@ describe("categorisation", () => {
     });
 });
 describe("recurring suggestions", () => {
+    it("recognises payments every two months", () => {
+        const result = detectRecurring(
+            ["2026-05-31", "2026-07-31", "2026-09-30"].map((date) =>
+                transaction(date),
+            ),
+            "2026-10-13",
+        );
+        expect(result[0]).toMatchObject({
+            frequency: "two-months",
+            nextDue: "2026-11-30",
+        });
+    });
     const rows = ["2026-07-31", "2026-08-31", "2026-09-30"].map((date) =>
         transaction(date),
     );

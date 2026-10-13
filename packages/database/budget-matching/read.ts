@@ -13,6 +13,7 @@ import { transactionIdentityInput } from "./inputs";
 import {
     compareBillTransactions,
     createBillMatcher,
+    isEligibleBillSeed,
     matchesBillConditions,
     transactionIdentity,
 } from "./matcher";
@@ -208,7 +209,8 @@ function candidatePredicate(sql: SqlTransaction, rules: BillMatchingRule[]) {
               }).resolvedOptions().maximumFractionDigits
             : undefined;
         const factor = 10 ** (digits ?? 2);
-        return sql`(upper(t.currency)=${rule.currency} ${rule.merchantId ? sql`and t.merchant_id::text=${rule.merchantId}` : sql``} ${rule.amount !== null ? sql`and -t.amount between ${Math.floor((rule.amount - rule.amountTolerance) * factor - 1e-6)} and ${Math.ceil((rule.amount + rule.amountTolerance) * factor + 1e-6)}` : sql``})`;
+        const seeds = rule.seedTransactions.map(transactionIdentityInput);
+        return sql`((upper(t.currency)=${rule.currency} ${rule.merchantId && !rule.merchantName && !rule.merchantNames?.length ? sql`and t.merchant_id::text=${rule.merchantId}` : sql``} ${rule.amount !== null ? sql`and -t.amount between ${Math.floor((rule.amount - rule.amountTolerance) * factor - 1e-6)} and ${Math.ceil((rule.amount + rule.amountTolerance) * factor + 1e-6)}` : sql``}) or (t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(seeds)}::jsonb)))`;
     });
     return clauses.reduce(
         (left, right) => sql`${left} or ${right}`,
@@ -291,6 +293,12 @@ export async function streamBillCharges(
     consume: (row: Transaction) => void,
 ) {
     const classifiers = await readClassifiers(sql, user);
+    const explicitRules = new Map<string, BillMatchingRule[]>();
+    for (const rule of selection.rules)
+        for (const seed of rule.seedTransactions) {
+            const key = billTransactionKey(seed);
+            explicitRules.set(key, [...(explicitRules.get(key) ?? []), rule]);
+        }
     let after: ChargeCursor | undefined;
     let pending: Transaction[] = [];
     function flush(before?: string) {
@@ -310,7 +318,12 @@ export async function streamBillCharges(
                 row.date &&
                 row.date >= selection.from &&
                 row.date < selection.to &&
-                selection.rules.some((rule) => matchesBillConditions(rule, row))
+                (selection.rules.some((rule) =>
+                    matchesBillConditions(rule, row),
+                ) ||
+                    explicitRules
+                        .get(billTransactionKey(transactionIdentity(row)))
+                        ?.some((rule) => isEligibleBillSeed(rule, row)))
             )
                 pending.push(row);
         }

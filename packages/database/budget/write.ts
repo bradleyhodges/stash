@@ -1,4 +1,5 @@
 import "server-only";
+import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
 import {
     inTransaction,
@@ -7,6 +8,7 @@ import {
     type Transaction,
 } from "../transaction";
 import { requireBudgetCategories } from "./category-validation";
+import type { BudgetPlanResult } from "./editor-types";
 import { saveEditorItems } from "./editor-write";
 import { type BudgetPlanCommand, budgetPlanCommandSchema } from "./schemas";
 
@@ -96,7 +98,10 @@ async function dispatch(
                     "Choose income in the same currency to fund this expense",
                 );
         }
-        await sql`insert into public.budget_assignment ${sql({ user, source_key: a.sourceKey, category: a.category, merchant: a.merchant, account_id: a.accountId, funding_source_key: a.fundingSourceKey })} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,updated_at=now()`;
+        const payees = await resolvePayeesInTransaction(sql, user, [a]);
+        const payee = payees.get(a.sourceKey);
+        if (!payee) throw new DomainError("Choose an available payee");
+        await sql`insert into public.budget_assignment ${sql({ user, source_key: a.sourceKey, category: a.category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: a.accountId, funding_source_key: a.fundingSourceKey })} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,payee_id=excluded.payee_id,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,updated_at=now()`;
         return a.sourceKey;
     }
     if (command.action === "allocation.archive")
@@ -167,7 +172,7 @@ export async function writeBudgetPlanInTransaction(
     await lockOwner(sql, user);
     const body = sql.json(JSON.parse(JSON.stringify(command)));
     const [previous] = await sql<
-        { matches: boolean; result: { success: true; id: string } }[]
+        { matches: boolean; result: BudgetPlanResult }[]
     >`select command=${body} as matches,result from public.wealth_request where "user"=${user} and request_id=${command.requestId}`;
     if (previous) {
         if (!previous.matches)
@@ -181,10 +186,11 @@ export async function writeBudgetPlanInTransaction(
     >`select count(*)::int as count from public.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
     if (rate.count >= 60)
         throw new DomainError("Too many updates; try again in a minute", 429);
-    const result = {
-        success: true as const,
-        id: await dispatch(sql, user, command),
-    };
+    const saved = await dispatch(sql, user, command);
+    const result =
+        typeof saved === "string"
+            ? { success: true as const, id: saved }
+            : saved;
     await sql`insert into public.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
     return result;
 }

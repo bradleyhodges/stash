@@ -31,6 +31,13 @@ export const budgetEditorItemSchema = z
             .max(100)
             .refine((value) => value.trim().length > 0),
         merchant: z.string().trim().max(160),
+        payeeId: z.string().min(1).max(128).nullable().optional(),
+        description: z.string().trim().max(2000).optional(),
+        tags: z
+            .array(z.string().trim().min(1).max(40))
+            .max(20)
+            .transform((values) => [...new Set(values)])
+            .optional(),
         accountId: z.string().min(1).max(128).nullable(),
         fundingSourceKey: budgetSourceKeySchema.nullable(),
         priority: budgetPrioritySchema,
@@ -46,6 +53,7 @@ export const budgetEditorItemSchema = z
                     "week",
                     "fortnight",
                     "month",
+                    "two-months",
                     "quarter",
                     "year",
                 ]),

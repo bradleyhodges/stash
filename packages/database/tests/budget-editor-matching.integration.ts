@@ -167,33 +167,36 @@ async function main() {
                     "budget",
                     createPublicId("budget"),
                 );
-                await assert.rejects(
-                    () =>
-                        sql.savepoint(async (save) =>
-                            writeBudgetPlanInTransaction(
-                                save,
-                                user,
-                                budgetPlanCommandSchema.parse({
-                                    ...command,
-                                    requestId: randomUUID(),
-                                    expectedRevision: originalRevision,
-                                    items: [
-                                        {
-                                            ...item,
-                                            sourceKey: `budget:${missingId}`,
-                                            budget: {
-                                                ...item.budget,
-                                                id: missingId,
-                                            },
-                                            accountId: foreignAccount,
-                                        },
-                                    ],
-                                    itemOrder: [`budget:${missingId}`],
-                                }),
-                            ),
-                        ),
+                const invalidItemResult = await sql.savepoint(async (save) =>
+                    writeBudgetPlanInTransaction(
+                        save,
+                        user,
+                        budgetPlanCommandSchema.parse({
+                            ...command,
+                            requestId: randomUUID(),
+                            expectedRevision: originalRevision,
+                            items: [
+                                {
+                                    ...item,
+                                    sourceKey: `budget:${missingId}`,
+                                    budget: {
+                                        ...item.budget,
+                                        id: missingId,
+                                    },
+                                    accountId: foreignAccount,
+                                },
+                            ],
+                            itemOrder: [`budget:${missingId}`],
+                        }),
+                    ),
+                );
+                assert.ok("failures" in invalidItemResult);
+                assert.equal(invalidItemResult.failures.length, 1);
+                assert.match(
+                    invalidItemResult.failures[0].error,
                     /same currency/,
                 );
+                assert.deepEqual(invalidItemResult.savedSourceKeys, []);
                 assert.equal(
                     (
                         await sql`select id from public.budget where id=${missingId}`
@@ -306,7 +309,7 @@ async function main() {
                                 ],
                             },
                         }),
-                    /Selected transactions/,
+                    /Selected payments/,
                 );
                 let projection = await readBillMatchingProjectionInTransaction(
                     sql,
@@ -322,6 +325,47 @@ async function main() {
                     projection.statuses.get(item.sourceKey)?.transactionCount,
                     1,
                 );
+                await sql`update public.redbark_transaction set payload=jsonb_set(payload,'{description}',to_jsonb('DEBIT CARD PURCHASE DEPARTMENT OF TRANSPOR PERTH AUS'::text)) where id=${seedId} and user_redbark_id=${connection} and account_id=${account}`;
+                await match({
+                    action: "rule.save",
+                    rule: {
+                        ...rule,
+                        merchantName: "Transport WA",
+                        merchantNames: ["Department of Transport"],
+                        amount: 1000,
+                        descriptionKeywords: [
+                            "transport",
+                            "wa",
+                            "perth",
+                            "aus",
+                        ],
+                    },
+                });
+                const explicitProjection =
+                    await readBillMatchingProjectionInTransaction(
+                        sql,
+                        user,
+                        "2026-09-01",
+                        "2026-10-01",
+                    );
+                assert.equal(
+                    explicitProjection.statuses.get(item.sourceKey)
+                        ?.transactionCount,
+                    1,
+                    "selected historical payments survive narrower future conditions in the SQL projection",
+                );
+                assert.equal(
+                    explicitProjection.statuses.get(item.sourceKey)?.amount,
+                    100,
+                );
+                assert.deepEqual(
+                    (await readBillRulesInTransaction(sql, user))[0].rule
+                        .merchantNames,
+                    ["Department of Transport"],
+                    "merchant aliases persist alongside legacy names",
+                );
+                await sql`update public.redbark_transaction set payload=jsonb_set(payload,'{description}',to_jsonb('ACME INTERNET PAYMENT'::text)) where id=${seedId} and user_redbark_id=${connection} and account_id=${account}`;
+                await match({ action: "rule.save", rule });
                 const batchBudget = fromPublicId(
                         "budget",
                         createPublicId("budget"),
@@ -380,56 +424,61 @@ async function main() {
                     "budget",
                     createPublicId("budget"),
                 );
-                await assert.rejects(
-                    () =>
-                        sql.savepoint(async (save) =>
-                            writeBudgetPlanInTransaction(
-                                save,
-                                user,
-                                budgetPlanCommandSchema.parse({
-                                    ...batchCommand,
-                                    requestId: randomUUID(),
-                                    expectedRevision: await revision(),
-                                    items: [
+                const invalidRuleResult = await sql.savepoint(async (save) =>
+                    writeBudgetPlanInTransaction(
+                        save,
+                        user,
+                        budgetPlanCommandSchema.parse({
+                            ...batchCommand,
+                            requestId: randomUUID(),
+                            expectedRevision: await revision(),
+                            items: [
+                                {
+                                    ...batchItem,
+                                    sourceKey: `budget:${invalidId}`,
+                                    budget: {
+                                        ...batchItem.budget,
+                                        id: invalidId,
+                                    },
+                                },
+                            ],
+                            itemOrder: [`budget:${invalidId}`],
+                            matchingRules: [
+                                {
+                                    ...rule,
+                                    id: fromPublicId(
+                                        "matching_rule",
+                                        createPublicId("matching_rule"),
+                                    ),
+                                    sourceKey: `budget:${invalidId}`,
+                                    seedTransactions: [
                                         {
-                                            ...batchItem,
-                                            sourceKey: `budget:${invalidId}`,
-                                            budget: {
-                                                ...batchItem.budget,
-                                                id: invalidId,
-                                            },
+                                            connectionId: foreignConnection,
+                                            accountId: foreignAccount,
+                                            transactionId: foreignId,
                                         },
                                     ],
-                                    itemOrder: [`budget:${invalidId}`],
-                                    matchingRules: [
-                                        {
-                                            ...rule,
-                                            id: fromPublicId(
-                                                "matching_rule",
-                                                createPublicId("matching_rule"),
-                                            ),
-                                            sourceKey: `budget:${invalidId}`,
-                                            seedTransactions: [
-                                                {
-                                                    connectionId:
-                                                        foreignConnection,
-                                                    accountId: foreignAccount,
-                                                    transactionId: foreignId,
-                                                },
-                                            ],
-                                        },
-                                    ],
-                                }),
-                            ),
-                        ),
-                    /Selected transactions/,
+                                },
+                            ],
+                        }),
+                    ),
                 );
+                assert.ok("failures" in invalidRuleResult);
+                assert.equal(invalidRuleResult.failures.length, 1);
+                assert.equal(invalidRuleResult.failures[0].kind, "rule");
+                assert.match(
+                    invalidRuleResult.failures[0].error,
+                    /Selected payments/,
+                );
+                assert.deepEqual(invalidRuleResult.savedSourceKeys, [
+                    `budget:${invalidId}`,
+                ]);
                 assert.equal(
                     (
                         await sql`select id from public.budget where id=${invalidId}`
                     ).length,
-                    0,
-                    "a rejected rule rolls back its newly created budget",
+                    1,
+                    "a rejected rule preserves its independently valid budget",
                 );
                 await match({ action: "rule.delete", id: batchRule });
                 const [category] = await sql<

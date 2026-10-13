@@ -19,6 +19,7 @@ export function billRuleInput(
         currency: rule.currency,
         merchantId: rule.merchantId,
         merchantName: rule.merchantName,
+        merchantNames: rule.merchantNames ?? [],
         amount: rule.amount,
         amountTolerance: rule.amountTolerance,
         intervalDays: rule.intervalDays,

@@ -12,6 +12,7 @@ import {
 } from "@repo/design-system/components/dropdown-menu";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useBudgetEditor } from "./plan-provider";
+import { BudgetPriorityIcon } from "./priority-icon";
 
 export function BudgetBulkActions() {
     const editor = useBudgetEditor();
@@ -41,20 +42,22 @@ export function BudgetBulkActions() {
                     }
                 />
                 <DropdownMenuContent className="max-h-80 min-w-56">
-                    {editor.draft?.categoryOrder.map((category) => (
-                        <DropdownMenuItem
-                            key={category}
-                            disabled={editor.saving}
-                            onClick={() =>
-                                editor.bulkAction({
-                                    type: "category",
-                                    category,
-                                })
-                            }
-                        >
-                            {category}
-                        </DropdownMenuItem>
-                    ))}
+                    {[...(editor.draft?.categoryOrder ?? [])]
+                        .sort((a, b) => a.localeCompare(b))
+                        .map((category) => (
+                            <DropdownMenuItem
+                                key={category}
+                                disabled={editor.saving}
+                                onClick={() =>
+                                    editor.bulkAction({
+                                        type: "category",
+                                        category,
+                                    })
+                                }
+                            >
+                                {category}
+                            </DropdownMenuItem>
+                        ))}
                 </DropdownMenuContent>
             </DropdownMenu>
             <DropdownMenu>
@@ -82,6 +85,7 @@ export function BudgetBulkActions() {
                                 })
                             }
                         >
+                            <BudgetPriorityIcon priority={priority} />
                             {label}
                         </DropdownMenuItem>
                     ))}

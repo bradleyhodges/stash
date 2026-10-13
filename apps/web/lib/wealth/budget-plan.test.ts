@@ -290,6 +290,28 @@ describe("connected calendar", () => {
                 .map((r) => r.date),
         ).toEqual(["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"]);
     });
+    it("plans every two months as six payments a year with calendar month-end clamping", () => {
+        const plan = composeBudgetPlan(
+            inputs({
+                budgets: [
+                    {
+                        ...budget,
+                        amount: 120,
+                        nextDue: "2026-08-31",
+                        frequency: "two-months",
+                    },
+                ],
+            }),
+            "2026-08-01",
+        );
+        const entry = plan.entries.find((row) => row.source === "budget");
+        expect(entry?.monthlyAmount).toBe(60);
+        expect(
+            planOccurrences(plan.entries, "2026-08-01", "2027-02-28")
+                .filter((row) => row.entry.source === "budget")
+                .map((row) => row.date),
+        ).toEqual(["2026-08-31", "2026-10-31", "2026-12-31", "2027-02-28"]);
+    });
     it("clamps month ends, restores the original day and includes leap days", () => {
         const plan = composeBudgetPlan(
             inputs({

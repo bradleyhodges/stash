@@ -19,7 +19,7 @@ describe("budget category icons", () => {
     ])(
         "renders the installed %s component as a decorative SVG",
         (name, icon) => {
-            const svg = renderToStaticMarkup(renderCategoryIcon(name));
+            const svg = renderToStaticMarkup(renderCategoryIcon(name, null));
             expect(svg).toContain(`tabler-icon-${icon}`);
             expect(svg).toContain('aria-hidden="true"');
             expect(svg).toContain('focusable="false"');
@@ -37,7 +37,7 @@ describe("budget category icons", () => {
         "createReactComponent",
         '<svg onload="alert(1)">',
     ])("omits an unset or unsupported icon: %s", (name) => {
-        expect(renderCategoryIcon(name)).toBeNull();
+        expect(renderCategoryIcon(name, null)).toBeNull();
     });
 
     it("renders icons from the same live catalogue as category selectors", async () => {
@@ -50,7 +50,16 @@ describe("budget category icons", () => {
         const db = {} as SupabaseClient;
         const icons = await readBudgetCategoryIcons("owner", undefined, db);
         expect(catalogue).toHaveBeenCalledWith("owner", db, undefined);
-        expect(Object.keys(icons)).toEqual(["Car", "Insurance"]);
-        expect(renderToStaticMarkup(icons.Car)).toContain("tabler-icon-car");
+        expect(Object.keys(icons)).toEqual([
+            "Business",
+            "Hobbies",
+            "Subscriptions",
+            "Treats and wants",
+            "Car",
+            "Insurance",
+        ]);
+        expect(renderToStaticMarkup(icons.Car.icon)).toContain(
+            "tabler-icon-car",
+        );
     });
 });

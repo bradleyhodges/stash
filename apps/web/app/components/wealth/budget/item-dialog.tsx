@@ -4,6 +4,7 @@ import type { RoutedEntry } from "@repo/database/budget/allocation-types";
 import {
     BUDGET_PRIORITIES,
     type BudgetEditorItem,
+    type BudgetPriority,
 } from "@repo/database/budget/editor-types";
 import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
@@ -15,6 +16,8 @@ import {
     TabsList,
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
+import { TagInput } from "@repo/design-system/components/tag-input";
+import { Textarea } from "@repo/design-system/components/textarea";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
@@ -31,9 +34,11 @@ import { MoneyField } from "../forms/number-field";
 import { FREQUENCIES } from "../forms/recurring-amount";
 import { ListSelectField } from "../forms/select-field";
 import { BillRuleDialog } from "../matching/rule-dialog";
+import { PayeeInput } from "../payees/payee-input";
 import { TextLink } from "../shared/text-link";
 import { BudgetPayoffTab } from "./payoff-tab";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
+import { BudgetPriorityIcon } from "./priority-icon";
 
 export function BudgetItemDialog({
     entry,
@@ -52,6 +57,8 @@ export function BudgetItemDialog({
     const [item, setItem] = useState<BudgetEditorItem | null>(null);
     const [initial, setInitial] = useState("");
     const [initialAmount, setInitialAmount] = useState(0);
+    const [pendingTag, setPendingTag] = useState(false);
+    const [amountVersion, setAmountVersion] = useState(0);
     const [opened, setOpened] = useState(false);
     const rules = useBillMatchingRules(opened);
     const [localRule, setLocalRule] = useState<BillMatchingRule | null>(null);
@@ -61,6 +68,7 @@ export function BudgetItemDialog({
         ) ??
         rules.data?.rules.find((rule) => rule.sourceKey === item?.sourceKey);
     const dirty =
+        pendingTag ||
         Boolean(item && JSON.stringify(item) !== initial) ||
         Boolean(
             localRule &&
@@ -94,7 +102,7 @@ export function BudgetItemDialog({
             ...budgetCategoryNames(plan, editor.draft?.categoryOrder),
             item?.category ?? category ?? "Uncategorised",
         ]),
-    ];
+    ].sort((a, b) => a.localeCompare(b));
     const currency = item?.budget?.currency ?? entry?.currency ?? "AUD";
     const sourceAccount =
         entry?.source === "employment" || entry?.source === "rental";
@@ -122,6 +130,9 @@ export function BudgetItemDialog({
                               sourceKey: entry.id,
                               category: entry.category,
                               merchant: entry.merchant,
+                              payeeId: entry.payeeId,
+                              description: entry.description,
+                              tags: entry.tags,
                               accountId: sourceAccount ? null : entry.accountId,
                               fundingSourceKey: entry.fundingSourceKey,
                               priority: entry.priority ?? "flexible",
@@ -155,6 +166,8 @@ export function BudgetItemDialog({
                 setItem(next);
                 setInitial(JSON.stringify(next));
                 setInitialAmount(next.budget?.amount ?? 0);
+                setPendingTag(false);
+                setAmountVersion(0);
                 setOpened(true);
                 setLocalRule(null);
             }}
@@ -246,6 +259,7 @@ export function BudgetItemDialog({
                             />
                             <FormGrid>
                                 <MoneyField
+                                    key={amountVersion}
                                     name="amount"
                                     label="Each payment"
                                     currency={currency}
@@ -349,7 +363,15 @@ export function BudgetItemDialog({
                             label="Priority"
                             value={item.priority}
                             items={Object.entries(BUDGET_PRIORITIES).map(
-                                ([value, label]) => ({ value, label }),
+                                ([value, label]) => ({
+                                    value,
+                                    label,
+                                    icon: (
+                                        <BudgetPriorityIcon
+                                            priority={value as BudgetPriority}
+                                        />
+                                    ),
+                                }),
                             )}
                             onValueChange={(value) =>
                                 update({
@@ -359,15 +381,45 @@ export function BudgetItemDialog({
                             }
                         />
                     </FormGrid>
+                    <Field label="Payee">
+                        {(field) => (
+                            <PayeeInput
+                                {...field}
+                                value={item.merchant}
+                                payeeId={item.payeeId}
+                                onChange={update}
+                            />
+                        )}
+                    </Field>
+                    <Field label="Description">
+                        {(field) => (
+                            <Textarea
+                                {...field}
+                                name="description"
+                                maxLength={2000}
+                                value={item.description ?? ""}
+                                onChange={(event) =>
+                                    update({ description: event.target.value })
+                                }
+                            />
+                        )}
+                    </Field>
                     <Field
-                        name="merchant"
-                        label="Payee"
-                        maxLength={160}
-                        value={item.merchant}
-                        onChange={(event) =>
-                            update({ merchant: event.target.value })
-                        }
-                    />
+                        label="Tags"
+                        hint="Press Enter to add a tag. Up to 20 tags, 40 characters each."
+                    >
+                        {(field) => (
+                            <TagInput
+                                {...field}
+                                name="tags"
+                                value={item.tags ?? []}
+                                onValueChange={(tags) => update({ tags })}
+                                onPendingChange={setPendingTag}
+                                maxTags={20}
+                                maxLength={40}
+                            />
+                        )}
+                    </Field>
                     {sourceAccount ? (
                         <p className="text-kumo-subtle text-sm">
                             Choose the receiving account in{" "}
@@ -388,6 +440,9 @@ export function BudgetItemDialog({
                                     .filter(
                                         (account) =>
                                             account.currency === currency,
+                                    )
+                                    .sort((a, b) =>
+                                        a.name.localeCompare(b.name),
                                     )
                                     .map((account) => ({
                                         value: account.id,
@@ -471,7 +526,36 @@ export function BudgetItemDialog({
                                             item.budget?.amount ??
                                             entry?.amount,
                                     }}
-                                    onApply={setLocalRule}
+                                    onApply={(rule, prefill) => {
+                                        setLocalRule(rule);
+                                        if (!prefill) return;
+                                        if (prefill.merchant)
+                                            update({
+                                                merchant: prefill.merchant,
+                                                payeeId: null,
+                                            });
+                                        if (item.budget) {
+                                            setInitialAmount(prefill.amount);
+                                            setAmountVersion(
+                                                (version) => version + 1,
+                                            );
+                                            updateBudget({
+                                                amount: prefill.amount,
+                                                ...(prefill.frequency
+                                                    ? {
+                                                          frequency:
+                                                              prefill.frequency,
+                                                      }
+                                                    : {}),
+                                                ...(prefill.nextDue
+                                                    ? {
+                                                          nextDue:
+                                                              prefill.nextDue,
+                                                      }
+                                                    : {}),
+                                            });
+                                        }
+                                    }}
                                 />
                             )}
                             {localRule && (

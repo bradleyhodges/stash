@@ -4,8 +4,12 @@
     "include": [
         "budget/**/*.ts",
         "budget-matching/**/*.ts",
+        "payees/**/*.ts",
         "tests/budget-editor-matching*.ts",
         "tests/budget-editor-bulk.integration.ts",
+        "tests/budget-editor-partial.integration.ts",
+        "tests/payees.integration.ts",
+        "tests/payees.test.ts",
         "tests/budget-allocations.integration.ts"
     ],
     "exclude": ["node_modules"]

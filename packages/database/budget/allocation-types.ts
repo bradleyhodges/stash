@@ -16,6 +16,9 @@ export interface BudgetAssignment {
     sourceKey: string;
     category: string;
     merchant: string;
+    payeeId?: string | null;
+    description?: string;
+    tags?: string[];
     accountId: string | null;
     fundingSourceKey: string | null;
     priority?: BudgetPriority;
@@ -47,6 +50,9 @@ export type RoutedEntry = PlanEntry & {
     matching?: BillMatchingStatus;
     category: string;
     merchant: string;
+    payeeId?: string | null;
+    description?: string;
+    tags?: string[];
     accountId: string | null;
     fundingSourceKey: string | null;
 };

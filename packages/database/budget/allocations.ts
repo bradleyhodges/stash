@@ -71,6 +71,9 @@ export function allocateBudget(
             category:
                 assignment?.category ?? defaultBudgetCategory(entry.source),
             merchant: assignment?.merchant?.trim() || entry.loan?.lender || "",
+            payeeId: assignment?.payeeId ?? null,
+            description: assignment?.description ?? "",
+            tags: assignment?.tags ?? [],
             accountId:
                 entry.source === "employment" || entry.source === "rental"
                     ? (incomeAccounts[entry.id] ?? null)

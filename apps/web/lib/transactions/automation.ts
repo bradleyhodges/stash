@@ -7,6 +7,7 @@ export const annualPeriods: Record<Frequency, number> = {
     week: 52,
     fortnight: 26,
     month: 12,
+    "two-months": 6,
     quarter: 4,
     year: 1,
 };
@@ -33,7 +34,14 @@ export function occurrenceDate(
                     DAY * index * (frequency === "week" ? 7 : 14),
             ),
         );
-    const step = frequency === "month" ? 1 : frequency === "quarter" ? 3 : 12;
+    const step =
+        frequency === "month"
+            ? 1
+            : frequency === "two-months"
+              ? 2
+              : frequency === "quarter"
+                ? 3
+                : 12;
     const target = new Date(
         Date.UTC(
             original.getUTCFullYear(),
@@ -140,6 +148,7 @@ export function detectRecurring(
                 [7, 2, "week"],
                 [14, 3, "fortnight"],
                 [30.4, 5, "month"],
+                [60.9, 5, "two-months"],
                 [91.3, 8, "quarter"],
                 [365.25, 10, "year"],
             ] as const

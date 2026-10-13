@@ -28,6 +28,7 @@ export const RESOURCE_KINDS = [
     "rule",
     "matching_rule",
     "merchant",
+    "payee",
     "device",
     "notification",
     "audit",

@@ -44,3 +44,23 @@ export interface BudgetEditorItem extends BudgetAssignment {
     priority: BudgetPriority;
     budget?: Budget;
 }
+
+export type BudgetSaveFailure = {
+    kind: "item" | "rule" | "delete";
+    sourceKey: string;
+    ruleId?: string;
+    error: string;
+};
+
+export type BudgetItemsSaveResult = {
+    success: true;
+    revision: string;
+    savedSourceKeys: string[];
+    savedRuleIds: string[];
+    deletedBudgetIds: string[];
+    failures: BudgetSaveFailure[];
+};
+
+export type BudgetPlanResult =
+    | { success: true; id: string }
+    | BudgetItemsSaveResult;

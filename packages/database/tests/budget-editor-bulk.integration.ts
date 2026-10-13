@@ -53,23 +53,39 @@ async function main() {
                 ])
                     await assert.rejects(
                         () =>
-                            sql.savepoint(async (save) =>
-                                writeBudgetPlanInTransaction(
-                                    save,
-                                    user,
-                                    budgetPlanCommandSchema.parse({
-                                        ...command,
-                                        requestId: randomUUID(),
-                                        deletedBudgetIds,
-                                    }),
-                                ),
-                            ),
-                        /no longer available/,
+                            sql.savepoint(async (save) => {
+                                const report =
+                                    await writeBudgetPlanInTransaction(
+                                        save,
+                                        user,
+                                        budgetPlanCommandSchema.parse({
+                                            ...command,
+                                            requestId: randomUUID(),
+                                            deletedBudgetIds,
+                                        }),
+                                    );
+                                assert.ok("failures" in report);
+                                if ("failures" in report) {
+                                    assert.equal(report.failures.length, 1);
+                                    assert.match(
+                                        report.failures[0].error,
+                                        /no longer available/,
+                                    );
+                                    assert.deepEqual(
+                                        report.deletedBudgetIds,
+                                        deletedBudgetIds.includes(bill)
+                                            ? [bill]
+                                            : [],
+                                    );
+                                }
+                                throw rollback;
+                            }),
+                        (error) => error === rollback,
                     );
                 await assert.rejects(
                     () =>
-                        sql.savepoint(async (save) =>
-                            writeBudgetPlanInTransaction(
+                        sql.savepoint(async (save) => {
+                            const report = await writeBudgetPlanInTransaction(
                                 save,
                                 user,
                                 budgetPlanCommandSchema.parse({
@@ -91,21 +107,32 @@ async function main() {
                                         },
                                     ],
                                 }),
-                            ),
-                        ),
-                    /same currency/,
+                            );
+                            assert.ok("failures" in report);
+                            if ("failures" in report) {
+                                assert.match(
+                                    report.failures[0].error,
+                                    /same currency/,
+                                );
+                                assert.deepEqual(report.deletedBudgetIds, [
+                                    income,
+                                ]);
+                            }
+                            throw rollback;
+                        }),
+                    (error) => error === rollback,
                 );
                 assert.equal(
                     await revision(),
                     initialRevision,
-                    "failed batches roll back revision changes",
+                    "test savepoints restore revision after inspecting partial results",
                 );
                 const stillActive =
                     await sql`select id from public.budget where id in ${sql([income, bill, retained, foreign])} and deleted_at is null`;
                 assert.equal(
                     stillActive.length,
                     4,
-                    "foreign or missing IDs roll back the entire batch",
+                    "test savepoints restore all fixtures",
                 );
                 await assert.rejects(
                     () => run({ ...command, expectedRevision: "stale" }),
@@ -137,20 +164,18 @@ async function main() {
                     },
                 ]);
                 assert.notEqual(await revision(), initialRevision);
-                await assert.rejects(
-                    () =>
-                        sql.savepoint(async (save) =>
-                            writeBudgetPlanInTransaction(
-                                save,
-                                user,
-                                budgetPlanCommandSchema.parse({
-                                    ...command,
-                                    requestId: randomUUID(),
-                                    expectedRevision: await revision(),
-                                }),
-                            ),
-                        ),
-                    /no longer available/,
+                const unavailable = await writeBudgetPlanInTransaction(
+                    sql,
+                    user,
+                    budgetPlanCommandSchema.parse({
+                        ...command,
+                        requestId: randomUUID(),
+                        expectedRevision: await revision(),
+                    }),
+                );
+                assert.ok(
+                    "failures" in unavailable &&
+                        unavailable.failures.length === 2,
                 );
                 checked = true;
                 throw rollback;
@@ -160,7 +185,7 @@ async function main() {
         }
         assert.equal(checked, true);
         console.log(
-            "Bulk budget deletion ownership, atomicity, stale revisions, funding cleanup and retry checks passed (rolled back)",
+            "Bulk budget deletion ownership, partial outcomes, stale revisions, funding cleanup and retry checks passed (rolled back)",
         );
     } finally {
         await db.end({ timeout: 2 });

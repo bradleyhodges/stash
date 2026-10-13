@@ -6,8 +6,8 @@ import {
 } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingCommand } from "@repo/database/budget-matching/schemas";
 import type {
-    BillConditions,
     BillMatchingRule,
+    BillMatchingSuggestion,
 } from "@repo/database/budget-matching/types";
 import { transactionQueryParams } from "@repo/database/transactions/filters";
 import {
@@ -64,7 +64,7 @@ export function useBillMatchingCommand() {
     const cache = useQueryClient();
     return async (
         command: BillMatchingCommand,
-    ): Promise<BillConditions | { success: true; id: string }> => {
+    ): Promise<BillMatchingSuggestion | { success: true; id: string }> => {
         if (!csrfToken)
             throw new Error("Reload the page to refresh your session.");
         const response = await fetch("/api/budget/matching", {

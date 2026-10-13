@@ -1,11 +1,10 @@
 import "server-only";
 import { saveBillRuleInTransaction } from "../budget-matching/write";
+import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
-import {
-    availableBudgetCategories,
-    requireBudgetCategories,
-} from "./category-validation";
+import { availableBudgetCategories } from "./category-validation";
+import type { BudgetItemsSaveResult, BudgetSaveFailure } from "./editor-types";
 import type { BudgetPlanCommand } from "./schemas";
 
 type Source = {
@@ -14,12 +13,13 @@ type Source = {
     direction: string;
     kind: string;
 };
-/** Owner locking is held by the command dispatcher; bulk validation keeps large drafts bounded. */
+
+/** Keep each source and its assignment atomic while other valid draft items can still save. */
 export async function saveEditorItems(
     sql: Transaction,
     user: string,
     command: Extract<BudgetPlanCommand, { action: "items.save" }>,
-) {
+): Promise<BudgetItemsSaveResult> {
     const [state] = await sql<
         { revision: string }[]
     >`select revision from public.budget_editor_state where "user"=${user}`;
@@ -28,40 +28,35 @@ export async function saveEditorItems(
             "Your budget changed while you were editing. Reload it before saving.",
             409,
         );
-    const deletedIds = command.deletedBudgetIds ?? [];
-    if (deletedIds.length) {
-        const archived = await sql<{ id: string }[]>`
-            update public.budget set deleted_at=now()
-            where "user"=${user} and deleted_at is null and id in ${sql(deletedIds)}
-            returning id`;
-        if (archived.length !== deletedIds.length)
-            throw new DomainError(
-                "A budget selected for deletion is no longer available",
-            );
-        const deletedKeys = deletedIds.map((id) => `budget:${id}`);
-        await sql`delete from public.budget_assignment where "user"=${user} and source_key in ${sql(deletedKeys)}`;
-        await sql`update public.budget_assignment set funding_source_key=null,updated_at=now() where "user"=${user} and funding_source_key in ${sql(deletedKeys)}`;
-    }
-    const manuals = command.items.flatMap((item) =>
-        item.budget ? [item.budget] : [],
-    );
-    if (manuals.length) {
-        const existing = await sql<
-            { id: string; user: string; deleted_at: string | null }[]
-        >`select id,"user",deleted_at from public.budget where id in ${sql(manuals.map((b) => b.id))}`;
-        if (existing.some((b) => b.user !== user || b.deleted_at))
-            throw new DomainError("This budget is no longer available");
-        const saved =
-            await sql`insert into public.budget ${sql(manuals.map((b) => ({ id: b.id, user, name: b.name, direction: b.direction, amount: b.amount, currency: b.currency, frequency: b.frequency, next_due: b.nextDue })))} on conflict(id) do update set name=excluded.name,direction=excluded.direction,amount=excluded.amount,currency=excluded.currency,frequency=excluded.frequency,next_due=excluded.next_due where budget."user"=${user} and budget.deleted_at is null returning id`;
-        if (saved.length !== manuals.length)
-            throw new DomainError("This budget is no longer available");
-    }
+
+    const result: BudgetItemsSaveResult = {
+        success: true,
+        revision: command.expectedRevision,
+        savedSourceKeys: [],
+        savedRuleIds: [],
+        deletedBudgetIds: [],
+        failures: [],
+    };
+    const attempt = async (
+        failure: Omit<BudgetSaveFailure, "error">,
+        work: (save: Transaction) => Promise<void>,
+    ) => {
+        try {
+            await sql.savepoint(work);
+            return true;
+        } catch (error) {
+            // Infrastructure errors abort the request; only actionable validation failures are isolated.
+            if (!(error instanceof DomainError)) throw error;
+            result.failures.push({ ...failure, error: error.message });
+            return false;
+        }
+    };
     const keys = [
         ...new Set([
             ...command.itemOrder,
-            ...command.items.flatMap((i) => [
-                i.sourceKey,
-                ...(i.fundingSourceKey ? [i.fundingSourceKey] : []),
+            ...command.items.flatMap((item) => [
+                item.sourceKey,
+                ...(item.fundingSourceKey ? [item.fundingSourceKey] : []),
             ]),
         ]),
     ];
@@ -72,77 +67,162 @@ export async function saveEditorItems(
         union all select 'rental:'||r.id,upper(r.currency),'income','rental' from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null and 'rental:'||r.id in ${sql(keys)}
         union all select 'liability:'||id,upper(currency),'expense','liability' from public.liability where "user"=${user} and deleted_at is null and 'liability:'||id in ${sql(keys)}`
         : [];
-    const byKey = new Map(sources.map((s) => [s.key, s]));
-    if (keys.some((key) => !byKey.has(key)))
-        throw new DomainError(
-            "A source is no longer available. Reload your budget.",
-        );
-    await requireBudgetCategories(sql, user, [
+    const byKey = new Map(sources.map((source) => [source.key, source]));
+    const manuals = command.items.flatMap((item) =>
+        item.budget ? [item.budget] : [],
+    );
+    const existing = manuals.length
+        ? await sql<{ id: string; user: string; deleted_at: string | null }[]>`
+        select id,"user",deleted_at from public.budget where id in ${sql(manuals.map((budget) => budget.id))}`
+        : [];
+    const existingById = new Map(existing.map((budget) => [budget.id, budget]));
+    const categories = await availableBudgetCategories(sql, user, [
+        ...command.categoryOrder,
         ...command.items.map((item) => item.category),
     ]);
     const accountIds = [
         ...new Set(
-            command.items.flatMap((i) => (i.accountId ? [i.accountId] : [])),
+            command.items.flatMap((item) =>
+                item.accountId ? [item.accountId] : [],
+            ),
         ),
     ];
     const accounts = accountIds.length
-        ? await sql<
-              { id: string; currency: string }[]
-          >`select a.id,upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a."user"=${user} and a.deleted_at is null and a.id in ${sql(accountIds)}`
+        ? await sql<{ id: string; currency: string }[]>`
+        select a.id,upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a."user"=${user} and a.deleted_at is null and a.id in ${sql(accountIds)}`
         : [];
-    const byAccount = new Map(accounts.map((a) => [a.id, a.currency]));
-    for (const item of command.items) {
-        const original = byKey.get(item.sourceKey);
-        if (!original)
-            throw new DomainError("This source is no longer available");
-        if (
-            (original.kind === "employment" || original.kind === "rental") &&
-            item.accountId
-        )
-            throw new DomainError("Set the receiving account in Income");
-        if (
-            item.accountId &&
-            byAccount.get(item.accountId) !== original.currency
-        )
-            throw new DomainError(
-                "Choose an available account in the same currency",
-            );
-        if (item.fundingSourceKey) {
-            const funding = byKey.get(item.fundingSourceKey);
-            if (
-                original.direction !== "expense" ||
-                funding?.direction !== "income" ||
-                funding.currency !== original.currency
-            )
-                throw new DomainError(
-                    "Choose income in the same currency to fund this expense",
-                );
+    const byAccount = new Map(
+        accounts.map((account) => [account.id, account.currency]),
+    );
+
+    // Save new income before expenses which refer to it as their funding source.
+    const orderedItems = [...command.items].sort(
+        (a, b) =>
+            Number(b.budget?.direction === "income") -
+            Number(a.budget?.direction === "income"),
+    );
+    for (const item of orderedItems) {
+        const saved = await attempt(
+            { kind: "item", sourceKey: item.sourceKey },
+            async (save) => {
+                const budget = item.budget;
+                const previous = budget
+                    ? existingById.get(budget.id)
+                    : undefined;
+                if (previous && (previous.user !== user || previous.deleted_at))
+                    throw new DomainError("This budget is no longer available");
+                const source = budget
+                    ? {
+                          key: item.sourceKey,
+                          currency: budget.currency,
+                          direction: budget.direction,
+                          kind: "budget",
+                      }
+                    : byKey.get(item.sourceKey);
+                if (!source)
+                    throw new DomainError("This source is no longer available");
+                if (!categories.has(item.category))
+                    throw new DomainError(
+                        "Choose an available category from the list",
+                    );
+                if (
+                    (source.kind === "employment" ||
+                        source.kind === "rental") &&
+                    item.accountId
+                )
+                    throw new DomainError(
+                        "Set the receiving account in Income",
+                    );
+                if (
+                    item.accountId &&
+                    byAccount.get(item.accountId) !== source.currency
+                )
+                    throw new DomainError(
+                        "Choose an available account in the same currency",
+                    );
+                if (item.fundingSourceKey) {
+                    const funding = byKey.get(item.fundingSourceKey);
+                    if (
+                        source.direction !== "expense" ||
+                        funding?.direction !== "income" ||
+                        funding.currency !== source.currency
+                    )
+                        throw new DomainError(
+                            "Choose income in the same currency to fund this expense",
+                        );
+                }
+                if (budget) {
+                    const original = byKey.get(item.sourceKey);
+                    if (
+                        original &&
+                        (original.direction !== budget.direction ||
+                            original.currency !== budget.currency)
+                    ) {
+                        const funded =
+                            await save`select source_key from public.budget_assignment where "user"=${user} and funding_source_key=${item.sourceKey} limit 1`;
+                        if (funded.length)
+                            throw new DomainError(
+                                "Remove this income from funded expenses before changing its type or currency",
+                            );
+                    }
+                    const rows =
+                        await save`insert into public.budget ${save({ id: budget.id, user, name: budget.name, direction: budget.direction, amount: budget.amount, currency: budget.currency, frequency: budget.frequency, next_due: budget.nextDue })}
+                    on conflict(id) do update set name=excluded.name,direction=excluded.direction,amount=excluded.amount,currency=excluded.currency,frequency=excluded.frequency,next_due=excluded.next_due where budget."user"=${user} and budget.deleted_at is null returning id`;
+                    if (!rows.length)
+                        throw new DomainError(
+                            "This budget is no longer available",
+                        );
+                }
+                const payees = await resolvePayeesInTransaction(save, user, [
+                    item,
+                ]);
+                const payee = payees.get(item.sourceKey);
+                if (!payee) throw new DomainError("Choose an available payee");
+                await save`insert into public.budget_assignment ${save({ user, source_key: item.sourceKey, category: item.category, merchant: payee.merchant, payee_id: payee.payeeId, description: item.description ?? "", tags: item.tags ?? [], account_id: item.accountId, funding_source_key: item.fundingSourceKey, priority: item.priority, extra_monthly_payment: item.extraMonthlyPayment ?? 0 })}
+                on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,payee_id=excluded.payee_id,description=coalesce(${item.description ?? null},budget_assignment.description),tags=coalesce(${item.tags ?? null}::text[],budget_assignment.tags),account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,priority=excluded.priority,extra_monthly_payment=coalesce(${item.extraMonthlyPayment ?? null},budget_assignment.extra_monthly_payment),updated_at=now()`;
+                byKey.set(item.sourceKey, source);
+            },
+        );
+        if (saved) result.savedSourceKeys.push(item.sourceKey);
+    }
+    for (const id of command.deletedBudgetIds ?? []) {
+        const sourceKey = `budget:${id}`;
+        const saved = await attempt(
+            { kind: "delete", sourceKey },
+            async (save) => {
+                const rows =
+                    await save`update public.budget set deleted_at=now() where id=${id} and "user"=${user} and deleted_at is null returning id`;
+                if (!rows.length)
+                    throw new DomainError(
+                        "A budget selected for deletion is no longer available",
+                    );
+                await save`delete from public.budget_assignment where "user"=${user} and source_key=${sourceKey}`;
+                await save`update public.budget_assignment set funding_source_key=null,updated_at=now() where "user"=${user} and funding_source_key=${sourceKey}`;
+            },
+        );
+        if (saved) {
+            result.deletedBudgetIds.push(id);
+            byKey.delete(sourceKey);
         }
     }
-    if (command.items.length) {
-        const saved = await sql<
-            { source_key: string; extra_monthly_payment: number }[]
-        >`
-            select source_key,extra_monthly_payment from public.budget_assignment
-            where "user"=${user} and source_key in ${sql(command.items.map((item) => item.sourceKey))}`;
-        const extras = new Map(
-            saved.map((row) => [row.source_key, row.extra_monthly_payment]),
+    for (const rule of command.matchingRules ?? []) {
+        const saved = await attempt(
+            { kind: "rule", sourceKey: rule.sourceKey, ruleId: rule.id },
+            async (save) => {
+                await saveBillRuleInTransaction(save, user, rule);
+            },
         );
-        // Older clients do not send a top-up; preserve it when they edit routing or priority.
-        await sql`insert into public.budget_assignment ${sql(command.items.map((i) => ({ user, source_key: i.sourceKey, category: i.category, merchant: i.merchant, account_id: i.accountId, funding_source_key: i.fundingSourceKey, priority: i.priority, extra_monthly_payment: i.extraMonthlyPayment ?? extras.get(i.sourceKey) ?? 0 })))} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,priority=excluded.priority,extra_monthly_payment=excluded.extra_monthly_payment,updated_at=now()`;
+        if (saved) result.savedRuleIds.push(rule.id);
     }
-    for (const rule of command.matchingRules ?? [])
-        await saveBillRuleInTransaction(sql, user, rule);
-    const available = await availableBudgetCategories(
-        sql,
-        user,
-        command.categoryOrder,
-    );
     const categoryOrder = command.categoryOrder.filter((name) =>
-        available.has(name),
+        categories.has(name),
     );
-    await sql`insert into public.budget_editor_state("user",category_order,item_order,revision) values(${user},${categoryOrder},${command.itemOrder},gen_random_uuid()::text) on conflict("user") do update set category_order=excluded.category_order,item_order=excluded.item_order,revision=excluded.revision,updated_at=now()`;
+    const itemOrder = command.itemOrder.filter((key) => byKey.has(key));
+    const [savedState] = await sql<{ revision: string }[]>`
+        insert into public.budget_editor_state("user",category_order,item_order,revision) values(${user},${categoryOrder},${itemOrder},gen_random_uuid()::text)
+        on conflict("user") do update set category_order=excluded.category_order,item_order=excluded.item_order,revision=excluded.revision,updated_at=now() returning revision`;
     if (command.visibleColumns)
         await sql`update public.budget_editor_state set visible_columns=${command.visibleColumns} where "user"=${user}`;
-    return user;
+    result.revision = savedState.revision;
+    return result;
 }

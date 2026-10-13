@@ -21,7 +21,10 @@ it.each([
                 <BudgetCategoryIcon
                     category={category}
                     entries={entries}
-                    configured={<svg data-configured="true" />}
+                    configured={{
+                        icon: <svg data-configured="true" />,
+                        color: null,
+                    }}
                 />,
             ),
         ).toContain('data-configured="true"');

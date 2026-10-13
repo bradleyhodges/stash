@@ -23,17 +23,37 @@ export function isBillCharge(row: BillTransaction) {
         receiptDate(row.date) !== null
     );
 }
+/** Explicit examples establish ownership; future-charge conditions can be narrower. */
+export function isEligibleBillSeed(
+    rule: Pick<BillConditions, "currency">,
+    row: BillTransaction,
+) {
+    return isBillCharge(row) && row.currency.toUpperCase() === rule.currency;
+}
+export function billMerchantNames(
+    rule: Pick<BillConditions, "merchantName" | "merchantNames">,
+) {
+    return [
+        ...new Map(
+            [rule.merchantName, ...(rule.merchantNames ?? [])]
+                .filter((name): name is string => Boolean(name?.trim()))
+                .map((name) => [normalise(name), name.trim()]),
+        ).values(),
+    ];
+}
 /** All enabled conditions apply; signed bank expenses are compared in currency major units. */
 export function matchesBillConditions(
     rule: BillConditions,
     row: BillTransaction,
 ) {
+    const names = billMerchantNames(rule);
     return (
-        isBillCharge(row) &&
-        row.currency.toUpperCase() === rule.currency &&
-        (!rule.merchantId || rule.merchantId === row.merchantId) &&
-        (!rule.merchantName ||
-            normalise(rule.merchantName) === normalise(row.merchant)) &&
+        isEligibleBillSeed(rule, row) &&
+        ((!rule.merchantId && !names.length) ||
+            (rule.merchantId !== null && rule.merchantId === row.merchantId) ||
+            names.some(
+                (name) => normalise(name) === normalise(row.merchant),
+            )) &&
         (rule.amount === null ||
             Math.abs(Math.abs(row.amount ?? 0) - rule.amount) <=
                 rule.amountTolerance + 1e-8) &&
@@ -62,9 +82,11 @@ export function createBillMatcher(rules: BillMatchingRule[]) {
             );
             const candidates = explicit ?? active;
             const eligible = candidates.filter((rule) => {
-                if (!rule.enabled || !matchesBillConditions(rule, row))
+                if (!rule.enabled || !isEligibleBillSeed(rule, row))
                     return false;
-                if (explicit || rule.intervalDays === null) return true;
+                if (explicit) return true;
+                if (!matchesBillConditions(rule, row)) return false;
+                if (rule.intervalDays === null) return true;
                 const prior = previous.get(rule.id);
                 return (
                     !!prior &&
@@ -201,6 +223,13 @@ export function suggestBillConditions(
         currency: first.currency.toUpperCase(),
         merchantId: commonId,
         merchantName: commonId ? null : commonName,
+        merchantNames:
+            commonId || commonName
+                ? []
+                : billMerchantNames({
+                      merchantName: null,
+                      merchantNames: rows.map((row) => row.merchant),
+                  }).slice(0, 20),
         amount,
         amountTolerance,
         intervalDays: validInterval ? intervalDays : null,

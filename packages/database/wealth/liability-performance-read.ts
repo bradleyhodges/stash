@@ -137,9 +137,14 @@ export async function readLiabilityPerformanceInputs(
                     loan.interest_rate_annum,
                 paymentFrequencyKnown:
                     bankFrequency !== undefined ||
-                    ["week", "fortnight", "month", "quarter", "year"].includes(
-                        loan.wealth_frequency ?? "",
-                    ) ||
+                    [
+                        "week",
+                        "fortnight",
+                        "month",
+                        "two-months",
+                        "quarter",
+                        "year",
+                    ].includes(loan.wealth_frequency ?? "") ||
                     ["week", "fortnight", "month", "annum"].includes(
                         loan.min_payment_freq ?? "",
                     ),

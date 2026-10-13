@@ -10,6 +10,16 @@ const input = {
 };
 
 describe("dated loan amortization", () => {
+    it("supports repayments every two calendar months", () => {
+        const result = simulateLoan({
+            ...input,
+            balance: 300,
+            frequency: "two-months",
+            asOf: "2026-08-31",
+        });
+        expect(result.payoffDate).toBe("2027-02-28");
+        expect(result.totalPayments).toBe(300);
+    });
     it("preserves the opening balance and caps the final instalment", () => {
         const result = simulateLoan({ ...input, balance: 1050 });
         expect(result.points[0]).toEqual({

@@ -4,6 +4,7 @@ import { composeBudgetPlan } from "@repo/database/budget/compose";
 import {
     type BudgetColumn,
     type BudgetEditorItem,
+    type BudgetItemsSaveResult,
     DEFAULT_BUDGET_COLUMNS,
     DEFAULT_BUDGET_PRIORITY,
 } from "@repo/database/budget/editor-types";
@@ -71,6 +72,9 @@ export function createBudgetDraft(
             sourceKey: entry.id,
             category: entry.category,
             merchant: entry.merchant,
+            payeeId: entry.payeeId ?? null,
+            description: entry.description ?? "",
+            tags: entry.tags ?? [],
             accountId:
                 entry.source === "employment" || entry.source === "rental"
                     ? null
@@ -109,6 +113,65 @@ export function createBudgetDraft(
 
 export const draftChanged = (draft: BudgetDraft) =>
     fingerprint(draft) !== draft.original;
+
+/** Unchanged rows keep their server values and avoid taking a savepoint for every displayed item. */
+export function changedBudgetItems(draft: BudgetDraft): BudgetEditorItem[] {
+    const original = new Map(
+        createBudgetDraft(draft.base).items.map((item) => [
+            item.sourceKey,
+            JSON.stringify(item),
+        ]),
+    );
+    return draft.items.filter(
+        (item) => original.get(item.sourceKey) !== JSON.stringify(item),
+    );
+}
+
+/** Advance the saved baseline without dropping rejected items, rules or deletions. */
+export function rebaseBudgetDraft(
+    draft: BudgetDraft,
+    result: BudgetItemsSaveResult,
+): BudgetDraft {
+    let saved = createBudgetDraft(draft.base, draft.visibleColumns);
+    const accepted = new Set(result.savedSourceKeys);
+    for (const item of draft.items)
+        if (accepted.has(item.sourceKey)) saved = setDraftItem(saved, item);
+    const deleted = new Set(
+        result.deletedBudgetIds.map((id) => `budget:${id}`),
+    );
+    saved = {
+        ...saved,
+        items: saved.items.filter((item) => !deleted.has(item.sourceKey)),
+    };
+    const savedKeys = new Set(saved.items.map((item) => item.sourceKey));
+    const itemOrder = [
+        ...new Set([
+            ...draft.itemOrder.filter((key) => savedKeys.has(key)),
+            ...saved.items.map((item) => item.sourceKey),
+        ]),
+    ];
+    const base = previewBudgetDraft(saved);
+    base.editor = {
+        revision: result.revision,
+        categoryOrder: draft.categoryOrder,
+        itemOrder,
+        visibleColumns: draft.visibleColumns,
+        showCategoryTotals: draft.base.editor?.showCategoryTotals ?? false,
+        showCents: draft.base.editor?.showCents ?? true,
+    };
+    const baseline = createBudgetDraft(base);
+    return {
+        ...draft,
+        base,
+        original: baseline.original,
+        deletedBudgetIds: draft.deletedBudgetIds.filter(
+            (id) => !result.deletedBudgetIds.includes(id),
+        ),
+        matchingRules: draft.matchingRules.filter(
+            (rule) => !result.savedRuleIds.includes(rule.id),
+        ),
+    };
+}
 
 /** Preserve income order across its source categories, including after a saved reload. */
 export function budgetDraftGroups(

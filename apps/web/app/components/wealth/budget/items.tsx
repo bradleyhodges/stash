@@ -32,7 +32,6 @@ import { BudgetCategoryGroup } from "./category-group";
 import { BudgetCategoryIcon } from "./category-icon";
 import { BudgetEditActions, columnLabels } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
-import { LegacyBudgetItems } from "./legacy-items";
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetProgressTiles } from "./progress-tiles";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
@@ -57,7 +56,7 @@ export function BudgetItems({
     categoryIcons?: Record<string, { icon: ReactNode; color: string | null }>;
 }) {
     const editor = useBudgetEditor();
-    const plan = editor.preview;
+    const plan = editor.tablePlan;
     const [filters, setFilters] = useState(initialBudgetFilters);
     const [sort, setSort] = useState<BudgetSort>(null);
     const snapshot = useRef<BudgetDraft | null>(null);
@@ -101,15 +100,8 @@ export function BudgetItems({
     return (
         <div className="min-w-0 space-y-10">
             <BudgetProgressTiles
-                editor={editor}
-                plan={plan}
-                filters={filters}
-                setFilters={setFilters}
-                sort={sort}
-                setSort={setSort}
-                snapshot={snapshot}
+                plan={editor.preview ?? plan}
                 reduced={reduced ?? false}
-                categories={orderedGroups.filter((group) => !group.income)}
             />
 
             <section aria-label="Budget items" className="min-w-0 space-y-3">

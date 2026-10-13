@@ -11,6 +11,7 @@ import { Separator } from "@repo/design-system/components/separator";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import {
+    IconAddressBook,
     IconArrowsExchange,
     IconBriefcase,
     IconBuildingBank,
@@ -53,6 +54,7 @@ const sections = [
                 icon: IconArrowsExchange,
             },
             { title: "Income", href: "/income", icon: IconBriefcase },
+            { title: "Payees", href: "/payees", icon: IconAddressBook },
         ],
     },
     {

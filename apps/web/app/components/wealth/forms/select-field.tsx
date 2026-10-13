@@ -206,6 +206,7 @@ export function ListSelectField({
     className,
     renderItem,
     menu,
+    onValueChange,
     ...props
 }: Omit<SelectRootProps<string | null>, "items"> & {
     label: string;
@@ -251,7 +252,20 @@ export function ListSelectField({
                 )}
             </div>
 
-            <Select<string | null> items={items} {...props}>
+            <Select<string | null>
+                items={items}
+                {...props}
+                onValueChange={(value, details) => {
+                    if (
+                        value === null &&
+                        !items.some((item) => item.value === null)
+                    ) {
+                        details.cancel();
+                        return;
+                    }
+                    onValueChange?.(value, details);
+                }}
+            >
                 <SelectTrigger
                     id={id}
                     aria-describedby={hint ? `${id}-hint` : undefined}

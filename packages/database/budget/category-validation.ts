@@ -1,7 +1,7 @@
 import "server-only";
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
-import { defaultBudgetCategory } from "./categories";
+import { BUDGET_CATEGORIES, defaultBudgetCategory } from "./categories";
 import type { PlanSource } from "./types";
 
 /** Preserve occupied/source groups while limiting new choices to the owner's live catalogue. */
@@ -22,12 +22,14 @@ export async function availableBudgetCategories(
             union all select 'rental:'||r.id,'rental' from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null
         )
         select a.category,s.source from sources s left join public.budget_assignment a on a."user"=${user} and a.source_key=s.key`;
-    const allowed = new Set(
-        sources.flatMap((source) => [
+    const allowed = new Set([
+        defaultBudgetCategory("budget"),
+        ...BUDGET_CATEGORIES.map((category) => category.name),
+        ...sources.flatMap((source) => [
             defaultBudgetCategory(source.source),
             ...(source.category ? [source.category] : []),
         ]),
-    );
+    ]);
     const choices = names.filter((name) => !allowed.has(name));
     if (!choices.length) return allowed;
     const live = await sql<

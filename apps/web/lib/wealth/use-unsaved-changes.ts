@@ -1,9 +1,19 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { subscribeLocation } from "../navigation/location";
+import {
+    beforeLocationChange,
+    subscribeLocation,
+} from "../navigation/location";
 
 type DirtyCheck = () => boolean;
+type SamePageGuard = (destination: URL, current: URL) => boolean;
+type NavigationBlocker = {
+    isBlocked: DirtyCheck;
+    onBlocked: () => void;
+};
+const samePageGuards = new Set<SamePageGuard>();
+const navigationBlockers = new Set<NavigationBlocker>();
 type NavigationEvent = Event & {
     destination: { url: string; sameDocument: boolean };
     navigationType: string;
@@ -19,11 +29,22 @@ function hasChanges() {
     return Array.from(participants).some((check) => check());
 }
 
+function navigationBlocker() {
+    return [...navigationBlockers].find((blocker) => blocker.isBlocked());
+}
+
 function samePage(destination: URL, current = new URL(location.href)) {
     return (
         destination.origin === current.origin &&
         destination.pathname === current.pathname &&
         destination.search === current.search
+    );
+}
+
+function allowSamePage(destination: URL, current = new URL(location.href)) {
+    return (
+        destination.hash === current.hash ||
+        [...samePageGuards].every((guard) => guard(destination, current))
     );
 }
 
@@ -40,9 +61,17 @@ function listen() {
         approvedUrl = null;
         approvedUnload = false;
     };
+    const blockNavigation = (notify = true) => {
+        const blocker = navigationBlocker();
+        if (!blocker) return false;
+        clearApproval();
+        if (notify) blocker.onBlocked();
+        return true;
+    };
     const unload = (event: BeforeUnloadEvent) => {
-        if (!hasChanges()) return;
-        if (approvedUnload) {
+        const blocked = blockNavigation(false);
+        if (!blocked && !hasChanges()) return;
+        if (!blocked && approvedUnload) {
             approvedUnload = false;
             return;
         }
@@ -50,9 +79,10 @@ function listen() {
         event.returnValue = "";
     };
     const sync = () => {
-        if (!hasChanges()) clearApproval();
+        if (navigationBlocker() || !hasChanges()) clearApproval();
     };
-    const rememberLocation = () => {
+    const rememberLocation = (event?: Event) => {
+        if (event?.type === "popstate") return;
         currentUrl = location.href;
         currentState = history.state;
     };
@@ -81,8 +111,19 @@ function listen() {
         )
             return;
         const destination = new URL(anchor.href, location.href);
-        if (!/^https?:$/.test(destination.protocol) || samePage(destination))
+        if (!/^https?:$/.test(destination.protocol)) return;
+        if (blockNavigation()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
             return;
+        }
+        if (samePage(destination)) {
+            if (!allowSamePage(destination)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            } else approvedUrl = destination.href;
+            return;
+        }
         rememberLocation();
         if (!hasChanges()) return;
         if (!window.confirm(warning)) {
@@ -104,8 +145,17 @@ function listen() {
     const navigate = (raw: Event) => {
         const event = raw as NavigationEvent;
         if (event.defaultPrevented || event.downloadRequest != null) return;
+        if (blockNavigation(event.cancelable)) {
+            if (event.cancelable) event.preventDefault();
+            return;
+        }
         const destination = new URL(event.destination.url, location.href);
-        if (event.navigationType !== "reload" && samePage(destination)) return;
+        if (event.navigationType !== "reload" && samePage(destination)) {
+            if (approvedUrl !== destination.href && !allowSamePage(destination))
+                event.preventDefault();
+            approvedUrl = null;
+            return;
+        }
         if (!hasChanges()) {
             clearApproval();
             return;
@@ -130,10 +180,20 @@ function listen() {
         sync();
     };
     const pop = (event: PopStateEvent) => {
-        if (
-            samePage(new URL(location.href), new URL(currentUrl)) ||
-            !hasChanges()
-        ) {
+        if (blockNavigation()) {
+            event.stopImmediatePropagation();
+            history.pushState(currentState, "", currentUrl);
+            return;
+        }
+        if (samePage(new URL(location.href), new URL(currentUrl))) {
+            if (!allowSamePage(new URL(location.href), new URL(currentUrl))) {
+                event.stopImmediatePropagation();
+                history.pushState(currentState, "", currentUrl);
+                clearApproval();
+            } else settled();
+            return;
+        }
+        if (!hasChanges()) {
             settled();
             return;
         }
@@ -147,10 +207,21 @@ function listen() {
         history.pushState(currentState, "", currentUrl);
         clearApproval();
     };
+    const local = (event: Event) => {
+        if (blockNavigation()) {
+            event.preventDefault();
+            return;
+        }
+        const destination = new URL((event as CustomEvent<string>).detail);
+        if (!samePage(destination)) return;
+        if (!allowSamePage(destination)) event.preventDefault();
+        else approvedUrl = destination.href;
+    };
 
     // Calendar and hidden field updates may emit no input event or parent render.
     // Keep the listener active and evaluate live values when the exit occurs.
     window.addEventListener("beforeunload", unload);
+    window.addEventListener(beforeLocationChange, local);
     document.addEventListener("click", click, true);
     for (const type of ["input", "change", "pointerdown", "keydown"]) {
         document.addEventListener(type, interaction, true);
@@ -170,6 +241,7 @@ function listen() {
         }
         unsubscribeLocation();
         window.removeEventListener("beforeunload", unload);
+        window.removeEventListener(beforeLocationChange, local);
         navigation?.removeEventListener("navigate", navigate);
         navigation?.removeEventListener("navigatesuccess", settled);
         navigation?.removeEventListener("navigateerror", settled);
@@ -179,17 +251,36 @@ function listen() {
 }
 
 /** Evaluate live values at navigation time, so uncontrolled and nested drafts participate. */
-export function useUnsavedChanges(isDirty: DirtyCheck, active = true) {
+export function useUnsavedChanges(
+    isDirty: DirtyCheck,
+    active = true,
+    samePageGuard?: SamePageGuard,
+    blocker?: NavigationBlocker,
+) {
     const check = useRef(isDirty);
     check.current = isDirty;
+    const guard = useRef(samePageGuard);
+    guard.current = samePageGuard;
+    const blocking = useRef(blocker);
+    blocking.current = blocker;
     useEffect(() => {
         if (!active) return;
         const participant = () => check.current();
+        const samePageParticipant: SamePageGuard = (destination, current) =>
+            !check.current() || (guard.current?.(destination, current) ?? true);
+        const navigationParticipant: NavigationBlocker = {
+            isBlocked: () => blocking.current?.isBlocked() ?? false,
+            onBlocked: () => blocking.current?.onBlocked(),
+        };
         participants.add(participant);
+        samePageGuards.add(samePageParticipant);
+        navigationBlockers.add(navigationParticipant);
         if (!detach) detach = listen();
         refresh?.();
         return () => {
             participants.delete(participant);
+            samePageGuards.delete(samePageParticipant);
+            navigationBlockers.delete(navigationParticipant);
             if (!participants.size) {
                 detach?.();
                 detach = undefined;

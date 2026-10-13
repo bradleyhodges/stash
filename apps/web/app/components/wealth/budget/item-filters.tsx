@@ -1,5 +1,8 @@
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
-import { BUDGET_PRIORITIES } from "@repo/database/budget/editor-types";
+import {
+    BUDGET_PRIORITIES,
+    type BudgetPriority,
+} from "@repo/database/budget/editor-types";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import type { PlanSource } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
@@ -19,6 +22,7 @@ import {
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
+import { BudgetPriorityIcon } from "./priority-icon";
 
 export const planSources: Record<
     PlanSource,
@@ -84,6 +88,7 @@ export function BudgetFilters({
             items: Object.entries(BUDGET_PRIORITIES).map(([value, label]) => ({
                 value,
                 label,
+                icon: <BudgetPriorityIcon priority={value as BudgetPriority} />,
             })),
         },
         {
@@ -92,10 +97,12 @@ export function BudgetFilters({
             all: "All accounts",
             items: [
                 { value: "unassigned", label: "Not assigned" },
-                ...plan.accounts.map((account) => ({
-                    value: account.id,
-                    label: account.name,
-                })),
+                ...[...plan.accounts]
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map((account) => ({
+                        value: account.id,
+                        label: account.name,
+                    })),
             ],
         },
     ];

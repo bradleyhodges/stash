@@ -1,5 +1,6 @@
 "use client";
 
+import { billMerchantNames } from "@repo/database/budget-matching/matcher";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconTrash } from "@tabler/icons-react";
@@ -15,10 +16,11 @@ import { TextLink } from "../shared/text-link";
 import { BillRuleDialog } from "./rule-dialog";
 
 function describeRule(rule: BillMatchingRule) {
+    const names = billMerchantNames(rule);
     return [
-        rule.merchantId || rule.merchantName
-            ? rule.merchantName
-                ? `Merchant: ${rule.merchantName}`
+        rule.merchantId || names.length
+            ? names.length
+                ? `Merchant: ${[...(rule.merchantId ? ["selected merchant"] : []), ...names].join(" or ")}`
                 : "Same merchant"
             : null,
         rule.amount !== null

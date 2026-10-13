@@ -28,9 +28,11 @@ import {
 } from "@/lib/wealth/budget-categories";
 import {
     type BudgetDraft,
+    changedBudgetItems,
     createBudgetDraft,
     draftChanged,
     previewBudgetDraft,
+    rebaseBudgetDraft,
     setDraftItem,
 } from "@/lib/wealth/budget-editor";
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
@@ -106,6 +108,10 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         () => (previewDraft ? previewBudgetDraft(previewDraft) : query.data),
         [previewDraft, query.data],
     );
+    const tablePlan = useMemo(
+        () => (draft ? previewBudgetDraft(draft) : query.data),
+        [draft, query.data],
+    );
     const [retainedGroups, setRetainedGroups] = useState<ReadonlySet<string>>(
         () => new Set(),
     );
@@ -125,11 +131,12 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
         modalDirty ||
         invalidAmounts.length > 0 ||
         Boolean(previewDraft && draftChanged(previewDraft));
-    useUnsavedBudget(dirty);
+    useUnsavedBudget(dirty, resetEditSession, saving || savingColumns);
     return {
         draft,
         setDraft,
         preview,
+        tablePlan,
         retainedGroups,
         dirty,
         saving,
@@ -262,7 +269,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             const payload = {
                 action: "items.save" as const,
                 expectedRevision: draft.base.editor?.revision ?? "initial",
-                items: draft.items,
+                items: changedBudgetItems(draft),
                 categoryOrder: budgetCategoryNames(
                     { ...draft.base, entries: draft.items },
                     draft.categoryOrder,
@@ -278,11 +285,29 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             setSaving(true);
             setError(null);
             try {
-                await saveCommand({
+                const result = await saveCommand({
                     ...payload,
                     requestId: request.current.id,
                 });
                 setColumns(draft.visibleColumns);
+                if (result && "failures" in result && result.failures.length) {
+                    setDraft(rebaseBudgetDraft(draft, result));
+                    request.current = null;
+                    const names = new Map(
+                        draft.items.map((item) => [
+                            item.sourceKey,
+                            item.budget?.name ??
+                                draft.base.entries.find(
+                                    (entry) => entry.id === item.sourceKey,
+                                )?.name ??
+                                "Budget item",
+                        ]),
+                    );
+                    setError(
+                        `Saved ${result.savedSourceKeys.length} items. Some changes still need attention: ${result.failures.map((failure) => `${names.get(failure.sourceKey) ?? "Budget item"}${failure.kind === "rule" ? " matching rule" : failure.kind === "delete" ? " deletion" : ""}: ${failure.error}`).join("; ")}. Your remaining changes are kept here.`,
+                    );
+                    return;
+                }
                 resetEditSession();
             } catch (failure) {
                 setError(

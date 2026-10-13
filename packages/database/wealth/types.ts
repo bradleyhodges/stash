@@ -2,7 +2,13 @@ import type { RecordLink } from "../records/links";
 
 /** Public financial DTOs. Amounts are decimal numbers; currency stays explicit. */
 export type AssetKind = "property" | "vehicle" | "other";
-export type Frequency = "week" | "fortnight" | "month" | "quarter" | "year";
+export type Frequency =
+    | "week"
+    | "fortnight"
+    | "month"
+    | "two-months"
+    | "quarter"
+    | "year";
 export type LiabilityKind =
     | "mortgage"
     | "vehicle"

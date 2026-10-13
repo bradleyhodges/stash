@@ -4,6 +4,7 @@ export const ANNUAL_PERIODS: Record<Frequency, number> = {
     week: 52,
     fortnight: 26,
     month: 12,
+    "two-months": 6,
     quarter: 4,
     year: 1,
 };
@@ -11,6 +12,7 @@ export const FREQUENCY_LABELS: Record<Frequency, string> = {
     week: "Weekly",
     fortnight: "Fortnightly",
     month: "Monthly",
+    "two-months": "Every two months",
     quarter: "Quarterly",
     year: "Yearly",
 };
@@ -18,6 +20,7 @@ export const FREQUENCY_LABELS_SINGULAR: Record<Frequency, string> = {
     week: "Week",
     fortnight: "Fortnight",
     month: "Month",
+    "two-months": "Two months",
     quarter: "Quarter",
     year: "Year",
 };
