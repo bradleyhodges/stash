@@ -23,6 +23,15 @@ export const budgetPlanCommandSchema = z.discriminatedUnion("action", [
     budgetItemsSaveSchema,
     budgetPreferencesSaveSchema,
     z.strictObject({
+        action: z.literal("calendar.save"),
+        requestId: z.uuid(),
+        preferences: z.strictObject({
+            sourceKey,
+            showInBillsCalendar: z.boolean(),
+            notifyUpcomingPayments: z.boolean(),
+        }),
+    }),
+    z.strictObject({
         action: z.literal("assignment.save"),
         requestId: z.uuid(),
         assignment: z.strictObject({

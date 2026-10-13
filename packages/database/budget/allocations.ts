@@ -74,6 +74,8 @@ export function allocateBudget(
             payeeId: assignment?.payeeId ?? null,
             description: assignment?.description ?? "",
             tags: assignment?.tags ?? [],
+            showInBillsCalendar: assignment?.showInBillsCalendar ?? true,
+            notifyUpcomingPayments: assignment?.notifyUpcomingPayments ?? false,
             accountId:
                 entry.source === "employment" || entry.source === "rental"
                     ? (incomeAccounts[entry.id] ?? null)

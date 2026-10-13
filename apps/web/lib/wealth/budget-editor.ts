@@ -84,6 +84,8 @@ export function createBudgetDraft(
             ...(entry.source === "liability"
                 ? { extraMonthlyPayment: entry.extraMonthlyPayment ?? 0 }
                 : {}),
+            showInBillsCalendar: entry.showInBillsCalendar ?? true,
+            notifyUpcomingPayments: entry.notifyUpcomingPayments ?? false,
             ...(entry.budget ? { budget: editableBudget(entry.budget) } : {}),
         }),
     );

@@ -1,4 +1,5 @@
 import type { planOccurrences } from "@repo/database/budget/schedule";
+import type { PlanOccurrence } from "@repo/database/budget/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import type { calendarWeek } from "@/lib/income/calendar";
@@ -11,7 +12,6 @@ import {
     SectionHeader,
     SectionTitle,
 } from "../shared/section";
-import { TextLink } from "../shared/text-link";
 
 export function BillsCalendar({
     title,
@@ -22,6 +22,7 @@ export function BillsCalendar({
     onPrevious,
     onCurrent,
     onNext,
+    onSelect,
 }: {
     title: string;
     prefix: string;
@@ -31,6 +32,7 @@ export function BillsCalendar({
     onPrevious: () => void;
     onCurrent: () => void;
     onNext: () => void;
+    onSelect: (occurrence: PlanOccurrence) => void;
 }) {
     const currentDate = today();
     return (
@@ -95,21 +97,21 @@ export function BillsCalendar({
                                     {occurrences
                                         .filter((row) => row.date === date)
                                         .map((row) => (
-                                            <div
+                                            <button
                                                 key={row.id}
-                                                className={`border-l-2 pl-2 text-sm leading-5 ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
+                                                type="button"
+                                                aria-haspopup="dialog"
+                                                aria-label={`View ${row.entry.name}, ${dateLabel(row.date)}`}
+                                                onClick={() => onSelect(row)}
+                                                className={`block min-h-11 w-full min-w-0 cursor-pointer border-l-2 pl-2 text-left text-sm leading-5 hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
                                             >
-                                                <div
-                                                    className="truncate font-medium"
+                                                <span
+                                                    className="block truncate font-medium"
                                                     title={row.entry.name}
                                                 >
-                                                    <TextLink
-                                                        href={row.entry.href}
-                                                    >
-                                                        {row.entry.name}
-                                                    </TextLink>
-                                                </div>
-                                                <div className="tabular-nums">
+                                                    {row.entry.name}
+                                                </span>
+                                                <span className="block tabular-nums">
                                                     {row.entry.direction ===
                                                     "income"
                                                         ? "+"
@@ -118,8 +120,8 @@ export function BillsCalendar({
                                                         row.entry.amount,
                                                         row.entry.currency,
                                                     )}
-                                                </div>
-                                            </div>
+                                                </span>
+                                            </button>
                                         ))}
                                 </div>
                             );
@@ -129,21 +131,23 @@ export function BillsCalendar({
                 <div className="md:hidden">
                     {occurrences.length ? (
                         occurrences.map((row) => (
-                            <div
+                            <button
                                 key={row.id}
-                                className="flex justify-between gap-3 border-kumo-line border-b py-3 text-sm"
+                                type="button"
+                                aria-haspopup="dialog"
+                                aria-label={`View ${row.entry.name}, ${dateLabel(row.date)}`}
+                                onClick={() => onSelect(row)}
+                                className="flex min-h-11 w-full cursor-pointer justify-between gap-3 border-kumo-line border-b py-3 text-left text-sm hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                             >
-                                <div>
-                                    <div className="font-medium">
-                                        <TextLink href={row.entry.href}>
-                                            {row.entry.name}
-                                        </TextLink>
-                                    </div>
-                                    <div className="mt-1 text-kumo-subtle">
+                                <span className="min-w-0">
+                                    <span className="wrap-break-word block font-medium">
+                                        {row.entry.name}
+                                    </span>
+                                    <span className="mt-1 block text-kumo-subtle">
                                         {dateLabel(row.date)}
-                                    </div>
-                                </div>
-                                <div className="tabular-nums">
+                                    </span>
+                                </span>
+                                <span className="shrink-0 tabular-nums">
                                     {row.entry.direction === "income"
                                         ? "+"
                                         : ""}
@@ -151,8 +155,8 @@ export function BillsCalendar({
                                         row.entry.amount,
                                         row.entry.currency,
                                     )}
-                                </div>
-                            </div>
+                                </span>
+                            </button>
                         ))
                     ) : (
                         <EmptyState

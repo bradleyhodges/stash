@@ -32,6 +32,7 @@ import { BudgetCategoryGroup } from "./category-group";
 import { BudgetCategoryIcon } from "./category-icon";
 import { BudgetEditActions, columnLabels } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
+import { BudgetLinkedItem } from "./linked-item";
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetProgressTiles } from "./progress-tiles";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
@@ -99,6 +100,7 @@ export function BudgetItems({
 
     return (
         <div className="min-w-0 space-y-10">
+            <BudgetLinkedItem entries={plan.entries} />
             <BudgetProgressTiles
                 plan={editor.preview ?? plan}
                 reduced={reduced ?? false}

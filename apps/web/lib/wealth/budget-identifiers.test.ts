@@ -62,6 +62,15 @@ const budget = {
 describe("budget public identifiers", () => {
     it("round-trips every mutation with synthetic source keys and nested batch references", () => {
         const commands: BudgetPlanCommand[] = [
+            {
+                action: "calendar.save",
+                requestId,
+                preferences: {
+                    sourceKey: `budget:${raw}`,
+                    showInBillsCalendar: false,
+                    notifyUpcomingPayments: true,
+                },
+            },
             { action: "preferences.save", requestId, showCents: true },
             {
                 action: "assignment.save",

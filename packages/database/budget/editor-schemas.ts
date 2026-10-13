@@ -42,6 +42,8 @@ export const budgetEditorItemSchema = z
         fundingSourceKey: budgetSourceKeySchema.nullable(),
         priority: budgetPrioritySchema,
         extraMonthlyPayment: budgetMoneySchema.optional(),
+        showInBillsCalendar: z.boolean().optional(),
+        notifyUpcomingPayments: z.boolean().optional(),
         budget: z
             .strictObject({
                 id: z.string().min(1).max(128),

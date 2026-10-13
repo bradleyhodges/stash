@@ -36,6 +36,7 @@ import { ListSelectField } from "../forms/select-field";
 import { BillRuleDialog } from "../matching/rule-dialog";
 import { PayeeInput } from "../payees/payee-input";
 import { TextLink } from "../shared/text-link";
+import { BudgetCalendarOptions } from "./calendar-options";
 import { BudgetPayoffTab } from "./payoff-tab";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 import { BudgetPriorityIcon } from "./priority-icon";
@@ -51,7 +52,10 @@ export function BudgetItemDialog({
     category?: string;
     direction?: "income" | "expense";
     trigger?: ReactElement;
-} & Pick<EntryDialogControl, "handle" | "finalFocus">) {
+} & Pick<
+    EntryDialogControl,
+    "handle" | "finalFocus" | "initiallyOpen" | "onClose"
+>) {
     const editor = useBudgetEditor();
     const { data: plan } = useBudgetPagePlan();
     const [item, setItem] = useState<BudgetEditorItem | null>(null);
@@ -136,6 +140,10 @@ export function BudgetItemDialog({
                               accountId: sourceAccount ? null : entry.accountId,
                               fundingSourceKey: entry.fundingSourceKey,
                               priority: entry.priority ?? "flexible",
+                              showInBillsCalendar:
+                                  entry.showInBillsCalendar ?? true,
+                              notifyUpcomingPayments:
+                                  entry.notifyUpcomingPayments ?? false,
                               ...(entry.source === "liability"
                                   ? {
                                         extraMonthlyPayment:
@@ -153,6 +161,8 @@ export function BudgetItemDialog({
                               accountId: null,
                               fundingSourceKey: null,
                               priority: "flexible",
+                              showInBillsCalendar: true,
+                              notifyUpcomingPayments: false,
                               budget: {
                                   id,
                                   name: "",
@@ -174,6 +184,7 @@ export function BudgetItemDialog({
             onClose={() => {
                 setOpened(false);
                 setPreview(null);
+                control.onClose?.();
             }}
             trigger={
                 trigger ?? (
@@ -345,6 +356,18 @@ export function BudgetItemDialog({
                                 : "You can organise this item here."}
                         </p>
                     )}
+                    <BudgetCalendarOptions
+                        showInBillsCalendar={item.showInBillsCalendar ?? true}
+                        notifyUpcomingPayments={
+                            item.notifyUpcomingPayments ?? false
+                        }
+                        onShowInBillsCalendarChange={(showInBillsCalendar) =>
+                            update({ showInBillsCalendar })
+                        }
+                        onNotifyUpcomingPaymentsChange={(
+                            notifyUpcomingPayments,
+                        ) => update({ notifyUpcomingPayments })}
+                    />
                     <FormGrid>
                         <ListSelectField
                             name="category"

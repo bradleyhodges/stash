@@ -359,8 +359,10 @@ export type Database = {
                     funding_source_key: string | null;
                     id: string;
                     merchant: string;
+                    notify_upcoming_payments: boolean;
                     payee_id: string | null;
                     priority: string;
+                    show_in_bills_calendar: boolean;
                     source_key: string;
                     tags: string[];
                     updated_at: string;
@@ -374,8 +376,10 @@ export type Database = {
                     funding_source_key?: string | null;
                     id?: string;
                     merchant?: string;
+                    notify_upcoming_payments?: boolean;
                     payee_id?: string | null;
                     priority?: string;
+                    show_in_bills_calendar?: boolean;
                     source_key: string;
                     tags?: string[];
                     updated_at?: string;
@@ -389,8 +393,10 @@ export type Database = {
                     funding_source_key?: string | null;
                     id?: string;
                     merchant?: string;
+                    notify_upcoming_payments?: boolean;
                     payee_id?: string | null;
                     priority?: string;
+                    show_in_bills_calendar?: boolean;
                     source_key?: string;
                     tags?: string[];
                     updated_at?: string;

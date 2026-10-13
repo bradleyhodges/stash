@@ -74,6 +74,39 @@ plan.categories = ["Groceries", "Insurance", "Pets"].map((name) => ({
 }));
 
 describe("budget edit session", () => {
+    it("keeps calendar and reminder changes in the draft without changing allocations", () => {
+        const draft = createBudgetDraft(plan);
+        const item = draft.items[0];
+        expect(item).toMatchObject({
+            showInBillsCalendar: true,
+            notifyUpcomingPayments: false,
+        });
+        const changed = setDraftItem(draft, {
+            ...item,
+            showInBillsCalendar: false,
+            notifyUpcomingPayments: true,
+        });
+        expect(changedBudgetItems(changed)).toEqual([
+            expect.objectContaining({
+                showInBillsCalendar: false,
+                notifyUpcomingPayments: true,
+            }),
+        ]);
+        const before = previewBudgetDraft(draft);
+        const after = previewBudgetDraft(changed);
+        expect(after).toMatchObject({
+            monthlyIncome: before.monthlyIncome,
+            monthlyExpenses: before.monthlyExpenses,
+            monthlySavings: before.monthlySavings,
+            monthlyUnallocated: before.monthlyUnallocated,
+        });
+        expect(
+            after.entries.find((entry) => entry.id === item.sourceKey),
+        ).toMatchObject({
+            showInBillsCalendar: false,
+            notifyUpcomingPayments: true,
+        });
+    });
     it("rebases only successful edits after a partial save and keeps rejected work dirty", () => {
         let draft = createBudgetDraft(plan);
         const [income, bill] = draft.items;

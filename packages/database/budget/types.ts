@@ -14,6 +14,8 @@ export type PlanSchedule =
 
 /** A reference to the original record, never a copied budget row. */
 export interface PlanEntry {
+    showInBillsCalendar?: boolean;
+    notifyUpcomingPayments?: boolean;
     links?: {
         source: RecordLink;
         account?: RecordLink | null;

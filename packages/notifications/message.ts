@@ -10,6 +10,7 @@ export const payloadSchema = z.object({
         "/settings/notifications",
         "/transactions",
         "/bills",
+        "/budget",
         "/dashboard",
     ]),
     digest: digestSchema.optional(),

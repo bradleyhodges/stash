@@ -1,0 +1,135 @@
+"use client";
+
+import type {
+    PlanAccount,
+    RoutedEntry,
+} from "@repo/database/budget/allocation-types";
+import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
+import type { PlanOccurrence } from "@repo/database/budget/types";
+import { useState } from "react";
+import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+import { dateLabel, money } from "@/lib/wealth/format";
+import { BudgetCalendarOptions } from "../budget/calendar-options";
+import { EntryDialog } from "../forms/entry-dialog";
+import { today } from "../forms/values";
+import { TextLink } from "../shared/text-link";
+
+/** Keeps occurrence details on Bills while editing the source's shared preferences. */
+export function BillsPaymentDialog({
+    occurrence,
+    entry,
+    account,
+    asOf = today(),
+    editHref,
+    onClose,
+}: {
+    occurrence: PlanOccurrence;
+    entry: RoutedEntry;
+    account?: PlanAccount;
+    asOf?: string;
+    editHref?: string;
+    onClose: () => void;
+}) {
+    const save = useBudgetPlanCommand();
+    const [calendarDraft, setCalendarDraft] = useState<boolean>();
+    const [remindersDraft, setRemindersDraft] = useState<boolean>();
+    const [saving, setSaving] = useState(false);
+    const savedCalendar = entry.showInBillsCalendar ?? true;
+    const savedReminders = entry.notifyUpcomingPayments ?? false;
+    const showInBillsCalendar = calendarDraft ?? savedCalendar;
+    const notifyUpcomingPayments = remindersDraft ?? savedReminders;
+    const dirty =
+        showInBillsCalendar !== savedCalendar ||
+        notifyUpcomingPayments !== savedReminders;
+    const status =
+        occurrence.date < asOf
+            ? "Past scheduled payment"
+            : occurrence.date === asOf
+              ? "Scheduled today"
+              : "Upcoming scheduled payment";
+
+    return (
+        <EntryDialog
+            initiallyOpen
+            url={false}
+            onClose={onClose}
+            title={<span className="wrap-anywhere">{entry.name}</span>}
+            description="Scheduled payment details"
+            submitLabel="Save preferences"
+            submitDisabled={!dirty}
+            successMessage="Calendar and reminder preferences saved"
+            dirty={dirty}
+            trackFormChanges={false}
+            onSubmit={async (_, requestId) => {
+                setSaving(true);
+                try {
+                    await save({
+                        action: "calendar.save",
+                        requestId,
+                        preferences: {
+                            sourceKey: entry.id,
+                            showInBillsCalendar,
+                            notifyUpcomingPayments,
+                        },
+                    });
+                } finally {
+                    setSaving(false);
+                }
+            }}
+        >
+            <div>
+                <p className="font-semibold text-2xl tabular-nums">
+                    {money(entry.amount, entry.currency)}
+                </p>
+                <p className="mt-1 text-sm">
+                    {dateLabel(occurrence.date)} · {status}
+                </p>
+                <p className="mt-2 text-kumo-subtle text-sm">
+                    This schedule does not confirm that money has moved.
+                </p>
+            </div>
+            <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-5 gap-y-3 text-sm">
+                <dt className="text-kumo-subtle">Type</dt>
+                <dd>{entry.direction === "income" ? "Income" : "Expense"}</dd>
+                <dt className="text-kumo-subtle">Frequency</dt>
+                <dd>{PLAN_FREQUENCIES[entry.frequency]}</dd>
+                <dt className="text-kumo-subtle">Category</dt>
+                <dd className="wrap-break-word">{entry.category}</dd>
+                {entry.merchant && (
+                    <>
+                        <dt className="text-kumo-subtle">Payee</dt>
+                        <dd className="wrap-break-word">{entry.merchant}</dd>
+                    </>
+                )}
+                {account && (
+                    <>
+                        <dt className="text-kumo-subtle">
+                            {entry.direction === "income"
+                                ? "Receiving account"
+                                : "Paying account"}
+                        </dt>
+                        <dd className="wrap-break-word">{account.name}</dd>
+                    </>
+                )}
+            </dl>
+            <div className="space-y-3 border-kumo-line border-t pt-5">
+                <BudgetCalendarOptions
+                    showInBillsCalendar={showInBillsCalendar}
+                    notifyUpcomingPayments={notifyUpcomingPayments}
+                    onShowInBillsCalendarChange={setCalendarDraft}
+                    onNotifyUpcomingPaymentsChange={setRemindersDraft}
+                    disabled={saving}
+                />
+                <p className="text-kumo-subtle text-sm">
+                    These preferences apply to all scheduled payments for this
+                    budget item.
+                </p>
+            </div>
+            {editHref && (
+                <TextLink href={editHref} prefetch={false}>
+                    Edit budget item
+                </TextLink>
+            )}
+        </EntryDialog>
+    );
+}

@@ -249,6 +249,8 @@ export async function readBudgetPlan(
             payeeId: a.payee_id,
             description: a.description,
             tags: a.tags,
+            showInBillsCalendar: a.show_in_bills_calendar,
+            notifyUpcomingPayments: a.notify_upcoming_payments,
             accountId: a.account_id,
             fundingSourceKey: a.funding_source_key,
             priority: a.priority as BudgetPriority,

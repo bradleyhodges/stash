@@ -1,0 +1,409 @@
+import type { PlanEntry } from "@repo/database/budget/types";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+    configuration: vi.fn(),
+    preference: vi.fn(),
+    readBudgetPlan: vi.fn(),
+    claimSchedule: vi.fn(),
+    claimDelivery: vi.fn(),
+    enqueueNotification: vi.fn(),
+    finishDelivery: vi.fn(),
+    pruneNotifications: vi.fn(),
+    deliver: vi.fn(),
+    from: vi.fn(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@repo/database", () => ({
+    createSupabaseServiceClient: async () => ({ from: mocks.from }),
+}));
+vi.mock("@repo/database/budget/read", () => ({
+    readBudgetPlan: mocks.readBudgetPlan,
+}));
+vi.mock("@repo/notifications/repository/delivery", () => ({
+    claimSchedule: mocks.claimSchedule,
+    claimDelivery: mocks.claimDelivery,
+    enqueueNotification: mocks.enqueueNotification,
+    finishDelivery: mocks.finishDelivery,
+    pruneNotifications: mocks.pruneNotifications,
+}));
+vi.mock("@repo/notifications/store", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@repo/notifications/store")>()),
+    configuration: mocks.configuration,
+    preference: mocks.preference,
+}));
+vi.mock("@repo/notifications/transport", () => ({ deliver: mocks.deliver }));
+
+import { payloadSchema } from "@repo/notifications/message";
+import {
+    type ApplicationSettings,
+    type NotificationPreferences,
+    preferencesSchema,
+    settingsSchema,
+} from "@repo/notifications/schemas";
+import { runNotifications } from "@repo/notifications/worker";
+
+const now = new Date("2026-10-14T02:00:00Z");
+const signal = () => new AbortController().signal;
+function entry(overrides: Partial<PlanEntry> = {}): PlanEntry {
+    return {
+        id: "budget:bill",
+        sourceId: "bill",
+        source: "budget",
+        name: "Electricity",
+        detail: "",
+        href: "/budget#bill",
+        direction: "expense",
+        currency: "AUD",
+        amount: 100,
+        frequency: "month",
+        monthlyAmount: 100,
+        startDate: null,
+        endDate: null,
+        active: true,
+        schedule: {
+            kind: "monthly",
+            anchor: "2026-10-16",
+            months: 1,
+            days: [16],
+        },
+        issue: null,
+        ...overrides,
+    };
+}
+function settings(
+    prefs: Partial<NotificationPreferences> = {},
+    app: Partial<ApplicationSettings> = {},
+) {
+    const config = preferencesSchema.parse({ email: ["bill_due"], ...prefs });
+    mocks.configuration.mockResolvedValue({
+        config: settingsSchema.parse({
+            applicationUrl: "https://stash.example.com",
+            emailEnabled: true,
+            ...app,
+        }),
+        secrets: {},
+        version: 1,
+    });
+    mocks.preference.mockResolvedValue({ config, version: 1, webhook: null });
+    return config;
+}
+function schedule(
+    prefs?: Partial<NotificationPreferences>,
+    app?: Partial<ApplicationSettings>,
+) {
+    mocks.claimSchedule.mockResolvedValueOnce({
+        user: "owner",
+        config: settings(prefs, app),
+        enabled_at: "2026-10-01T00:00:00Z",
+    });
+}
+function queuedBill() {
+    mocks.claimDelivery.mockResolvedValueOnce({
+        id: "delivery",
+        user: "owner",
+        channel: "email",
+        event: "bill_due",
+        dedupe_key: "bills:2026-10-14",
+        payload: {
+            title: "Bills coming up",
+            body: "Review your bills",
+            path: "/bills",
+        },
+        device_id: null,
+        lease_token: "lease",
+        attempts: 1,
+    });
+}
+
+beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.claimSchedule.mockResolvedValue(null);
+    mocks.claimDelivery.mockResolvedValue(null);
+    mocks.readBudgetPlan.mockResolvedValue({ entries: [entry()] });
+    mocks.deliver.mockResolvedValue({ status: "accepted", provider: "test" });
+    mocks.from.mockImplementation((table: string) => {
+        const query = {
+            update: () => query,
+            select: () => query,
+            eq: () => query,
+            limit: () => query,
+            abortSignal: () =>
+                table === "User"
+                    ? {
+                          single: async () => ({
+                              data: { email: "owner@example.test" },
+                              error: null,
+                          }),
+                      }
+                    : Promise.resolve({
+                          data:
+                              table === "push_subscription"
+                                  ? [{ id: "device" }]
+                                  : null,
+                          error: null,
+                      }),
+        };
+        return query;
+    });
+    settings();
+});
+
+describe("upcoming payment scheduling", () => {
+    it.each([undefined, false])(
+        "requires explicit opt-in, including legacy items (%s)",
+        async (notifyUpcomingPayments) => {
+            schedule();
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [entry({ notifyUpcomingPayments })],
+            });
+
+            await runNotifications(signal(), now);
+
+            expect(mocks.enqueueNotification).not.toHaveBeenCalled();
+        },
+    );
+
+    it("can remind for an opted-in expense hidden from the bills calendar", async () => {
+        schedule();
+        mocks.readBudgetPlan.mockResolvedValue({
+            entries: [
+                entry({
+                    notifyUpcomingPayments: true,
+                    showInBillsCalendar: false,
+                }),
+            ],
+        });
+
+        await runNotifications(signal(), now);
+
+        expect(mocks.enqueueNotification).toHaveBeenCalledOnce();
+        expect(mocks.enqueueNotification).toHaveBeenCalledWith(
+            expect.objectContaining({
+                user: "owner",
+                channel: "email",
+                event: "bill_due",
+                key: "bills:2026-10-14",
+                payload: expect.objectContaining({ path: "/budget" }),
+            }),
+        );
+        expect(
+            payloadSchema.safeParse(
+                mocks.enqueueNotification.mock.calls[0][0].payload,
+            ).success,
+        ).toBe(true);
+    });
+
+    it("supports an opted-in income payment", async () => {
+        schedule();
+        mocks.readBudgetPlan.mockResolvedValue({
+            entries: [
+                entry({ direction: "income", notifyUpcomingPayments: true }),
+            ],
+        });
+
+        await runNotifications(signal(), now);
+
+        expect(mocks.enqueueNotification).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: "bill_due",
+                payload: expect.objectContaining({
+                    title: "Payments coming up",
+                }),
+            }),
+        );
+    });
+
+    it("uses only enabled channels selected in notification settings", async () => {
+        schedule(
+            {
+                email: [],
+                push: ["bill_due"],
+                discord: ["bill_due"],
+                sms: ["bill_due"],
+                phone: "+61412345678",
+            },
+            { pushEnabled: true, discordEnabled: false, smsEnabled: true },
+        );
+        mocks.readBudgetPlan.mockResolvedValue({
+            entries: [entry({ notifyUpcomingPayments: true })],
+        });
+
+        await runNotifications(signal(), now);
+
+        expect(
+            mocks.enqueueNotification.mock.calls.map(([input]) => [
+                input.channel,
+                input.key,
+            ]),
+        ).toEqual([
+            ["push", "bills:2026-10-14:device"],
+            ["sms", "bills:2026-10-14"],
+        ]);
+    });
+
+    it("does not read the plan or queue reminders when no channels are selected", async () => {
+        schedule({ email: [] });
+
+        await runNotifications(signal(), now);
+
+        expect(mocks.readBudgetPlan).not.toHaveBeenCalled();
+        expect(mocks.enqueueNotification).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { day: 13, expected: 0 },
+        { day: 14, expected: 1 },
+        { day: 16, expected: 1 },
+        { day: 17, expected: 0 },
+    ])(
+        "uses the inclusive local-date lead window for day $day",
+        async ({ day, expected }) => {
+            schedule({ billLeadDays: 2, timezone: "Pacific/Honolulu" });
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [
+                    entry({
+                        notifyUpcomingPayments: true,
+                        schedule: {
+                            kind: "monthly",
+                            anchor: `2026-10-${day}`,
+                            months: 1,
+                            days: [day],
+                        },
+                    }),
+                ],
+            });
+
+            await runNotifications(signal(), new Date("2026-10-15T08:00:00Z"));
+
+            expect(mocks.readBudgetPlan).toHaveBeenCalledWith(
+                "owner",
+                "2026-10-14",
+                expect.anything(),
+                expect.any(AbortSignal),
+            );
+            expect(mocks.enqueueNotification).toHaveBeenCalledTimes(expected);
+        },
+    );
+
+    it("honours a same-day reminder preference", async () => {
+        schedule({ billLeadDays: 0 });
+        mocks.readBudgetPlan.mockResolvedValue({
+            entries: [entry({ notifyUpcomingPayments: true })],
+        });
+
+        await runNotifications(signal(), now);
+
+        expect(mocks.enqueueNotification).not.toHaveBeenCalled();
+    });
+});
+
+describe("queued upcoming payment reminders", () => {
+    it("never contacts a provider when the current budget cannot be checked", async () => {
+        queuedBill();
+        mocks.readBudgetPlan.mockRejectedValue(new Error("Budget unavailable"));
+
+        const result = await runNotifications(signal(), now);
+
+        expect(mocks.deliver).not.toHaveBeenCalled();
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({
+                status: "failed",
+                code: "delivery_configuration_invalid",
+            }),
+        );
+        expect(result).toMatchObject({ processed: 1, accepted: 0, failed: 1 });
+    });
+
+    it.each([undefined, false])(
+        "cancels a queued reminder after its item opts out (%s)",
+        async (notifyUpcomingPayments) => {
+            queuedBill();
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [entry({ notifyUpcomingPayments })],
+            });
+
+            const result = await runNotifications(signal(), now);
+
+            expect(mocks.deliver).not.toHaveBeenCalled();
+            expect(mocks.finishDelivery).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    status: "cancelled",
+                    code: "bill_reminders_disabled",
+                }),
+            );
+            expect(result).toMatchObject({
+                processed: 1,
+                accepted: 0,
+                failed: 0,
+            });
+        },
+    );
+
+    it("rechecks the current reminder window before delivery", async () => {
+        queuedBill();
+        settings({ billLeadDays: 0 });
+        mocks.readBudgetPlan.mockResolvedValue({
+            entries: [entry({ notifyUpcomingPayments: true })],
+        });
+
+        await runNotifications(signal(), now);
+
+        expect(mocks.deliver).not.toHaveBeenCalled();
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({ status: "cancelled" }),
+        );
+    });
+
+    it("delivers an eligible hidden expense using current personal timezone settings", async () => {
+        queuedBill();
+        settings({ billLeadDays: 0, timezone: "Pacific/Honolulu" });
+        mocks.readBudgetPlan.mockResolvedValue({
+            entries: [
+                entry({
+                    notifyUpcomingPayments: true,
+                    showInBillsCalendar: false,
+                }),
+            ],
+        });
+
+        const result = await runNotifications(
+            signal(),
+            new Date("2026-10-17T08:00:00Z"),
+        );
+
+        expect(mocks.readBudgetPlan).toHaveBeenCalledWith(
+            "owner",
+            "2026-10-16",
+            expect.anything(),
+            expect.any(AbortSignal),
+        );
+        expect(mocks.deliver).toHaveBeenCalledOnce();
+        expect(result.accepted).toBe(1);
+    });
+
+    it.each(["personal", "application"])(
+        "cancels queued reminders when %s channel settings are disabled",
+        async (setting) => {
+            queuedBill();
+            settings(
+                setting === "personal" ? { email: [] } : {},
+                setting === "application" ? { emailEnabled: false } : {},
+            );
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [entry({ notifyUpcomingPayments: true })],
+            });
+
+            await runNotifications(signal(), now);
+
+            expect(mocks.deliver).not.toHaveBeenCalled();
+            expect(mocks.readBudgetPlan).not.toHaveBeenCalled();
+            expect(mocks.finishDelivery).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    status: "cancelled",
+                    code: "notifications_disabled",
+                }),
+            );
+        },
+    );
+});

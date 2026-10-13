@@ -350,7 +350,10 @@ export type LiabilityInput = Omit<
     | "bankLogo"
     | "bankLoanTerms"
 >;
-export type BudgetInput = Omit<Budget, "id" | "href">;
+export type BudgetInput = Omit<Budget, "id" | "href"> & {
+    showInBillsCalendar?: boolean;
+    notifyUpcomingPayments?: boolean;
+};
 export type GoalInput = Omit<Goal, "id" | "href">;
 export type FinanceInput =
     | { mode: "outright" }

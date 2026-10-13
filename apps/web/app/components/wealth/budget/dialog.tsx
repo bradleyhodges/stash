@@ -3,6 +3,8 @@ import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive, IconPencil } from "@tabler/icons-react";
+import { useState } from "react";
+import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Budget, Frequency } from "@/lib/wealth/types";
@@ -13,6 +15,8 @@ import { FormGrid } from "../forms/form-layout";
 import { RecurringAmount } from "../forms/recurring-amount";
 import { SelectField } from "../forms/select-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
+import { LoadState } from "../shared/load-state";
+import { BudgetCalendarOptions } from "./calendar-options";
 
 export function BudgetDialog({
     budget,
@@ -23,11 +27,26 @@ export function BudgetDialog({
     direction?: Budget["direction"];
 } & EntryDialogControl) {
     const save = useWealthCommand();
+    const plan = useBudgetPlan();
+    const entry = plan.data?.entries.find(
+        (row) => row.source === "budget" && row.sourceId === budget?.id,
+    );
+    const [calendarDraft, setCalendarDraft] = useState<boolean>();
+    const [remindersDraft, setRemindersDraft] = useState<boolean>();
+    const showInBillsCalendar =
+        calendarDraft ?? entry?.showInBillsCalendar ?? true;
+    const notifyUpcomingPayments =
+        remindersDraft ?? entry?.notifyUpcomingPayments ?? false;
     return (
         <EntryDialog
             url={recordHref("budget", budget?.id ?? "new")}
             returnUrl={"/budget#items"}
             {...control}
+            onOpen={() => {
+                setCalendarDraft(undefined);
+                setRemindersDraft(undefined);
+            }}
+            submitDisabled={Boolean(budget && !plan.data)}
             title={budget ? "Edit budget item" : "Add budget item"}
             description="Employment, rental income and loan repayments are already included automatically. Add everyday spending, bills and other income here."
             trigger={
@@ -51,6 +70,8 @@ export function BudgetDialog({
                     currency: fieldText(form, "currency"),
                     frequency: fieldText(form, "frequency") as Frequency,
                     nextDue: fieldText(form, "nextDue"),
+                    showInBillsCalendar,
+                    notifyUpcomingPayments,
                 };
                 return save(
                     budget
@@ -64,6 +85,12 @@ export function BudgetDialog({
                 );
             }}
         >
+            {budget && !plan.data && (
+                <LoadState
+                    error={plan.error}
+                    retry={() => void plan.refetch()}
+                />
+            )}
             <Field
                 name="name"
                 label="Name"
@@ -99,6 +126,12 @@ export function BudgetDialog({
                     required
                 />
             </FormGrid>
+            <BudgetCalendarOptions
+                showInBillsCalendar={showInBillsCalendar}
+                notifyUpcomingPayments={notifyUpcomingPayments}
+                onShowInBillsCalendarChange={setCalendarDraft}
+                onNotifyUpcomingPaymentsChange={setRemindersDraft}
+            />
         </EntryDialog>
     );
 }

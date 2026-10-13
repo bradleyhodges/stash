@@ -1,5 +1,8 @@
 import "server-only";
-import { createSupabaseServiceClient } from "@repo/database";
+import {
+    createSupabaseServiceClient,
+    type SupabaseClient,
+} from "@repo/database";
 import { readBudgetPlan } from "@repo/database/budget/read";
 import { planOccurrences } from "@repo/database/budget/schedule";
 import { z } from "zod/v4";
@@ -30,6 +33,28 @@ import {
     timeout,
 } from "./store";
 import { type DeliveryResult, deliver } from "./transport";
+
+/** Recheck opt-in at delivery time; calendar visibility does not control reminders. */
+async function hasUpcomingPayments(
+    userId: string,
+    localDate: string,
+    billLeadDays: number,
+    db: SupabaseClient,
+    signal: AbortSignal,
+) {
+    const plan = await readBudgetPlan(userId, localDate, db, signal);
+    const end = new Date(`${localDate}T12:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + billLeadDays);
+    return (
+        planOccurrences(
+            plan.entries.filter(
+                (entry) => entry.notifyUpcomingPayments === true,
+            ),
+            localDate,
+            end.toISOString().slice(0, 10),
+        ).length > 0
+    );
+}
 
 async function enqueue(
     userId: string,
@@ -153,24 +178,23 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         }
         const billChannels = selected("bill_due");
         if (billChannels.length) {
-            const plan = await readBudgetPlan(row.user, local.date, db, signal);
-            const end = new Date(`${local.date}T12:00:00Z`);
-            end.setUTCDate(end.getUTCDate() + prefs.billLeadDays);
             if (
-                planOccurrences(
-                    plan.entries,
+                await hasUpcomingPayments(
+                    row.user,
                     local.date,
-                    end.toISOString().slice(0, 10),
-                ).some((item) => item.entry.direction === "expense")
+                    prefs.billLeadDays,
+                    db,
+                    signal,
+                )
             )
                 await enqueue(
                     row.user,
                     "bill_due",
                     `bills:${local.date}`,
                     {
-                        title: "Bills coming up",
-                        body: "You have planned bills coming up. Check your bills calendar for dates and amounts.",
-                        path: "/bills",
+                        title: "Payments coming up",
+                        body: "You have planned payments coming up. Check your budget for dates and amounts.",
+                        path: "/budget",
                     },
                     billChannels,
                     signal,
@@ -192,7 +216,7 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         throw error;
     }
 }
-async function deliverOne(signal: AbortSignal) {
+async function deliverOne(signal: AbortSignal, now: Date) {
     signal.throwIfAborted();
     const db = await createSupabaseServiceClient();
     const row = await claimDelivery();
@@ -208,6 +232,17 @@ async function deliverOne(signal: AbortSignal) {
                 !prefs.config[channel].includes(row.event as EventType))
         ) {
             result = { status: "cancelled", code: "notifications_disabled" };
+        } else if (
+            row.event === "bill_due" &&
+            !(await hasUpcomingPayments(
+                row.user,
+                calendarParts(now, prefs.config.timezone).date,
+                prefs.config.billLeadDays,
+                db,
+                signal,
+            ))
+        ) {
+            result = { status: "cancelled", code: "bill_reminders_disabled" };
         } else {
             let recipient = "",
                 credential = "";
@@ -329,7 +364,7 @@ export async function runNotifications(signal: AbortSignal, now = new Date()) {
             }
         }
         for (let i = 0; i < 4 && !workSignal.aborted && Date.now() < end; i++) {
-            const status = await deliverOne(workSignal);
+            const status = await deliverOne(workSignal, now);
             if (!status) break;
             processed++;
             if (status === "accepted") accepted++;

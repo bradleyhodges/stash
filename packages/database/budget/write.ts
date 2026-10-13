@@ -7,10 +7,12 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { saveCalendarPreferences } from "./calendar-preferences";
 import { requireBudgetCategories } from "./category-validation";
 import type { BudgetPlanResult } from "./editor-types";
 import { saveEditorItems } from "./editor-write";
 import { type BudgetPlanCommand, budgetPlanCommandSchema } from "./schemas";
+import type { PlanSource } from "./types";
 
 async function source(sql: Transaction, user: string, key: string) {
     const [kind, id] = key.split(":");
@@ -77,6 +79,18 @@ async function dispatch(
     }
     if (command.action === "items.save")
         return saveEditorItems(sql, user, command);
+    if (command.action === "calendar.save") {
+        const preferences = command.preferences;
+        await source(sql, user, preferences.sourceKey);
+        await saveCalendarPreferences(
+            sql,
+            user,
+            preferences.sourceKey,
+            preferences.sourceKey.split(":")[0] as PlanSource,
+            preferences,
+        );
+        return preferences.sourceKey;
+    }
     if (command.action === "assignment.save") {
         const a = command.assignment;
         const original = await source(sql, user, a.sourceKey);

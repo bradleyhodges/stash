@@ -181,6 +181,14 @@ function budgetCommand(
     switch (command.action) {
         case "preferences.save":
             return command;
+        case "calendar.save":
+            return {
+                ...command,
+                preferences: {
+                    ...command.preferences,
+                    sourceKey: sourceKey(command.preferences.sourceKey),
+                },
+            };
         case "items.save":
             return {
                 ...command,
@@ -400,6 +408,7 @@ export function publicBudgetResult(
         };
     switch (command.action) {
         case "assignment.save":
+        case "calendar.save":
             return { ...result, id: publicSourceKey(result.id) };
         case "allocation.save":
         case "allocation.archive":

@@ -4,6 +4,7 @@ import {
     calendarCoverage,
     planOccurrences,
 } from "@repo/database/budget/schedule";
+import type { PlanOccurrence } from "@repo/database/budget/types";
 import { type ReactNode, useState } from "react";
 import { calendarWeek } from "@/lib/income/calendar";
 import { useIncome } from "@/lib/income/client";
@@ -15,6 +16,8 @@ import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";
 import { TextLink } from "../shared/text-link";
 import { BillsCalendar } from "./calendar";
+import { BillsCashflowChart } from "./cashflow-chart";
+import { BillsPaymentDialog } from "./payment-dialog";
 import { BillsSuggestions } from "./suggestions";
 
 export function BillsController({
@@ -23,6 +26,7 @@ export function BillsController({
     suggestionsHeading: ReactNode;
 }) {
     const [offset, setOffset] = useState(0);
+    const [selected, setSelected] = useState<PlanOccurrence | null>(null);
     const query = useBudgetPlan();
     const income = useIncome();
     const suggestions = useSuggestions();
@@ -38,7 +42,10 @@ export function BillsController({
     const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
     const from = `${prefix}-01`;
     const to = `${prefix}-${days}`;
-    const occurrences = planOccurrences(query.data?.entries ?? [], from, to);
+    const calendarEntries = (query.data?.entries ?? []).filter(
+        (entry) => entry.showInBillsCalendar !== false,
+    );
+    const occurrences = planOccurrences(calendarEntries, from, to);
     const title = new Intl.DateTimeFormat("en-AU", {
         month: "long",
         year: "numeric",
@@ -47,9 +54,21 @@ export function BillsController({
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />
         );
-    const missingSchedules = calendarCoverage(query.data, from, to).length;
+    const missingSchedules = calendarCoverage(
+        { ...query.data, entries: calendarEntries },
+        from,
+        to,
+    ).length;
+    const selectedEntry =
+        selected &&
+        query.data.entries.find((entry) => entry.id === selected.entry.id);
     return (
         <>
+            <BillsCashflowChart
+                entries={calendarEntries}
+                asOf={query.data.asOf}
+                currency={query.data.currency}
+            />
             {income.error && (
                 <Notice>
                     Your calendar preference could not be loaded. The week is
@@ -121,7 +140,21 @@ export function BillsController({
                 onPrevious={() => setOffset((value) => value - 1)}
                 onCurrent={() => setOffset(0)}
                 onNext={() => setOffset((value) => value + 1)}
+                onSelect={setSelected}
             />
+            {selected && selectedEntry && (
+                <BillsPaymentDialog
+                    key={selected.id}
+                    occurrence={selected}
+                    entry={selectedEntry}
+                    account={query.data.accounts.find(
+                        (account) => account.id === selectedEntry.accountId,
+                    )}
+                    asOf={query.data.asOf}
+                    editHref={`/budget?item=${encodeURIComponent(selectedEntry.id)}#items`}
+                    onClose={() => setSelected(null)}
+                />
+            )}
             <BillsSuggestions
                 query={suggestions}
                 heading={suggestionsHeading}

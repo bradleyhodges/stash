@@ -155,6 +155,8 @@ const budget = z.strictObject({
     currency,
     frequency,
     nextDue: date,
+    showInBillsCalendar: z.boolean().optional(),
+    notifyUpcomingPayments: z.boolean().optional(),
 });
 const account = z.strictObject({
     name,

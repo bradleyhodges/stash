@@ -1,4 +1,5 @@
 import "server-only";
+import { saveCalendarPreferences } from "../budget/calendar-preferences";
 import { requireRow, type Transaction } from "../transaction";
 import type { WealthCommand } from "./types";
 
@@ -22,7 +23,7 @@ export async function writeBudget(
             frequency: b.frequency,
             next_due: b.nextDue,
         };
-    return requireRow(
+    const id = requireRow(
         command.action === "budget.create"
             ? await sql<
                   { id: string }[]
@@ -31,6 +32,12 @@ export async function writeBudget(
                   { id: string }[]
               >`update public.budget set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
     ).id;
+    if (
+        b.showInBillsCalendar !== undefined ||
+        b.notifyUpcomingPayments !== undefined
+    )
+        await saveCalendarPreferences(sql, user, `budget:${id}`, "budget", b);
+    return id;
 }
 
 export async function writeGoal(

@@ -13,6 +13,8 @@ export const SAVINGS_PRESETS = {
     custom: "Custom allocation",
 } as const;
 export interface BudgetAssignment {
+    showInBillsCalendar?: boolean;
+    notifyUpcomingPayments?: boolean;
     sourceKey: string;
     category: string;
     merchant: string;
