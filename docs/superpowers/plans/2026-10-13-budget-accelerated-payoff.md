@@ -19,9 +19,18 @@ Forecasts use monthly interest and monthly-equivalent payments at today's rate, 
 
 ## Stage 2: modal and verification
 
-- [ ] Add an account select renderer using BankLogo for both choices and selection.
-- [ ] Add a payoff tab with an Evil Charts line presentation, minimum/saved/proposed comparisons, suggestions and concise assumptions.
-- [ ] Preserve dirty-form guards across tab switches, Apply and Cancel; respect reduced motion.
-- [ ] Run focused Vitest and database integration tests, type checks, formatting and browser checks at desktop/mobile sizes; commit.
+- [x] Add an account select renderer using BankLogo for both choices and selection.
+- [x] Add a payoff tab with an Evil Charts line presentation, minimum/saved/proposed comparisons, suggestions and concise assumptions.
+- [x] Preserve dirty-form guards across tab switches, Apply and Cancel; respect reduced motion.
+- [x] Run focused Vitest and database integration tests, type checks, formatting and browser checks at desktop/mobile sizes; commit.
 
 Use the existing tracked Evil Charts primitives with unfilled series for the payoff lines. Untracked ECharts components and other ongoing budget changes remain outside these commits.
+
+## Verification
+
+- Supabase migration applied as `20261013022244_budget_accelerated_payoff`.
+- Payoff and budget allocation integration suites passed with all fixtures rolled back.
+- 36 focused unit tests and 20 component tests passed; API typecheck passed.
+- Web typecheck has four existing category-icon test errors from separate working changes; no payoff errors.
+- Browser: decimal inputs, minimum/saved/proposed curves, selected/options account logos, dirty Close protection, Apply/reopen/Cancel, live allocation totals, 390px layout and reduced motion verified. No real budget changes were saved.
+- Estimate assumptions checked against ASIC Moneysmart: https://moneysmart.gov.au/home-loans/mortgage-calculator and https://moneysmart.gov.au/home-loans/pay-off-your-mortgage-faster .

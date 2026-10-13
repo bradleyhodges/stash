@@ -9,8 +9,15 @@ import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { createPublicId } from "@repo/database/records/identifiers";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+} from "@repo/design-system/components/tabs";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
-import { type ReactElement, useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
 import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { editableBudget } from "@/lib/wealth/budget-editor";
@@ -23,7 +30,9 @@ import { MoneyField } from "../forms/number-field";
 import { FREQUENCIES } from "../forms/recurring-amount";
 import { ListSelectField } from "../forms/select-field";
 import { BillRuleDialog } from "../matching/rule-dialog";
+import { BankLogo } from "../shared/bank-logo";
 import { TextLink } from "../shared/text-link";
+import { BudgetPayoffTab } from "./payoff-tab";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
 export function BudgetItemDialog({
@@ -94,6 +103,7 @@ export function BudgetItemDialog({
             submitLabel="Apply to budget"
             successMessage="Applied to your budget draft"
             dirty={dirty}
+            trackFormChanges={false}
             onOpen={() => {
                 editor.beginEdit();
                 const existing =
@@ -112,6 +122,12 @@ export function BudgetItemDialog({
                               accountId: sourceAccount ? null : entry.accountId,
                               fundingSourceKey: entry.fundingSourceKey,
                               priority: entry.priority ?? "flexible",
+                              ...(entry.source === "liability"
+                                  ? {
+                                        extraMonthlyPayment:
+                                            entry.extraMonthlyPayment ?? 0,
+                                    }
+                                  : {}),
                               ...(entry.budget
                                   ? { budget: editableBudget(entry.budget) }
                                   : {}),
@@ -183,7 +199,36 @@ export function BudgetItemDialog({
             description="Apply your changes here, then save the budget when you're ready."
         >
             {item && (
-                <>
+                <BudgetItemPanels
+                    payoff={
+                        entry?.loan && entry.amount === null ? (
+                            <p className="text-kumo-subtle text-sm">
+                                Set the scheduled repayment and cadence in{" "}
+                                <TextLink href={entry.href}>
+                                    Liabilities
+                                </TextLink>{" "}
+                                before adding an extra payment.
+                            </p>
+                        ) : entry?.loan ? (
+                            <BudgetPayoffTab
+                                loan={entry.loan}
+                                asOf={plan.asOf}
+                                currency={currency}
+                                savedExtra={
+                                    editor.draft?.base.entries.find(
+                                        (row) => row.id === entry.id,
+                                    )?.extraMonthlyPayment ??
+                                    entry.extraMonthlyPayment ??
+                                    0
+                                }
+                                extra={item.extraMonthlyPayment ?? 0}
+                                onChange={(extraMonthlyPayment) =>
+                                    update({ extraMonthlyPayment })
+                                }
+                            />
+                        ) : undefined
+                    }
+                >
                     {item.budget ? (
                         <>
                             <Field
@@ -277,7 +322,10 @@ export function BudgetItemDialog({
                                     ? "Liabilities"
                                     : "Income"}
                             </TextLink>
-                            . You can organise this item here.
+                            .{" "}
+                            {entry?.loan
+                                ? "Add an extra monthly payment in Accelerated payoff."
+                                : "You can organise this item here."}
                         </p>
                     )}
                     <FormGrid>
@@ -342,6 +390,26 @@ export function BudgetItemDialog({
                                         label: account.name,
                                     })),
                             ]}
+                            renderItem={(choice) => {
+                                const account = plan.accounts.find(
+                                    (account) => account.id === choice.value,
+                                );
+                                return (
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        {account && (
+                                            <BankLogo
+                                                src={account.institutionLogo}
+                                                containerClassName="size-5 rounded-full"
+                                                className="rounded-full"
+                                                iconClassName="size-3"
+                                            />
+                                        )}
+                                        <span className="truncate">
+                                            {choice.label}
+                                        </span>
+                                    </span>
+                                );
+                            }}
                             onValueChange={(value) =>
                                 update({ accountId: value })
                             }
@@ -430,8 +498,62 @@ export function BudgetItemDialog({
                             )}
                         </div>
                     )}
-                </>
+                </BudgetItemPanels>
             )}
         </EntryDialog>
+    );
+}
+
+function BudgetItemPanels({
+    children,
+    payoff,
+}: {
+    children: ReactNode;
+    payoff?: ReactNode;
+}) {
+    const [tab, setTab] = useState("details");
+    const reduced = useReducedMotion();
+    if (!payoff) return children;
+    return (
+        <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(String(value))}
+            className="gap-5"
+        >
+            <TabsList
+                variant="line"
+                className="w-full justify-start border-kumo-line border-b"
+            >
+                <TabsTrigger value="details" className="flex-none px-3!">
+                    Details
+                </TabsTrigger>
+                <TabsTrigger value="payoff" className="flex-none px-3!">
+                    Accelerated payoff
+                </TabsTrigger>
+            </TabsList>
+            <TabsContent
+                value="details"
+                keepMounted
+                className="space-y-5 [&[hidden]]:hidden"
+            >
+                {children}
+            </TabsContent>
+            <TabsContent
+                value="payoff"
+                keepMounted
+                className="[&[hidden]]:hidden"
+            >
+                <motion.div
+                    initial={false}
+                    animate={{
+                        opacity: tab === "payoff" ? 1 : 0,
+                        y: tab === "payoff" || reduced ? 0 : 3,
+                    }}
+                    transition={{ duration: reduced ? 0 : 0.16 }}
+                >
+                    {payoff}
+                </motion.div>
+            </TabsContent>
+        </Tabs>
     );
 }

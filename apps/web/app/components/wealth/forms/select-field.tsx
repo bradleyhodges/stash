@@ -110,6 +110,7 @@ export function ListSelectField({
     groupLabel,
     containerClassName,
     className,
+    renderItem,
     ...props
 }: Omit<SelectRootProps<string | null>, "items"> & {
     label: string;
@@ -121,6 +122,7 @@ export function ListSelectField({
     items: Choice[];
     containerClassName?: string;
     className?: string;
+    renderItem?: (item: Choice) => ReactNode;
 }) {
     const id = useId();
 
@@ -163,7 +165,16 @@ export function ListSelectField({
                     )}
                 >
                     {icon && icon}
-                    <SelectValue className="" />
+                    <SelectValue>
+                        {renderItem
+                            ? (value: string | null) => {
+                                  const item = items.find(
+                                      (item) => item.value === value,
+                                  );
+                                  return item ? renderItem(item) : null;
+                              }
+                            : undefined}
+                    </SelectValue>
                 </SelectTrigger>
 
                 <SelectContent position="popper" className="min-w-fit p-1">
@@ -178,7 +189,7 @@ export function ListSelectField({
                                     disabled={item.disabled}
                                     value={item.value}
                                 >
-                                    {item.label}
+                                    {renderItem ? renderItem(item) : item.label}
                                 </SelectItem>
                             ))}
                         </SelectGroup>
@@ -190,7 +201,7 @@ export function ListSelectField({
                                 disabled={item.disabled}
                                 value={item.value}
                             >
-                                {item.label}
+                                {renderItem ? renderItem(item) : item.label}
                             </SelectItem>
                         ))
                     )}

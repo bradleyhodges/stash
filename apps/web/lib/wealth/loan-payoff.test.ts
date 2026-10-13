@@ -13,6 +13,7 @@ import {
     previewBudgetDraft,
     setDraftItem,
 } from "./budget-editor";
+import { budgetPayoffComparison, payoffUnavailable } from "./budget-payoff";
 
 const loan: Liability = {
     id: "00000000000000000000000001",
@@ -44,6 +45,51 @@ const details = {
 };
 
 describe("loan payoff estimates", () => {
+    it("holds chart axes and saved comparisons steady while proposed payments change", () => {
+        const data = loanPayoffDetails(loan, details);
+        const before = budgetPayoffComparison(data, 100, 100, "2026-10-13");
+        const after = budgetPayoffComparison(data, 100, 300, "2026-10-13");
+        expect(after.horizon).toBe(before.horizon);
+        expect(after.ceiling).toBe(before.ceiling);
+        expect(after.saved).toEqual(before.saved);
+        expect(after.proposed?.months).toBeLessThan(
+            Number(before.proposed?.months),
+        );
+        for (const suggestion of after.suggestions) {
+            expect(suggestion.payment).toBeCloseTo(
+                data.scheduledMonthlyPayment + suggestion.extra,
+                2,
+            );
+            expect(suggestion.extra).toBeGreaterThan(100);
+        }
+    });
+    it("withholds amortization forecasts for interest-only, revolving and incomplete loans", () => {
+        const data = loanPayoffDetails(loan, details);
+        for (const incomplete of [
+            { ...data, repaymentType: "INTEREST_ONLY" },
+            { ...data, kind: "credit" as const },
+            { ...data, balance: null },
+            { ...data, annualRate: null },
+        ]) {
+            expect(payoffUnavailable(incomplete)).toBeTruthy();
+            const comparison = budgetPayoffComparison(
+                incomplete,
+                0,
+                200,
+                "2026-10-13",
+            );
+            expect(comparison.proposed).toBeNull();
+            expect(comparison.minimum).toBeNull();
+        }
+        expect(
+            budgetPayoffComparison(
+                { ...data, minimumMonthlyPayment: null },
+                0,
+                200,
+                "2026-10-13",
+            ).minimum,
+        ).toBeNull();
+    });
     it("updates a fortnightly budget and savings once, preserving the source payment and cancellation", () => {
         const base = allocateBudget(
             composeBudgetPlan(
