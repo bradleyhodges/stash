@@ -5,16 +5,10 @@ import { requireRow, type Transaction } from "../transaction";
 import type { Tables } from "../types/supabase";
 import { accountDisplayName } from "./account-name";
 import { portfolioFromRows } from "./read";
+import { wealthToday } from "./reporting-date";
 import { calculateWealthSummary } from "./summary";
 
-/** Fixed reporting timezone preserves existing dated wealth history. */
-export const wealthToday = (now = new Date()) =>
-    new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Australia/Perth",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-    }).format(now);
+export { wealthToday } from "./reporting-date";
 
 /** Read the portfolio on the same PostgreSQL transaction as its snapshot write. */
 export async function captureSnapshot(

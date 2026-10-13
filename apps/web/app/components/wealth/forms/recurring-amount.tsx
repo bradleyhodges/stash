@@ -28,10 +28,14 @@ export function FrequencyField({ value = "month" }: { value?: Frequency }) {
 export function RecurringAmount({
     frequency = "month",
     frequencyName = "frequency",
+    frequencyValue,
+    onFrequencyChange,
     ...props
 }: ComponentProps<typeof MoneyField> & {
     frequency?: Frequency;
     frequencyName?: string;
+    frequencyValue?: string;
+    onFrequencyChange?: (value: string) => void;
 }) {
     return (
         <MoneyField {...props}>
@@ -40,6 +44,8 @@ export function RecurringAmount({
                 label={`${props.label} frequency`}
                 showLabel={false}
                 defaultValue={frequency}
+                value={frequencyValue}
+                onValueChange={(value) => onFrequencyChange?.(value ?? "month")}
                 items={FREQUENCIES}
                 className="text-muted-foreground"
             />

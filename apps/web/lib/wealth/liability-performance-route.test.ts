@@ -1,0 +1,82 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { WealthAccessError } from "./security";
+
+const mocks = vi.hoisted(() => ({
+    user: vi.fn(),
+    read: vi.fn(),
+    report: vi.fn(),
+}));
+vi.mock("@/lib/wealth/server", () => ({
+    requireWealthUser: mocks.user,
+    reportWealthFailure: mocks.report,
+}));
+vi.mock("@repo/database/wealth/liability-performance-read", () => ({
+    readLiabilityPerformanceInputs: mocks.read,
+}));
+const { GET } = await import(
+    "../../app/api/wealth/liabilities/performance/route"
+);
+beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.user.mockResolvedValue("owner");
+    mocks.read.mockResolvedValue({
+        asOf: "2026-10-13",
+        loans: [],
+        observations: [],
+        payments: [],
+        monthlyExtras: {},
+    });
+});
+it("requires authentication before reading financial inputs", async () => {
+    mocks.user.mockRejectedValue(new WealthAccessError("Sign in", 401));
+    expect((await GET()).status).toBe(401);
+    expect(mocks.read).not.toHaveBeenCalled();
+});
+it("uses the session owner and prevents shared caching", async () => {
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(mocks.read).toHaveBeenCalledWith("owner");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("vary")).toBe("Cookie");
+    expect(await response.json()).toMatchObject({
+        asOf: "2026-10-13",
+        loans: [],
+        currencies: [],
+    });
+});
+it("returns public liability IDs and does not expose raw financial inputs", async () => {
+    mocks.read.mockResolvedValue({
+        asOf: "2026-10-13",
+        observations: [],
+        payments: [],
+        monthlyExtras: {},
+        loans: [
+            {
+                id: "00000000000000000000000001",
+                name: "Loan",
+                currency: "AUD",
+                type: "personal",
+                startBalance: 1200,
+                effectiveBalance: 1000,
+                interestRate: 0,
+                configuredInterestRate: 0,
+                paymentFrequencyKnown: true,
+                minimumPayment: 100,
+                frequency: "month",
+                startDate: "2026-01-01",
+            },
+        ],
+    });
+    const response = await GET();
+    const body = await response.json();
+    expect(body.loans[0].id).toMatch(/^liability_/);
+    expect(body.observations).toBeUndefined();
+    expect(body.payments).toBeUndefined();
+});
+it("reports failures without exposing database details", async () => {
+    mocks.read.mockRejectedValue(new Error("secret SQL diagnostics"));
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("secret");
+    expect(mocks.report).toHaveBeenCalledWith("liability_performance");
+});

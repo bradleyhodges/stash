@@ -1,189 +1,203 @@
 "use client";
 
 import {
-    type ChartConfig as BarChartConfig,
+    type ChartConfig,
     EChartsBarChart,
 } from "@repo/design-system/components/evilcharts/charts/echarts-bar-chart";
-import {
-    EChartsLineChart,
-    type ChartConfig as LineChartConfig,
-} from "@repo/design-system/components/evilcharts/charts/echarts-line-chart";
-import { cn } from "@repo/design-system/lib/utils";
-import dayjs from "dayjs";
+import { EChartsLineChart } from "@repo/design-system/components/evilcharts/charts/echarts-line-chart";
+import { useTheme } from "next-themes";
 import { useMemo } from "react";
-import type { WealthState } from "@/lib/wealth/types";
+import {
+    balanceChartTooltip,
+    compactAmount,
+    loanChartColour,
+    progressChartOptions,
+} from "@/lib/wealth/liability-chart-options";
+import type { LoanPerformance } from "@/lib/wealth/liability-performance";
 import { MetricsItem, MetricsItemTitle } from "../shared/metrics";
 
-const paydownChartConfig = {
-    current: {
-        label: "This week",
-        colors: { light: ["#171717"], dark: ["#fafafa"] },
-    },
-    previous: {
-        label: "Last week",
-        colors: { light: ["#d4d4d4"], dark: ["#525252"] },
-    },
-} satisfies LineChartConfig;
-
-export const AllLoansPaydownEstimationChart = ({
-    data,
+export function AllLoansPaydownEstimationChart({
+    loans,
+    asOf,
 }: {
-    data: Pick<WealthState, "summary" | "liabilities" | "pagination">;
-}) => {
-    // const chartData = useMemo(() => {
-    //     return data.liabilities.map((loan) => {
-    //         const numberOfPeriods = dayjs(loan.nextPaymentDate).diff(dayjs(loan.), "month");
-    //         const averageInterestPerPeriod
-
-    //         return {
-    //         slot: loan.name,
-    //         current: loan.startBalance - loan.currentBalance,
-    //         previous: loan.startBalance,
-    //     }});
-    // }, [data]);
-
-    const chartData = [
-        { slot: "2021", current: 14, previous: 34 },
-        { slot: "2022", current: 9, previous: 41 },
-        { slot: "2023", current: 18, previous: 37 },
-        { slot: "2024", current: 26, previous: 29 },
-        { slot: "2025", current: 31, previous: 24 },
-        { slot: "2026", current: 27, previous: 33 },
-        { slot: "2027", current: 19, previous: 45 },
-        { slot: "2028", current: 12, previous: 52 },
-        { slot: "2029", current: 16, previous: 47 },
-        { slot: "2030", current: 22, previous: 39 },
-        { slot: "2031", current: 15, previous: 44 },
-        { slot: "2032", current: 11, previous: 50 },
-        { slot: "2033", current: 17, previous: 43 },
-        { slot: "2034", current: 24, previous: 31 },
-        { slot: "2035", current: 20, previous: 26 },
-        { slot: "2036", current: 13, previous: 22 },
-        { slot: "2037", current: 21, previous: 28 },
-        { slot: "2038", current: 29, previous: 36 },
-        { slot: "2039", current: 34, previous: 42 },
-        { slot: "2040", current: 28, previous: 55 },
-    ];
-
+    loans: LoanPerformance[];
+    asOf: string;
+}) {
+    const { resolvedTheme } = useTheme();
+    const dark = resolvedTheme === "dark";
+    const options = useMemo(
+        () => progressChartOptions(loans, asOf, dark),
+        [loans, asOf, dark],
+    );
+    const hasHistory = loans.some((loan) => loan.history.length > 0);
     return (
-        <MetricsItem className="col-span-1! gap-3 lg:px-6 lg:py-4">
-            <MetricsItemTitle label="Loan payment progress" />
-
-            <div className="-mt-5 h-27.5 min-h-0 w-full flex-1">
-                <EChartsLineChart
-                    data={chartData}
-                    config={paydownChartConfig}
-                    xDataKey="slot"
-                    className="h-full w-full"
-                    curveType="linear"
+        <MetricsItem className="col-span-1! flex flex-col gap-3 lg:px-6 lg:py-4">
+            <MetricsItemTitle
+                label="Loan repayment progress"
+                help="Outstanding balances from establishment to expected payoff. Missing history is estimated between known balances using the observed average rate. Dashed lines begin with the current calendar year and continue through projected payoff."
+            />
+            <dd className="min-w-0 flex-1">
+                {hasHistory ? (
+                    <div className="h-44 w-full" aria-hidden="true">
+                        <EChartsLineChart
+                            data={[]}
+                            config={{}}
+                            chartOptions={options}
+                            animation={false}
+                            className="h-full w-full"
+                        />
+                    </div>
+                ) : (
+                    <p className="py-8 text-kumo-subtle text-sm">
+                        Add a loan balance to see repayment progress.
+                    </p>
+                )}
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-kumo-subtle text-xs">
+                    <span>Solid: past years</span>
+                    <span>Dashed: {asOf.slice(0, 4)} onward</span>
+                </div>
+                <ul
+                    aria-label="Loans shown"
+                    className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs"
                 >
-                    {/* <EChartsLineChart.Grid /> */}
-                    <EChartsLineChart.XAxis
-                        dataKey="slot"
-                        tickFormatter={(value, index) => {
-                            // Only show the first one, the last one, and every 3rd one in between
-                            if (
-                                index === 0 ||
-                                index === chartData.length - 1 ||
-                                index % 3 === 0
-                            ) {
-                                return value;
-                            }
-                            return "";
-                        }}
-                        axisLine={false}
-                        tickLine={false}
-                    />
-                    <EChartsLineChart.Tooltip />
-                    <EChartsLineChart.Line
-                        dataKey="previous"
-                        strokeVariant="dashed"
-                        strokeWidth={1.5}
-                        enableBufferLine
-                    />
-                    <EChartsLineChart.Line
-                        dataKey="current"
-                        strokeVariant="solid"
-                        strokeWidth={1.5}
-                    >
-                        <EChartsLineChart.ActiveDot />
-                    </EChartsLineChart.Line>
-                </EChartsLineChart>
-            </div>
+                    {loans.map((loan) => (
+                        <li
+                            key={loan.id}
+                            className="flex min-w-0 items-center gap-1.5"
+                        >
+                            <span
+                                aria-hidden="true"
+                                className="h-0.5 w-3 shrink-0"
+                                style={{
+                                    backgroundColor: loanChartColour(
+                                        loan.id,
+                                        dark,
+                                    ),
+                                }}
+                            />
+                            <span className="truncate">{loan.name}</span>
+                        </li>
+                    ))}
+                </ul>
+            </dd>
         </MetricsItem>
     );
-};
+}
 
-const breakdownChartConfig = {
+const breakdownConfig = {
     originalBalance: {
-        label: "Original Balance",
-        colors: {
-            light: ["#047857"],
-            dark: ["#10b981"],
-        },
+        label: "Original",
+        colors: { light: ["#a3a3a3"], dark: ["#a3a3a3"] },
     },
     currentBalance: {
-        label: "Current Balance",
-        colors: {
-            light: ["#be123c"],
-            dark: ["#f43f5e"],
-        },
+        label: "Remaining",
+        colors: { light: ["#047857"], dark: ["#34d399"] },
     },
-} satisfies BarChartConfig;
+    lifetimePayments: {
+        label: "Est. lifetime payments",
+        colors: { light: ["#737373"], dark: ["#d4d4d4"] },
+    },
+} satisfies ChartConfig;
 
-export const AllLoansBreakdownHistoryChart = ({
-    data,
+export function AllLoansBreakdownHistoryChart({
+    loans,
 }: {
-    data: Pick<WealthState, "summary" | "liabilities" | "pagination">;
-}) => {
-    // const chartData = useMemo(() => {
-    //     return data.liabilities.map((loan) => {
-    //         const numberOfPeriods = dayjs(loan.nextPaymentDate).diff(dayjs(loan.), "month");
-    //         const averageInterestPerPeriod
-
-    //         return {
-    //         slot: loan.name,
-    //         current: loan.startBalance - loan.currentBalance,
-    //         previous: loan.startBalance,
-    //     }});
-    // }, [data]);
-
-    const chartData = [
-        {
-            loan: "Fully Paid Loan A",
-            originalBalance: 10000,
-            currentBalance: 0,
-        },
-        { loan: "Loan B", originalBalance: 28500, currentBalance: 21521 },
-        { loan: "Loan C", originalBalance: 201661, currentBalance: 183591 },
-        { loan: "Loan D", originalBalance: 85454, currentBalance: 78508 },
-    ];
-
+    loans: LoanPerformance[];
+}) {
+    const { resolvedTheme } = useTheme();
+    const chartData = useMemo(
+        () =>
+            loans.map((loan) => ({
+                loan: loan.name,
+                originalBalance: loan.originalBalance,
+                currentBalance: loan.currentBalance,
+                lifetimePayments: loan.estimatedLifetimePayments,
+            })),
+        [loans],
+    );
+    const chartOptions = useMemo(
+        () => ({
+            tooltip: {
+                trigger: "axis",
+                confine: true,
+                formatter: balanceChartTooltip(loans),
+                backgroundColor:
+                    resolvedTheme === "dark" ? "#171717" : "#ffffff",
+                borderColor: resolvedTheme === "dark" ? "#404040" : "#e5e5e5",
+                textStyle: {
+                    color: resolvedTheme === "dark" ? "#fafafa" : "#171717",
+                    fontSize: 12,
+                },
+            },
+        }),
+        [loans, resolvedTheme],
+    );
     return (
-        <MetricsItem className="col-span-1! gap-3 lg:px-6 lg:py-4">
-            <MetricsItemTitle label="Loan payment progress" />
-
-            <div className="-mt-5 h-27.5 min-h-0 w-full flex-1">
-                <EChartsBarChart
-                    data={chartData}
-                    config={breakdownChartConfig}
-                    className="h-full w-full"
-                    stackType="stacked"
-                >
-                    {/* <EChartsBarChart.Grid /> */}
-                    <EChartsBarChart.Tooltip />
-                    <EChartsBarChart.Bar
-                        dataKey="originalBalance"
-                        variant="default"
-                        isClickable
-                    />
-                    <EChartsBarChart.Bar
-                        dataKey="currentBalance"
-                        variant="default"
-                        isClickable
-                    />
-                </EChartsBarChart>
-            </div>
+        <MetricsItem className="col-span-1! flex flex-col gap-3 lg:px-6 lg:py-4">
+            <MetricsItemTitle
+                label="Loan balances and lifetime cost"
+                help="Compare the original amount borrowed, today's outstanding principal and estimated total lifetime repayments, including interest. Hatching marks an estimate. Missing payoff or history inputs leave the lifetime bar unavailable."
+            />
+            <dd className="min-w-0 flex-1">
+                <div className="h-44 w-full" aria-hidden="true">
+                    <EChartsBarChart
+                        data={chartData}
+                        config={breakdownConfig}
+                        xDataKey="loan"
+                        className="h-full w-full"
+                        stackType="default"
+                        animation={false}
+                        chartOptions={chartOptions}
+                    >
+                        <EChartsBarChart.XAxis
+                            dataKey="loan"
+                            hideDots
+                            tickFormatter={(name) =>
+                                name.length > 15
+                                    ? `${name.slice(0, 14)}…`
+                                    : name
+                            }
+                        />
+                        <EChartsBarChart.YAxis
+                            hideDots
+                            tickFormatter={(value) =>
+                                compactAmount(Number(value))
+                            }
+                        />
+                        <EChartsBarChart.Bar dataKey="originalBalance" />
+                        <EChartsBarChart.Bar dataKey="currentBalance" />
+                        <EChartsBarChart.Bar
+                            dataKey="lifetimePayments"
+                            variant="hatched"
+                        />
+                    </EChartsBarChart>
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-kumo-subtle text-xs">
+                    <span>
+                        <span
+                            className="me-1 inline-block size-2 bg-neutral-400"
+                            aria-hidden="true"
+                        />
+                        Original
+                    </span>
+                    <span>
+                        <span
+                            className="me-1 inline-block size-2 bg-emerald-700 dark:bg-emerald-400"
+                            aria-hidden="true"
+                        />
+                        Remaining
+                    </span>
+                    <span>▨ Estimated lifetime</span>
+                </div>
+                {loans.some(
+                    (loan) => loan.estimatedLifetimePayments === null,
+                ) && (
+                    <p className="mt-2 text-kumo-subtle text-xs">
+                        Some lifetime estimates need more loan details. See
+                        assumptions below.
+                    </p>
+                )}
+            </dd>
         </MetricsItem>
     );
-};
+}

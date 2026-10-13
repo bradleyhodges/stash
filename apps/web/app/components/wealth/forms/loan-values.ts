@@ -15,6 +15,15 @@ export function readLoan(
         interestRate: fieldNumber(form, "interestRate"),
         minimumPayment: fieldNumber(form, "payment"),
         nextPaymentDate: fieldText(form, "nextPaymentDate") || null,
+        startDate: fieldText(form, "startDate") || null,
+        endDate: fieldText(form, "endDate") || null,
+        repaymentType: (fieldText(form, "repaymentType") ||
+            null) as LiabilityInput["repaymentType"],
+        rateType: (fieldText(form, "rateType") ||
+            null) as LiabilityInput["rateType"],
+        syncedFields: JSON.parse(
+            fieldText(form, "syncedFields") || "[]",
+        ) as LiabilityInput["syncedFields"],
         frequency: fieldText(form, "frequency") as Frequency,
         linkedAccountId,
         balanceSource:

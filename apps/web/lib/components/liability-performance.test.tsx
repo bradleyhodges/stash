@@ -1,0 +1,234 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LoanFields } from "../../app/components/wealth/forms/loan-fields";
+import { readLoan } from "../../app/components/wealth/forms/loan-values";
+import { LiabilityMetrics } from "../../app/components/wealth/liabilities/liabilities-metrics";
+import { buildLiabilityPerformance } from "../wealth/liability-performance";
+import type { BankLoanTerms } from "../wealth/types";
+
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "font-inter" } },
+}));
+vi.mock("@/lib/wealth/use-liability-performance", () => ({
+    useLiabilityPerformance: () => query,
+}));
+vi.mock(
+    "../../app/components/wealth/liabilities/liabilities-metrics-charts",
+    () => ({
+        AllLoansPaydownEstimationChart: () => null,
+        AllLoansBreakdownHistoryChart: () => null,
+    }),
+);
+
+const performance = buildLiabilityPerformance({
+    asOf: "2026-10-13",
+    loans: [
+        {
+            id: "loan",
+            name: "Home loan",
+            currency: "AUD",
+            type: "mortgage",
+            startBalance: 12000,
+            currentBalance: 6000,
+            effectiveBalance: 6000,
+            interestRate: 0,
+            configuredInterestRate: 0,
+            paymentFrequencyKnown: true,
+            minimumPayment: 500,
+            frequency: "month",
+            linkedAccountId: null,
+            balanceSource: "manual",
+            bankObservedAt: null,
+            bankFreshness: null,
+            startDate: "2025-10-13",
+        },
+    ],
+    observations: [],
+    payments: [],
+    monthlyExtras: {},
+});
+const query = {
+    data: performance as typeof performance | undefined,
+    error: null as Error | null,
+    refetch: vi.fn(),
+};
+const terms: BankLoanTerms = {
+    interestRate: 6.25,
+    startBalance: 12000,
+    startDate: "2025-10-13",
+    minimumPayment: 500,
+    frequency: "month",
+    repaymentType: "PRINCIPAL_AND_INTEREST",
+    rateType: "VARIABLE",
+    endDate: "2028-10-13",
+    observedAt: null,
+};
+let root: Root, container: HTMLDivElement;
+beforeEach(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    query.data = performance;
+    query.error = null;
+    vi.clearAllMocks();
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+function element<T extends Element>(selector: string): T {
+    const result = container.querySelector<T>(selector);
+    if (!result) throw new Error(`Expected element: ${selector}`);
+    return result;
+}
+const button = (label: string) =>
+    element<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+it("submits all locked loan terms and requires the establishment date", async () => {
+    await act(async () =>
+        root.render(
+            <form>
+                <LoanFields
+                    linkedAccountId="account"
+                    bankTerms={terms}
+                    bankBalance={-6000}
+                />
+            </form>,
+        ),
+    );
+    const form = element<HTMLFormElement>("form");
+    const data = new FormData(form);
+    expect(data.getAll("interestRate")).toEqual(["6.25"]);
+    expect(data.getAll("payment")).toEqual(["500"]);
+    expect(data.getAll("frequency")).toEqual(["month"]);
+    expect(data.get("startDate")).toBe("2025-10-13");
+    expect(JSON.parse(String(data.get("syncedFields")))).toHaveLength(7);
+    expect(readLoan(data, "AUD", "account")).toMatchObject({
+        interestRate: 6.25,
+        startDate: "2025-10-13",
+        minimumPayment: 500,
+        currentBalance: 6000,
+    });
+    await act(async () => button("Unlock loan start date").click());
+    expect(
+        container.querySelector<HTMLInputElement>(
+            'input[required][placeholder="DD/MM/YYYY"]',
+        ) ?? container.querySelector("input[required]"),
+    ).toBeTruthy();
+});
+it("displays the bank balance without rewriting the stored manual balance", async () => {
+    const loan = {
+        ...performance.loans[0],
+        ...{
+            startBalance: 12000,
+            type: "mortgage" as const,
+            balanceSource: "bank" as const,
+            frequency: "month" as const,
+            effectiveBalance: 5000,
+            currentBalance: 6000,
+            interestRate: 0,
+            minimumPayment: 500,
+            linkedAccountId: "account",
+            bankObservedAt: null,
+            bankFreshness: null,
+        },
+    };
+    await act(async () =>
+        root.render(
+            <form>
+                <LoanFields loan={loan} bankBalance={-5000} bankTracking />
+            </form>,
+        ),
+    );
+    const field = element<HTMLInputElement>('input[name="bankBalance"]');
+    expect(Number(field.value.replaceAll(",", ""))).toBe(5000);
+    expect(field.readOnly).toBe(true);
+    expect(
+        new FormData(element<HTMLFormElement>("form")).getAll("balance"),
+    ).toEqual(["6000"]);
+});
+it("unlocks the current value, allows manual edits and resumes sync on relink", async () => {
+    await act(async () =>
+        root.render(
+            <form>
+                <LoanFields linkedAccountId="account" bankTerms={terms} />
+            </form>,
+        ),
+    );
+    expect(button("Unlock interest rate").getAttribute("aria-pressed")).toBe(
+        "true",
+    );
+    await act(async () => button("Unlock interest rate").click());
+    const input = element<HTMLInputElement>('input[name="interestRate"]');
+    expect(input.matches(":disabled")).toBe(false);
+    expect(input.value).toBe("6.25");
+    const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+    )?.set;
+    if (!setter) throw new Error("Expected native input setter");
+    await act(async () => {
+        setter.call(input, "5.5");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(
+        new FormData(element<HTMLFormElement>("form")).get("interestRate"),
+    ).toBe("5.5");
+    await act(async () => button("Sync interest rate").click());
+    expect(
+        new FormData(element<HTMLFormElement>("form")).get("interestRate"),
+    ).toBe("6.25");
+});
+it("does not lose manual text while changing the linked account", async () => {
+    await act(async () =>
+        root.render(
+            <form>
+                <LoanFields linkedAccountId="account" bankTerms={terms} />
+            </form>,
+        ),
+    );
+    const input = element<HTMLInputElement>('input[name="loanName"]');
+    input.value = "My home loan";
+    await act(async () =>
+        root.render(
+            <form>
+                <LoanFields
+                    linkedAccountId="another"
+                    bankTerms={{ ...terms, interestRate: 7 }}
+                />
+            </form>,
+        ),
+    );
+    expect(new FormData(element<HTMLFormElement>("form")).get("loanName")).toBe(
+        "My home loan",
+    );
+    expect(
+        new FormData(element<HTMLFormElement>("form")).get("interestRate"),
+    ).toBe("7");
+});
+it("renders real principal progress and accessible estimate details", async () => {
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.textContent).toContain("50%");
+    expect(container.textContent).toContain("$6,000");
+    expect(container.textContent).toContain("13 Oct 2027");
+    expect(container.textContent).toContain("Estimated lifetime payments");
+    expect(container.textContent).not.toContain("10.7%");
+});
+it("provides distinct empty, loading and retry states", async () => {
+    query.data = undefined;
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+        "Loading loan history",
+    );
+    query.error = new Error("Loan history could not be loaded.");
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.querySelector('[role="alert"]')).toBeTruthy();
+    await act(async () => element<HTMLButtonElement>("button").click());
+    expect(query.refetch).toHaveBeenCalledOnce();
+    query.data = { ...performance, loans: [] };
+    query.error = null;
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.textContent).toContain("Add your first liability");
+});

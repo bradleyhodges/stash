@@ -1,0 +1,179 @@
+import { dateLabel, money } from "./format";
+import type {
+    LoanPerformance,
+    PerformancePoint,
+} from "./liability-performance";
+
+const lightColours = ["#047857", "#0369a1", "#a16207", "#be123c"];
+const darkColours = ["#34d399", "#38bdf8", "#fbbf24", "#fb7185"];
+export function loanChartColour(id: string, dark: boolean) {
+    let hash = 0;
+    for (const character of id)
+        hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+    return (dark ? darkColours : lightColours)[hash % lightColours.length];
+}
+
+const escapeHtml = (value: string) =>
+    value.replace(
+        /[&<>"']/g,
+        (character) =>
+            ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+            })[character] ?? character,
+    );
+const object = (value: unknown): Record<string, unknown> =>
+    value !== null && typeof value === "object"
+        ? (value as Record<string, unknown>)
+        : {};
+const sourceLabels: Record<PerformancePoint["source"], string> = {
+    original: "Original balance",
+    observed: "Recorded balance",
+    payment: "Recorded payment",
+    inferred: "Estimated history",
+    carried: "Latest known balance",
+    projected: "Projected balance",
+};
+export const compactAmount = (value: number) =>
+    new Intl.NumberFormat("en-AU", {
+        notation: "compact",
+        maximumFractionDigits: 1,
+    }).format(value);
+
+/** A time axis preserves real spacing when observations fall between monthly anniversaries. */
+export function progressChartOptions(
+    loans: LoanPerformance[],
+    asOf: string,
+    dark: boolean,
+) {
+    const boundary = `${Number(asOf.slice(0, 4)) - 1}-12-31`;
+    const currency = loans[0]?.currency ?? "AUD";
+    const axisColour = dark ? "#a3a3a3" : "#737373";
+    const series = loans.flatMap((loan) => {
+        const colour = loanChartColour(loan.id, dark);
+        const history = loan.history.filter((point) => point.date <= boundary);
+        const outlook = [
+            ...loan.history.filter((point) => point.date >= boundary),
+            ...loan.forecast.filter((point) => point.date > asOf),
+        ];
+        return [history, outlook].map((points, index) => ({
+            id: `${loan.id}-${index}`,
+            name: loan.name,
+            type: "line",
+            smooth: false,
+            connectNulls: false,
+            showSymbol: points.length === 1,
+            symbol: "circle",
+            symbolSize: 5,
+            data: points.map((point) => ({
+                value: [point.date, point.balance] as [string, number],
+                loanId: loan.id,
+                source: point.source,
+                interestRate: point.interestRate,
+            })),
+            lineStyle: {
+                color: colour,
+                width: 1.7,
+                type: index ? "dashed" : "solid",
+            },
+            itemStyle: { color: colour },
+            areaStyle: {
+                color: {
+                    type: "linear",
+                    x: 0,
+                    y: 0,
+                    x2: 0,
+                    y2: 1,
+                    colorStops: [
+                        { offset: 0, color: `${colour}${index ? "18" : "35"}` },
+                        { offset: 1, color: `${colour}00` },
+                    ],
+                },
+            },
+            emphasis: { focus: "series" },
+            animation: false,
+        }));
+    });
+    return {
+        animation: false,
+        grid: { left: 4, right: 12, top: 12, bottom: 4, containLabel: true },
+        xAxis: {
+            type: "time",
+            splitNumber: 4,
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: {
+                color: axisColour,
+                hideOverlap: true,
+                formatter: "{yyyy}",
+            },
+            splitLine: { show: false },
+        },
+        yAxis: {
+            type: "value",
+            min: 0,
+            splitNumber: 3,
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: { color: axisColour, formatter: compactAmount },
+            splitLine: {
+                show: true,
+                lineStyle: { color: dark ? "#ffffff12" : "#0000000c" },
+            },
+        },
+        tooltip: {
+            trigger: "axis",
+            confine: true,
+            backgroundColor: dark ? "#171717" : "#ffffff",
+            borderColor: dark ? "#404040" : "#e5e5e5",
+            padding: 10,
+            textStyle: { color: dark ? "#fafafa" : "#171717", fontSize: 12 },
+            formatter: (params: unknown) => {
+                const entries = (Array.isArray(params) ? params : [params]).map(
+                    object,
+                );
+                const rows: string[] = [];
+                let date = "";
+                const seen = new Set<string>();
+                for (const entry of entries) {
+                    const point = object(entry.data),
+                        value = point.value;
+                    if (
+                        !Array.isArray(value) ||
+                        typeof value[0] !== "string" ||
+                        typeof value[1] !== "number"
+                    )
+                        continue;
+                    date = value[0];
+                    const name = String(entry.seriesName ?? "Loan");
+                    const key = `${point.loanId}:${value[0]}:${value[1]}`;
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    const label =
+                        sourceLabels[
+                            point.source as PerformancePoint["source"]
+                        ] ?? "Balance";
+                    rows.push(
+                        `<div style="margin-top:6px"><strong>${escapeHtml(name)}</strong><br/>${label}: ${escapeHtml(money(value[1], currency))}</div>`,
+                    );
+                }
+                return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(dateLabel(date))}</strong>${rows.join("")}</div>`;
+            },
+        },
+        series,
+    };
+}
+
+export function balanceChartTooltip(loans: LoanPerformance[]) {
+    return (params: unknown) => {
+        const entry = object(Array.isArray(params) ? params[0] : params);
+        const index =
+            typeof entry.dataIndex === "number" ? entry.dataIndex : -1;
+        const loan = loans[index];
+        if (!loan) return "";
+        return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(loan.name)}</strong><br/>Original: ${escapeHtml(money(loan.originalBalance, loan.currency))}<br/>Remaining: ${escapeHtml(money(loan.currentBalance, loan.currency))}<br/>Estimated lifetime payments: ${escapeHtml(money(loan.estimatedLifetimePayments, loan.currency))}</div>`;
+    };
+}

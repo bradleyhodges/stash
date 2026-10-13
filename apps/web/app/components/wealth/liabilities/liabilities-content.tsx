@@ -16,10 +16,9 @@ export function LiabilitiesContent({
     const { query, setPage } = useLiabilities();
     const data = query.data;
 
-    console.log(data);
-
     return (
         <>
+            <LiabilityMetrics />
             {!data ? (
                 <LoadState
                     error={query.error}
@@ -27,7 +26,6 @@ export function LiabilitiesContent({
                 />
             ) : (
                 <>
-                    <LiabilityMetrics data={data} />
                     <LiabilitiesTable
                         rows={data.liabilities}
                         pagination={data.pagination.liabilities}
