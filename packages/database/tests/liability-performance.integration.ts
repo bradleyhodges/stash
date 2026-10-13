@@ -171,14 +171,21 @@ async function main() {
                 date: "2026-10-01",
             });
             const [paymentObservation] = await sql<
-                { balance: string; date: string }[]
-            >`select balance,date from public.liability_observation where liability_id=${manual} and source='payment'`;
+                {
+                    balance: string;
+                    date: string;
+                    interest_rate: string | null;
+                }[]
+            >`select balance,date,interest_rate from public.liability_observation where liability_id=${manual} and source='payment'`;
             assert.equal(Number(paymentObservation.balance), 89900);
             assert.equal(paymentObservation.date, "2026-10-01");
+            assert.equal(paymentObservation.interest_rate, null);
             const [currentObservation] = await sql<
-                { balance: string }[]
-            >`select balance from public.liability_observation where liability_id=${manual} and source='manual' order by observed_at desc limit 1`;
+                { balance: string; interest_rate: string; is_today: boolean }[]
+            >`select balance,interest_rate,date=(now() at time zone 'Australia/Perth')::date as is_today from public.liability_observation where liability_id=${manual} and source='manual' order by observed_at desc limit 1`;
             assert.equal(Number(currentObservation.balance), 89900);
+            assert.equal(Number(currentObservation.interest_rate), 7);
+            assert.equal(currentObservation.is_today, true);
             const [security] = await sql<
                 { rls: boolean; anon: boolean; authenticated: boolean }[]
             >`select relrowsecurity as rls,has_table_privilege('anon','public.liability_observation','SELECT') as anon,has_table_privilege('authenticated','public.liability_observation','SELECT') as authenticated from pg_class where oid='public.liability_observation'::regclass`;
