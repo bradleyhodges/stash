@@ -19,6 +19,7 @@ export interface BudgetAssignment {
     accountId: string | null;
     fundingSourceKey: string | null;
     priority?: BudgetPriority;
+    extraMonthlyPayment?: number;
 }
 export interface SavingsAllocation {
     id: string;
@@ -41,6 +42,7 @@ export type PlanAccount = Pick<
     | "institutionLogo"
 >;
 export type RoutedEntry = PlanEntry & {
+    extraMonthlyPayment?: number;
     priority?: BudgetPriority;
     matching?: BillMatchingStatus;
     category: string;

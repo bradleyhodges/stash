@@ -27,6 +27,15 @@ export function allocateBudget(
     const assigned = new Map(assignments.map((row) => [row.sourceKey, row]));
     const entries: RoutedEntry[] = plan.entries.map((entry) => {
         const assignment = assigned.get(entry.id);
+        const extra =
+            entry.source === "liability"
+                ? (assignment?.extraMonthlyPayment ?? 0)
+                : 0;
+        const amount =
+            entry.loan && entry.amount !== null
+                ? entry.loan.scheduledAmount +
+                  (extra * 12) / ANNUAL_PAYMENTS[entry.frequency]
+                : entry.amount;
         const accountId =
             entry.source === "employment" || entry.source === "rental"
                 ? (incomeAccounts[entry.id] ?? null)
@@ -39,6 +48,14 @@ export function allocateBudget(
                 : undefined;
         return {
             ...entry,
+            amount,
+            monthlyAmount:
+                amount === null
+                    ? null
+                    : (amount * ANNUAL_PAYMENTS[entry.frequency]) / 12,
+            ...(entry.source === "liability"
+                ? { extraMonthlyPayment: extra }
+                : {}),
             links: {
                 ...entry.links,
                 source: recordLink(entry.source, entry.sourceId),
@@ -53,7 +70,7 @@ export function allocateBudget(
             priority: assignment?.priority ?? "flexible",
             category:
                 assignment?.category ?? defaultBudgetCategory(entry.source),
-            merchant: assignment?.merchant ?? "",
+            merchant: assignment?.merchant?.trim() || entry.loan?.lender || "",
             accountId:
                 entry.source === "employment" || entry.source === "rental"
                     ? (incomeAccounts[entry.id] ?? null)
@@ -64,6 +81,36 @@ export function allocateBudget(
                     : null,
         };
     });
+    // Rebuild from source amounts so reapplying assignments to a draft cannot double a top-up.
+    const expenses = entries.filter(
+        (entry) =>
+            entry.active &&
+            entry.currency === "AUD" &&
+            entry.direction === "expense",
+    );
+    const monthlyExpenses =
+        cents(
+            expenses.reduce(
+                (sum, entry) => sum + (entry.monthlyAmount ?? 0),
+                0,
+            ),
+        ) / 100;
+    plan = {
+        ...plan,
+        monthlyExpenses,
+        annualExpenses:
+            cents(
+                expenses.reduce(
+                    (sum, entry) =>
+                        sum +
+                        (entry.amount ?? 0) * ANNUAL_PAYMENTS[entry.frequency],
+                    0,
+                ),
+            ) / 100,
+        monthlyAvailable: plan.incomplete
+            ? null
+            : (cents(plan.monthlyIncome) - cents(monthlyExpenses)) / 100,
+    };
     const resolved: ResolvedAllocation[] = allocations.map((allocation) => {
         const goal = goals.find((g) => g.id === allocation.goalId);
         const remaining = goal

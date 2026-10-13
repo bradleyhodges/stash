@@ -341,6 +341,7 @@ export type Database = {
                 Row: {
                     account_id: string | null;
                     category: string;
+                    extra_monthly_payment: number;
                     funding_source_key: string | null;
                     id: string;
                     merchant: string;
@@ -352,6 +353,7 @@ export type Database = {
                 Insert: {
                     account_id?: string | null;
                     category: string;
+                    extra_monthly_payment?: number;
                     funding_source_key?: string | null;
                     id?: string;
                     merchant?: string;
@@ -363,6 +365,7 @@ export type Database = {
                 Update: {
                     account_id?: string | null;
                     category?: string;
+                    extra_monthly_payment?: number;
                     funding_source_key?: string | null;
                     id?: string;
                     merchant?: string;

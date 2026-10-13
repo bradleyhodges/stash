@@ -12,6 +12,7 @@ import { allocateBudget } from "./allocations";
 import { composeBudgetPlan } from "./compose";
 import { readBudgetEditor } from "./editor-read";
 import type { BudgetPriority } from "./editor-types";
+import { loanPayoffDetails } from "./loan-payoff";
 
 /** Complete, owner-scoped plan. Only cached bank balances are read; no provider calls or RPCs. */
 export async function readBudgetPlan(
@@ -33,6 +34,7 @@ export async function readBudgetPlan(
         allocations,
         goals,
         categories,
+        loanDetails,
     ] = await Promise.all([
         collectRows((from, to) =>
             client
@@ -115,6 +117,19 @@ export async function readBudgetPlan(
                 .abortSignal(queryTimeout(signal)),
         ),
         readTransactionCategories(user, client, signal),
+        collectRows((from, to) =>
+            client
+                .from("redbark_account_details")
+                .select(
+                    "account_id,payload,observed_at,redbark_account!redbark_account_details_user_redbark_id_account_id_fkey!inner(user,deleted_at)",
+                )
+                .eq("redbark_account.user", user)
+                .is("redbark_account.deleted_at", null)
+                .is("deleted_at", null)
+                .order("account_id")
+                .range(from, to)
+                .abortSignal(queryTimeout(signal)),
+        ),
     ]);
     // Shared employer names are only accessible through this owner's employment references.
     const ids = [
@@ -153,6 +168,12 @@ export async function readBudgetPlan(
     const ownedProperties = new Map(
         properties.map((p) => [p.id, p.name ?? "Property"]),
     );
+    const detailsByAccount = new Map(
+        loanDetails.map((details) => [details.account_id, details]),
+    );
+    const accountsById = new Map(
+        accounts.map((account) => [account.id, account]),
+    );
     const plan = composeBudgetPlan(
         {
             budgets: budgets.map(
@@ -171,14 +192,26 @@ export async function readBudgetPlan(
                 const property = ownedProperties.get(r.property_id);
                 return property === undefined ? [] : [rentalDto(r, property)];
             }),
-            liabilities: debts.map((loan) => ({
-                ...liabilityDto(loan, accounts),
-                paymentFrequencyKnown:
-                    loan.wealth_frequency !== null ||
-                    ["week", "fortnight", "month", "annum"].includes(
-                        loan.min_payment_freq ?? "",
+            liabilities: debts.map((loan) => {
+                const dto = liabilityDto(loan, accounts);
+                const details = detailsByAccount.get(loan.linked_account ?? "");
+                return {
+                    ...dto,
+                    payoff: loanPayoffDetails(
+                        dto,
+                        details?.payload,
+                        details?.observed_at,
+                        loan.wealth_interest_rate ?? loan.interest_rate_annum,
+                        accountsById.get(loan.linked_account ?? "")
+                            ?.institution ?? null,
                     ),
-            })),
+                    paymentFrequencyKnown:
+                        loan.wealth_frequency !== null ||
+                        ["week", "fortnight", "month", "annum"].includes(
+                            loan.min_payment_freq ?? "",
+                        ),
+                };
+            }),
         },
         asOf,
     );
@@ -204,6 +237,7 @@ export async function readBudgetPlan(
             accountId: a.account_id,
             fundingSourceKey: a.funding_source_key,
             priority: a.priority as BudgetPriority,
+            extraMonthlyPayment: a.extra_monthly_payment,
         })),
         allocations.map(
             (a): SavingsAllocation => ({

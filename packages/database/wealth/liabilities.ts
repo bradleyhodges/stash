@@ -1,4 +1,5 @@
 import "server-only";
+import { defaultBudgetCategory } from "../budget/categories";
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type SqlRow, type Transaction } from "../transaction";
@@ -27,11 +28,12 @@ export async function saveLiability(
 ) {
     if (data.balanceSource === "bank" && !data.linkedAccountId)
         throw new DomainError("Choose a bank account for automatic balances");
+    let lender: string | null = null;
     if (data.linkedAccountId) {
         // Match the normalized currency exposed by readBankAccounts; Redbark may use lowercase.
         const account = await sql<
-            { currency: string }[]
-        >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency
+            { currency: string; institution_name: string | null }[]
+        >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency,a.institution_name
             from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user}
             left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
             where a.id=${data.linkedAccountId} and a."user"=${user} and a.deleted_at is null`;
@@ -39,6 +41,7 @@ export async function saveLiability(
             throw new DomainError(
                 "Linked account is unavailable or uses another currency",
             );
+        lender = account[0].institution_name?.trim() || null;
         const duplicate =
             await sql`select id from public.liability where "user"=${user} and deleted_at is null and linked_account=${data.linkedAccountId} and id is distinct from ${id ?? null} limit 1`;
         if (duplicate.length)
@@ -88,12 +91,6 @@ export async function saveLiability(
         linked_account: data.linkedAccountId,
         balance_source: data.balanceSource,
     };
-    if (id)
-        return requireRow(
-            await sql<
-                { id: string }[]
-            >`update public.liability set ${sql(values)},modified_at=now() where id=${id} and "user"=${user} returning id`,
-        ).id;
     const type = {
         vehicle: "car",
         credit: "credit_card",
@@ -101,11 +98,23 @@ export async function saveLiability(
         personal: "loan",
         other: "other",
     }[data.type];
-    return requireRow(
-        await sql<
-            { id: string }[]
-        >`insert into public.liability ${sql({ ...values, user, start_balance: data.startBalance, type })} returning id`,
-    ).id;
+    const savedId = id
+        ? requireRow(
+              await sql<
+                  { id: string }[]
+              >`update public.liability set ${sql(values)},modified_at=now() where id=${id} and "user"=${user} returning id`,
+          ).id
+        : requireRow(
+              await sql<
+                  { id: string }[]
+              >`insert into public.liability ${sql({ ...values, user, start_balance: data.startBalance, type })} returning id`,
+          ).id;
+    if (lender)
+        await sql`insert into public.budget_assignment("user",source_key,category,merchant)
+            values(${user},${`liability:${savedId}`},${defaultBudgetCategory("liability")},${lender})
+            on conflict("user",source_key) do update set merchant=excluded.merchant,updated_at=now()
+            where btrim(budget_assignment.merchant)=''`;
+    return savedId;
 }
 
 export async function archiveLiability(

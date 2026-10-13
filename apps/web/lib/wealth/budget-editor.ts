@@ -77,6 +77,9 @@ export function createBudgetDraft(
                     : entry.accountId,
             fundingSourceKey: entry.fundingSourceKey,
             priority: entry.priority ?? DEFAULT_BUDGET_PRIORITY,
+            ...(entry.source === "liability"
+                ? { extraMonthlyPayment: entry.extraMonthlyPayment ?? 0 }
+                : {}),
             ...(entry.budget ? { budget: editableBudget(entry.budget) } : {}),
         }),
     );

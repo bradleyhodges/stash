@@ -119,8 +119,18 @@ export async function saveEditorItems(
                 );
         }
     }
-    if (command.items.length)
-        await sql`insert into public.budget_assignment ${sql(command.items.map((i) => ({ user, source_key: i.sourceKey, category: i.category, merchant: i.merchant, account_id: i.accountId, funding_source_key: i.fundingSourceKey, priority: i.priority })))} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,priority=excluded.priority,updated_at=now()`;
+    if (command.items.length) {
+        const saved = await sql<
+            { source_key: string; extra_monthly_payment: number }[]
+        >`
+            select source_key,extra_monthly_payment from public.budget_assignment
+            where "user"=${user} and source_key in ${sql(command.items.map((item) => item.sourceKey))}`;
+        const extras = new Map(
+            saved.map((row) => [row.source_key, row.extra_monthly_payment]),
+        );
+        // Older clients do not send a top-up; preserve it when they edit routing or priority.
+        await sql`insert into public.budget_assignment ${sql(command.items.map((i) => ({ user, source_key: i.sourceKey, category: i.category, merchant: i.merchant, account_id: i.accountId, funding_source_key: i.fundingSourceKey, priority: i.priority, extra_monthly_payment: i.extraMonthlyPayment ?? extras.get(i.sourceKey) ?? 0 })))} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,priority=excluded.priority,extra_monthly_payment=excluded.extra_monthly_payment,updated_at=now()`;
+    }
     for (const rule of command.matchingRules ?? [])
         await saveBillRuleInTransaction(sql, user, rule);
     const available = await availableBudgetCategories(

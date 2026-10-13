@@ -39,7 +39,7 @@ export interface BudgetEditorState {
     showCategoryTotals: boolean;
     showCents: boolean;
 }
-/** Linked sources carry routing only; their amounts remain owned by their source. */
+/** Source payments remain owned by their source; a loan top-up belongs to this budget. */
 export interface BudgetEditorItem extends BudgetAssignment {
     priority: BudgetPriority;
     budget?: Budget;

@@ -1,6 +1,7 @@
 import type { Employment, RentalIncome } from "../income/types";
 import { recordHref, recordLink } from "../records/links";
 import type { Budget, Liability } from "../wealth/types";
+import { type LoanPayoffDetails, loanPayoffDetails } from "./loan-payoff";
 import { ANNUAL_PAYMENTS, recurringSchedule } from "./schedule";
 import type {
     BudgetPlan,
@@ -13,7 +14,10 @@ export interface PlanInputs {
     budgets: Budget[];
     employments: Employment[];
     rentals: RentalIncome[];
-    liabilities: (Liability & { paymentFrequencyKnown?: boolean })[];
+    liabilities: (Liability & {
+        paymentFrequencyKnown?: boolean;
+        payoff?: LoanPayoffDetails;
+    })[];
 }
 const payFrequencies = {
     w: "week",
@@ -166,6 +170,7 @@ export function composeBudgetPlan(
             source: "liability",
             name: loan.name,
             detail: "Loan repayment · principal and interest",
+            loan: loan.payoff ?? loanPayoffDetails(loan, null),
             href: recordHref("liability", loan.id),
             links: {
                 source: recordLink("liability", loan.id),

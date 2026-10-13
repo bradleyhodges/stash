@@ -34,6 +34,7 @@ export const budgetEditorItemSchema = z
         accountId: z.string().min(1).max(128).nullable(),
         fundingSourceKey: budgetSourceKeySchema.nullable(),
         priority: budgetPrioritySchema,
+        extraMonthlyPayment: budgetMoneySchema.optional(),
         budget: z
             .strictObject({
                 id: z.string().min(1).max(128),
@@ -53,6 +54,15 @@ export const budgetEditorItemSchema = z
             .optional(),
     })
     .superRefine((item, ctx) => {
+        if (
+            item.extraMonthlyPayment &&
+            !item.sourceKey.startsWith("liability:")
+        )
+            ctx.addIssue({
+                code: "custom",
+                path: ["extraMonthlyPayment"],
+                message: "Extra payments are only available for liabilities",
+            });
         if (item.budget && item.sourceKey !== `budget:${item.budget.id}`)
             ctx.addIssue({
                 code: "custom",

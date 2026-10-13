@@ -1,5 +1,6 @@
 import type { RecordLink } from "../records/links";
 import type { Budget, Frequency } from "../wealth/types";
+import type { LoanPayoffDetails } from "./loan-payoff";
 
 export type PlanSource = "employment" | "rental" | "liability" | "budget";
 export type PlanFrequency =
@@ -38,6 +39,7 @@ export interface PlanEntry {
     issue: string | null;
     /** Only manual entries can be edited in Budget. */
     budget?: Budget;
+    loan?: LoanPayoffDetails;
 }
 export interface BudgetPlan {
     asOf: string;
