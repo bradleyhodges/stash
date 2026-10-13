@@ -218,11 +218,17 @@ export function LoanFields({
                     <FormGrid>
                         {synced(
                             "startBalance",
-                            "Original amount borrowed",
+                            values.loanType === "credit"
+                                ? "Credit limit"
+                                : "Original amount borrowed",
                             { startBalance: values.startBalance },
                             <MoneyField
                                 name="startBalance"
-                                label="Original amount borrowed"
+                                label={
+                                    values.loanType === "credit"
+                                        ? "Credit limit"
+                                        : "Original amount borrowed"
+                                }
                                 value={values.startBalance}
                                 onChange={(event) =>
                                     change(
@@ -230,7 +236,7 @@ export function LoanFields({
                                         event.currentTarget.value,
                                     )
                                 }
-                                help="Enter the total amount you initially borrowed, not the amount you currently owe."
+                                help={`Enter ${values.loanType === "credit" ? "your card's credit limit" : "the amount you initially borrowed"}, not the amount you currently owe.`}
                             />,
                         )}
 

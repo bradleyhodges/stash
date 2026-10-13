@@ -32,7 +32,7 @@ export function LiabilitiesTable({
                         style={
                             {
                                 "--cols-wide":
-                                    "minmax(220px,1.4fr) minmax(120px,180px) minmax(100px,150px) minmax(120px,180px) minmax(140px,200px) 140px",
+                                    "minmax(220px,1.4fr) minmax(120px,180px) minmax(100px,150px) minmax(120px,180px) minmax(140px,240px) 140px",
                                 "--row-h": "3rem",
                                 "--cols-narrow": "minmax(0,1fr) auto",
                             } as React.CSSProperties

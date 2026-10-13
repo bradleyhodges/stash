@@ -83,7 +83,7 @@ export function LoanDialog({
             onSubmit={(form, requestId) => {
                 const liability = readLoan(
                     form,
-                    fieldText(form, "currency"),
+                    "AUD", // fieldText(form, "currency") ?? currency,
                     fieldText(form, "linkedAccountId") || null,
                 );
                 return save(

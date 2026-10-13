@@ -82,7 +82,7 @@ export function LiabilitiesRow({
 
                 <span className="hidden font-medium xl:block">
                     {loan.linkedAccountId ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex max-w-fit grow-0 items-center gap-2">
                             <div className="relative size-7 shrink-0 grow-0">
                                 <BankLogo
                                     src={loan.bankLogo}
@@ -101,7 +101,8 @@ export function LiabilitiesRow({
                                     />
                                 </div>
                             </div>
-                            <span>
+
+                            <span className="truncate text-ellipsis">
                                 {accounts.find(
                                     (account) =>
                                         account.id === loan.linkedAccountId,
@@ -109,7 +110,7 @@ export function LiabilitiesRow({
                             </span>
                         </div>
                     ) : (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap text-kumo-subtle text-xs">
+                        <span className="inline-flex items-center gap-1 text-ellipsis whitespace-nowrap text-kumo-subtle text-xstruncate">
                             No linked account
                         </span>
                     )}

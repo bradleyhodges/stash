@@ -605,6 +605,27 @@ describe("guided wealth forms", () => {
         ).toBe(0);
     });
 
+    it("formats a controlled amount when a linked value arrives after mount", async () => {
+        function Amount({ value }: { value: string }) {
+            return (
+                <fieldset disabled={value !== ""}>
+                    <MoneyField
+                        name="startBalance"
+                        label="Original amount borrowed"
+                        value={value}
+                        onChange={() => undefined}
+                    />
+                </fieldset>
+            );
+        }
+        await act(async () => root.render(<Amount value="" />));
+        const input = element<HTMLInputElement>('input[name="startBalance"]');
+        expect(input.value).toBe("");
+        await act(async () => root.render(<Amount value="201660.98" />));
+        expect(input.value).toBe("201,660.98");
+        expect(input.matches(":disabled")).toBe(true);
+    });
+
     it("formats initial money and parses the displayed value on submit", async () => {
         await act(async () =>
             root.render(

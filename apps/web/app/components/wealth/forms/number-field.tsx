@@ -1,5 +1,6 @@
 "use client";
 
+import { maskitoTransform } from "@maskito/core";
 import { useMaskito } from "@maskito/react";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
@@ -83,6 +84,8 @@ export function NumberField({
         [decimals, grouped],
     );
     const maskedRef = useMaskito({ options });
+    const value = maskedControlValue(props.value, options);
+    const defaultValue = maskedControlValue(props.defaultValue, options);
     const inputRef = useCallback(
         (input: HTMLInputElement | null) => {
             maskedRef(input);
@@ -129,6 +132,10 @@ export function NumberField({
                                 className,
                             )}
                             ref={inputRef}
+                            {...(value === undefined ? {} : { value })}
+                            {...(defaultValue === undefined
+                                ? {}
+                                : { defaultValue })}
                             onInput={(event) => {
                                 const input = event.currentTarget;
                                 input.setCustomValidity(
@@ -169,4 +176,13 @@ export function NumberField({
             )}
         </Field>
     );
+}
+
+/** Maskito only reformats typed input, so controlled values have to be masked first. */
+function maskedControlValue(
+    value: string | number | readonly string[] | undefined,
+    options: Parameters<typeof maskitoTransform>[1],
+) {
+    if (typeof value !== "string" && typeof value !== "number") return value;
+    return maskitoTransform(String(value), options);
 }
