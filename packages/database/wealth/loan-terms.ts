@@ -41,6 +41,27 @@ const frequencies: Record<string, Frequency> = {
     P1Y: "year",
 };
 
+/** Card purchase rates can be repeated for balance transfers; distinct or tiered rates need user input. */
+function fallbackRate(rates: Record<string, unknown>[]): number | undefined {
+    const purchases = rates.filter((entry) => entry.rate_type === "PURCHASE");
+    const candidates = purchases.length
+        ? purchases
+        : rates.filter(
+              (entry) =>
+                  entry.rate_type === "FIXED" || entry.rate_type === "VARIABLE",
+          );
+    if (
+        candidates.some(
+            (entry) =>
+                entry.tiers != null &&
+                (!Array.isArray(entry.tiers) || entry.tiers.length > 0),
+        )
+    )
+        return undefined;
+    const values = new Set(candidates.map((entry) => decimal(entry.rate, 1)));
+    return values.size === 1 ? values.values().next().value : undefined;
+}
+
 /** Invalid individual fields stay unavailable; repayments require a supported cadence. */
 export function parseBankLoanTerms(
     payload: unknown,
@@ -49,7 +70,10 @@ export function parseBankLoanTerms(
     const source = object(payload),
         loan = object(source.loan_details);
     const result: BankLoanTerms = { observedAt };
-    const rate = decimal(source.lending_rate, 1);
+    const rates = Array.isArray(source.lending_rates)
+        ? source.lending_rates.map(object)
+        : [];
+    const rate = decimal(source.lending_rate, 1) ?? fallbackRate(rates);
     if (rate !== undefined) result.interestRate = Math.round(rate * 1e10) / 1e8;
     const amount = money(loan.original_loan_amount);
     if (amount !== undefined) result.startBalance = amount;
@@ -57,6 +81,8 @@ export function parseBankLoanTerms(
         end = date(loan.loan_end_date);
     if (start) result.startDate = start;
     if (end && (!start || end >= start)) result.endDate = end;
+    const nextPaymentDate = date(loan.next_instalment_date);
+    if (nextPaymentDate) result.nextPaymentDate = nextPaymentDate;
     const minimum = money(loan.min_instalment_amount),
         frequency = frequencies[String(loan.repayment_frequency)];
     if (minimum !== undefined && frequency) {
@@ -68,16 +94,28 @@ export function parseBankLoanTerms(
         loan.repayment_type === "INTEREST_ONLY"
     )
         result.repaymentType = loan.repayment_type;
-    const rates = Array.isArray(source.lending_rates)
-        ? source.lending_rates.map(object)
-        : [];
-    const matching =
-        rates.find(
-            (entry) => rate !== undefined && decimal(entry.rate, 1) === rate,
-        ) ?? (rates.length === 1 ? rates[0] : undefined);
-    if (matching?.rate_type === "FIXED" || matching?.rate_type === "VARIABLE")
-        result.rateType = matching.rate_type;
-    return availableLoanFields(result).length ? result : null;
+    const matching = rates.filter(
+        (entry) => rate !== undefined && decimal(entry.rate, 1) === rate,
+    );
+    const rateTypes = new Set(matching.map((entry) => entry.rate_type));
+    const rateType =
+        rateTypes.size === 1 ? rateTypes.values().next().value : undefined;
+    if (rateType === "FIXED" || rateType === "VARIABLE")
+        result.rateType = rateType;
+    const purposes = new Set(rates.map((entry) => entry.loan_purpose));
+    const purpose =
+        purposes.size === 1 ? purposes.values().next().value : undefined;
+    if (
+        purpose === "OWNER_OCCUPIED" ||
+        purpose === "INVESTMENT" ||
+        purpose === "UNCONSTRAINED"
+    )
+        result.loanPurpose = purpose;
+    return availableLoanFields(result).length ||
+        nextPaymentDate ||
+        result.loanPurpose
+        ? result
+        : null;
 }
 
 /** Minimum payment and frequency share one sync switch. */

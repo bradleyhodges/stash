@@ -34,6 +34,9 @@ export interface BankLoanTerms {
     startBalance?: number;
     startDate?: string;
     endDate?: string;
+    /** Suggested schedule anchor on add; not an ongoing field sync. */
+    nextPaymentDate?: string;
+    loanPurpose?: "OWNER_OCCUPIED" | "INVESTMENT" | "UNCONSTRAINED";
     minimumPayment?: number;
     frequency?: Frequency;
     repaymentType?: LoanRepaymentType;

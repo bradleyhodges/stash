@@ -15,6 +15,7 @@ const terms: BankLoanTerms = {
     frequency: "fortnight",
     repaymentType: "PRINCIPAL_AND_INTEREST",
     observedAt: "2026-10-13T00:00:00Z",
+    nextPaymentDate: "2026-10-31",
 };
 it("auto-fills and locks available lender fields when a new loan is linked", () => {
     const state = linkLoanForm(createLoanForm(), "account", terms);
@@ -25,6 +26,77 @@ it("auto-fills and locks available lender fields when a new loan is linked", () 
         minimumPayment: "200",
         frequency: "fortnight",
     });
+});
+it("fills terms that arrive after account selection", () => {
+    const waiting = linkLoanForm(createLoanForm(), "account", null);
+    const loaded = linkLoanForm(waiting, "account", terms);
+    expect(loanFormValues(loaded)).toMatchObject({
+        interestRate: "6.25",
+        minimumPayment: "200",
+        nextPaymentDate: "2026-10-31",
+    });
+    expect(loaded.syncedFields).toContain("interestRate");
+});
+it("preserves values entered manually before bank details arrive", () => {
+    const waiting = linkLoanForm(createLoanForm(), "account", null);
+    const edited = updateLoanField(
+        updateLoanField(waiting, "interestRate", "5.5"),
+        "nextPaymentDate",
+        "2026-11-01",
+    );
+    const loaded = linkLoanForm(edited, "account", terms);
+    expect(loanFormValues(loaded)).toMatchObject({
+        interestRate: "5.5",
+        nextPaymentDate: "2026-11-01",
+    });
+    expect(loaded.syncedFields).not.toContain("interestRate");
+});
+it("does not carry one account's automatic loan terms into another account", () => {
+    const first = linkLoanForm(createLoanForm(), "account", terms);
+    const second = linkLoanForm(first, "card", {
+        interestRate: 17.99,
+        observedAt: null,
+    });
+    expect(loanFormValues(second)).toMatchObject({
+        interestRate: "17.99",
+        minimumPayment: "",
+        frequency: "month",
+        startDate: "",
+        nextPaymentDate: "",
+    });
+});
+it("fills the selected account's name and debt type without replacing manual choices", () => {
+    const linked = linkLoanForm(createLoanForm(), "card", terms, {
+        loanName: "My card",
+        loanType: "credit",
+    });
+    expect(loanFormValues(linked)).toMatchObject({
+        loanName: "My card",
+        loanType: "credit",
+    });
+    const edited = updateLoanField(linked, "loanName", "Travel card");
+    const next = linkLoanForm(edited, "another", null, {
+        loanName: "Another account",
+        loanType: "personal",
+    });
+    expect(loanFormValues(next)).toMatchObject({
+        loanName: "Travel card",
+        loanType: "personal",
+    });
+});
+it("treats an edited repayment cadence as a manual payment override", () => {
+    const waiting = updateLoanField(createLoanForm(), "frequency", "week");
+    const loaded = linkLoanForm(waiting, "account", terms);
+    expect(loanFormValues(loaded).frequency).toBe("week");
+    expect(loaded.syncedFields).not.toContain("minimumPayment");
+});
+it("does not replace an explicitly selected debt type when lender details arrive", () => {
+    const waiting = linkLoanForm(createLoanForm(), "account", null);
+    const edited = updateLoanField(waiting, "loanType", "other");
+    const loaded = linkLoanForm(edited, "account", terms, {
+        loanType: "mortgage",
+    });
+    expect(loanFormValues(loaded).loanType).toBe("other");
 });
 it("unlocking retains the effective value and prevents later provider updates", () => {
     const linked = linkLoanForm(createLoanForm(), "account", terms);
@@ -72,6 +144,13 @@ it("minimum repayment and frequency unlock together", () => {
         frequency: "fortnight",
     });
     expect(state.syncedFields).not.toContain("minimumPayment");
+});
+it("ignores input formatting events from locked bank values", () => {
+    const state = linkLoanForm(createLoanForm(), "account", {
+        ...terms,
+        startBalance: 12000,
+    });
+    expect(updateLoanField(state, "startBalance", "12,000")).toBe(state);
 });
 it("preserves stored manual overrides when the previous account's terms are unavailable", () => {
     const state = createLoanForm({

@@ -10,7 +10,13 @@ import type { Liability } from "../wealth/types";
 
 const payload = {
     lending_rate: "0.0629",
-    lending_rates: [{ rate: "0.0629", rate_type: "VARIABLE" }],
+    lending_rates: [
+        {
+            rate: "0.0629",
+            rate_type: "VARIABLE",
+            loan_purpose: "OWNER_OCCUPIED",
+        },
+    ],
     loan_details: {
         original_start_date: "2021-05-31",
         loan_end_date: "2051-05-31",
@@ -18,6 +24,7 @@ const payload = {
         min_instalment_amount: "1183.48",
         repayment_frequency: "P1M",
         repayment_type: "PRINCIPAL_AND_INTEREST",
+        next_instalment_date: "2026-10-31",
     },
 };
 test("provider loan fields validate independently and retain major amounts and percent rates", () => {
@@ -27,6 +34,8 @@ test("provider loan fields validate independently and retain major amounts and p
     assert.equal(terms?.startDate, "2021-05-31");
     assert.equal(terms?.minimumPayment, 1183.48);
     assert.equal(terms?.frequency, "month");
+    assert.equal(terms?.loanPurpose, "OWNER_OCCUPIED");
+    assert.equal(terms?.nextPaymentDate, "2026-10-31");
     assert.equal(availableLoanFields(terms).length, 7);
     const bad = parseBankLoanTerms({
         lending_rate: "Infinity",
@@ -43,6 +52,109 @@ test("provider loan fields validate independently and retain major amounts and p
     assert.equal(bad?.minimumPayment, undefined);
     assert.equal(bad?.frequency, undefined);
     assert.equal(bad?.endDate, "2051-05-31");
+});
+
+test("uses an unambiguous purchase rate without confusing interest cadence with repayments", () => {
+    const terms = parseBankLoanTerms({
+        lending_rate: null,
+        loan_details: null,
+        lending_rates: [
+            {
+                rate: "0.1799",
+                rate_type: "PURCHASE",
+                application_frequency: "P1M",
+            },
+            { rate: "0.1799", rate_type: "PURCHASE" },
+            { rate: "0.2199", rate_type: "CASH_ADVANCE" },
+        ],
+    });
+    assert.deepEqual(terms, { interestRate: 17.99, observedAt: null });
+});
+
+test("does not choose between conflicting, tiered or promotional fallback rates", () => {
+    for (const lending_rates of [
+        [
+            { rate: "0.1799", rate_type: "PURCHASE" },
+            { rate: "0", rate_type: "PURCHASE" },
+        ],
+        [
+            {
+                rate: "0.1799",
+                rate_type: "PURCHASE",
+                tiers: [{ minimum_value: 1000 }],
+            },
+        ],
+        [
+            { rate: "0.1799", rate_type: "PURCHASE" },
+            { rate: "invalid", rate_type: "PURCHASE" },
+        ],
+        [{ rate: "0.2199", rate_type: "CASH_ADVANCE" }],
+        [{ rate: "0", rate_type: "INTRODUCTORY" }],
+    ])
+        assert.equal(parseBankLoanTerms({ lending_rates }), null);
+});
+
+test("prefers the account's explicit rate and only derives an unambiguous rate type", () => {
+    assert.equal(
+        parseBankLoanTerms({
+            ...payload,
+            lending_rates: [{ rate: "0.05", rate_type: "VARIABLE" }],
+        })?.interestRate,
+        6.29,
+    );
+    assert.equal(
+        parseBankLoanTerms({
+            lending_rates: [{ rate: "0.05", rate_type: "VARIABLE" }],
+        })?.interestRate,
+        5,
+    );
+    assert.equal(
+        parseBankLoanTerms({
+            lending_rate: "0.05",
+            lending_rates: [
+                { rate: "0.05", rate_type: "VARIABLE" },
+                { rate: "0.05", rate_type: "FIXED" },
+            ],
+        })?.rateType,
+        undefined,
+    );
+});
+
+test("keeps a valid next repayment date even when no syncable terms are supplied", () => {
+    assert.deepEqual(
+        parseBankLoanTerms({
+            loan_details: { next_instalment_date: "2026-10-31" },
+        }),
+        { nextPaymentDate: "2026-10-31", observedAt: null },
+    );
+    assert.equal(
+        parseBankLoanTerms({
+            loan_details: { next_instalment_date: "2026-02-30" },
+        }),
+        null,
+    );
+});
+
+test("does not infer a single loan purpose from mixed or missing provider purposes", () => {
+    for (const purpose of ["INVESTMENT", undefined, "unknown"]) {
+        assert.equal(
+            parseBankLoanTerms({
+                lending_rates: [
+                    {
+                        rate: "0.05",
+                        rate_type: "VARIABLE",
+                        loan_purpose: "OWNER_OCCUPIED",
+                    },
+                    {
+                        rate: "0.05",
+                        rate_type: "VARIABLE",
+                        loan_purpose: purpose,
+                    },
+                ],
+            })?.loanPurpose,
+            undefined,
+        );
+    }
 });
 test("explicit field locks are authoritative and missing bank data never overwrites a manual value", () => {
     const base = {

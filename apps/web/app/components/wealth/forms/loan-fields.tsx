@@ -41,12 +41,19 @@ export function LoanFields({
     bankBalance?: number | null;
     bankTracking?: boolean;
 }) {
-    const [state, setState] = useState(() => createLoanForm(loan));
+    const [state, setState] = useState(() =>
+        createLoanForm(loan, { loanName: name, loanType: type }),
+    );
     const [manualBalance, setManualBalance] = useState(
         String(loan?.currentBalance ?? ""),
     );
     if (state.accountId !== linkedAccountId || state.terms !== bankTerms)
-        setState(linkLoanForm(state, linkedAccountId, bankTerms));
+        setState(
+            linkLoanForm(state, linkedAccountId, bankTerms, {
+                loanName: name,
+                loanType: type,
+            }),
+        );
     const values = loanFormValues(state);
     const available = availableLoanFields(bankTerms);
     const linkedBalance =
@@ -90,7 +97,10 @@ export function LoanFields({
             <Field
                 name="loanName"
                 label="Loan name"
-                defaultValue={loan?.name ?? name}
+                value={values.loanName}
+                onChange={(event) =>
+                    change("loanName", event.currentTarget.value)
+                }
                 placeholder="e.g. Vehicle finance"
                 maxLength={160}
                 required
@@ -99,7 +109,8 @@ export function LoanFields({
                 <SelectField
                     name="loanType"
                     label="Debt type"
-                    defaultValue={loan?.type ?? type}
+                    value={values.loanType}
+                    onValueChange={(value) => change("loanType", value)}
                 >
                     <option value="mortgage">Mortgage</option>
                     <option value="vehicle">Vehicle finance</option>
@@ -182,7 +193,8 @@ export function LoanFields({
                     name="nextPaymentDate"
                     label="Next repayment date"
                     type="date"
-                    defaultValue={loan?.nextPaymentDate ?? ""}
+                    value={values.nextPaymentDate}
+                    onValueChange={(value) => change("nextPaymentDate", value)}
                     hint="Adds this loan to your bills calendar. The repayment already counts in Budget."
                 />
             </FormGrid>

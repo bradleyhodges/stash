@@ -79,6 +79,11 @@ export function LoanDialog({
                     setBalanceSource(value ? "bank" : "manual");
                 }}
                 help="Link the loan account itself, not the account you pay from. This prevents counting the same debt twice."
+                hint={
+                    !loan && selectedAccount
+                        ? "Available details are filled in below. Enter any missing values from your statement."
+                        : undefined
+                }
             >
                 <option value="">No bank account — track manually</option>
                 {loan?.linkedAccountId &&
@@ -97,6 +102,18 @@ export function LoanDialog({
             </AccountSelectField>
             <LoanFields
                 loan={loan}
+                name={selectedAccount?.name}
+                type={
+                    selectedAccount?.type === "credit-card"
+                        ? "credit"
+                        : selectedAccount?.type === "loan" &&
+                            (selectedAccount.loanTerms?.loanPurpose ===
+                                "OWNER_OCCUPIED" ||
+                                selectedAccount.loanTerms?.loanPurpose ===
+                                    "INVESTMENT")
+                          ? "mortgage"
+                          : undefined
+                }
                 linkedAccountId={accountId || null}
                 bankTerms={
                     selectedAccount?.loanTerms ??

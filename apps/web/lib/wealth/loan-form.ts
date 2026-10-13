@@ -2,27 +2,42 @@ import { availableLoanFields } from "@repo/database/wealth/loan-terms";
 import {
     type BankLoanTerms,
     type Liability,
+    type LiabilityKind,
     LOAN_SYNCED_FIELDS,
     type LoanSyncedField,
 } from "./types";
 
-export type LoanFormValues = Record<LoanSyncedField | "frequency", string>;
+export type LoanFormValues = Record<
+    LoanSyncedField | "frequency" | "loanName" | "loanType" | "nextPaymentDate",
+    string
+>;
+type ManualField = Exclude<keyof LoanFormValues, "frequency">;
+interface LoanDefaults {
+    loanName?: string;
+    loanType?: LiabilityKind;
+}
 export interface LoanFormState {
     accountId: string | null;
     terms: BankLoanTerms | null;
     values: LoanFormValues;
     syncedFields: LoanSyncedField[];
-    manualFields: LoanSyncedField[];
+    manualFields: ManualField[];
 }
 
-export function createLoanForm(loan?: Liability): LoanFormState {
+export function createLoanForm(
+    loan?: Liability,
+    defaults: LoanDefaults = {},
+): LoanFormState {
     return {
         accountId: loan?.linkedAccountId ?? null,
         terms: loan?.bankLoanTerms ?? null,
         values: {
-            interestRate: String(loan?.interestRate ?? 0),
+            loanName: loan?.name ?? defaults.loanName ?? "",
+            loanType: loan?.type ?? defaults.loanType ?? "personal",
+            nextPaymentDate: loan?.nextPaymentDate ?? "",
+            interestRate: String(loan?.interestRate ?? ""),
             startBalance: String(loan?.startBalance ?? ""),
-            minimumPayment: String(loan?.minimumPayment ?? 0),
+            minimumPayment: String(loan?.minimumPayment ?? ""),
             frequency: loan?.frequency ?? "month",
             startDate: loan?.startDate ?? "",
             endDate: loan?.endDate ?? "",
@@ -31,15 +46,25 @@ export function createLoanForm(loan?: Liability): LoanFormState {
         },
         syncedFields: loan?.syncedFields ?? [],
         manualFields: loan
-            ? LOAN_SYNCED_FIELDS.filter(
-                  (field) => !loan.syncedFields?.includes(field),
-              )
+            ? [
+                  ...LOAN_SYNCED_FIELDS.filter(
+                      (field) => !loan.syncedFields?.includes(field),
+                  ),
+                  "loanName",
+                  "loanType",
+                  "nextPaymentDate",
+              ]
             : [],
     };
 }
 
 export function loanFormValues(state: LoanFormState): LoanFormValues {
     const values = { ...state.values };
+    if (
+        !state.manualFields.includes("nextPaymentDate") &&
+        state.terms?.nextPaymentDate
+    )
+        values.nextPaymentDate = state.terms.nextPaymentDate;
     for (const field of availableLoanFields(state.terms)) {
         if (!state.syncedFields.includes(field)) continue;
         values[field] = String(state.terms?.[field] ?? values[field]);
@@ -54,17 +79,49 @@ export function linkLoanForm(
     state: LoanFormState,
     accountId: string | null,
     terms: BankLoanTerms | null,
+    defaults: LoanDefaults = {},
 ): LoanFormState {
     const fields = availableLoanFields(terms);
+    const values = loanFormValues(state);
+    if (accountId && accountId !== state.accountId) {
+        const empty = createLoanForm(undefined, defaults).values;
+        for (const field of Object.keys(values) as (keyof LoanFormValues)[]) {
+            if (
+                !state.manualFields.includes(
+                    field === "frequency" ? "minimumPayment" : field,
+                )
+            )
+                values[field] = empty[field];
+        }
+    }
+    if (
+        accountId &&
+        !state.manualFields.includes("loanName") &&
+        defaults.loanName !== undefined
+    )
+        values.loanName = defaults.loanName;
+    if (
+        accountId &&
+        !state.manualFields.includes("loanType") &&
+        defaults.loanType !== undefined
+    )
+        values.loanType = defaults.loanType;
     return {
         ...state,
         accountId,
         terms,
-        values: loanFormValues(state),
+        values,
         syncedFields: !accountId
             ? []
             : accountId === state.accountId
-              ? state.syncedFields
+              ? [
+                    ...new Set([
+                        ...state.syncedFields,
+                        ...fields.filter(
+                            (field) => !state.manualFields.includes(field),
+                        ),
+                    ]),
+                ]
               : fields.filter((field) => !state.manualFields.includes(field)),
     };
 }
@@ -93,5 +150,11 @@ export function updateLoanField(
     field: keyof LoanFormValues,
     value: string,
 ): LoanFormState {
-    return { ...state, values: { ...state.values, [field]: value } };
+    const manualField = field === "frequency" ? "minimumPayment" : field;
+    if (state.syncedFields.some((item) => item === manualField)) return state;
+    return {
+        ...state,
+        values: { ...loanFormValues(state), [field]: value },
+        manualFields: [...new Set([...state.manualFields, manualField])],
+    };
 }

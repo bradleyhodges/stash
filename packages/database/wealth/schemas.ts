@@ -349,6 +349,10 @@ const bankLoanTerms = z.object({
     startBalance: money.optional(),
     startDate: date.optional(),
     endDate: date.optional(),
+    nextPaymentDate: date.optional(),
+    loanPurpose: z
+        .enum(["OWNER_OCCUPIED", "INVESTMENT", "UNCONSTRAINED"])
+        .optional(),
     minimumPayment: money.optional(),
     frequency: frequency.optional(),
     repaymentType: z

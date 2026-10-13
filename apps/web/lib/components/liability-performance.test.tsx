@@ -190,7 +190,13 @@ it("does not lose manual text while changing the linked account", async () => {
         ),
     );
     const input = element<HTMLInputElement>('input[name="loanName"]');
-    input.value = "My home loan";
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(input, "My home loan");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await act(async () =>
         root.render(
             <form>
