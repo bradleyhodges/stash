@@ -1,18 +1,58 @@
 /** Schema and fixture writes stay inside one rollback-only transaction. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { inTransaction, transactionClient } from "../transaction";
 import { recordLiabilityPayment, saveLiability } from "../wealth/liabilities";
 import type { LiabilityInput } from "../wealth/types";
 
 async function main() {
     process.loadEnvFile("../../apps/web/.env");
+    const migrationDirectory = "../setup/supabase/migrations";
+    const migrations = readdirSync(migrationDirectory).filter((name) =>
+        /^\d+_liability_performance\.sql$/.test(name),
+    );
+    assert.equal(
+        migrations.length,
+        1,
+        "Expected exactly one liability performance migration",
+    );
+    const migration = readFileSync(
+        join(migrationDirectory, migrations[0]),
+        "utf8",
+    );
+    const backfillStart = migration.indexOf("with available as (");
+    const backfillEnd = migration.indexOf(
+        "\nselect public.capture_liability_bank_observations(id)",
+        backfillStart,
+    );
+    assert.ok(
+        backfillStart >= 0 && backfillEnd > backfillStart,
+        "Expected the metadata backfill statement",
+    );
+    const backfill = migration.slice(backfillStart, backfillEnd);
+    const ownerScope =
+        "where l.deleted_at is null and upper(coalesce(b.currency,a.currency))=l.currency";
+    assert.equal(
+        backfill.split(ownerScope).length,
+        2,
+        "Backfill ownership scope must be unambiguous",
+    );
+    const fixtureBackfill = backfill.replace(
+        ownerScope,
+        `${ownerScope} and l."user"=$1 and l.id in ($2,$3)`,
+    );
     const db = transactionClient(),
         rollback = Symbol("rollback");
     let verified = false;
+    let deployedSchema = false;
     try {
         await inTransaction(async (sql) => {
+            const [schema] = await sql<
+                { deployed: boolean }[]
+            >`select to_regclass('public.liability_observation') is not null as deployed`;
+            deployedSchema = schema.deployed;
             const user = randomUUID(),
                 other = randomUUID();
             for (const owner of [user, other])
@@ -47,12 +87,10 @@ async function main() {
             const [dated] = await sql<
                 { id: string }[]
             >`insert into public.liability("user",name,type,start_balance,start_date,linked_account,balance_source) values(${user},'Dated','loan',90000,'2019-01-01',${datedAccount.id},'bank') returning id`;
-            await sql.unsafe(
-                readFileSync(
-                    "../setup/supabase/migrations/20261013041624_liability_performance.sql",
-                    "utf8",
-                ),
-            );
+            if (!schema.deployed) await sql.unsafe(migration);
+            // Rehearse the deployed-schema path too: only these disposable fixtures can be backfilled.
+            await sql`update public.liability set start_date=case when id=${legacy.id} then null else start_date end,end_date=null,repayment_type=null,rate_type=null,synced_fields='{}' where "user"=${user} and id in (${legacy.id},${dated.id})`;
+            await sql.unsafe(fixtureBackfill, [user, legacy.id, dated.id]);
             const [backfilled] = await sql<
                 {
                     start_date: string;
@@ -204,7 +242,7 @@ async function main() {
     }
     assert.ok(verified);
     console.log(
-        "Liability terms, sync, durable observation dates, payment balances and access grants verified. Migration and fixtures rolled back.",
+        `Liability terms, sync, durable observation dates, payment balances and access grants verified against ${deployedSchema ? "deployed" : "temporary"} schema. All test writes rolled back.`,
     );
 }
 main().catch((error) => {
