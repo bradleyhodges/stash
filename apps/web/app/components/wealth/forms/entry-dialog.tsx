@@ -10,6 +10,7 @@ import {
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconPlus } from "@tabler/icons-react";
 import {
     type ComponentProps,
@@ -61,8 +62,10 @@ export function EntryDialog({
     initiallyOpen = false,
     url,
     returnUrl,
+    className,
+    fieldsetClassName,
 }: {
-    title: string;
+    title: string | ReactNode;
     description?: ReactNode;
     trigger?: ReactElement;
     children: ReactNode;
@@ -82,6 +85,8 @@ export function EntryDialog({
     /** Selection dialogs can exclude transient search controls from their dirty state. */
     trackFormChanges?: boolean;
     successMessage?: string;
+    className?: string;
+    fieldsetClassName?: string;
 } & EntryDialogControl) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
@@ -224,10 +229,12 @@ export function EntryDialog({
                     <DialogTitle className="font-semibold text-[16px]">
                         {title}
                     </DialogTitle>
+
                     {description && (
                         <DialogDescription>{description}</DialogDescription>
                     )}
                 </DialogHeader>
+
                 <form
                     ref={attachForm}
                     onChange={(event) => readCurrency(event.currentTarget)}
@@ -256,10 +263,18 @@ export function EntryDialog({
                     }}
                     className="flex min-h-0 flex-1 flex-col"
                 >
-                    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+                    <div
+                        className={cn(
+                            "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6",
+                            className,
+                        )}
+                    >
                         <fieldset
                             disabled={pending}
-                            className="space-y-6 disabled:opacity-70"
+                            className={cn(
+                                "space-y-6 disabled:opacity-70",
+                                fieldsetClassName,
+                            )}
                         >
                             <NestedDialog value={true}>
                                 <FormCurrency value={currency}>
@@ -276,6 +291,7 @@ export function EntryDialog({
                             </p>
                         )}
                     </div>
+
                     <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
                         <Button
                             ref={feedback.button}

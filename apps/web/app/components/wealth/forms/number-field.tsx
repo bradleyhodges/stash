@@ -19,25 +19,31 @@ type FieldProps = ComponentProps<typeof Field>;
 export function MoneyField({
     allowCents = true,
     currency: explicitCurrency,
+    appearAsText = false,
     ...props
 }: {
     allowCents?: boolean;
     currency?: string;
     children?: ReactNode;
     topLevelClassName?: string;
-} & Omit<FieldProps, "children">) {
+    appearAsText?: boolean;
+} & Omit<FieldProps, "children"> & {
+        appearAsText?: boolean;
+    }) {
     const formCurrency = useContext(FormCurrency);
     const currency = explicitCurrency ?? formCurrency;
     const symbol =
         new Intl.NumberFormat("en-AU", { style: "currency", currency })
             .formatToParts(0)
             .find((part) => part.type === "currency")?.value ?? currency;
+
     return (
         <NumberField
             required
             min={0}
             decimals={allowCents ? 2 : 0}
             prefix={symbol}
+            appearAsText={appearAsText}
             {...props}
         />
     );
@@ -61,6 +67,7 @@ export function NumberField({
     min,
     max,
     onInput,
+    appearAsText = false,
     ...props
 }: Omit<FieldProps, "children" | "type"> & {
     children?: ReactNode;
@@ -69,6 +76,7 @@ export function NumberField({
     suffix?: string;
     decimals?: number;
     grouped?: boolean;
+    appearAsText?: boolean;
 }) {
     const options = useMemo(
         () => numberMask(decimals, grouped),
@@ -84,6 +92,7 @@ export function NumberField({
         },
         [maskedRef, label, min, max],
     );
+
     return (
         <Field
             label={label}
@@ -108,7 +117,10 @@ export function NumberField({
                             type="text"
                             inputMode={decimals ? "decimal" : "numeric"}
                             className={cn(
-                                "peer h-9 text-[16px]! tabular-nums",
+                                "peer h-9 tabular-nums",
+                                appearAsText
+                                    ? "pointer-events-none! border-none! bg-transparent! shadow-none! ring-0!"
+                                    : "bg-white",
                                 prefix &&
                                     (prefix.length > 1 ? "ps-14" : "ps-7"),
                                 suffix && "pe-14",
@@ -147,6 +159,7 @@ export function NumberField({
                             </span>
                         )}
                     </div>
+
                     {children && (
                         <div className="-ms-px max-w-[52%] shrink-0 [&_button]:h-9 [&_button]:rounded-s-none [&_button]:shadow-none [&_select]:h-9 [&_select]:rounded-s-none [&_select]:shadow-none">
                             {children}

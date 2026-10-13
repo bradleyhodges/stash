@@ -17,9 +17,11 @@ import { PaymentDialog } from "./payment-dialog";
 export function LiabilitiesRow({
     loan,
     accounts,
+    currency,
 }: {
     loan: Liability;
     accounts: WealthState["accounts"];
+    currency: WealthState["reportingCurrency"];
 }) {
     return (
         <div className="relative border-b border-b-kumo-line/60 last:border-0">
@@ -35,7 +37,7 @@ export function LiabilitiesRow({
                     </span>
                 </span>
 
-                <span className="hidden flex-row items-center gap-1 text-kumo-subtle xl:flex">
+                <span className="hidden flex-row items-center gap-1 xl:flex">
                     <span>{money(loan.effectiveBalance, loan.currency)}</span>
 
                     {loan.balanceSource === "bank" && (
@@ -64,16 +66,21 @@ export function LiabilitiesRow({
                     )}
                 </span>
 
-                <span className="hidden text-kumo-subtle tabular-nums xl:block">
+                <span className="hidden text-kumo-subtle xl:block">
                     {percent(loan.interestRate, 2)} p.a.
                 </span>
 
-                <span className="hidden font-medium tabular-nums xl:block">
-                    {money(loan.minimumPayment, loan.currency)}/
-                    {FREQUENCY_LABELS_SINGULAR[loan.frequency].toLowerCase()}
+                <span className="hidden font-medium text-kumo-subtle xl:block">
+                    {money(loan.minimumPayment, loan.currency)}
+                    <span className="text-xs">
+                        {" / "}
+                        {FREQUENCY_LABELS_SINGULAR[
+                            loan.frequency
+                        ].toLowerCase()}
+                    </span>
                 </span>
 
-                <span className="hidden font-medium tabular-nums xl:block">
+                <span className="hidden font-medium xl:block">
                     {loan.linkedAccountId ? (
                         <div className="flex items-center gap-2">
                             <div className="relative size-7 shrink-0 grow-0">
@@ -112,7 +119,11 @@ export function LiabilitiesRow({
                     {loan.balanceSource === "manual" && (
                         <PaymentDialog loan={loan} />
                     )}
-                    <LoanDialog loan={loan} accounts={accounts} />
+                    <LoanDialog
+                        loan={loan}
+                        accounts={accounts}
+                        currency={currency}
+                    />
                     <ArchiveLoan loan={loan} />
                 </div>
             </div>

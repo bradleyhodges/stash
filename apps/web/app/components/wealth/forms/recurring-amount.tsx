@@ -47,7 +47,7 @@ export function RecurringAmount({
                 value={frequencyValue}
                 onValueChange={(value) => onFrequencyChange?.(value ?? "month")}
                 items={FREQUENCIES}
-                className="text-muted-foreground"
+                className="text-base! text-black"
             />
         </MoneyField>
     );

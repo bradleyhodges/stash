@@ -1,16 +1,21 @@
 "use client";
-import { recordHref } from "@repo/database/records/links";
 
+import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    SelectGroup,
+    SelectLabel,
+    SelectSeparator,
+} from "@repo/design-system/components/select";
 import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
-import { IconPencil } from "@tabler/icons-react";
+import { IconCreditCard, IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
-import type { BankAccount, Liability } from "@/lib/wealth/types";
+import type { BankAccount, Liability, WealthState } from "@/lib/wealth/types";
 import { AccountSelectField } from "../forms/account-select-field";
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
@@ -22,10 +27,16 @@ import { fieldText } from "../forms/values";
 export function LoanDialog({
     loan,
     accounts,
+    currency,
+    noTriggerIcon = false,
+    customTrigger,
     ...control
 }: {
     loan?: Liability;
     accounts: BankAccount[];
+    currency?: WealthState["reportingCurrency"];
+    noTriggerIcon?: boolean;
+    customTrigger?: React.ReactElement;
 } & EntryDialogControl) {
     const save = useWealthCommand();
     const [accountId, setAccountId] = useState(loan?.linkedAccountId ?? "");
@@ -39,22 +50,35 @@ export function LoanDialog({
         setAccountId(loan?.linkedAccountId ?? "");
         setBalanceSource(loan?.balanceSource ?? "manual");
     };
+
     return (
         <EntryDialog
+            fieldsetClassName="space-y-3"
             url={recordHref("liability", loan?.id ?? "new")}
             returnUrl={"/liabilities"}
             {...control}
             onOpen={reset}
-            title={loan ? "Edit liability" : "Add liability"}
+            title={
+                <div className="flex flex-row items-center gap-2">
+                    <IconCreditCard
+                        stroke={2}
+                        className="size-6 text-kumo-subtle"
+                    />
+                    <span>
+                        {loan ? `Editing ${loan.name}` : "Add new liability"}
+                    </span>
+                </div>
+            }
             trigger={
-                loan ? (
+                customTrigger ??
+                (loan ? (
                     <Button
                         variant="ghost"
                         shape="square"
                         aria-label={`Edit ${loan.name}`}
                         icon={<IconPencil className="size-4" />}
                     />
-                ) : undefined
+                ) : undefined)
             }
             onSubmit={(form, requestId) => {
                 const liability = readLoan(
@@ -73,38 +97,8 @@ export function LoanDialog({
                         : { action: "liability.create", liability, requestId },
                 );
             }}
+            className="p-3!"
         >
-            <AccountSelectField
-                accounts={accounts}
-                name="linkedAccountId"
-                label="Matching bank account"
-                value={accountId}
-                onValueChange={(value) => {
-                    setAccountId(value);
-                    setBalanceSource(value ? "bank" : "manual");
-                }}
-                help="Link the loan account itself, not the account you pay from. This prevents counting the same debt twice."
-                hint={
-                    !loan && selectedAccount
-                        ? "Available details are filled in below. Enter any missing values from your statement."
-                        : undefined
-                }
-            >
-                <option value="">No bank account — track manually</option>
-                {loan?.linkedAccountId &&
-                    !accounts.some(
-                        (account) => account.id === loan.linkedAccountId,
-                    ) && (
-                        <option value={loan.linkedAccountId}>
-                            Current linked account
-                        </option>
-                    )}
-                {accounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                        {account.name} ({account.currency})
-                    </option>
-                ))}
-            </AccountSelectField>
             <LoanFields
                 loan={loan}
                 name={selectedAccount?.name}
@@ -128,27 +122,44 @@ export function LoanDialog({
                 }
                 bankBalance={selectedAccount?.balance}
                 bankTracking={balanceSource === "bank"}
-            />
-            <CurrencyField
-                key={accountId}
-                value={loan?.currency ?? selectedAccount?.currency}
-            />
-            <SelectField
-                name="balanceSource"
-                label="Balance tracking"
-                value={balanceSource}
-                onValueChange={(value) =>
-                    setBalanceSource(value === "bank" ? "bank" : "manual")
+                accounts={accounts}
+                currency={currency}
+                reset={reset}
+                accountId={accountId}
+                setAccountId={setAccountId}
+                setBalanceSource={(value) =>
+                    setBalanceSource(value as "manual" | "bank")
                 }
-                help="Bank tracking uses the latest cached balance. Payments appear in account activity; Stash does not guess their principal and interest split."
-            >
-                <option value="manual">
-                    Manual — update with recorded repayments
-                </option>
-                <option value="bank">
-                    Automatic — use the linked bank account
-                </option>
-            </SelectField>
+                selectedAccount={selectedAccount ?? null}
+            />
+
+            <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
+                <h3 className="font-[650] text-[15px]">Balance tracking</h3>
+                <p className="mb-6 text-kumo-subtle text-xs">
+                    Choose between manually recording repayments as you go, or
+                    have Stash automatically update your loan every time your
+                    linked account balance changes.
+                </p>
+
+                <SelectField
+                    name="balanceSource"
+                    label="Balance tracking"
+                    value={balanceSource}
+                    onValueChange={(value) =>
+                        setBalanceSource(value === "bank" ? "bank" : "manual")
+                    }
+                    help="Bank tracking uses the latest cached balance. Payments appear in account activity; Stash does not guess their principal and interest split."
+                    disabled={!selectedAccount || !accountId}
+                >
+                    <option value="manual">
+                        Manual — update with recorded repayments
+                    </option>
+
+                    <option value="bank">
+                        Automatic — use the linked bank account
+                    </option>
+                </SelectField>
+            </section>
         </EntryDialog>
     );
 }

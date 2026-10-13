@@ -33,6 +33,7 @@ export function LiabilitiesContent({
                         onPage={setPage}
                         header={headers.liabilities}
                         accounts={data.accounts}
+                        currency={data.reportingCurrency}
                     />
                     {notice}
                 </>

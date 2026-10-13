@@ -445,6 +445,46 @@ describe("guided wealth forms", () => {
         expect(container.textContent).toContain("Monday");
     });
 
+    it("renders option contents in the menu and the selected value", async () => {
+        await act(async () =>
+            root.render(
+                <form>
+                    <SelectField
+                        name="loanType"
+                        label="Debt type"
+                        defaultValue="mortgage"
+                    >
+                        <option value="mortgage">
+                            <svg data-icon="home" />
+                            <span>Mortgage</span>
+                        </option>
+                        <option value="vehicle">
+                            <svg data-icon="car" />
+                            <span>Vehicle finance</span>
+                        </option>
+                    </SelectField>
+                </form>,
+            ),
+        );
+        const trigger = element<HTMLButtonElement>("[role=combobox]");
+        expect(trigger.querySelector("[data-icon=home]")).not.toBeNull();
+        expect(trigger.textContent).toContain("Mortgage");
+        expect(
+            new FormData(element<HTMLFormElement>("form")).get("loanType"),
+        ).toBe("mortgage");
+        await act(async () => trigger.click());
+        const vehicle = [
+            ...document.querySelectorAll<HTMLElement>("[role=option]"),
+        ].find((item) => item.textContent?.includes("Vehicle finance"));
+        expect(vehicle?.querySelector("[data-icon=car]")).not.toBeNull();
+        await act(async () => vehicle?.click());
+        expect(trigger.querySelector("[data-icon=car]")).not.toBeNull();
+        expect(trigger.textContent).toContain("Vehicle finance");
+        expect(
+            new FormData(element<HTMLFormElement>("form")).get("loanType"),
+        ).toBe("vehicle");
+    });
+
     it("shows a typed date and submits ISO dates without a native date control", async () => {
         await act(async () =>
             root.render(

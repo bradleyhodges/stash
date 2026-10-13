@@ -1,0 +1,73 @@
+"use client";
+
+import { cn } from "@repo/design-system/lib/utils";
+import { AnimatePresence, motion } from "framer-motion";
+import type React from "react";
+import { useEffect, useState } from "react";
+
+export const VanishingInputPlaceholder = ({
+    placeholders,
+    interval = 5000,
+    className,
+    children,
+}: {
+    placeholders?: string[];
+    interval?: number;
+    className?: string;
+    children?: React.ReactNode;
+}) => {
+    const [index, setIndex] = useState(0);
+
+    useEffect(() => {
+        if (!placeholders) return;
+
+        const intervalId = setInterval(() => {
+            setIndex((prevIndex) => (prevIndex + 1) % placeholders.length);
+        }, interval);
+
+        return () => clearInterval(intervalId);
+    }, []);
+
+    if (!placeholders) return children;
+
+    return (
+        <div className="group/placeholder relative h-auto">
+            <AnimatePresence mode="wait">
+                <motion.div
+                    key={index}
+                    initial={{
+                        opacity: 0,
+                        filter: "blur(10px)",
+                        x: -15,
+                    }}
+                    animate={{
+                        opacity: 1,
+                        filter: "blur(0px)",
+                        x: 0,
+                    }}
+                    exit={{
+                        opacity: 0,
+                        filter: "blur(10px)",
+                        x: 15,
+                    }}
+                    transition={{
+                        duration: 0.3,
+                    }}
+                    className={cn(
+                        "pointer-events-none absolute inset-y-0 left-3 z-10 flex h-full items-center text-gray-400 has-[+_input:not(:placeholder-shown)]:hidden",
+                        // "group-focus-within/placeholder:hidden group-focus/placeholder:hidden",
+                        className,
+                    )}
+                    variants={{
+                        hidden: { opacity: 0 },
+                        visible: { opacity: 1 },
+                    }}
+                >
+                    {placeholders[index]}
+                </motion.div>
+            </AnimatePresence>
+
+            {children}
+        </div>
+    );
+};

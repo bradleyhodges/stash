@@ -1,3 +1,7 @@
+import {
+    SelectGroup,
+    SelectSeparator,
+} from "@repo/design-system/components/select";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -106,6 +110,44 @@ it("keeps a missing current account visible with the shared bank fallback", asyn
     expect(trigger().textContent).toContain("Current linked account");
     expect(trigger().querySelector("img")).toBeNull();
     expect(trigger().querySelector("svg[aria-hidden=true]")).not.toBeNull();
+});
+
+it("keeps groups, separators, and other children around account options", async () => {
+    await act(async () =>
+        root.render(
+            <form>
+                <AccountSelectField
+                    label="Bank account"
+                    name="accountId"
+                    accounts={accounts}
+                    defaultValue=""
+                >
+                    <SelectGroup>
+                        <option value="">Not assigned</option>
+                    </SelectGroup>
+                    <SelectSeparator />
+                    <p>Linked accounts</p>
+                    <option value="everyday">Everyday (AUD)</option>
+                    <option value="saver">Holiday savings (AUD)</option>
+                </AccountSelectField>
+            </form>,
+        ),
+    );
+    await act(async () => trigger().click());
+    const group = document.querySelector("[data-slot=select-group]");
+    expect(group?.textContent).toContain("Not assigned");
+    expect(group?.textContent).not.toContain("Everyday");
+    expect(
+        document.querySelector("[data-slot=select-separator]"),
+    ).not.toBeNull();
+    expect(
+        document.querySelector("[data-slot=select-content]")?.textContent,
+    ).toContain("Linked accounts");
+    expect(
+        option("Everyday (AUD)").querySelector("img")?.getAttribute("src"),
+    ).toContain("cdn.brandfetch.io/domain/anz.com.au/");
+    await act(async () => option("Holiday savings (AUD)").click());
+    expect(selectedId()).toBe("saver");
 });
 
 it("supports keyboard typeahead for rich account options", async () => {

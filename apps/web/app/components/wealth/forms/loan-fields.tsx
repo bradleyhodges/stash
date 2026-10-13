@@ -1,5 +1,19 @@
 "use client";
+
 import { availableLoanFields } from "@repo/database/wealth/loan-terms";
+import {
+    SelectGroup,
+    SelectLabel,
+    SelectSeparator,
+} from "@repo/design-system/components/select";
+import { Separator } from "@repo/design-system/components/separator";
+import {
+    IconCar,
+    IconCashRegister,
+    IconCreditCard,
+    IconHome,
+    IconUser,
+} from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import {
     createLoanForm,
@@ -9,11 +23,14 @@ import {
     updateLoanField,
 } from "@/lib/wealth/loan-form";
 import type {
+    BankAccount,
     BankLoanTerms,
     Liability,
     LiabilityInput,
     LoanSyncedField,
+    WealthState,
 } from "@/lib/wealth/types";
+import { AccountSelectField } from "../forms/account-select-field";
 import { Field } from "./field";
 import { FormGrid } from "./form-layout";
 import { MoneyField, NumberField } from "./number-field";
@@ -32,6 +49,13 @@ export function LoanFields({
     bankTracking = loan
         ? loan.balanceSource === "bank"
         : Boolean(linkedAccountId),
+    accounts,
+    currency = "AUD",
+    reset,
+    accountId,
+    setAccountId,
+    setBalanceSource,
+    selectedAccount,
 }: {
     loan?: Liability;
     name?: string;
@@ -40,6 +64,13 @@ export function LoanFields({
     bankTerms?: BankLoanTerms | null;
     bankBalance?: number | null;
     bankTracking?: boolean;
+    accounts: BankAccount[];
+    currency?: WealthState["reportingCurrency"];
+    reset: () => void;
+    accountId: string;
+    setAccountId: (value: string) => void;
+    setBalanceSource: (value: string) => void;
+    selectedAccount: BankAccount | null;
 }) {
     const [state, setState] = useState(() =>
         createLoanForm(loan, { loanName: name, loanType: type }),
@@ -76,12 +107,14 @@ export function LoanFields({
                 setState((current) => toggleLoanSync(current, field))
             }
             values={controls}
+            selectedAccount={selectedAccount}
         >
             {children}
         </SyncedLoanField>
     );
+
     return (
-        <div className="space-y-4">
+        <div className="space-y-3">
             <input
                 type="hidden"
                 name="syncedFields"
@@ -94,184 +127,401 @@ export function LoanFields({
                     value={loan?.currentBalance ?? linkedBalance}
                 />
             )}
-            <Field
-                name="loanName"
-                label="Loan name"
-                value={values.loanName}
-                onChange={(event) =>
-                    change("loanName", event.currentTarget.value)
-                }
-                placeholder="e.g. Vehicle finance"
-                maxLength={160}
-                required
-            />
-            <FormGrid>
-                <SelectField
-                    name="loanType"
-                    label="Debt type"
-                    value={values.loanType}
-                    onValueChange={(value) => change("loanType", value)}
-                >
-                    <option value="mortgage">Mortgage</option>
-                    <option value="vehicle">Vehicle finance</option>
-                    <option value="personal">Personal loan</option>
-                    <option value="credit">Credit card</option>
-                    <option value="other">Other</option>
-                </SelectField>
-                <MoneyField
-                    name={bankTracking ? "bankBalance" : "balance"}
-                    label="Current balance owing"
-                    help={
-                        bankTracking
-                            ? "Uses the latest linked-account balance. Switch Balance tracking to Manual to maintain this amount yourself."
-                            : "Enter the amount still owed as a positive number, from your latest loan statement. This is different from the original amount you borrowed."
-                    }
-                    value={bankTracking ? String(linkedBalance) : manualBalance}
-                    onChange={(event) =>
-                        setManualBalance(event.currentTarget.value)
-                    }
-                    readOnly={bankTracking}
-                />
-            </FormGrid>
-            <FormGrid>
-                {synced(
-                    "startBalance",
-                    "Original amount borrowed",
-                    { startBalance: values.startBalance },
-                    <MoneyField
-                        name="startBalance"
-                        label="Original amount borrowed"
-                        value={values.startBalance}
-                        onChange={(event) =>
-                            change("startBalance", event.currentTarget.value)
-                        }
-                    />,
-                )}
-                {synced(
-                    "interestRate",
-                    "Interest rate",
-                    { interestRate: values.interestRate },
-                    <NumberField
-                        name="interestRate"
-                        label="Interest rate"
-                        help="Use the annual rate from your loan statement, rather than the comparison rate. Enter 6.24 for a rate of 6.24%."
-                        suffix="% p.a."
-                        decimals={3}
-                        min="0"
-                        max="100"
-                        value={values.interestRate}
-                        onChange={(event) =>
-                            change("interestRate", event.currentTarget.value)
-                        }
-                        required
-                    />,
-                )}
-            </FormGrid>
-            <FormGrid>
-                {synced(
-                    "minimumPayment",
-                    "Scheduled payment",
-                    {
-                        payment: values.minimumPayment,
-                        frequency: values.frequency,
-                    },
-                    <RecurringAmount
-                        name="payment"
-                        label="Scheduled payment"
-                        help="Enter the repayment for one selected period. This helps with planning; entering it does not record a payment or transfer money."
-                        value={values.minimumPayment}
-                        onChange={(event) =>
-                            change("minimumPayment", event.currentTarget.value)
-                        }
-                        frequencyValue={values.frequency}
-                        onFrequencyChange={(value) =>
-                            change("frequency", value)
-                        }
-                    />,
-                )}
-                <Field
-                    name="nextPaymentDate"
-                    label="Next repayment date"
-                    type="date"
-                    value={values.nextPaymentDate}
-                    onValueChange={(value) => change("nextPaymentDate", value)}
-                    hint="Adds this loan to your bills calendar. The repayment already counts in Budget."
-                />
-            </FormGrid>
-            <FormGrid>
-                {synced(
-                    "startDate",
-                    "Loan start date",
-                    { startDate: values.startDate },
-                    <Field
-                        name="startDate"
-                        label="Loan start date"
-                        type="date"
-                        value={values.startDate}
-                        onValueChange={(value) => change("startDate", value)}
-                        max={today()}
-                        required
-                        help="The date the loan was established. This anchors repayment history and estimated lifetime cost."
-                    />,
-                )}
-                {synced(
-                    "endDate",
-                    "Contractual end date",
-                    { endDate: values.endDate },
-                    <Field
-                        name="endDate"
-                        label="Contractual end date"
-                        type="date"
-                        value={values.endDate}
-                        min={values.startDate || undefined}
-                        onValueChange={(value) => change("endDate", value)}
-                        help="Optional lender maturity date. Your projected payoff can be earlier when you budget extra repayments."
-                    />,
-                )}
-            </FormGrid>
-            <FormGrid>
-                {synced(
-                    "repaymentType",
-                    "Repayment type",
-                    { repaymentType: values.repaymentType },
-                    <SelectField
-                        name="repaymentType"
-                        label="Repayment type"
-                        value={values.repaymentType}
-                        onValueChange={(value) =>
-                            change("repaymentType", value)
-                        }
-                    >
-                        <option value="">Not specified</option>
-                        <option value="PRINCIPAL_AND_INTEREST">
-                            Principal and interest
-                        </option>
-                        <option value="INTEREST_ONLY">Interest only</option>
-                    </SelectField>,
-                )}
-                {synced(
-                    "rateType",
-                    "Rate type",
-                    { rateType: values.rateType },
-                    <SelectField
-                        name="rateType"
-                        label="Rate type"
-                        value={values.rateType}
-                        onValueChange={(value) => change("rateType", value)}
-                    >
-                        <option value="">Not specified</option>
-                        <option value="VARIABLE">Variable</option>
-                        <option value="FIXED">Fixed</option>
-                    </SelectField>,
-                )}
-            </FormGrid>
-            {available.length > 0 && (
+
+            <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
+                <h3 className="font-[650] text-[15px]">Basic details</h3>
+                <p className="mb-6 text-kumo-subtle text-xs">
+                    These details make it easier to find and track your
+                    liability later on.
+                </p>
+
+                <div className="space-y-4">
+                    <FormGrid>
+                        <Field
+                            name="loanName"
+                            label="Liability nickname"
+                            value={values.loanName}
+                            onChange={(event) =>
+                                change("loanName", event.currentTarget.value)
+                            }
+                            maxLength={160}
+                            required
+                            placeholders={[
+                                "e.g. ANZ Home Loan",
+                                "e.g. CommBank Car Loan (My Car)",
+                                "e.g. Afterpay",
+                                "e.g. Bankwest Credit Card",
+                            ]}
+                        />
+
+                        <SelectField
+                            name="loanType"
+                            label="Debt type"
+                            value={values.loanType}
+                            onValueChange={(value) => change("loanType", value)}
+                        >
+                            <option value="mortgage">
+                                <IconHome className="size-4" stroke={2} />
+                                <span>Mortgage</span>
+                            </option>
+                            <option value="vehicle">
+                                <IconCar className="size-4" stroke={2} />
+                                <span>Vehicle finance</span>
+                            </option>
+                            <option value="personal">
+                                <IconUser className="size-4" stroke={2} />
+                                <span>Personal loan</span>
+                            </option>
+                            <option value="credit">
+                                <IconCreditCard className="size-4" stroke={2} />
+                                <span>Credit card</span>
+                            </option>
+                            <option value="other">
+                                <IconCashRegister
+                                    className="size-4"
+                                    stroke={2}
+                                />
+                                <span>Other</span>
+                            </option>
+                        </SelectField>
+                    </FormGrid>
+
+                    <div className="w-full">
+                        <LoanAccountSelectField
+                            loan={loan}
+                            accounts={accounts}
+                            currency={currency}
+                            reset={reset}
+                            accountId={accountId}
+                            setAccountId={setAccountId}
+                            setBalanceSource={setBalanceSource}
+                            selectedAccount={selectedAccount}
+                        />
+                        {(loan || !selectedAccount) && (
+                            <p className="mt-1 text-kumo-subtle text-xs">
+                                Link a bank account to import balances, interest
+                                rates, and other loan details.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            </section>
+
+            <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
+                <h3 className="font-[650] text-[15px]">About your loan</h3>
+                <p className="mb-6 text-kumo-subtle text-xs">
+                    Provide the key details of your loan to help Stash track it
+                    accurately.
+                </p>
+
+                <div className="space-y-4">
+                    <FormGrid>
+                        {synced(
+                            "startBalance",
+                            "Original amount borrowed",
+                            { startBalance: values.startBalance },
+                            <MoneyField
+                                name="startBalance"
+                                label="Original amount borrowed"
+                                value={values.startBalance}
+                                onChange={(event) =>
+                                    change(
+                                        "startBalance",
+                                        event.currentTarget.value,
+                                    )
+                                }
+                                help="Enter the total amount you initially borrowed, not the amount you currently owe."
+                            />,
+                        )}
+
+                        <MoneyField
+                            name={bankTracking ? "bankBalance" : "balance"}
+                            label="Current balance owing"
+                            help={
+                                bankTracking
+                                    ? "Uses the latest linked-account balance. Switch Balance tracking to Manual to maintain this amount yourself."
+                                    : undefined
+                            }
+                            value={
+                                bankTracking
+                                    ? String(linkedBalance)
+                                    : manualBalance
+                            }
+                            onChange={(event) =>
+                                setManualBalance(event.currentTarget.value)
+                            }
+                            readOnly={bankTracking}
+                            disabled={bankTracking}
+                        />
+                    </FormGrid>
+
+                    <FormGrid className="sm:grid-cols-1 md:grid-cols-3">
+                        <div className="w-full">
+                            {synced(
+                                "interestRate",
+                                "Interest rate",
+                                { interestRate: values.interestRate },
+                                <NumberField
+                                    name="interestRate"
+                                    label="Interest rate"
+                                    help="Use the annual rate from your loan statement, rather than the comparison rate. Enter 6.24 for a rate of 6.24%."
+                                    suffix="% p.a."
+                                    decimals={3}
+                                    min="0"
+                                    max="100"
+                                    value={values.interestRate}
+                                    onChange={(event) =>
+                                        change(
+                                            "interestRate",
+                                            event.currentTarget.value,
+                                        )
+                                    }
+                                    required
+                                />,
+                            )}
+                        </div>
+
+                        <div className="w-full">
+                            {synced(
+                                "rateType",
+                                "Rate type",
+                                { rateType: values.rateType },
+                                <SelectField
+                                    name="rateType"
+                                    label="Rate type"
+                                    required
+                                    value={values.rateType}
+                                    onValueChange={(value) =>
+                                        change("rateType", value)
+                                    }
+                                >
+                                    <option value="">Not specified</option>
+                                    <option value="VARIABLE">Variable</option>
+                                    <option value="FIXED">Fixed</option>
+                                </SelectField>,
+                            )}
+                        </div>
+
+                        <div className="w-full">
+                            {synced(
+                                "startDate",
+                                "Loan start date",
+                                { startDate: values.startDate },
+                                <Field
+                                    name="startDate"
+                                    label="Loan start date"
+                                    type="date"
+                                    value={values.startDate}
+                                    onValueChange={(value) =>
+                                        change("startDate", value)
+                                    }
+                                    max={today()}
+                                    required
+                                    help="The date the loan was established. This anchors repayment history and estimated lifetime cost."
+                                />,
+                            )}
+                        </div>
+                    </FormGrid>
+                </div>
+            </section>
+
+            <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
+                <h3 className="font-[650] text-[15px]">Repayments</h3>
+                <p className="mb-6 text-kumo-subtle text-xs">
+                    Tell us about how you currently repay your loan.
+                </p>
+
+                <div className="space-y-4">
+                    <FormGrid>
+                        {synced(
+                            "minimumPayment",
+                            "Minimum payment",
+                            {
+                                payment: values.minimumPayment,
+                                frequency: values.frequency,
+                            },
+                            <RecurringAmount
+                                name="payment"
+                                label="Minimum payment"
+                                help="Enter the minimum repayment amount your lender requires you to pay each period. This is different to the amount you actually pay each period."
+                                value={values.minimumPayment}
+                                onChange={(event) =>
+                                    change(
+                                        "minimumPayment",
+                                        event.currentTarget.value,
+                                    )
+                                }
+                                frequencyValue={values.frequency}
+                                onFrequencyChange={(value) =>
+                                    change("frequency", value)
+                                }
+                            />,
+                        )}
+
+                        <div>
+                            <Field
+                                name="nextPaymentDate"
+                                label="Next repayment date"
+                                type="date"
+                                value={values.nextPaymentDate}
+                                onValueChange={(value) =>
+                                    change("nextPaymentDate", value)
+                                }
+                            />
+                            <p className="mt-1 text-kumo-subtle text-xs">
+                                The repayment will be added to your bills
+                                calendar.
+                            </p>
+                        </div>
+                    </FormGrid>
+
+                    <FormGrid>
+                        {synced(
+                            "repaymentType",
+                            "Repayment type",
+                            { repaymentType: values.repaymentType },
+                            <SelectField
+                                name="repaymentType"
+                                label="Repayment type"
+                                value={values.repaymentType}
+                                onValueChange={(value) =>
+                                    change("repaymentType", value)
+                                }
+                            >
+                                <option value="">Not specified</option>
+                                <option value="PRINCIPAL_AND_INTEREST">
+                                    Principal and interest
+                                </option>
+                                <option value="INTEREST_ONLY">
+                                    Interest only
+                                </option>
+                            </SelectField>,
+                        )}
+
+                        {synced(
+                            "endDate",
+                            "Contractual end date",
+                            { endDate: values.endDate },
+                            <Field
+                                name="endDate"
+                                label="Contractual end date"
+                                type="date"
+                                value={values.endDate}
+                                min={values.startDate || undefined}
+                                onValueChange={(value) =>
+                                    change("endDate", value)
+                                }
+                                help="Optional lender maturity date. Your projected payoff can be earlier when you budget extra repayments."
+                            />,
+                        )}
+                    </FormGrid>
+                </div>
+            </section>
+
+            {/* {available.length > 0 && (
                 <p className="text-kumo-subtle text-xs">
                     Locked values follow your linked account. Unlock a value to
                     maintain it yourself, or use its link button to resume
                     syncing.
                 </p>
-            )}
+            )} */}
         </div>
+    );
+}
+
+export function LoanAccountSelectField({
+    loan,
+    accounts,
+    currency,
+    reset,
+    accountId,
+    setAccountId,
+    setBalanceSource,
+    selectedAccount,
+    className,
+}: {
+    loan?: Liability;
+    accounts: BankAccount[];
+    currency: WealthState["reportingCurrency"];
+    reset: () => void;
+    accountId: string;
+    setAccountId: (value: string) => void;
+    setBalanceSource: (value: string) => void;
+    selectedAccount: BankAccount | null;
+    className?: string;
+}) {
+    // Get the unique institution names for the categories
+    const groups = Array.from(
+        new Set(accounts.map((account) => account.institution)),
+    )
+        // Remove duplicates
+        .filter((group) => group !== null);
+
+    // Add the accounts for each institution into the institution group as child arrays with the institution name as the group label
+    const groupedAccounts = groups.map((group) => ({
+        id: group,
+        name: group,
+        accounts: accounts
+            .filter((account) => account.institution === group)
+            // Sort the accounts by name
+            ?.sort((a, b) => a.name.localeCompare(b.name)),
+    }));
+
+    return (
+        <AccountSelectField
+            accounts={accounts}
+            name="linkedAccountId"
+            label="Linked loan account"
+            value={accountId}
+            onValueChange={(value) => {
+                setAccountId(value);
+                setBalanceSource(value ? "bank" : "manual");
+            }}
+            help="Link the loan account itself, not the account you pay from. This prevents counting the same debt twice."
+            hint={
+                !loan && selectedAccount
+                    ? "Available details are filled in below. Enter any missing values from your statement."
+                    : undefined
+            }
+            className={className}
+        >
+            <SelectGroup>
+                <option value="">No bank account — track manually</option>
+
+                {loan?.linkedAccountId &&
+                    !accounts.some(
+                        (account) => account.id === loan.linkedAccountId,
+                    ) && (
+                        <option
+                            key={loan.linkedAccountId}
+                            value={loan.linkedAccountId}
+                        >
+                            Current linked account
+                        </option>
+                    )}
+            </SelectGroup>
+
+            <SelectSeparator />
+
+            {groupedAccounts
+                ?.sort((a, b) => a.name.localeCompare(b.name))
+                ?.map((group, index) => (
+                    <>
+                        <SelectGroup key={group.id}>
+                            <SelectLabel>{group.name}</SelectLabel>
+
+                            {group.accounts.map((account) => (
+                                <option key={account.id} value={account.id}>
+                                    {account.name}
+                                </option>
+                            ))}
+
+                            {index < groupedAccounts.length - 1 && (
+                                <SelectSeparator />
+                            )}
+                        </SelectGroup>
+                    </>
+                ))}
+        </AccountSelectField>
     );
 }

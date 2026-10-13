@@ -14,6 +14,7 @@ export function AccountSelectField({
     const logos = new Map(
         accounts.map((account) => [account.id, account.institutionLogo]),
     );
+
     return (
         <SelectField
             {...props}

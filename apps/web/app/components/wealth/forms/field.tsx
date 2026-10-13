@@ -16,6 +16,7 @@ type FieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     icon?: ReactNode;
     containerClassName?: string;
     children?: ReactNode | ((control: FieldControl) => ReactNode);
+    placeholders?: string[];
 };
 
 export function Field({
@@ -28,33 +29,41 @@ export function Field({
     containerClassName,
     children,
     id: providedId,
+    required = false,
+    placeholders,
     ...props
 }: FieldProps) {
     const generatedId = useId();
     const id = providedId ?? generatedId;
     const control = { id, "aria-describedby": hint ? `${id}-hint` : undefined };
+
     return (
         <div
             className={cn(
                 "relative",
-                showLabel && "space-y-1.5",
+                showLabel && "space-y-1",
                 containerClassName,
             )}
         >
             <div
                 className={cn(
                     "flex items-center gap-1",
-                    showLabel ? "min-h-7" : "h-0!",
+                    showLabel ? "min-h-5" : "h-0!",
                 )}
             >
                 <label
                     htmlFor={id}
                     className={cn(
-                        "font-medium text-sm",
+                        "flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm",
                         !showLabel && "sr-only",
                     )}
                 >
                     {label}
+                    {required && (
+                        <span className="font-semibold text-base text-red-600 leading-none dark:text-red-300">
+                            *
+                        </span>
+                    )}
                 </label>
 
                 {showLabel && help && (
@@ -75,12 +84,13 @@ export function Field({
                     {...props}
                     {...control}
                     label={label}
-                    className={className}
+                    className={cn("h-9 bg-white", className)}
                 />
             ) : (
                 <Input
+                    placeholders={placeholders}
                     {...control}
-                    className={cn("h-9", className)}
+                    className={cn("h-9 bg-white", className)}
                     {...props}
                 />
             )}

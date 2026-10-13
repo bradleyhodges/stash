@@ -5,8 +5,10 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
-import { IconLink, IconLock } from "@tabler/icons-react";
+import { cn } from "@repo/design-system/lib/utils";
+import { IconLock, IconLockOpen2 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import type { BankAccount } from "@/lib/wealth/types";
 
 /** Disabled controls retain their effective values in the submitted form. */
 export function SyncedLoanField({
@@ -16,6 +18,8 @@ export function SyncedLoanField({
     onToggle,
     values,
     children,
+    className,
+    selectedAccount,
 }: {
     label: string;
     locked: boolean;
@@ -23,19 +27,24 @@ export function SyncedLoanField({
     onToggle: () => void;
     values: Record<string, string>;
     children: ReactNode;
+    className?: string;
+    selectedAccount: BankAccount | null;
 }) {
     const explanation = locked
-        ? "Synced from your linked account. Unlock to maintain this value manually."
-        : "Manually maintained. Link to use the value from your account and keep it synced.";
+        ? `Synced from your ${selectedAccount?.institution} account. Click to unlock and prevent this value from being maintained automatically.`
+        : `Manually set. Click to link this value from your ${selectedAccount?.institution} account and keep it synced.`;
+
     return (
-        <div className="relative min-w-0">
+        <div className={cn("relative min-w-0", className)}>
             <fieldset disabled={locked} className="min-w-0">
                 {children}
             </fieldset>
+
             {locked &&
                 Object.entries(values).map(([name, value]) => (
                     <input key={name} type="hidden" name={name} value={value} />
                 ))}
+
             {(available || locked) && (
                 <Tooltip>
                     <TooltipTrigger
@@ -43,15 +52,26 @@ export function SyncedLoanField({
                         aria-label={`${locked ? "Unlock" : "Sync"} ${label.toLowerCase()}`}
                         aria-pressed={locked}
                         onClick={onToggle}
-                        className="absolute end-0 top-0 flex size-7 items-center justify-center rounded-md text-kumo-subtle transition-colors hover:bg-kumo-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                        className="absolute end-0 -top-1 flex size-7 items-center justify-center rounded-md text-kumo-subtle transition-colors hover:bg-kumo-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                     >
                         {locked ? (
-                            <IconLock className="size-3.5" aria-hidden="true" />
+                            <IconLock
+                                className="size-3.5"
+                                strokeWidth={3}
+                                aria-hidden="true"
+                            />
                         ) : (
-                            <IconLink className="size-3.5" aria-hidden="true" />
+                            <IconLockOpen2
+                                className="size-3.5 text-orange-700"
+                                strokeWidth={3}
+                                aria-hidden="true"
+                            />
                         )}
                     </TooltipTrigger>
-                    <TooltipContent>{explanation}</TooltipContent>
+
+                    <TooltipContent className="max-w-60 text-center">
+                        {explanation}
+                    </TooltipContent>
                 </Tooltip>
             )}
         </div>

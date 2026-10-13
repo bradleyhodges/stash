@@ -10,7 +10,12 @@ import {
     PopoverTrigger,
 } from "@repo/design-system/components/popover";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconInfoCircle, IconX } from "@tabler/icons-react";
+import {
+    IconHelpCircle,
+    IconHelpFilled,
+    IconInfoCircle,
+    IconX,
+} from "@tabler/icons-react";
 import type { ComponentProps } from "react";
 
 export { Popover as HelpCallout };
@@ -30,7 +35,7 @@ export function HelpCalloutTrigger({
         <PopoverTrigger
             type="button"
             className={cn(
-                "relative -my-1 ml-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-kumo-subtle transition-[background-color,color] after:absolute after:-inset-2 after:content-[''] hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-2 focus-visible:outline-primary",
+                "relative -my-3.5 ml-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-kumo-subtle transition-[background-color,color] after:absolute after:-inset-2 after:content-[''] hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-2 focus-visible:outline-primary",
                 className,
             )}
             {...props}
@@ -48,7 +53,7 @@ export function HelpCalloutContent({
         <PopoverContent
             align="start"
             className={cn(
-                "z-[60] w-80 max-w-[calc(100vw-2rem)] gap-2 p-4",
+                "z-[60] w-80 max-w-[calc(100vw-2rem)] gap-1.5 p-4",
                 className,
             )}
             {...props}
@@ -73,7 +78,13 @@ export function HelpCalloutTitle({
     ...props
 }: StyledProps<typeof PopoverTitle>) {
     return (
-        <PopoverTitle className={cn("font-semibold", className)} {...props} />
+        <PopoverTitle
+            className={cn(
+                "flex items-center gap-1.5 font-semibold text-base!",
+                className,
+            )}
+            {...props}
+        />
     );
 }
 
@@ -83,20 +94,30 @@ export function HelpCalloutDescription({
 }: StyledProps<typeof PopoverDescription>) {
     return (
         <PopoverDescription
-            className={cn("text-kumo-subtle text-sm leading-6", className)}
+            className={cn(
+                "text-kumo-subtle text-sm leading-4.5 tracking-normal",
+                className,
+            )}
             {...props}
         />
     );
 }
 
-export function HelpCalloutClose() {
+export function HelpCalloutClose({
+    className,
+    ...props
+}: StyledProps<typeof PopoverClose>) {
     return (
         <PopoverClose
             render={<Button variant="ghost" size="icon" />}
             aria-label="Close explanation"
-            className="-my-2 -mr-2 size-10 shrink-0 text-kumo-subtle"
+            className={cn(
+                "-my-3.5 -mr-3.5 size-10 shrink-0 text-kumo-subtle transition-colors hover:bg-red-50 hover:text-red-600",
+                className,
+            )}
+            {...props}
         >
-            <IconX className="size-4" aria-hidden="true" />
+            <IconX className="size-4" strokeWidth={3} aria-hidden="true" />
         </PopoverClose>
     );
 }

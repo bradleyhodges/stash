@@ -144,10 +144,7 @@ export function DateInput({
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="DD/MM/YYYY"
-                className={cn(
-                    "h-11 pe-12 text-[16px]! tabular-nums",
-                    className,
-                )}
+                className={cn("h-9 pe-10 normal-nums", className)}
                 value={text}
                 onInput={(event) => update(event.currentTarget.value)}
             />
@@ -159,6 +156,7 @@ export function DateInput({
                     disabled={props.disabled}
                 />
             )}
+
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger
                     render={
@@ -166,7 +164,7 @@ export function DateInput({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="absolute inset-y-0 end-0 h-11 w-11 rounded-s-none"
+                            className="absolute inset-y-0 end-0 h-9 w-11 rounded-s-none hover:bg-primary/10 hover:text-primary"
                             disabled={props.disabled || props.readOnly}
                             aria-label={`Choose ${label.toLowerCase()}`}
                         >
@@ -181,7 +179,7 @@ export function DateInput({
                         month={month}
                         onMonthChange={setMonth}
                         weekStartsOn={1}
-                        className="[--cell-size:2.5rem]"
+                        className="font-sans normal-nums [--cell-size:2.5rem]"
                         disabled={(date) =>
                             Boolean(
                                 (minimum && isoDate(date) < isoDate(minimum)) ||

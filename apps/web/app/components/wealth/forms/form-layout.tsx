@@ -3,10 +3,21 @@ import {
     FieldLegend,
     FieldSet,
 } from "@repo/design-system/components/field";
+import { cn } from "@repo/design-system/lib/utils";
 import type { ReactNode } from "react";
 
-export function FormGrid({ children }: { children: ReactNode }) {
-    return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
+export function FormGrid({
+    children,
+    className,
+}: {
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <div className={cn("grid gap-4 sm:grid-cols-2", className)}>
+            {children}
+        </div>
+    );
 }
 
 /** Semantic groups keep a long form scannable without adding another save step. */

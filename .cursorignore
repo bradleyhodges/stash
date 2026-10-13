@@ -1,0 +1,84 @@
+# ============================================
+# Next.js .cursorignore
+# ============================================
+# Self-contained template — includes credential protection.
+# For additional coverage (SSH keys, cloud creds, binaries), also use generic.cursorignore.
+# Covers Next.js projects (App Router, Pages Router, static export).
+
+# Node ecosystem auth
+.npmrc
+.yarnrc
+
+# -------------------------------------------
+# Dependencies
+# -------------------------------------------
+node_modules/
+
+# -------------------------------------------
+# Next.js build output
+# -------------------------------------------
+# Server/client bundles, static exports, and trace files.
+.next/
+.next-*/
+out/
+
+# -------------------------------------------
+# Caches
+# -------------------------------------------
+# Turbopack, SWC, and linter caches regenerated on build.
+.turbo/
+.eslintcache
+.swc/
+
+# -------------------------------------------
+# Vercel
+# -------------------------------------------
+# Deployment metadata from the Vercel CLI.
+.vercel/
+
+# -------------------------------------------
+# Coverage
+# -------------------------------------------
+coverage/
+
+# -------------------------------------------
+# Package manager lock files
+# -------------------------------------------
+# Uncomment if lock files are bloating your context:
+package-lock.json
+# yarn.lock
+pnpm-lock.yaml
+
+# cache folders
+.cache/
+.turbo/
+.eslintcache
+.swc/
+.vercel/
+.temp/
+
+# Auto-Generated Types & API Clients
+src/__generated__/
+openapi/
+graphql/schema.graphql
+
+# Database & Migrations (optional: omit if you want AI to see schema/migrations)
+prisma/migrations/
+drizzle/meta/
+
+# Test & Report Artifacts
+__snapshots__/
+playwright-report/
+test-results/
+cypress/videos/
+
+# Large Static Assets & Media
+public/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.ico
+*.mp4
+*.webm

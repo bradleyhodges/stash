@@ -1,24 +1,10 @@
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
 import type { ReactNode } from "react";
-import { dateLabel, money, percent } from "@/lib/wealth/format";
-import { FREQUENCY_LABELS } from "@/lib/wealth/presentation";
 import type { WealthState } from "@/lib/wealth/types";
-import { BankLogo } from "../shared/bank-logo";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
-import { TextLink } from "../shared/text-link";
-import { ArchiveLoan } from "./archive-loan";
 import { LiabilitiesRow } from "./liabilities-row";
 import { LoanDialog } from "./loan-dialog";
-import { PaymentDialog } from "./payment-dialog";
 
 export function LiabilitiesTable({
     rows,
@@ -26,12 +12,14 @@ export function LiabilitiesTable({
     onPage,
     header,
     accounts,
+    currency,
 }: {
     rows: WealthState["liabilities"];
     pagination: WealthState["pagination"]["liabilities"];
     onPage: (page: number) => void;
     header: ReactNode;
     accounts: WealthState["accounts"];
+    currency: WealthState["reportingCurrency"];
 }) {
     return (
         <Section>
@@ -73,6 +61,7 @@ export function LiabilitiesTable({
                                     key={liability.id}
                                     loan={liability}
                                     accounts={accounts}
+                                    currency={currency}
                                 />
                             ))}
                         </div>
@@ -81,7 +70,12 @@ export function LiabilitiesTable({
                     <EmptyState
                         title="Bring your debts into focus"
                         description="Add a mortgage, vehicle loan, personal loan or credit card. You can also create finance while adding a property or vehicle."
-                        action={<LoanDialog accounts={accounts} />}
+                        action={
+                            <LoanDialog
+                                accounts={accounts}
+                                currency={currency}
+                            />
+                        }
                     />
                 )}
             </SectionContent>

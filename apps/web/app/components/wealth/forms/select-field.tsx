@@ -11,7 +11,14 @@ import {
     SelectValue,
 } from "@repo/design-system/components/select";
 import { cn } from "@repo/design-system/lib/utils";
-import { Children, isValidElement, type ReactNode, useId } from "react";
+import {
+    Children,
+    cloneElement,
+    isValidElement,
+    type ReactElement,
+    type ReactNode,
+    useId,
+} from "react";
 import { InfoPopover } from "../shared/info-popover";
 
 type SelectFieldHelp = {
@@ -20,7 +27,13 @@ type SelectFieldHelp = {
     help?: string;
     showLabel?: boolean;
 };
-type Choice = { label: string; value: string | null; disabled?: boolean };
+type Choice = {
+    label: string;
+    value: string | null;
+    disabled?: boolean;
+    icon?: ReactNode;
+    content?: ReactNode;
+};
 type SelectFieldProps = Omit<
     SelectRootProps<string | null>,
     "children" | "items" | "value" | "defaultValue" | "onValueChange"
@@ -36,40 +49,109 @@ type SelectFieldProps = Omit<
         onValueChange?: (value: string) => void;
     };
 
+type OptionProps = {
+    children?: ReactNode;
+    value?: string | number;
+    disabled?: boolean;
+    label?: string;
+};
+
 function optionText(children: ReactNode): string {
     return Children.toArray(children)
         .map((child) =>
-            isValidElement<{ children?: ReactNode }>(child)
+            isValidElement<OptionProps>(child)
                 ? optionText(child.props.children)
                 : String(child),
         )
-        .join("");
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim();
 }
 
-/** Option declarations are data only; every visible control uses the shared Select. */
-function optionChoices(children: ReactNode): Choice[] {
-    return Children.toArray(children).flatMap((child) => {
-        if (
-            !isValidElement<{
-                children?: ReactNode;
-                value?: string | number;
-                disabled?: boolean;
-                label?: string;
-            }>(child)
-        )
-            return [];
+function optionContent(children: ReactNode) {
+    const nodes = Children.toArray(children).filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+    return nodes.some((node) => isValidElement(node)) ? nodes : null;
+}
+
+function choiceFromOption(child: ReactElement<OptionProps>): Choice {
+    const text = optionText(child.props.children);
+    const value = child.props.value ?? text;
+    return {
+        label: child.props.label ?? text,
+        value: value === "" ? null : String(value),
+        disabled: child.props.disabled,
+        content: optionContent(child.props.children) ?? undefined,
+    };
+}
+
+function choiceNode(item: Choice, renderItem?: (item: Choice) => ReactNode) {
+    if (renderItem) return renderItem(item);
+    if (item.content)
+        return (
+            <span className="flex min-w-0 items-center gap-2">
+                {item.content}
+            </span>
+        );
+    if (item.icon)
+        return (
+            <span className="flex min-w-0 items-center gap-2">
+                {item.icon}
+                <span>{item.label}</span>
+            </span>
+        );
+    return item.label;
+}
+
+function renderChoice(
+    item: Choice,
+    renderItem: ((item: Choice) => ReactNode) | undefined,
+    key?: string,
+) {
+    return (
+        <SelectItem
+            key={key}
+            className="min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base"
+            disabled={item.disabled}
+            label={item.label}
+            value={item.value}
+        >
+            {choiceNode(item, renderItem)}
+        </SelectItem>
+    );
+}
+
+/** Options feed the shared Select. Groups, separators, and other children stay in the menu. */
+function readSelectChildren(
+    children: ReactNode,
+    renderItem?: (item: Choice) => ReactNode,
+) {
+    const items: Choice[] = [];
+    return { items, menu: mapSelectChildren(children, items, renderItem) };
+}
+
+function mapSelectChildren(
+    children: ReactNode,
+    items: Choice[],
+    renderItem?: (item: Choice) => ReactNode,
+): ReactNode {
+    return Children.map(children, (child) => {
+        if (!isValidElement<OptionProps>(child)) return child;
         if (child.type === "option") {
-            const value = child.props.value ?? optionText(child.props.children);
-            return [
-                {
-                    label:
-                        child.props.label ?? optionText(child.props.children),
-                    value: value === "" ? null : String(value),
-                    disabled: child.props.disabled,
-                },
-            ];
+            const choice = choiceFromOption(child);
+            items.push(choice);
+            return renderChoice(choice, renderItem);
         }
-        return optionChoices(child.props.children);
+        if (child.props.children == null) return child;
+        const count = items.length;
+        const mapped = mapSelectChildren(
+            child.props.children,
+            items,
+            renderItem,
+        );
+        if (items.length === count) return child;
+        return cloneElement(child, undefined, mapped);
     });
 }
 
@@ -83,13 +165,22 @@ export function SelectField({
     defaultValue,
     value,
     onValueChange,
+    containerClassName,
+    renderItem,
     ...props
 }: SelectFieldProps) {
-    const choices = items ?? optionChoices(children);
+    const parsed =
+        items === undefined && children != null
+            ? readSelectChildren(children, renderItem)
+            : null;
+    const choices = items ?? parsed?.items ?? [];
+
     return (
         <ListSelectField
             {...props}
             items={choices}
+            renderItem={renderItem}
+            menu={parsed?.menu}
             value={value === undefined ? undefined : selectValue(value)}
             onValueChange={(next) => onValueChange?.(next ?? "")}
             defaultValue={
@@ -98,6 +189,7 @@ export function SelectField({
                       null)
                     : selectValue(defaultValue)
             }
+            containerClassName={containerClassName}
         />
     );
 }
@@ -113,6 +205,7 @@ export function ListSelectField({
     containerClassName,
     className,
     renderItem,
+    menu,
     ...props
 }: Omit<SelectRootProps<string | null>, "items"> & {
     label: string;
@@ -125,6 +218,7 @@ export function ListSelectField({
     containerClassName?: string;
     className?: string;
     renderItem?: (item: Choice) => ReactNode;
+    menu?: ReactNode;
 }) {
     const id = useId();
 
@@ -132,20 +226,20 @@ export function ListSelectField({
         <div
             className={cn(
                 "relative",
-                showLabel && "space-y-1.5",
+                showLabel && "space-y-1",
                 containerClassName,
             )}
         >
             <div
                 className={cn(
                     "flex items-center gap-1",
-                    showLabel ? "min-h-7" : "h-0!",
+                    showLabel ? "min-h-5" : "h-0!",
                 )}
             >
                 <label
                     htmlFor={id}
                     className={cn(
-                        "font-medium text-sm",
+                        "font-semibold text-[#32373d] text-sm",
                         !showLabel && "sr-only",
                     )}
                 >
@@ -162,61 +256,53 @@ export function ListSelectField({
                     id={id}
                     aria-describedby={hint ? `${id}-hint` : undefined}
                     className={cn(
-                        "w-full min-w-0 font-semibold text-base data-placeholder:text-muted-foreground",
+                        "w-full min-w-0 bg-white font-medium text-base data-placeholder:text-muted-foreground",
                         className,
                     )}
                 >
                     {icon && icon}
                     <SelectValue>
-                        {renderItem
+                        {renderItem ||
+                        items.some((item) => item.content ?? item.icon)
                             ? (value: string | null) => {
                                   const item = items.find(
                                       (item) => item.value === value,
                                   );
-                                  return item ? renderItem(item) : null;
+                                  return item
+                                      ? choiceNode(item, renderItem)
+                                      : null;
                               }
                             : undefined}
                     </SelectValue>
                 </SelectTrigger>
 
                 <SelectContent position="popper" className="min-w-fit p-1">
-                    {groupLabel ? (
-                        <SelectGroup>
-                            <SelectLabel>{groupLabel}</SelectLabel>
-
-                            {items.map((item) => (
-                                <SelectItem
-                                    className="min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base"
-                                    key={`${id}-${String(item.value)}`}
-                                    disabled={item.disabled}
-                                    label={item.label}
-                                    value={item.value}
-                                >
-                                    {renderItem ? renderItem(item) : item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectGroup>
-                    ) : (
-                        items.map((item) => (
-                            <SelectItem
-                                className="min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base"
-                                key={`${id}-${String(item.value)}`}
-                                disabled={item.disabled}
-                                label={item.label}
-                                value={item.value}
-                            >
-                                {renderItem ? renderItem(item) : item.label}
-                            </SelectItem>
-                        ))
-                    )}
+                    {menu ??
+                        (groupLabel ? (
+                            <SelectGroup>
+                                <SelectLabel>{groupLabel}</SelectLabel>
+                                {items.map((item) =>
+                                    renderChoice(
+                                        item,
+                                        renderItem,
+                                        `${id}-${String(item.value)}`,
+                                    ),
+                                )}
+                            </SelectGroup>
+                        ) : (
+                            items.map((item) =>
+                                renderChoice(
+                                    item,
+                                    renderItem,
+                                    `${id}-${String(item.value)}`,
+                                ),
+                            )
+                        ))}
                 </SelectContent>
             </Select>
 
             {hint && (
-                <p
-                    id={`${id}-hint`}
-                    className="text-kumo-subtle text-sm leading-5"
-                >
+                <p id={`${id}-hint`} className="mt-1 text-kumo-subtle text-xs">
                     {hint}
                 </p>
             )}
