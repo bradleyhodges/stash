@@ -113,6 +113,13 @@ describe("recurring suggestions", () => {
         expect(result).toHaveLength(1);
         expect(result[0].nextDue).toBe("2026-10-31");
         expect(result[0].frequency).toBe("month");
+        expect(result[0].seedTransactions).toEqual(
+            rows.map((row) => ({
+                connectionId: row.connectionId,
+                accountId: row.accountId,
+                transactionId: row.id,
+            })),
+        );
         expect(result[0]).toMatchObject({
             accountId: "01ARZ3NDEKTSV4RRFFQ69G5FA0",
             links: {
@@ -123,6 +130,20 @@ describe("recurring suggestions", () => {
                 },
             },
         });
+    });
+    it("keeps the most recent 50 payment anchors for long-running patterns", () => {
+        const history = Array.from({ length: 60 }, (_, index) =>
+            transaction(occurrenceDate("2025-08-01", "week", index)),
+        );
+        const [suggestion] = detectRecurring(history, "2026-09-20");
+        expect(suggestion.occurrences).toBe(60);
+        expect(suggestion.seedTransactions).toHaveLength(50);
+        expect(suggestion.seedTransactions[0].transactionId).toBe(
+            history[10].id,
+        );
+        expect(suggestion.seedTransactions[49].transactionId).toBe(
+            history[59].id,
+        );
     });
     it("does not mistake irregular shopping, transfers, stale or pending payments for bills", () => {
         expect(

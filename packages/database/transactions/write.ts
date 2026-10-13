@@ -6,8 +6,12 @@ import {
     requireRow,
     type Transaction,
 } from "../transaction";
+import { createRecurringBudget } from "./recurring";
 import { transactionCommand } from "./schemas";
-import type { RecurringSuggestion, TransactionCommand } from "./types";
+import type {
+    RecurringSuggestionWithEvidence,
+    TransactionCommand,
+} from "./types";
 
 /** Reject invented or retired categories at the write boundary, including direct API calls. */
 async function requireCategory(sql: Transaction, user: string, name: string) {
@@ -22,7 +26,7 @@ export async function writeTransactionInTransaction(
     sql: Transaction,
     user: string,
     input: TransactionCommand,
-    suggestion?: RecurringSuggestion,
+    suggestion?: RecurringSuggestionWithEvidence,
 ) {
     const command = transactionCommand.parse(input);
     await lockOwner(sql, user);
@@ -82,11 +86,7 @@ export async function writeTransactionInTransaction(
                 );
             let budget: string | null = null;
             if (command.action === "recurring.accept")
-                budget = requireRow(
-                    await sql<
-                        { id: string }[]
-                    >`insert into public.budget ${sql({ user, name: suggestion.name.slice(0, 120), direction: suggestion.direction, amount: suggestion.amount, currency: suggestion.currency, frequency: suggestion.frequency, next_due: suggestion.nextDue })} returning id`,
-                ).id;
+                budget = await createRecurringBudget(sql, user, suggestion);
             await sql`insert into public.recurring_decision("user",group_key,decision,budget_id) values(${user},${command.key},${command.action === "recurring.accept" ? "accepted" : "dismissed"},${budget})`;
             break;
         }
@@ -96,7 +96,7 @@ export async function writeTransactionInTransaction(
 export function writeTransaction(
     user: string,
     input: TransactionCommand,
-    suggestion?: RecurringSuggestion,
+    suggestion?: RecurringSuggestionWithEvidence,
 ) {
     const command = transactionCommand.parse(input);
     return inTransaction((sql) =>

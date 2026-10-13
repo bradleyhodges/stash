@@ -8,7 +8,14 @@ vi.mock("@repo/database/budget-matching/read", () => ({
         sources: [],
     })),
 }));
-const mocks = vi.hoisted(() => ({ client: vi.fn(), report: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    client: vi.fn(),
+    report: vi.fn(),
+    write: vi.fn(),
+}));
+vi.mock("@repo/database/transactions/write", () => ({
+    writeTransaction: mocks.write,
+}));
 vi.mock("@repo/database", () => ({
     createSupabaseServiceClient: mocks.client,
 }));
@@ -23,6 +30,7 @@ const {
     readSuggestions,
     readTransactions,
     readTransaction,
+    updateTransactions,
 } = await import("./server");
 
 type Row = Record<string, unknown>;
@@ -940,6 +948,47 @@ describe("bounded transaction cache lookups", () => {
             merchants[0].filters.find((filter) => filter.operator === "in")
                 ?.value,
         ).toEqual(["merchant"]);
+    });
+
+    it("keeps payment identities private and passes verified evidence when accepting", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-10-14T12:00:00Z"));
+        try {
+            const feed: Row[] = ["2026-08-01", "2026-09-01", "2026-10-01"].map(
+                (date, index) => ({ ...transaction(index), date }),
+            );
+            cacheFixture(feed);
+            const state = await readSuggestions("owner");
+            expect(state.suggestions).toHaveLength(1);
+            expect(state.suggestions[0]).not.toHaveProperty("seedTransactions");
+            const decisionCheck = {
+                select: () => decisionCheck,
+                eq: () => decisionCheck,
+                abortSignal: () => ({
+                    maybeSingle: async () => ({ data: null, error: null }),
+                }),
+            };
+            mocks.client.mockResolvedValueOnce({ from: () => decisionCheck });
+            mocks.write.mockResolvedValueOnce({ success: true });
+            const command = {
+                action: "recurring.accept" as const,
+                key: state.suggestions[0].key,
+            };
+            await updateTransactions("owner", command);
+            expect(mocks.write).toHaveBeenLastCalledWith(
+                "owner",
+                command,
+                expect.objectContaining({
+                    seedTransactions: feed.map((row) => ({
+                        connectionId: row.user_redbark_id,
+                        accountId: row.account_id,
+                        transactionId: row.id,
+                    })),
+                }),
+            );
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("uses bounded local-ID lookups and retains annotation ownership with long remote IDs", async () => {

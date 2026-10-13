@@ -73,6 +73,8 @@ export function useTransactionCommand() {
             throw new Error(body.error || "Unable to save your changes");
         await Promise.all([
             query.invalidateQueries({ queryKey: ["budget-plan"] }),
+            query.invalidateQueries({ queryKey: ["bill-matching"] }),
+            query.invalidateQueries({ queryKey: ["payees"] }),
             query.invalidateQueries({ queryKey: ["transactions"] }),
             query.invalidateQueries({ queryKey: ["recurring"] }),
             query.invalidateQueries({ queryKey: ["income"] }),

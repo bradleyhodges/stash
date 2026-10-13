@@ -22,6 +22,7 @@ import {
 } from "@repo/database/transactions/filters";
 import { readRuleConditions } from "@repo/database/transactions/rule-conditions";
 import { transactionSearch } from "@repo/database/transactions/search";
+import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
 import { writeTransaction } from "@repo/database/transactions/write";
 import { accountDisplayName } from "@repo/database/wealth/account-name";
 import { reportWealthFailure, WealthAccessError } from "../wealth/server";
@@ -30,7 +31,6 @@ import { fromMinorUnits } from "./money";
 import { safeLogo, type TransferAccount, transactionKey } from "./presentation";
 import { presentTransactions } from "./presentation-server";
 import type {
-    RecurringSuggestion,
     SuggestionState,
     Transaction,
     TransactionCategory,
@@ -589,6 +589,22 @@ export async function readTransaction(
 export async function readSuggestions(
     userId: string,
 ): Promise<SuggestionState> {
+    const state = await readRecurringCandidates(userId);
+    return {
+        ...state,
+        suggestions: state.suggestions.map(
+            ({ seedTransactions, ...suggestion }) => suggestion,
+        ),
+    };
+}
+
+async function readRecurringCandidates(
+    userId: string,
+): Promise<
+    Omit<SuggestionState, "suggestions"> & {
+        suggestions: RecurringSuggestionWithEvidence[];
+    }
+> {
     const db = await createSupabaseServiceClient();
     const ctx = await context(db, userId);
     if (!ctx.connections.length || !ctx.accounts.length)
@@ -648,7 +664,7 @@ export async function updateTransactions(
     command: TransactionCommand,
 ) {
     try {
-        let suggestion: RecurringSuggestion | undefined;
+        let suggestion: RecurringSuggestionWithEvidence | undefined;
         if (
             command.action === "recurring.accept" ||
             command.action === "recurring.dismiss"
@@ -665,9 +681,9 @@ export async function updateTransactions(
                 "decision_check",
             );
             if (existing) return { success: true };
-            suggestion = (await readSuggestions(userId)).suggestions.find(
-                (row) => row.key === command.key,
-            );
+            suggestion = (
+                await readRecurringCandidates(userId)
+            ).suggestions.find((row) => row.key === command.key);
         }
         return await writeTransaction(userId, command, suggestion);
     } catch (error) {

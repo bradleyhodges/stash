@@ -36,6 +36,7 @@ describe("connected financial cache", () => {
                 ["bill-matching"],
             ];
             for (const key of keys) cache.setQueryData(key, { fixture: true });
+            cache.setQueryData(["payees"], { fixture: true });
             vi.stubGlobal(
                 "fetch",
                 vi
@@ -115,6 +116,11 @@ describe("connected financial cache", () => {
                             action === "employment" ? keys[2] : keys[1],
                         )?.isInvalidated,
                     ).toBe(true);
+                if (action === "recurring")
+                    for (const key of [["bill-matching"], ["payees"]])
+                        expect(cache.getQueryState(key)?.isInvalidated).toBe(
+                            true,
+                        );
             } finally {
                 await act(async () => root.unmount());
                 cache.clear();

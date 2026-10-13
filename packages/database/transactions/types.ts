@@ -1,3 +1,4 @@
+import type { TransactionIdentity } from "../budget-matching/types";
 import type { RecordKind, RecordLink } from "../records/links";
 import type { Frequency } from "../wealth/types";
 
@@ -101,6 +102,10 @@ export interface SuggestionState {
     suggestions: RecurringSuggestion[];
     sampleSize: number;
     limited: boolean;
+}
+/** Server-side evidence retained for acceptance; never taken from the request body. */
+export interface RecurringSuggestionWithEvidence extends RecurringSuggestion {
+    seedTransactions: TransactionIdentity[];
 }
 export type TransactionCommand =
     | {

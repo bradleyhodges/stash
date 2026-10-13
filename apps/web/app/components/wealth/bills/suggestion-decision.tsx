@@ -20,9 +20,16 @@ export function SuggestionDecision({
             description={
                 dismiss
                     ? "This payment pattern will no longer be suggested."
-                    : "Add this pattern only if it is not already covered by employment, rental income, a loan repayment or another budget item. Review your connected plan first to avoid counting it twice."
+                    : suggestion.direction === "expense"
+                      ? "Add this payment to your calendar and budget, with a matching rule based on its past payments. Only add it if it is not already covered by another budget item or loan repayment."
+                      : "Add this income to your calendar and budget. Only add it if it is not already covered by employment, rental income or another budget item."
             }
             submitLabel={dismiss ? "Dismiss" : "Add to calendar"}
+            successMessage={
+                dismiss
+                    ? "Suggestion dismissed"
+                    : "Added to calendar and budget"
+            }
             trigger={
                 <Button variant={dismiss ? "ghost" : "secondary"}>
                     {dismiss ? "Dismiss" : "Review"}

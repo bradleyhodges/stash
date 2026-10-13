@@ -1,6 +1,8 @@
+import { transactionIdentity } from "@repo/database/budget-matching/matcher";
 import { recordLink } from "@repo/database/records/links";
+import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
 import type { Budget, Frequency } from "../wealth/types";
-import type { RecurringSuggestion, Transaction } from "./types";
+import type { Transaction } from "./types";
 
 const DAY = 86_400_000;
 export const annualPeriods: Record<Frequency, number> = {
@@ -103,7 +105,7 @@ const median = (numbers: number[]) => {
 export function detectRecurring(
     transactions: Transaction[],
     today: string,
-): RecurringSuggestion[] {
+): RecurringSuggestionWithEvidence[] {
     const groups = new Map<string, Transaction[]>();
     for (const transaction of transactions) {
         if (
@@ -129,7 +131,7 @@ export function detectRecurring(
         ]);
         groups.set(key, [...(groups.get(key) ?? []), transaction]);
     }
-    const result: RecurringSuggestion[] = [];
+    const result: RecurringSuggestionWithEvidence[] = [];
     for (const [key, entries] of groups) {
         const ordered = entries.sort((a, b) =>
             (a.date ?? "").localeCompare(b.date ?? ""),
@@ -197,6 +199,7 @@ export function detectRecurring(
             firstDate: dates[0],
             lastDate,
             confidence: ordered.length >= 5 ? "high" : "medium",
+            seedTransactions: ordered.slice(-50).map(transactionIdentity),
         });
     }
     return result.sort((a, b) => a.nextDue.localeCompare(b.nextDue));
