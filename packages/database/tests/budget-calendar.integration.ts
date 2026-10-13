@@ -42,6 +42,7 @@ async function main() {
                         notifyUpcomingPayments: true,
                     },
                 });
+                assert.ok(command.action === "calendar.save");
                 const saved = await writeBudgetPlanInTransaction(
                     sql,
                     user,
