@@ -5,6 +5,7 @@ import { recordHref, recordLink } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
+import { creditCardMinimum } from "./credit-card-minimum";
 import { resolveLoanTerms } from "./loan-terms";
 import { snapshotDetailsSchema } from "./snapshot-details";
 import { calculateWealthSummary } from "./summary";
@@ -146,11 +147,16 @@ export function liabilityDto(
 ): Liability {
     const bank = accounts.find((a) => a.id === row.linked_account);
     const currentBalance = row.current_balance ?? row.start_balance;
+    const hasCreditRule =
+        row.credit_minimum_percentage != null &&
+        (row.wealth_type === "credit" ||
+            (!row.wealth_type && row.type === "credit_card"));
     const syncedFields = (row.synced_fields ?? []).filter(
         (field): field is LoanSyncedField =>
-            LOAN_SYNCED_FIELDS.some((known) => known === field),
+            LOAN_SYNCED_FIELDS.some((known) => known === field) &&
+            !(hasCreditRule && field === "minimumPayment"),
     );
-    return resolveLoanTerms<Liability>(
+    const result = resolveLoanTerms<Liability>(
         {
             id: row.id,
             name: row.name ?? "Liability",
@@ -179,6 +185,8 @@ export function liabilityDto(
             nextPaymentDate: row.next_payment_date,
             minimumPayment:
                 row.wealth_minimum_payment ?? row.min_payment_amount ?? 0,
+            creditMinimumPercentage: row.credit_minimum_percentage ?? null,
+            creditMinimumFloor: row.credit_minimum_floor ?? null,
             frequency: (row.wealth_frequency ??
                 (row.min_payment_freq === "annum"
                     ? "year"
@@ -202,6 +210,18 @@ export function liabilityDto(
         syncedFields,
         bank && bank.currency === row.currency ? bank.loanTerms : null,
     );
+    if (hasCreditRule && row.credit_minimum_percentage != null) {
+        result.frequency = "month";
+        result.minimumPayment =
+            result.effectiveBalance === null
+                ? 0
+                : creditCardMinimum(
+                      result.effectiveBalance,
+                      row.credit_minimum_percentage,
+                      row.credit_minimum_floor,
+                  );
+    }
+    return result;
 }
 /** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */
 export async function readPortfolio(userId: string, db: SupabaseClient) {

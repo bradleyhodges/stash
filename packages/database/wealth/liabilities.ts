@@ -4,6 +4,11 @@ import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type SqlRow, type Transaction } from "../transaction";
 import {
+    creditCardMinimum,
+    DEFAULT_CREDIT_MINIMUM_FLOOR,
+    DEFAULT_CREDIT_MINIMUM_PERCENTAGE,
+} from "./credit-card-minimum";
+import {
     availableLoanFields,
     parseBankLoanTerms,
     resolveLoanTerms,
@@ -78,7 +83,7 @@ export async function saveLiability(
                 "This bank account is already linked to a liability",
             );
     }
-    const syncedFields: LoanSyncedField[] = !data.linkedAccountId
+    const selectedFields: LoanSyncedField[] = !data.linkedAccountId
         ? []
         : (data.syncedFields ??
           (old
@@ -86,6 +91,9 @@ export async function saveLiability(
                     LOAN_SYNCED_FIELDS.some((known) => known === field),
                 )
               : availableLoanFields(bankTerms)));
+    const syncedFields = selectedFields.filter(
+        (field) => data.type !== "credit" || field !== "minimumPayment",
+    );
     const preserved: LiabilityInput = { ...data };
     if (old) {
         const prior = {
@@ -111,6 +119,34 @@ export async function saveLiability(
         }
     }
     data = resolveLoanTerms(preserved, syncedFields, bankTerms);
+    const creditPercentage =
+        data.type === "credit"
+            ? (data.creditMinimumPercentage ??
+              (old?.credit_minimum_percentage == null
+                  ? DEFAULT_CREDIT_MINIMUM_PERCENTAGE
+                  : Number(old.credit_minimum_percentage)))
+            : null;
+    const creditFloor =
+        data.type !== "credit"
+            ? null
+            : data.creditMinimumFloor !== undefined
+              ? data.creditMinimumFloor
+              : old?.credit_minimum_percentage != null
+                ? old.credit_minimum_floor == null
+                    ? null
+                    : Number(old.credit_minimum_floor)
+                : DEFAULT_CREDIT_MINIMUM_FLOOR;
+    if (creditPercentage !== null) {
+        data = {
+            ...data,
+            frequency: "month",
+            minimumPayment: creditCardMinimum(
+                data.currentBalance,
+                creditPercentage,
+                creditFloor,
+            ),
+        };
+    }
     if (data.startDate !== undefined && !data.startDate)
         throw new DomainError("Enter the loan start date");
     const startDate = data.startDate ?? old?.start_date;
@@ -157,6 +193,8 @@ export async function saveLiability(
         current_balance: data.currentBalance,
         wealth_interest_rate: data.interestRate,
         wealth_minimum_payment: data.minimumPayment,
+        credit_minimum_percentage: creditPercentage,
+        credit_minimum_floor: creditFloor,
         wealth_frequency: data.frequency,
         linked_account: data.linkedAccountId,
         balance_source: data.balanceSource,

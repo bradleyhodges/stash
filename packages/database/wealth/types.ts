@@ -125,6 +125,10 @@ export interface Liability {
     syncedFields?: LoanSyncedField[];
     bankLoanTerms?: BankLoanTerms | null;
     minimumPayment: number;
+    /** Null or omitted preserves a legacy fixed repayment until the card is edited. */
+    creditMinimumPercentage?: number | null;
+    /** Null disables the monthly dollar floor. */
+    creditMinimumFloor?: number | null;
     /** Omitted by older clients; null clears the schedule anchor. */
     nextPaymentDate?: string | null;
     frequency: Frequency;

@@ -940,6 +940,8 @@ export type Database = {
                     accelarated_payment_rate: number;
                     balance_source: string;
                     created_at: string;
+                    credit_minimum_floor: number | null;
+                    credit_minimum_percentage: number | null;
                     currency: string;
                     current_balance: number | null;
                     deleted_at: string | null;
@@ -972,6 +974,8 @@ export type Database = {
                     accelarated_payment_rate?: number;
                     balance_source?: string;
                     created_at?: string;
+                    credit_minimum_floor?: number | null;
+                    credit_minimum_percentage?: number | null;
                     currency?: string;
                     current_balance?: number | null;
                     deleted_at?: string | null;
@@ -1004,6 +1008,8 @@ export type Database = {
                     accelarated_payment_rate?: number;
                     balance_source?: string;
                     created_at?: string;
+                    credit_minimum_floor?: number | null;
+                    credit_minimum_percentage?: number | null;
                     currency?: string;
                     current_balance?: number | null;
                     deleted_at?: string | null;

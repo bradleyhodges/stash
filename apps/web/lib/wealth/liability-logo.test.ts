@@ -19,6 +19,8 @@ const row: Tables<"liability"> = {
     balance_source: "bank",
     start_balance: 100,
     current_balance: 90,
+    credit_minimum_percentage: null,
+    credit_minimum_floor: null,
     interest_rate_annum: 6,
     interest_freq: 12,
     min_payment_amount: 10,

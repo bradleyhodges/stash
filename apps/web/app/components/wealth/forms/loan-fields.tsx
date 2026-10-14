@@ -6,7 +6,6 @@ import {
     SelectLabel,
     SelectSeparator,
 } from "@repo/design-system/components/select";
-import { Separator } from "@repo/design-system/components/separator";
 import {
     IconCar,
     IconCashRegister,
@@ -118,7 +117,13 @@ export function LoanFields({
             <input
                 type="hidden"
                 name="syncedFields"
-                value={JSON.stringify(state.syncedFields)}
+                value={JSON.stringify(
+                    values.loanType === "credit"
+                        ? state.syncedFields.filter(
+                              (field) => field !== "minimumPayment",
+                          )
+                        : state.syncedFields,
+                )}
             />
             {bankTracking && (
                 <input
@@ -339,29 +344,75 @@ export function LoanFields({
 
                 <div className="space-y-4">
                     <FormGrid>
-                        {synced(
-                            "minimumPayment",
-                            "Minimum payment",
-                            {
-                                payment: values.minimumPayment,
-                                frequency: values.frequency,
-                            },
-                            <RecurringAmount
-                                name="payment"
-                                label="Minimum payment"
-                                help="Enter the minimum repayment amount your lender requires you to pay each period. This is different to the amount you actually pay each period."
-                                value={values.minimumPayment}
-                                onChange={(event) =>
-                                    change(
-                                        "minimumPayment",
-                                        event.currentTarget.value,
-                                    )
-                                }
-                                frequencyValue={values.frequency}
-                                onFrequencyChange={(value) =>
-                                    change("frequency", value)
-                                }
-                            />,
+                        {values.loanType === "credit" ? (
+                            <div>
+                                <FormGrid className="grid-cols-2 gap-3">
+                                    <NumberField
+                                        name="creditMinimumPercentage"
+                                        label="Percentage"
+                                        suffix="%"
+                                        decimals={3}
+                                        min="0.001"
+                                        max="100"
+                                        required
+                                        value={values.creditMinimumPercentage}
+                                        onChange={(event) =>
+                                            change(
+                                                "creditMinimumPercentage",
+                                                event.currentTarget.value,
+                                            )
+                                        }
+                                        help="Percentage of the balance owing to repay each month."
+                                    />
+                                    <MoneyField
+                                        name="creditMinimumFloor"
+                                        label="Baseline floor"
+                                        required={false}
+                                        value={values.creditMinimumFloor}
+                                        onChange={(event) =>
+                                            change(
+                                                "creditMinimumFloor",
+                                                event.currentTarget.value,
+                                            )
+                                        }
+                                        help="Optional minimum dollar amount each month. Leave blank to use only the percentage."
+                                    />
+                                </FormGrid>
+                                <input
+                                    type="hidden"
+                                    name="frequency"
+                                    value="month"
+                                />
+                                <p className="mt-1 text-kumo-subtle text-xs">
+                                    Monthly: the greater amount, up to the
+                                    balance owing.
+                                </p>
+                            </div>
+                        ) : (
+                            synced(
+                                "minimumPayment",
+                                "Minimum payment",
+                                {
+                                    payment: values.minimumPayment,
+                                    frequency: values.frequency,
+                                },
+                                <RecurringAmount
+                                    name="payment"
+                                    label="Minimum payment"
+                                    help="Enter the minimum repayment amount your lender requires you to pay each period. This is different to the amount you actually pay each period."
+                                    value={values.minimumPayment}
+                                    onChange={(event) =>
+                                        change(
+                                            "minimumPayment",
+                                            event.currentTarget.value,
+                                        )
+                                    }
+                                    frequencyValue={values.frequency}
+                                    onFrequencyChange={(value) =>
+                                        change("frequency", value)
+                                    }
+                                />,
+                            )
                         )}
 
                         <div>

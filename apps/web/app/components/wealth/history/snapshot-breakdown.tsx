@@ -226,6 +226,21 @@ export function SnapshotBreakdown({
                         <Detail label="Balance owing">
                             {money(loan.balance, loan.currency)}
                         </Detail>
+                        {loan.creditMinimumPercentage != null && (
+                            <>
+                                <Detail label="Monthly minimum">
+                                    {loan.creditMinimumPercentage}%
+                                </Detail>
+                                <Detail label="Baseline floor">
+                                    {loan.creditMinimumFloor == null
+                                        ? "None"
+                                        : money(
+                                              loan.creditMinimumFloor,
+                                              loan.currency,
+                                          )}
+                                </Detail>
+                            </>
+                        )}
                         <Detail label="Interest rate">
                             {loan.interestRate === null
                                 ? "Not recorded"

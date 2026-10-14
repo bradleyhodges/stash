@@ -1,3 +1,7 @@
+import {
+    DEFAULT_CREDIT_MINIMUM_FLOOR,
+    DEFAULT_CREDIT_MINIMUM_PERCENTAGE,
+} from "@repo/database/wealth/credit-card-minimum";
 import { availableLoanFields } from "@repo/database/wealth/loan-terms";
 import {
     type BankLoanTerms,
@@ -8,7 +12,13 @@ import {
 } from "./types";
 
 export type LoanFormValues = Record<
-    LoanSyncedField | "frequency" | "loanName" | "loanType" | "nextPaymentDate",
+    | LoanSyncedField
+    | "frequency"
+    | "loanName"
+    | "loanType"
+    | "nextPaymentDate"
+    | "creditMinimumPercentage"
+    | "creditMinimumFloor",
     string
 >;
 type ManualField = Exclude<keyof LoanFormValues, "frequency">;
@@ -38,6 +48,14 @@ export function createLoanForm(
             interestRate: String(loan?.interestRate ?? ""),
             startBalance: String(loan?.startBalance ?? ""),
             minimumPayment: String(loan?.minimumPayment ?? ""),
+            creditMinimumPercentage: String(
+                loan?.creditMinimumPercentage ??
+                    DEFAULT_CREDIT_MINIMUM_PERCENTAGE,
+            ),
+            creditMinimumFloor:
+                loan?.creditMinimumPercentage != null
+                    ? String(loan.creditMinimumFloor ?? "")
+                    : String(DEFAULT_CREDIT_MINIMUM_FLOOR),
             frequency: loan?.frequency ?? "month",
             startDate: loan?.startDate ?? "",
             endDate: loan?.endDate ?? "",
@@ -53,6 +71,8 @@ export function createLoanForm(
                   "loanName",
                   "loanType",
                   "nextPaymentDate",
+                  "creditMinimumPercentage",
+                  "creditMinimumFloor",
               ]
             : [],
     };
@@ -66,11 +86,14 @@ export function loanFormValues(state: LoanFormState): LoanFormValues {
     )
         values.nextPaymentDate = state.terms.nextPaymentDate;
     for (const field of availableLoanFields(state.terms)) {
+        if (values.loanType === "credit" && field === "minimumPayment")
+            continue;
         if (!state.syncedFields.includes(field)) continue;
         values[field] = String(state.terms?.[field] ?? values[field]);
         if (field === "minimumPayment")
             values.frequency = state.terms?.frequency ?? values.frequency;
     }
+    if (values.loanType === "credit") values.frequency = "month";
     return values;
 }
 
@@ -152,9 +175,12 @@ export function updateLoanField(
 ): LoanFormState {
     const manualField = field === "frequency" ? "minimumPayment" : field;
     if (state.syncedFields.some((item) => item === manualField)) return state;
+    const values = loanFormValues(state);
+    if (state.values.loanType === "credit" && field !== "frequency")
+        values.frequency = state.values.frequency;
     return {
         ...state,
-        values: { ...loanFormValues(state), [field]: value },
+        values: { ...values, [field]: value },
         manualFields: [...new Set([...state.manualFields, manualField])],
     };
 }

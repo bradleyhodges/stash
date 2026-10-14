@@ -144,6 +144,15 @@ const liability = z.strictObject({
         )
         .optional(),
     minimumPayment: money,
+    creditMinimumPercentage: rate
+        .positive()
+        .refine(
+            (value) => Number(value.toFixed(3)) === value,
+            "Use at most three decimal places",
+        )
+        .nullable()
+        .optional(),
+    creditMinimumFloor: money.nullable().optional(),
     nextPaymentDate: date.nullable().optional(),
     frequency,
     linkedAccountId: id.nullable(),

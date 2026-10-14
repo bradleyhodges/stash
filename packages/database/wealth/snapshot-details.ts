@@ -73,6 +73,8 @@ export const snapshotDetailsSchema = z.strictObject({
             startBalance: amount,
             interestRate: amount.nullable(),
             repaymentAmount: amount.nullable(),
+            creditMinimumPercentage: amount.nullable().optional(),
+            creditMinimumFloor: amount.nullable().optional(),
             repaymentFrequency: frequency.nullable(),
             startDate: date,
             endDate: date,
@@ -156,6 +158,12 @@ export function snapshotDetails(portfolio: {
             startBalance: loan.startBalance,
             interestRate: loan.interestRate,
             repaymentAmount: loan.minimumPayment,
+            ...(loan.creditMinimumPercentage != null
+                ? {
+                      creditMinimumPercentage: loan.creditMinimumPercentage,
+                      creditMinimumFloor: loan.creditMinimumFloor ?? null,
+                  }
+                : {}),
             repaymentFrequency: loan.frequency,
             startDate: loan.startDate ?? null,
             endDate: loan.endDate ?? null,
