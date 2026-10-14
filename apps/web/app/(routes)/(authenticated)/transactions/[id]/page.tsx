@@ -11,6 +11,8 @@ import { TransactionRecordDialog } from "@/app/components/wealth/transactions/re
 import { readTransaction } from "@/lib/transactions/server";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
+export { metadata } from "../page";
+
 export default async function Page({
     params,
     searchParams,
