@@ -10,7 +10,6 @@ import {
     BudgetPlanContent,
     BudgetPlanProvider,
 } from "@/app/components/wealth/budget/plan-provider";
-import { BudgetProgressTiles } from "@/app/components/wealth/budget/progress-tiles";
 import { BudgetTabsAside } from "@/app/components/wealth/budget/tabs-aside";
 import {
     HelpCallout,

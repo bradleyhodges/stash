@@ -153,7 +153,7 @@ export function RuleConditionEditor({
                     <span className="font-medium">Matches: </span>
                     <output
                         aria-label="Rule expression"
-                        className="break-words text-kumo-subtle"
+                        className="wrap-break-word text-kumo-subtle"
                     >
                         {groups
                             .map((group) => {

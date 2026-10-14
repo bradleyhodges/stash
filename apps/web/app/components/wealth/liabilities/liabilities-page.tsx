@@ -7,7 +7,6 @@ import {
     HelpCalloutTitle,
     HelpCalloutTrigger,
 } from "../shared/help-callout";
-import { Notice } from "../shared/notice";
 import { SectionHeader, SectionTitle } from "../shared/section";
 import { TextLink } from "../shared/text-link";
 import { Workspace } from "../shared/workspace";

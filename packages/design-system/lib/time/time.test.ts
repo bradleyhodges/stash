@@ -86,8 +86,12 @@ describe("parseTemporal", () => {
 
 describe("offsetMinutesAt", () => {
     it("tracks Sydney across daylight saving", () => {
-        expect(offsetMinutesAt(CANONICAL_ZONE, Date.UTC(2026, 5, 19))).toBe(600);
-        expect(offsetMinutesAt(CANONICAL_ZONE, Date.UTC(2026, 0, 15))).toBe(660);
+        expect(offsetMinutesAt(CANONICAL_ZONE, Date.UTC(2026, 5, 19))).toBe(
+            600,
+        );
+        expect(offsetMinutesAt(CANONICAL_ZONE, Date.UTC(2026, 0, 15))).toBe(
+            660,
+        );
     });
 
     it("handles zones that never shift, including half-hour offsets", () => {
@@ -280,9 +284,9 @@ describe("formatTimestamp", () => {
             "19 June 2026",
         );
 
-        expect(formatTimestamp(winter, { ...sydney, preset: "dateShort" })).toBe(
-            "19 Jun 2026",
-        );
+        expect(
+            formatTimestamp(winter, { ...sydney, preset: "dateShort" }),
+        ).toBe("19 Jun 2026");
 
         expect(formatTimestamp(winter, { ...sydney, preset: "time" })).toBe(
             "9:05 am",
@@ -291,11 +295,17 @@ describe("formatTimestamp", () => {
 
     it("renders the same instant differently per zone", () => {
         expect(
-            formatTimestamp(winter, { target: { zone: PERTH }, preset: "time" }),
+            formatTimestamp(winter, {
+                target: { zone: PERTH },
+                preset: "time",
+            }),
         ).toBe("7:05 am");
 
         expect(
-            formatTimestamp(winter, { target: { zone: "UTC" }, preset: "time" }),
+            formatTimestamp(winter, {
+                target: { zone: "UTC" },
+                preset: "time",
+            }),
         ).toBe("11:05 pm");
     });
 
@@ -320,14 +330,17 @@ describe("formatTimestamp", () => {
             }),
         ).toBe("Friday 19 Jun 26, 9:05:03 AM");
 
-        expect(formatTimestamp(winter, { ...sydney, format: "HH:mm ZZ z" })).toBe(
-            "09:05 +1000 AEST",
-        );
+        expect(
+            formatTimestamp(winter, { ...sydney, format: "HH:mm ZZ z" }),
+        ).toBe("09:05 +1000 AEST");
     });
 
     it("passes square-bracketed text through untouched", () => {
         expect(
-            formatTimestamp(winter, { ...sydney, format: "[on] D MMMM [at] h:mma" }),
+            formatTimestamp(winter, {
+                ...sydney,
+                format: "[on] D MMMM [at] h:mma",
+            }),
         ).toBe("on 19 June at 9:05am");
     });
 

@@ -184,7 +184,7 @@ const rewriteToSecurityPage = (
         status,
     });
 
-const rewriteToAutomatedTrafficPage = (request: NextRequest) =>
+const _rewriteToAutomatedTrafficPage = (request: NextRequest) =>
     rewriteToSecurityPage(request, "/error-pages/automated-traffic", 403);
 
 const copyResponseHeaders = (source: NextResponse, target: NextResponse) => {

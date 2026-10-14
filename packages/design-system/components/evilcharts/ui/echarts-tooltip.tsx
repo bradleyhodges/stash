@@ -1,4 +1,7 @@
-import { indicatorBackground, type ResolvedColors } from "@repo/design-system/components/evilcharts/ui/echarts-chart";
+import {
+    indicatorBackground,
+    type ResolvedColors,
+} from "@repo/design-system/components/evilcharts/ui/echarts-chart";
 import type { TooltipComponentOption } from "echarts/components";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -16,39 +19,39 @@ export type TooltipRoundness = "sm" | "md" | "lg" | "xl";
 export type TooltipPosition = "fixed" | "variable";
 
 export const roundnessClass: Record<TooltipRoundness, string> = {
-  sm: "rounded-sm",
-  md: "rounded-md",
-  lg: "rounded-lg",
-  xl: "rounded-xl",
+    sm: "rounded-sm",
+    md: "rounded-md",
+    lg: "rounded-lg",
+    xl: "rounded-xl",
 };
 
 export const tooltipVariantClass: Record<TooltipVariant, string> = {
-  default: "bg-background",
-  "frosted-glass": "bg-background/50 backdrop-blur-md",
+    default: "bg-background",
+    "frosted-glass": "bg-background/50 backdrop-blur-md",
 };
 
 // The standard series indicator swatch — a rounded square filled with the
 // series' solid var or multi-stop gradient (indicatorBackground). A chart drops
 // this into a tooltipRow's `indicatorHtml`.
 export function tooltipIndicatorHtml(key: string, colorsCount: number): string {
-  return `<div class="h-2.5 w-2.5 shrink-0 rounded-[2px]" style="background:${indicatorBackground(key, colorsCount)}"></div>`;
+    return `<div class="h-2.5 w-2.5 shrink-0 rounded-xs" style="background:${indicatorBackground(key, colorsCount)}"></div>`;
 }
 
 // One tooltip row: indicator swatch + label/value pair. `dimmed` is a class
 // fragment (e.g. " opacity-30") appended to the row so the selection/hover dim
 // stays byte-identical to the inlined markup.
 export function tooltipRow({
-  indicatorHtml,
-  labelText,
-  valueText,
-  dimmed,
+    indicatorHtml,
+    labelText,
+    valueText,
+    dimmed,
 }: {
-  indicatorHtml: string;
-  labelText: string;
-  valueText: string;
-  dimmed: string;
+    indicatorHtml: string;
+    labelText: string;
+    valueText: string;
+    dimmed: string;
 }): string {
-  return `<div class="flex w-full flex-wrap items-center gap-2${dimmed}">
+    return `<div class="flex w-full flex-wrap items-center gap-2${dimmed}">
           ${indicatorHtml}
           <div class="flex flex-1 items-center justify-between gap-4 leading-none">
             <span class="text-muted-foreground">${labelText}</span>
@@ -60,17 +63,17 @@ export function tooltipRow({
 // The outer tooltip surface — border, padding, shadow, roundness + variant
 // classes — wrapping the axis label and the composed rows.
 export function tooltipShell({
-  label,
-  body,
-  roundness,
-  variant,
+    label,
+    body,
+    roundness,
+    variant,
 }: {
-  label: string;
-  body: string;
-  roundness: TooltipRoundness;
-  variant: TooltipVariant;
+    label: string;
+    body: string;
+    roundness: TooltipRoundness;
+    variant: TooltipVariant;
 }): string {
-  return `<div class="grid min-w-32 items-start gap-1.5 border border-border/50 px-2.5 py-1.5 text-xs shadow-xl ${roundnessClass[roundness]} ${tooltipVariantClass[variant]}">
+    return `<div class="grid min-w-32 items-start gap-1.5 border border-border/50 px-2.5 py-1.5 text-xs shadow-xl ${roundnessClass[roundness]} ${tooltipVariantClass[variant]}">
       <div class="font-medium text-primary">${label}</div>
       <div class="grid gap-1.5">${body}</div>
     </div>`;
@@ -81,10 +84,13 @@ export function tooltipShell({
 // a callback that centers the tooltip on the pointer's X but pins it near the
 // top (fixed Y).
 export function resolveTooltipPosition(
-  position: TooltipPosition,
+    position: TooltipPosition,
 ): TooltipComponentOption["position"] {
-  if (position === "variable") return undefined;
-  return (point, _params, _dom, _rect, size) => [point[0] - size.contentSize[0] / 2, 8];
+    if (position === "variable") return undefined;
+    return (point, _params, _dom, _rect, size) => [
+        point[0] - size.contentSize[0] / 2,
+        8,
+    ];
 }
 
 // The chart-agnostic tooltip option fields (show, trigger, confine,
@@ -92,34 +98,34 @@ export function resolveTooltipPosition(
 // supplies only `formatter` and spreads this in. `axisPointerColor` is the
 // pre-resolved cursor-line color, so this helper needs no live token read.
 export function tooltipBaseOption(params: {
-  present: boolean;
-  cursor: boolean;
-  tokens: ResolvedColors["tokens"];
-  position: TooltipPosition;
-  axisPointerColor: string;
-  strokeWidth: number;
+    present: boolean;
+    cursor: boolean;
+    tokens: ResolvedColors["tokens"];
+    position: TooltipPosition;
+    axisPointerColor: string;
+    strokeWidth: number;
 }): TooltipComponentOption {
-  const { present, cursor, position, axisPointerColor, strokeWidth } = params;
+    const { present, cursor, position, axisPointerColor, strokeWidth } = params;
 
-  return {
-    show: present,
-    trigger: "axis",
-    confine: true,
-    displayTransition: false,
-    backgroundColor: "transparent",
-    borderWidth: 0,
-    padding: 0,
-    extraCssText: "box-shadow:none;",
-    axisPointer: cursor
-      ? {
-          type: "line",
-          lineStyle: {
-            color: axisPointerColor,
-            width: strokeWidth,
-            type: [3, 3] as [number, number],
-          },
-        }
-      : { type: "none" },
-    position: resolveTooltipPosition(position),
-  };
+    return {
+        show: present,
+        trigger: "axis",
+        confine: true,
+        displayTransition: false,
+        backgroundColor: "transparent",
+        borderWidth: 0,
+        padding: 0,
+        extraCssText: "box-shadow:none;",
+        axisPointer: cursor
+            ? {
+                  type: "line",
+                  lineStyle: {
+                      color: axisPointerColor,
+                      width: strokeWidth,
+                      type: [3, 3] as [number, number],
+                  },
+              }
+            : { type: "none" },
+        position: resolveTooltipPosition(position),
+    };
 }

@@ -281,7 +281,7 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
 
         const Component = () => {
             return (
-                <div className="flex max-w-[390px] flex-col gap-1 whitespace-normal">
+                <div className="flex max-w-97.5 flex-col gap-1 whitespace-normal">
                     <p className="-m-2 mb-0 truncate rounded-sm bg-kumo-tint px-2.5 py-2 font-bold leading-none">
                         {loan.name}
                     </p>
@@ -299,7 +299,7 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
                     <div className="flex flex-row justify-between gap-4">
                         <span>
                             <span
-                                className="me-1 inline-block size-2 rounded-[2px] bg-green-500 dark:bg-emerald-400"
+                                className="me-1 inline-block size-2 rounded-xs bg-green-500 dark:bg-emerald-400"
                                 aria-hidden="true"
                             />
                             Paid down:
@@ -311,7 +311,7 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
                     <div className="flex flex-row justify-between gap-4">
                         <span>
                             <span
-                                className="me-1 inline-block size-2 rounded-[2px] bg-cyan-500 dark:bg-cyan-400"
+                                className="me-1 inline-block size-2 rounded-xs bg-cyan-500 dark:bg-cyan-400"
                                 aria-hidden="true"
                             />
                             Remaining:
@@ -323,7 +323,7 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
                     <div className="flex flex-row justify-between gap-4">
                         <span>
                             <span
-                                className="me-1 inline-block size-2 rounded-[2px] text-cyan-300 dark:text-cyan-200"
+                                className="me-1 inline-block size-2 rounded-xs text-cyan-300 dark:text-cyan-200"
                                 style={{
                                     backgroundImage:
                                         "repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 3px)",

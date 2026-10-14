@@ -152,7 +152,7 @@ export function NumberField({
                         {prefix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground peer-disabled:opacity-50"
+                                className="pointer-events-none absolute inset-s-0 inset-y-0 flex items-center ps-3 text-muted-foreground peer-disabled:opacity-50"
                             >
                                 {prefix}
                             </span>
@@ -160,7 +160,7 @@ export function NumberField({
                         {suffix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-muted-foreground peer-disabled:opacity-50"
+                                className="pointer-events-none absolute inset-e-0 inset-y-0 flex items-center pe-3 text-muted-foreground peer-disabled:opacity-50"
                             >
                                 {suffix}
                             </span>

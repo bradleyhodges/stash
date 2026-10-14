@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Command,
     CommandDialog,
@@ -12,6 +11,7 @@ import {
     CommandSeparator,
     CommandShortcut,
 } from "@repo/design-system/components/command";
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconSearch } from "@tabler/icons-react";
 import {
     CalculatorIcon,

@@ -39,7 +39,7 @@ function Input({
                                 ? undefined
                                 : cn(
                                       "peer relative z-20 flex w-full min-w-0 text-black shadow-xs outline-none transition-[color,border-color,box-shadow,background-color] selection:bg-primary selection:text-primary-foreground file:inline-flex file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-slate-300/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
-                                      "disabled:!text-kumo-default/70 border-0 bg-kumo-base ring ring-kumo-hairline not-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50",
+                                      "border-0 bg-kumo-base ring ring-kumo-hairline not-disabled:hover:bg-kumo-tint disabled:bg-kumo-base/50 disabled:text-kumo-default/70!",
                                       "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
                                       "h-[inherit] rounded-xl px-3.5 py-1 transition-[border-color,box-shadow,background-color] duration-200",
                                       font.inter.className,

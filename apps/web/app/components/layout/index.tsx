@@ -41,8 +41,8 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                     maxWidth={600}
                     resizable={false}
                 >
-                    <Sidebar className="group/sidebar peer/sidebar-rail relative! z-50 hidden h-dvh w-full data-[mobile=true]:flex data-[resizing=true]:animate-none data-[resizing=true]:transition-none data-[resizing=true]:duration-0 data-[resizing=true]:**:animate-none! data-[resizing=true]:**:transition-none! data-[resizing=true]:**:duration-0! md:top-(--preview-banner-height,0px) md:flex md:h-[calc(100vh-var(--preview-banner-height,0))] md:w-[310px]! print:hidden">
-                        <div className="absolute inset-0 flex h-full w-full flex-col overflow-hidden border-kumo-line border-r bg-kumo-elevated md:fixed md:w-[310px]!">
+                    <Sidebar className="group/sidebar peer/sidebar-rail relative! z-50 hidden h-dvh w-full data-[mobile=true]:flex data-[resizing=true]:animate-none data-[resizing=true]:transition-none data-[resizing=true]:duration-0 data-[resizing=true]:**:animate-none! data-[resizing=true]:**:transition-none! data-[resizing=true]:**:duration-0! md:top-(--preview-banner-height,0px) md:flex md:h-[calc(100vh-var(--preview-banner-height,0))] md:w-77.5! print:hidden">
+                        <div className="absolute inset-0 flex h-full w-full flex-col overflow-hidden border-kumo-line border-r bg-kumo-elevated md:fixed md:w-77.5!">
                             <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-kumo-line border-b px-6">
                                 <div className="flex items-center gap-1">
                                     <Image

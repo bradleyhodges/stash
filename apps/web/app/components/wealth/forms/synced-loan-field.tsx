@@ -53,7 +53,7 @@ export function SyncedLoanField({
                         aria-pressed={locked}
                         onClick={onToggle}
                         delay={600}
-                        className="absolute end-0 -top-1 flex size-7 items-center justify-center rounded-md text-kumo-subtle transition-colors hover:bg-kumo-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                        className="absolute inset-e-0 -top-1 flex size-7 items-center justify-center rounded-md text-kumo-subtle transition-colors hover:bg-kumo-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                     >
                         {locked ? (
                             <IconLock

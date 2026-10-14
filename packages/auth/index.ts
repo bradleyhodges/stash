@@ -82,7 +82,7 @@ export const config = {
                 },
                 password: { label: "Password", type: "password" },
             },
-            async authorize(credentials, req) {
+            async authorize(credentials, _req) {
                 try {
                     if (!credentials?.username || !credentials?.password) {
                         throw new Error("Invalid credentials.");

@@ -598,9 +598,7 @@ export async function readSuggestions(
     };
 }
 
-async function readRecurringCandidates(
-    userId: string,
-): Promise<
+async function readRecurringCandidates(userId: string): Promise<
     Omit<SuggestionState, "suggestions"> & {
         suggestions: RecurringSuggestionWithEvidence[];
     }

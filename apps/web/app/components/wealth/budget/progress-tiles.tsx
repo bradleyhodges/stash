@@ -220,7 +220,7 @@ export function BudgetProgressTiles({
                                             <span className="flex min-w-0 items-center gap-2">
                                                 <span
                                                     aria-hidden="true"
-                                                    className="size-2.5 shrink-0 rounded-sm bg-[var(--category-color)] dark:bg-[var(--category-color-dark)]"
+                                                    className="size-2.5 shrink-0 rounded-sm bg-(--category-color) dark:bg-(--category-color-dark)"
                                                     style={
                                                         {
                                                             "--category-color":

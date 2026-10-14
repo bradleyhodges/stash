@@ -42,7 +42,7 @@ export function RulesTable({
                             {rule.name}
                         </TableCell>
                         <TableCell>
-                            <span className="whitespace-normal break-words">
+                            <span className="wrap-break-word whitespace-normal">
                                 {formatRuleConditions(rule)}
                             </span>
                             <div className="mt-1 text-kumo-subtle text-sm">

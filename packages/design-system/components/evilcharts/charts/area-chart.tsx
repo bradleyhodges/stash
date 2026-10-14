@@ -22,13 +22,13 @@ import {
     ChartLegendContent,
     type ChartLegendVariant,
 } from "@repo/design-system/components/evilcharts/ui/legend";
+import { useRecharts } from "@repo/design-system/components/evilcharts/ui/recharts-loader";
 import {
     ChartTooltip,
     ChartTooltipContent,
     type TooltipRoundness,
     type TooltipVariant,
 } from "@repo/design-system/components/evilcharts/ui/tooltip";
-import { useRecharts } from "@repo/design-system/components/evilcharts/ui/recharts-loader";
 import { domAnimation, LazyMotion, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import {
@@ -38,12 +38,12 @@ import {
     isValidElement,
     type ReactElement,
     type ReactNode,
+    Suspense,
     use,
     useCallback,
     useId,
     useMemo,
     useRef,
-    Suspense,
     useState,
 } from "react";
 import type {

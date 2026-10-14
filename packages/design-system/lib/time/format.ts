@@ -242,7 +242,12 @@ const PRESETS: Record<
         options: { ...DATE_PARTS, ...TIME_PARTS, ...SECONDS_PART },
     },
     full: {
-        options: { weekday: "long", ...DATE_PARTS, ...TIME_PARTS, ...SECONDS_PART },
+        options: {
+            weekday: "long",
+            ...DATE_PARTS,
+            ...TIME_PARTS,
+            ...SECONDS_PART,
+        },
     },
 };
 

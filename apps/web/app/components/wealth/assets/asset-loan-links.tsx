@@ -57,7 +57,7 @@ export function AssetLoanSelector({
                         <label
                             htmlFor={`${checkboxId}-${id}`}
                             key={id}
-                            className="flex min-h-16 cursor-pointer items-center gap-3 py-3 has-[:disabled]:cursor-default has-[:disabled]:opacity-50"
+                            className="flex min-h-16 cursor-pointer items-center gap-3 py-3 has-disabled:cursor-default has-disabled:opacity-50"
                         >
                             <Checkbox
                                 id={`${checkboxId}-${id}`}

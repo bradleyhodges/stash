@@ -185,7 +185,7 @@ export function BudgetCategoryGroup({
                     ))}
 
                     {editor.editing && !isDragging && (
-                        <tr className="mb-4 h-0 hover:[&_[data-slot='add-item']]:h-13 hover:[&_[data-slot='add-item']]:px-3 hover:[&_[data-slot='add-item']]:py-2 peer-hover/row:[&_[data-slot='add-item']]:h-13 peer-hover/row:[&_[data-slot='add-item']]:px-3 peer-hover/row:[&_[data-slot='add-item']]:py-2">
+                        <tr className="mb-4 h-0 peer-hover/row:**:data-[slot='add-item']:h-13 peer-hover/row:**:data-[slot='add-item']:px-3 peer-hover/row:**:data-[slot='add-item']:py-2 hover:**:data-[slot='add-item']:h-13 hover:**:data-[slot='add-item']:px-3 hover:**:data-[slot='add-item']:py-2">
                             <td
                                 colSpan={
                                     columns.length + (editor.editing ? 3 : 2)

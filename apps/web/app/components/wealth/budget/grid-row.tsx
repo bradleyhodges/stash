@@ -1,7 +1,6 @@
 "use client";
 
 import { useSortable } from "@dnd-kit/react/sortable";
-import { useMaskito } from "@maskito/react";
 import type {
     AllocationPlan,
     RoutedEntry,
@@ -15,7 +14,6 @@ import {
     PLAN_FREQUENCIES,
 } from "@repo/database/budget/schedule";
 import { Badge } from "@repo/design-system/components/badge";
-import { Input } from "@repo/design-system/components/input";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Tooltip,
@@ -25,16 +23,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
-import {
-    type ComponentProps,
-    type ReactNode,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useState,
-} from "react";
-import { numberMask, numericValidity } from "@/lib/maskito";
+import { useEffect, useState } from "react";
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
@@ -47,7 +36,7 @@ import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 export const periodFactor = { monthly: 12, weekly: 52, yearly: 1 };
 
-function AmountInput({
+function _AmountInput({
     entry,
     period,
     showCents,

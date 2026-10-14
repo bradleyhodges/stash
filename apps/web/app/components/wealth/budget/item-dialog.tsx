@@ -633,14 +633,14 @@ function BudgetItemPanels({
             <TabsContent
                 value="details"
                 keepMounted
-                className="space-y-5 [&[hidden]]:hidden"
+                className="space-y-5 [[hidden]]:hidden"
             >
                 {children}
             </TabsContent>
             <TabsContent
                 value="payoff"
                 keepMounted
-                className="[&[hidden]]:hidden"
+                className="[[hidden]]:hidden"
             >
                 <motion.div
                     initial={false}

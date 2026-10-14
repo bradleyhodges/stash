@@ -128,7 +128,7 @@ export function TagInput({
                             type="button"
                             aria-label={`Remove ${tag.text}`}
                             disabled={disabled}
-                            className="absolute -inset-y-px -end-px flex size-7 items-center justify-center rounded-e-md p-0 text-muted-foreground/80 outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
+                            className="absolute -inset-e-px -inset-y-px flex size-7 items-center justify-center rounded-e-md p-0 text-muted-foreground/80 outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
                             onClick={() => {
                                 focusAfterRemoval.current = true;
                                 onValueChange(

@@ -12,7 +12,7 @@ export function FlowLoadState({
         <div
             role="status"
             aria-label="Loading cash flow"
-            className="min-h-[440px] space-y-6"
+            className="min-h-110 space-y-6"
         >
             <div
                 aria-hidden="true"

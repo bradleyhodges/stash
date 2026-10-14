@@ -5,7 +5,6 @@ import { Progress } from "@repo/design-system/components/progress";
 import { useMemo, useState } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import { useLiabilityPerformance } from "@/lib/wealth/use-liability-performance";
-import { SelectField } from "../forms/select-field";
 import {
     Metrics,
     MetricsItem,
@@ -20,8 +19,8 @@ import { LiabilityPerformanceDetails } from "./liability-performance-details";
 
 export function LiabilityMetrics() {
     const query = useLiabilityPerformance();
-    const [selectedCurrency, setCurrency] = useState("AUD");
-    const [selectedLoan, setLoan] = useState("");
+    const [selectedCurrency, _setCurrency] = useState("AUD");
+    const [selectedLoan, _setLoan] = useState("");
     const data = query.data;
     const currency = data?.currencies.includes(selectedCurrency)
         ? selectedCurrency
@@ -185,7 +184,7 @@ export function LiabilityMetrics() {
                 />
                 <AllLoansBreakdownHistoryChart loans={loans} />
             </Metrics>
-            
+
             <LiabilityPerformanceDetails loans={loans} asOf={data.asOf} />
         </section>
     );

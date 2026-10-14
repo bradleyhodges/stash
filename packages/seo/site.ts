@@ -1,6 +1,6 @@
 const fallbackSiteUrl = "";
 
-const normalizeSiteUrl = (value?: string) => {
+const _normalizeSiteUrl = (value?: string) => {
     if (!value) {
         return fallbackSiteUrl;
     }

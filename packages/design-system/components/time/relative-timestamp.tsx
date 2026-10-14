@@ -182,18 +182,15 @@ export const RelativeTimestamp = ({
 
     const epochMs = parsed?.epochMs ?? null;
 
-    const label = useTickingLabel<Label>(
-        (now) => {
-            if (epochMs === null) {
-                return null;
-            }
+    const label = useTickingLabel<Label>((now) => {
+        if (epochMs === null) {
+            return null;
+        }
 
-            return precision === "coarse"
-                ? describeCoarse(epochMs, now, locale)
-                : describeFine(epochMs, now, displayZone, locale);
-        },
-        `${epochMs}|${displayZone}|${locale}|${precision}`,
-    );
+        return precision === "coarse"
+            ? describeCoarse(epochMs, now, locale)
+            : describeFine(epochMs, now, displayZone, locale);
+    }, `${epochMs}|${displayZone}|${locale}|${precision}`);
 
     if (!parsed) {
         return <>{fallback}</>;

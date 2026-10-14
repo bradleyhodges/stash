@@ -79,7 +79,7 @@ export function PayeesContent() {
                                             className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5"
                                         >
                                             <div className="min-w-0 flex-1 basis-48">
-                                                <p className="break-words font-medium">
+                                                <p className="wrap-break-word font-medium">
                                                     {payee.name}
                                                 </p>
                                                 <p className="mt-1 text-kumo-subtle text-sm">

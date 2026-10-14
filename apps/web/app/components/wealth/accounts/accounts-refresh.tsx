@@ -12,7 +12,7 @@ export function AccountsRefresh() {
             loading={query.isFetching}
             icon={<IconRefresh className="size-4" />}
             onClick={() => void query.refetch()}
-            className="w-[156px] justify-center text-center"
+            className="w-39 justify-center text-center"
         >
             {query.isFetching ? "Refreshing..." : "Refresh balances"}
         </Button>

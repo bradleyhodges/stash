@@ -190,8 +190,6 @@ function LegendIndicator({
                     style={outlineStyle}
                 />
             );
-
-        case "rounded-square":
         default:
             return (
                 <div

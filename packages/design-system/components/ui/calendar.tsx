@@ -1,20 +1,19 @@
 "use client";
 
-import * as React from "react";
-import { cn } from "cn";
-import {
-    DayPicker,
-    getDefaultClassNames,
-    type DayButton,
-    type Locale,
-} from "react-day-picker";
-
 import { Button, buttonVariants } from "@repo/design-system/components/button";
 import {
+    IconChevronDown,
     IconChevronLeft,
     IconChevronRight,
-    IconChevronDown,
 } from "@tabler/icons-react";
+import { cn } from "cn";
+import * as React from "react";
+import {
+    type DayButton,
+    DayPicker,
+    getDefaultClassNames,
+    type Locale,
+} from "react-day-picker";
 
 function Calendar({
     className,

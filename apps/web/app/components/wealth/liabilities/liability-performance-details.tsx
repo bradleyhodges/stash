@@ -9,7 +9,7 @@ function payoffLabel(status: LoanPerformance["status"], date: string | null) {
     return "Not available";
 }
 
-function scenarioPayoff(
+function _scenarioPayoff(
     loans: LoanPerformance[],
     scenario: "lower" | "higher",
 ) {
@@ -131,7 +131,7 @@ function RateScenarios({ loan }: { loan: LoanPerformance }) {
                                     scenario.payoffDate,
                                 )}
                             </td>
-                            <td className="break-words py-2 tabular-nums">
+                            <td className="wrap-break-word py-2 tabular-nums">
                                 {money(scenario.futureInterest, loan.currency)}
                             </td>
                         </tr>

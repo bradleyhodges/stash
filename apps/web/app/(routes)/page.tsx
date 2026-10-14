@@ -1,4 +1,3 @@
-import { hashPassword } from "@repo/auth/crypto";
 import { redirect } from "next/navigation";
 
 const Page = async () => {

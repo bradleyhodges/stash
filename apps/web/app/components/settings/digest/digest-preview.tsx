@@ -82,7 +82,7 @@ export function DigestPreview({
                 title={`Monthly digest for ${month}`}
                 src={`/api/notifications/digest?month=${month}-01`}
                 sandbox=""
-                className="mx-auto h-[1500px] w-full max-w-3xl rounded-xl border border-kumo-line bg-white"
+                className="mx-auto h-375 w-full max-w-3xl rounded-xl border border-kumo-line bg-white"
             />
         </>
     );

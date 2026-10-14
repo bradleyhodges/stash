@@ -39,7 +39,7 @@ const reasons: Record<string, string> = {
 export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
     return rows.length ? (
         <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] text-left text-sm">
+            <table className="w-full min-w-135 text-left text-sm">
                 <thead className="text-kumo-subtle text-sm">
                     <tr>
                         <th className="pb-3 font-medium">Notification</th>

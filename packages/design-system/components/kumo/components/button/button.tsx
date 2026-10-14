@@ -116,7 +116,7 @@ export function Button({
                 disabled && "cursor-not-allowed opacity-50",
                 "transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out motion-reduce:transition-none",
                 animate && "motion-safe:enabled:active:scale-[0.96]",
-                "font-[600]! font-figtree tracking-[0.005em]!",
+                "font-figtree font-semibold! tracking-[0.005em]!",
                 className,
             )}
             disabled={loading || disabled}

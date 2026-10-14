@@ -37,7 +37,6 @@ export type ExtendedMetadata = Metadata & {
     };
 };
 
-
 const createImage = (image: string | undefined, alt: string) => ({
     url: image,
     width: 1200,
@@ -91,7 +90,7 @@ export const createMetadata = ({
     description?: string;
 }): ExtendedMetadata => {
     const parsedTitle = addTitleSuffix ? `${title} - ${site.name}` : title;
-    const metadataImage = createImage(image, title);
+    const _metadataImage = createImage(image, title);
     const defaultMetadata: ExtendedMetadata = {
         title: parsedTitle,
         description: description ?? "",

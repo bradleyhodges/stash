@@ -10,12 +10,7 @@ import {
     PopoverTrigger,
 } from "@repo/design-system/components/popover";
 import { cn } from "@repo/design-system/lib/utils";
-import {
-    IconHelpCircle,
-    IconHelpFilled,
-    IconInfoCircle,
-    IconX,
-} from "@tabler/icons-react";
+import { IconInfoCircle, IconX } from "@tabler/icons-react";
 import type { ComponentProps } from "react";
 
 export { Popover as HelpCallout };
@@ -53,7 +48,7 @@ export function HelpCalloutContent({
         <PopoverContent
             align="start"
             className={cn(
-                "z-[60] w-80 max-w-[calc(100vw-2rem)] gap-1.5 p-4",
+                "z-60 w-80 max-w-[calc(100vw-2rem)] gap-1.5 p-4",
                 className,
             )}
             {...props}

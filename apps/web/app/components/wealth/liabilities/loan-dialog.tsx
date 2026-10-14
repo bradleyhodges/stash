@@ -2,22 +2,10 @@
 
 import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import {
-    SelectGroup,
-    SelectLabel,
-    SelectSeparator,
-} from "@repo/design-system/components/select";
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from "@repo/design-system/components/tooltip";
 import { IconCreditCard, IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { BankAccount, Liability, WealthState } from "@/lib/wealth/types";
-import { AccountSelectField } from "../forms/account-select-field";
-import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { LoanFields } from "../forms/loan-fields";
 import { readLoan } from "../forms/loan-values";

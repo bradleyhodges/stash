@@ -3,7 +3,7 @@
 import type { Session } from "@repo/auth";
 // import { setSentryUserContext } from "@repo/observability/user";
 import type React from "react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import type { User } from "@/app/utils/getUserFromSession";
 import { UserContext } from "./context";
 

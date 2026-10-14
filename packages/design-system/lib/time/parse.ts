@@ -128,9 +128,7 @@ const parseString = (value: string): ParsedTemporal | null => {
  * Returns `null` rather than throwing so callers can render a placeholder; a bad
  * timestamp should never take a page down.
  */
-export const parseTemporal = (
-    value: TemporalInput,
-): ParsedTemporal | null => {
+export const parseTemporal = (value: TemporalInput): ParsedTemporal | null => {
     if (value === null || value === undefined) {
         return null;
     }

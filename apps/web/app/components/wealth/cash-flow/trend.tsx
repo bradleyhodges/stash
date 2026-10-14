@@ -42,7 +42,7 @@ export function FlowTrend({ flow }: { flow: CashFlow }) {
                 </CollapsibleTrigger>
                 <CollapsibleContent keepMounted>
                     <div className="mt-3 max-h-64 overflow-auto">
-                        <table className="w-full min-w-[480px] text-left tabular-nums [&_td]:px-2 [&_th]:px-2">
+                        <table className="w-full min-w-120 text-left tabular-nums [&_td]:px-2 [&_th]:px-2">
                             <thead>
                                 <tr>
                                     <th className="py-2">Period</th>

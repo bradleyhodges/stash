@@ -1,11 +1,10 @@
 "use client";
 
-import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { cn } from "cn";
-
 import { Button } from "@repo/design-system/components/button";
 import { IconX } from "@tabler/icons-react";
+import { cn } from "cn";
+import * as React from "react";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
     return <DialogPrimitive.Root data-slot="dialog" {...props} />;

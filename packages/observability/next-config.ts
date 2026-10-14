@@ -71,6 +71,5 @@ export const withSentry = <TConfig extends ConfigWithTranspilePackages>(
     ) as TConfig;
 };
 
-export const withLogging = <TConfig extends object>(
-    config: TConfig,
-): TConfig => config;
+export const withLogging = <TConfig extends object>(config: TConfig): TConfig =>
+    config;

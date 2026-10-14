@@ -22,7 +22,7 @@ export function ReceiptDetails({
     return (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(250px,0.8fr)]">
             <div className="min-w-0 space-y-3">
-                <p className="break-words font-medium">
+                <p className="wrap-break-word font-medium">
                     {row.description || "Receipt details"}
                 </p>
                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -70,10 +70,10 @@ export function ReceiptDetails({
                                             key={key}
                                             className="grid grid-cols-2 gap-3"
                                         >
-                                            <dt className="break-words text-kumo-subtle">
+                                            <dt className="wrap-break-word text-kumo-subtle">
                                                 {key}
                                             </dt>
-                                            <dd className="break-words">
+                                            <dd className="wrap-break-word">
                                                 {value}
                                             </dd>
                                         </div>

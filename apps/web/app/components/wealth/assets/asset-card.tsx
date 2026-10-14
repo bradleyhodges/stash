@@ -48,11 +48,11 @@ export function AssetCard({
                         <Icon className="size-6" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <h3 className="break-words font-semibold text-[16px]">
+                        <h3 className="wrap-break-word font-semibold text-[16px]">
                             {asset.name}
                         </h3>
                         {identity && (
-                            <p className="mt-1 break-words text-muted-foreground text-sm leading-5">
+                            <p className="wrap-break-word mt-1 text-muted-foreground text-sm leading-5">
                                 {identity}
                             </p>
                         )}
