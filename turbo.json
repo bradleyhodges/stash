@@ -1,19 +1,57 @@
 {
     "$schema": "https://turborepo.com/schema.json",
-    "globalDependencies": ["**/.env.*local"],
+    "globalDependencies": ["**/.env.*local", "tsconfig.json"],
+    "cacheMaxSize": "10GB",
     "ui": "tui",
+    "noUpdateNotifier": true,
     "envMode": "loose",
+    "globalPassThroughEnv": [
+        "Path",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "TMPDIR",
+        "HOME",
+        "TMP",
+        "USERPROFILE",
+        "SCCACHE_GHA_ENABLED",
+        "SCCACHE_BUCKET",
+        "SCCACHE_REGION",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "RUSTC_WRAPPER",
+        "SDKROOT",
+        "CARGO_INCREMENTAL",
+        "CARGO_BUILD_JOBS",
+        "RUSTFLAGS",
+        "ACTIONS_CACHE_URL",
+        "ACTIONS_RUNTIME_TOKEN",
+        "NODE_ENV",
+        "CI",
+        "VERCEL",
+        "GITHUB_ACTIONS"
+    ],
+    "globalEnv": ["OS", "RUNNER_OS"],
     "tasks": {
         "build": {
-            "dependsOn": ["^build", "test"],
+            "dependsOn": ["^build"],
             "outputs": [
-                ".next/**",
-                "!.next/cache/**",
+                ".next/**/*",
                 ".basehub/**",
                 "**/generated/**",
                 "storybook-static/**",
-                ".react-email/**"
+                ".react-email/**",
+                "dist/**/*",
+                "!.next/cache/**/*",
+                "!.next/dev/**/*",
+                "!README.md"
             ]
+        },
+        "topo": {
+            "dependsOn": ["^topo"]
+        },
+        "lint": {
+            "dependsOn": ["topo"],
+            "inputs": ["$TURBO_DEFAULT$"]
         },
         "test": {
             "dependsOn": ["^test"]
@@ -24,10 +62,6 @@
         "dev": {
             "cache": false,
             "persistent": true
-        },
-        "translate": {
-            "dependsOn": ["^translate"],
-            "cache": false
         },
         "clean": {
             "cache": false
