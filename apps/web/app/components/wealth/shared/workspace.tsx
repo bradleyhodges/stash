@@ -22,7 +22,7 @@ export function Workspace({
     return (
         <div
             className={cn(
-                "mx-auto w-full min-w-0 max-w-360 space-y-6 px-4 py-6 sm:px-7 lg:py-12",
+                "relative mx-auto w-full min-w-0 max-w-360 space-y-6 px-4 py-6 sm:px-7 lg:py-12 lg:pb-32",
                 refined && styles.refined,
                 className,
             )}
@@ -51,6 +51,7 @@ export function Workspace({
                     </div>
                 )}
             </header>
+
             {children}
         </div>
     );

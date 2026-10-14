@@ -11,12 +11,16 @@ import {
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { cn } from "@repo/design-system/lib/utils";
 import {
     IconAdjustmentsHorizontal,
     IconCheck,
     IconPencil,
     IconPlus,
 } from "@tabler/icons-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import { changedBudgetItems } from "@/lib/wealth/budget-editor";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
@@ -53,6 +57,9 @@ export function BudgetEditToggle() {
 
 export function BudgetEditActions() {
     const editor = useBudgetEditor();
+    const count = editor.selectedItems.length;
+    const disabled = !count || editor.saving;
+
     return (
         <div className="flex flex-wrap items-center justify-end gap-2 xl:flex-nowrap">
             {!editor.editing && (
@@ -100,44 +107,47 @@ export function BudgetEditActions() {
             )}
 
             {editor.editing ? (
-                <>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={editor.saving}
-                        onClick={editor.cancelEdit}
-                    >
-                        Cancel
-                    </Button>
+                <div className="flex items-center gap-4">
                     <BudgetItemDialog
                         trigger={
                             <Button
                                 type="button"
-                                variant="secondary"
+                                variant="tertiary"
                                 disabled={editor.saving}
                                 icon={<IconPlus className="size-4" />}
-                                className="border border-primary text-primary! hover:bg-primary/10!"
                             >
                                 Add new item
                             </Button>
                         }
                     />
-                    <Button
-                        key="save-budget"
-                        type="submit"
-                        form="budget-items-form"
-                        variant="primary"
-                        className="min-w-24 items-center justify-center bg-blue-600 text-center text-white hover:bg-blue-700"
-                        loading={editor.saving}
-                        icon={<IconCheck className="size-4" />}
-                    >
-                        {editor.saving ? "Saving…" : "Save"}
-                    </Button>
-                </>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={editor.saving}
+                            onClick={editor.cancelEdit}
+                        >
+                            {editor.dirty ? "Discard changes" : "Cancel"}
+                        </Button>
+
+                        <Button
+                            key="save-budget"
+                            type="submit"
+                            form="budget-items-form"
+                            variant="primary"
+                            className="min-w-24 items-center justify-center bg-blue-600 text-center text-white hover:bg-blue-700"
+                            loading={editor.saving}
+                            disabled={disabled}
+                            icon={<IconCheck className="size-4" />}
+                        >
+                            {editor.saving ? "Saving…" : "Save"}
+                        </Button>
+                    </div>
+                </div>
             ) : (
                 <Button
                     key="edit-budget"
-                    variant="primary"
+                    variant="tertiary"
                     disabled={editor.savingColumns}
                     onClick={editor.beginEdit}
                     icon={<IconPencil className="size-4" />}
@@ -148,3 +158,104 @@ export function BudgetEditActions() {
         </div>
     );
 }
+
+export const BudgetEditActionBar = () => {
+    const editor = useBudgetEditor();
+    const [count, setCount] = useState<number>(0);
+    const disabled = !count || editor.saving;
+
+    useMemo(() => {
+        setCount(editor.draft ? changedBudgetItems(editor.draft).length : 0);
+    }, [editor.draft, editor.dirty]);
+
+    return (
+        <AnimatePresence>
+            {editor.editing && (
+                <motion.div
+                    layout
+                    className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 flex h-30 w-full max-w-100vw items-center justify-center"
+                    style={{
+                        paddingLeft: "var(--sidebar-width)",
+                    }}
+                >
+                    <motion.div
+                        className="pointer-events-auto m-0 flex h-14 w-full max-w-2xl flex-row items-center justify-between gap-6 rounded-xl bg-gray-900/90 p-3 text-white shadow-2xl backdrop-blur-sm dark:bg-white/90 dark:text-[#09090b]"
+                        initial={{
+                            opacity: 0,
+                            scale: 0.95,
+                            y: 30,
+                            filter: "blur(5px)",
+                        }}
+                        animate={{
+                            opacity: 1,
+                            scale: 1,
+                            y: 0,
+                            filter: "blur(0px)",
+                        }}
+                        exit={{
+                            opacity: 0,
+                            scale: 0.95,
+                            y: 30,
+                            filter: "blur(5px)",
+                        }}
+                        transition={{ duration: 0.2, ease: "easeInOut" }}
+                    >
+                        <div>
+                            <BudgetItemDialog
+                                trigger={
+                                    <Button
+                                        type="button"
+                                        variant="tertiary"
+                                        disabled={editor.saving}
+                                        icon={<IconPlus className="size-4" />}
+                                        className="ring-0!"
+                                    >
+                                        Add new item
+                                    </Button>
+                                }
+                            />
+                        </div>
+
+                        <div className="flex flex-1 flex-row items-center justify-end gap-2">
+                            <p
+                                role="status"
+                                className={cn(
+                                    "mr-2 basis-full text-kumo-subtle text-sm sm:basis-auto",
+                                    count === 0 && "hidden",
+                                )}
+                            >
+                                {`${count} unsaved changes`}
+                            </p>
+
+                            <div className="flex flex-row items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    disabled={editor.saving}
+                                    onClick={editor.cancelEdit}
+                                >
+                                    {editor.dirty
+                                        ? "Discard changes"
+                                        : "Cancel"}
+                                </Button>
+
+                                <Button
+                                    key="save-budget"
+                                    type="submit"
+                                    form="budget-items-form"
+                                    variant="primary"
+                                    className="min-w-24 items-center justify-center bg-blue-600 text-center text-white hover:bg-blue-700"
+                                    loading={editor.saving}
+                                    disabled={disabled}
+                                    icon={<IconCheck className="size-4" />}
+                                >
+                                    {editor.saving ? "Saving…" : "Save"}
+                                </Button>
+                            </div>
+                        </div>
+                    </motion.div>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+};

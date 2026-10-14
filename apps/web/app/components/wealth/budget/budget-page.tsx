@@ -30,6 +30,7 @@ import { UrlTabs } from "@/app/components/wealth/shared/url-tabs";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
 import { requireWealthUser } from "@/lib/wealth/server";
+import { BudgetEditActionBar } from "./editor-actions";
 
 export async function BudgetPage() {
     const categoryIcons = await readBudgetCategoryIcons(
@@ -247,6 +248,7 @@ export async function BudgetPage() {
 
                     <TabsContent value="items">
                         <BudgetPlanContent>
+                            <BudgetEditActionBar />
                             <BudgetItems categoryIcons={categoryIcons} />
                         </BudgetPlanContent>
                     </TabsContent>

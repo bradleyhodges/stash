@@ -33,6 +33,7 @@ export function BudgetBulkActions() {
                           ? "Unsaved changes"
                           : "Select items for bulk actions"))}
             </p>
+
             <DropdownMenu>
                 <DropdownMenuTrigger
                     render={
@@ -60,6 +61,7 @@ export function BudgetBulkActions() {
                         ))}
                 </DropdownMenuContent>
             </DropdownMenu>
+
             <DropdownMenu>
                 <DropdownMenuTrigger
                     render={
