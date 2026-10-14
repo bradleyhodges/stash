@@ -5,8 +5,8 @@ import { money } from "@/lib/wealth/format";
 import { LoadState } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";
-import { AssetsCollection } from "./assets-collection";
 import { useAssets } from "./assets-provider";
+import { AssetsTable } from "./assets-table";
 import { ASSET_LABELS } from "./labels";
 import { PropertyCollection } from "./property-collection";
 import { VehicleCollection } from "./vehicle-collection";
@@ -24,6 +24,7 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
         onPage: setPage,
         sectionHeader,
     };
+
     return (
         <>
             {missingRecord && (
@@ -78,7 +79,15 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                     ) : kind === "vehicle" ? (
                         <VehicleCollection {...collection} />
                     ) : (
-                        <AssetsCollection {...collection} kind={kind} />
+                        <AssetsTable
+                            rows={assets}
+                            pagination={data.pagination.assets}
+                            onPage={setPage}
+                            header={sectionHeader}
+                            accounts={data.accounts}
+                            currency={data.reportingCurrency}
+                            liabilities={data.liabilities}
+                        />
                     )}
                 </>
             )}
