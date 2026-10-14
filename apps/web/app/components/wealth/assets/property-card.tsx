@@ -82,7 +82,7 @@ export function PropertyAssetCard({
                     <dt className="sr-only">Value change</dt>
                     <dd
                         className={cn(
-                            "mt-2 flex flex-wrap items-center gap-1 font-medium text-sm tabular-nums",
+                            "mt-2 flex flex-wrap items-center gap-1 font-medium text-sm normal-nums",
                             change > 0
                                 ? "text-emerald-700 dark:text-emerald-400"
                                 : change < 0
@@ -92,7 +92,7 @@ export function PropertyAssetCard({
                     >
                         <div
                             className={cn(
-                                "flex flex-row items-center gap-0.5 rounded-full border py-0.5 pr-2 pl-1.5 font-bold text-xs tabular-nums",
+                                "flex flex-row items-center gap-0.5 rounded-full border py-0.5 pr-2 pl-1.5 font-semibold text-xs normal-nums",
                                 change > 0
                                     ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
                                     : change < 0
