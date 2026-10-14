@@ -78,9 +78,9 @@ export interface Asset {
 export type VehicleAsset = Omit<Asset, "property" | "other"> &
     Required<Pick<Asset, "vehicle">>;
 export type PropertyAsset = Omit<Asset, "vehicle" | "other"> &
-    Required<Pick<Asset, "vehicle">>;
+    Required<Pick<Asset, "property">>;
 export type OtherAsset = Omit<Asset, "vehicle" | "property"> &
-    Required<Pick<Asset, "vehicle">>;
+    Required<Pick<Asset, "other">>;
 export interface OtherAssetDetails {
     type: "gold" | "silver" | "platinum" | "other";
     quantityGrams: number | null;
