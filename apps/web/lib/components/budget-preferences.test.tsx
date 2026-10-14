@@ -21,7 +21,7 @@ function checkbox(index: number) {
 beforeEach(async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     vi.clearAllMocks();
-    api.query.mockReturnValue({ data: {}, error: null });
+    api.query.mockReturnValue({ data: { entries: [] }, error: null });
     api.save.mockResolvedValue({ success: true });
     container = document.createElement("div");
     document.body.append(container);
@@ -53,7 +53,10 @@ describe("budget display settings", () => {
     });
     it("restores saved settings from the server", async () => {
         api.query.mockReturnValue({
-            data: { editor: { showCategoryTotals: true, showCents: false } },
+            data: {
+                entries: [],
+                editor: { showCategoryTotals: true, showCents: false },
+            },
             error: null,
         });
         await render();
@@ -79,7 +82,33 @@ describe("budget display settings", () => {
         await act(async () => checkbox(0).click());
         expect(checkbox(0).getAttribute("aria-disabled")).toBe("true");
         expect(checkbox(1).getAttribute("aria-disabled")).toBe("true");
+        expect(
+            container.querySelector<HTMLButtonElement>("[role=combobox]")
+                ?.disabled,
+        ).toBe(true);
         await act(async () => finish());
         expect(checkbox(0).getAttribute("aria-disabled")).not.toBe("true");
+    });
+    it("saves and restores the selected default income plan", async () => {
+        const control = container.querySelector<HTMLElement>("[role=combobox]");
+        expect(control?.textContent).toContain("All sources, each fortnight");
+        if (!control) throw new Error("Missing default income plan");
+        await act(async () => control.click());
+        const option = [
+            ...document.querySelectorAll<HTMLElement>("[role=option]"),
+        ].find((item) => item.textContent === "All sources, each month");
+        if (!option) throw new Error("Missing monthly option");
+        await act(async () => option.click());
+        expect(api.save).toHaveBeenLastCalledWith({
+            action: "preferences.save",
+            requestId: expect.any(String),
+            paydaySource: "all:month",
+        });
+        api.query.mockReturnValue({
+            data: { entries: [], editor: { paydaySource: "all:month" } },
+            error: null,
+        });
+        await render();
+        expect(control.textContent).toContain("All sources, each month");
     });
 });

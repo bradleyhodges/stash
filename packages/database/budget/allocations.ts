@@ -11,6 +11,11 @@ import type {
     TransferDestination,
 } from "./allocation-types";
 import { defaultBudgetCategory } from "./categories";
+import {
+    combinedPaydayFrequency,
+    paydayIncomes,
+    paydayReceivingAccounts,
+} from "./payday-options";
 import { ANNUAL_PAYMENTS } from "./schedule";
 import type { BudgetPlan } from "./types";
 
@@ -212,21 +217,33 @@ function splitCents(total: number, weights: number[]): number[] {
 export function paydayPlan(
     plan: AllocationPlan,
     incomeId: string,
+    payingFromAccountId?: string | null,
 ): PaydayPlan | null {
-    const incomes = plan.entries
-        .filter(
-            (e) =>
-                e.active &&
-                e.currency === "AUD" &&
-                e.direction === "income" &&
-                !e.issue &&
-                (e.amount ?? 0) > 0,
-        )
-        .sort((a, b) => a.id.localeCompare(b.id));
+    const incomes = paydayIncomes(plan);
+    const combinedFrequency = combinedPaydayFrequency(incomeId);
     const incomeIndex = incomes.findIndex((e) => e.id === incomeId);
-    if (incomeIndex < 0) return null;
-    const income = incomes[incomeIndex];
+    if (!incomes.length || (!combinedFrequency && incomeIndex < 0)) return null;
     const weights = incomes.map((e) => e.monthlyAmount ?? 0);
+    const receivingAccounts = paydayReceivingAccounts(plan);
+    const income: PaydayPlan["income"] = combinedFrequency
+        ? {
+              id: incomeId,
+              name: "All sources",
+              frequency: combinedFrequency,
+              amount:
+                  cents(
+                      (weights.reduce((sum, amount) => sum + amount, 0) * 12) /
+                          ANNUAL_PAYMENTS[combinedFrequency],
+                  ) / 100,
+              accountId:
+                  (
+                      receivingAccounts.find(
+                          (account) => account.id === payingFromAccountId,
+                      ) ?? receivingAccounts[0]
+                  )?.id ?? null,
+              href: "/income",
+          }
+        : incomes[incomeIndex];
     const issues: string[] = [];
     let incomplete = plan.incomplete || plan.monthlyUnallocated === null;
     if (incomplete)
@@ -243,6 +260,18 @@ export function paydayPlan(
         )
     )
         issues.push("Choose the account that receives this income.");
+    else if (
+        combinedFrequency &&
+        incomes.some(
+            (entry) =>
+                !receivingAccounts.some(
+                    (account) => account.id === entry.accountId,
+                ),
+        )
+    )
+        issues.push(
+            "Some income sources need a receiving account. Set these on your income records.",
+        );
     const items: {
         name: string;
         accountId: string | null;
@@ -286,12 +315,13 @@ export function paydayPlan(
         shares.forEach((value, index) => {
             remaining[index] -= value;
         });
-        if (shares[incomeIndex] > 0)
+        const included = combinedFrequency ? amount : shares[incomeIndex];
+        if (included > 0)
             items.push({
                 name: expense.name,
                 link: recordLink(expense.source, expense.sourceId),
                 accountId: expense.accountId,
-                monthlyCents: shares[incomeIndex],
+                monthlyCents: included,
                 saving: false,
             });
     }
@@ -302,10 +332,11 @@ export function paydayPlan(
     for (const allocation of plan.allocations.filter(
         (a) => a.enabled && (a.monthlyAmount ?? 0) > 0,
     )) {
-        const amount = splitCents(
-            cents(allocation.monthlyAmount ?? 0),
-            savingWeights,
-        )[incomeIndex];
+        const amount = combinedFrequency
+            ? cents(allocation.monthlyAmount ?? 0)
+            : splitCents(cents(allocation.monthlyAmount ?? 0), savingWeights)[
+                  incomeIndex
+              ];
         if (amount > 0)
             items.push({
                 name: allocation.name,

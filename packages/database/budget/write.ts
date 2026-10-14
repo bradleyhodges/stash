@@ -11,6 +11,7 @@ import { saveCalendarPreferences } from "./calendar-preferences";
 import { requireBudgetCategories } from "./category-validation";
 import type { BudgetPlanResult } from "./editor-types";
 import { saveEditorItems } from "./editor-write";
+import { combinedPaydayFrequency } from "./payday-options";
 import { type BudgetPlanCommand, budgetPlanCommandSchema } from "./schemas";
 import type { PlanSource } from "./types";
 
@@ -69,11 +70,20 @@ async function dispatch(
     command: BudgetPlanCommand,
 ) {
     if (command.action === "preferences.save") {
+        if (
+            command.paydaySource &&
+            !combinedPaydayFrequency(command.paydaySource)
+        ) {
+            const income = await source(sql, user, command.paydaySource);
+            if (income.direction !== "income" || income.currency !== "AUD")
+                throw new DomainError("Choose an available AUD income source");
+        }
         await sql`insert into public.budget_editor_state("user") values(${user}) on conflict("user") do nothing`;
         await sql`update public.budget_editor_state set
             visible_columns=coalesce(${command.visibleColumns ?? null}::text[],visible_columns),
             show_category_totals=coalesce(${command.showCategoryTotals ?? null},show_category_totals),
             show_cents=coalesce(${command.showCents ?? null},show_cents),
+            payday_source=coalesce(${command.paydaySource ?? null},payday_source),
             updated_at=now() where "user"=${user}`;
         return user;
     }

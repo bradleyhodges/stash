@@ -173,6 +173,12 @@ export const publicBudgetEditorItem = (item: BudgetEditorItem) =>
 export const privateBudgetEditorItem = (item: BudgetEditorItem) =>
     editorItem(item, fromPublicId, privateSourceKey);
 
+function paydaySource(source: string, convert: typeof privateSourceKey) {
+    return source === "all:fortnight" || source === "all:month"
+        ? source
+        : convert(source);
+}
+
 function budgetCommand(
     command: BudgetPlanCommand,
     convert: typeof fromPublicId,
@@ -180,7 +186,17 @@ function budgetCommand(
 ): BudgetPlanCommand {
     switch (command.action) {
         case "preferences.save":
-            return command;
+            return {
+                ...command,
+                ...(command.paydaySource !== undefined
+                    ? {
+                          paydaySource: paydaySource(
+                              command.paydaySource,
+                              sourceKey,
+                          ),
+                      }
+                    : {}),
+            };
         case "calendar.save":
             return {
                 ...command,
@@ -376,6 +392,10 @@ export function publicAllocationPlan(plan: AllocationPlan): AllocationPlan {
             ? {
                   editor: {
                       ...plan.editor,
+                      paydaySource: paydaySource(
+                          plan.editor.paydaySource ?? "all:fortnight",
+                          publicSourceKey,
+                      ),
                       itemOrder: plan.editor.itemOrder.map(publicSourceKey),
                   },
               }

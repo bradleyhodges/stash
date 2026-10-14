@@ -123,6 +123,8 @@ describe("budget allocation mutations", () => {
             { showCents: false },
             { showCategoryTotals: true },
             { visibleColumns: [] },
+            { paydaySource: "all:fortnight" },
+            { paydaySource: "all:month" },
         ]) {
             expect((await POST(post({ ...preference, ...value }))).status).toBe(
                 200,
@@ -137,6 +139,9 @@ describe("budget allocation mutations", () => {
             { showCents: "false" },
             { showCategoryTotals: null },
             { showCents: false, user: "other" },
+            { paydaySource: "all:week" },
+            { paydaySource: null },
+            { paydaySource: "liability:123" },
         ]) {
             expect((await POST(post({ ...preference, ...value }))).status).toBe(
                 400,

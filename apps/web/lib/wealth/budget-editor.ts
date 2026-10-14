@@ -160,6 +160,7 @@ export function rebaseBudgetDraft(
         visibleColumns: draft.visibleColumns,
         showCategoryTotals: draft.base.editor?.showCategoryTotals ?? false,
         showCents: draft.base.editor?.showCents ?? true,
+        paydaySource: draft.base.editor?.paydaySource ?? "all:fortnight",
     };
     const baseline = createBudgetDraft(base);
     return {

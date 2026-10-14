@@ -38,6 +38,7 @@ export interface BudgetEditorState {
     visibleColumns: BudgetColumn[];
     showCategoryTotals: boolean;
     showCents: boolean;
+    paydaySource: string;
 }
 /** Source payments remain owned by their source; a loan top-up belongs to this budget. */
 export interface BudgetEditorItem extends BudgetAssignment {

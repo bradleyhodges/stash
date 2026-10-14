@@ -1,14 +1,19 @@
 "use client";
 
 import type { BudgetEditorState } from "@repo/database/budget/editor-types";
+import {
+    paydaySourceOptions,
+    resolvePaydaySource,
+} from "@repo/database/budget/payday-options";
 import { useState } from "react";
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+import { ListSelectField } from "../../wealth/forms/select-field";
 import { LoadState } from "../../wealth/shared/load-state";
 import { ToggleRow } from "../shared/toggle-row";
 
 type DisplayPreference = keyof Pick<
     BudgetEditorState,
-    "showCategoryTotals" | "showCents"
+    "showCategoryTotals" | "showCents" | "paydaySource"
 >;
 
 export function BudgetPreferences() {
@@ -18,7 +23,10 @@ export function BudgetPreferences() {
     const [error, setError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
 
-    async function update(key: DisplayPreference, value: boolean) {
+    async function update<K extends DisplayPreference>(
+        key: K,
+        value: BudgetEditorState[K],
+    ) {
         setPending(true);
         setError(null);
         setSaved(false);
@@ -60,6 +68,22 @@ export function BudgetPreferences() {
                 checked={query.data.editor?.showCents ?? true}
                 disabled={pending}
                 onChange={(value) => void update("showCents", value)}
+            />
+            <ListSelectField
+                label="Default income plan"
+                hint={
+                    "Shown in “When your income arrives” when you open your budget."
+                }
+                value={resolvePaydaySource(
+                    query.data,
+                    query.data.editor?.paydaySource,
+                )}
+                items={paydaySourceOptions(query.data)}
+                disabled={pending}
+                onValueChange={(value) => {
+                    if (value) void update("paydaySource", value);
+                }}
+                containerClassName="mb-4 max-w-sm"
             />
             <p role="status" className="min-h-5 text-kumo-subtle text-sm">
                 {pending

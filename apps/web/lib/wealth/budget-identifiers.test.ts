@@ -73,6 +73,21 @@ describe("budget public identifiers", () => {
             },
             { action: "preferences.save", requestId, showCents: true },
             {
+                action: "preferences.save",
+                requestId,
+                paydaySource: "all:fortnight",
+            },
+            {
+                action: "preferences.save",
+                requestId,
+                paydaySource: "all:month",
+            },
+            {
+                action: "preferences.save",
+                requestId,
+                paydaySource: `employment:${raw}`,
+            },
+            {
                 action: "assignment.save",
                 requestId,
                 assignment: {
@@ -263,6 +278,7 @@ describe("budget public identifiers", () => {
                 visibleColumns: [],
                 showCategoryTotals: true,
                 showCents: true,
+                paydaySource: `employment:${raw}`,
             },
         };
         const wire = publicAllocationPlan(plan);
@@ -276,6 +292,9 @@ describe("budget public identifiers", () => {
             links: { source: { id: id("budget") } },
         });
         expect(wire.editor?.itemOrder).toEqual([`budget:${id("budget")}`]);
+        expect(wire.editor?.paydaySource).toBe(
+            `employment:${id("employment")}`,
+        );
         expect(wire.allocations[0]).toMatchObject({
             id: id("allocation"),
             accountId: id("account"),

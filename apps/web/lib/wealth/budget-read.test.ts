@@ -320,6 +320,7 @@ describe("connected plan service queries", () => {
                 {
                     user: "owner",
                     revision: "owned",
+                    payday_source: "all:month",
                     show_category_totals: true,
                     show_cents: false,
                     category_order: ["Bills"],
@@ -345,6 +346,7 @@ describe("connected plan service queries", () => {
         expect(plan.entries[0].merchant).toBe("");
         expect(plan.editor).toEqual({
             revision: "owned",
+            paydaySource: "all:month",
             showCategoryTotals: true,
             showCents: false,
             categoryOrder: ["Bills"],

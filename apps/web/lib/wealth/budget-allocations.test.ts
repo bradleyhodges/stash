@@ -78,6 +78,75 @@ function present<T>(value: T | null): T {
 }
 const cents = (amount: number) => Math.round(amount * 100);
 
+describe("all-source payday plans", () => {
+    const combined = () =>
+        allocateBudget(
+            source([
+                item("salary", 2000, "income", "fortnight"),
+                item("rental", 1000, "income"),
+                item("rent", 1200),
+            ]),
+            [
+                assignment("salary", "pay"),
+                assignment("rental", "bills"),
+                assignment("rent", "bills", `budget:${testId("rental")}`),
+            ],
+            [allocation()],
+            accounts,
+            [],
+        );
+
+    it("combines mixed income cadences and includes explicitly funded bills and savings once", () => {
+        const payday = present(paydayPlan(combined(), "all:month"));
+        expect(payday.income.amount).toBe(5333.33);
+        expect(payday.required).toBe(1700);
+        expect(payday.unallocated).toBe(3633.33);
+        expect(payday.destinations.map((d) => d.amount)).toEqual([1200, 500]);
+    });
+
+    it("converts the combined plan to a fortnight and reconciles every cent", () => {
+        const payday = present(paydayPlan(combined(), "all:fortnight"));
+        expect(payday.income.amount).toBe(2461.54);
+        expect(payday.required).toBe(784.62);
+        expect(payday.unallocated).toBe(1676.92);
+        expect(
+            payday.destinations.reduce((sum, d) => sum + cents(d.amount), 0),
+        ).toBe(78462);
+    });
+
+    it("keeps missing funding sources visible in combined plans", () => {
+        const plan = combined();
+        const expense = present(
+            plan.entries.find((e) => e.name === "rent") ?? null,
+        );
+        expense.fundingSourceKey = "budget:gone";
+        const payday = present(paydayPlan(plan, "all:month"));
+        expect(payday.unallocated).toBeNull();
+        expect(payday.issues.join(" ")).toContain(
+            "funding income is unavailable",
+        );
+    });
+
+    it("does not offer totals without eligible income", () => {
+        const plan = combined();
+        plan.entries = plan.entries.filter((e) => e.direction === "expense");
+        expect(paydayPlan(plan, "all:fortnight")).toBeNull();
+    });
+
+    it("uses the chosen receiving account without changing the combined amounts", () => {
+        const plan = combined();
+        const first = present(paydayPlan(plan, "all:month", testId("pay")));
+        const second = present(paydayPlan(plan, "all:month", testId("bills")));
+        expect(first.income.accountId).toBe(testId("pay"));
+        expect(second.income.accountId).toBe(testId("bills"));
+        expect(second.destinations).toEqual(first.destinations);
+        expect(second.unallocated).toBe(first.unallocated);
+        expect(
+            paydayPlan(plan, "all:month", "foreign-account")?.income.accountId,
+        ).toBe(testId("bills"));
+    });
+});
+
 describe("connected savings allocations", () => {
     it("exposes source, funding, account and goal identities in the resolved plan", () => {
         const plan = allocateBudget(

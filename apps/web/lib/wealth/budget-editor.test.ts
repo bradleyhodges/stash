@@ -190,6 +190,7 @@ describe("budget edit session", () => {
                 visibleColumns: next.visibleColumns,
                 showCategoryTotals: false,
                 showCents: true,
+                paydaySource: "all:fortnight",
             },
         });
         expect(budgetDraftGroups(reloaded).income).toEqual([
@@ -224,6 +225,7 @@ describe("budget edit session", () => {
                 visibleColumns: [] as [],
                 showCategoryTotals: false,
                 showCents: true,
+                paydaySource: "all:fortnight",
                 itemOrder: [],
                 categoryOrder: ["Home & utilities", "Pets"],
             },

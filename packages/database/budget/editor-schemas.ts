@@ -168,11 +168,19 @@ export const budgetPreferencesSaveSchema = z
         visibleColumns: visibleColumnsSchema.optional(),
         showCategoryTotals: z.boolean().optional(),
         showCents: z.boolean().optional(),
+        paydaySource: z
+            .string()
+            .max(160)
+            .regex(
+                /^(all:(fortnight|month)|(employment|rental|budget):[a-zA-Z0-9_-]+)$/,
+            )
+            .optional(),
     })
     .refine(
         (command) =>
             command.visibleColumns !== undefined ||
             command.showCategoryTotals !== undefined ||
-            command.showCents !== undefined,
+            command.showCents !== undefined ||
+            command.paydaySource !== undefined,
         "Choose a preference to update",
     );

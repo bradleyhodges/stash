@@ -1001,6 +1001,7 @@ describe("budget table display preferences", () => {
             visibleColumns: ["monthly", "weekly", "yearly"],
             showCategoryTotals,
             showCents,
+            paydaySource: "all:fortnight",
         };
         await act(async () =>
             root.render(

@@ -444,6 +444,7 @@ export type Database = {
                 Row: {
                     category_order: string[];
                     item_order: string[];
+                    payday_source: string;
                     revision: string;
                     show_category_totals: boolean;
                     show_cents: boolean;
@@ -454,6 +455,7 @@ export type Database = {
                 Insert: {
                     category_order?: string[];
                     item_order?: string[];
+                    payday_source?: string;
                     revision?: string;
                     show_category_totals?: boolean;
                     show_cents?: boolean;
@@ -464,6 +466,7 @@ export type Database = {
                 Update: {
                     category_order?: string[];
                     item_order?: string[];
+                    payday_source?: string;
                     revision?: string;
                     show_category_totals?: boolean;
                     show_cents?: boolean;

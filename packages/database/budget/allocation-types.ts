@@ -91,7 +91,10 @@ export interface TransferDestination {
     }[];
 }
 export interface PaydayPlan {
-    income: RoutedEntry;
+    income: Pick<
+        RoutedEntry,
+        "id" | "name" | "amount" | "frequency" | "accountId" | "href"
+    >;
     destinations: TransferDestination[];
     required: number;
     unallocated: number | null;

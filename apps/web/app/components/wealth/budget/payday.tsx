@@ -1,6 +1,12 @@
 "use client";
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { paydayPlan } from "@repo/database/budget/allocations";
+import {
+    combinedPaydayFrequency,
+    paydayReceivingAccounts,
+    paydaySourceOptions,
+    resolvePaydaySource,
+} from "@repo/database/budget/payday-options";
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import { IconArrowRight } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
@@ -18,19 +24,18 @@ export function BudgetPayday({
     plan: AllocationPlan;
     heading: ReactNode;
 }) {
-    const incomes = plan.entries.filter(
-        (e) =>
-            e.active &&
-            e.direction === "income" &&
-            e.currency === "AUD" &&
-            !e.issue &&
-            (e.amount ?? 0) > 0,
+    const [selected, setSelected] = useState<string | null>(null);
+    const [payingFrom, setPayingFrom] = useState<string | null>(null);
+    const source = resolvePaydaySource(
+        plan,
+        selected ?? plan.editor?.paydaySource,
     );
-    const [selected, setSelected] = useState("");
-    const active = incomes.find((e) => e.id === selected) ?? incomes[0];
-    const payday = active ? paydayPlan(plan, active.id) : null;
+    const payday = paydayPlan(plan, source, payingFrom);
+    const receivingAccounts = paydayReceivingAccounts(plan);
+    const choosePayingFrom =
+        !!combinedPaydayFrequency(source) && receivingAccounts.length > 1;
     const receiving = plan.accounts.find(
-        (a) => a.id === active?.accountId && a.currency === "AUD",
+        (a) => a.id === payday?.income.accountId && a.currency === "AUD",
     );
     return (
         <Section>
@@ -47,38 +52,55 @@ export function BudgetPayday({
                         <div className="flex flex-wrap items-end justify-between gap-4">
                             <ListSelectField
                                 label="For each payment from"
-                                value={active.id}
-                                onValueChange={(v) => setSelected(v ?? "")}
-                                items={incomes.map((e) => ({
-                                    value: e.id,
-                                    label: e.name,
-                                }))}
+                                value={source}
+                                onValueChange={setSelected}
+                                items={paydaySourceOptions(plan)}
                                 containerClassName="min-w-52 flex-1 sm:max-w-sm"
                             />
                             <div className="text-right">
                                 <p className="text-kumo-subtle text-sm">
-                                    {PLAN_FREQUENCIES[active.frequency]} income
+                                    {PLAN_FREQUENCIES[payday.income.frequency]}{" "}
+                                    income
                                 </p>
                                 <p className="mt-1 font-semibold text-2xl tabular-nums">
-                                    {money(active.amount ?? 0)}
+                                    {money(payday.income.amount ?? 0)}
                                 </p>
                             </div>
                         </div>
-                        <p className="flex items-center gap-2 text-sm">
-                            {receiving ? (
-                                <>
-                                    Arrives in{" "}
-                                    <AccountLabel
-                                        name={receiving.name}
-                                        logo={receiving.institutionLogo}
-                                    />
-                                </>
-                            ) : (
-                                <TextLink href={active.href}>
-                                    Set the receiving account
-                                </TextLink>
-                            )}
-                        </p>
+                        {choosePayingFrom ? (
+                            <ListSelectField
+                                label="Paying from"
+                                value={receiving?.id ?? null}
+                                onValueChange={setPayingFrom}
+                                items={receivingAccounts.map((account) => ({
+                                    value: account.id,
+                                    label: account.name,
+                                    content: (
+                                        <AccountLabel
+                                            name={account.name}
+                                            logo={account.institutionLogo}
+                                        />
+                                    ),
+                                }))}
+                                containerClassName="w-full sm:max-w-sm"
+                            />
+                        ) : (
+                            <p className="flex items-center gap-2 text-sm">
+                                {receiving ? (
+                                    <>
+                                        Arrives in{" "}
+                                        <AccountLabel
+                                            name={receiving.name}
+                                            logo={receiving.institutionLogo}
+                                        />
+                                    </>
+                                ) : (
+                                    <TextLink href={payday.income.href}>
+                                        Set the receiving account
+                                    </TextLink>
+                                )}
+                            </p>
+                        )}
                         {payday.issues.length > 0 && (
                             <div className="space-y-1 rounded-lg bg-amber-500/10 p-3 text-amber-800 text-sm leading-6 dark:text-amber-200">
                                 {payday.issues.map((issue) => (
