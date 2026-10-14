@@ -18,6 +18,15 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, useRef, useState } from "react";
 import {
+    HelpCallout,
+    HelpCalloutClose,
+    HelpCalloutContent,
+    HelpCalloutDescription,
+    HelpCalloutHeader,
+    HelpCalloutTitle,
+    HelpCalloutTrigger,
+} from "@/app/components/wealth/shared/help-callout";
+import {
     type BudgetDraft,
     budgetDraftGroups,
     reorderBudgetDraft,
@@ -27,6 +36,8 @@ import {
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
+import { SectionDescription, SectionTitle } from "../shared/section";
+import { BudgetSavings } from "./allocation-list";
 import { BudgetBulkActions } from "./bulk-actions";
 import { BudgetCategoryGroup } from "./category-group";
 import { BudgetCategoryIcon } from "./category-icon";
@@ -430,6 +441,39 @@ export function BudgetItems({
                     </p>
                 )}
             </section>
+
+            <BudgetSavings
+                plan={plan}
+                heading={
+                    <div key="savings-heading">
+                        <div className="flex items-center gap-1.5">
+                            <SectionTitle>Give your savings a job</SectionTitle>
+                            <HelpCallout>
+                                <HelpCalloutTrigger aria-label="About Give your savings a job" />
+                                <HelpCalloutContent>
+                                    <HelpCalloutHeader>
+                                        <HelpCalloutTitle>
+                                            Give your savings a job
+                                        </HelpCalloutTitle>
+                                        <HelpCalloutClose />
+                                    </HelpCalloutHeader>
+                                    <HelpCalloutDescription>
+                                        Savings allocations reduce left to
+                                        allocate, but are not spending. They
+                                        appear in your payday transfer plan.
+                                        Multiple goals can use one account
+                                        without each claiming its entire
+                                        balance.
+                                    </HelpCalloutDescription>
+                                </HelpCalloutContent>
+                            </HelpCallout>
+                        </div>
+                        <SectionDescription>
+                            Reserve money for the things you’re working towards.
+                        </SectionDescription>
+                    </div>
+                }
+            />
         </div>
     );
 }

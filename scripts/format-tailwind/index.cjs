@@ -3,7 +3,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 const apps = ["web"];
-const packages = ["design-system"];
+const packages = ["design-system", "email/templates"];
 const prettierConfigPath = path.join(__dirname, "prettier.config.cjs");
 
 // Function to find the repository root

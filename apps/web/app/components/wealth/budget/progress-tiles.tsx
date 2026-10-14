@@ -18,6 +18,15 @@ import { budgetSummary } from "@/lib/wealth/budget-summary";
 import { money, percent } from "@/lib/wealth/format";
 import { ProgressTrack } from "../shared/visuals";
 
+const unallocatedColor = "oklch(87.2% 0.01 258.338)";
+
+function sliceColors(row: { id: string; color: string }) {
+    if (row.id === "unallocated") {
+        return { light: unallocatedColor, dark: unallocatedColor };
+    }
+    return { light: row.color, dark: rotateHexForDarkMode(row.color) };
+}
+
 export function BudgetProgressTiles({
     plan,
     reduced,
@@ -31,21 +40,53 @@ export function BudgetProgressTiles({
     const showCents = plan.editor?.showCents ?? true;
     const amount = (value: number | null) =>
         money(value, plan.currency, !showCents);
-    const data = summary.rows.map((row, index) => ({
-        ...row,
-        key: `allocation-${index}`,
-    }));
+
+    // Categories under 1% are rolled into one slice. Unallocated stays on its own.
+    const headline = summary.rows.filter(
+        (row) => row.share >= 1 || row.id === "unallocated",
+    );
+    const others = summary.rows.filter(
+        (row) => row.share < 1 && row.id !== "unallocated",
+    );
+    const data = [
+        ...headline.map((row, index) => ({
+            ...row,
+            key: `allocation-${index}`,
+        })),
+        ...(others.length > 0
+            ? [
+                  {
+                      ...others[0],
+                      id: "category:All Others",
+                      key: "allocation-all-others",
+                      name: "All others",
+                      value: others.reduce(
+                          (total, row) => total + row.value,
+                          0,
+                      ),
+                      share: others.reduce(
+                          (total, row) => total + row.share,
+                          0,
+                      ),
+                  },
+              ]
+            : []),
+    ];
+
     const config = Object.fromEntries(
-        data.map((row) => [
-            row.key,
-            {
-                label: row.name,
-                colors: {
-                    light: [row.color],
-                    dark: [rotateHexForDarkMode(row.color)],
+        data.map((row) => {
+            const colors = sliceColors(row);
+            return [
+                row.key,
+                {
+                    label: row.name,
+                    colors: {
+                        light: [colors.light],
+                        dark: [colors.dark],
+                    },
                 },
-            },
-        ]),
+            ];
+        }),
     ) satisfies ChartConfig;
 
     return (
@@ -78,6 +119,7 @@ export function BudgetProgressTiles({
                         </Link>
                     </div>
                 </div>
+
                 <div className="flex gap-3.5 px-5 py-4">
                     <IconListDetails
                         aria-hidden="true"
@@ -108,6 +150,7 @@ export function BudgetProgressTiles({
                     </div>
                 </div>
             </div>
+
             <div className="flex gap-3.5 bg-background px-5 py-4">
                 <IconPercentage30
                     aria-hidden="true"
@@ -131,6 +174,7 @@ export function BudgetProgressTiles({
                     </p>
                 </div>
             </div>
+
             <div className="min-w-0 bg-background p-5 md:col-span-2 xl:col-span-1">
                 <h2 className="font-semibold text-kumo-subtle text-sm">
                     Budget allocation
@@ -138,7 +182,7 @@ export function BudgetProgressTiles({
                 {data.length ? (
                     <div className="mt-3 flex min-w-0 flex-col items-center gap-3 sm:flex-row">
                         <EChartsPieChart
-                            className="size-40 shrink-0"
+                            className="echarts size-40 shrink-0 [&_[data-slot='tooltip']>div]:min-w-48 [&_[data-slot='tooltip']_.tabular-nums]:before:content-['$']"
                             data={data}
                             dataKey="value"
                             nameKey="key"
@@ -152,45 +196,56 @@ export function BudgetProgressTiles({
                                 cornerRadius={5}
                             />
                         </EChartsPieChart>
+
                         <ul
                             aria-label="Budget allocation categories"
                             className="max-h-52 w-full min-w-0 flex-1 overflow-y-auto"
                         >
-                            {data.map((row) => (
-                                <li
-                                    key={row.id}
-                                    className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-1 text-xs"
-                                >
-                                    <span className="flex min-w-0 items-center gap-2">
-                                        <span
-                                            aria-hidden="true"
-                                            className="size-2.5 shrink-0 rounded-sm bg-[var(--category-color)] dark:bg-[var(--category-color-dark)]"
-                                            style={
-                                                {
-                                                    "--category-color":
-                                                        row.color,
-                                                    "--category-color-dark":
-                                                        rotateHexForDarkMode(
-                                                            row.color,
-                                                        ),
-                                                } as CSSProperties
-                                            }
-                                        />
-                                        <span
-                                            className="truncate text-kumo-subtle"
-                                            title={row.name}
+                            {data
+                                // Largest categories at the top
+                                .sort((a, b) => b.value - a.value)
+                                // Remove unallocated category
+                                .filter((row) => row.id !== "unallocated")
+                                // Don't show categories with less than 1% of the budget
+                                .filter((row) => row.share > 0.01)
+                                // Limit number of categories to max 6
+                                .slice(0, 6)
+                                .map((row) => {
+                                    const colors = sliceColors(row);
+                                    return (
+                                        <li
+                                            key={row.id}
+                                            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-1 text-xs"
                                         >
-                                            {row.name}
-                                        </span>
-                                    </span>
-                                    <span className="text-kumo-subtle tabular-nums">
-                                        {percent(row.share, 1)}
-                                    </span>
-                                    <span className="font-semibold tabular-nums">
-                                        {amount(row.value)}
-                                    </span>
-                                </li>
-                            ))}
+                                            <span className="flex min-w-0 items-center gap-2">
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="size-2.5 shrink-0 rounded-sm bg-[var(--category-color)] dark:bg-[var(--category-color-dark)]"
+                                                    style={
+                                                        {
+                                                            "--category-color":
+                                                                colors.light,
+                                                            "--category-color-dark":
+                                                                colors.dark,
+                                                        } as CSSProperties
+                                                    }
+                                                />
+                                                <span
+                                                    className="truncate text-kumo-subtle"
+                                                    title={row.name}
+                                                >
+                                                    {row.name}
+                                                </span>
+                                            </span>
+                                            <span className="text-kumo-subtle tabular-nums">
+                                                {percent(row.share, 1)}
+                                            </span>
+                                            <span className="font-semibold tabular-nums">
+                                                {amount(row.value)}
+                                            </span>
+                                        </li>
+                                    );
+                                })}
                         </ul>
                     </div>
                 ) : (
