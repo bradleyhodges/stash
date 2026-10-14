@@ -9,6 +9,7 @@ import { AssetsCollection } from "./assets-collection";
 import { useAssets } from "./assets-provider";
 import { ASSET_LABELS } from "./labels";
 import { PropertyCollection } from "./property-collection";
+import { VehicleCollection } from "./vehicle-collection";
 
 export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
     const { kind, page, query, setPage, missingRecord } = useAssets();
@@ -74,6 +75,8 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                     />
                     {kind === "property" ? (
                         <PropertyCollection {...collection} />
+                    ) : kind === "vehicle" ? (
+                        <VehicleCollection {...collection} />
                     ) : (
                         <AssetsCollection {...collection} kind={kind} />
                     )}

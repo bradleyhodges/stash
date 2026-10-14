@@ -23,7 +23,7 @@ export function AssetsPage({ kind }: { kind: AssetKind }) {
             <Workspace refined title={label.title} actions={<AddAsset />}>
                 <AssetsContent
                     sectionHeader={
-                        kind === "property" ? (
+                        ["property", "vehicle"].includes(kind) ? (
                             <h2 className="flex items-center gap-2.5 font-bold text-[18px]! leading-tight tracking-tight">
                                 <span>{label.collection}</span>
                             </h2>
