@@ -75,6 +75,12 @@ export interface Asset {
     /** Authenticated application URL; photo storage paths cannot be set through asset commands. */
     coverPhotoUrl?: string | null;
 }
+export type VehicleAsset = Omit<Asset, "property" | "other"> &
+    Required<Pick<Asset, "vehicle">>;
+export type PropertyAsset = Omit<Asset, "vehicle" | "other"> &
+    Required<Pick<Asset, "vehicle">>;
+export type OtherAsset = Omit<Asset, "vehicle" | "property"> &
+    Required<Pick<Asset, "vehicle">>;
 export interface OtherAssetDetails {
     type: "gold" | "silver" | "platinum" | "other";
     quantityGrams: number | null;
