@@ -97,6 +97,7 @@ export interface VehicleDetails {
     registrationBudgetId: string | null;
     insuranceBudgetId: string | null;
     servicingBudgetId: string | null;
+    image: string | null;
 }
 export interface PropertyDetails {
     addressLine1: string | null;

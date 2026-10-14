@@ -24,6 +24,7 @@ const vehicleColumns = {
     registrationBudgetId: "registration_linked_budget",
     insuranceBudgetId: "insurance_linked_budget",
     servicingBudgetId: "servicing_linked_budget",
+    image: "image",
 } satisfies Record<keyof VehicleDetails, keyof Tables<"vehicle">>;
 const propertyColumns = {
     addressLine1: "address_line_1",

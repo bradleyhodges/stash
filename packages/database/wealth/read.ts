@@ -109,6 +109,7 @@ export function vehicleAsset(row: Tables<"vehicle">): Asset {
             registrationBudgetId: row.registration_linked_budget,
             insuranceBudgetId: row.insurance_linked_budget,
             servicingBudgetId: row.servicing_linked_budget,
+            image: row.image,
         },
     };
 }

@@ -57,6 +57,7 @@ async function main() {
                     registrationBudgetId: budgets[0],
                     insuranceBudgetId: null,
                     servicingBudgetId: null,
+                    image: null,
                 };
                 const asset = {
                     kind: "vehicle" as const,
