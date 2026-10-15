@@ -33,6 +33,64 @@ import motionStyles from "./form-motion.module.css";
 
 const NestedDialog = createContext(false);
 
+function EntryDialogBody({
+    children,
+    className,
+    currency,
+    error,
+    fieldsetClassName,
+    hasTabs,
+    pending,
+    tabsList,
+}: {
+    children: ReactNode;
+    className?: string;
+    currency: string;
+    error: string | null;
+    fieldsetClassName?: string;
+    hasTabs: boolean;
+    pending: boolean;
+    tabsList?: ReactNode;
+}) {
+    return (
+        <div
+            className={cn(
+                !hasTabs
+                    ? "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
+                    : "flex min-h-0 flex-1 flex-col",
+                className,
+            )}
+        >
+            {tabsList}
+
+            {/** biome-ignore lint/a11y/useValidAriaRole: fieldsets cannot be flex containers, so this is the next best thing available */}
+            <div
+                aria-disabled={pending ? "true" : "false"}
+                role="fieldset"
+                className={cn(
+                    !hasTabs
+                        ? "space-y-6 disabled:opacity-70"
+                        : "flex min-h-0 flex-1 flex-col p-1",
+                    fieldsetClassName,
+                )}
+            >
+                <NestedDialog value={true}>
+                    <FormCurrency value={currency}>{children}</FormCurrency>
+                </NestedDialog>
+            </div>
+
+            {error && (
+                <p
+                    role="alert"
+                    className={`${motionStyles.reveal} text-destructive text-sm`}
+                >
+                    {error}
+                </p>
+            )}
+        </div>
+    );
+}
+
 /** Detached triggers let a menu unmount while its dialog stays mounted beside it. */
 export type EntryDialogControl = Pick<ComponentProps<typeof Dialog>, "handle"> &
     Pick<ComponentProps<typeof DialogContent>, "finalFocus"> & {
@@ -163,45 +221,19 @@ export function EntryDialog({
         route.close();
     };
 
-    const DialogBody = ({ children }: { children: ReactNode }) => {
-        return (
-            <div
-                className={cn(
-                    !tabsConfig
-                        ? "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
-                        : "flex min-h-0 flex-1 flex-col",
-                    className,
-                )}
-            >
-                {tabsList}
-
-                {/** biome-ignore lint/a11y/useValidAriaRole: fieldsets cannot be flex containers, so this is the next best thing available */}
-                <div
-                    aria-disabled={pending ? "true" : "false"}
-                    role="fieldset"
-                    className={cn(
-                        !tabsConfig
-                            ? "space-y-6 disabled:opacity-70"
-                            : "flex min-h-0 flex-1 flex-col p-1",
-                        fieldsetClassName,
-                    )}
-                >
-                    <NestedDialog value={true}>
-                        <FormCurrency value={currency}>{children}</FormCurrency>
-                    </NestedDialog>
-                </div>
-
-                {error && (
-                    <p
-                        role="alert"
-                        className={`${motionStyles.reveal} text-destructive text-sm`}
-                    >
-                        {error}
-                    </p>
-                )}
-            </div>
-        );
-    };
+    const dialogBody = (
+        <EntryDialogBody
+            className={className}
+            currency={currency}
+            error={error}
+            fieldsetClassName={fieldsetClassName}
+            hasTabs={Boolean(tabsConfig)}
+            pending={pending}
+            tabsList={tabsList}
+        >
+            {children}
+        </EntryDialogBody>
+    );
 
     return (
         <Dialog
@@ -319,10 +351,10 @@ export function EntryDialog({
                             onValueChange={tabsConfig.onValueChange}
                             className="flex min-h-0 flex-1 flex-col overflow-clip"
                         >
-                            <DialogBody>{children}</DialogBody>
+                            {dialogBody}
                         </Tabs>
                     ) : (
-                        <DialogBody>{children}</DialogBody>
+                        dialogBody
                     )}
 
                     <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">

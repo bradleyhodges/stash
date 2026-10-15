@@ -117,6 +117,38 @@ describe("guided wealth forms", () => {
         expect(closed).toHaveBeenCalledTimes(1);
     });
 
+    it("keeps the focused field mounted when dialog state updates", async () => {
+        function ControlledDialog() {
+            const [dirty, setDirty] = useState(false);
+            return (
+                <EntryDialog
+                    title="Edit budget item"
+                    initiallyOpen
+                    dirty={dirty}
+                    trackFormChanges={false}
+                    onSubmit={vi.fn()}
+                >
+                    <Field
+                        name="name"
+                        label="Name"
+                        onInput={() => setDirty(true)}
+                    />
+                </EntryDialog>
+            );
+        }
+
+        await act(async () => root.render(<ControlledDialog />));
+        const input = element<HTMLInputElement>('input[name="name"]');
+        input.focus();
+        await act(async () => {
+            input.value = "R";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+
+        expect(element<HTMLInputElement>('input[name="name"]')).toBe(input);
+        expect(document.activeElement).toBe(input);
+    });
+
     it("clears the dirty navigation guard before closing a linked record", async () => {
         const unload = new Event("beforeunload", { cancelable: true });
         const closed = vi.fn(() => window.dispatchEvent(unload));
