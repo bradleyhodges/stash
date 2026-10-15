@@ -29,12 +29,19 @@ export const parseMoney = (value: string) =>
     Number(value.replaceAll(moneyNumberParams.thousandSeparator, ""));
 
 /** Format numbers without clamping stored values; range errors remain visible. */
-export const numberMask = (decimals: number, grouped = true) =>
+export const numberMask = (
+    decimals: number,
+    grouped = true,
+    forcedPrecision: number | null = null,
+) =>
     withInitialCalibration({
         thousandSeparator: grouped ? "," : "",
         decimalSeparator: ".",
         minusSign: "-",
         maximumFractionDigits: decimals,
+        ...(forcedPrecision !== null && {
+            minimumFractionDigits: forcedPrecision,
+        }),
     });
 
 /** Text masks need the range checks that native number inputs normally provide. */

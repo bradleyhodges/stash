@@ -2,9 +2,39 @@
 
 import type * as React from "react";
 import { cn } from "../lib/utils";
-import { TabsTrigger as BaseTabsTrigger } from "./ui/tabs";
+import {
+    TabsList as BaseTabsList,
+    TabsTrigger as BaseTabsTrigger,
+} from "./ui/tabs";
 
 export * from "./ui/tabs";
+
+export const TabsList = ({
+    className,
+    variant,
+    containerClassName,
+    ...props
+}: React.ComponentProps<typeof BaseTabsList> & {
+    containerClassName?: string;
+}) => {
+    return (
+        <div
+            className={cn(
+                "relative flex h-auto w-full flex-1 flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border",
+                containerClassName,
+            )}
+        >
+            <BaseTabsList
+                variant={variant ?? "line"}
+                className={cn(
+                    "h-[unset]! w-fit items-end justify-start",
+                    className,
+                )}
+                {...props}
+            />
+        </div>
+    );
+};
 
 export const TabsTrigger = ({
     className,
@@ -14,7 +44,7 @@ export const TabsTrigger = ({
         <BaseTabsTrigger
             data-haptic="selection"
             className={cn(
-                "gap-2 px-6 font-semibold text-[15px]! hover:bg-accent hover:text-foreground data-active:bg-transparent data-active:text-primary data-active:shadow-none data-active:hover:bg-accent data-active:after:bg-primary",
+                "max-w-fit gap-2 px-6 font-semibold text-[15px]! hover:bg-accent hover:text-foreground data-active:bg-transparent data-active:text-primary data-active:shadow-none data-active:hover:bg-accent data-active:after:bg-primary",
                 "[&>svg:first-child]:size-4.5 [&>svg:first-child]:opacity-60 [&>svg:first-child]:transition-opacity [&>svg:first-child]:group-data-active/tabs-trigger:opacity-100",
                 className,
             )}

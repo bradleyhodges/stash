@@ -21,6 +21,7 @@ export function MoneyField({
     allowCents = true,
     currency: explicitCurrency,
     appearAsText = false,
+    forcedPrecision = null,
     ...props
 }: {
     allowCents?: boolean;
@@ -28,6 +29,7 @@ export function MoneyField({
     children?: ReactNode;
     topLevelClassName?: string;
     appearAsText?: boolean;
+    forcedPrecision?: number | null;
 } & Omit<FieldProps, "children"> & {
         appearAsText?: boolean;
     }) {
@@ -44,6 +46,7 @@ export function MoneyField({
             min={0}
             decimals={allowCents ? 2 : 0}
             prefix={symbol}
+            forcedPrecision={forcedPrecision}
             appearAsText={appearAsText}
             {...props}
         />
@@ -64,6 +67,7 @@ export function NumberField({
     prefix,
     suffix,
     decimals = 2,
+    forcedPrecision = null,
     grouped = true,
     min,
     max,
@@ -76,12 +80,13 @@ export function NumberField({
     prefix?: string;
     suffix?: string;
     decimals?: number;
+    forcedPrecision?: number | null;
     grouped?: boolean;
     appearAsText?: boolean;
 }) {
     const options = useMemo(
-        () => numberMask(decimals, grouped),
-        [decimals, grouped],
+        () => numberMask(decimals, grouped, forcedPrecision),
+        [decimals, grouped, forcedPrecision],
     );
     const maskedRef = useMaskito({ options });
     const value = maskedControlValue(props.value, options);

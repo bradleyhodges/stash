@@ -8,6 +8,8 @@ import {
     type CalendarDayButton as BaseCalendarDayButton,
 } from "./ui/calendar";
 
+export type CalendarProps = ComponentProps<typeof BaseCalendar>;
+
 /** Preserve upstream styling while keeping range overlays behind interactive days. */
 export function Calendar({
     classNames,

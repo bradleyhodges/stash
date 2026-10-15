@@ -29,6 +29,7 @@ export function ApplicationContent({
                 </Button>
             </div>
         );
+
     return (
         <SettingsForm
             key={`${query.data.version}-${page}`}

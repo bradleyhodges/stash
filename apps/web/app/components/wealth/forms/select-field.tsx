@@ -1,5 +1,20 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/button";
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from "@repo/design-system/components/command";
+import { Label } from "@repo/design-system/components/label";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@repo/design-system/components/popover";
 import {
     Select,
     SelectContent,
@@ -11,6 +26,8 @@ import {
     SelectValue,
 } from "@repo/design-system/components/select";
 import { cn } from "@repo/design-system/lib/utils";
+import { IconChevronDown } from "@tabler/icons-react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import {
     Children,
     cloneElement,
@@ -18,6 +35,8 @@ import {
     type ReactElement,
     type ReactNode,
     useId,
+    useMemo,
+    useState,
 } from "react";
 import { InfoPopover } from "../shared/info-popover";
 
@@ -157,6 +176,193 @@ function mapSelectChildren(
 
 function selectValue(value: string | number | null) {
     return value === null || value === "" ? null : String(value);
+}
+
+export function TimezoneSelectField({
+    defaultValue,
+    value,
+    onValueChange,
+    containerClassName,
+    showLabel = true,
+    label,
+    ...props
+}: Omit<SelectFieldProps, "value" | "items" | "renderItem" | "children"> & {
+    value?: string | null;
+}) {
+    const id = useId();
+    const [open, setOpen] = useState<boolean>(false);
+    const [selectedValue, setSelectedValue] = useState<string | null>(
+        value ?? null,
+    );
+
+    const timezones = Intl.supportedValuesOf("timeZone");
+
+    const formattedTimezones = useMemo(() => {
+        return timezones
+            .map((timezone) => {
+                const formatter = new Intl.DateTimeFormat("en", {
+                    timeZone: timezone,
+                    timeZoneName: "shortOffset",
+                });
+                const parts = formatter.formatToParts(new Date());
+                const offset =
+                    parts.find((part) => part.type === "timeZoneName")?.value ||
+                    "";
+                const modifiedOffset = offset === "GMT" ? "GMT+0" : offset;
+
+                return {
+                    label: timezone.replace(/_/g, " "),
+                    numericOffset: Number.parseInt(
+                        offset.replace("GMT", "").replace("+", "") || "0",
+                        10,
+                    ),
+                    offset: modifiedOffset,
+                    value: timezone,
+                };
+            })
+            .sort((a, b) => a.numericOffset - b.numericOffset);
+    }, [timezones]);
+
+    return (
+        <div
+            className={cn(
+                "relative",
+                showLabel && "space-y-1",
+                containerClassName,
+            )}
+        >
+            <div
+                className={cn(
+                    "flex items-center gap-1",
+                    showLabel ? "min-h-5" : "h-0!",
+                )}
+            >
+                <label
+                    htmlFor={id}
+                    className={cn(
+                        "font-semibold text-[#32373d] text-sm",
+                        !showLabel && "sr-only",
+                    )}
+                >
+                    {label}
+                </label>
+            </div>
+
+            <Popover onOpenChange={setOpen} open={open}>
+                <PopoverTrigger
+                    data-slot="input-container"
+                    className={cn(
+                        "group relative h-9 w-full",
+                        containerClassName,
+                    )}
+                >
+                    <button
+                        aria-expanded={open}
+                        aria-controls={id}
+                        className={cn(
+                            "peer group/select-trigger relative z-20 flex h-[inherit] w-full min-w-0 items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-input bg-white px-3.5 py-0 font-medium text-base text-black shadow-xs outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-9 data-[size=sm]:h-8 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:hover:bg-input/50 [&>svg:last-child]:hidden [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                        )}
+                        role="combobox"
+                        type="button"
+                        tabIndex={0}
+                        aria-haspopup="listbox"
+                        data-slot="select-trigger"
+                        data-size="default"
+                    >
+                        <span
+                            className={cn(
+                                "truncate",
+                                !value && "text-muted-foreground",
+                            )}
+                        >
+                            {value
+                                ? formattedTimezones.find(
+                                      (timezone) => timezone.value === value,
+                                  )?.label
+                                : "Select timezone"}
+                        </span>
+
+                        <span aria-hidden="true">
+                            <IconChevronDown className="size-4 shrink-0 opacity-50 transition-transform duration-200 group-aria-expanded/select-trigger:rotate-180 motion-reduce:transition-none" />
+                        </span>
+                    </button>
+
+                    <div
+                        aria-hidden="true"
+                        data-slot="input-border"
+                        className="pointer-events-none absolute -inset-px z-10 select-none rounded-[15px] bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-aria-invalid:opacity-100"
+                    />
+                </PopoverTrigger>
+
+                <PopoverContent
+                    align="start"
+                    side="bottom"
+                    className="w-full min-w-[var(--radix-popper-anchor-width)] min-w-fit border-input p-0!"
+                    naked
+                    id={id}
+                >
+                    <Command
+                        filter={(value, search) => {
+                            const normalizedValue = value.toLowerCase();
+                            const normalizedSearch = search
+                                .toLowerCase()
+                                .replace(/\s+/g, "");
+                            return normalizedValue.includes(normalizedSearch)
+                                ? 1
+                                : 0;
+                        }}
+                        className="p-0!"
+                    >
+                        <div className="border-input border-b p-1">
+                            <CommandInput placeholder="Search timezone..." />
+                        </div>
+
+                        <CommandList className="p-1">
+                            <CommandEmpty>No timezone found.</CommandEmpty>
+
+                            <CommandGroup>
+                                {formattedTimezones.map(
+                                    ({ value: itemValue, label, offset }) => (
+                                        <CommandItem
+                                            key={itemValue}
+                                            onSelect={(currentValue) => {
+                                                const newValue =
+                                                    currentValue === value
+                                                        ? ""
+                                                        : currentValue;
+                                                onValueChange?.(newValue);
+                                                setSelectedValue(newValue);
+                                                setOpen(false);
+                                            }}
+                                            value={itemValue}
+                                            className="relative flex min-h-6 w-full cursor-pointer select-none items-center gap-2 rounded-sm px-3 py-1.5 font-medium text-base outline-hidden transition-colors focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                                        >
+                                            <div className="flex w-full flex-1 flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
+                                                <span className="flex flex-row items-center gap-3">
+                                                    <span className="text-muted-foreground text-sm leading-none">
+                                                        {offset}
+                                                    </span>
+
+                                                    <span>{label}</span>
+                                                </span>
+
+                                                {value === itemValue && (
+                                                    <CheckIcon
+                                                        className="size-4 shrink-0 grow-0 self-end text-primary"
+                                                        size={16}
+                                                    />
+                                                )}
+                                            </div>
+                                        </CommandItem>
+                                    ),
+                                )}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </PopoverContent>
+            </Popover>
+        </div>
+    );
 }
 
 export function SelectField({

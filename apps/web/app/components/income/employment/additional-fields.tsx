@@ -7,6 +7,7 @@ import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
 import { OptionalFields } from "../../wealth/forms/optional-fields";
 import { SelectField } from "../../wealth/forms/select-field";
+
 export function AdditionalFields({
     employment,
     employer,
@@ -15,6 +16,7 @@ export function AdditionalFields({
     employer?: Employment["employer"];
 }) {
     const checkboxId = useId();
+
     return (
         <OptionalFields title="Additional details">
             <FormGrid>

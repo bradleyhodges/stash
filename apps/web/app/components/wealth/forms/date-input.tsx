@@ -69,6 +69,7 @@ type DateInputProps = Pick<
 > & {
     label: string;
     onValueChange?: (value: string) => void;
+    calendarProps?: ComponentProps<typeof Calendar>;
 };
 
 /** A typed date and shadcn calendar share one ISO form value; typing remains optional. */
@@ -81,6 +82,7 @@ export function DateInput({
     label,
     className,
     onValueChange,
+    calendarProps,
     ...props
 }: DateInputProps) {
     const initial = String(value ?? defaultValue ?? "");
@@ -174,6 +176,7 @@ export function DateInput({
                 />
                 <PopoverContent align="end" className="w-auto p-0">
                     <Calendar
+                        {...calendarProps}
                         mode="single"
                         selected={calendarDate(iso)}
                         month={month}

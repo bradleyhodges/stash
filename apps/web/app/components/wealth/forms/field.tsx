@@ -1,5 +1,9 @@
 "use client";
 
+import {
+    Calendar,
+    type CalendarProps,
+} from "@repo/design-system/components/calendar";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
 import { type ComponentProps, type ReactNode, useId } from "react";
@@ -7,7 +11,7 @@ import { InfoPopover } from "../shared/info-popover";
 import { DateInput } from "./date-input";
 
 type FieldControl = { id: string; "aria-describedby"?: string };
-type FieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
+type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     onValueChange?: (value: string) => void;
     label: string;
     hint?: string;
@@ -18,6 +22,11 @@ type FieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     children?: ReactNode | ((control: FieldControl) => ReactNode);
     placeholders?: string[];
 };
+type DateFieldProps = InputFieldProps & {
+    type: "date";
+    calendarProps?: CalendarProps;
+};
+type FieldProps = DateFieldProps | InputFieldProps;
 
 export function Field({
     label,

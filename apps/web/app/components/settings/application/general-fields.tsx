@@ -2,7 +2,13 @@ import type { ApplicationSettings } from "@repo/notifications/schemas";
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { NumberField } from "../../wealth/forms/number-field";
-import { Section, SectionContent } from "../../wealth/shared/section";
+import { TimezoneSelectField } from "../../wealth/forms/select-field";
+import {
+    Section,
+    SectionContent,
+    SectionHeader,
+} from "../../wealth/shared/section";
+import { SectionHeading } from "../shared/section-heading";
 import type { ApplicationSections } from "./sections";
 
 export function GeneralFields({
@@ -45,17 +51,27 @@ export function GeneralFields({
                     </FormGrid>
                 </SectionContent>
             </Section>
+
             <Section>
-                {sections.schedule}
+                <SectionHeader>
+                    <SectionHeading
+                        label="Encryption keys"
+                        explanation="Stash uses encryption keys to protect sensitive data, including session data and personal information."
+                    >
+                        Encryption keys
+                    </SectionHeading>
+                </SectionHeader>
+
                 <SectionContent>
                     <FormGrid>
-                        <Field
+                        <TimezoneSelectField
                             label="Default delivery time zone"
                             value={settings.timezone}
-                            onChange={(event) =>
-                                onChange({ timezone: event.target.value })
+                            onValueChange={(value) =>
+                                onChange({ timezone: value })
                             }
                         />
+
                         <NumberField
                             decimals={0}
                             label="Day of the month"
@@ -95,7 +111,59 @@ export function GeneralFields({
                     </FormGrid>
                 </SectionContent>
             </Section>
-            {sections.connections}
+
+            <Section>
+                {sections.schedule}
+
+                <SectionContent>
+                    <FormGrid>
+                        <TimezoneSelectField
+                            label="Default delivery time zone"
+                            value={settings.timezone}
+                            onValueChange={(value) =>
+                                onChange({ timezone: value })
+                            }
+                        />
+
+                        <NumberField
+                            decimals={0}
+                            label="Day of the month"
+                            min={1}
+                            max={28}
+                            value={settings.digestDay}
+                            onInput={(event) =>
+                                onChange({
+                                    digestDay: Number(
+                                        event.currentTarget.value.replaceAll(
+                                            ",",
+                                            "",
+                                        ),
+                                    ),
+                                })
+                            }
+                            help="Day 2 leaves time for month-end bank transactions to settle. Late data may still change totals. The job catches up later in the same month if the selected day is missed."
+                        />
+                        <NumberField
+                            decimals={0}
+                            label="Delivery hour (0–23)"
+                            min={0}
+                            max={23}
+                            value={settings.digestHour}
+                            onInput={(event) =>
+                                onChange({
+                                    digestHour: Number(
+                                        event.currentTarget.value.replaceAll(
+                                            ",",
+                                            "",
+                                        ),
+                                    ),
+                                })
+                            }
+                            hint="In each person’s delivery time zone; also used for daily bill and purchase alerts."
+                        />
+                    </FormGrid>
+                </SectionContent>
+            </Section>
         </>
     );
 }

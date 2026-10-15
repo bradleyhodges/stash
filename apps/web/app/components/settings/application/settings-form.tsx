@@ -78,6 +78,7 @@ export function SettingsForm({
                         : "need encryption setup"}
                 </span>
             </div>
+
             <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
                 <ViewTabsList
                     label="Application settings"
@@ -88,6 +89,7 @@ export function SettingsForm({
                         { value: "activity", label: "Activity" },
                     ]}
                 />
+
                 <form onSubmit={save} className="space-y-6">
                     <TabsContent
                         value="general"
@@ -95,16 +97,27 @@ export function SettingsForm({
                             flushSync(() => setTab("general"))
                         }
                         keepMounted
-                        className="space-y-6"
+                        className="space-y-6 py-5"
                     >
+                        <div className="mb-8 space-y-1">
+                            <h2 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight">
+                                General settings
+                            </h2>
+                            <p className="text-base text-kumo-subtle">
+                                Configure global and default settings for Stash.
+                            </p>
+                        </div>
+
                         <GeneralFields
                             settings={settings}
                             onChange={(patch) =>
                                 setSettings({ ...settings, ...patch })
                             }
                             sections={sections}
+                            state={state}
                         />
                     </TabsContent>
+
                     <TabsContent
                         value="providers"
                         keepMounted

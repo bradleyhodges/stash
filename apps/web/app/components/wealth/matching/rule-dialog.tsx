@@ -92,7 +92,7 @@ export function BillRuleDialog({
                     ? "Use past payment details?"
                     : rule
                       ? "Edit bill matching"
-                      : "Link bill payments"
+                      : "Set up bill matching"
             }
             description={
                 confirmation
@@ -101,8 +101,10 @@ export function BillRuleDialog({
             }
             trigger={
                 trigger ?? (
-                    <Button variant="secondary">
-                        {rule ? "Edit matching" : "Link payments automatically"}
+                    <Button variant="tertiary">
+                        {rule
+                            ? "Edit matching"
+                            : "Set up automatic payment matching"}
                     </Button>
                 )
             }
@@ -332,11 +334,13 @@ export function BillRuleDialog({
                                     : "Use examples to suggest a match"}
                             </span>
                         </div>
+
                         <MatchingConditionFields
                             key={suggestionKey}
                             value={draft}
                             onChange={setDraft}
                         />
+
                         <label
                             htmlFor={`${id}-active`}
                             className="flex min-h-10 items-center gap-2 text-sm"

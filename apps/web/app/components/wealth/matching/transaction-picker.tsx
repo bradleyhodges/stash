@@ -84,7 +84,7 @@ export function BillTransactionPicker({
             title="Choose past payments"
             description="Select payments for the same bill. We'll suggest what they have in common."
             trigger={
-                <Button variant="secondary" className="min-h-10">
+                <Button variant="tertiary" className="min-h-10">
                     Choose past payments
                 </Button>
             }

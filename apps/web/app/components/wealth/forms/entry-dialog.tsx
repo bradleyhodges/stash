@@ -26,6 +26,7 @@ import {
 import { toast } from "sonner";
 import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
 import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
+import { Tabs } from "../shared/view-tabs";
 import { FormCurrency } from "./currency-context";
 import { formSnapshot, useDiscardFeedback } from "./discard-feedback";
 import motionStyles from "./form-motion.module.css";
@@ -64,6 +65,8 @@ export function EntryDialog({
     returnUrl,
     className,
     fieldsetClassName,
+    tabsConfig,
+    tabsList,
 }: {
     title: string | ReactNode;
     description?: ReactNode;
@@ -87,6 +90,8 @@ export function EntryDialog({
     successMessage?: string;
     className?: string;
     fieldsetClassName?: string;
+    tabsConfig?: ComponentProps<typeof Tabs>;
+    tabsList?: ReactNode;
 } & EntryDialogControl) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
@@ -157,6 +162,47 @@ export function EntryDialog({
         closeDialog();
         route.close();
     };
+
+    const DialogBody = ({ children }: { children: ReactNode }) => {
+        return (
+            <div
+                className={cn(
+                    !tabsConfig
+                        ? "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
+                        : "flex min-h-0 flex-1 flex-col",
+                    className,
+                )}
+            >
+                {tabsList}
+
+                {/** biome-ignore lint/a11y/useValidAriaRole: fieldsets cannot be flex containers, so this is the next best thing available */}
+                <div
+                    aria-disabled={pending ? "true" : "false"}
+                    role="fieldset"
+                    className={cn(
+                        !tabsConfig
+                            ? "space-y-6 disabled:opacity-70"
+                            : "flex min-h-0 flex-1 flex-col p-1",
+                        fieldsetClassName,
+                    )}
+                >
+                    <NestedDialog value={true}>
+                        <FormCurrency value={currency}>{children}</FormCurrency>
+                    </NestedDialog>
+                </div>
+
+                {error && (
+                    <p
+                        role="alert"
+                        className={`${motionStyles.reveal} text-destructive text-sm`}
+                    >
+                        {error}
+                    </p>
+                )}
+            </div>
+        );
+    };
+
     return (
         <Dialog
             handle={handle}
@@ -267,34 +313,17 @@ export function EntryDialog({
                     }}
                     className="flex min-h-0 flex-1 flex-col"
                 >
-                    <div
-                        className={cn(
-                            "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6",
-                            className,
-                        )}
-                    >
-                        <fieldset
-                            disabled={pending}
-                            className={cn(
-                                "space-y-6 disabled:opacity-70",
-                                fieldsetClassName,
-                            )}
+                    {tabsConfig ? (
+                        <Tabs
+                            value={tabsConfig.value}
+                            onValueChange={tabsConfig.onValueChange}
+                            className="flex min-h-0 flex-1 flex-col overflow-clip"
                         >
-                            <NestedDialog value={true}>
-                                <FormCurrency value={currency}>
-                                    {children}
-                                </FormCurrency>
-                            </NestedDialog>
-                        </fieldset>
-                        {error && (
-                            <p
-                                role="alert"
-                                className={`${motionStyles.reveal} text-destructive text-sm`}
-                            >
-                                {error}
-                            </p>
-                        )}
-                    </div>
+                            <DialogBody>{children}</DialogBody>
+                        </Tabs>
+                    ) : (
+                        <DialogBody>{children}</DialogBody>
+                    )}
 
                     <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
                         <Button

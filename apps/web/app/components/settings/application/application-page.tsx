@@ -93,26 +93,19 @@ export function ApplicationPage() {
             "Settings activity",
             "Recent settings and role changes. Credentials are never written to this log.",
         ),
-        accessDescription: (
-            <div className="text-sm">
-                <strong>Administrator access</strong>
-                <p className="mt-1 text-kumo-subtle text-sm">
-                    Provider settings apply to everyone. Each person chooses
-                    their own channels and alerts.
-                </p>
-            </div>
-        ),
+        accessDescription: "",
+        // (
+        //     <div className="text-sm">
+        //         <strong>Administrator access</strong>
+        //         <p className="mt-1 text-kumo-subtle text-sm">
+        //             Provider settings apply to everyone. Each person chooses
+        //             their own channels and alerts.
+        //         </p>
+        //     </div>
+        // ),
     };
     return (
-        <Workspace
-            refined
-            title="Application settings"
-            actions={
-                <TextLink href="/settings/notifications">
-                    Your notifications
-                </TextLink>
-            }
-        >
+        <Workspace refined title="Application settings">
             <ApplicationContent sections={sections} />
         </Workspace>
     );
