@@ -1,9 +1,6 @@
 "use client";
 
-import {
-    Calendar,
-    type CalendarProps,
-} from "@repo/design-system/components/calendar";
+import type { CalendarProps } from "@repo/design-system/components/calendar";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
 import { type ComponentProps, type ReactNode, useId } from "react";

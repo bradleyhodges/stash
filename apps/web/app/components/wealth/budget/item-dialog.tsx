@@ -19,15 +19,12 @@ import {
     IconPlus,
 } from "@tabler/icons-react";
 import dayjs from "dayjs";
-import { AnimatePresence, type motion, useReducedMotion } from "framer-motion";
 import { type ReactElement, useEffect, useState } from "react";
-import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
 import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { editableBudget } from "@/lib/wealth/budget-editor";
 import { budgetEditorItemSchema } from "@/lib/wealth/budget-schemas";
 import type { Frequency } from "@/lib/wealth/types";
-import { OptionalFields } from "../../wealth/forms/optional-fields";
 import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -38,9 +35,8 @@ import { ListSelectField } from "../forms/select-field";
 import { BillRuleDialog } from "../matching/rule-dialog";
 import { PayeeInput } from "../payees/payee-input";
 import { TextLink } from "../shared/text-link";
-import { Tabs, ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
+import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { BudgetCalendarOptions } from "./calendar-options";
-import { BudgetCategoryIcon } from "./category-icon";
 import {
     type BudgetItemDialogSection,
     budgetItemDialogSections,

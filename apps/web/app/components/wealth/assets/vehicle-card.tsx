@@ -34,7 +34,7 @@ const CONDITION_LABELS = {
     2: "Salvage",
     1: "Junk",
 };
-const CONDITION_KEYS = Object.fromEntries(
+const _CONDITION_KEYS = Object.fromEntries(
     Object.entries(CONDITION_LABELS).map(([key, value]) => [
         key,
         value.toLowerCase()?.replaceAll(" ", "_"),

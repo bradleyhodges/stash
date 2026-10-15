@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Liability, OtherAsset, WealthState } from "@/lib/wealth/types";
+import type { OtherAsset, WealthState } from "@/lib/wealth/types";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";

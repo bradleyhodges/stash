@@ -41,11 +41,7 @@ import { BudgetSavings } from "./allocation-list";
 import { BudgetBulkActions } from "./bulk-actions";
 import { BudgetCategoryGroup } from "./category-group";
 import { BudgetCategoryIcon } from "./category-icon";
-import {
-    BudgetEditActionBar,
-    BudgetEditActions,
-    columnLabels,
-} from "./editor-actions";
+import { BudgetEditActions, columnLabels } from "./editor-actions";
 import { BudgetFilters } from "./item-filters";
 import { BudgetLinkedItem } from "./linked-item";
 import { useBudgetEditor } from "./plan-provider";

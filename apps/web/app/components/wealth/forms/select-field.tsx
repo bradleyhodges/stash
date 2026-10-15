@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/button";
 import {
     Command,
     CommandEmpty,
@@ -9,7 +8,6 @@ import {
     CommandItem,
     CommandList,
 } from "@repo/design-system/components/command";
-import { Label } from "@repo/design-system/components/label";
 import {
     Popover,
     PopoverContent,
@@ -27,7 +25,7 @@ import {
 } from "@repo/design-system/components/select";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown } from "@tabler/icons-react";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import {
     Children,
     cloneElement,
@@ -191,7 +189,7 @@ export function TimezoneSelectField({
 }) {
     const id = useId();
     const [open, setOpen] = useState<boolean>(false);
-    const [selectedValue, setSelectedValue] = useState<string | null>(
+    const [_selectedValue, setSelectedValue] = useState<string | null>(
         value ?? null,
     );
 
@@ -297,7 +295,7 @@ export function TimezoneSelectField({
                 <PopoverContent
                     align="start"
                     side="bottom"
-                    className="w-full min-w-[var(--radix-popper-anchor-width)] min-w-fit border-input p-0!"
+                    className="w-full min-w-(--radix-popper-anchor-width) min-w-fit border-input p-0!"
                     naked
                     id={id}
                 >
