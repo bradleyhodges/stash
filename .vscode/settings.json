@@ -35,5 +35,18 @@
 	"files.associations": {
 		"wrangler.json": "jsonc"
 	},
-	"biome.enabled": true
+	"biome.enabled": true,
+		"files.exclude": {
+		"**/node_modules": true,
+		"**/.git": true,
+		"**/dist": true,
+		"**/build": true
+	},
+	"search.exclude": {
+		"**/node_modules": true,
+		"**/dist": true
+	},
+	"watcherExclude": {
+		"**/node_modules/**": true
+	}
 }

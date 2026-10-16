@@ -30,13 +30,13 @@ export const Link = ({
         typeof props.href === "string" &&
         (props.href.startsWith("/") ||
             props.href.startsWith("#") ||
-            props.href.startsWith("https://aura.lan.creditcorp.com.au"));
+            props.href.startsWith("https://stash.oss.bhodges.me"));
 
     // If the link is external, format the link to add referral/campaign information for the destination website
     const formattedLink = isInternal
         ? props.href
         : formatUrl(props.href.toString(), {
-              utm_source: "aura.lan.creditcorp.com.au",
+              utm_source: "stash.oss.bhodges.me",
               utm_medium: utm_medium || "referral",
               ...(utm_campaign && { utm_campaign }),
           });

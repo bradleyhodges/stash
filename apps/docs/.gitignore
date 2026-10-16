@@ -1,0 +1,8 @@
+.vercel
+.env*.local
+
+# generated content
+.contentlayer
+.content-collections
+.source
+_pagefind/

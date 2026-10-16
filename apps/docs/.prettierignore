@@ -1,0 +1,18 @@
+# Directories
+**/node_modules
+**/dist
+**/build
+**/.next
+**/.vercel
+**/.pnpm
+**/.vscode
+**/.git
+**/.cache
+**/cache
+**/.content-collections/generated
+
+# Specific files
+package.json
+vercel.json
+tsconfig.json
+turbo.json

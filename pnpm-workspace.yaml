@@ -32,15 +32,15 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - next-safe-action@8.5.3
   - react-error-boundary@6.1.2
-  - '@next/env@16.2.9'
-  - '@next/swc-darwin-arm64@16.2.9'
-  - '@next/swc-darwin-x64@16.2.9'
-  - '@next/swc-linux-arm64-gnu@16.2.9'
-  - '@next/swc-linux-arm64-musl@16.2.9'
-  - '@next/swc-linux-x64-gnu@16.2.9'
-  - '@next/swc-linux-x64-musl@16.2.9'
-  - '@next/swc-win32-arm64-msvc@16.2.9'
-  - '@next/swc-win32-x64-msvc@16.2.9'
+  - '@next/env@16.2.9 || 16.4.1'
+  - '@next/swc-darwin-arm64@16.2.9 || 16.4.1'
+  - '@next/swc-darwin-x64@16.2.9 || 16.4.1'
+  - '@next/swc-linux-arm64-gnu@16.2.9 || 16.4.1'
+  - '@next/swc-linux-arm64-musl@16.2.9 || 16.4.1'
+  - '@next/swc-linux-x64-gnu@16.2.9 || 16.4.1'
+  - '@next/swc-linux-x64-musl@16.2.9 || 16.4.1'
+  - '@next/swc-win32-arm64-msvc@16.2.9 || 16.4.1'
+  - '@next/swc-win32-x64-msvc@16.2.9 || 16.4.1'
   - '@turbo/darwin-64@2.9.18'
   - '@turbo/darwin-arm64@2.9.18'
   - '@turbo/gen@2.9.18'
@@ -96,7 +96,7 @@ minimumReleaseAgeExclude:
   - '@esbuild/win32-x64@0.28.1'
   - deslop-js@0.0.21 || 0.0.24
   - esbuild@0.28.1
-  - next@16.2.9
+  - next@16.2.9 || 16.4.1
   - oxlint-plugin-react-doctor@0.5.1 || 0.5.4
   - prettier@3.8.4
   - react-doctor@0.5.1 || 0.5.4
@@ -132,6 +132,8 @@ minimumReleaseAgeExclude:
   - '@tabler/icons@3.49.0'
   - react-resizable-panels@4.14.3
   - shadcn@4.21.4
+  - react-dom@19.3.1
+  - react@19.3.1
 onlyBuiltDependencies:
   - '@biomejs/biome'
   - '@heroui/shared-utils'

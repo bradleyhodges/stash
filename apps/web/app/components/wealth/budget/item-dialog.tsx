@@ -421,6 +421,9 @@ export function BudgetItemDialog({
                             <ListSelectField
                                 name="priority"
                                 label="Priority"
+                                help={
+                                    "Priority helps Stash organise your budget and bills by ensuring high-priority items are paid every month, providing suggestions when your income doesn't cover all expenses, and other helpful features."
+                                }
                                 value={item.priority}
                                 items={Object.entries(BUDGET_PRIORITIES).map(
                                     ([value, label]) => ({
@@ -444,7 +447,10 @@ export function BudgetItemDialog({
                             />
                         </FormGrid>
 
-                        <Field label="Payee">
+                        <Field
+                            label="Payee"
+                            help={`Enter the name of the person, business, or organisation that ${entry ? "you usually pay for this item" : "you'll be paying"}`}
+                        >
                             {(field) => (
                                 <PayeeInput
                                     {...field}
@@ -469,6 +475,7 @@ export function BudgetItemDialog({
                                     accounts={plan.accounts}
                                     name="accountId"
                                     label="Pay from account"
+                                    help={`This is the account that ${entry ? "you use to pay for this item" : "you'll be paying from"}. This includes any cards attached to the account. This is for planning only and no money will be transferred by Stash.`}
                                     value={item.accountId}
                                     items={[
                                         {

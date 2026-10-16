@@ -33,10 +33,6 @@ let nextConfig: NextConfig = withLogging({
                   ]
                 : []),
             {
-                hostname: "*.aura.lan.creditcorp.com.au",
-                protocol: "https",
-            },
-            {
                 hostname: "use.typekit.net",
                 protocol: "https",
                 pathname: "pku7ymk.css",
