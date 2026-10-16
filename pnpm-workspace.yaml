@@ -158,3 +158,5 @@ trustPolicyExclude:
   - 'reselect@5.1.1'
   - 'react-redux@9.2.0'
   - 'jose@4.15.9'
+patchedDependencies:
+  nextra-theme-docs@4.6.1: pnpm-patches/nextra-theme-docs.patch
