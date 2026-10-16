@@ -109,12 +109,12 @@ export function BudgetProgressTiles({
                         </p>
                         <Link
                             href="/income"
-                            className="inline-flex items-center gap-1 text-primary text-xs"
+                            className="inline-flex items-center gap-0 text-primary text-xs hover:[&>svg]:opacity-100 hover:[&>svg]:translate-x-1 hover:[&>svg]:scale-100"
                         >
                             Configure income{" "}
                             <IconArrowRight
                                 aria-hidden="true"
-                                className="size-3.5"
+                                className="size-3.5 transition-all opacity-0 scale-90"
                             />
                         </Link>
                     </div>

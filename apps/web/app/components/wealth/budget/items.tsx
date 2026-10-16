@@ -98,16 +98,17 @@ export function BudgetItems({
 
     // Send budget categories with no items to the end of the groups array, and then
     // order the remaining categories alphabetically.
-    const orderedGroups = editor.editing
-        ? groups
-        : [...groups]
-              .sort((a, b) => a.category.localeCompare(b.category))
-              .sort((a, b) => {
-                  if (a.income !== b.income) return a.income ? -1 : 1;
-                  if (a.entries.length === 0 && b.entries.length > 0) return 1;
-                  if (a.entries.length > 0 && b.entries.length === 0) return -1;
-                  return 0;
-              });
+    const orderedGroups = groups;
+    // editor.editing
+    //     ? groups
+    //     : [...groups]
+    //           .sort((a, b) => a.category.localeCompare(b.category))
+    //           .sort((a, b) => {
+    //               if (a.income !== b.income) return a.income ? -1 : 1;
+    //               if (a.entries.length === 0 && b.entries.length > 0) return 1;
+    //               if (a.entries.length > 0 && b.entries.length === 0) return -1;
+    //               return 0;
+    //           });
 
     return (
         <div className="min-w-0 space-y-10">

@@ -1,4 +1,5 @@
 "use client";
+
 import {
     SidebarContent,
     SidebarGroup,
@@ -90,9 +91,12 @@ export const SidebarNavigation = () => {
     const pathname = usePathname();
     const active = getActiveNavigationHref(
         pathname,
-        sections.flatMap((section) => section.items),
+        [
+            ...sections.flatMap((section) => section.items),
+            ...standaloneLinks
+        ],
     );
-
+    
     return (
         <SidebarContent
             role="navigation"
@@ -103,7 +107,7 @@ export const SidebarNavigation = () => {
                 <Fragment key={item.href}>
                     <SidebarMenuButton
                         key={item.href}
-                        active={active === item.href}
+                        active={active?.startsWith(item.href)}
                         icon={item.icon}
                         href={item.href}
                         className="gap-3 text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
@@ -117,7 +121,9 @@ export const SidebarNavigation = () => {
                     </SidebarMenuButton>
                 </Fragment>
             ))}
+
             <Separator />
+
             {sections.map((section) => (
                 <Fragment key={section.title}>
                     <SidebarGroup className="gap-0">
@@ -134,7 +140,7 @@ export const SidebarNavigation = () => {
                             {section.items.map((item) => (
                                 <SidebarMenuButton
                                     key={item.href}
-                                    active={active === item.href}
+                                    active={active?.startsWith(item.href)}
                                     icon={item.icon}
                                     href={item.href}
                                     className="gap-3 text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
