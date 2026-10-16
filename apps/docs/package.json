@@ -3,7 +3,7 @@
     "portless": "docs.stash",
     "private": true,
     "scripts": {
-        "dev": "portless run next dev",
+        "dev": "portless run next dev --turbopack",
         "build": "next build",
         "postbuild": "pagefind --site .next/server/app --output-path public/_pagefind",
         "start": "next start",

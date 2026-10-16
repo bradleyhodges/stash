@@ -1,6 +1,6 @@
 # Docs development
 
-Run `pnpm dev` from this directory. The app uses Next.js's default Turbopack
+Run `pnpm dev` from this directory. The app explicitly selects Next.js's Turbopack
 compiler and Nextra's built-in MDX rules.
 
 TypeScript is pinned to 5.9.3 here because Nextra 4.6.1's Twoslash dependency
