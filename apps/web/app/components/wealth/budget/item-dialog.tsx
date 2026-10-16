@@ -10,8 +10,15 @@ import { billRuleInput } from "@repo/database/budget-matching/inputs";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { createPublicId } from "@repo/database/records/identifiers";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    SelectGroup,
+    SelectItem,
+    SelectSeparator,
+} from "@repo/design-system/components/select";
+import { Spinner } from "@repo/design-system/components/spinner";
 import { TagInput } from "@repo/design-system/components/tag-input";
 import { Textarea } from "@repo/design-system/components/textarea";
+import { cn } from "@repo/design-system/lib/utils";
 import {
     IconArrowNarrowLeftDashed,
     IconArrowNarrowRightDashed,
@@ -20,6 +27,8 @@ import {
 } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import { type ReactElement, useEffect, useState } from "react";
+import { env } from "@/env";
+import Link from "@/lib/link";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
 import { budgetCategoryNames } from "@/lib/wealth/budget-categories";
 import { editableBudget } from "@/lib/wealth/budget-editor";
@@ -31,9 +40,10 @@ import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { FREQUENCIES } from "../forms/recurring-amount";
-import { ListSelectField } from "../forms/select-field";
+import { ListSelectField, SelectField } from "../forms/select-field";
 import { BillRuleDialog } from "../matching/rule-dialog";
 import { PayeeInput } from "../payees/payee-input";
+import { InfoPopover } from "../shared/info-popover";
 import { TextLink } from "../shared/text-link";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { BudgetCalendarOptions } from "./calendar-options";
@@ -233,7 +243,6 @@ export function BudgetItemDialog({
                 editor.updateItem(parsed.data);
                 if (localRule) editor.updateRule(localRule);
             }}
-            description="Apply your changes here, then save the budget when you're ready."
             tabsConfig={{
                 value: section,
                 onValueChange: setSection,
@@ -403,26 +412,74 @@ export function BudgetItemDialog({
                         )}
 
                         <FormGrid>
-                            <ListSelectField
+                            <SelectField
                                 name="category"
                                 label="Category"
                                 value={item.category}
-                                items={categories.map((value) => ({
-                                    value,
-                                    label: value,
-                                }))}
                                 onValueChange={(value) =>
                                     update({
                                         category: value ?? "Uncategorised",
                                     })
                                 }
-                            />
+                                className={cn(
+                                    item.category?.toLowerCase() ===
+                                        "uncategorised" &&
+                                        "[&>*[data-slot='select-value']]:text-muted-foreground!",
+                                )}
+                            >
+                                {categories.find(
+                                    (category) =>
+                                        category?.toLowerCase() ===
+                                        "uncategorised",
+                                ) && (
+                                    <>
+                                        <SelectGroup>
+                                            <SelectItem value="" disabled>
+                                                {item.category}
+                                            </SelectItem>
+                                        </SelectGroup>
+
+                                        <SelectSeparator />
+                                    </>
+                                )}
+
+                                <SelectGroup>
+                                    {categories
+                                        .filter(
+                                            (category) =>
+                                                category?.toLowerCase() !==
+                                                "uncategorised",
+                                        )
+                                        .map((category) => (
+                                            <SelectItem
+                                                key={category}
+                                                value={category}
+                                            >
+                                                {category}
+                                            </SelectItem>
+                                        ))}
+                                </SelectGroup>
+                            </SelectField>
 
                             <ListSelectField
                                 name="priority"
                                 label="Priority"
                                 help={
-                                    "Priority helps Stash organise your budget and bills by ensuring high-priority items are paid every month, providing suggestions when your income doesn't cover all expenses, and other helpful features."
+                                    <>
+                                        Priority helps Stash organise your
+                                        budget and bills by ensuring
+                                        high-priority items are paid every
+                                        month, providing suggestions when your
+                                        income doesn't cover all expenses, and
+                                        other helpful features.{" "}
+                                        <Link
+                                            href={`${env.NEXT_PUBLIC_DOCS_URL}/features/budgeting/priorities`}
+                                            target="_blank"
+                                            prefetch={false}
+                                        >
+                                            Learn more
+                                        </Link>
+                                    </>
                                 }
                                 value={item.priority}
                                 items={Object.entries(BUDGET_PRIORITIES).map(
@@ -536,96 +593,119 @@ export function BudgetItemDialog({
                         {(item.budget?.direction ?? entry?.direction) ===
                             "expense" && (
                             <div className="space-y-2 border-kumo-line border-t pt-4">
-                                <p className="font-medium text-sm">
-                                    Automatic bill linking
-                                </p>
-                                <p className="text-kumo-subtle text-xs">
-                                    Use past expenses to recognise future
-                                    payments for this item.
-                                </p>
-                                {rules.isPending ? (
-                                    <p className="text-kumo-subtle text-xs">
-                                        Loading matching rules…
-                                    </p>
-                                ) : rules.error ? (
-                                    <div>
-                                        <p
-                                            role="alert"
-                                            className="text-destructive text-sm"
+                                <p className="flex items-center gap-1 font-semibold text-[#32373d] text-sm">
+                                    Automatic bill matching{" "}
+                                    <InfoPopover title="Automatic bill matching">
+                                        Stash can automatically match future
+                                        transactions to this budget item to keep
+                                        track of your spending against this
+                                        budget item.{" "}
+                                        <Link
+                                            href={`${env.NEXT_PUBLIC_DOCS_URL}/features/budgeting/matching`}
+                                            target="_blank"
+                                            prefetch={false}
                                         >
-                                            Matching rules could not be loaded.
+                                            Learn more
+                                        </Link>
+                                    </InfoPopover>
+                                </p>
+
+                                <div className="flex flex-row items-center gap-2">
+                                    {rules.isPending ? (
+                                        <p className="flex flex-row items-center gap-2 text-kumo-subtle text-xs">
+                                            <Spinner className="size-4" />
+                                            Loading matching rules…
                                         </p>
-                                        <Button
-                                            variant="secondary"
-                                            onClick={() => void rules.refetch()}
-                                        >
-                                            Try again
-                                        </Button>
-                                    </div>
-                                ) : (
-                                    <BillRuleDialog
-                                        rule={localRule ?? existingRule}
-                                        source={{
-                                            id: item.sourceKey,
-                                            name:
-                                                item.budget?.name ||
-                                                entry?.name ||
-                                                "Budget item",
-                                            currency,
-                                            merchant: item.merchant,
-                                            amount:
-                                                item.budget?.amount ??
-                                                entry?.amount,
-                                            frequency: item.budget?.frequency,
-                                            nextDue: item.budget?.nextDue,
-                                        }}
-                                        onApply={(rule, prefill) => {
-                                            setLocalRule(rule);
-                                            if (!prefill) return;
-                                            if (prefill.merchant)
-                                                update({
-                                                    merchant: prefill.merchant,
-                                                    payeeId: null,
-                                                });
-                                            if (item.budget) {
-                                                if (prefill.amount != null) {
-                                                    setInitialAmount(
-                                                        prefill.amount,
-                                                    );
-                                                    setAmountVersion(
-                                                        (version) =>
-                                                            version + 1,
-                                                    );
+                                    ) : rules.error ? (
+                                        <div>
+                                            <p
+                                                role="alert"
+                                                className="text-destructive text-sm"
+                                            >
+                                                Matching rules could not be
+                                                loaded.
+                                            </p>
+
+                                            <Button
+                                                variant="secondary"
+                                                onClick={() =>
+                                                    void rules.refetch()
                                                 }
-                                                updateBudget({
-                                                    ...(prefill.amount != null
-                                                        ? {
-                                                              amount: prefill.amount,
-                                                          }
-                                                        : {}),
-                                                    ...(prefill.frequency
-                                                        ? {
-                                                              frequency:
-                                                                  prefill.frequency,
-                                                          }
-                                                        : {}),
-                                                    ...(prefill.nextDue
-                                                        ? {
-                                                              nextDue:
-                                                                  prefill.nextDue,
-                                                          }
-                                                        : {}),
-                                                });
-                                            }
-                                        }}
-                                    />
-                                )}
-                                {localRule && (
-                                    <p className="text-kumo-subtle text-xs">
-                                        This matching rule will be saved with
-                                        your budget.
-                                    </p>
-                                )}
+                                            >
+                                                Try again
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <BillRuleDialog
+                                            rule={localRule ?? existingRule}
+                                            source={{
+                                                id: item.sourceKey,
+                                                name:
+                                                    item.budget?.name ||
+                                                    entry?.name ||
+                                                    "Budget item",
+                                                currency,
+                                                merchant: item.merchant,
+                                                amount:
+                                                    item.budget?.amount ??
+                                                    entry?.amount,
+                                                frequency:
+                                                    item.budget?.frequency,
+                                                nextDue: item.budget?.nextDue,
+                                            }}
+                                            onApply={(rule, prefill) => {
+                                                setLocalRule(rule);
+                                                if (!prefill) return;
+                                                if (prefill.merchant)
+                                                    update({
+                                                        merchant:
+                                                            prefill.merchant,
+                                                        payeeId: null,
+                                                    });
+                                                if (item.budget) {
+                                                    if (
+                                                        prefill.amount != null
+                                                    ) {
+                                                        setInitialAmount(
+                                                            prefill.amount,
+                                                        );
+                                                        setAmountVersion(
+                                                            (version) =>
+                                                                version + 1,
+                                                        );
+                                                    }
+                                                    updateBudget({
+                                                        ...(prefill.amount !=
+                                                        null
+                                                            ? {
+                                                                  amount: prefill.amount,
+                                                              }
+                                                            : {}),
+                                                        ...(prefill.frequency
+                                                            ? {
+                                                                  frequency:
+                                                                      prefill.frequency,
+                                                              }
+                                                            : {}),
+                                                        ...(prefill.nextDue
+                                                            ? {
+                                                                  nextDue:
+                                                                      prefill.nextDue,
+                                                              }
+                                                            : {}),
+                                                    });
+                                                }
+                                            }}
+                                        />
+                                    )}
+
+                                    {localRule && (
+                                        <p className="text-kumo-subtle text-xs">
+                                            This matching rule will be saved
+                                            with your budget.
+                                        </p>
+                                    )}
+                                </div>
                             </div>
                         )}
                     </ViewTabsPanel>

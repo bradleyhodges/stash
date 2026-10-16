@@ -787,3 +787,16 @@
         --typeset-flow: 1.25em;
     }
 }
+
+@keyframes drawCheck {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tabler-icon.tabler-icon-check path {
+        stroke-dashoffset: 0;
+        animation: none;
+    }
+}

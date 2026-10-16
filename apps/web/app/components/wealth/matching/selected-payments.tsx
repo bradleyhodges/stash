@@ -6,6 +6,9 @@ import {
 } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Spinner } from "@repo/design-system/components/spinner";
+import { cn } from "@repo/design-system/lib/utils";
+import { IconTags } from "@tabler/icons-react";
 import { useId } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { PaymentChoice } from "./payment-choice";
@@ -34,14 +37,17 @@ export function SelectedPayments({
     const id = useId();
     if (!identities.length) return null;
     const selectedKeys = new Set(selected.map(billTransactionKey));
+
     return (
         <section aria-labelledby={`${id}-title`} className="space-y-2">
-            <h3 id={`${id}-title`} className="font-medium text-sm">
-                Previously selected payments
+            <h3
+                id={`${id}-title`}
+                className="flex flex-row items-center gap-1 font-semibold text-[#32373d] text-sm!"
+            >
+                <IconTags stroke={2} className="size-5" />
+                <span>Previously selected payments</span>
             </h3>
-            <p className="text-kumo-subtle text-xs">
-                Untick a payment to remove it from this rule.
-            </p>
+
             <div
                 className="max-h-64 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
                 aria-busy={pending}
@@ -50,6 +56,7 @@ export function SelectedPayments({
                     const key = billTransactionKey(identity);
                     const row = rows.get(key);
                     const checked = selectedKeys.has(key);
+
                     if (row)
                         return (
                             <PaymentChoice
@@ -63,27 +70,29 @@ export function SelectedPayments({
                             />
                         );
                     const unavailable = !pending && !error;
+
                     return (
                         <label
                             key={key}
                             htmlFor={`${id}-${index}`}
-                            className="flex min-h-16 cursor-pointer items-center gap-3 border-kumo-line/60 border-b px-3 py-3 last:border-b-0 hover:bg-kumo-tint/40"
+                            className={cn(
+                                "flex cursor-pointer items-center gap-3 border-kumo-line/60 border-b px-6 py-3 last:border-b-0 hover:bg-kumo-tint/40",
+                            )}
                         >
-                            <Checkbox
-                                id={`${id}-${index}`}
-                                checked={checked}
-                                disabled={!checked && selected.length >= 50}
-                                aria-label={`Select ${unavailable ? "unavailable" : "saved"} payment ${index + 1}`}
-                                onCheckedChange={(value) =>
-                                    onToggle(identity, value === true)
-                                }
-                            />
                             <span className="min-w-0 text-sm">
-                                {pending
-                                    ? "Loading selected payment…"
-                                    : unavailable
-                                      ? "Payment unavailable"
-                                      : "Payment details could not be loaded"}
+                                {pending ? (
+                                    <p
+                                        className="flex size-full flex-row justify-center gap-1 font-semibold text-kumo-subtle text-sm"
+                                        role="status"
+                                    >
+                                        <Spinner className="size-4 text-kumo-subtle" />
+                                        Loading selected payment details…
+                                    </p>
+                                ) : unavailable ? (
+                                    "Payment unavailable"
+                                ) : (
+                                    "Payment details could not be loaded"
+                                )}
                                 {unavailable && (
                                     <span className="mt-1 block text-kumo-subtle text-xs">
                                         This payment is no longer available.
@@ -95,6 +104,7 @@ export function SelectedPayments({
                     );
                 })}
             </div>
+
             {error && (
                 <div className="space-y-2">
                     <p role="alert" className="text-destructive text-sm">

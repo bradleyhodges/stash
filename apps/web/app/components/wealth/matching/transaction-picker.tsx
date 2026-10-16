@@ -10,7 +10,19 @@ import {
     type TransactionIdentity,
 } from "@repo/database/budget-matching/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconSearch } from "@tabler/icons-react";
+import { Spinner } from "@repo/design-system/components/spinner";
+import { cn } from "@repo/design-system/lib/utils";
+import {
+    IconArrowDown,
+    IconCactus,
+    IconEraser,
+    IconInfoCircle,
+    IconSearch,
+    IconTagPlus,
+    IconWand,
+} from "@tabler/icons-react";
+import { AnimatePresence } from "framer-motion";
+import { Span } from "next/dist/trace";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import {
@@ -31,6 +43,8 @@ export function BillTransactionPicker({
     initial = [],
     initialIdentities = [],
     onSelect,
+    triggerText,
+    triggerClassName,
 }: {
     currency: string;
     initial?: Transaction[];
@@ -40,6 +54,8 @@ export function BillTransactionPicker({
         conditions: BillConditions | null,
         identities: TransactionIdentity[],
     ) => void;
+    triggerText?: string;
+    triggerClassName?: string;
 }) {
     const [selected, setSelected] = useState<TransactionIdentity[]>([]);
     const [knownRows, setKnownRows] = useState<Transaction[]>([]);
@@ -47,6 +63,7 @@ export function BillTransactionPicker({
     const [opened, setOpened] = useState(false);
     const [initialKeys, setInitialKeys] = useState("");
     const saved = useSelectedBillPayments(prior, opened);
+    const [dataReady, setDataReady] = useState(false);
     const allRows = new Map(
         [...knownRows, ...(saved.data ?? [])].map((row) => [keyFor(row), row]),
     );
@@ -79,22 +96,33 @@ export function BillTransactionPicker({
         });
     };
     const suggest = useBillMatchingCommand();
+
     return (
         <EntryDialog
             title="Choose past payments"
             description="Select payments for the same bill. We'll suggest what they have in common."
             trigger={
-                <Button variant="tertiary" className="min-h-10">
-                    Choose past payments
+                <Button
+                    variant="tertiary"
+                    className={cn(
+                        "flex min-h-10 items-center gap-2",
+                        triggerClassName,
+                    )}
+                >
+                    <IconWand stroke={2.5} className="size-4" />
+                    <span>{triggerText ?? "Choose past payments"}</span>
                 </Button>
             }
             submitLabel="Use selected payments"
             successMessage="Payments selected"
             submitDisabled={
-                saved.isPending &&
-                selected.some(
-                    (identity) => !allRows.has(billTransactionKey(identity)),
-                )
+                !dataReady ||
+                (saved.isPending &&
+                    selected.some(
+                        (identity) =>
+                            !allRows.has(billTransactionKey(identity)),
+                    )) ||
+                selected.length === 0
             }
             trackFormChanges={false}
             dirty={
@@ -163,12 +191,11 @@ export function BillTransactionPicker({
                         onToggle={toggle}
                     />
                 }
+                savedPending={saved.isPending}
+                onDataReady={() => setDataReady(true)}
+                onDataNotReady={() => setDataReady(false)}
+                onClearSelection={() => setSelected([])}
             />
-            {selected.length > 0 && (
-                <Button variant="ghost" onClick={() => setSelected([])}>
-                    Clear selection
-                </Button>
-            )}
         </EntryDialog>
     );
 }
@@ -179,15 +206,24 @@ function PaymentChoices({
     onToggle,
     prior,
     savedChoices,
+    savedPending,
+    onDataReady,
+    onDataNotReady,
+    onClearSelection,
 }: {
     currency: string;
     selected: TransactionIdentity[];
     onToggle: (row: Transaction, checked: boolean) => void;
     prior: TransactionIdentity[];
     savedChoices: ReactNode;
+    savedPending: boolean;
+    onDataReady?: () => void;
+    onDataNotReady?: () => void;
+    onClearSelection: () => void;
 }) {
     const [search, setSearch] = useState("");
     const [queryText, setQueryText] = useState("");
+    const [dataReady, setDataReady] = useState(false);
     useEffect(() => {
         const timer = setTimeout(() => setQueryText(search.trim()), 250);
         return () => clearTimeout(timer);
@@ -230,6 +266,23 @@ function PaymentChoices({
         ).values(),
     ];
     const selectedKeys = new Set(selected.map(billTransactionKey));
+
+    useEffect(() => {
+        if (!query.isFetching && rows.length > 0 && !savedPending) {
+            setDataReady(true);
+            onDataReady?.();
+        } else {
+            setDataReady(false);
+            onDataNotReady?.();
+        }
+    }, [
+        query.isFetching,
+        rows.length,
+        savedPending,
+        onDataReady,
+        onDataNotReady,
+    ]);
+
     return (
         <div className="space-y-3">
             <Field
@@ -249,84 +302,168 @@ function PaymentChoices({
                     />
                 }
             />
-            <div className="flex items-center justify-between gap-2 text-kumo-subtle text-xs">
-                <span>{currency} · Booked expenses</span>
-                <span role="status" className="tabular-nums">
-                    {selected.length} / 50 selected
-                </span>
-            </div>
-            {savedChoices}
-            {prior.length > 0 && (
-                <h3 className="font-medium text-sm">Other payments</h3>
-            )}
-            <div
-                ref={viewport}
-                className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
-                aria-label="Past payments"
-                role="region"
-                aria-busy={query.isFetching}
-            >
-                {query.isPending && (
-                    <p className="p-5 text-kumo-subtle text-sm" role="status">
-                        Loading past payments…
+
+            <AnimatePresence mode="popLayout">
+                {query.isPending ? (
+                    <p
+                        className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
+                        role="status"
+                    >
+                        <Spinner className="size-4 text-kumo-subtle" />
+                        Loading transactions…
                     </p>
-                )}
-                {!query.isPending && !rows.length && !query.error && (
-                    <p className="p-5 text-kumo-subtle text-sm">
-                        No booked expenses match this search. Try another
-                        merchant or description.
-                    </p>
-                )}
-                {rows.map((row) => {
-                    const key = keyFor(row),
-                        checked = selectedKeys.has(key);
-                    return (
-                        <PaymentChoice
-                            key={key}
-                            row={row}
-                            checked={checked}
-                            disabled={!checked && selected.length >= 50}
-                            onCheckedChange={(value) => onToggle(row, value)}
-                        />
-                    );
-                })}
-                {query.error && (
-                    <div className="space-y-2 p-4">
-                        <p role="alert" className="text-destructive text-sm">
-                            {query.error.message}
-                        </p>
-                        <Button
-                            variant="secondary"
-                            onClick={() =>
-                                void (query.isFetchNextPageError
-                                    ? query.fetchNextPage()
-                                    : query.refetch())
-                            }
+                ) : (
+                    <>
+                        {savedChoices}
+
+                        {prior.length > 0 && (
+                            <h3 className="flex flex-row items-center gap-2 font-semibold text-[#32373d] text-sm!">
+                                <IconTagPlus stroke={2} className="size-4" />
+                                <span>Select more payments</span>
+                            </h3>
+                        )}
+
+                        <div
+                            ref={viewport}
+                            className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
+                            aria-label="Past payments"
+                            role="region"
+                            aria-busy={query.isFetching}
                         >
-                            Try again
-                        </Button>
-                    </div>
+                            {query.isPending && (
+                                <p
+                                    className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
+                                    role="status"
+                                >
+                                    <Spinner className="size-4 text-kumo-subtle" />
+                                    Loading transactions…
+                                </p>
+                            )}
+
+                            {!query.isPending &&
+                                !rows.length &&
+                                !query.error && (
+                                    <div className="flex size-full flex-col items-center justify-center gap-1 px-4 py-8">
+                                        <IconCactus
+                                            stroke={2}
+                                            className="size-8 text-kumo-subtle/60"
+                                        />
+                                        <p className="font-bold text-base">
+                                            She's not out there...
+                                        </p>
+
+                                        <p className="max-w-xs text-center text-kumo-subtle text-sm">
+                                            We couldn't find any expenses that
+                                            match that merchant or description.
+                                            Try something else maybe?
+                                        </p>
+                                    </div>
+                                )}
+
+                            {rows.map((row) => {
+                                const key = keyFor(row),
+                                    checked = selectedKeys.has(key);
+                                return (
+                                    <PaymentChoice
+                                        key={key}
+                                        row={row}
+                                        checked={checked}
+                                        disabled={
+                                            !checked && selected.length >= 50
+                                        }
+                                        onCheckedChange={(value) =>
+                                            onToggle(row, value)
+                                        }
+                                    />
+                                );
+                            })}
+
+                            {query.error && (
+                                <div className="space-y-2 p-4">
+                                    <p
+                                        role="alert"
+                                        className="text-destructive text-sm"
+                                    >
+                                        {query.error.message}
+                                    </p>
+                                    <Button
+                                        variant="secondary"
+                                        onClick={() =>
+                                            void (query.isFetchNextPageError
+                                                ? query.fetchNextPage()
+                                                : query.refetch())
+                                        }
+                                    >
+                                        Try again
+                                    </Button>
+                                </div>
+                            )}
+
+                            <div ref={sentinel} className="p-2 text-center">
+                                {query.hasNextPage && (
+                                    <Button
+                                        variant="ghost"
+                                        disabled={query.isFetching}
+                                        onClick={() =>
+                                            void query.fetchNextPage()
+                                        }
+                                        className={cn(
+                                            "flex w-full flex-row items-center justify-center gap-2.5 font-semibold",
+                                            query.isFetching ||
+                                                (query.isFetchingNextPage &&
+                                                    "text-kumo-subtle text-sm"),
+                                        )}
+                                    >
+                                        {query.isFetching ||
+                                        query.isFetchingNextPage ? (
+                                            <>
+                                                <Spinner className="size-4 text-kumo-subtle" />
+                                                Loading more…
+                                            </>
+                                        ) : (
+                                            <>
+                                                <IconArrowDown stroke={2} />
+                                                Load more payments
+                                            </>
+                                        )}
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 text-kumo-subtle text-xs">
+                            {selected.length > 0 ? (
+                                <span className="flex flex-row items-center gap-1 text-kumo-subtle text-xs">
+                                    <IconInfoCircle
+                                        stroke={2}
+                                        className="size-4"
+                                    />
+                                    <span>
+                                        Your selections stay selected when you
+                                        search or load more payments.
+                                    </span>
+                                </span>
+                            ) : (
+                                <span />
+                            )}
+                            <span role="status" className="tabular-nums">
+                                {selected.length} / 50 selected
+                            </span>
+                        </div>
+
+                        {selected.length > 0 && (
+                            <Button
+                                variant="secondary"
+                                className="flex w-full flex-row items-center justify-center gap-2.5"
+                                onClick={onClearSelection}
+                            >
+                                <IconEraser stroke={2} className="size-4" />
+                                Clear selection
+                            </Button>
+                        )}
+                    </>
                 )}
-                <div ref={sentinel} className="p-2 text-center">
-                    {query.hasNextPage && (
-                        <Button
-                            variant="ghost"
-                            disabled={query.isFetching}
-                            onClick={() => void query.fetchNextPage()}
-                        >
-                            {query.isFetchingNextPage
-                                ? "Loading…"
-                                : "Load more payments"}
-                        </Button>
-                    )}
-                </div>
-            </div>
-            {selected.length > 0 && (
-                <p className="text-kumo-subtle text-xs">
-                    Your selections stay selected when you search or load more
-                    payments.
-                </p>
-            )}
+            </AnimatePresence>
         </div>
     );
 }

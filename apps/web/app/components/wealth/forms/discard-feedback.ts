@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWebHaptics } from "web-haptics/react";
+
+/** Visible while the discard control is shaking. The button's own text and ring use stronger utilities, including on focus. */
+const signalClassName =
+    "border-red-600/30 bg-red-600/10 !text-red-700 ring-red-600/30 focus:ring-red-600/30 focus-visible:ring-red-600/30 not-disabled:hover:bg-red-600/10";
 
 /** Draw attention to the explicit discard action without losing the draft. */
 export function useDiscardFeedback() {
     const button = useRef<HTMLButtonElement>(null);
     const animation = useRef<Animation | null>(null);
     const { trigger, cancel } = useWebHaptics();
+    const [signaling, setSignaling] = useState(false);
     useEffect(
         () => () => {
             animation.current?.cancel();
@@ -18,17 +23,23 @@ export function useDiscardFeedback() {
 
     return {
         button,
+        className: signaling ? signalClassName : undefined,
         stop() {
             animation.current?.cancel();
             cancel();
+            setSignaling(false);
         },
         signal() {
             button.current?.focus({ preventScroll: true });
             animation.current?.cancel();
             cancel();
-            if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+            if (
+                window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+            ) {
+                setSignaling(false);
                 return;
-            animation.current =
+            }
+            const next =
                 button.current?.animate?.(
                     [
                         { transform: "translate(0, 0) scale(1)" },
@@ -39,6 +50,13 @@ export function useDiscardFeedback() {
                     ],
                     { duration: 1000, easing: "ease-in-out" },
                 ) ?? null;
+            animation.current = next;
+            setSignaling(next !== null);
+            const release = () => {
+                if (animation.current === next) setSignaling(false);
+            };
+            next?.addEventListener("finish", release);
+            next?.addEventListener("cancel", release);
             void trigger(
                 Array.from({ length: 12 }, (_, index) => ({
                     duration: 15,

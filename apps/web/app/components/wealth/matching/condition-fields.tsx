@@ -95,34 +95,46 @@ export function MatchingConditionFields({
     const choices = [
         {
             key: "merchant" as const,
-            label: "Merchant names",
-            summary: "Match any listed name",
+            label: "Merchant name",
+            summary: "Match any listed name exactly",
+            order: 1,
         },
         {
             key: "amount" as const,
             label: "Purchase amount",
-            summary: "Allow a small difference in the charge",
+            summary: "Exact charge amount with optional leeway either side",
+            order: 2,
         },
         {
             key: "frequency" as const,
             label: "Time since the last charge",
-            summary: "Only link payments at the expected interval",
+            summary: "Days between charges with optional leeway either side",
+            order: 3,
         },
         {
             key: "keywords" as const,
             label: "Description words",
-            summary: "Every word or phrase must appear",
+            summary: "Every word or phrase must appear exactly",
+            order: 4,
         },
     ];
+
     return (
         <fieldset className="space-y-3">
-            <legend className="mb-2 font-medium text-sm">
-                Match future payments by
+            <legend className="mb-1 flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm">
+                Match conditions for future payments
+                <span className="font-semibold text-base text-red-600 leading-none dark:text-red-300">
+                    *
+                </span>
             </legend>
+
             <p className="text-kumo-subtle text-xs">
-                All selected conditions must match. Only booked expenses in{" "}
-                {value.rule.currency} are linked.
+                <strong className="font-medium">
+                    All selected conditions must match.
+                </strong>{" "}
+                Only booked expenses in {value.rule.currency} are linked.
             </p>
+
             {choices.map((choice) => (
                 <div
                     key={choice.key}
@@ -167,14 +179,16 @@ export function MatchingConditionFields({
                             </span>
                         </span>
                     </label>
+
                     {value[choice.key] && (
                         <div className="mt-3 pl-7">
                             {choice.key === "merchant" && (
                                 <Field
-                                    label="Merchant names to match"
+                                    label="Match any of these names..."
                                     name="matchingMerchant"
                                     required
-                                    hint="Press Enter to add a merchant name. Any listed merchant can match; the other selected conditions still apply."
+                                    hint="Press Enter to add a merchant name."
+                                    hintClassName="text-xs"
                                 >
                                     {(control) => (
                                         <TagInput
@@ -184,7 +198,7 @@ export function MatchingConditionFields({
                                             maxLength={200}
                                             maxTags={20}
                                             required
-                                            placeholder="Add a merchant name"
+                                            placeholder="Type a merchant name and press Enter"
                                             value={merchantNames}
                                             onValueChange={changeMerchantNames}
                                         />
@@ -302,7 +316,9 @@ export function MatchingConditionFields({
                                             onValueChange={(
                                                 descriptionKeywords,
                                             ) =>
-                                                change({ descriptionKeywords })
+                                                change({
+                                                    descriptionKeywords,
+                                                })
                                             }
                                             minLength={2}
                                             maxLength={100}
@@ -317,6 +333,42 @@ export function MatchingConditionFields({
                     )}
                 </div>
             ))}
+            {/* 
+            <div className="rounded-lg border border-kumo-line bg-kumo-tint/30 px-3 py-2 text-xs leading-5">
+                <span className="font-medium">
+                    A transaction matches when...
+                </span>
+
+                <output
+                    aria-label="Rule expression"
+                    className="wrap-break-word flex flex-col gap-0.5 pl-4 text-kumo-subtle"
+                >
+                    {value.merchantNames.length > 0 && (
+                        <>
+                            <span className="font-medium">
+                                Merchant name is exactly...
+                            </span>
+                            <span className="flex flex-row flex-wrap items-center gap-1 truncate text-ellipsis pl-4 leading-none">
+                                {value.merchantNames.map((name, index) => (
+                                    <span
+                                        className="flex items-center gap-1"
+                                        key={`merchant-name${name}`}
+                                    >
+                                        {index > 0 && (
+                                            <span className="font-medium">
+                                                OR
+                                            </span>
+                                        )}
+                                        <span className="font-mono">
+                                            {name}
+                                        </span>
+                                    </span>
+                                ))}
+                            </span>
+                        </>
+                    )}
+                </output>
+            </div> */}
         </fieldset>
     );
 }

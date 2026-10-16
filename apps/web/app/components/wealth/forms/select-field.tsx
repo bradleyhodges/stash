@@ -415,7 +415,7 @@ export function ListSelectField({
 }: Omit<SelectRootProps<string | null>, "items"> & {
     label: string;
     hint?: string;
-    help?: string;
+    help?: string | ReactNode;
     showLabel?: boolean;
     icon?: ReactNode;
     groupLabel?: string;

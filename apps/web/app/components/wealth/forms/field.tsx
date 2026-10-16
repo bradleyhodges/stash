@@ -18,6 +18,7 @@ type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     containerClassName?: string;
     children?: ReactNode | ((control: FieldControl) => ReactNode);
     placeholders?: string[];
+    hintClassName?: string;
 };
 type DateFieldProps = InputFieldProps & {
     type: "date";
@@ -37,6 +38,7 @@ export function Field({
     id: providedId,
     required = false,
     placeholders,
+    hintClassName,
     ...props
 }: FieldProps) {
     const generatedId = useId();
@@ -104,7 +106,10 @@ export function Field({
             {hint && (
                 <p
                     id={`${id}-hint`}
-                    className="text-kumo-subtle text-sm leading-5"
+                    className={cn(
+                        "text-kumo-subtle text-sm leading-5",
+                        hintClassName,
+                    )}
                 >
                     {hint}
                 </p>

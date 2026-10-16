@@ -471,6 +471,41 @@ it("offers non-AUD budget sources before choosing sample payments", async () => 
     expect(document.body.textContent).toContain("Only booked expenses in USD");
 });
 
+it("only offers the enabled control for a persisted rule", async () => {
+    const rule: BillMatchingRule = {
+        ...conditions,
+        id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+        sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+        name: "Telco",
+        enabled: true,
+        seedTransactions: [],
+    };
+    const renderRule = (isRulePersisted: boolean) =>
+        root.render(
+            <QueryClientProvider client={cache}>
+                <BillRuleDialog
+                    key={String(isRulePersisted)}
+                    rule={rule}
+                    source={{
+                        id: rule.sourceKey,
+                        name: rule.name,
+                        currency: rule.currency,
+                    }}
+                    isRulePersisted={isRulePersisted}
+                />
+            </QueryClientProvider>,
+        );
+
+    await act(async () => renderRule(false));
+    await act(async () => button("Edit matching").click());
+    expect(document.body.textContent).not.toContain("Enable this rule");
+
+    await act(async () => button("Cancel").click());
+    await act(async () => renderRule(true));
+    await act(async () => button("Edit matching").click());
+    expect(document.body.textContent).toContain("Enable this rule");
+});
+
 it("keeps an API rule pristine on open and saves edits without its navigation metadata", async () => {
     const rule: BillMatchingRule = {
         ...conditions,

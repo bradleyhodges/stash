@@ -25,10 +25,10 @@ export function BudgetCalendarOptions({
                 Calendar and reminders
             </legend>
 
-            <div className="-mx-2 flex flex-col gap-2 rounded-lg bg-accent px-4 py-3">
+            <div className="-mx-2 flex flex-col gap-4 rounded-lg bg-accent px-4 py-3">
                 <label
                     htmlFor={`${id}-calendar`}
-                    className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"
+                    className="flex h-5 min-h-0 cursor-pointer items-center gap-3 text-sm"
                 >
                     <Checkbox
                         id={`${id}-calendar`}
@@ -36,14 +36,13 @@ export function BudgetCalendarOptions({
                         checked={showInBillsCalendar}
                         onCheckedChange={onShowInBillsCalendarChange}
                         disabled={disabled}
-                        className="mt-0.5"
                     />
                     <span>Show in the bills calendar</span>
                 </label>
 
                 <label
                     htmlFor={`${id}-reminders`}
-                    className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"
+                    className="flex h-5 min-h-0 cursor-pointer items-center gap-3 text-sm"
                 >
                     <Checkbox
                         id={`${id}-reminders`}
@@ -52,7 +51,6 @@ export function BudgetCalendarOptions({
                         onCheckedChange={onNotifyUpcomingPaymentsChange}
                         disabled={disabled}
                         aria-describedby={`${id}-reminders-help`}
-                        className="mt-0.5"
                     />
                     <span>Notify me about upcoming payments</span>
                 </label>
@@ -61,7 +59,7 @@ export function BudgetCalendarOptions({
             <div>
                 <p
                     id={`${id}-reminders-help`}
-                    className="pl-7 text-kumo-subtle text-sm leading-5"
+                    className="text-kumo-subtle text-sm leading-5"
                 >
                     Reminders follow your{" "}
                     <TextLink href="/settings/notifications">

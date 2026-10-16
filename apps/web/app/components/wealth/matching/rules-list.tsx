@@ -3,7 +3,7 @@
 import { billMerchantNames } from "@repo/database/budget-matching/matcher";
 import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconTrash } from "@tabler/icons-react";
+import { IconPlus, IconTrash } from "@tabler/icons-react";
 import {
     useBillMatchingCommand,
     useBillMatchingRules,
@@ -76,7 +76,18 @@ export function BillMatchingRulesList() {
                     must match, and transfers are excluded.
                 </p>
                 {unconfigured.length > 0 && (
-                    <BillRuleDialog sources={unconfigured} />
+                    <BillRuleDialog
+                        sources={unconfigured}
+                        trigger={
+                            <Button
+                                variant="primary"
+                                aria-label="Add new bill matching rule"
+                                icon={<IconPlus className="size-4" />}
+                            >
+                                Add rule
+                            </Button>
+                        }
+                    />
                 )}
             </div>
             {(query.error || budget.error) && (
@@ -132,6 +143,8 @@ export function BillMatchingRulesList() {
                                         rule={rule}
                                         source={source}
                                         sources={sources}
+                                        isRulePersisted
+                                        triggerLabel="Edit rule"
                                     />
                                 )}
                                 <EntryDialog

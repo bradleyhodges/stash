@@ -125,6 +125,7 @@ export function EntryDialog({
     fieldsetClassName,
     tabsConfig,
     tabsList,
+    dialogClassName,
 }: {
     title: string | ReactNode;
     description?: ReactNode;
@@ -150,6 +151,7 @@ export function EntryDialog({
     fieldsetClassName?: string;
     tabsConfig?: ComponentProps<typeof Tabs>;
     tabsList?: ReactNode;
+    dialogClassName?: string;
 } & EntryDialogControl) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState(false);
@@ -301,7 +303,10 @@ export function EntryDialog({
                         ) ?? true
                     );
                 }}
-                className="flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 motion-reduce:animate-none sm:max-w-2xl"
+                className={cn(
+                    "flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 motion-reduce:animate-none sm:max-w-2xl",
+                    dialogClassName,
+                )}
             >
                 <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
                     <DialogTitle className="font-semibold text-[16px]">
@@ -364,7 +369,10 @@ export function EntryDialog({
                             variant="secondary"
                             disabled={pending}
                             onClick={close}
-                            className="min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]"
+                            className={cn(
+                                "min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]",
+                                feedback.className,
+                            )}
                         >
                             Cancel
                         </Button>

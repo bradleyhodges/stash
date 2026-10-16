@@ -9,8 +9,15 @@ import type {
     BillPaymentPrefill,
 } from "@repo/database/budget-matching/types";
 import { createPublicId } from "@repo/database/records/identifiers";
+import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
-import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Button,
+    type ButtonProps,
+} from "@repo/design-system/components/kumo/components/button";
+import { Separator } from "@repo/design-system/components/separator";
+import { cn } from "@repo/design-system/lib/utils";
+import { IconGitCompare, IconHelp } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingCommand } from "@/lib/wealth/bill-matching";
@@ -43,6 +50,9 @@ export function BillRuleDialog({
     sources = [],
     initialTransactions = [],
     trigger,
+    isRulePersisted = false,
+    triggerLabel,
+    triggerVariant,
     onApply,
 }: {
     rule?: BillMatchingRule;
@@ -50,6 +60,9 @@ export function BillRuleDialog({
     sources?: BillSource[];
     initialTransactions?: Transaction[];
     trigger?: ReactElement;
+    isRulePersisted?: boolean;
+    triggerLabel?: string;
+    triggerVariant?: ButtonProps["variant"];
     onApply?: (
         rule: BillMatchingRule,
         prefill?: Partial<BillPaymentPrefill>,
@@ -85,26 +98,41 @@ export function BillRuleDialog({
             : {}),
         seedTransactions: initialTransactions.map(transactionIdentity),
     });
+    const isEditingPersistedRule = Boolean(rule && isRulePersisted);
+
     return (
         <EntryDialog
             title={
-                confirmation
-                    ? "Use past payment details?"
-                    : rule
-                      ? "Edit bill matching"
-                      : "Set up bill matching"
+                <span className="flex items-center gap-2">
+                    <IconGitCompare stroke={2} className="size-5" />
+
+                    <span>
+                        {confirmation
+                            ? "Use past payment details?"
+                            : rule
+                              ? "Edit bill matching"
+                              : "Set up bill matching"}
+                    </span>
+
+                    {source?.name && (
+                        <Badge variant="outline">{source.name}</Badge>
+                    )}
+                </span>
             }
             description={
                 confirmation
                     ? "Review the suggested bill details before applying them."
-                    : "Choose past payments, then check the conditions for future charges."
+                    : undefined
             }
             trigger={
                 trigger ?? (
-                    <Button variant="tertiary">
-                        {rule
-                            ? "Edit matching"
-                            : "Set up automatic payment matching"}
+                    <Button variant={triggerVariant ?? "tertiary"}>
+                        {triggerLabel ??
+                            (rule
+                                ? !isEditingPersistedRule
+                                    ? "Edit draft rule"
+                                    : "Edit matching rule"
+                                : "Set up automatic payment matching")}
                     </Button>
                 )
             }
@@ -284,6 +312,7 @@ export function BillRuleDialog({
                                 }}
                             />
                         )}
+
                         <Field
                             label="Rule name"
                             name="matchingName"
@@ -300,39 +329,99 @@ export function BillRuleDialog({
                                 })
                             }
                         />
-                        <div className="flex flex-wrap items-center gap-3">
-                            <BillTransactionPicker
-                                currency={draft.rule.currency}
-                                initial={chosen}
-                                initialIdentities={draft.rule.seedTransactions}
-                                onSelect={(rows, conditions, identities) => {
-                                    setChosen(rows);
-                                    const next = {
-                                        ...draft.rule,
-                                        ...conditions,
-                                        ...(!identities.length
-                                            ? {
-                                                  intervalDays: null,
-                                                  intervalToleranceDays: 0,
-                                              }
-                                            : {}),
-                                        seedTransactions: identities,
-                                    };
-                                    setDraft(
-                                        matchingDraft(
-                                            next,
-                                            rows[0]?.merchant ??
-                                                draft.merchantLabel,
-                                        ),
-                                    );
-                                    setSuggestionKey((key) => key + 1);
-                                }}
-                            />
-                            <span className="text-kumo-subtle text-xs">
-                                {draft.rule.seedTransactions.length
-                                    ? `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
-                                    : "Use examples to suggest a match"}
+
+                        <div>
+                            <span className="mb-2 flex flex-row items-center gap-1 font-semibold text-[#32373d] text-sm">
+                                Automatic bill matching{" "}
+                                <Badge
+                                    variant="secondary"
+                                    className="text-gray-500"
+                                >
+                                    Optional
+                                </Badge>
                             </span>
+
+                            <div
+                                className={cn(
+                                    "flex flex-wrap",
+                                    chosen.length > 0 ||
+                                        draft.rule.seedTransactions.length
+                                        ? "flex-row items-center gap-3 md:flex-row"
+                                        : "flex-col gap-0",
+                                )}
+                            >
+                                <div
+                                    className={cn(
+                                        "relative grow-0",
+                                        chosen.length === 0 &&
+                                            !draft.rule.seedTransactions
+                                                .length &&
+                                            "flex w-fit flex-col rounded-lg rounded-b-none bg-[#e8eeff] p-1 before:bg-[#2a3042]",
+                                    )}
+                                >
+                                    <BillTransactionPicker
+                                        triggerText={
+                                            chosen.length
+                                                ? "Choose past reference payments"
+                                                : "Prefill with past payments"
+                                        }
+                                        currency={draft.rule.currency}
+                                        initial={chosen}
+                                        initialIdentities={
+                                            draft.rule.seedTransactions
+                                        }
+                                        onSelect={(
+                                            rows,
+                                            conditions,
+                                            identities,
+                                        ) => {
+                                            setChosen(rows);
+                                            const next = {
+                                                ...draft.rule,
+                                                ...conditions,
+                                                ...(!identities.length
+                                                    ? {
+                                                          intervalDays: null,
+                                                          intervalToleranceDays: 0,
+                                                      }
+                                                    : {}),
+                                                seedTransactions: identities,
+                                            };
+                                            setDraft(
+                                                matchingDraft(
+                                                    next,
+                                                    rows[0]?.merchant ??
+                                                        draft.merchantLabel,
+                                                ),
+                                            );
+                                            setSuggestionKey((key) => key + 1);
+                                        }}
+                                        triggerClassName={cn("relative z-5")}
+                                    />
+                                    {chosen.length === 0 &&
+                                        !draft.rule.seedTransactions.length && (
+                                            <div className="absolute -bottom-2 left-0 z-0 h-5 w-full grow-0 bg-[#e8eeff] before:bg-[#2a3042]" />
+                                        )}
+                                </div>
+
+                                <span className="z-5 text-kumo-subtle text-xs">
+                                    {draft.rule.seedTransactions.length ? (
+                                        `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
+                                    ) : (
+                                        <span className="flex items-center gap-1 rounded-md rounded-tl-none bg-[#e8eeff] py-1.5 pl-2 font-medium text-blue-800/70 dark:bg-[#2a3042] dark:text-blue-300/70">
+                                            <IconHelp
+                                                stroke={2}
+                                                className="size-4"
+                                            />
+                                            <span>
+                                                Choose payments you've made in
+                                                the past to automatically
+                                                prefill match conditions below
+                                            </span>
+                                        </span>
+                                    )}
+                                </span>
+                            </div>
                         </div>
 
                         <MatchingConditionFields
@@ -341,25 +430,27 @@ export function BillRuleDialog({
                             onChange={setDraft}
                         />
 
-                        <label
-                            htmlFor={`${id}-active`}
-                            className="flex min-h-10 items-center gap-2 text-sm"
-                        >
-                            <Checkbox
-                                id={`${id}-active`}
-                                checked={draft.rule.enabled}
-                                onCheckedChange={(enabled) =>
-                                    setDraft({
-                                        ...draft,
-                                        rule: {
-                                            ...draft.rule,
-                                            enabled: enabled === true,
-                                        },
-                                    })
-                                }
-                            />
-                            Automatically link future payments
-                        </label>
+                        {isEditingPersistedRule && (
+                            <label
+                                htmlFor={`${id}-active`}
+                                className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+                            >
+                                <Checkbox
+                                    id={`${id}-active`}
+                                    checked={draft.rule.enabled}
+                                    onCheckedChange={(enabled) =>
+                                        setDraft({
+                                            ...draft,
+                                            rule: {
+                                                ...draft.rule,
+                                                enabled: enabled === true,
+                                            },
+                                        })
+                                    }
+                                />
+                                Enable this rule
+                            </label>
+                        )}
                     </>
                 )
             )}
