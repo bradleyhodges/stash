@@ -13,6 +13,8 @@
 # Dependencies
 # -------------------------------------------
 node_modules/
+**/node_modules/
+**/node_modules/**
 
 # -------------------------------------------
 # Next.js build output
@@ -21,6 +23,10 @@ node_modules/
 .next/
 .next-*/
 out/
+**/.next
+**/.next/**
+**/.next-*/
+**/.next-*/**
 
 # -------------------------------------------
 # Caches
