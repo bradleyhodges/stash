@@ -10,7 +10,10 @@ overrides:
   '@types/react-dom': 19.2.4
   '@bradleyhodges/jsonapi>next': '15.5.18'
   esbuild: 0.28.1
+  # Mintlify loads sharp directly and through sharp-ico; Windows needs one native version.
+  'sharp-ico>sharp': 0.33.5
 allowBuilds:
+  '@scarf/scarf': false
   '@biomejs/biome': true
   '@heroui/shared-utils': true
   '@nestjs/core': true
@@ -23,6 +26,7 @@ allowBuilds:
   argon2: true
   cbor-extract: true
   esbuild: true
+  keytar: false
   msgpackr-extract: true
   msnodesqlv8: true
   prisma: true
@@ -159,4 +163,4 @@ trustPolicyExclude:
   - 'react-redux@9.2.0'
   - 'jose@4.15.9'
 patchedDependencies:
-  nextra-theme-docs@4.6.1: pnpm-patches/nextra-theme-docs.patch
+  '@mintlify/link-rot': pnpm-patches/@mintlify__link-rot.patch

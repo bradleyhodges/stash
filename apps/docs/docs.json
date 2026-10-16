@@ -1,0 +1,24 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Stash",
+  "colors": { "primary": "#114DF7" },
+  "logo": {
+    "light": "/images/wordmark-light.svg",
+    "dark": "/images/wordmark-dark.svg"
+  },
+  "favicon": "/images/favicon.svg",
+  "navigation": {
+    "groups": [
+      { "group": "Getting started", "pages": ["index"] },
+      { "group": "Budgeting", "pages": ["features/budgeting/priorities"] }
+    ]
+  },
+  "redirects": [
+    {
+      "source": "/budget/item/priority",
+      "destination": "/features/budgeting/priorities",
+      "permanent": true
+    }
+  ]
+}

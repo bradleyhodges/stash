@@ -1,9 +1,8 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Mintlify documentation
 
-## This is NOT the Next.js you know
+This workspace uses Mintlify, configured in `docs.json`.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+- Write pages as MDX relative to this directory and list them in `docs.json` navigation.
+- Use Mintlify's built-in components. Do not add Next.js routes or React providers.
+- Preserve existing page URLs or add redirects when moving content.
+- Run `pnpm test` to validate the site and check internal links.
