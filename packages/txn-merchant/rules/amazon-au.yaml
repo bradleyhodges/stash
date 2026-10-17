@@ -1,14 +1,14 @@
 match:
-  description:
-    contains:
-      - "AMAZON AU MARKETPLACE"
-      - "AMAZON AU RETAIL"
+    description:
+        regex:
+            pattern: '\bAMAZON AU (?:MARKETPLACE|RETAIL)\b'
+            flags: i
 
 identity:
-  brand: "Amazon"
-  domain: "amazon.com.au"
-  description: "Amazon is an online retail company that sells books, music, movies, electronics, and more."
-  entity: "Amazon"
-  help: "https://www.amazon.com.au/help"
-  abn: null
-  location: "Australia"
+    brand: "Amazon"
+    domain: "amazon.com.au"
+    description: "Amazon is an online retail company that sells books, music, movies, electronics, and more."
+    entity: "Amazon"
+    help: "https://www.amazon.com.au/help"
+    abn: null
+    location: "Australia"

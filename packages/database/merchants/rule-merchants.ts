@@ -95,6 +95,12 @@ export async function persistRuleMerchants(
         await sql`insert into public.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
         select id,decode(base64,'base64'),content_type,sha256,domain,'infinity'::timestamptz from jsonb_to_recordset(${sql.json(artwork)}) as v(id text,base64 text,content_type text,sha256 text,domain text)
         on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
+    // A canonical brand can reuse verified cached artwork from the same official domain.
+    await sql`insert into public.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
+        select v.id,l.content,l.content_type,l.sha256,l.domain,l.expires_at
+        from jsonb_to_recordset(${sql.json(updates.filter((row) => row.needs_logo).map((row) => ({ id: row.id, domain: row.identity.domain })))}) as v(id text,domain text)
+        cross join lateral (select content,content_type,sha256,domain,expires_at from public.merchant_logo where domain=v.domain and expires_at>now() order by expires_at desc,merchant_id limit 1) l
+        on conflict(merchant_id) do nothing`;
     await sql`insert into public.merchant_enrichment_job(merchant_id,stage,state,available_at,last_completed_at)
         select id,'logo',case when needs_logo then 'pending' else 'idle' end,case when needs_logo then now() else 'infinity'::timestamptz end,case when needs_logo then null else now() end
         from jsonb_to_recordset(${sql.json(updates.map(({ id, needs_logo }) => ({ id, needs_logo })))}) as v(id text,needs_logo boolean)

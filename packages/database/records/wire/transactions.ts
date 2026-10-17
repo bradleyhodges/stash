@@ -32,6 +32,13 @@ export function publicTransaction(transaction: Transaction): Transaction {
     return {
         ...transaction,
         ...identity,
+        ...(transaction.budgetItemId !== undefined
+            ? {
+                  budgetItemId: transaction.budgetItemId
+                      ? toPublicId("budget", transaction.budgetItemId)
+                      : null,
+              }
+            : {}),
         merchantId:
             transaction.merchantId === null
                 ? null
@@ -118,6 +125,13 @@ function commandIdentifiers(
                 connectionId: convert("connection", command.connectionId),
                 accountId: convert("account", command.accountId),
                 transactionId: convert("txn", command.transactionId),
+                ...(command.budgetItemId !== undefined
+                    ? {
+                          budgetItemId: command.budgetItemId
+                              ? convert("budget", command.budgetItemId)
+                              : null,
+                      }
+                    : {}),
             };
         case "rule.save":
             return {

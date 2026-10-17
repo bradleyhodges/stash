@@ -205,6 +205,21 @@ test("identification requires valid structure, threshold and API-provided eviden
         /invalid_result/,
     );
 });
+
+test("verified chain domains retain their trading brand instead of a branch or channel", () => {
+    for (const [brand, domain, expected] of [
+        ["MCDONALDS COLLIE", "mcdonalds.com.au", "McDonald's"],
+        ["Woolworths Online AU", "woolworths.com.au", "Woolworths"],
+        ["Dan Murphy's 4164", "danmurphys.com.au", "Dan Murphy's"],
+    ])
+        assert.equal(
+            parseIdentification(
+                response({ ...result, brand, domain }),
+                config.model,
+            ).brand,
+            expected,
+        );
+});
 test("invalid contact and domain information is discarded", () => {
     for (const host of [
         "localhost",
@@ -262,6 +277,35 @@ test("deeper research uses Brand Search candidates as untrusted hints", async ()
     });
     await providers.identify({ ...candidate, researchAttempt: 1 }, signal);
     assert.equal(calls.length, 2);
+});
+
+test("processor prefixes are removed from merchant research while locality evidence stays intact", async () => {
+    const providers = createProviders(config, async (url, init) => {
+        if (String(url).includes("/search/")) {
+            assert.ok(
+                decodeURIComponent(String(url)).includes(
+                    "/search/Carine Barbers 4 Carine WA",
+                ),
+            );
+            return Response.json([]);
+        }
+        const body = JSON.parse(init.body);
+        assert.ok(body.instructions.includes("across all its locations"));
+        assert.equal(
+            JSON.parse(body.input).descriptor,
+            "SMP*Carine Barbers 4 Carine WA",
+        );
+        return Response.json(response());
+    });
+    await providers.identify(
+        {
+            ...candidate,
+            name: "SMP*Carine Barbers 4 Carine WA",
+            descriptor: "SMP*Carine Barbers 4 Carine WA",
+            researchAttempt: 1,
+        },
+        signal,
+    );
 });
 test("bounded response readers reject oversized streams", async () => {
     await assert.rejects(

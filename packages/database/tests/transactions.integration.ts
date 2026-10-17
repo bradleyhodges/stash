@@ -283,6 +283,108 @@ async function main() {
                     1,
                     "Income suggestions retain their budget without an expense matching rule",
                 );
+                const [budget] = await sql<
+                    { id: string }[]
+                >`insert into public.budget("user",name,direction,amount,currency,frequency,next_due) values(${user},'One-off groceries','expense',100,'AUD','month','2026-10-01') returning id`;
+                const [foreignBudget] = await sql<
+                    { id: string }[]
+                >`insert into public.budget("user",name,direction,amount,currency,frequency,next_due) values(${other},'Other owner','expense',100,'AUD','month','2026-10-01') returning id`;
+                const annotation = {
+                    action: "annotate" as const,
+                    ...seedTransactions[2],
+                    category: "Groceries",
+                    note: "One payment",
+                    isTransfer: false,
+                    budgetItemId: budget.id,
+                };
+                for (const invalid of [
+                    foreignBudget.id,
+                    fromPublicId("budget", createPublicId("budget")),
+                ])
+                    await assert.rejects(
+                        () =>
+                            writeTransactionInTransaction(sql, user, {
+                                ...annotation,
+                                budgetItemId: invalid,
+                            }),
+                        /available budget item/,
+                    );
+                await assert.rejects(
+                    () =>
+                        writeTransactionInTransaction(sql, user, {
+                            ...annotation,
+                            isTransfer: true,
+                        }),
+                    /not a transfer/,
+                );
+                await sql`update public.budget set currency='USD' where id=${budget.id}`;
+                await assert.rejects(
+                    () => writeTransactionInTransaction(sql, user, annotation),
+                    /currency/,
+                );
+                await sql`update public.budget set currency='AUD' where id=${budget.id}`;
+                await writeTransactionInTransaction(sql, user, annotation);
+                await writeTransactionInTransaction(sql, user, annotation);
+                const attributed =
+                    await readBillMatchingProjectionInTransaction(
+                        sql,
+                        user,
+                        "2026-10-01",
+                        "2026-11-01",
+                    );
+                assert.equal(
+                    attributed.assignments.get(
+                        billTransactionKey(seedTransactions[2]),
+                    )?.budgetId,
+                    budget.id,
+                );
+                assert.equal(
+                    attributed.links.has(
+                        billTransactionKey(seedTransactions[2]),
+                    ),
+                    false,
+                    "Manual attribution must replace the automatic match",
+                );
+                assert.equal(
+                    attributed.statuses.get(`budget:${budget.id}`)?.amount,
+                    19.99,
+                );
+                assert.equal(
+                    attributed.statuses.get(matching[0].rule.sourceKey)?.amount,
+                    0,
+                );
+                assert.equal(
+                    (await readBillRulesInTransaction(sql, user)).length,
+                    1,
+                    "Attribution must not create a rule",
+                );
+                const later = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    "2026-11-01",
+                    "2026-12-01",
+                );
+                assert.equal(
+                    later.assignments.size,
+                    0,
+                    "Attribution must not apply to the next payment",
+                );
+                await writeTransactionInTransaction(sql, user, {
+                    ...annotation,
+                    budgetItemId: null,
+                });
+                const cleared = await readBillMatchingProjectionInTransaction(
+                    sql,
+                    user,
+                    "2026-10-01",
+                    "2026-11-01",
+                );
+                assert.equal(cleared.assignments.size, 0);
+                assert.equal(
+                    cleared.links.get(billTransactionKey(seedTransactions[2]))
+                        ?.sourceKey,
+                    matching[0].rule.sourceKey,
+                );
                 verified = true;
                 throw rollback;
             });

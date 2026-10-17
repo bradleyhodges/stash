@@ -108,6 +108,44 @@ it("links matched bill charges to their source and preserves the bank descriptio
     });
     expect(result.description).toBe(charge.description);
 });
+
+it("links a one-off budget attribution even when no matching rule exists", async () => {
+    const charge = { ...row("manual"), amount: -100 };
+    mocks.bills.mockResolvedValue({
+        links: new Map(),
+        sources: [],
+        statuses: new Map(),
+        assignments: new Map([
+            [
+                JSON.stringify([
+                    charge.connectionId,
+                    charge.accountId,
+                    charge.id,
+                ]),
+                {
+                    budgetId: "01ARZ3NDEKTSV4RRFFQ69G5FAD",
+                    name: "Going out",
+                    transaction: charge,
+                },
+            ],
+        ]),
+    });
+    const [result] = await presentTransactions(
+        {} as SupabaseClient,
+        "owner",
+        [charge],
+        [],
+    );
+    expect(result.presentation).toMatchObject({
+        kind: "bill",
+        label: "Payment for Going out",
+        link: {
+            name: "Going out",
+            href: "/budget/budget_01ARZ3NDEKTSV4RRFFQ69G5FAD",
+        },
+    });
+    expect(result.description).toBe(charge.description);
+});
 it("uses existing income matches, property names and raw descriptions", async () => {
     mocks.classify.mockResolvedValue([
         receipt("salary", {

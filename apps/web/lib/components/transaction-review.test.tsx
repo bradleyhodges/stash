@@ -6,14 +6,42 @@ import { ReviewTransaction } from "../../app/components/wealth/transactions/revi
 import type { Transaction, TransactionCategory } from "../transactions/types";
 
 const save = vi.hoisted(() => vi.fn());
+const budgetLoading = vi.hoisted(() => ({ value: false }));
+vi.mock("@/env", () => ({ env: {} }));
 vi.mock("../transactions/client", () => ({
     useTransactionCommand: () => save,
 }));
 vi.mock("../wealth/budget-plan", () => ({
-    useBudgetPlan: () => ({ data: { entries: [] } }),
+    useBudgetPlan: () => ({
+        data: budgetLoading.value
+            ? undefined
+            : {
+                  entries: [
+                      {
+                          id: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+                          name: "Going out",
+                          direction: "expense",
+                          currency: "AUD",
+                      },
+                      {
+                          id: "budget:budget_01M4QMYT73B7FANB0FQAXJ2602",
+                          name: "Overseas budget",
+                          direction: "expense",
+                          currency: "USD",
+                      },
+                      {
+                          id: "employment:employment_01M4QMYT73B7FANB0FQAXJ2601",
+                          name: "Income",
+                          direction: "income",
+                          currency: "AUD",
+                      },
+                  ],
+              },
+    }),
 }));
 vi.mock("../wealth/bill-matching", () => ({
     useBillMatchingRules: () => ({ data: { rules: [] } }),
+    useBillMatchingCommand: () => vi.fn(),
 }));
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
@@ -78,6 +106,7 @@ beforeAll(() => {
 beforeEach(() => {
     history.replaceState({}, "", "/transactions");
     save.mockReset().mockResolvedValue(undefined);
+    budgetLoading.value = false;
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -115,9 +144,11 @@ async function open(row = transaction, catalogue = categories) {
     );
     return element<HTMLDivElement>(document, '[role="dialog"]');
 }
-async function choose(dialog: HTMLElement, name: string) {
+async function choose(dialog: HTMLElement, name: string, index = 0) {
     await act(async () =>
-        element<HTMLButtonElement>(dialog, '[role="combobox"]').click(),
+        dialog
+            .querySelectorAll<HTMLButtonElement>('[role="combobox"]')
+            [index].click(),
     );
     const option = Array.from(
         document.querySelectorAll<HTMLElement>('[role="option"]'),
@@ -133,6 +164,82 @@ async function submit(dialog: HTMLElement) {
     );
 }
 
+it("attributes a single payment to an eligible budget item without creating a rule", async () => {
+    const review = await open();
+    expect(
+        review.querySelectorAll('[role="combobox"]')[1].textContent,
+    ).toContain("Use automatic matching");
+    await choose(review, "Going out", 1);
+    expect(
+        document.querySelector('[role="listbox"]')?.textContent ?? "",
+    ).not.toContain("Overseas budget");
+    await submit(review);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+            action: "annotate",
+            category: "Everything Else",
+            budgetItemId: "budget_01M4QMYT73B7FANB0FQAXJ2601",
+        }),
+    );
+});
+
+it("removes a saved one-off attribution and returns to automatic matching", async () => {
+    const review = await open({
+        ...transaction,
+        budgetItemId: "budget_01M4QMYT73B7FANB0FQAXJ2601",
+    });
+    await choose(review, "Use automatic matching", 1);
+    await submit(review);
+    expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "annotate", budgetItemId: null }),
+    );
+});
+
+it("does not treat asynchronously loaded budget choices as an unsaved edit", async () => {
+    budgetLoading.value = true;
+    const review = await open();
+    expect(review.textContent).toContain("Loading budget items");
+    budgetLoading.value = false;
+    await act(async () =>
+        root.render(
+            <ReviewTransaction
+                transaction={transaction}
+                categories={categories}
+            />,
+        ),
+    );
+    expect(review.textContent).toContain("Use automatic matching");
+    await act(async () =>
+        document.activeElement?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        ),
+    );
+    expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+});
+
+it("clears the one-off selection when the payment becomes a transfer", async () => {
+    const review = await open({
+        ...transaction,
+        budgetItemId: "budget_01M4QMYT73B7FANB0FQAXJ2601",
+    });
+    await act(async () =>
+        element<HTMLElement>(review, '[role="checkbox"]').click(),
+    );
+    expect(review.textContent).not.toContain(
+        "Budget item for this transaction",
+    );
+    await submit(review);
+    expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+            action: "annotate",
+            isTransfer: true,
+            budgetItemId: null,
+        }),
+    );
+});
+
 it("opens a prefilled rule above review and saves only the rule while preserving the review draft", async () => {
     const review = await open();
     expect(
@@ -141,7 +248,12 @@ it("opens a prefilled rule above review and saves only the rule while preserving
     await choose(review, "Entertainment");
     const note = element<HTMLInputElement>(review, 'input[name="note"]');
     await act(async () => {
-        note.value = "Keep this review draft";
+        const setter = Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set;
+        if (!setter) throw new Error("Missing input value setter");
+        setter.call(note, "Keep this review draft");
         note.dispatchEvent(new Event("input", { bubbles: true }));
         element<HTMLElement>(review, '[role="checkbox"]').click();
     });

@@ -10,6 +10,7 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { EmployerLogo } from "../../income/employment/employer-logo";
 
 export function RecordDetailsDialog({
     detail,
@@ -45,7 +46,15 @@ export function RecordDetailsDialog({
         >
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{name}</DialogTitle>
+                    <DialogTitle className="flex items-center gap-3">
+                        {detail.kind === "employer" && (
+                            <EmployerLogo
+                                id={detail.record.id}
+                                domain={detail.record.domain}
+                            />
+                        )}
+                        {name}
+                    </DialogTitle>
                     <DialogDescription>
                         {detail.kind === "employer"
                             ? "Employer details used by your employment records."

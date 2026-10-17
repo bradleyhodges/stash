@@ -2,6 +2,7 @@ import "server-only";
 import { decimalUnits } from "@repo/database/decimal";
 import { receiptDate } from "@repo/database/income/matching";
 import { assignmentsByIds } from "@repo/database/income/receipts";
+import { merchantDetails } from "@repo/database/merchants/identity";
 import { fromMinorUnits } from "@repo/database/money";
 import { collectRows, queryData, queryTimeout } from "@repo/database/query";
 import { createSupabaseServiceClient } from "@repo/database/server";
@@ -35,7 +36,7 @@ export async function spending(
                 db
                     .from("redbark_transaction")
                     .select(
-                        "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
+                        "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name,identity)",
                     )
                     .eq("redbark_account.user", user)
                     .eq("user_redbark.user", user)
@@ -117,6 +118,7 @@ export async function spending(
                 amount: minor === null ? null : -minor,
                 currency: (r.currency ?? "UNKNOWN").toUpperCase(),
                 merchant: (
+                    merchantDetails(r.merchant?.identity)?.brand ||
                     r.merchant?.merchant_name ||
                     r.merchant_name ||
                     r.description ||

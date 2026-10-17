@@ -21,6 +21,7 @@ import { FormGrid } from "../forms/form-layout";
 import { fieldText } from "../forms/values";
 import { TransactionBillLink } from "../matching/transaction-link";
 import { RuleDialog } from "../rules/rule-dialog";
+import { BudgetItemField } from "./budget-item-field";
 import { TransactionCategoryField } from "./category-field";
 
 export function ReviewTransaction({
@@ -31,8 +32,14 @@ export function ReviewTransaction({
     transaction: Transaction;
     categories: TransactionCategory[];
 } & EntryDialogControl) {
+    const initialCategory =
+        row.categorisedBy === "you"
+            ? row.category
+            : categoryValue(categories, row.category);
     const [category, setCategory] = useState("");
     const [isTransfer, setIsTransfer] = useState(row.isTransfer);
+    const [budgetItemId, setBudgetItemId] = useState(row.budgetItemId ?? "");
+    const [note, setNote] = useState(row.note);
     const checkboxId = useId();
     const save = useTransactionCommand();
 
@@ -42,13 +49,19 @@ export function ReviewTransaction({
             returnUrl="/transactions"
             {...control}
             title="Review transaction"
+            fieldsetClassName="dark:[&_label]:text-foreground dark:[&_[role=combobox]]:bg-kumo-base dark:[&_[role=combobox]]:text-foreground"
+            trackFormChanges={false}
+            dirty={
+                category !== initialCategory ||
+                isTransfer !== row.isTransfer ||
+                budgetItemId !== (row.budgetItemId ?? "") ||
+                note !== row.note
+            }
             onOpen={() => {
-                setCategory(
-                    row.categorisedBy === "you"
-                        ? row.category
-                        : categoryValue(categories, row.category),
-                );
+                setCategory(initialCategory);
                 setIsTransfer(row.isTransfer);
+                setBudgetItemId(row.budgetItemId ?? "");
+                setNote(row.note);
             }}
             submitDisabled={!category}
             description={`${row.merchant || row.description} · ${money(row.amount, row.currency)}`}
@@ -70,6 +83,7 @@ export function ReviewTransaction({
                     category,
                     note: fieldText(form, "note"),
                     isTransfer: form.get("transfer") === "on",
+                    budgetItemId: isTransfer ? null : budgetItemId || null,
                 })
             }
         >
@@ -86,10 +100,18 @@ export function ReviewTransaction({
                 <Field
                     label="Note"
                     name="note"
-                    defaultValue={row.note}
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
                     maxLength={1000}
                 />
             </FormGrid>
+            {isBillCharge({ ...row, isTransfer }) && !row.transfer && (
+                <BudgetItemField
+                    transaction={row}
+                    value={budgetItemId}
+                    onChange={setBudgetItemId}
+                />
+            )}
             <label
                 htmlFor={`${checkboxId}-1`}
                 className="flex items-center gap-2 text-sm"
@@ -109,21 +131,27 @@ export function ReviewTransaction({
                 Your changes are kept separately from the bank record and take
                 priority over rules.
             </p>
-            <RuleDialog
-                categories={categories}
-                initial={transactionRuleDraft({ ...row, category, isTransfer })}
-                trigger={
-                    <button
-                        type="button"
-                        className="min-h-11 rounded text-left text-primary text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-blue-300"
-                    >
-                        Create a rule for similar payments
-                    </button>
-                }
-            />
-            {isBillCharge(row) && !isTransfer && (
-                <TransactionBillLink transaction={row} />
-            )}
+            <div className="flex flex-col items-start gap-1">
+                <RuleDialog
+                    categories={categories}
+                    initial={transactionRuleDraft({
+                        ...row,
+                        category,
+                        isTransfer,
+                    })}
+                    trigger={
+                        <button
+                            type="button"
+                            className="min-h-11 rounded text-left text-primary text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-blue-300"
+                        >
+                            Create a rule for similar payments
+                        </button>
+                    }
+                />
+                {isBillCharge(row) && !isTransfer && (
+                    <TransactionBillLink transaction={row} />
+                )}
+            </div>
         </EntryDialog>
     );
 }

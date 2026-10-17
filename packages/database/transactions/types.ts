@@ -1,4 +1,5 @@
 import type { TransactionIdentity } from "../budget-matching/types";
+import type { MerchantDetails } from "../merchants/identity";
 import type { RecordKind, RecordLink } from "../records/links";
 import type { Frequency } from "../wealth/types";
 
@@ -14,6 +15,8 @@ export interface Transaction {
     description: string;
     merchant: string;
     merchantId: string | null;
+    merchantDetails?: MerchantDetails | null;
+    budgetItemId?: string | null;
     amount: number | null;
     currency: string;
     status: string;
@@ -33,6 +36,7 @@ export interface Transaction {
         label: string;
         kind: "transfer" | "salary" | "rental" | "bill";
         logo: string | null;
+        logoDomain?: string | null;
         /** The named record in the title, when it has an owned destination. */
         link?: {
             prefix: string;
@@ -116,6 +120,7 @@ export type TransactionCommand =
           category: string;
           note: string;
           isTransfer: boolean;
+          budgetItemId?: string | null;
       }
     | { action: "rule.save"; rule: TransactionRule }
     | { action: "rule.delete"; id: string }

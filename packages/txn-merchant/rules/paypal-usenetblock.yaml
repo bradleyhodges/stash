@@ -1,13 +1,14 @@
 match:
-  description:
-    contains:
-      - "PAYPAL *USENETBLOCK"
+    description:
+        regex:
+            pattern: '\bPAYPAL\s*\*\s*USENETBLOCK\b'
+            flags: i
 
 identity:
-  brand: "UsenetNow / Frugal Usenet / Blocknews"
-  domain: "usenetnow.net"
-  description: "UsenetNow is a commercial Usenet service provider that gives users access to global Usenet newsgroups and binary file-sharing networks"
-  entity: "UsenetNow"
-  help: "https://support.usenetnow.net"
-  abn: null
-  location: null
+    brand: "UsenetNow / Frugal Usenet / Blocknews"
+    domain: "usenetnow.net"
+    description: "UsenetNow is a commercial Usenet service provider that gives users access to global Usenet newsgroups and binary file-sharing networks"
+    entity: "UsenetNow"
+    help: "https://support.usenetnow.net"
+    abn: null
+    location: null

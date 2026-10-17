@@ -73,6 +73,51 @@ it("keeps unknown amounts unavailable instead of displaying zero", async () => {
     expect(row.children[5].textContent).toBe("Not available");
     expect(row.textContent).not.toContain("$0.00");
 });
+
+it("opens merchant details from both the logo and name while retaining the budget link", async () => {
+    const row = await render({
+        ...transaction,
+        status: "posted",
+        merchant: "Example Store",
+        merchantDetails: {
+            brand: "Example Store",
+            domain: "example.com",
+            abn: "12345678901",
+            entity: null,
+            description: null,
+            help: "https://example.com/help",
+            phone: null,
+        },
+        presentation: {
+            kind: "bill",
+            label: "Payment for groceries",
+            logo: null,
+            link: {
+                prefix: "Payment for",
+                name: "Groceries",
+                href: "/budget/budget_01M4QMYT73B7FANB0FQAXJ2601",
+            },
+        },
+    });
+    const triggers = row.querySelectorAll<HTMLButtonElement>(
+        '[aria-label="About Example Store"]',
+    );
+    expect(triggers.length).toBe(2);
+    for (const trigger of triggers) {
+        await act(async () => trigger.click());
+        const dialog = document.querySelector('[role="dialog"]');
+        expect(dialog?.textContent).toContain("12345678901");
+        expect(dialog?.querySelector("a")?.href).toBe("https://example.com/");
+        const done = Array.from(dialog?.querySelectorAll("button") ?? []).find(
+            (button) => button.textContent === "Done",
+        );
+        await act(async () => done?.click());
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
+    }
+    expect(row.querySelector("a")?.getAttribute("href")).toBe(
+        "/budget/budget_01M4QMYT73B7FANB0FQAXJ2601",
+    );
+});
 it("links the account nickname to its loaded row and uses the shared bank logo", async () => {
     const row = await render({
         ...transaction,

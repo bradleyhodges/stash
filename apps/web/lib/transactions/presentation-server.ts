@@ -112,9 +112,23 @@ export async function presentTransactions(
                 presentation: transferPresentation(row, counterpart, own),
             };
         }
-        const bill = billProjection?.links.get(
-            billTransactionKey(transactionIdentity(row)),
-        );
+        const billKey = billTransactionKey(transactionIdentity(row));
+        const assignment = billProjection?.assignments?.get(billKey);
+        if (assignment && isBillCharge(row))
+            return {
+                ...row,
+                presentation: {
+                    label: `Payment for ${assignment.name}`,
+                    kind: "bill" as const,
+                    logo: null,
+                    link: {
+                        prefix: "Payment for",
+                        name: assignment.name,
+                        ...recordLink("budget", assignment.budgetId),
+                    },
+                },
+            };
+        const bill = billProjection?.links.get(billKey);
         const source =
             bill && billProjection?.sources.find((s) => s.rule.id === bill.id);
         if (bill && source && isBillCharge(row)) {
@@ -154,6 +168,7 @@ export async function presentTransactions(
                     presentation: {
                         label: `Salary from ${employment.employerName}`,
                         kind: "salary" as const,
+                        logoDomain: employment.employer?.domain ?? null,
                         link: {
                             prefix: "Salary from",
                             name: employment.employerName,

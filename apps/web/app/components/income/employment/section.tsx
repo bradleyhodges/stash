@@ -19,6 +19,7 @@ import { TextLink } from "../../wealth/shared/text-link";
 import { ArchiveIncome } from "../shared/archive";
 import { payFrequencyLabel } from "../shared/pay-frequency";
 import { EmploymentForm } from "./employment-form";
+import { EmployerLogo } from "./employer-logo";
 
 export function EmploymentSection({
     state,
@@ -60,9 +61,22 @@ export function EmploymentSection({
                                     className="scroll-mt-6 target:bg-info-soft data-linked-record:bg-info-soft"
                                 >
                                     <TableCell>
-                                        <div className="font-medium">
-                                            {row.employerName ??
-                                                "Employer not set"}
+                                        <div className="flex items-center gap-2">
+                                            <EmployerLogo
+                                                id={row.employerId}
+                                                domain={
+                                                    row.employer?.domain ??
+                                                    state.employers.find(
+                                                        (employer) =>
+                                                            employer.id ===
+                                                            row.employerId,
+                                                    )?.domain
+                                                }
+                                            />
+                                            <div className="font-medium">
+                                                {row.employerName ??
+                                                    "Employer not set"}
+                                            </div>
                                         </div>
                                         <div className="mt-1 text-kumo-subtle text-sm">
                                             Since {dateLabel(row.startDate)} ·{" "}

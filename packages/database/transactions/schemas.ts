@@ -30,17 +30,16 @@ export const transactionFilters = z
     })
     .refine(validFilterRange, "The end date must follow the start date");
 export const transactionCommand = z.discriminatedUnion("action", [
-    z
-        .object({
-            action: z.literal("annotate"),
-            connectionId: id,
-            accountId: id,
-            transactionId: id,
-            category,
-            note: z.string().trim().max(1000),
-            isTransfer: z.boolean(),
-        })
-        .strict(),
+    z.strictObject({
+        action: z.literal("annotate"),
+        connectionId: id,
+        accountId: id,
+        transactionId: id,
+        category,
+        note: z.string().trim().max(1000),
+        isTransfer: z.boolean(),
+        budgetItemId: ulidSchema.nullable().optional(),
+    }),
     z
         .object({
             action: z.literal("rule.save"),

@@ -1,6 +1,7 @@
+"use client";
+
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
-import { IconCornerDownRight } from "@tabler/icons-react";
 import { md5 } from "js-md5";
 import Link from "next/link";
 import type {
@@ -9,11 +10,8 @@ import type {
 } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { BankLogo } from "../shared/bank-logo";
-import { Status } from "../shared/status";
-import { transactionDescription } from "./description";
-import { MerchantLogo } from "./merchant-logo";
+import { TransactionMerchantCell } from "./merchant-cell";
 import { ReviewTransaction } from "./review-dialog";
-import { TransactionTitle } from "./title";
 
 export function TransactionRow({
     transaction: row,
@@ -23,9 +21,6 @@ export function TransactionRow({
     categories: TransactionCategory[];
 }) {
     const id = md5(JSON.stringify([row.connectionId, row.accountId, row.id]));
-    const description = transactionDescription(row.description);
-    const isDebit = (row.amount ?? 0) < 0;
-    const isZero = (row.amount ?? 0) === 0;
     const incoming = row.transfer?.direction === "incoming";
     return (
         <div
@@ -44,52 +39,7 @@ export function TransactionRow({
                     "—"
                 )}
             </span>
-            <div className="col-span-2 col-start-1 row-start-1 flex min-w-0 flex-col xl:col-span-1 xl:col-start-auto xl:row-start-auto">
-                <div className="flex max-w-sm items-center gap-1.5">
-                    {incoming && (
-                        <IconCornerDownRight
-                            data-transfer-arrow
-                            aria-hidden="true"
-                            className="size-4 shrink-0 text-kumo-subtle"
-                        />
-                    )}
-                    {row.transfer ? (
-                        <BankLogo
-                            src={row.accountLogo}
-                            containerClassName="size-8 rounded-full"
-                            className="size-6 rounded-full"
-                            iconClassName="size-4"
-                        />
-                    ) : (
-                        <MerchantLogo transaction={row} />
-                    )}
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                        <div className="flex flex-row items-center gap-0.5">
-                            <TransactionTitle
-                                transaction={row}
-                                fallback={description}
-                            />
-                            {row.status !== "posted" && (
-                                <Status tone="warning">
-                                    {row.status?.replace(/\b\w/g, (char) =>
-                                        char.toUpperCase(),
-                                    )}
-                                </Status>
-                            )}
-                        </div>
-                        {(row.presentation || row.merchant) && (
-                            <span
-                                className="truncate text-kumo-subtle text-xs"
-                                title={row.description}
-                            >
-                                {row.presentation
-                                    ? row.description
-                                    : description}
-                            </span>
-                        )}
-                    </div>
-                </div>
-            </div>
+            <TransactionMerchantCell transaction={row} />
             <span className="col-start-1 row-start-2 truncate text-kumo-subtle text-xs xl:col-start-auto xl:row-start-auto xl:text-base">
                 <Link
                     href={`/accounts#account-${row.accountId}`}
@@ -119,6 +69,23 @@ export function TransactionRow({
                     {row.transfer || row.isTransfer ? "Transfer" : row.category}
                 </Badge>
             </span>
+            <TransactionAmounts transaction={row} />
+            <span className="col-start-3 row-span-4 row-start-1 xl:col-start-auto xl:row-span-1 xl:row-start-auto">
+                <ReviewTransaction categories={categories} transaction={row} />
+            </span>
+        </div>
+    );
+}
+
+function TransactionAmounts({
+    transaction: row,
+}: {
+    transaction: Transaction;
+}) {
+    const isDebit = (row.amount ?? 0) < 0;
+    const isZero = (row.amount ?? 0) === 0;
+    return (
+        <>
             <span
                 className={cn(
                     "col-start-2 row-span-3 row-start-2 text-right font-medium tabular-nums xl:col-start-auto xl:row-span-1 xl:row-start-auto xl:text-left",
@@ -143,9 +110,6 @@ export function TransactionRow({
             >
                 {!isDebit && money(row.amount, row.currency)}
             </span>
-            <span className="col-start-3 row-span-4 row-start-1 xl:col-start-auto xl:row-span-1 xl:row-start-auto">
-                <ReviewTransaction categories={categories} transaction={row} />
-            </span>
-        </div>
+        </>
     );
 }

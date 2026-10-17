@@ -9,6 +9,7 @@ import {
 } from "../../wealth/forms/entry-dialog";
 import { AdditionalFields } from "./additional-fields";
 import { EmployerFields } from "./employer-fields";
+import { EmployerLogo } from "./employer-logo";
 import { readEmployment } from "./input";
 import { PayFields } from "./pay-fields";
 export function EmploymentForm({
@@ -30,7 +31,19 @@ export function EmploymentForm({
             url={recordHref("employment", employment?.id ?? "new")}
             returnUrl={"/income#employment"}
             {...control}
-            title={employment ? "Edit employment" : "Add employment"}
+            title={
+                employment ? (
+                    <span className="flex items-center gap-3">
+                        <EmployerLogo
+                            id={employer?.id ?? employment.employerId}
+                            domain={employer?.domain}
+                        />
+                        Edit employment
+                    </span>
+                ) : (
+                    "Add employment"
+                )
+            }
             trigger={
                 employment ? <Button variant="ghost">Edit</Button> : undefined
             }

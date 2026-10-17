@@ -147,6 +147,7 @@ describe("transaction public identifiers", () => {
                 category: "Food",
                 note: "",
                 isTransfer: false,
+                budgetItemId: raw,
             },
             {
                 action: "rule.save",

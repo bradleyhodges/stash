@@ -3201,6 +3201,7 @@ export type Database = {
             };
             transaction_annotation: {
                 Row: {
+                    budget_id: string | null;
                     account_id: string;
                     category: string;
                     id: string;
@@ -3212,6 +3213,7 @@ export type Database = {
                     user_redbark_id: string;
                 };
                 Insert: {
+                    budget_id?: string | null;
                     account_id: string;
                     category: string;
                     id?: string;
@@ -3223,6 +3225,7 @@ export type Database = {
                     user_redbark_id: string;
                 };
                 Update: {
+                    budget_id?: string | null;
                     account_id?: string;
                     category?: string;
                     id?: string;
@@ -3234,6 +3237,13 @@ export type Database = {
                     user_redbark_id?: string;
                 };
                 Relationships: [
+                    {
+                        foreignKeyName: "transaction_annotation_budget_id_fkey";
+                        columns: ["budget_id"];
+                        isOneToOne: false;
+                        referencedRelation: "budget";
+                        referencedColumns: ["id"];
+                    },
                     {
                         foreignKeyName: "transaction_annotation_owner_fkey";
                         columns: ["user", "user_redbark_id"];

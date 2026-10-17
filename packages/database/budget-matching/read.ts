@@ -13,6 +13,7 @@ import { transactionIdentityInput } from "./inputs";
 import {
     compareBillTransactions,
     createBillMatcher,
+    isBillCharge,
     isEligibleBillSeed,
     matchesBillConditions,
     transactionIdentity,
@@ -370,7 +371,9 @@ export async function readBillMatchingProjectionInTransaction(
     const rules = sources.map((s) => s.rule).filter((r) => r.enabled);
     const links = new Map<string, BillMatchingRule>();
     const statuses = new Map<string, BillMatchingStatus>();
-    if (!rules.length) return { links, statuses, sources };
+    const assignments = await readBudgetAttributions(sql, user, from, to);
+    if (!rules.length && !assignments.size)
+        return { links, statuses, sources, assignments };
     const identities = rules
         .filter((r) => r.intervalDays !== null)
         .flatMap((r) => r.seedTransactions);
@@ -389,8 +392,10 @@ export async function readBillMatchingProjectionInTransaction(
             lastPaidDate: null,
         });
     await streamBillCharges(sql, user, { from: earliest, to, rules }, (row) => {
-        const key = billTransactionKey(transactionIdentity(row)),
-            rule = matcher.match(row);
+        const key = billTransactionKey(transactionIdentity(row));
+        const rule = matcher.match(row);
+        // Keep the recurring cadence intact; the one-off choice only changes this payment's destination.
+        if (assignments.has(key)) return;
         if (!rule || !row.date || row.date < from || row.date >= to) return;
         links.set(key, rule);
         const status = statuses.get(rule.sourceKey);
@@ -401,5 +406,84 @@ export async function readBillMatchingProjectionInTransaction(
             Math.round((status.amount + Math.abs(row.amount ?? 0)) * 100) / 100;
         status.lastPaidDate = row.date;
     });
-    return { links, statuses, sources };
+    for (const { budgetId, transaction } of assignments.values()) {
+        const sourceKey = `budget:${budgetId}`;
+        const status = statuses.get(sourceKey) ?? {
+            status: "not_paid",
+            ruleId: null,
+            transactionCount: 0,
+            amount: 0,
+            lastPaidDate: null,
+        };
+        status.status = "paid";
+        status.transactionCount++;
+        status.amount =
+            Math.round(
+                (status.amount + Math.abs(transaction.amount ?? 0)) * 100,
+            ) / 100;
+        if (
+            transaction.date &&
+            (!status.lastPaidDate || transaction.date > status.lastPaidDate)
+        )
+            status.lastPaidDate = transaction.date;
+        statuses.set(sourceKey, status);
+    }
+    return { links, statuses, sources, assignments };
+}
+
+/** Explicit attribution wins over automatic matching, but still requires an owned, eligible expense. */
+async function readBudgetAttributions(
+    sql: SqlTransaction,
+    user: string,
+    from: string,
+    to: string,
+) {
+    const rows = await sql<
+        {
+            connectionId: string;
+            accountId: string;
+            transactionId: string;
+            budgetId: string;
+            name: string;
+        }[]
+    >`
+        select n.user_redbark_id as "connectionId",n.account_id as "accountId",n.transaction_id as "transactionId",b.id as "budgetId",b.name
+        from public.transaction_annotation n
+        join public.budget b on b.id=n.budget_id and b."user"=${user} and b.deleted_at is null and b.direction='expense'
+        join public.redbark_transaction t on t.user_redbark_id=n.user_redbark_id and t.account_id=n.account_id and t.id=n.transaction_id and t.deleted_at is null and upper(t.currency)=upper(b.currency)
+        where n."user"=${user} and t.date>=${shiftDay(from, -2)} and t.date<${shiftDay(to, 2)}
+        order by n.user_redbark_id,n.account_id,n.transaction_id limit 10001`;
+    if (rows.length > 10000)
+        throw new DomainError(
+            "Choose a shorter date range to load attributed payments",
+            422,
+        );
+    const byTransaction = new Map(
+        rows.map((row) => [billTransactionKey(row), row]),
+    );
+    const charges = rows.length
+        ? await readBillCharges(sql, user, { identities: rows })
+        : [];
+    return new Map(
+        charges.flatMap((transaction) => {
+            const key = billTransactionKey(transactionIdentity(transaction));
+            const assignment = byTransaction.get(key);
+            return assignment &&
+                isBillCharge(transaction) &&
+                transaction.date &&
+                transaction.date >= from &&
+                transaction.date < to
+                ? [
+                      [
+                          key,
+                          {
+                              budgetId: assignment.budgetId,
+                              name: assignment.name,
+                              transaction,
+                          },
+                      ] as const,
+                  ]
+                : [];
+        }),
+    );
 }

@@ -4,6 +4,10 @@ import {
     createSupabaseServiceClient,
     type Database as DatabaseSchema,
 } from "@repo/database";
+import {
+    type MerchantDetails,
+    merchantDetails,
+} from "@repo/database/merchants/identity";
 import { collectRows, DomainError, queryTimeout } from "@repo/database/query";
 import { recordHref, recordLink } from "@repo/database/records/links";
 import { transactionHref } from "@repo/database/records/transaction-links";
@@ -167,15 +171,6 @@ const LOOKUP_IDS = 50;
 const LOOKUP_BYTES = 6000;
 const LOOKUP_CONCURRENCY = 4;
 
-function merchantBrand(
-    value: DatabaseSchema["public"]["Tables"]["merchant"]["Row"]["identity"],
-) {
-    if (!value || typeof value !== "object" || Array.isArray(value))
-        return null;
-    const brand = (value as Record<string, unknown>).brand;
-    return typeof brand === "string" && brand.trim() ? brand.trim() : null;
-}
-
 /** PostgREST filters are URL-encoded; bound both count and bytes before the gateway. */
 function lookupBatches(values: string[]): string[][] {
     const batches: string[][] = [];
@@ -223,7 +218,7 @@ async function shape(
     >();
     const categories = new Map<string, CategoryAppearance>();
     const categoriesByName = new Map<string, CategoryAppearance>();
-    const merchantBrands = new Map<string, string>();
+    const merchants = new Map<string, MerchantDetails>();
     const lookups: (() => Promise<void>)[] = [];
     const annotationGroups = new Map<
         string,
@@ -303,8 +298,8 @@ async function shape(
                 .limit(ids.length)
                 .abortSignal(timeout());
             for (const row of checked(result, "merchants") ?? []) {
-                const brand = merchantBrand(row.identity);
-                if (brand) merchantBrands.set(row.id, brand);
+                const details = merchantDetails(row.identity);
+                if (details) merchants.set(row.id, details);
             }
         });
     }
@@ -365,11 +360,14 @@ async function shape(
                 description: row.description ?? "",
                 merchant:
                     (row.merchant_id
-                        ? merchantBrands.get(row.merchant_id)
+                        ? merchants.get(row.merchant_id)?.brand
                         : null) ??
                     row.merchant_name ??
                     "",
                 merchantId: row.merchant_id,
+                merchantDetails: row.merchant_id
+                    ? (merchants.get(row.merchant_id) ?? null)
+                    : null,
                 amount: fromMinorUnits(row.amount, row.currency),
                 currency: row.currency?.toUpperCase() ?? "XXX",
                 status: row.status ?? "unknown",
@@ -377,6 +375,7 @@ async function shape(
                 categoryColour: appearance?.colour ?? null,
                 categoryIcon: appearance?.icon ?? null,
                 note: annotation?.note ?? "",
+                budgetItemId: annotation?.budget_id ?? null,
                 isTransfer:
                     annotation?.is_transfer ??
                     /transfer/i.test(bank?.name ?? ""),

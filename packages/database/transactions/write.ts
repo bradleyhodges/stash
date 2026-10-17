@@ -1,4 +1,6 @@
 import "server-only";
+import { isBillCharge } from "../budget-matching/matcher";
+import { readBillCharges } from "../budget-matching/read";
 import { DomainError } from "../query";
 import {
     inTransaction,
@@ -41,7 +43,32 @@ export async function writeTransactionInTransaction(
             >`select category from public.transaction_annotation where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
             if (existing?.category !== command.category)
                 await requireCategory(sql, user, command.category);
+            if (command.budgetItemId) {
+                const [charge] = await readBillCharges(sql, user, {
+                    identities: [
+                        {
+                            connectionId: command.connectionId,
+                            accountId: command.accountId,
+                            transactionId: command.transactionId,
+                        },
+                    ],
+                });
+                if (
+                    !charge ||
+                    !isBillCharge({ ...charge, isTransfer: command.isTransfer })
+                )
+                    throw new DomainError(
+                        "Choose a booked expense that is not a transfer",
+                        400,
+                    );
+                requireRow(
+                    await sql`select id from public.budget where id=${command.budgetItemId} and "user"=${user} and deleted_at is null and direction='expense' and upper(currency)=${charge.currency}`,
+                    "Choose an available budget item in the transaction's currency",
+                );
+            }
             await sql`insert into public.transaction_annotation ${sql({ user, user_redbark_id: command.connectionId, account_id: command.accountId, transaction_id: command.transactionId, category: command.category, note: command.note, is_transfer: command.isTransfer })} on conflict("user",user_redbark_id,account_id,transaction_id) do update set category=excluded.category,note=excluded.note,is_transfer=excluded.is_transfer,updated_at=now()`;
+            if (command.budgetItemId !== undefined || command.isTransfer)
+                await sql`update public.transaction_annotation set budget_id=${command.isTransfer ? null : (command.budgetItemId ?? null)} where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
             break;
         }
         case "rule.save": {
