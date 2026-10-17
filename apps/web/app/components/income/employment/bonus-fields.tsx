@@ -115,6 +115,7 @@ export function BonusFields({ employment }: { employment?: Employment }) {
                                     }
                                     allowCents={true}
                                     forcedPrecision={2}
+                                    className="normal-nums"
                                 />
                             ) : (
                                 <NumberField
@@ -128,7 +129,7 @@ export function BonusFields({ employment }: { employment?: Employment }) {
                                     onValueChange={(value) =>
                                         setBonusPercent(Number(value) ?? null)
                                     }
-                                    className="pr-8 text-right"
+                                    className="pr-8 text-right normal-nums"
                                 />
                             )}
 

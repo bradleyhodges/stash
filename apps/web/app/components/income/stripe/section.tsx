@@ -1,13 +1,18 @@
+import LogoBrandStripe from "@repo/design-system/branding/stripe/logo@black.svg";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import type { IncomeState } from "@/lib/income/types";
+import { InfoPopover } from "../../wealth/shared/info-popover";
 import { Notice } from "../../wealth/shared/notice";
 import {
     Section,
     SectionContent,
     SectionHeader,
+    SectionTitle,
 } from "../../wealth/shared/section";
 import { StripeConnectionDialog } from "./connection-dialog";
 import { StripeConnectionRow } from "./connection-row";
+
 export function StripeSection({
     state,
     heading,
@@ -18,11 +23,24 @@ export function StripeSection({
     return (
         <Section>
             <SectionHeader>
-                {heading}
+                <SectionTitle className="flex items-center gap-0">
+                    <Image
+                        src={LogoBrandStripe}
+                        alt="Stripe"
+                        className="h-8 w-auto"
+                    />
+                    <InfoPopover title="Stripe">
+                        Read-only transaction history for rental payments and
+                        other income. Rules can match a customer, description or
+                        metadata.
+                    </InfoPopover>
+                </SectionTitle>
+
                 <StripeConnectionDialog
                     hasKey={state.preferences.stripeHasKey}
                 />
             </SectionHeader>
+
             <SectionContent>
                 {!state.stripeConnections.length ? (
                     <Notice>

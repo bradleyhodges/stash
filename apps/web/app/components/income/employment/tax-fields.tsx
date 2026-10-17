@@ -35,7 +35,7 @@ export function TaxFields({ employment }: { employment?: Employment }) {
                     employment ? (employment.superPercent ?? "12.0") : "12.0"
                 }
                 forcedPrecision={1}
-                className="max-w-20 pr-8"
+                className="max-w-20 pr-8 normal-nums"
                 topLevelClassName="relative max-w-20"
             />
         </>

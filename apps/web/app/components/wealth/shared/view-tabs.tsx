@@ -38,7 +38,7 @@ export function ViewTabsList({
                     <TabsTrigger
                         key={item.value}
                         value={item.value}
-                        className={cn("h-9", triggerClassName)}
+                        className={cn("h-9 transition-all", triggerClassName)}
                     >
                         {item.icon}
                         {item.label}

@@ -35,6 +35,7 @@ export function PayFields({
                     required
                     defaultValue={employment?.annualSalary ?? ""}
                     help="Enter the annual base salary from your contract, before tax. Exclude employer superannuation and bonus payments, which have their own fields under Additional details."
+                    className="normal-nums"
                 />
                 <MoneyField
                     name="netPay"
@@ -44,6 +45,7 @@ export function PayFields({
                     required
                     defaultValue={employment?.netPay ?? ""}
                     help="Use the net amount on a normal payslip for the selected pay cycle. You can leave this blank if you are unsure and explore an estimate in Planning & tax."
+                    className="normal-nums"
                 >
                     <ListSelectField
                         name="payFrequency"
