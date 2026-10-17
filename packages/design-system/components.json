@@ -20,7 +20,8 @@
     "registries": {
         "@coss": "https://coss.com/ui/r/{name}.json",
         "@mapcn": "https://mapcn.dev/r/{name}.json",
-        "@evilcharts": "https://evilcharts.com/r/{name}.json"
+        "@evilcharts": "https://evilcharts.com/r/{name}.json",
+        "@extend": "https://www.extend.ai/ui/r/styles/{style}/{name}.json"
     },
     "rtl": false,
     "menuColor": "default",
