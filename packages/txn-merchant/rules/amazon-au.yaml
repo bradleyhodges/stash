@@ -2,6 +2,7 @@ match:
   description:
     contains:
       - "AMAZON AU MARKETPLACE"
+      - "AMAZON AU RETAIL"
 
 identity:
   brand: "Amazon"
