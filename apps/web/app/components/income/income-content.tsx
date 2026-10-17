@@ -1,6 +1,7 @@
 "use client";
+
+import { Badge } from "@repo/design-system/components/badge";
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { Tabs } from "@repo/design-system/components/tabs";
 import type { ReactNode } from "react";
 import { useIncome } from "@/lib/income/client";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
@@ -9,7 +10,7 @@ import { CollectionFooter } from "../wealth/shared/collection-footer";
 import { LoadState } from "../wealth/shared/load-state";
 import { Metrics } from "../wealth/shared/metrics";
 import { Notice } from "../wealth/shared/notice";
-import { ViewTabsList, ViewTabsPanel } from "../wealth/shared/view-tabs";
+import { Tabs, ViewTabsList, ViewTabsPanel } from "../wealth/shared/view-tabs";
 import { EmploymentSection } from "./employment/section";
 import { Receipts } from "./receipts/receipts";
 import { RentalSection } from "./rental/section";
@@ -50,11 +51,13 @@ export function IncomeContent({
         state && section !== "receipts"
             ? state.pagination[collection[section]]
             : null;
+
     return (
         <>
             {missingRecord && (
                 <Notice>The linked employment is no longer available.</Notice>
             )}
+
             {state && query.error && (
                 <Notice>
                     The latest income refresh failed. Showing the last loaded
@@ -67,6 +70,7 @@ export function IncomeContent({
                     </Button>
                 </Notice>
             )}
+
             {state && (
                 <Metrics
                     items={[
@@ -89,6 +93,7 @@ export function IncomeContent({
                     ]}
                 />
             )}
+
             <Tabs
                 value={section}
                 onValueChange={setSection}
@@ -99,10 +104,31 @@ export function IncomeContent({
                     items={Object.entries(incomeSections).map(
                         ([key, label]) => ({
                             value: key,
-                            label: `${label}${key === "employment" && state ? ` (${state.pagination.employments.total})` : key === "rental" && state ? ` (${state.pagination.rentals.total})` : ""}`,
+                            label: (
+                                <>
+                                    {label}
+                                    {["employment", "rental"].includes(key) &&
+                                        state && (
+                                            <Badge
+                                                className="min-w-5 bg-gray-200/90 px-1 font-semibold text-gray-700 transition-opacity group-data-active/tabs-trigger:bg-primary/10 group-data-active/tabs-trigger:text-primary/70 group-data-[state=inactive]/tabs-trigger:opacity-50"
+                                                variant="secondary"
+                                                data-slot="badge"
+                                            >
+                                                {key === "employment"
+                                                    ? state.pagination
+                                                          .employments.total
+                                                    : state.pagination.rentals
+                                                          .total}
+                                            </Badge>
+                                        )}
+                                </>
+                            ),
                         }),
                     )}
+                    className="h-auto"
+                    triggerClassName="gap-2"
                 />
+
                 <ViewTabsPanel
                     key={section}
                     value={section}
@@ -116,10 +142,7 @@ export function IncomeContent({
                     ) : (
                         <>
                             {section === "employment" && (
-                                <EmploymentSection
-                                    state={state}
-                                    heading={headings.employment}
-                                />
+                                <EmploymentSection state={state} />
                             )}
                             {section === "rental" && (
                                 <RentalSection

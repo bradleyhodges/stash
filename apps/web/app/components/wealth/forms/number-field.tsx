@@ -1,6 +1,6 @@
 "use client";
 
-import { maskitoTransform } from "@maskito/core";
+import { type MaskitoOptions, maskitoTransform } from "@maskito/core";
 import { useMaskito } from "@maskito/react";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
@@ -53,6 +53,22 @@ export function MoneyField({
     );
 }
 
+export function ABNField({ ...props }: Omit<FieldProps, "children" | "type">) {
+    const abnMask: MaskitoOptions = {
+        mask: [
+            ...Array.from<RegExp>({ length: 2 }).fill(/\d/),
+            " ",
+            ...Array.from<RegExp>({ length: 3 }).fill(/\d/),
+            " ",
+            ...Array.from<RegExp>({ length: 3 }).fill(/\d/),
+            " ",
+            ...Array.from<RegExp>({ length: 3 }).fill(/\d/),
+        ],
+    };
+
+    return <NumberField {...props} mask={abnMask} />;
+}
+
 /** A masked amount can carry a related unit or schedule without losing either label. */
 export function NumberField({
     label,
@@ -73,6 +89,8 @@ export function NumberField({
     max,
     onInput,
     appearAsText = false,
+    mask,
+    required = false,
     ...props
 }: Omit<FieldProps, "children" | "type"> & {
     children?: ReactNode;
@@ -83,11 +101,14 @@ export function NumberField({
     forcedPrecision?: number | null;
     grouped?: boolean;
     appearAsText?: boolean;
+    mask?: MaskitoOptions;
+    required?: boolean;
 }) {
-    const options = useMemo(
-        () => numberMask(decimals, grouped, forcedPrecision),
-        [decimals, grouped, forcedPrecision],
-    );
+    const options = useMemo(() => {
+        if (mask) return mask;
+        return numberMask(decimals, grouped, forcedPrecision);
+    }, [decimals, grouped, forcedPrecision, mask]);
+
     const maskedRef = useMaskito({ options });
     const value = maskedControlValue(props.value, options);
     const defaultValue = maskedControlValue(props.defaultValue, options);
@@ -110,6 +131,7 @@ export function NumberField({
             containerClassName={containerClassName}
             icon={icon}
             id={props.id}
+            required={required}
         >
             {(control) => (
                 <div
@@ -125,7 +147,7 @@ export function NumberField({
                             type="text"
                             inputMode={decimals ? "decimal" : "numeric"}
                             className={cn(
-                                "peer h-9 tabular-nums",
+                                "peer z-5 h-9 align-middle! tabular-nums leading-9!",
                                 appearAsText
                                     ? "pointer-events-none! border-none! bg-transparent! shadow-none! ring-0!"
                                     : "bg-white",
@@ -134,6 +156,8 @@ export function NumberField({
                                 suffix && "pe-14",
                                 children &&
                                     "rounded-e-none shadow-none focus-visible:relative focus-visible:z-10",
+                                props.disabled &&
+                                    "bg-gray-300/50! text-gray-500/70!",
                                 className,
                             )}
                             ref={inputRef}
@@ -157,7 +181,7 @@ export function NumberField({
                         {prefix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-s-0 inset-y-0 flex items-center ps-3 text-muted-foreground peer-disabled:opacity-50"
+                                className="pointer-events-none absolute inset-s-0 inset-y-0 z-10 flex h-9 items-center py-1 ps-3 text-base text-muted-foreground leading-9! peer-disabled:opacity-50 md:text-sm"
                             >
                                 {prefix}
                             </span>
@@ -165,7 +189,7 @@ export function NumberField({
                         {suffix && (
                             <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-e-0 inset-y-0 flex items-center pe-3 text-muted-foreground peer-disabled:opacity-50"
+                                className="pointer-events-none absolute inset-e-0 inset-y-0 z-10 flex h-9 items-center py-1 pe-3 text-base text-muted-foreground leading-9! peer-disabled:opacity-50 md:text-sm"
                             >
                                 {suffix}
                             </span>

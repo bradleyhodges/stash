@@ -189,6 +189,7 @@ export interface IncomeState {
         href?: string;
         connectionId: string;
         name: string;
+        institutionName?: string | null;
         institutionLogo?: string | null;
         currency: string;
     }[];

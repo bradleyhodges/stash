@@ -1,135 +1,74 @@
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
-import type { ReactNode } from "react";
 import type { IncomeState } from "@/lib/income/types";
-import { dateLabel, money } from "@/lib/wealth/format";
 import { EmptyState } from "../../wealth/shared/empty-state";
-import {
-    Section,
-    SectionContent,
-    SectionHeader,
-} from "../../wealth/shared/section";
+import { Section, SectionContent } from "../../wealth/shared/section";
 import { TextLink } from "../../wealth/shared/text-link";
-import { ArchiveIncome } from "../shared/archive";
-import { payFrequencyLabel } from "../shared/pay-frequency";
 import { EmploymentForm } from "./employment-form";
-import { EmployerLogo } from "./employer-logo";
+import { EmploymentRow } from "./employment-row";
 
-export function EmploymentSection({
-    state,
-    heading,
-}: {
-    state: IncomeState;
-    heading: ReactNode;
-}) {
+export function EmploymentSection({ state }: { state: IncomeState }) {
     return (
-        <Section>
-            <SectionHeader>
-                {heading}
+        <section className="space-y-6">
+            <div className="flex items-center justify-between gap-6">
+                <h2 className="flex w-full items-center gap-2.5 font-bold text-[18px]! leading-tight tracking-tight">
+                    <span>Your employment</span>
+                </h2>
+
                 <EmploymentForm state={state} />
-            </SectionHeader>
-            <SectionContent>
-                {state.employments.length ? (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Employer</TableHead>
-                                <TableHead>Pay cycle</TableHead>
-                                <TableHead className="text-right">
-                                    Annual salary
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    Take-home per cycle
-                                </TableHead>
-                                <TableHead>
-                                    <span className="sr-only">Actions</span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {state.employments.map((row) => (
-                                <TableRow
-                                    key={row.id}
-                                    id={`employment-${row.id}`}
-                                    tabIndex={-1}
-                                    className="scroll-mt-6 target:bg-info-soft data-linked-record:bg-info-soft"
-                                >
-                                    <TableCell>
-                                        <div className="flex items-center gap-2">
-                                            <EmployerLogo
-                                                id={row.employerId}
-                                                domain={
-                                                    row.employer?.domain ??
-                                                    state.employers.find(
-                                                        (employer) =>
-                                                            employer.id ===
-                                                            row.employerId,
-                                                    )?.domain
-                                                }
-                                            />
-                                            <div className="font-medium">
-                                                {row.employerName ??
-                                                    "Employer not set"}
-                                            </div>
-                                        </div>
-                                        <div className="mt-1 text-kumo-subtle text-sm">
-                                            Since {dateLabel(row.startDate)} ·{" "}
-                                            {row.status.replaceAll("_", " ")}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        {payFrequencyLabel(row.payFrequency)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {row.annualSalary === null
-                                            ? "Not set"
-                                            : money(
-                                                  row.annualSalary,
-                                                  row.currency,
-                                              )}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {row.netPay === null
-                                            ? "Not set"
-                                            : money(row.netPay, row.currency)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex justify-end gap-1">
-                                            <EmploymentForm
-                                                state={state}
-                                                employment={row}
-                                            />
-                                            <ArchiveIncome
-                                                action="employment.archive"
-                                                id={row.id}
-                                                name={
-                                                    row.employerName ??
-                                                    "Employment"
-                                                }
-                                            />
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                ) : (
-                    <EmptyState
-                        title="Add your first employer"
-                        description="Record the pay cycle, salary and receiving account. Then add a matching rule so Stash can recognise salary deposits."
-                    />
-                )}
-                <p className="mt-4 text-kumo-subtle text-sm">
-                    Explore estimated take-home pay in{" "}
-                    <TextLink href="/planning">Planning & tax</TextLink>.
-                </p>
-            </SectionContent>
-        </Section>
+            </div>
+
+            <Section>
+                <SectionContent className="border-t-0! p-0!">
+                    {state.employments.length ? (
+                        <div
+                            data-slot="table"
+                            className="m-0! w-full rounded-lg bg-kumo-tint/50 [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                            style={
+                                {
+                                    "--cols-wide":
+                                        "minmax(220px,1.8fr) minmax(120px,200px) minmax(120px,180px) minmax(120px,200px) minmax(160px,200px) 45px",
+                                    "--row-h": "3rem",
+                                    "--cols-narrow": "minmax(0,1fr) auto",
+                                } as React.CSSProperties
+                            }
+                        >
+                            <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6">
+                                <span>Employer</span>
+                                <span>Status</span>
+                                <span>Pay cycle</span>
+                                <span>Annual salary</span>
+                                <span>Take-home per cycle</span>
+                                <span className="sr-only pr-5 text-right">
+                                    Actions
+                                </span>
+                            </div>
+
+                            <div className="w-full rounded-lg border border-kumo-line bg-kumo-base">
+                                {state.employments.map((row) => (
+                                    <EmploymentRow
+                                        key={`employment-${row.id}`}
+                                        employment={row}
+                                        employer={state.employers.find(
+                                            (employer) =>
+                                                employer.id === row.employerId,
+                                        )}
+                                        state={state}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <EmptyState
+                            title="Add your first employer"
+                            description="Record the pay cycle, salary and receiving account. Then add a matching rule so Stash can recognise salary deposits."
+                        />
+                    )}
+                </SectionContent>
+            </Section>
+
+            <p className="mt-4 text-kumo-subtle text-sm">
+                Explore estimated take-home pay in{" "}
+                <TextLink href="/planning">Planning & tax</TextLink>.
+            </p>
+        </section>
     );
 }

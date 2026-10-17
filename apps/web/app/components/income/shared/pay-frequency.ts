@@ -1,4 +1,6 @@
+import { capitalFirstChar } from "@repo/design-system/lib/utils";
 import type { PayFrequency } from "@/lib/income/types";
+
 export const payFrequencies: Record<PayFrequency, string> = {
     w: "weekly",
     "2w": "fortnightly",
@@ -12,4 +14,4 @@ export const payFrequencyLabel = (frequency: PayFrequency) =>
         ? "Twice a month"
         : frequency === "4w"
           ? "Every four weeks"
-          : payFrequencies[frequency];
+          : capitalFirstChar(payFrequencies[frequency]);

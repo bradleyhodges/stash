@@ -17,11 +17,13 @@ export function ViewTabsList({
     items,
     className,
     noScroller = false,
+    triggerClassName,
 }: {
     label: string;
     items: readonly { value: string; label: ReactNode; icon?: ReactNode }[];
     className?: string;
     noScroller?: boolean;
+    triggerClassName?: string;
 }) {
     return (
         <div
@@ -36,7 +38,7 @@ export function ViewTabsList({
                     <TabsTrigger
                         key={item.value}
                         value={item.value}
-                        className="h-9"
+                        className={cn("h-9", triggerClassName)}
                     >
                         {item.icon}
                         {item.label}

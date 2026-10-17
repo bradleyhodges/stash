@@ -5,6 +5,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconChevronDown } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
@@ -15,20 +16,36 @@ export function OptionalFields({
     title,
     description,
     children,
+    className,
+    triggerClassName,
+    contentClassName,
 }: {
     title: string;
     description?: string;
     children: ReactNode;
+    className?: string;
+    triggerClassName?: string;
+    contentClassName?: string;
 }) {
     const [open, setOpen] = useState(false);
+
     return (
         <Collapsible
             open={open}
             onOpenChange={setOpen}
             onInvalidCapture={() => flushSync(() => setOpen(true))}
-            className={`${motionStyles.disclosure} group rounded-lg border border-kumo-line`}
+            className={cn(
+                motionStyles.disclosure,
+                "group rounded-lg border border-kumo-line",
+                className,
+            )}
         >
-            <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+            <CollapsibleTrigger
+                className={cn(
+                    "flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden",
+                    triggerClassName,
+                )}
+            >
                 <span>
                     <span className="block font-medium text-base">{title}</span>
                     {description && (
@@ -37,14 +54,19 @@ export function OptionalFields({
                         </span>
                     )}
                 </span>
+
                 <IconChevronDown
                     className="size-4 shrink-0 text-kumo-subtle group-data-open:rotate-180"
                     aria-hidden="true"
                 />
             </CollapsibleTrigger>
+
             <CollapsibleContent
                 keepMounted
-                className="space-y-4 border-kumo-line border-t p-4"
+                className={cn(
+                    "space-y-4 border-kumo-line border-t p-4",
+                    contentClassName,
+                )}
             >
                 {children}
             </CollapsibleContent>

@@ -17,6 +17,7 @@ export function ArchiveAsset({
     trigger?: ReactElement;
 } & EntryDialogControl) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             {...dialogControl}

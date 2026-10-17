@@ -89,14 +89,11 @@ const sections = [
 ];
 export const SidebarNavigation = () => {
     const pathname = usePathname();
-    const active = getActiveNavigationHref(
-        pathname,
-        [
-            ...sections.flatMap((section) => section.items),
-            ...standaloneLinks
-        ],
-    );
-    
+    const active = getActiveNavigationHref(pathname, [
+        ...sections.flatMap((section) => section.items),
+        ...standaloneLinks,
+    ]);
+
     return (
         <SidebarContent
             role="navigation"

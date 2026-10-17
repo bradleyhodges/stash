@@ -320,6 +320,7 @@ const rentalDtoSchema = rentalInputSchema.safeExtend({
     propertyName: z.string(),
 });
 const accountDtoSchema = z.object({
+    institutionName: z.string().nullable().optional(),
     institutionLogo: z.string().nullable().optional(),
     id,
     href: recordHrefSchema.optional(),

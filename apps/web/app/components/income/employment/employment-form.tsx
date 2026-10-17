@@ -1,31 +1,45 @@
 "use client";
+
 import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import type { ReactElement } from "react";
+import { useState } from "react";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type { Employment, IncomeState } from "@/lib/income/types";
 import {
     EntryDialog,
     type EntryDialogControl,
 } from "../../wealth/forms/entry-dialog";
-import { AdditionalFields } from "./additional-fields";
+import { ViewTabsList, ViewTabsPanel } from "../../wealth/shared/view-tabs";
+import { BonusFields } from "./bonus-fields";
 import { EmployerFields } from "./employer-fields";
 import { EmployerLogo } from "./employer-logo";
 import { readEmployment } from "./input";
+import {
+    type EmploymentDialogSection,
+    employmentDialogSections,
+} from "./item-dialog-sections";
 import { PayFields } from "./pay-fields";
+import { TaxFields } from "./tax-fields";
+
 export function EmploymentForm({
     state: initialState,
     employment,
+    trigger,
     ...control
 }: {
     state: IncomeState;
     employment?: Employment;
+    trigger?: ReactElement;
 } & EntryDialogControl) {
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
     const save = useIncomeCommand();
+    const [section, setSection] = useState<EmploymentDialogSection>("employer");
     const employer =
         employment?.employer ??
         state.employers.find((row) => row.id === employment?.employerId);
+
     return (
         <EntryDialog
             url={recordHref("employment", employment?.id ?? "new")}
@@ -38,14 +52,15 @@ export function EmploymentForm({
                             id={employer?.id ?? employment.employerId}
                             domain={employer?.domain}
                         />
-                        Edit employment
+                        Edit {employment?.employerName ?? "Employment"}
                     </span>
                 ) : (
                     "Add employment"
                 )
             }
             trigger={
-                employment ? <Button variant="ghost">Edit</Button> : undefined
+                trigger ??
+                (employment ? <Button variant="ghost">Edit</Button> : undefined)
             }
             onSubmit={async (form, requestId) => {
                 const input = readEmployment(form, employer);
@@ -64,11 +79,60 @@ export function EmploymentForm({
                           },
                 );
             }}
+            tabsConfig={{
+                value: section,
+                onValueChange: setSection,
+            }}
+            tabsList={
+                <ViewTabsList
+                    label={"Add budget item"}
+                    items={Object.entries(employmentDialogSections).map(
+                        ([key, label]) => ({
+                            value: key,
+                            label: label,
+                        }),
+                    )}
+                    className="z-10 flex h-10.5 shrink-0"
+                    noScroller={true}
+                />
+            }
+            fieldsetClassName="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
         >
-            <EmployerFields employment={employment} employer={employer} />
-            <PayFields employment={employment} choices={choices} />
+            <ViewTabsPanel
+                key="employer"
+                value="employer"
+                className="space-y-5"
+                noWorkspaceStyles
+            >
+                <EmployerFields employment={employment} employer={employer} />
+            </ViewTabsPanel>
 
-            <AdditionalFields employment={employment} employer={employer} />
+            <ViewTabsPanel
+                key="pay"
+                value="pay"
+                className="space-y-5"
+                noWorkspaceStyles
+            >
+                <PayFields employment={employment} choices={choices} />
+            </ViewTabsPanel>
+
+            <ViewTabsPanel
+                key="bonus"
+                value="bonus"
+                className="space-y-5"
+                noWorkspaceStyles
+            >
+                <BonusFields employment={employment} />
+            </ViewTabsPanel>
+
+            <ViewTabsPanel
+                key="tax"
+                value="tax"
+                className="space-y-5"
+                noWorkspaceStyles
+            >
+                <TaxFields employment={employment} />
+            </ViewTabsPanel>
         </EntryDialog>
     );
 }

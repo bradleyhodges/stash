@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@repo/design-system/components/badge";
 import type { CalendarProps } from "@repo/design-system/components/calendar";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
@@ -67,10 +68,10 @@ export function Field({
                     )}
                 >
                     {label}
-                    {required && (
-                        <span className="font-semibold text-base text-red-600 leading-none dark:text-red-300">
-                            *
-                        </span>
+                    {!required && (
+                        <Badge variant="secondary" className="text-gray-500">
+                            Optional
+                        </Badge>
                     )}
                 </label>
 

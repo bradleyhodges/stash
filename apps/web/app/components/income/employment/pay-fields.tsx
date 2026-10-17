@@ -1,12 +1,18 @@
+"use client";
+
+import { SelectSeparator } from "@repo/design-system/components/select";
+import { useState } from "react";
 import type { useIncomeChoices } from "@/lib/income/client";
-import type { Employment } from "@/lib/income/types";
+import type { Employment, PayFrequency } from "@/lib/income/types";
 import { Field } from "../../wealth/forms/field";
 import { FormGrid, FormSection } from "../../wealth/forms/form-layout";
-import { MoneyField } from "../../wealth/forms/number-field";
-import { ListSelectField } from "../../wealth/forms/select-field";
+import { MoneyField, NumberField } from "../../wealth/forms/number-field";
+import { OptionalFields } from "../../wealth/forms/optional-fields";
+import { ListSelectField, SelectField } from "../../wealth/forms/select-field";
 import { AccountField } from "../shared/account-field";
 import { MoreIncomeChoices } from "../shared/choices";
 import { payFrequencies } from "../shared/pay-frequency";
+
 export function PayFields({
     employment,
     choices,
@@ -15,21 +21,27 @@ export function PayFields({
     choices: ReturnType<typeof useIncomeChoices>;
 }) {
     const state = choices.state;
+    const [payFrequency, setPayFrequency] = useState<PayFrequency>(
+        employment?.payFrequency ?? "2w",
+    );
+
     return (
-        <FormSection title="Regular pay">
+        <>
             <FormGrid>
                 <MoneyField
-                    allowCents={false}
                     name="annualSalary"
                     label="Annual salary before tax"
-                    required={false}
+                    allowCents={false}
+                    required
                     defaultValue={employment?.annualSalary ?? ""}
                     help="Enter the annual base salary from your contract, before tax. Exclude employer superannuation and bonus payments, which have their own fields under Additional details."
                 />
                 <MoneyField
                     name="netPay"
                     label="Take-home pay"
-                    required={false}
+                    forcedPrecision={2}
+                    allowCents={true}
+                    required
                     defaultValue={employment?.netPay ?? ""}
                     help="Use the net amount on a normal payslip for the selected pay cycle. You can leave this blank if you are unsure and explore an estimate in Planning & tax."
                 >
@@ -37,24 +49,91 @@ export function PayFields({
                         name="payFrequency"
                         label="Pay cycle"
                         showLabel={false}
-                        defaultValue={employment?.payFrequency ?? "2w"}
+                        value={payFrequency}
                         items={Object.entries(payFrequencies).map(
                             ([value, label]) => ({ label, value }),
                         )}
+                        onValueChange={(value) =>
+                            setPayFrequency(value as PayFrequency)
+                        }
                         className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
                     />
                 </MoneyField>
             </FormGrid>
 
-            <Field
-                name="nextPayDate"
-                label="Next pay date"
-                type="date"
-                defaultValue={employment?.nextPayDate ?? ""}
-                hint="Anchors your pay cycle in the bills calendar. For twice-monthly pay, set both pay days under Additional details. Take-home pay automatically flows into Budget."
-            />
+            <FormGrid>
+                <Field
+                    name="nextPayDate"
+                    label="Next pay date"
+                    type="date"
+                    defaultValue={employment?.nextPayDate ?? ""}
+                    aria-describedby="pay-fields-hint"
+                    required
+                />
+                <SelectField
+                    name="payDayOfWeek"
+                    label="Pay weekday"
+                    defaultValue={employment?.payDayOfWeek ?? ""}
+                    required={false}
+                >
+                    <option value="">Not set</option>
+
+                    <SelectSeparator />
+
+                    {[
+                        "Monday",
+                        "Tuesday",
+                        "Wednesday",
+                        "Thursday",
+                        "Friday",
+                        "Saturday",
+                        "Sunday",
+                    ].map((day, i) => (
+                        <option key={day} value={i}>
+                            {day}
+                        </option>
+                    ))}
+                </SelectField>
+            </FormGrid>
+
+            <p
+                id="pay-fields-hint"
+                className="-mt-3 text-kumo-subtle text-sm leading-5"
+            >
+                Anchors your pay cycle in the bills calendar. For twice-monthly
+                pay, set both pay days under Additional details. Take-home pay
+                automatically flows into Budget.
+            </p>
+
             <AccountField state={state} value={employment?.linkedAccountId} />
             <MoreIncomeChoices choices={choices} />
-        </FormSection>
+
+            {!["w", "2w", "4w"].includes(payFrequency) && (
+                <OptionalFields title="Additional details" className="-mx-3">
+                    <FormGrid>
+                        <NumberField
+                            name="payDayOfMonth"
+                            label="Pay day of month"
+                            min="1"
+                            max="31"
+                            decimals={0}
+                            defaultValue={employment?.payDayOfMonth ?? ""}
+                            disabled={["w", "2w", "4w"].includes(payFrequency)}
+                        />
+
+                        <NumberField
+                            name="secondPayDayOfMonth"
+                            label="Second monthly pay day"
+                            min="1"
+                            max="31"
+                            decimals={0}
+                            defaultValue={employment?.secondPayDayOfMonth ?? ""}
+                            hint="For twice-monthly pay, such as the 15th and 30th."
+                            disabled={["w", "2w", "4w"].includes(payFrequency)}
+                        />
+                    </FormGrid>
+                </OptionalFields>
+            )}
+        </>
     );
 }

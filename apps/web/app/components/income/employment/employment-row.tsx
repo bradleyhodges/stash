@@ -1,0 +1,74 @@
+import { cn } from "@repo/design-system/lib/utils";
+import type { IncomeState } from "@/lib/income/types";
+import { dateLabel, money } from "@/lib/wealth/format";
+import styles from "../../wealth/accounts/account-row.module.css";
+import { payFrequencyLabel } from "../shared/pay-frequency";
+import { EmployerLogo } from "./employer-logo";
+import { EmploymentActions } from "./employment-actions";
+import { EmploymentStatusBadge } from "./employment-status";
+
+export function EmploymentRow({
+    key,
+    employment,
+    employer,
+    state,
+}: {
+    key: string;
+    employment: IncomeState["employments"][number];
+    employer?: IncomeState["employers"][number] | undefined;
+    state: IncomeState;
+}) {
+    return (
+        <div
+            className="relative border-b border-b-kumo-line/60 last:border-0"
+            key={key}
+        >
+            <div
+                className={cn(
+                    "group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base text-body transition-colors xl:gap-6",
+                    styles.row,
+                )}
+            >
+                <span className="space-1.5 flex min-w-0 items-center gap-2">
+                    <EmployerLogo
+                        id={employment.employerId}
+                        domain={employment.employer?.domain ?? employer?.domain}
+                    />
+                    <div className="wrap-break-word flex flex-col gap-1 font-medium">
+                        <span className="truncate text-ellipsis leading-none">
+                            {employment.employerName ?? "Employer not set"}
+                        </span>
+
+                        <span className="truncate text-ellipsis font-normal text-kumo-subtle text-sm leading-none">
+                            Since {dateLabel(employment.startDate)}
+                        </span>
+                    </div>
+                </span>
+
+                <span className="flex items-center gap-1 font-medium leading-none">
+                    <EmploymentStatusBadge status={employment.status} />
+                </span>
+
+                <span className="hidden font-medium xl:block">
+                    {payFrequencyLabel(employment.payFrequency)}
+                </span>
+
+                <span className="hidden text-kumo-subtle xl:block">
+                    {employment.annualSalary === null
+                        ? "Not set"
+                        : money(employment.annualSalary, employment.currency)}
+                </span>
+
+                <span className="hidden text-kumo-subtle xl:block">
+                    {employment.netPay === null
+                        ? "Not set"
+                        : money(employment.netPay, employment.currency)}
+                </span>
+
+                <div className="flex justify-end gap-1">
+                    <EmploymentActions employment={employment} state={state} />
+                </div>
+            </div>
+        </div>
+    );
+}
