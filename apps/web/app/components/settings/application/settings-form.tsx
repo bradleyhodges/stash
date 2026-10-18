@@ -15,6 +15,7 @@ import { ViewTabsList } from "../../wealth/shared/view-tabs";
 import { useSettingsAction } from "../shared/use-settings-action";
 import { ActivityPanel } from "./activity-panel";
 import { GeneralFields } from "./general-fields";
+import { LogsPanel } from "./logs-panel";
 import type { CredentialDraft } from "./provider-types";
 import { ProvidersPanel } from "./providers-panel";
 import type { ApplicationSections } from "./sections";
@@ -108,6 +109,7 @@ export function SettingsForm({
                             },
                             { value: "users", label: "Users" },
                             { value: "activity", label: "Activity" },
+                            { value: "logs", label: "Application logs" },
                         ]}
                     />
 
@@ -205,6 +207,9 @@ export function SettingsForm({
                     </TabsContent>
                     <TabsContent value="activity" className="space-y-6">
                         <ActivityPanel state={state} sections={sections} />
+                    </TabsContent>
+                    <TabsContent value="logs">
+                        {tab === "logs" && <LogsPanel />}
                     </TabsContent>
                 </Tabs>
             </div>

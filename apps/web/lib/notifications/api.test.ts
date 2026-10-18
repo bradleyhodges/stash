@@ -1,6 +1,10 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@repo/observability/server", () => ({
+    applicationLogger: () => ({ info: vi.fn() }),
+}));
+
 const mocks = vi.hoisted(() => ({
     user: vi.fn(),
     read: vi.fn(),

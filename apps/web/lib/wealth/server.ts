@@ -12,6 +12,7 @@ import { readWealth } from "@repo/database/wealth/read";
 import type { WealthReadScope } from "@repo/database/wealth/scopes";
 import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
+import { applicationLogger } from "@repo/observability/server";
 import { wealthStateSchema } from "./schemas";
 import { WealthAccessError } from "./security";
 import type { WealthCommand, WealthResult, WealthState } from "./types";
@@ -45,6 +46,7 @@ export async function requireWealthUser(): Promise<string> {
 
 /** Diagnostics deliberately omit SQL messages, request bodies, identifiers and financial values. */
 export function reportWealthFailure(operation: string, code?: string): void {
+    applicationLogger().error("wealth.failed", { operation, code });
     captureSentryException(new Error(`Wealth ${operation} failed`), {
         tags: { feature: "wealth", operation, code: code ?? "unknown" },
     });

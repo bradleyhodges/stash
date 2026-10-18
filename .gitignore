@@ -68,6 +68,8 @@ next-env.d.ts
 ### Node ###
 # Logs
 logs
+!apps/web/app/api/admin/logs/
+!apps/web/app/api/admin/logs/route.ts
 *.log
 lerna-debug.log*
 

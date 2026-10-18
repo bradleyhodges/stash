@@ -1,0 +1,174 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { constants, type Stats } from "node:fs";
+import { lstat, open } from "node:fs/promises";
+import { join } from "node:path";
+import {
+    type LogConfiguration,
+    logConfiguration,
+    logFilename,
+} from "./log-config";
+import { type ApplicationLogPage, parseLogEntry } from "./log-record";
+
+const readBytes = 64 * 1024;
+const rowLimit = 100;
+interface Cursor {
+    file: string;
+    offset: number;
+}
+export class InvalidLogCursor extends Error {}
+
+function identity(stat: Stats) {
+    return createHash("sha256")
+        .update(`${stat.dev}:${stat.ino}:${stat.birthtimeMs}`)
+        .digest("base64url")
+        .slice(0, 24);
+}
+function encode(cursor: Cursor) {
+    return Buffer.from(JSON.stringify(cursor)).toString("base64url");
+}
+function decode(value: string | null): Cursor | null {
+    if (value === null) return null;
+    if (value.length > 200 || !/^[A-Za-z0-9_-]+$/.test(value))
+        throw new InvalidLogCursor();
+    try {
+        const parsed = JSON.parse(
+            Buffer.from(value, "base64url").toString("utf8"),
+        );
+        if (
+            !parsed ||
+            typeof parsed.file !== "string" ||
+            !/^[A-Za-z0-9_-]{24}$/.test(parsed.file) ||
+            !Number.isSafeInteger(parsed.offset) ||
+            parsed.offset < 0 ||
+            Object.keys(parsed).length !== 2
+        )
+            throw new InvalidLogCursor();
+        return parsed as Cursor;
+    } catch {
+        throw new InvalidLogCursor();
+    }
+}
+
+/** Reads only fixed application log names; cursors never contain filesystem paths. */
+export async function readApplicationLogs(
+    cursorValue: string | null,
+    signal: AbortSignal,
+    configuration: LogConfiguration = logConfiguration(),
+): Promise<ApplicationLogPage> {
+    const cursor = decode(cursorValue);
+    const empty = (state: ApplicationLogPage["state"]): ApplicationLogPage => ({
+        entries: [],
+        cursor: cursorValue,
+        reset: false,
+        hasMore: false,
+        state,
+    });
+    if (!configuration.fileEnabled) return empty("unavailable");
+    signal.throwIfAborted();
+    const files: { index: number; file: string; size: number }[] = [];
+    for (let index = 0; index < configuration.maxFiles; index++) {
+        signal.throwIfAborted();
+        try {
+            const stat = await lstat(
+                join(configuration.directory, logFilename(index)),
+            );
+            if (stat.isSymbolicLink() || !stat.isFile())
+                return empty("unavailable");
+            files.push({ index, file: identity(stat), size: stat.size });
+        } catch (error) {
+            if (
+                !(
+                    error &&
+                    typeof error === "object" &&
+                    "code" in error &&
+                    error.code === "ENOENT"
+                )
+            )
+                return empty("unavailable");
+        }
+    }
+    if (!files.length) return empty("empty");
+    let selected = cursor
+        ? files.find((file) => file.file === cursor.file)
+        : files[0];
+    let reset = !!cursor && (!selected || cursor.offset > selected.size);
+    selected ??= files[0];
+    if (!selected) return empty("empty");
+    let offset =
+        cursor && !reset
+            ? cursor.offset
+            : Math.max(0, selected.size - readBytes);
+    if (cursor && !reset && offset === selected.size && selected.index > 0) {
+        const index = selected.index;
+        const newer = files.filter((file) => file.index < index).at(-1);
+        if (newer) {
+            selected = newer;
+            offset = 0;
+        }
+    }
+    const path = join(configuration.directory, logFilename(selected.index));
+    const handle = await open(
+        path,
+        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
+    try {
+        const stat = await handle.stat();
+        if (!stat.isFile()) return empty("unavailable");
+        if (identity(stat) !== selected.file)
+            return {
+                ...empty("ready"),
+                reset: true,
+                cursor: null,
+                hasMore: true,
+            };
+        if (offset > stat.size) {
+            offset = 0;
+            reset = true;
+        }
+        const buffer = Buffer.alloc(Math.min(readBytes, stat.size - offset));
+        signal.throwIfAborted();
+        const { bytesRead } = await handle.read(
+            buffer,
+            0,
+            buffer.length,
+            offset,
+        );
+        signal.throwIfAborted();
+        let start = 0;
+        if ((!cursor || reset) && offset > 0) {
+            const firstNewline = buffer.indexOf(10, 0);
+            start = firstNewline < 0 ? bytesRead : firstNewline + 1;
+        }
+        const entries: ApplicationLogPage["entries"] = [];
+        let consumed = start;
+        while (start < bytesRead && entries.length < rowLimit) {
+            const end = buffer.indexOf(10, start);
+            if (end < 0 || end >= bytesRead) break;
+            try {
+                const entry = parseLogEntry(
+                    JSON.parse(buffer.toString("utf8", start, end)),
+                    `${selected.file}:${offset + start}`,
+                );
+                if (entry) entries.push(entry);
+            } catch {
+                /* Incomplete or foreign records are never returned to the browser. */
+            }
+            start = end + 1;
+            consumed = start;
+        }
+        // Skip oversized foreign records rather than pinning the tail to one line forever.
+        if (consumed === 0 && bytesRead === readBytes) consumed = bytesRead;
+        const position = offset + consumed;
+        return {
+            entries,
+            cursor: encode({ file: selected.file, offset: position }),
+            reset,
+            hasMore:
+                (position < stat.size && consumed > 0) || selected.index > 0,
+            state: stat.size || entries.length ? "ready" : "empty",
+        };
+    } finally {
+        await handle.close();
+    }
+}

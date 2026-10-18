@@ -1,0 +1,97 @@
+import "server-only";
+import { mkdirSync } from "node:fs";
+import { createLogger, format, transports } from "winston";
+import {
+    type LogConfiguration,
+    logConfiguration,
+    logFilename,
+} from "./log-config";
+import {
+    type LogDetails,
+    type LogEvent,
+    type LogLevel,
+    logEvents,
+    safeLogDetails,
+} from "./log-record";
+
+/** One writer per log directory; stdout remains available when the mounted volume fails. */
+export function createApplicationLogger(
+    configuration: LogConfiguration = logConfiguration(),
+) {
+    const logger = createLogger({
+        level: configuration.level,
+        format: format.combine(format.timestamp(), format.json()),
+        transports: [new transports.Console()],
+        exitOnError: false,
+    });
+    let fileAvailable = configuration.fileEnabled;
+    const unavailable = () => {
+        fileAvailable = false;
+        process.stderr.write(
+            `${JSON.stringify({
+                timestamp: new Date().toISOString(),
+                level: "error",
+                event: "logs.unavailable",
+                message: logEvents["logs.unavailable"],
+            })}\n`,
+        );
+    };
+    logger.on(
+        "error",
+        (_error: unknown, transport?: InstanceType<typeof transports.File>) => {
+            unavailable();
+            if (transport instanceof transports.File) {
+                logger.remove(transport);
+                transport.close?.();
+            }
+        },
+    );
+    if (configuration.fileEnabled) {
+        try {
+            mkdirSync(configuration.directory, {
+                recursive: true,
+                mode: 0o700,
+            });
+            const file = new transports.File({
+                dirname: configuration.directory,
+                filename: logFilename(),
+                maxsize: configuration.maxBytes,
+                maxFiles: configuration.maxFiles,
+                tailable: true,
+                eol: "\n",
+                options: { flags: "a", mode: 0o600 },
+            });
+            logger.add(file);
+        } catch {
+            unavailable();
+        }
+    }
+    const write = (level: LogLevel, event: LogEvent, details?: LogDetails) => {
+        if (!Object.hasOwn(logEvents, event)) return;
+        logger.log(level, logEvents[event], {
+            event,
+            details: safeLogDetails(details),
+        });
+    };
+    return {
+        info: (event: LogEvent, details?: LogDetails) =>
+            write("info", event, details),
+        warn: (event: LogEvent, details?: LogDetails) =>
+            write("warn", event, details),
+        error: (event: LogEvent, details?: LogDetails) =>
+            write("error", event, details),
+        debug: (event: LogEvent, details?: LogDetails) =>
+            write("debug", event, details),
+        fileAvailable: () => fileAvailable,
+        logger,
+    };
+}
+
+const globalLogger = globalThis as typeof globalThis & {
+    stashApplicationLogger?: ReturnType<typeof createApplicationLogger>;
+};
+
+export function applicationLogger() {
+    globalLogger.stashApplicationLogger ??= createApplicationLogger();
+    return globalLogger.stashApplicationLogger;
+}

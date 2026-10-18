@@ -1,0 +1,181 @@
+import type { ApplicationLogPage } from "@repo/observability/log-record";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import { LogsPanel } from "../../app/components/settings/application/logs-panel";
+
+vi.mock("@repo/design-system/fonts", () => ({
+    font: { inter: { className: "font-inter" } },
+}));
+const fetchLogs = vi.fn();
+let root: Root;
+let container: HTMLDivElement;
+const page = (
+    changes: Partial<ApplicationLogPage> = {},
+): ApplicationLogPage => ({
+    state: "ready",
+    cursor: "next",
+    reset: false,
+    hasMore: false,
+    entries: [
+        {
+            id: "entry-1",
+            timestamp: "2026-10-18T12:00:00.000Z",
+            event: "application.started",
+            message: "Application server started",
+            level: "info",
+            details: { operation: "startup" },
+        },
+    ],
+    ...changes,
+});
+const respond = (value = page()) => ({
+    ok: true,
+    status: 200,
+    json: async () => value,
+});
+const flush = async () => {
+    await act(async () => {
+        await Promise.resolve();
+    });
+};
+const button = (label: string) =>
+    [...container.querySelectorAll("button")].find(
+        (element) => element.textContent === label,
+    );
+
+beforeAll(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+beforeEach(() => {
+    vi.useFakeTimers();
+    fetchLogs.mockReset();
+    vi.stubGlobal("fetch", fetchLogs);
+    Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: false,
+    });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
+const render = async () => {
+    await act(async () => root.render(<LogsPanel />));
+};
+
+describe("application log viewer", () => {
+    it("renders real entries and preserves the cursor through pause and resume", async () => {
+        fetchLogs.mockResolvedValue(respond());
+        await render();
+        expect(container.textContent).toContain("Application server started");
+        expect(container.querySelector("ol")?.getAttribute("aria-label")).toBe(
+            "Application log entries",
+        );
+        await act(async () => button("Pause updates")?.click());
+        await act(async () => vi.advanceTimersByTime(20_000));
+        expect(fetchLogs).toHaveBeenCalledTimes(1);
+        expect(container.textContent).toContain("Updates paused");
+        await act(async () => button("Resume updates")?.click());
+        expect(fetchLogs).toHaveBeenLastCalledWith(
+            "/api/admin/logs?cursor=next",
+            expect.any(Object),
+        );
+        expect(container.querySelectorAll("li")).toHaveLength(1);
+    });
+    it("shows loading, empty and storage-unavailable states", async () => {
+        let finish: (response: ReturnType<typeof respond>) => void = () => {};
+        fetchLogs.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                }),
+        );
+        await render();
+        expect(container.textContent).toContain("Loading logs");
+        finish(respond(page({ state: "empty", entries: [] })));
+        await flush();
+        expect(container.textContent).toContain(
+            "No server events have been recorded yet",
+        );
+        fetchLogs.mockResolvedValue(
+            respond(page({ state: "unavailable", entries: [] })),
+        );
+        await act(async () => vi.advanceTimersByTime(2000));
+        expect(container.textContent).toContain(
+            "mounted log folder is writable",
+        );
+        expect(button("Try again")).toBeDefined();
+    });
+    it("cancels on unmount and never overlaps a slow request", async () => {
+        fetchLogs.mockImplementation(() => new Promise(() => {}));
+        await render();
+        await act(async () => vi.advanceTimersByTime(10_000));
+        expect(fetchLogs).toHaveBeenCalledTimes(1);
+        const signal = fetchLogs.mock.calls[0]?.[1].signal as AbortSignal;
+        await act(async () => root.unmount());
+        expect(signal.aborted).toBe(true);
+        root = createRoot(container);
+    });
+    it("backs off after a connection failure and resumes automatically", async () => {
+        fetchLogs
+            .mockRejectedValueOnce(new Error("network"))
+            .mockResolvedValue(respond());
+        await render();
+        expect(container.textContent).toContain("Retrying automatically");
+        await act(async () => vi.advanceTimersByTime(4000));
+        expect(fetchLogs).toHaveBeenCalledTimes(2);
+        expect(container.textContent).toContain("Following new entries");
+    });
+    it("clears entries and stops polling when administrator access is revoked", async () => {
+        fetchLogs
+            .mockResolvedValueOnce(respond())
+            .mockResolvedValue({ ok: false, status: 403 });
+        await render();
+        await act(async () => vi.advanceTimersByTime(2000));
+        expect(container.textContent).toContain(
+            "Administrator access is required",
+        );
+        expect(container.querySelectorAll("li")).toHaveLength(0);
+        await act(async () => vi.advanceTimersByTime(30_000));
+        expect(fetchLogs).toHaveBeenCalledTimes(2);
+    });
+    it("pauses hidden tabs and replaces expired cursor entries", async () => {
+        fetchLogs
+            .mockResolvedValueOnce(respond())
+            .mockResolvedValue(respond(page({ reset: true, entries: [] })));
+        await render();
+        Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: true,
+        });
+        await act(async () =>
+            document.dispatchEvent(new Event("visibilitychange")),
+        );
+        await act(async () => vi.advanceTimersByTime(10_000));
+        expect(fetchLogs).toHaveBeenCalledTimes(1);
+        Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: false,
+        });
+        await act(async () =>
+            document.dispatchEvent(new Event("visibilitychange")),
+        );
+        expect(fetchLogs).toHaveBeenCalledTimes(2);
+        expect(container.textContent).toContain("Older entries have expired");
+        expect(container.querySelectorAll("li")).toHaveLength(0);
+    });
+});

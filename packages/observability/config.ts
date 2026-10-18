@@ -1,3 +1,4 @@
+import type { init } from "@sentry/nextjs";
 import { keys } from "./keys";
 
 export type ObservabilityApp = "api" | "portal" | "www" | (string & {});
@@ -48,10 +49,9 @@ type MutableSentryEvent = {
 type SentryEventHint = {
     originalException?: unknown;
 };
-
-type MutableSentrySpan = {
-    data?: Record<string, unknown>;
-};
+type SentrySpan = Parameters<
+    NonNullable<Parameters<typeof init>[0]["beforeSendSpan"]>
+>[0];
 
 const enrichEvent =
     (app: ObservabilityApp) =>
@@ -77,17 +77,15 @@ const enrichEvent =
         return event;
     };
 
-const enrichSpan =
-    (app: ObservabilityApp) =>
-    <TSpan extends MutableSentrySpan>(span: TSpan) => {
-        span.data = {
-            ...span.data,
-            "app.name": app,
-            "app.runtime": process.env.NEXT_RUNTIME || "browser",
-        };
-
-        return span;
+const enrichSpan = (app: ObservabilityApp) => (span: SentrySpan) => {
+    span.attributes = {
+        ...span.attributes,
+        "app.name": app,
+        "app.runtime": process.env.NEXT_RUNTIME || "browser",
     };
+
+    return span;
+};
 
 const getRuntimeEnvironment = () =>
     (isServerRuntime() ? env().SENTRY_ENVIRONMENT : undefined) ||

@@ -14,7 +14,7 @@ export function ApplicationContent({
 }) {
     const [page, setPage] = useState(1);
     const [tab, setTab] = useUrlTab({
-        values: ["general", "providers", "users", "activity"],
+        values: ["general", "providers", "users", "activity", "logs"],
         defaultValue: "general",
     });
     const query = useApplicationSettings(page);

@@ -5,6 +5,7 @@ import {
     updateAdminSettings,
     updateUserSettings,
 } from "@repo/notifications/store";
+import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
@@ -85,6 +86,9 @@ export function notificationRoute(admin: boolean) {
                                 "Check the settings",
                         );
                     await updateAdminSettings(id, input.data);
+                    applicationLogger().info("settings.updated", {
+                        operation: input.data.action,
+                    });
                 } else {
                     const input = notificationCommand.safeParse(body);
                     if (!input.success)

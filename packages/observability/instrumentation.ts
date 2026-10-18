@@ -21,7 +21,8 @@ export const initializeSentry = async (
 
         init({
             ...commonOptions,
-            profilesSampleRate,
+            profileSessionSampleRate: profilesSampleRate,
+            profileLifecycle: "trace",
             integrations,
         });
     }
