@@ -1,7 +1,6 @@
 import type { IncomeState } from "@/lib/income/types";
 import { EmptyState } from "../../wealth/shared/empty-state";
 import { Section, SectionContent } from "../../wealth/shared/section";
-import { TextLink } from "../../wealth/shared/text-link";
 import { EmploymentForm } from "./employment-form";
 import { EmploymentRow } from "./employment-row";
 
@@ -64,11 +63,6 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                     )}
                 </SectionContent>
             </Section>
-
-            <p className="mt-4 text-kumo-subtle text-sm">
-                Explore estimated take-home pay in{" "}
-                <TextLink href="/planning">Planning & tax</TextLink>.
-            </p>
         </section>
     );
 }

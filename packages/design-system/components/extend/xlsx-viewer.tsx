@@ -941,7 +941,7 @@ function WorkbookStandaloneToolbar({
         <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-b bg-background px-3 py-2">
             <TooltipProvider>
                 <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
-                    {toolbarActions ? <>{toolbarActions}</> : null}
+                    {toolbarActions ? toolbarActions : null}
                     {showUploadButton ? (
                         <>
                             {toolbarActions ? (

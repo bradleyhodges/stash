@@ -1090,7 +1090,6 @@ function CommentComposer({
         <div className="space-y-1.5">
             <textarea
                 value={value}
-                autoFocus={autoFocus}
                 rows={2}
                 placeholder={placeholder}
                 onChange={(event) => setValue(event.target.value)}

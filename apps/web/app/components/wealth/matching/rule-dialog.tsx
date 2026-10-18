@@ -15,7 +15,6 @@ import {
     Button,
     type ButtonProps,
 } from "@repo/design-system/components/kumo/components/button";
-import { Separator } from "@repo/design-system/components/separator";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGitCompare, IconHelp } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";

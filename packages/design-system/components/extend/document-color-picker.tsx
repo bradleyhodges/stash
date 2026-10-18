@@ -366,7 +366,6 @@ function SaturationValueArea({
         >
             <canvas
                 ref={canvasRef}
-                aria-hidden="true"
                 width={168}
                 height={168}
                 className="pointer-events-none absolute inset-0 size-full rounded-[inherit]"

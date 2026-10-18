@@ -228,7 +228,7 @@ export function EmployerFields({
                     <FormGrid
                         className={cn(
                             "flex! w-fit grow-0 flex-row items-center gap-1",
-                            "peer z-5 h-[37px]! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+                            "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
                         )}
                     >
                         <NumberField

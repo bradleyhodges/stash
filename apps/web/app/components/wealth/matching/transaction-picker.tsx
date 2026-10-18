@@ -22,7 +22,6 @@ import {
     IconWand,
 } from "@tabler/icons-react";
 import { AnimatePresence } from "framer-motion";
-import { Span } from "next/dist/trace";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import {
@@ -223,7 +222,7 @@ function PaymentChoices({
 }) {
     const [search, setSearch] = useState("");
     const [queryText, setQueryText] = useState("");
-    const [dataReady, setDataReady] = useState(false);
+    const [_dataReady, setDataReady] = useState(false);
     useEffect(() => {
         const timer = setTimeout(() => setQueryText(search.trim()), 250);
         return () => clearTimeout(timer);
