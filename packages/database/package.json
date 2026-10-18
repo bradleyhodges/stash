@@ -15,9 +15,7 @@
         "db-types": "npx supabase gen types --lang=typescript --project-id povjzlybledcbjhiqwup --schema public,realtime,storage,pgmq_public > types/supabase.ts && pnpm format",
         "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
-        "typecheck": "tsc --noEmit --emitDeclarationOnly false",
-        "compile:suburbs": "tsx ./scripts/compile-suburbs.ts",
-        "compile:holidays": "tsx ./scripts/compile-holidays.ts"
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
         "@repo/txn-merchant": "workspace:*",
