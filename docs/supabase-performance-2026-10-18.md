@@ -2,6 +2,8 @@
 
 Date: 18 October 2026. Branch: `master`.
 
+The [API read efficiency follow-up](api-read-efficiency-2026-10-18.md) narrows these reads further and records live before/after payload comparisons. Vehicle artwork now uses a separate `vehicles` scope; other portfolio scopes retain the financial inputs without the image bytes.
+
 The database migration is applied to the linked Supabase project. Application changes are committed locally and have not been deployed or pushed by this task. Other work already in progress in the checkout was preserved.
 
 ## Findings and changes
