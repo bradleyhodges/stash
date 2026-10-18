@@ -25,6 +25,10 @@ vi.mock("framer-motion", () => ({
     },
 }));
 
+vi.mock("framer-motion/m", () => ({
+    div: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+
 vi.mock("recharts", async (importOriginal) => ({
     ...(await importOriginal<typeof import("recharts")>()),
     ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
