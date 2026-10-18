@@ -25,7 +25,8 @@
         "clean": "git clean -xdf node_modules",
         "postinstall": "npx patch-package -y",
         "deepsec-scan": "cd .deepsec && pnpm deepsec scan",
-        "doctor": "npx react-doctor@latest"
+        "doctor": "npx react-doctor@latest",
+        "knip": "knip"
     },
     "devDependencies": {
         "@auto-it/first-time-contributor": "^11.3.6",
@@ -35,6 +36,7 @@
         "@turbo/gen": "^2.10.8",
         "@types/node": "^26.1.2",
         "concurrently": "^10.0.4",
+        "knip": "^6.41.0",
         "portless": "^0.15.5",
         "prettier": "^3.9.6",
         "prettier-plugin-tailwindcss": "^0.8.1",
