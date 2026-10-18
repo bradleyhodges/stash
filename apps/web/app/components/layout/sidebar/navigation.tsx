@@ -32,6 +32,7 @@ import {
 } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
+import { NavigationLinkProvider } from "@/app/providers/navigation-links";
 import { getActiveNavigationHref } from "./navigation-state";
 
 const standaloneLinks = [
@@ -87,7 +88,13 @@ const sections = [
         ],
     },
 ];
-export const SidebarNavigation = () => {
+export const SidebarNavigation = () => (
+    <NavigationLinkProvider>
+        <SidebarNavigationContent />
+    </NavigationLinkProvider>
+);
+
+const SidebarNavigationContent = () => {
     const pathname = usePathname();
     const active = getActiveNavigationHref(pathname, [
         ...sections.flatMap((section) => section.items),
