@@ -40,19 +40,33 @@ export function useIncome(page = 1, watchStripe = false) {
 }
 
 /** Form references paginate independently from the visible configuration table. */
-export function useIncomeChoices(state: IncomeState) {
+export function useIncomeChoices(
+    state: IncomeState,
+    scope: "all" | "employment" | "rental" = "all",
+) {
+    const pageInfo = (value: IncomeState) =>
+        scope === "all"
+            ? Object.values(value.pagination)
+            : scope === "rental"
+              ? [value.pagination.accounts, value.pagination.properties]
+              : [value.pagination.accounts];
+    const limit = pageInfo(state)[0].limit;
     const query = useInfiniteQuery({
-        queryKey: ["income", "choices"],
+        // A detail response omits unrelated collections and must not seed their shared cache.
+        queryKey: ["income", "choices", scope, limit],
         queryFn: ({ signal, pageParam }) =>
-            read<IncomeState>(`/api/income?page=${pageParam}`, signal),
+            read<IncomeState>(
+                `/api/income?page=${pageParam}&limit=${limit}`,
+                signal,
+            ),
         initialPageParam: 1,
         initialData:
-            state.pagination.employments.page === 1
+            pageInfo(state)[0].page === 1
                 ? { pages: [state], pageParams: [1] }
                 : undefined,
         getNextPageParam: (last) =>
-            Object.values(last.pagination).some((page) => page.hasMore)
-                ? last.pagination.employments.page + 1
+            pageInfo(last).some((page) => page.hasMore)
+                ? pageInfo(last)[0].page + 1
                 : undefined,
         staleTime: 30_000,
         retry: false,

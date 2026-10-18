@@ -1,7 +1,8 @@
-/** Every scope retains the complete portfolio and summary; only supporting collections vary. */
+/** Every scope retains complete financial inputs; vehicle images are loaded only by all/vehicles. */
 export const WEALTH_READ_SCOPES = [
     "all",
     "portfolio",
+    "vehicles",
     "overview",
     "investments",
     "super",

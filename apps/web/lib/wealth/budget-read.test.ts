@@ -9,8 +9,12 @@ vi.mock("@repo/database/server", () => ({
 const testId = (seed: string) =>
     `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
 
-const bank = vi.hoisted(() => vi.fn().mockResolvedValue([]));
-vi.mock("@repo/database/wealth/accounts", () => ({ readBankAccounts: bank }));
+const bank = vi.hoisted(() =>
+    vi.fn().mockResolvedValue({ accounts: [], detailsByAccount: new Map() }),
+);
+vi.mock("@repo/database/wealth/accounts", () => ({
+    readBankAccountContext: bank,
+}));
 const matching = vi.hoisted(() =>
     vi.fn().mockResolvedValue({
         links: new Map(),
@@ -24,6 +28,18 @@ vi.mock("@repo/database/budget-matching/read", () => ({
 const { readBudgetPlan } = await import("@repo/database/budget/read");
 
 type Row = Record<string, unknown>;
+const field = (row: Row, column: string): unknown =>
+    column in row
+        ? row[column]
+        : column
+              .split(".")
+              .reduce<unknown>(
+                  (value, key) =>
+                      value && typeof value === "object"
+                          ? (value as Row)[key]
+                          : undefined,
+                  row,
+              );
 /** Test-only PostgREST adapter: filters and pagination are executed against mixed-ownership fixtures. */
 function client(tables: Record<string, Row[]>, fail?: string) {
     const ranges: [string, number][] = [];
@@ -37,15 +53,29 @@ function client(tables: Record<string, Row[]>, fail?: string) {
                 error: table === fail ? { code: "fixture_failure" } : null,
             });
             const query = {
-                select() {
+                select(columns: string) {
+                    if (
+                        table === "rental_income" &&
+                        columns.includes(
+                            "property!rental_income_property_id_fkey!inner",
+                        )
+                    )
+                        rows = rows.flatMap((row) => {
+                            const property = tables.property?.find(
+                                (candidate) =>
+                                    candidate.id === row.property_id &&
+                                    candidate.user === row.user,
+                            );
+                            return property ? [{ ...row, property }] : [];
+                        });
                     return query;
                 },
                 eq(column: string, value: unknown) {
-                    rows = rows.filter((r) => r[column] === value);
+                    rows = rows.filter((r) => field(r, column) === value);
                     return query;
                 },
                 is(column: string, value: unknown) {
-                    rows = rows.filter((r) => r[column] === value);
+                    rows = rows.filter((r) => field(r, column) === value);
                     return query;
                 },
                 in(column: string, values: unknown[]) {
@@ -140,17 +170,20 @@ describe("connected plan service queries", () => {
         );
     });
     it("preserves the account name while omitting sensitive account details", async () => {
-        bank.mockResolvedValueOnce([
-            {
-                id: testId("account"),
-                name: "Savings",
-                currency: "AUD",
-                type: "SAVINGS",
-                institution: "Bank",
-                number: "123456789",
-                balance: 123456,
-            },
-        ]);
+        bank.mockResolvedValueOnce({
+            accounts: [
+                {
+                    id: testId("account"),
+                    name: "Savings",
+                    currency: "AUD",
+                    type: "SAVINGS",
+                    institution: "Bank",
+                    number: "123456789",
+                    balance: 123456,
+                },
+            ],
+            detailsByAccount: new Map(),
+        });
         const plan = await readBudgetPlan("owner", "2026-10-09", client({}).db);
         expect(plan.accounts[0].name).toBe("Savings");
         expect(plan.accounts[0]).not.toHaveProperty("number");
@@ -252,7 +285,7 @@ describe("connected plan service queries", () => {
                 .filter(([table]) => table === "budget")
                 .map(([, offset]) => offset),
         ).toEqual([0, 500, 1000]);
-        expect(bank).toHaveBeenCalledWith("owner", db);
+        expect(bank).toHaveBeenCalledWith("owner", db, undefined, undefined);
     });
     it("fails visibly rather than returning partial totals if a source query fails", async () => {
         const { db } = client({}, "liability");

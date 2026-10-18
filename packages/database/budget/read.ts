@@ -1,20 +1,19 @@
 import "server-only";
 import { readBillMatchingProjection } from "../budget-matching/read";
-import { employerDto, employmentDto, rentalDto } from "../income/read";
+import { employmentDto, rentalDto } from "../income/read";
 import { readPayeeNames } from "../payees/read";
-import { collectRows, DomainError, queryTimeout } from "../query";
+import { DomainError } from "../query";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
-import { readTransactionCategories } from "../transactions/categories";
-import { readBankAccounts } from "../wealth/accounts";
 import { liabilityDto } from "../wealth/read";
 import type { Budget } from "../wealth/types";
 import type { SavingsAllocation } from "./allocation-types";
 import { allocateBudget } from "./allocations";
 import { budgetCategoryCatalogue } from "./categories";
 import { composeBudgetPlan } from "./compose";
-import { readBudgetEditor } from "./editor-read";
+import { readBudgetEditor, readBudgetRevision } from "./editor-read";
 import type { BudgetPriority } from "./editor-types";
 import { loanPayoffDetails } from "./loan-payoff";
+import { readBudgetPlanInputs } from "./plan-inputs";
 
 /** Complete, owner-scoped plan. Only cached bank balances are read; no provider calls or RPCs. */
 export async function readBudgetPlan(
@@ -25,154 +24,19 @@ export async function readBudgetPlan(
 ) {
     const client = db ?? (await createSupabaseServiceClient());
     const editor = await readBudgetEditor(client, user, signal);
-    const [
+    const {
         budgets,
         jobs,
         rentals,
-        properties,
         debts,
         accounts,
         assignments,
         allocations,
         goals,
         categories,
-        loanDetails,
-    ] = await Promise.all([
-        collectRows((from, to) =>
-            client
-                .from("budget")
-                .select("*")
-                .eq("user", user)
-                .is("deleted_at", null)
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        collectRows((from, to) =>
-            client
-                .from("employment")
-                .select("*")
-                .eq("user", user)
-                .is("deleted_at", null)
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        collectRows((from, to) =>
-            client
-                .from("rental_income")
-                .select("*")
-                .eq("user", user)
-                .is("deleted_at", null)
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        collectRows((from, to) =>
-            client
-                .from("property")
-                .select("id,name")
-                .eq("user", user)
-                .is("deleted_at", null)
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        collectRows((from, to) =>
-            client
-                .from("liability")
-                .select("*")
-                .eq("user", user)
-                .is("deleted_at", null)
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        readBankAccounts(user, client),
-        collectRows((from, to) =>
-            client
-                .from("budget_assignment")
-                .select("*")
-                .eq("user", user)
-                .order("source_key")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        collectRows((from, to) =>
-            client
-                .from("budget_allocation")
-                .select("*")
-                .eq("user", user)
-                .is("deleted_at", null)
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        collectRows((from, to) =>
-            client
-                .from("wealth_goal")
-                .select("*")
-                .eq("user", user)
-                .is("deleted_at", null)
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-        readTransactionCategories(user, client, signal),
-        collectRows((from, to) =>
-            client
-                .from("redbark_account_details")
-                .select(
-                    "account_id,payload,observed_at,redbark_account!redbark_account_details_user_redbark_id_account_id_fkey!inner(user,deleted_at)",
-                )
-                .eq("redbark_account.user", user)
-                .is("redbark_account.deleted_at", null)
-                .is("deleted_at", null)
-                .order("account_id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
-        ),
-    ]);
-    // Shared employer names are only accessible through this owner's employment references.
-    const ids = [
-        ...new Set(jobs.flatMap((job) => (job.employer ? [job.employer] : []))),
-    ];
-    const employers: ReturnType<typeof employerDto>[] = [];
-    for (let i = 0; i < ids.length; i += 50) {
-        const batch = ids.slice(i, i + 50);
-        const [privateRows, sharedRows] = await Promise.all([
-            collectRows((from, to) =>
-                client
-                    .from("employer")
-                    .select("*")
-                    .eq("user", user)
-                    .in("id", batch)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
-            ),
-            collectRows((from, to) =>
-                client
-                    .from("employer")
-                    .select("*")
-                    .is("user", null)
-                    .in("id", batch)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
-            ),
-        ]);
-        employers.push(
-            ...privateRows.map(employerDto),
-            ...sharedRows.map(employerDto),
-        );
-    }
-    const ownedProperties = new Map(
-        properties.map((p) => [p.id, p.name ?? "Property"]),
-    );
-    const detailsByAccount = new Map(
-        loanDetails.map((details) => [details.account_id, details]),
-    );
+        employers,
+        detailsByAccount,
+    } = await readBudgetPlanInputs(client, user, signal);
     const accountsById = new Map(
         accounts.map((account) => [account.id, account]),
     );
@@ -190,10 +54,9 @@ export async function readBudgetPlan(
                 }),
             ),
             employments: jobs.map((job) => employmentDto(job, employers)),
-            rentals: rentals.flatMap((r) => {
-                const property = ownedProperties.get(r.property_id);
-                return property === undefined ? [] : [rentalDto(r, property)];
-            }),
+            rentals: rentals.map((r) =>
+                rentalDto(r, r.property.name ?? "Property"),
+            ),
             liabilities: debts.map((loan) => {
                 const dto = liabilityDto(loan, accounts);
                 const details = detailsByAccount.get(loan.linked_account ?? "");
@@ -202,7 +65,7 @@ export async function readBudgetPlan(
                     payoff: loanPayoffDetails(
                         dto,
                         details?.payload,
-                        details?.observed_at,
+                        details?.observedAt,
                         loan.wealth_interest_rate ?? loan.interest_rate_annum,
                         accountsById.get(loan.linked_account ?? "")
                             ?.institution ?? null,
@@ -218,17 +81,12 @@ export async function readBudgetPlan(
         asOf,
     );
     const incomeAccounts = Object.fromEntries([
-        ...jobs.map((job) => {
-            const dto = employmentDto(job, employers);
-            return [`employment:${dto.id}`, dto.linkedAccountId] as const;
-        }),
-        ...rentals.map((rent) => {
-            const dto = rentalDto(
-                rent,
-                ownedProperties.get(rent.property_id) ?? "Property",
-            );
-            return [`rental:${dto.id}`, dto.linkedAccountId] as const;
-        }),
+        ...jobs.map(
+            (job) => [`employment:${job.id}`, job.linked_pay_account] as const,
+        ),
+        ...rentals.map(
+            (rent) => [`rental:${rent.id}`, rent.linked_account] as const,
+        ),
     ]);
     const payeeNames = await readPayeeNames(
         client,
@@ -293,15 +151,15 @@ export async function readBudgetPlan(
     const monthStart = `${asOf.slice(0, 7)}-01`;
     const nextMonth = new Date(`${monthStart}T00:00:00Z`);
     nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-    const [matching, latestEditor] = await Promise.all([
+    const [matching, latestRevision] = await Promise.all([
         readBillMatchingProjection(
             user,
             monthStart,
             nextMonth.toISOString().slice(0, 10),
         ),
-        readBudgetEditor(client, user, signal),
+        readBudgetRevision(client, user, signal),
     ]);
-    if (latestEditor.revision !== editor.revision)
+    if (latestRevision !== editor.revision)
         throw new DomainError(
             "Your budget changed while loading. Reload the plan.",
             409,

@@ -24,7 +24,10 @@ export function AssetsProvider({
     children: ReactNode;
 }) {
     const [page, setPage] = useState(1);
-    const query = useWealth(page, "portfolio");
+    const query = useWealth(
+        page,
+        kind === "vehicle" ? "vehicles" : "portfolio",
+    );
     const missingRecord = useLinkedRecord({
         prefix: kind,
         pagination: query.data?.pagination.assets,

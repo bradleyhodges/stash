@@ -34,6 +34,36 @@ const additionalTables = [
 
 function fixture(failedTable?: string) {
     const tables: Record<string, object[]> = {
+        vehicle: [
+            {
+                id: id(10),
+                deleted_at: null,
+                name: "Vehicle",
+                currency: "AUD",
+                loan_linked_liability: null,
+                registration_linked_budget: null,
+                insurance_linked_budget: null,
+                servicing_linked_budget: null,
+                wealth_purchase_value: null,
+                purchase_value: 0,
+                wealth_current_value: null,
+                current_value: 0,
+                valuation_date: date,
+                make: null,
+                model: null,
+                model_year: null,
+                build_year: null,
+                colour: null,
+                vin: null,
+                registration_number: null,
+                registration_state: null,
+                garaging_state: null,
+                average_annual_kms: null,
+                added_value_accessories: null,
+                condition: null,
+                image: "data:image/png;base64,c2FtcGxl",
+            },
+        ],
         holding: [1, 2].map((value) => ({
             id: id(value),
             name: `Holding ${value}`,
@@ -138,6 +168,7 @@ function fixture(failedTable?: string) {
         filters: Array<[string, string, unknown]>;
         range?: [number, number];
         counted: boolean;
+        columns: string;
     }> = [];
     const db = {
         from(table: string) {
@@ -145,18 +176,28 @@ function fixture(failedTable?: string) {
                 table,
                 filters: [],
                 counted: false,
+                columns: "*",
             };
             calls.push(call);
             const result = () => ({
-                data: (tables[table] ?? []).slice(
-                    call.range?.[0] ?? 0,
-                    call.range ? call.range[1] + 1 : undefined,
-                ),
+                data: (tables[table] ?? [])
+                    .slice(
+                        call.range?.[0] ?? 0,
+                        call.range ? call.range[1] + 1 : undefined,
+                    )
+                    .map((row) =>
+                        Object.fromEntries(
+                            Object.entries(row).filter(([key]) =>
+                                call.columns.split(",").includes(key),
+                            ),
+                        ),
+                    ),
                 count: tables[table]?.length ?? 0,
                 error: failedTable === table ? { code: "XX000" } : null,
             });
             const query = {
-                select: (_columns: string, options?: { count: string }) => {
+                select: (columns: string, options?: { count: string }) => {
+                    call.columns = columns;
                     call.counted = options?.count === "exact";
                     return query;
                 },
@@ -201,6 +242,7 @@ describe("wealth read scopes", () => {
         expect(calls.map((call) => call.table).sort()).toEqual(
             [...portfolioTables, ...additionalTables].sort(),
         );
+        expect(calls.every((call) => !call.columns.includes("*"))).toBe(true);
         expect(state.budgets).toHaveLength(1);
         expect(state.goals).toHaveLength(1);
         expect(state.trades[0].holdingName).toBe("Holding 1");
@@ -214,6 +256,7 @@ describe("wealth read scopes", () => {
 
     it.each([
         ["portfolio", []],
+        ["vehicles", []],
         ["overview", ["wealth_snapshot"]],
         ["investments", ["trade", "dividend"]],
         ["super", ["super_contribution"]],
@@ -241,6 +284,9 @@ describe("wealth read scopes", () => {
             expect(scoped.scope).toBe(scope);
             expect(scoped.summary).toEqual(all.summary);
             expect(scoped.summary.netWorth).toBe(130);
+            expect(scoped.assets[0].vehicle?.image).toBe(
+                scope === "vehicles" ? all.assets[0].vehicle?.image : null,
+            );
             expect(scoped.holdings).toHaveLength(1);
             expect(scoped.pagination.holdings).toEqual({
                 page: 1,
@@ -264,6 +310,11 @@ describe("wealth read scopes", () => {
                         "deleted_at",
                         null,
                     ]);
+                }
+                if (call.table === "vehicle") {
+                    expect(call.columns.split(",").includes("image")).toBe(
+                        scope === "vehicles",
+                    );
                 }
             }
             const optionalCollections = {

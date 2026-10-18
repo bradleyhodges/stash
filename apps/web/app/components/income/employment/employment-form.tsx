@@ -32,7 +32,7 @@ export function EmploymentForm({
     employment?: Employment;
     trigger?: ReactElement;
 } & EntryDialogControl) {
-    const choices = useIncomeChoices(initialState);
+    const choices = useIncomeChoices(initialState, "employment");
     const state = choices.state;
     const save = useIncomeCommand();
     const [section, setSection] = useState<EmploymentDialogSection>("employer");

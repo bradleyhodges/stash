@@ -16,7 +16,9 @@ export async function readBudgetEditor(
     const row = queryData(
         await client
             .from("budget_editor_state")
-            .select("*")
+            .select(
+                "revision,category_order,item_order,show_category_totals,show_cents,payday_source,visible_columns",
+            )
             .eq("user", user)
             .abortSignal(queryTimeout(signal))
             .maybeSingle(),
@@ -32,4 +34,21 @@ export async function readBudgetEditor(
             ? BUDGET_COLUMNS.filter((c) => row.visible_columns.includes(c))
             : [...DEFAULT_BUDGET_COLUMNS],
     };
+}
+
+/** Check a composed plan's revision without loading the editor's order arrays again. */
+export async function readBudgetRevision(
+    client: SupabaseClient,
+    user: string,
+    signal?: AbortSignal,
+): Promise<string> {
+    const row = queryData(
+        await client
+            .from("budget_editor_state")
+            .select("revision")
+            .eq("user", user)
+            .abortSignal(queryTimeout(signal))
+            .maybeSingle(),
+    );
+    return row?.revision ?? "initial";
 }

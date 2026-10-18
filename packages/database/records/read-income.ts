@@ -1,8 +1,10 @@
 import "server-only";
+import { readIncomeDetailChoices } from "../income/detail-choices";
+import { propertyDto } from "../income/dto";
+import { employerReferences, incomeEmployersQuery } from "../income/queries";
 import {
     employerDto,
     employmentDto,
-    readIncomeState,
     rentalDto,
     stripeDto,
 } from "../income/read";
@@ -12,40 +14,13 @@ import { ownedRecord, unavailable } from "./owned";
 import type { RecordDetail } from "./types";
 
 async function employer(db: SupabaseClient, user: string, id: string) {
-    const own = queryData(
-        await db
-            .from("employer")
-            .select("*")
+    const row = queryData(
+        await incomeEmployersQuery(db, user)
             .eq("id", id)
-            .eq("user", user)
-            .is("deleted_at", null)
             .abortSignal(queryTimeout())
             .maybeSingle(),
     );
-    if (own) return employerDto(own);
-    const reference = queryData(
-        await db
-            .from("employment")
-            .select("id")
-            .eq("user", user)
-            .eq("employer", id)
-            .is("deleted_at", null)
-            .limit(1)
-            .abortSignal(queryTimeout())
-            .maybeSingle(),
-    );
-    if (!reference) return null;
-    const shared = queryData(
-        await db
-            .from("employer")
-            .select("*")
-            .eq("id", id)
-            .is("user", null)
-            .is("deleted_at", null)
-            .abortSignal(queryTimeout())
-            .maybeSingle(),
-    );
-    return shared ? employerDto(shared) : null;
+    return row ? employerDto(row) : null;
 }
 
 export async function readIncomeRecord(
@@ -69,8 +44,12 @@ export async function readIncomeRecord(
     if (kind === "employment") {
         const row = await ownedRecord(db, "employment", user, id);
         const [state, company] = await Promise.all([
-            readIncomeState(user),
-            row.employer ? employer(db, user, row.employer) : null,
+            readIncomeDetailChoices(db, user, kind, row.linked_pay_account),
+            row.employer
+                ? employerReferences(db, user, [row.employer]).then((rows) =>
+                      rows[0] ? employerDto(rows[0]) : null,
+                  )
+                : null,
         ]);
         const record = employmentDto(row, company ? [company] : []);
         return {
@@ -90,7 +69,7 @@ export async function readIncomeRecord(
     }
     const row = await ownedRecord(db, "rental_income", user, id);
     const [state, property] = await Promise.all([
-        readIncomeState(user),
+        readIncomeDetailChoices(db, user, kind, row.linked_account),
         db
             .from("property")
             .select("id,name,currency")
@@ -110,11 +89,7 @@ export async function readIncomeRecord(
                 ...state.references,
                 rentals: [record, ...state.references.rentals],
                 properties: [
-                    {
-                        id: property.id,
-                        name: property.name ?? "Property",
-                        currency: property.currency,
-                    },
+                    propertyDto(property),
                     ...state.references.properties,
                 ],
             },

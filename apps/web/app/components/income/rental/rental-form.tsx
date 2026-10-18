@@ -28,7 +28,7 @@ export function RentalForm({
     state: IncomeState;
     rental?: RentalIncome;
 } & EntryDialogControl) {
-    const choices = useIncomeChoices(initialState);
+    const choices = useIncomeChoices(initialState, "rental");
     const state = choices.state;
     const properties =
         rental &&

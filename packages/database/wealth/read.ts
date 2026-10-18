@@ -3,10 +3,24 @@ import { collectRows, pageRows, queryData, queryTimeout } from "../query";
 import { toPublicId } from "../records/identifiers";
 import { recordHref, recordLink } from "../records/links";
 import { createSupabaseServiceClient, type SupabaseClient } from "../server";
-import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
 import { creditCardMinimum } from "./credit-card-minimum";
 import { resolveLoanTerms } from "./loan-terms";
+import {
+    HOLDING_COLUMNS,
+    type HoldingRow,
+    LIABILITY_COLUMNS,
+    type LiabilityRow,
+    OTHER_ASSET_COLUMNS,
+    type OtherAssetRow,
+    PROPERTY_COLUMNS,
+    type PropertyRow,
+    SUPER_ACCOUNT_COLUMNS,
+    type SuperAccountRow,
+    VEHICLE_COLUMNS,
+    VEHICLE_SUMMARY_COLUMNS,
+    type VehicleRow,
+} from "./rows";
 import type { WealthReadScope } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-details";
 import { calculateWealthSummary } from "./summary";
@@ -23,7 +37,7 @@ import {
 } from "./types";
 
 const defined = (value: string | null): value is string => value !== null;
-export function propertyAsset(row: Tables<"property">): Asset {
+export function propertyAsset(row: PropertyRow): Asset {
     return {
         id: row.id,
         kind: "property",
@@ -68,7 +82,7 @@ export function propertyAsset(row: Tables<"property">): Asset {
         },
     };
 }
-export function vehicleAsset(row: Tables<"vehicle">): Asset {
+export function vehicleAsset(row: VehicleRow): Asset {
     return {
         id: row.id,
         kind: "vehicle",
@@ -114,7 +128,7 @@ export function vehicleAsset(row: Tables<"vehicle">): Asset {
         },
     };
 }
-export function otherAsset(row: Tables<"other_asset">): Asset {
+export function otherAsset(row: OtherAssetRow): Asset {
     return {
         id: row.id,
         kind: "other",
@@ -144,7 +158,7 @@ export function otherAsset(row: Tables<"other_asset">): Asset {
     };
 }
 export function liabilityDto(
-    row: Tables<"liability">,
+    row: LiabilityRow,
     accounts: BankAccount[],
 ): Liability {
     const bank = accounts.find((a) => a.id === row.linked_account);
@@ -226,31 +240,47 @@ export function liabilityDto(
     return result;
 }
 /** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */
-export async function readPortfolio(userId: string, db: SupabaseClient) {
+export async function readPortfolio(
+    userId: string,
+    db: SupabaseClient,
+    { includeVehicleImages = true }: { includeVehicleImages?: boolean } = {},
+) {
     const [properties, vehicles, others, debts, accounts, holdings, supers] =
         await Promise.all([
             collectRows((a, b) =>
                 db
                     .from("property")
-                    .select("*")
+                    .select(PROPERTY_COLUMNS)
                     .eq("user", userId)
                     .order("id", { ascending: false })
                     .range(a, b)
                     .abortSignal(queryTimeout()),
             ),
-            collectRows((a, b) =>
-                db
-                    .from("vehicle")
-                    .select("*")
-                    .eq("user", userId)
-                    .order("id", { ascending: false })
-                    .range(a, b)
-                    .abortSignal(queryTimeout()),
-            ),
+            includeVehicleImages
+                ? collectRows((a, b) =>
+                      db
+                          .from("vehicle")
+                          .select(VEHICLE_COLUMNS)
+                          .eq("user", userId)
+                          .order("id", { ascending: false })
+                          .range(a, b)
+                          .abortSignal(queryTimeout()),
+                  )
+                : collectRows((a, b) =>
+                      db
+                          .from("vehicle")
+                          .select(VEHICLE_SUMMARY_COLUMNS)
+                          .eq("user", userId)
+                          .order("id", { ascending: false })
+                          .range(a, b)
+                          .abortSignal(queryTimeout()),
+                  ).then((rows) =>
+                      rows.map((row) => ({ ...row, image: null })),
+                  ),
             collectRows((a, b) =>
                 db
                     .from("other_asset")
-                    .select("*")
+                    .select(OTHER_ASSET_COLUMNS)
                     .eq("user", userId)
                     .order("id", { ascending: false })
                     .range(a, b)
@@ -259,7 +289,7 @@ export async function readPortfolio(userId: string, db: SupabaseClient) {
             collectRows((a, b) =>
                 db
                     .from("liability")
-                    .select("*")
+                    .select(LIABILITY_COLUMNS)
                     .eq("user", userId)
                     .order("id", { ascending: false })
                     .range(a, b)
@@ -269,7 +299,7 @@ export async function readPortfolio(userId: string, db: SupabaseClient) {
             collectRows((a, b) =>
                 db
                     .from("holding")
-                    .select("*")
+                    .select(HOLDING_COLUMNS)
                     .eq("user", userId)
                     .order("id", { ascending: false })
                     .range(a, b)
@@ -278,7 +308,7 @@ export async function readPortfolio(userId: string, db: SupabaseClient) {
             collectRows((a, b) =>
                 db
                     .from("super_account")
-                    .select("*")
+                    .select(SUPER_ACCOUNT_COLUMNS)
                     .eq("user", userId)
                     .order("id", { ascending: false })
                     .range(a, b)
@@ -296,13 +326,13 @@ export async function readPortfolio(userId: string, db: SupabaseClient) {
     );
 }
 export function portfolioFromRows(
-    properties: Tables<"property">[],
-    vehicles: Tables<"vehicle">[],
-    others: Tables<"other_asset">[],
-    debts: Tables<"liability">[],
+    properties: PropertyRow[],
+    vehicles: VehicleRow[],
+    others: OtherAssetRow[],
+    debts: LiabilityRow[],
     accounts: BankAccount[],
-    holdings: Tables<"holding">[],
-    supers: Tables<"super_account">[],
+    holdings: HoldingRow[],
+    supers: SuperAccountRow[],
 ) {
     const allAssets = [
         ...properties.map(propertyAsset),
@@ -374,11 +404,16 @@ export async function readWealth(
         snapshots,
         planning,
     ] = await Promise.all([
-        readPortfolio(userId, db),
+        readPortfolio(userId, db, {
+            includeVehicleImages: scope === "all" || scope === "vehicles",
+        }),
         scope === "all"
             ? db
                   .from("budget")
-                  .select("*", { count: "exact" })
+                  .select(
+                      "id,name,direction,amount,currency,frequency,next_due",
+                      { count: "exact" },
+                  )
                   .eq("user", userId)
                   .is("deleted_at", null)
                   .order("id", { ascending: false })
@@ -388,7 +423,10 @@ export async function readWealth(
         scope === "all" || scope === "goals"
             ? db
                   .from("wealth_goal")
-                  .select("*", { count: "exact" })
+                  .select(
+                      "id,name,currency,target_amount,saved_amount,target_date",
+                      { count: "exact" },
+                  )
                   .eq("user", userId)
                   .is("deleted_at", null)
                   .order("id", { ascending: false })
@@ -398,7 +436,9 @@ export async function readWealth(
         scope === "all" || scope === "investments"
             ? db
                   .from("trade")
-                  .select("*", { count: "exact" })
+                  .select("id,holding_id,side,units,price,fees,date", {
+                      count: "exact",
+                  })
                   .eq("user", userId)
                   .order("id", { ascending: false })
                   .range(from, to)
@@ -407,7 +447,9 @@ export async function readWealth(
         scope === "all" || scope === "investments"
             ? db
                   .from("dividend")
-                  .select("*", { count: "exact" })
+                  .select("id,holding_id,amount,franking,withheld,date", {
+                      count: "exact",
+                  })
                   .eq("user", userId)
                   .order("id", { ascending: false })
                   .range(from, to)
@@ -416,7 +458,9 @@ export async function readWealth(
         scope === "all" || scope === "super"
             ? db
                   .from("super_contribution")
-                  .select("*", { count: "exact" })
+                  .select("id,account_id,type,amount,tax,date", {
+                      count: "exact",
+                  })
                   .eq("user", userId)
                   .order("id", { ascending: false })
                   .range(from, to)
@@ -425,7 +469,9 @@ export async function readWealth(
         scope === "all" || scope === "history"
             ? db
                   .from("liability_payment")
-                  .select("*", { count: "exact" })
+                  .select("id,liability_id,principal,interest,fees,date", {
+                      count: "exact",
+                  })
                   .eq("user", userId)
                   .order("id", { ascending: false })
                   .range(from, to)
@@ -434,7 +480,7 @@ export async function readWealth(
         scope === "all" || scope === "history"
             ? db
                   .from("asset_valuation")
-                  .select("*", { count: "exact" })
+                  .select("id,asset_id,kind,value,date", { count: "exact" })
                   .eq("user", userId)
                   .order("id", { ascending: false })
                   .range(from, to)
@@ -443,7 +489,10 @@ export async function readWealth(
         scope === "all" || scope === "overview" || scope === "history"
             ? db
                   .from("wealth_snapshot")
-                  .select("*", { count: "exact" })
+                  .select(
+                      "capture_kind,created_at,details,id,date,currency,assets,liabilities,super,excluded_currencies,incomplete",
+                      { count: "exact" },
+                  )
                   .eq("user", userId)
                   .order("id", { ascending: false })
                   .range(from, to)
@@ -452,7 +501,9 @@ export async function readWealth(
         scope === "all" || scope === "planning"
             ? db
                   .from("wealth_planning")
-                  .select("*")
+                  .select(
+                      "annual_income,annual_expenses,retirement_age,current_age,expected_return,inflation,withdrawal_rate,include_super",
+                  )
                   .eq("user", userId)
                   .abortSignal(queryTimeout())
                   .maybeSingle()

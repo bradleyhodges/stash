@@ -28,6 +28,7 @@ function client() {
     return {
         from(table: string) {
             const filters: ((row: Row) => boolean)[] = [];
+            const embedded = new Map<string, unknown>();
             let from = 0,
                 to = Number.POSITIVE_INFINITY;
             const value = (row: Row, column: string) =>
@@ -45,16 +46,53 @@ function client() {
                     .filter((row) => filters.every((filter) => filter(row)))
                     .slice(from, to + 1),
                 error: databaseError ? { code: databaseError } : null,
+                count: (rows[table] ?? []).filter((row) =>
+                    filters.every((filter) => filter(row)),
+                ).length,
             });
             const query = {
                 select: () => query,
                 eq(column: string, expected: unknown) {
                     calls.push({ table, column, value: expected });
+                    if (column.startsWith("employment.")) {
+                        embedded.set(column, expected);
+                        return query;
+                    }
                     filters.push((row) => value(row, column) === expected);
                     return query;
                 },
                 is(column: string, expected: unknown) {
+                    if (column.startsWith("employment.")) {
+                        embedded.set(column, expected);
+                        return query;
+                    }
                     filters.push((row) => value(row, column) === expected);
+                    return query;
+                },
+                or(condition: string) {
+                    const owner = JSON.parse(
+                        condition.slice("user.eq.".length).split(",")[0],
+                    ) as string;
+                    filters.push(
+                        (row) =>
+                            row.user === owner ||
+                            (row.user === null &&
+                                (!condition.includes(
+                                    "employment.not.is.null",
+                                ) ||
+                                    (rows.employment ?? []).some(
+                                        (job) =>
+                                            job.employer === row.id &&
+                                            job.user ===
+                                                embedded.get(
+                                                    "employment.user",
+                                                ) &&
+                                            job.deleted_at ===
+                                                embedded.get(
+                                                    "employment.deleted_at",
+                                                ),
+                                    ))),
+                    );
                     return query;
                 },
                 order: () => query,
@@ -295,18 +333,15 @@ describe("direct financial record lookup", () => {
         ).rejects.toMatchObject({ status: 404 });
     });
 
-    it.each([
-        "",
-        ".",
-        "..",
-        "a".repeat(129),
-        "bad\u0000id",
-    ])("rejects malformed IDs before querying: %s", async (id) => {
-        await expect(
-            readRecord("owner", "goal", id, client()),
-        ).rejects.toMatchObject({ status: 404 });
-        expect(calls).toHaveLength(0);
-    });
+    it.each(["", ".", "..", "a".repeat(129), "bad\u0000id"])(
+        "rejects malformed IDs before querying: %s",
+        async (id) => {
+            await expect(
+                readRecord("owner", "goal", id, client()),
+            ).rejects.toMatchObject({ status: 404 });
+            expect(calls).toHaveLength(0);
+        },
+    );
 
     it("treats malformed database IDs as unavailable, but preserves service failures", async () => {
         databaseError = "22P02";

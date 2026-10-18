@@ -51,7 +51,7 @@ export async function readRecord(
             return {
                 kind,
                 record,
-                liabilities: await readAssetLoanOptions(user),
+                liabilities: await readAssetLoanOptions(user, db),
             };
         }
         case "liability": {
