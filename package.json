@@ -1,7 +1,6 @@
 {
     "name": "stash-app",
     "version": "4.2.16",
-    "private": true,
     "apps": {
         "apps/www": {
             "name": "stash"
@@ -50,7 +49,19 @@
         "typed-query-selector": "^2.12.2",
         "typescript": "^7.0.2",
         "ultracite": "^7.10.0",
-        "vercel": "^58.4.4"
+        "vercel": "^58.4.4",
+        "@semantic-release/changelog": "^7.0.0",
+        "@semantic-release/commit-analyzer": "^13.0.1",
+        "@semantic-release/git": "^11.0.1",
+        "@semantic-release/github": "^12.0.9",
+        "@semantic-release/npm": "^13.1.5",
+        "@semantic-release/release-notes-generator": "^14.1.1",
+        "gzip-size": "^7.0.0",
+        "mkdirp": "^3.0.1",
+        "patch-package": "^8.0.1",
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8",
+        "sherif": "^1.13.0"
     },
     "engines": {
         "node": ">=18"
@@ -79,17 +90,5 @@
         "utf-8-validate": true
     },
     "type": "module",
-    "dependencies": {
-        "@semantic-release/changelog": "^7.0.0",
-        "@semantic-release/commit-analyzer": "^13.0.1",
-        "@semantic-release/git": "^11.0.1",
-        "@semantic-release/github": "^12.0.9",
-        "@semantic-release/npm": "^13.1.5",
-        "@semantic-release/release-notes-generator": "^14.1.1",
-        "gzip-size": "^7.0.0",
-        "mkdirp": "^3.0.1",
-        "patch-package": "^8.0.1",
-        "react": "^19.2.8",
-        "react-dom": "^19.2.8"
-    }
+    "private": true
 }

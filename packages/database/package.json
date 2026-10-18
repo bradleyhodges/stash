@@ -26,15 +26,15 @@
         "@t3-oss/env-nextjs": "^0.13.11",
         "postgres": "^3.4.9",
         "server-only": "^0.0.1",
-        "zod": "^4.4.3"
+        "zod": "^4.6.5"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
-        "@types/node": "26.0.0",
+        "@types/node": "^26.1.2",
         "dayjs": "^1.11.21",
-        "next": "16.2.9",
+        "next": "16.2.12",
         "supabase": "^2.107.0",
         "tsx": "^4.22.4",
-        "typescript": "^6.0.3"
+        "typescript": "^7.0.2"
     }
 }

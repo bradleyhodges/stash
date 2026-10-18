@@ -12,7 +12,7 @@
         "@arcjet/next": "1.9.1",
         "@nosecone/next": "1.9.1",
         "@t3-oss/env-nextjs": "^0.13.11",
-        "zod": "^4.4.3"
+        "zod": "^4.6.5"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",

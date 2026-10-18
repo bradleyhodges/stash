@@ -13,7 +13,7 @@
         "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json"
     },
     "dependencies": {
-        "zod": "^4.4.3"
+        "zod": "^4.6.5"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",

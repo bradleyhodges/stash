@@ -1,9 +1,38 @@
 {
-  "$schema": "https://unpkg.com/knip@6/schema.json",
-  "tags": [
-    "-lintignore"
-  ],
-  "workspaces": {
-    ".": {}
-  }
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "tags": ["-lintignore"],
+    "project": [
+        "scripts/**/*.{js,mjs,cjs,ts}",
+        "apps/**/*.{ts,tsx}",
+        "!apps/**/.next/**",
+        "!apps/docs/**",
+        "packages/**/*.{ts,tsx}",
+        "!packages/design-system/**",
+        "!packages/database/supabase/**/*.{ts,tsx}"
+    ],
+    "ignore": [
+        "build/**",
+        "dist/**",
+        ".next/**",
+        "node_modules/**",
+        "supabase/**"
+    ],
+    "paths": {
+        "@lib": ["./lib/index.ts"],
+        "@lib/*": ["./lib/*"]
+    },
+    "workspaces": {
+        "packages/*": {
+            "entry": ["index.{ts,tsx}"],
+            "project": ["**/*.{ts,tsx}"]
+        },
+        "packages/notifications": {
+            "entry": ["worker.ts"],
+            "project": ["**/*.{ts,tsx}"]
+        },
+        "packages/observability": {
+            "entry": ["{client,user}.ts", "status/index.tsx"],
+            "project": ["**/*.{ts,tsx}"]
+        }
+    }
 }

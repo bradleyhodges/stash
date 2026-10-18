@@ -24,26 +24,26 @@
         "@repo/notifications": "workspace:*",
         "@repo/observability": "workspace:*",
         "@repo/redbark": "workspace:*",
-        "@sentry/nextjs": "^10.59.0",
+        "@sentry/nextjs": "^10.69.0",
         "@supabase/supabase-js": "^2.108.2",
         "@t3-oss/env-nextjs": "^0.13.11",
         "cheerio": "^1.2.0",
-        "concurrently": "^10.0.3",
+        "concurrently": "^10.0.4",
         "cron": "^4.4.0",
         "dayjs": "^1.11.21",
-        "next": "16.2.9",
-        "react": "19.2.7",
-        "react-dom": "19.2.7",
-        "zod": "^4.4.3"
+        "next": "16.2.12",
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8",
+        "zod": "^4.6.5"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
         "@tailwindcss/postcss": "4.3.3",
-        "@types/node": "26.0.0",
-        "@types/react": "19.2.17",
-        "@types/react-dom": "19.2.3",
-        "typescript": "^6.0.3",
+        "@types/node": "^26.1.2",
+        "@types/react": "19.2.18",
+        "@types/react-dom": "19.2.4",
+        "typescript": "^7.0.2",
         "vite": "6.4.3",
-        "vitest": "^4.1.9"
+        "vitest": "^4.1.10"
     }
 }

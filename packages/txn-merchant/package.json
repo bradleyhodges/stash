@@ -22,7 +22,7 @@
     },
     "dependencies": {
         "re2js": "2.8.6",
-        "zod": "^4.4.3"
+        "zod": "^4.6.5"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
