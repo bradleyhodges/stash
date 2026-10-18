@@ -18,6 +18,7 @@ import {
     preferencesSchema,
     pushEndpoint,
     settingsSchema,
+    subscriptionSchema,
 } from "@repo/notifications/schemas";
 import { seal, unseal } from "@repo/notifications/secrets";
 import { deliver, responseResult } from "@repo/notifications/transport";
@@ -50,6 +51,45 @@ const app = settingsSchema.parse({
     emailFrom: "stash@example.com",
 });
 describe("notification privacy and validation", () => {
+    it("rejects unknown keys at every strict notification command boundary", () => {
+        const subscription = {
+            endpoint: "https://web.push.apple.com/a",
+            keys: { p256dh: "a".repeat(87), auth: "b".repeat(22) },
+        };
+        const cases = [
+            [settingsSchema, {}],
+            [preferencesSchema, {}],
+            [subscriptionSchema, subscription],
+            [
+                notificationCommand,
+                { action: "preferences", version: 0, preferences: {} },
+            ],
+            [
+                notificationCommand,
+                { action: "subscribe", label: "Browser", subscription },
+            ],
+            [
+                notificationCommand,
+                { action: "unsubscribe", id: "01ARZ3NDEKTSV4RRFFQ69G5FAV" },
+            ],
+            [notificationCommand, { action: "test", channel: "email" }],
+            [adminCommand, { action: "settings", version: 0, settings: {} }],
+            [adminCommand, { action: "role", userId: "user", role: "user" }],
+            [adminCommand, { action: "generate_push_keys" }],
+        ] as const;
+        for (const [schema, input] of cases) {
+            expect(schema.safeParse(input).success).toBe(true);
+            expect(
+                schema.safeParse({ ...input, unexpected: true }).success,
+            ).toBe(false);
+        }
+        expect(
+            subscriptionSchema.safeParse({
+                ...subscription,
+                keys: { ...subscription.keys, unexpected: true },
+            }).success,
+        ).toBe(false);
+    });
     it("defaults every personal channel and global provider to off", () => {
         const p = preferencesSchema.parse({});
         expect([p.email, p.push, p.discord, p.sms]).toEqual([[], [], [], []]);

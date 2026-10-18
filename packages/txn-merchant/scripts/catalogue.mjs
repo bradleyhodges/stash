@@ -81,9 +81,25 @@ export async function loadCatalogue(root) {
             base64: bytes.toString("base64"),
         };
     }
-    const release = JSON.parse(
-        await readFile(join(root, "package.json"), "utf8"),
-    ).version;
+    let manifest;
+    try {
+        manifest = JSON.parse(
+            await readFile(join(root, "package.json"), "utf8"),
+        );
+    } catch (cause) {
+        throw new Error("Unable to read catalogue package.json", { cause });
+    }
+    if (
+        !manifest ||
+        typeof manifest !== "object" ||
+        Array.isArray(manifest) ||
+        typeof manifest.version !== "string" ||
+        !manifest.version.trim()
+    )
+        throw new Error(
+            "Catalogue package.json must contain a non-empty version",
+        );
+    const release = manifest.version;
     const version = createHash("sha256")
         .update(
             JSON.stringify({

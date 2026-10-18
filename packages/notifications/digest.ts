@@ -56,12 +56,12 @@ export function wealthChange(
         ? fromDecimalUnits(decimalUnits(end, 16) - decimalUnits(start, 16), 16)
         : null;
 }
-export const aud = (value: number) =>
-    new Intl.NumberFormat("en-AU", {
-        style: "currency",
-        currency: "AUD",
-        maximumFractionDigits: 0,
-    }).format(value);
+const audFormatter = new Intl.NumberFormat("en-AU", {
+    style: "currency",
+    currency: "AUD",
+    maximumFractionDigits: 0,
+});
+export const aud = (value: number) => audFormatter.format(value);
 export function calendarParts(now: Date, timeZone: string) {
     const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone,

@@ -55,3 +55,23 @@ test("catalogue accepts YAML without examples and checks optional icons and dete
         await rm(root, { recursive: true, force: true });
     }
 });
+
+test("catalogue rejects malformed manifests and missing release versions", async () => {
+    const root = await mkdtemp(join(tmpdir(), "txn-merchants-manifest-"));
+    try {
+        for (const dir of ["rules", "icons"]) await mkdir(join(root, dir));
+        for (const manifest of [
+            "{",
+            "null",
+            "[]",
+            "{}",
+            '{"version":4}',
+            '{"version":" "}',
+        ]) {
+            await writeFile(join(root, "package.json"), manifest);
+            await assert.rejects(loadCatalogue(root), /package.json/);
+        }
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});

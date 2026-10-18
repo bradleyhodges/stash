@@ -24,6 +24,12 @@ const wealthMetrics = [
 ] satisfies { name: string; metric: WealthMetric }[];
 const formatChange = (change: number) =>
     `${change >= 0 ? "+" : "−"}${aud(Math.abs(change))} over the month`;
+const monthFormatter = new Intl.DateTimeFormat("en-AU", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+});
+
 export function emailProps(
     app: ApplicationSettings,
     payload: Payload,
@@ -39,11 +45,7 @@ export function emailProps(
     const d = payload.digest;
     if (!d) return base;
     const change = wealthChange(d);
-    const month = new Intl.DateTimeFormat("en-AU", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-    }).format(new Date(`${d.month}T12:00:00Z`));
+    const month = monthFormatter.format(new Date(`${d.month}T12:00:00Z`));
     const snapshot = d.closing;
     const warnings = [
         "Based on cached, posted bank expenses. Transfers, pending payments and refunds are excluded; Stripe receipts are not added to bank spending.",
