@@ -27,13 +27,7 @@ export function ViewTabsList({
     triggerClassName?: string;
 }) {
     return (
-        <div
-            className={cn(
-                !noScroller && styles.tabScroller,
-                "h-10.5 shrink-0",
-                className,
-            )}
-        >
+        <div className={cn("h-10.5! shrink-0 p-0!", className)}>
             <TabsList aria-label={label}>
                 {items.map((item) => (
                     <TabsTrigger

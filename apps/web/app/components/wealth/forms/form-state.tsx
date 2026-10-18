@@ -1,6 +1,13 @@
 "use client";
 
 import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@repo/design-system/components/tooltip";
+import { IconAlertCircle } from "@tabler/icons-react";
+import { motion } from "framer-motion";
+import {
     createContext,
     type ReactNode,
     useCallback,
@@ -197,6 +204,42 @@ export function useFieldBinding({
     };
 }
 
+/**
+ * Parent callbacks are usually inline, so the effect must follow the message
+ * rather than callback identity. Otherwise cleanup setState retriggers the effect.
+ */
+export function useFieldErrorReporter(
+    error: string | undefined,
+    onFieldError?: (error: string) => void,
+    onFieldErrorCleared?: () => void,
+) {
+    const onError = useRef(onFieldError);
+    const onCleared = useRef(onFieldErrorCleared);
+    const reported = useRef<string | undefined>(undefined);
+
+    useLayoutEffect(() => {
+        onError.current = onFieldError;
+        onCleared.current = onFieldErrorCleared;
+    });
+
+    useEffect(() => {
+        const message = error || undefined;
+        if (message === reported.current) return;
+        const previous = reported.current;
+        reported.current = message;
+        if (message) onError.current?.(message);
+        else if (previous) onCleared.current?.();
+    }, [error]);
+
+    useEffect(() => {
+        return () => {
+            if (!reported.current) return;
+            reported.current = undefined;
+            onCleared.current?.();
+        };
+    }, []);
+}
+
 export function FieldError({ id, message }: { id: string; message?: string }) {
     return message ? (
         <p
@@ -225,16 +268,39 @@ export function FormTabErrors({ value }: { value: string }) {
         },
     ).length;
     if (!count) return null;
+
     return (
-        <span
+        <motion.span
+            initial={{ opacity: 0, scale: 0.5 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.5 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
             data-slot="form-tab-errors"
-            className="inline-flex min-w-4.5 items-center justify-center rounded-sm bg-red-600 px-1 text-white text-xs tabular-nums"
+            className="-ml-1 inline-flex size-4.5 items-center justify-center rounded-full bg-red-600/15 text-red-700 text-xs tabular-nums transition-colors group-hover/tabs-trigger:bg-gray-400/20 group-hover/tabs-trigger:text-inherit group-data-active/tabs-trigger:hidden"
         >
-            <span aria-hidden="true">{count}</span>
-            <span className="sr-only">
-                {count} {count === 1 ? "field needs" : "fields need"} attention
-            </span>
-        </span>
+            <Tooltip>
+                <TooltipTrigger
+                    delay={500}
+                    render={
+                        <span className="inline-flex size-4.5 items-center justify-center">
+                            <IconAlertCircle stroke={2} className="size-4" />
+                            <span className="sr-only">
+                                {count}{" "}
+                                {count === 1 ? "field needs" : "fields need"}{" "}
+                                attention
+                            </span>
+                        </span>
+                    }
+                />
+
+                <TooltipContent>
+                    <p>
+                        {count} {count === 1 ? "field needs" : "fields need"}{" "}
+                        attention
+                    </p>
+                </TooltipContent>
+            </Tooltip>
+        </motion.span>
     );
 }
 

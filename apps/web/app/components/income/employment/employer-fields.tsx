@@ -2,10 +2,11 @@
 
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { Employment } from "@/lib/income/types";
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
+import { FieldError } from "../../wealth/forms/form-state";
 import { ABNField, NumberField } from "../../wealth/forms/number-field";
 import { OptionalFields } from "../../wealth/forms/optional-fields";
 import { SelectField } from "../../wealth/forms/select-field";
@@ -50,6 +51,12 @@ function formatProRataPercent(percent: number): string {
     return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
+type ProRataCasualErrorFields = {
+    figure: string | null;
+    unit: string | null;
+    period: string | null;
+} | null;
+
 export function EmployerFields({
     employment,
     employer,
@@ -80,6 +87,26 @@ export function EmployerFields({
                   proRataCasualPeriod,
               )
             : null;
+    const [proRataCasualError, setProRataCasualError] =
+        useState<ProRataCasualErrorFields>({
+            figure: null,
+            unit: null,
+            period: null,
+        });
+    const reportProRataError = useCallback(
+        (key: "figure" | "unit" | "period", message: string | null) => {
+            setProRataCasualError((current) => {
+                const base = current ?? {
+                    figure: null,
+                    unit: null,
+                    period: null,
+                };
+                if (base[key] === message) return current;
+                return { ...base, [key]: message };
+            });
+        },
+        [],
+    );
 
     return (
         <>
@@ -223,6 +250,13 @@ export function EmployerFields({
                             min={0}
                             max={558}
                             forcedPrecision={1}
+                            onFieldError={(error) =>
+                                reportProRataError("figure", error)
+                            }
+                            onFieldErrorCleared={() =>
+                                reportProRataError("figure", null)
+                            }
+                            suppressErrorMessage={true}
                         />
                         <SelectField
                             name="proRataCasualUnit"
@@ -238,6 +272,13 @@ export function EmployerFields({
                             rejectClassNames={true}
                             className="h-8.75! rounded-none! border-0! bg-white! font-medium! shadow-none!"
                             triggerContainerClassName="h-8.75!"
+                            onFieldError={(error) =>
+                                reportProRataError("unit", error)
+                            }
+                            onFieldErrorCleared={() =>
+                                reportProRataError("unit", null)
+                            }
+                            suppressErrorMessage={true}
                         >
                             <option value="hour">hours</option>
                             <option value="day">days</option>
@@ -265,12 +306,36 @@ export function EmployerFields({
                             rejectClassNames={true}
                             className="h-8.75! rounded-l-none! border-0! bg-white! font-medium! shadow-none!"
                             triggerContainerClassName="h-8.75!"
+                            onFieldError={(error) =>
+                                reportProRataError("period", error)
+                            }
+                            onFieldErrorCleared={() =>
+                                reportProRataError("period", null)
+                            }
+                            suppressErrorMessage={true}
                         >
                             <option value="week">week</option>
                             <option value="fortnight">fortnight</option>
                             <option value="month">month</option>
                         </SelectField>
                     </FormGrid>
+
+                    {[
+                        proRataCasualError?.figure,
+                        proRataCasualError?.unit,
+                        proRataCasualError?.period,
+                    ].filter((error) => error !== null).length > 0 && (
+                        <FieldError
+                            id="proRataCasualError"
+                            message={[
+                                proRataCasualError?.figure,
+                                proRataCasualError?.unit,
+                                proRataCasualError?.period,
+                            ]
+                                .filter((error) => error !== null)
+                                .join(", ")}
+                        />
+                    )}
 
                     {proRataCasualFigure &&
                         proRataCasualUnit &&

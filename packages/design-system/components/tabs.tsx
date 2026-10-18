@@ -46,6 +46,7 @@ export const TabsTrigger = ({
             className={cn(
                 "max-w-fit gap-2 px-6 font-semibold text-[15px]! transition-all hover:bg-accent hover:text-foreground data-active:bg-transparent data-active:text-primary data-active:shadow-none data-active:hover:bg-accent data-active:after:bg-primary",
                 "[&>svg:first-child]:size-4.5 [&>svg:first-child]:opacity-60 [&>svg:first-child]:transition-opacity [&>svg:first-child]:group-data-active/tabs-trigger:opacity-100",
+                "group/tabs-trigger not-data-active:has-data-[slot='form-tab-errors']:bg-red-600/5 not-data-active:has-data-[slot='form-tab-errors']:text-red-900/70 not-data-active:has-data-[slot='form-tab-errors']:hover:bg-accent not-data-active:has-data-[slot='form-tab-errors']:hover:text-black",
                 className,
             )}
             {...props}

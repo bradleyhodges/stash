@@ -98,6 +98,9 @@ export function NumberField({
     appearAsText = false,
     mask,
     required = false,
+    onFieldError,
+    onFieldErrorCleared,
+    suppressErrorMessage = false,
     ...props
 }: Omit<FieldProps, "children" | "type"> & {
     children?: ReactNode;
@@ -143,6 +146,9 @@ export function NumberField({
             value={value}
             defaultValue={defaultValue}
             disabled={props.disabled}
+            onFieldError={onFieldError}
+            onFieldErrorCleared={onFieldErrorCleared}
+            suppressErrorMessage={suppressErrorMessage}
         >
             {(control) => (
                 <div

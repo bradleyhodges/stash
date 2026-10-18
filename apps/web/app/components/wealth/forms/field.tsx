@@ -14,7 +14,11 @@ import {
 } from "react";
 import { InfoPopover } from "../shared/info-popover";
 import { DateInput } from "./date-input";
-import { FieldError, useFieldBinding } from "./form-state";
+import {
+    FieldError,
+    useFieldBinding,
+    useFieldErrorReporter,
+} from "./form-state";
 
 type FieldControl = {
     id: string;
@@ -35,6 +39,9 @@ type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     children?: ReactNode | ((control: FieldControl) => ReactNode);
     placeholders?: string[];
     hintClassName?: string;
+    onFieldError?: (error: string) => void;
+    onFieldErrorCleared?: () => void;
+    suppressErrorMessage?: boolean;
 };
 type DateFieldProps = InputFieldProps & {
     type: "date";
@@ -82,11 +89,15 @@ export function Field({
     hintClassName,
     onValueChange,
     ref: forwardedRef,
+    onFieldError,
+    onFieldErrorCleared,
+    suppressErrorMessage = false,
     ...props
 }: FieldProps) {
     const generatedId = useId();
     const id = providedId ?? generatedId;
     const binding = useFieldBinding({ ...props, required, label });
+    useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
     const control = fieldControl(id, hint, props["aria-describedby"], binding);
     const attachInput = useCallback(
         (node: HTMLInputElement | null) => {
@@ -178,7 +189,10 @@ export function Field({
                 />
             )}
 
-            <FieldError id={`${id}-error`} message={binding.error} />
+            {!suppressErrorMessage && (
+                <FieldError id={`${id}-error`} message={binding.error} />
+            )}
+
             {hint && (
                 <p
                     id={`${id}-hint`}

@@ -37,7 +37,11 @@ import {
     useState,
 } from "react";
 import { InfoPopover } from "../shared/info-popover";
-import { FieldError, useFieldBinding } from "./form-state";
+import {
+    FieldError,
+    useFieldBinding,
+    useFieldErrorReporter,
+} from "./form-state";
 
 type SelectFieldHelp = {
     label: string;
@@ -67,6 +71,9 @@ type SelectFieldProps = Omit<
         defaultValue?: string | number | null;
         onValueChange?: (value: string) => void;
         rejectClassNames?: boolean;
+        onFieldError?: (error: string) => void;
+        onFieldErrorCleared?: () => void;
+        suppressErrorMessage?: boolean;
     };
 
 type OptionProps = {
@@ -409,6 +416,7 @@ export function TimezoneSelectField({
                     </Command>
                 </PopoverContent>
             </Popover>
+
             <FieldError id={`${id}-error`} message={binding.error} />
         </div>
     );
@@ -472,6 +480,9 @@ export function ListSelectField({
     menu,
     onValueChange,
     rejectClassNames = false,
+    suppressErrorMessage = false,
+    onFieldError,
+    onFieldErrorCleared,
     ...props
 }: Omit<SelectRootProps<string | null>, "items"> & {
     label: string;
@@ -487,6 +498,9 @@ export function ListSelectField({
     renderItem?: (item: Choice) => ReactNode;
     menu?: ReactNode;
     rejectClassNames?: boolean;
+    suppressErrorMessage?: boolean;
+    onFieldError?: (error: string) => void;
+    onFieldErrorCleared?: () => void;
 }) {
     const id = useId();
     const [localValue, setLocalValue] = useState(props.defaultValue ?? null);
@@ -498,6 +512,7 @@ export function ListSelectField({
         required: props.required,
         disabled: props.disabled,
     });
+    useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
 
     return (
         <div
@@ -578,7 +593,10 @@ export function ListSelectField({
                 </SelectContent>
             </Select>
 
-            <FieldError id={`${id}-error`} message={binding.error} />
+            {!suppressErrorMessage && (
+                <FieldError id={`${id}-error`} message={binding.error} />
+            )}
+
             {hint && (
                 <p id={`${id}-hint`} className="mt-1 text-kumo-subtle text-xs">
                     {hint}
