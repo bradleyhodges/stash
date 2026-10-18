@@ -5,7 +5,6 @@ import { Tabs, TabsContent } from "@repo/design-system/components/tabs";
 import { adminCommand, settingsSchema } from "@repo/notifications/schemas";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { useState } from "react";
-import { flushSync } from "react-dom";
 import {
     AppFormProvider,
     focusFormError,
@@ -121,9 +120,7 @@ export function SettingsForm({
                     >
                         <TabsContent
                             value="general"
-                            onInvalidCapture={() =>
-                                flushSync(() => setTab("general"))
-                            }
+                            onInvalidCapture={() => setTab("general")}
                             keepMounted
                             className="space-y-6 py-5"
                         >

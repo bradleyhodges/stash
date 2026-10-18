@@ -1,7 +1,6 @@
 import { Tabs, TabsContent } from "@repo/design-system/components/tabs";
 import { type Channel, channels } from "@repo/notifications/schemas";
 import { type ReactNode, useState } from "react";
-import { flushSync } from "react-dom";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import { TextLink } from "../../wealth/shared/text-link";
 import { ViewTabsList } from "../../wealth/shared/view-tabs";
@@ -68,12 +67,10 @@ export function ProvidersPanel({
                         key={channel}
                         value={channel}
                         keepMounted
-                        onInvalidCapture={() =>
-                            flushSync(() => {
-                                onInvalid();
-                                setTab(channel);
-                            })
-                        }
+                        onInvalidCapture={() => {
+                            onInvalid();
+                            setTab(channel);
+                        }}
                     >
                         <Section>
                             {headings[channel]}

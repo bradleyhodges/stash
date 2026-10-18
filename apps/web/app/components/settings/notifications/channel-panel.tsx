@@ -9,7 +9,6 @@ import {
 } from "@repo/notifications/schemas";
 import type { UserNotificationState } from "@repo/notifications/store";
 import type { ReactNode } from "react";
-import { flushSync } from "react-dom";
 import { Field } from "../../wealth/forms/field";
 import {
     Section,
@@ -64,11 +63,7 @@ export function ChannelPanel({
             "A daily heads-up for yesterday’s posted bank expenses above your chosen amount. Transfers are excluded.",
     };
     return (
-        <TabsContent
-            value={channel}
-            keepMounted
-            onInvalidCapture={() => flushSync(onInvalid)}
-        >
+        <TabsContent value={channel} keepMounted onInvalidCapture={onInvalid}>
             <Section>
                 <SectionHeader>
                     {heading}
