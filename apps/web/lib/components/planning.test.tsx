@@ -89,10 +89,18 @@ function button(text: string) {
     return found;
 }
 function input(label: string, scope: ParentNode = container) {
-    const fieldLabel = Array.from(scope.querySelectorAll("label")).find(
-        (element) => element.textContent?.trim() === label,
+    const field = Array.from(
+        scope.querySelectorAll<HTMLInputElement>("input"),
+    ).find((element) =>
+        Array.from(element.labels ?? []).some(
+            (fieldLabel) =>
+                Array.from(fieldLabel.childNodes)
+                    .filter((node) => node.nodeType === Node.TEXT_NODE)
+                    .map((node) => node.textContent)
+                    .join("")
+                    .trim() === label,
+        ),
     );
-    const field = fieldLabel && document.getElementById(fieldLabel.htmlFor);
     if (!(field instanceof HTMLInputElement))
         throw new Error(`Missing input: ${label}`);
     return field;
@@ -115,6 +123,20 @@ async function check(label: string) {
     if (!field) throw new Error(`Missing checkbox: ${label}`);
     await act(async () => field.click());
 }
+async function choose(label: string, option: string) {
+    const fieldLabel = Array.from(container.querySelectorAll("label")).find(
+        (element) => element.textContent?.trim() === label,
+    );
+    const trigger = fieldLabel && document.getElementById(fieldLabel.htmlFor);
+    if (!(trigger instanceof HTMLButtonElement))
+        throw new Error(`Missing select: ${label}`);
+    await act(async () => trigger.click());
+    const choice = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ).find((element) => element.textContent?.trim() === option);
+    if (!choice) throw new Error(`Missing option: ${option}`);
+    await act(async () => choice.click());
+}
 function metric(label: string) {
     const term = Array.from(container.querySelectorAll("dt")).find(
         (element) => element.textContent === label,
@@ -129,33 +151,58 @@ describe("planning scenarios", () => {
         expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(3);
         expect(mocks.wealth).toHaveBeenCalledTimes(1);
         expect(mocks.plan).toHaveBeenCalledTimes(1);
-        await enter("Annual salary", "80,000.");
+        await enter("Salary or pay rate", "80,000.");
         await act(async () => button("Loan payoff").click());
         await enter("Annual interest rate", "6.");
         await act(async () => button("Salary & tax").click());
-        expect(input("Annual salary").value).toBe("80,000.");
+        expect(input("Salary or pay rate").value).toBe("80,000.");
         await act(async () => button("Loan payoff").click());
         expect(input("Annual interest rate").value).toBe("6.");
     });
 
-    it("requires the tax profile confirmations and removes estimates for an invalid amount", async () => {
+    it("calculates annual tax with editable assumptions and removes estimates for an invalid amount", async () => {
         await render(<TaxSection />);
-        await enter("Annual salary", "80000");
-        expect(metric("Annual take-home")).toBeUndefined();
-        await check("These assumptions describe my scenario");
-        expect(metric("Annual take-home")).toBeUndefined();
-        await check(
-            "I have appropriate private hospital cover for the whole year",
-        );
-        expect(metric("Annual take-home")).toMatch(/^\$/);
+        await enter("Salary or pay rate", "80000");
+        expect(metric("Annual cash after tax")).toBe("$64,200.00");
         expect(container.textContent).toContain("AUD · 2026-27");
-        await enter("Annual salary", "");
-        expect(metric("Annual take-home")).toBeUndefined();
-        expect(
-            container.querySelector('[role="alert"]')?.textContent,
-        ).toContain("Salary");
+        expect(container.querySelectorAll("summary").length).toBeGreaterThan(5);
+        await enter("Salary or pay rate", "");
+        expect(metric("Annual cash after tax")).toBeUndefined();
+        expect(container.querySelector('[role="alert"]')?.textContent).toMatch(
+            /salary/i,
+        );
         expect(mocks.wealth).not.toHaveBeenCalled();
         expect(mocks.plan).not.toHaveBeenCalled();
+    });
+
+    it("updates study loan repayments and preserves the scenario when advanced controls are closed", async () => {
+        await render(<TaxSection />);
+        await enter("Salary or pay rate", "100000");
+        await check("I have a HELP, VSL, SSL, TSL or other study loan");
+        await enter("Outstanding repayable study debt", "20000");
+        expect(metric("Annual cash after tax")).toBe("$73,379.20");
+        await enter("Days with appropriate hospital cover", "0");
+        await enter("Salary or pay rate", "120000");
+        expect(container.textContent).toContain("Medicare levy surcharge");
+        await act(async () => button("Reset scenario").click());
+        expect(input("Salary or pay rate").value).toBe("0");
+        expect(metric("Annual cash after tax")).toBe("$0.00");
+    });
+
+    it("adds and removes overtime and recalculates a different residency profile", async () => {
+        await render(<TaxSection />);
+        await enter("Salary or pay rate", "112000");
+        await check("Salary includes employer super");
+        expect(metric("Annual cash after tax")).toBe("$77,800.00");
+        await act(async () => button("Add overtime").click());
+        await enter("Hours per week", "2");
+        await enter("Overtime rate", "50");
+        expect(metric("Annual cash after tax")).toBe("$81,336.00");
+        await act(async () => button("Remove overtime 1").click());
+        expect(metric("Annual cash after tax")).toBe("$77,800.00");
+        await choose("Tax category", "Foreign resident");
+        expect(metric("Annual cash after tax")).toBe("$70,000.00");
+        expect(container.querySelector('[role="alert"]')).toBeNull();
     });
 
     it("paginates the payoff schedule and resets it when extra payments change", async () => {

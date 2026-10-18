@@ -33,10 +33,10 @@ export function TaxSection() {
                                     <HelpCalloutClose />
                                 </HelpCalloutHeader>
                                 <HelpCalloutDescription>
-                                    Annual liability estimate for an adult
-                                    Australian resident. The monthly figure is
-                                    an annual average, not a payslip withholding
-                                    amount.
+                                    Explore income, contributions, deductions
+                                    and annual tax for Australian residents,
+                                    foreign residents and working holiday
+                                    makers. Period totals are annual averages.
                                 </HelpCalloutDescription>
                             </HelpCalloutContent>
                         </HelpCallout>
@@ -47,9 +47,7 @@ export function TaxSection() {
                         key="tax-assumptions-heading"
                         className="flex items-center gap-0.5"
                     >
-                        <SectionTitle>
-                            Check the supported assumptions
-                        </SectionTitle>
+                        <SectionTitle>Calculation assumptions</SectionTitle>
                     </div>
                 ),
                 results: (
@@ -63,13 +61,15 @@ export function TaxSection() {
             }}
             assumptions={
                 <Notice key="tax-assumptions">
-                    Single, age 18–64, resident for the entire year, salary and
-                    ordinary cash bonus only. No dependants, deductions, other
-                    offsets, fringe benefits, foreign or investment income,
-                    Medicare exemption or special super arrangements. Salary is
-                    spread evenly across the year. Employer super is shown
-                    before fund tax; super tax and deductions are outside this
-                    estimate.
+                    Annual planning estimate in AUD for adults with the same
+                    residency and family status throughout the year. Choose
+                    eligibility and enter verified deductions, credits and
+                    reportable benefits in the income settings. Period figures
+                    are averages, not payroll withholding. Working holiday
+                    makers eligible for resident treaty treatment should select
+                    Australian resident. Part-year residency, termination
+                    payments and special tax assessments need a separate
+                    calculation.
                 </Notice>
             }
             sources={<TaxSources key="tax-sources" />}

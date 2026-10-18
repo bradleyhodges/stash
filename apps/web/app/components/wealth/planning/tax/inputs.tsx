@@ -1,10 +1,19 @@
+import { Button } from "@repo/design-system/components/button";
 import type { ReactNode } from "react";
 import type { TaxYear } from "@/lib/finance/tax";
+import type {
+    BonusPeriod,
+    IncomePeriod,
+    TaxCategory,
+} from "@/lib/finance/tax-planning";
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
-import { PlanningCheck } from "../fields/check";
-import { PlanningNumber } from "../fields/number";
+import { TaxCheck, TaxDetails, TaxNumber } from "./fields";
+import { TaxHouseholdInputs } from "./household-inputs";
+import { TaxIncomeAdjustments } from "./income-adjustments";
+import { TaxOvertimeInputs } from "./overtime-inputs";
+import { TaxSuperInputs } from "./super-inputs";
 import type { TaxScenarioState } from "./use-scenario";
 
 export function TaxInputs({
@@ -32,60 +41,156 @@ export function TaxInputs({
                         </option>
                         <option value="2025-26">2025–26</option>
                     </SelectField>
-                    <PlanningNumber
-                        label="Annual salary (AUD)"
-                        value={input.salary}
-                        onValueChange={(value) => update("salary", value)}
-                        help="Before salary sacrifice. Choose below whether employer super is included."
-                    />
-                    <PlanningNumber
-                        label="Annual cash bonus (AUD)"
-                        value={input.bonus}
-                        onValueChange={(value) => update("bonus", value)}
-                        help="Bonus is outside the salary package and excludes any super paid on it."
-                    />
-                    <PlanningNumber
-                        label="Salary sacrifice to super (AUD/year)"
-                        help="Enter the annual amount of salary redirected to super before income tax. This is separate from compulsory employer super and reduces cash pay in this scenario."
-                        value={input.salarySacrifice}
+                    <SelectField
+                        label="Tax category"
+                        value={input.category}
                         onValueChange={(value) =>
-                            update("salarySacrifice", value)
+                            update("category", value as TaxCategory)
                         }
+                    >
+                        <option value="resident">Australian resident</option>
+                        <option value="foreign-resident">
+                            Foreign resident
+                        </option>
+                        <option value="working-holiday">
+                            Working holiday maker
+                        </option>
+                    </SelectField>
+                    <TaxNumber
+                        state={state}
+                        field="salary"
+                        label="Salary or pay rate (AUD)"
+                        help="Before salary sacrifice. Enter your full-time rate if using a part-time percentage below."
                     />
+                    <SelectField
+                        label="Pay period"
+                        value={input.period}
+                        onValueChange={(value) =>
+                            update("period", value as IncomePeriod)
+                        }
+                    >
+                        <option value="annual">Annually</option>
+                        <option value="monthly">Monthly</option>
+                        <option value="fortnightly">Fortnightly</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="daily">Daily</option>
+                        <option value="hourly">Hourly</option>
+                    </SelectField>
                 </FormGrid>
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <PlanningCheck
-                        label="Salary includes 12% employer super"
-                        checked={input.salaryIncludesSuper}
-                        onChange={(value) =>
-                            update("salaryIncludesSuper", value)
-                        }
-                    />
-                    <PlanningCheck
-                        label="Bonus counts as ordinary earnings for super"
-                        checked={input.bonusIsOrdinaryEarnings}
-                        onChange={(value) =>
-                            update("bonusIsOrdinaryEarnings", value)
-                        }
-                    />
-                    <PlanningCheck
-                        label="I have a HELP debt"
-                        checked={input.hasHelp}
-                        onChange={(value) => update("hasHelp", value)}
-                    />
-                </div>
+                <TaxCheck
+                    state={state}
+                    field="salaryIncludesSuper"
+                    label="Salary includes employer super"
+                />
+                <TaxCheck
+                    state={state}
+                    field="hasHelp"
+                    label="I have a HELP, VSL, SSL, TSL or other study loan"
+                />
                 {input.hasHelp && (
-                    <div className="max-w-md">
-                        <PlanningNumber
-                            label="Repayable HELP debt for this year (AUD)"
-                            value={input.repayableHelpDebt}
-                            onValueChange={(value) =>
-                                update("repayableHelpDebt", value)
-                            }
-                            hint="After relevant indexation and repayments. Salary sacrifice is added back to HELP repayment income."
-                        />
-                    </div>
+                    <TaxNumber
+                        state={state}
+                        field="helpDebt"
+                        label="Outstanding repayable study debt (AUD)"
+                        help="Use your current ATO balance after any debt reduction. Repayment is capped at this amount."
+                    />
                 )}
+                <TaxDetails title="Working hours, part-time pay & leave">
+                    <FormGrid>
+                        <TaxNumber
+                            state={state}
+                            field="weeksPerYear"
+                            label="Paid weeks per year"
+                            max="53"
+                            help="Used for weekly, fortnightly, daily and hourly rates and summary averages. Use 53 for an extra weekly payday."
+                        />
+                        <TaxNumber
+                            state={state}
+                            field="hoursPerWeek"
+                            label="Full-time hours per week"
+                            max="168"
+                        />
+                        <TaxNumber
+                            state={state}
+                            field="daysPerWeek"
+                            label="Working days per week"
+                            max="7"
+                        />
+                        <TaxNumber
+                            state={state}
+                            field="workFraction"
+                            label="Part-time proportion (%)"
+                            max="100"
+                            help="100% keeps the entered rate. 50% halves a full-time rate; use 100% if the pay entered is already part-time."
+                        />
+                        <TaxNumber
+                            state={state}
+                            field="purchasedLeaveWeeks"
+                            label="Purchased unpaid leave (weeks)"
+                            max="53"
+                            help="Reduces base salary and related employer super. Existing paid annual leave does not belong here."
+                        />
+                    </FormGrid>
+                </TaxDetails>
+                <TaxDetails title="Bonus, overtime & allowances">
+                    <FormGrid>
+                        <TaxNumber
+                            state={state}
+                            field="bonus"
+                            label="Bonus amount (AUD)"
+                        />
+                        <SelectField
+                            label="Bonus frequency"
+                            value={input.bonusPeriod}
+                            onValueChange={(value) =>
+                                update("bonusPeriod", value as BonusPeriod)
+                            }
+                        >
+                            <option value="annual">Once a year</option>
+                            <option value="quarterly">Every quarter</option>
+                            <option value="monthly">Every month</option>
+                            <option value="fortnightly">Every fortnight</option>
+                            <option value="weekly">Every week</option>
+                        </SelectField>
+                        <TaxNumber
+                            state={state}
+                            field="allowances"
+                            label="Annual allowances (AUD)"
+                        />
+                    </FormGrid>
+                    <TaxCheck
+                        state={state}
+                        field="bonusIncludesSuper"
+                        label="Bonus includes employer super"
+                    />
+                    <TaxCheck
+                        state={state}
+                        field="bonusAttractsSuper"
+                        label="Bonus attracts employer super"
+                    />
+                    <TaxCheck
+                        state={state}
+                        field="sacrificeBonus"
+                        label="Salary sacrifice the cash bonus to super"
+                    />
+                    <TaxCheck
+                        state={state}
+                        field="allowancesTaxable"
+                        label="Allowances are taxable"
+                    />
+                    <TaxCheck
+                        state={state}
+                        field="allowancesAttractSuper"
+                        label="Allowances attract employer super"
+                    />
+                    <TaxOvertimeInputs state={state} />
+                </TaxDetails>
+                <TaxSuperInputs state={state} />
+                <TaxIncomeAdjustments state={state} />
+                <TaxHouseholdInputs state={state} />
+                <Button type="button" variant="secondary" onClick={state.reset}>
+                    Reset scenario
+                </Button>
             </SectionContent>
         </Section>
     );

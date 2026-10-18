@@ -1,43 +1,85 @@
 "use client";
 import { useState } from "react";
-import { estimateResidentSalary, type SalaryScenario } from "@/lib/finance/tax";
+import {
+    estimateTaxPlanning,
+    INITIAL_TAX_PLANNING_INPUT,
+    type TaxPlanningInput,
+} from "@/lib/finance/tax-planning";
 import { scenarioResult } from "../scenario-result";
-
-const INITIAL: SalaryScenario = {
-    year: "2026-27",
-    salary: 0,
-    bonus: 0,
-    salaryIncludesSuper: false,
-    bonusIsOrdinaryEarnings: true,
-    salarySacrifice: 0,
-    hasHelp: false,
-    repayableHelpDebt: 0,
-    supportedProfileConfirmed: false,
-    hospitalCoverFullYear: false,
-};
+import { useFamilyBenefits } from "./use-family-benefits";
 
 export function useTaxScenario() {
-    const [input, setInput] = useState(INITIAL);
-    const update = <K extends keyof SalaryScenario>(
-        key: K,
-        value: SalaryScenario[K],
-    ) => setInput((current) => ({ ...current, [key]: value }));
-    const { result, error } = scenarioResult(() =>
-        estimateResidentSalary(input),
+    const [input, setInput] = useState<TaxPlanningInput>(
+        INITIAL_TAX_PLANNING_INPUT,
     );
+    const update = <K extends keyof TaxPlanningInput>(
+        key: K,
+        value: TaxPlanningInput[K],
+    ) => setInput((current) => ({ ...current, [key]: value }));
+    const { result, error } = scenarioResult(() => estimateTaxPlanning(input));
     const estimate = result?.status === "estimated" ? result : null;
-    const rows = estimate
-        ? ([
-              ["Cash salary and bonus", estimate.cashEarnings],
+    const family = useFamilyBenefits(input, estimate);
+    const rows: readonly (readonly [string, number])[] = estimate
+        ? [
+              ["Salary, bonus, overtime & allowances", estimate.cashEarnings],
+              [
+                  "Non-assessable allowances",
+                  input.allowancesTaxable ? 0 : -input.allowances,
+              ],
               ["Salary sacrificed to super", -estimate.salarySacrifice],
-              ["Taxable income (whole dollars)", estimate.taxableIncome],
-              ["Income tax before offset", estimate.incomeTaxBeforeOffset],
-              ["Low income offset applied", -estimate.litoApplied],
+              ["Other pre-tax salary packaging", -estimate.preTaxPackaging],
+              [
+                  "Interest, dividends & other taxable income",
+                  input.interest + input.dividends + input.otherTaxableIncome,
+              ],
+              ["Franking credit gross-up", input.frankingCredits],
+              ["Net taxable capital gains", input.netCapitalGains],
+              [
+                  "Net business profit",
+                  Math.max(0, input.businessIncome - input.businessExpenses),
+              ],
+              ["Rental receipts", input.rentalIncome],
+              ["Assessable income", estimate.assessableIncome],
+              [
+                  "Entered tax deductions",
+                  -(estimate.deductions - estimate.standardDeduction),
+              ],
+              ["Standard work deduction top-up", -estimate.standardDeduction],
+              ["Taxable income", estimate.taxableIncome],
+              ["Income tax before offsets", estimate.incomeTaxBeforeOffset],
+              ["Low income tax offset", -estimate.litoApplied],
+              ["Senior & pensioner offset", -estimate.seniorOffsetApplied],
+              [
+                  "Spouse super contribution offset",
+                  -estimate.spouseOffsetApplied,
+              ],
+              ["Other non-refundable offsets", -estimate.otherOffsetsApplied],
+              ["Foreign income tax offset", -estimate.foreignTaxOffsetApplied],
+              ["Franking & refundable credits", -estimate.refundableOffsets],
               ["Medicare levy", estimate.medicareLevy],
-              ["HELP compulsory repayment", estimate.helpRepayment],
-              ["Annual cash after tax and HELP", estimate.annualTakeHome],
-          ] as const)
+              ["Medicare levy surcharge", estimate.medicareSurcharge],
+              ["Student loan repayment", estimate.helpRepayment],
+              [
+                  "Personal & spouse super paid from cash",
+                  -estimate.personalSuper,
+              ],
+              ["After-tax lease deductions", -input.leasePostTax],
+              ["Cash after tax & contributions", estimate.annualTakeHome],
+          ]
         : [];
-    return { input, update, result, error, estimate, rows };
+    return {
+        input,
+        update,
+        setInput,
+        result,
+        error,
+        estimate,
+        rows,
+        family,
+        reset: () => {
+            setInput(INITIAL_TAX_PLANNING_INPUT);
+            family.reset();
+        },
+    };
 }
 export type TaxScenarioState = ReturnType<typeof useTaxScenario>;

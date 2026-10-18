@@ -3,7 +3,8 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
-import { TAX_RULES_VERSION, TAX_SOURCES } from "@/lib/finance/tax";
+import { TAX_PLANNING_VERSION } from "@/lib/finance/tax-planning";
+import { TAX_PLANNING_SOURCES } from "@/lib/finance/tax-planning-sources";
 
 export function TaxSources() {
     return (
@@ -14,13 +15,14 @@ export function TaxSources() {
             <CollapsibleContent keepMounted>
                 <div className="mt-4 space-y-3 text-kumo-subtle text-sm leading-6">
                     <p>
-                        {TAX_RULES_VERSION} · rules reviewed 9 October 2026.
-                        Estimates apply the resident brackets, non-refundable
-                        LITO, single Medicare phase-in and marginal HELP rates.
-                        No proposed tax changes are assumed.
+                        {TAX_PLANNING_VERSION} · rules reviewed 18 October 2026.
+                        Supports 2025–26 and 2026–27. Medicare low-income
+                        thresholds reflect current legislation. Eligibility is
+                        supplied by you; this estimate does not determine your
+                        residency, deduction or benefit entitlement.
                     </p>
                     <ul className="grid gap-1 sm:grid-cols-2">
-                        {TAX_SOURCES.map((source) => (
+                        {TAX_PLANNING_SOURCES.map((source) => (
                             <li key={source.url}>
                                 <a
                                     className="text-primary underline-offset-4 hover:underline dark:text-blue-300"

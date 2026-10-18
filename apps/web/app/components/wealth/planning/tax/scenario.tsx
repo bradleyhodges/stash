@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { TaxAssumptions } from "./assumptions";
+import { TaxFamilyBenefits } from "./family-benefits";
 import { TaxInputs } from "./inputs";
 import { TaxResults } from "./results";
 import { useTaxScenario } from "./use-scenario";
@@ -26,6 +27,7 @@ export function TaxScenario({
                 notice={assumptions}
             />
             <TaxResults state={state} heading={headings.results} />
+            <TaxFamilyBenefits state={state.family} />
             {sources}
             {lots}
         </div>
