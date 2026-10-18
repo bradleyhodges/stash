@@ -68,8 +68,8 @@ import {
     useId,
     useMemo,
     useRef,
-    useState,
 } from "react";
+import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
 // existing consumers/examples keep importing them from the chart module.
@@ -1609,8 +1609,9 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
     );
     const shouldReduceMotion = useReducedMotion();
 
-    const [selectedDataKey, setSelectedDataKey] = useState<string | null>(
+    const [selectedDataKey, toggleSelection] = useChartSelection(
         defaultSelectedDataKey,
+        onSelectionChange,
     );
 
     // ── Declarative config, collected from children by reference ─────────────────
@@ -1690,17 +1691,6 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
         seriesKeys,
     };
     live.dataLength = data.length;
-
-    const toggleSelection = useCallback(
-        (key: string) => {
-            setSelectedDataKey((prev) => {
-                const next = prev === key ? null : key;
-                onSelectionChange?.(next);
-                return next;
-            });
-        },
-        [onSelectionChange],
-    );
 
     // Reposition the brush overlays from the live refs — safe to call from drag
     // events, hover tracking, and pushes alike, since it never touches setOption.

@@ -57,8 +57,8 @@ import {
     useId,
     useMemo,
     useRef,
-    useState,
 } from "react";
+import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
 // existing consumers/examples keep importing them from the chart module.
@@ -1628,8 +1628,9 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
     );
     const shouldReduceMotion = useReducedMotion();
 
-    const [selectedDataKey, setSelectedDataKey] = useState<string | null>(
+    const [selectedDataKey, toggleSelection] = useChartSelection(
         defaultSelectedDataKey,
+        onSelectionChange,
     );
 
     // ── Declarative config, collected from children by reference ─────────────────
@@ -1735,17 +1736,6 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         isHorizontal,
     };
     live.dataLength = data.length;
-
-    const toggleSelection = useCallback(
-        (key: string) => {
-            setSelectedDataKey((prev) => {
-                const next = prev === key ? null : key;
-                onSelectionChange?.(next);
-                return next;
-            });
-        },
-        [onSelectionChange],
-    );
 
     // The brush is meaningful only when the category axis is on x (vertical layout).
     const brushEnabled = showBrush && !isHorizontal;

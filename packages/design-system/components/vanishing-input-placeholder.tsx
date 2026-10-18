@@ -19,16 +19,16 @@ export const VanishingInputPlaceholder = ({
     const [index, setIndex] = useState(0);
 
     useEffect(() => {
-        if (!placeholders) return;
+        if (!placeholders?.length) return;
 
         const intervalId = setInterval(() => {
             setIndex((prevIndex) => (prevIndex + 1) % placeholders.length);
         }, interval);
 
         return () => clearInterval(intervalId);
-    }, []);
+    }, [placeholders, interval]);
 
-    if (!placeholders) return children;
+    if (!placeholders?.length) return children;
 
     return (
         <div className="group/placeholder relative h-auto">
@@ -63,7 +63,7 @@ export const VanishingInputPlaceholder = ({
                         visible: { opacity: 1 },
                     }}
                 >
-                    {placeholders[index]}
+                    {placeholders[index % placeholders.length]}
                 </motion.div>
             </AnimatePresence>
 

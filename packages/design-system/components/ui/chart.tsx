@@ -11,6 +11,12 @@ const THEMES = { light: "", dark: ".dark" } as const;
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
 type TooltipNameType = number | string;
 
+function getPayloadId(payload: unknown): string | null {
+    return typeof payload === "object" && payload !== null && "id" in payload
+        ? String(payload.id)
+        : null;
+}
+
 export type ChartConfig = Record<
     string,
     {
@@ -210,7 +216,11 @@ function ChartTooltipContent({
 
                         return (
                             <div
-                                key={index}
+                                key={JSON.stringify([
+                                    item.dataKey,
+                                    item.name,
+                                    getPayloadId(item.payload),
+                                ])}
                                 className={cn(
                                     "flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground",
                                     indicator === "dot" && "items-center",
@@ -326,7 +336,7 @@ function ChartLegendContent({
         >
             {payload
                 .filter((item) => item.type !== "none")
-                .map((item, index) => {
+                .map((item) => {
                     const key = `${nameKey ?? item.dataKey ?? "value"}`;
                     const itemConfig = getPayloadConfigFromPayload(
                         config,
@@ -336,7 +346,11 @@ function ChartLegendContent({
 
                     return (
                         <div
-                            key={index}
+                            key={JSON.stringify([
+                                item.dataKey,
+                                item.value,
+                                getPayloadId(item.payload),
+                            ])}
                             className={cn(
                                 "flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground",
                             )}

@@ -66,6 +66,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
 // existing consumers/examples keep importing them from the chart module.
@@ -1519,8 +1520,9 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
     );
     const shouldReduceMotion = useReducedMotion();
 
-    const [selectedDataKey, setSelectedDataKey] = useState<string | null>(
+    const [selectedDataKey, toggleSelectedDataKey] = useChartSelection(
         defaultSelectedDataKey,
+        onSelectionChange,
     );
 
     // Hover-highlight mirrors into the legend (React state) and tooltip
@@ -1617,13 +1619,9 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
                 live.hoveredKey = null;
                 setHoveredDataKey(null);
             }
-            setSelectedDataKey((prev) => {
-                const next = prev === key ? null : key;
-                onSelectionChange?.(next);
-                return next;
-            });
+            toggleSelectedDataKey(key);
         },
-        [live, onSelectionChange],
+        [live, toggleSelectedDataKey],
     );
 
     // Reposition the brush overlays from the live refs — safe to call from drag

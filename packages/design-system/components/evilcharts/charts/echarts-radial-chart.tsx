@@ -11,6 +11,7 @@ import {
     withAlpha,
 } from "@repo/design-system/components/evilcharts/ui/echarts-chart";
 import {
+    LegendEntry,
     LegendIndicator,
     type LegendVariant,
 } from "@repo/design-system/components/evilcharts/ui/echarts-legend";
@@ -44,8 +45,8 @@ import {
     useId,
     useMemo,
     useRef,
-    useState,
 } from "react";
+import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
 // existing consumers/examples keep importing them from the chart module.
@@ -1046,10 +1047,6 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
     );
     const shouldReduceMotion = useReducedMotion();
 
-    const [selectedBar, setSelectedBar] = useState<string | null>(
-        defaultSelectedDataKey,
-    );
-
     // ── Declarative config, collected from children by reference ─────────────────
     const collected = useMemo(() => collectConfig(children), [children]);
     const { radialBar, tooltip: tooltipSlot, legend: legendSlot } = collected;
@@ -1064,6 +1061,23 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
     const values = useMemo(
         () => data.map((row) => Number(row[radialBar.dataKey]) || 0),
         [data, radialBar.dataKey],
+    );
+
+    const valueByName = useMemo(
+        () =>
+            new Map(
+                categories.map((name, index) => [name, values[index] ?? 0]),
+            ),
+        [categories, values],
+    );
+    const [selectedBar, toggleSelection] = useChartSelection(
+        defaultSelectedDataKey,
+        (next) =>
+            onSelectionChange?.(
+                next === null
+                    ? null
+                    : { dataKey: next, value: valueByName.get(next) ?? 0 },
+            ),
     );
 
     // An explicit `max` pins what a full sweep means (gauges). Otherwise a nice
@@ -1085,32 +1099,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
     // legend/click selection see current values.
     live.categories = categories;
     live.handlers = { clickable: radialBar.isClickable };
-    live.valueByName = useMemo(() => {
-        const map = new Map<string, number>();
-        categories.forEach((name, i) => map.set(name, values[i] ?? 0));
-        return map;
-    }, [categories, values]);
-
-    // Toggle selection and notify the parent with the bar's value (or null on
-    // deselect). Selecting the active bar clears the selection.
-    const toggleSelection = useCallback(
-        (name: string) => {
-            setSelectedBar((prev) => {
-                const next = prev === name ? null : name;
-                onSelectionChange?.(
-                    next === null
-                        ? null
-                        : {
-                              dataKey: next,
-                              value: live.valueByName.get(next) ?? 0,
-                          },
-                );
-                return next;
-            });
-        },
-        [onSelectionChange, live],
-    );
-
+    live.valueByName = valueByName;
     // ── Option builder ───────────────────────────────────────────────────────────
     // Thin orchestrator over the pure builders: snapshot the resolved colors into
     // an OptionBuildContext, then assemble.
@@ -1376,14 +1365,17 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
                 const colorsCount = item ? getColorsCount(item) : 1;
                 const isActive = selectedBar === null || selectedBar === name;
                 return (
-                    <div
+                    <LegendEntry
                         key={name}
+                        selected={selectedBar === name}
                         className={`flex items-center gap-1.5 transition-opacity ${
                             !isActive ? "opacity-30" : ""
                         } ${legendSlot.isClickable ? "cursor-pointer" : ""}`}
-                        onClick={() => {
-                            if (legendSlot.isClickable) toggleSelection(name);
-                        }}
+                        onToggle={
+                            legendSlot.isClickable
+                                ? () => toggleSelection(name)
+                                : undefined
+                        }
                     >
                         <LegendIndicator
                             variant={legendSlot.variant}
@@ -1391,7 +1383,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
                             colorsCount={colorsCount}
                         />
                         {item?.label ?? name}
-                    </div>
+                    </LegendEntry>
                 );
             })}
         </div>

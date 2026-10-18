@@ -1,0 +1,255 @@
+import { LegendOverlay } from "@repo/design-system/components/evilcharts/ui/echarts-legend";
+import { useChartSelection } from "@repo/design-system/components/evilcharts/ui/use-chart-selection";
+import {
+    ChartContainer,
+    ChartLegendContent,
+} from "@repo/design-system/components/ui/chart";
+import { FieldError } from "@repo/design-system/components/ui/field";
+import { VanishingInputPlaceholder } from "@repo/design-system/components/vanishing-input-placeholder";
+import {
+    act,
+    type ReactNode,
+    StrictMode,
+    Suspense,
+    startTransition,
+} from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+vi.mock("framer-motion", () => ({
+    AnimatePresence: ({ children }: { children: ReactNode }) => children,
+    motion: {
+        div: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    },
+}));
+
+vi.mock("recharts", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("recharts")>()),
+    ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
+}));
+
+let container: HTMLDivElement;
+let root: Root;
+function button() {
+    const element = container.querySelector("button");
+    if (!element) throw new Error("Expected a button");
+    return element;
+}
+beforeEach(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+});
+
+it("notifies each chart selection once, including consecutive events in one batch", async () => {
+    const notify = vi.fn();
+    function Selection() {
+        const [key, toggle] = useChartSelection(null, notify);
+        return (
+            <button type="button" onClick={() => toggle("salary")}>
+                {key ?? "none"}
+            </button>
+        );
+    }
+    await act(async () =>
+        root.render(
+            <StrictMode>
+                <Selection />
+            </StrictMode>,
+        ),
+    );
+    const selectedButton = button();
+    expect(notify).not.toHaveBeenCalled();
+    await act(async () => selectedButton.click());
+    expect(notify.mock.calls).toEqual([["salary"]]);
+    await act(async () => {
+        selectedButton.click();
+        selectedButton.click();
+    });
+    expect(notify.mock.calls).toEqual([["salary"], [null], ["salary"]]);
+    expect(selectedButton.textContent).toBe("salary");
+});
+
+it("keeps the committed selection callback during a suspended update", async () => {
+    const original = vi.fn();
+    const uncommitted = vi.fn();
+    const pending = new Promise<never>(() => {});
+    let suspended = false;
+    function Selection({
+        notify,
+        suspend = false,
+    }: {
+        notify: typeof original;
+        suspend?: boolean;
+    }) {
+        const [key, toggle] = useChartSelection(null, notify);
+        if (suspend) {
+            suspended = true;
+            throw pending;
+        }
+        return (
+            <button type="button" onClick={() => toggle("salary")}>
+                {key ?? "none"}
+            </button>
+        );
+    }
+    await act(async () =>
+        root.render(
+            <Suspense>
+                <Selection notify={original} />
+            </Suspense>,
+        ),
+    );
+    await act(async () =>
+        startTransition(() =>
+            root.render(
+                <Suspense>
+                    <Selection notify={uncommitted} suspend />
+                </Suspense>,
+            ),
+        ),
+    );
+    expect(suspended).toBe(true);
+    await act(async () => button().click());
+    expect(original).toHaveBeenCalledExactlyOnceWith("salary");
+    expect(uncommitted).not.toHaveBeenCalled();
+});
+
+it("renders selectable legend entries as focusable buttons with pressed state", async () => {
+    const toggle = vi.fn();
+    const props = {
+        seriesKeys: ["salary", "rent"],
+        config: { salary: { label: "Salary" }, rent: { label: "Rent" } },
+        variant: "square" as const,
+        align: "left" as const,
+        verticalAlign: "bottom" as const,
+        selectedKey: "salary",
+        hoveredKey: null,
+        isClickable: true,
+        onToggle: toggle,
+        style: {},
+    };
+    await act(async () => root.render(<LegendOverlay {...props} />));
+    const buttons = container.querySelectorAll("button");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+    expect(buttons[1].getAttribute("aria-pressed")).toBe("false");
+    buttons[1].focus();
+    expect(document.activeElement).toBe(buttons[1]);
+    await act(async () => buttons[1].click());
+    expect(toggle).toHaveBeenCalledExactlyOnceWith("rent");
+    await act(async () =>
+        root.render(<LegendOverlay {...props} isClickable={false} />),
+    );
+    expect(container.querySelectorAll("button")).toHaveLength(0);
+});
+
+it("preserves field error nodes when earlier validation messages disappear", async () => {
+    await act(async () =>
+        root.render(
+            <FieldError
+                errors={[
+                    { message: "First" },
+                    { message: "Second" },
+                    { message: "Third" },
+                ]}
+            />,
+        ),
+    );
+    const retained = [...container.querySelectorAll("li")].find(
+        (node) => node.textContent === "Second",
+    );
+    await act(async () =>
+        root.render(
+            <FieldError
+                errors={[{ message: "Second" }, { message: "Third" }]}
+            />,
+        ),
+    );
+    expect(container.querySelector("li")).toBe(retained);
+});
+
+it("preserves distinct pie legend rows sharing a data key when reordered", async () => {
+    const payload = [
+        {
+            dataKey: "amount",
+            value: "Rent",
+            color: "red",
+            type: "square" as const,
+            payload: { id: "rent" },
+        },
+        {
+            dataKey: "amount",
+            value: "Salary",
+            color: "blue",
+            type: "square" as const,
+            payload: { id: "salary" },
+        },
+    ];
+    const config = { Rent: { label: "Rent" }, Salary: { label: "Salary" } };
+    const legend = (items: typeof payload) => (
+        <ChartContainer config={config}>
+            <ChartLegendContent nameKey="value" payload={items} />
+        </ChartContainer>
+    );
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+        await act(async () => root.render(legend(payload)));
+        const rent = [...container.querySelectorAll("div")].find(
+            (node) => node.textContent === "Rent",
+        );
+        expect(rent).toBeDefined();
+        await act(async () => root.render(legend([payload[1], payload[0]])));
+        expect(
+            [...container.querySelectorAll("div")].find(
+                (node) => node.textContent === "Rent",
+            ),
+        ).toBe(rent);
+        expect(container.textContent).toBe("SalaryRent");
+        expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
+    } finally {
+        errors.mockRestore();
+    }
+});
+
+it("replaces placeholder intervals and handles shrinking or empty lists", async () => {
+    vi.useFakeTimers();
+    await act(async () =>
+        root.render(
+            <VanishingInputPlaceholder
+                placeholders={["first", "second"]}
+                interval={100}
+            />,
+        ),
+    );
+    await act(async () => vi.advanceTimersByTime(100));
+    expect(container.textContent).toBe("second");
+    await act(async () =>
+        root.render(
+            <VanishingInputPlaceholder
+                placeholders={["new first", "new second"]}
+                interval={1000}
+            />,
+        ),
+    );
+    expect(container.textContent).toBe("new second");
+    await act(async () => vi.advanceTimersByTime(100));
+    expect(container.textContent).toBe("new second");
+    await act(async () => vi.advanceTimersByTime(900));
+    expect(container.textContent).toBe("new first");
+    await act(async () =>
+        root.render(
+            <VanishingInputPlaceholder placeholders={[]}>
+                <input />
+            </VanishingInputPlaceholder>,
+        ),
+    );
+    expect(container.querySelector("input")).not.toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+});

@@ -5,7 +5,7 @@ import {
     getColorsCount,
     indicatorBackground,
 } from "@repo/design-system/components/evilcharts/ui/echarts-chart";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Legend overlay (React) — replicates ChartLegendContent + its 7 indicators.
@@ -109,6 +109,31 @@ type LegendOverlayProps = {
     style: CSSProperties;
 };
 
+/** Give selectable legend entries native keyboard and pressed-state semantics. */
+export function LegendEntry({
+    children,
+    className,
+    selected,
+    onToggle,
+}: {
+    children: ReactNode;
+    className: string;
+    selected: boolean;
+    onToggle?: () => void;
+}) {
+    if (!onToggle) return <div className={className}>{children}</div>;
+    return (
+        <button
+            type="button"
+            aria-pressed={selected}
+            className={`${className} rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+            onClick={onToggle}
+        >
+            {children}
+        </button>
+    );
+}
+
 export function LegendOverlay({
     seriesKeys,
     config,
@@ -141,22 +166,21 @@ export function LegendOverlay({
                 return (
                     // No entrance here — the Recharts legend appears instantly, and a
                     // fade-in reads as disconnected from the canvas draw-in.
-                    <div
+                    <LegendEntry
                         key={key}
+                        selected={selectedKey === key}
                         className={`flex items-center gap-1.5 transition-opacity ${
                             !isSelected ? "opacity-30" : ""
                         } ${isClickable ? "cursor-pointer" : ""}`}
-                        onClick={() => {
-                            if (isClickable) onToggle(key);
-                        }}
+                        onToggle={isClickable ? () => onToggle(key) : undefined}
                     >
                         <LegendIndicator
                             variant={variant}
                             dataKey={key}
                             colorsCount={colorsCount}
                         />
-                        {item?.label}
-                    </div>
+                        {item?.label ?? key}
+                    </LegendEntry>
                 );
             })}
         </div>

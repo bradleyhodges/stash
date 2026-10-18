@@ -388,10 +388,14 @@ async function downloadSignedPdf({
     file: string;
     field: SignatureField;
 }) {
-    const { PDFDocument } = await import("pdf-lib");
-    const existingPdfBytes = await fetch(file).then((response) =>
-        response.arrayBuffer(),
-    );
+    const [{ PDFDocument }, existingPdfBytes] = await Promise.all([
+        import("pdf-lib"),
+        fetch(file).then((response) => {
+            if (!response.ok)
+                throw new Error(`Unable to load PDF (${response.status}).`);
+            return response.arrayBuffer();
+        }),
+    ]);
     const pdfDocument = await PDFDocument.load(existingPdfBytes);
     const page = pdfDocument.getPage(field.page - 1);
     if (field.imageDataUrl) {
