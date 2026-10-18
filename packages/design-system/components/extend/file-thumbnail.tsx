@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import * as React from "react";
 
 export type ThumbnailFile = {
@@ -76,7 +75,7 @@ export function FileThumbnail({
             >
                 {previewImageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- Preview URLs can be transient object or presigned URLs outside Next image optimization.
-                    <Image
+                    <img
                         ref={imageRef}
                         src={previewImageUrl}
                         alt=""
