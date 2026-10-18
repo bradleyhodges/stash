@@ -1,18 +1,29 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useState } from "react";
 
-// Create a Tanstack Query client
-const queryClient = new QueryClient();
+const AccountQueryProvider = ({ children }: { children: ReactNode }) => {
+    const [queryClient] = useState(() => new QueryClient());
 
-export const TanstackProvider = ({
-    children,
-}: {
-    children: React.ReactNode;
-}) => {
+    useEffect(() => () => queryClient.clear(), [queryClient]);
+
     return (
         <QueryClientProvider client={queryClient}>
             {children}
         </QueryClientProvider>
+    );
+};
+
+/** Account changes replace the cache before children can read previous data. */
+export const TanstackProvider = ({
+    accountId,
+    children,
+}: {
+    accountId: string;
+    children: ReactNode;
+}) => {
+    return (
+        <AccountQueryProvider key={accountId}>{children}</AccountQueryProvider>
     );
 };

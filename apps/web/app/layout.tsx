@@ -6,7 +6,6 @@ import { ActivateTextTruncateScroll } from "@/lib/activateTextTruncateScroll";
 import { ErrorBoundary } from "./components/error-boundary";
 import { HapticFeedbackBridge } from "./components/haptics/haptic-feedback-bridge";
 import { CsrfProvider } from "./context/csrf-provider";
-import { TanstackProvider } from "./providers/tanstack";
 import { getCsrfToken } from "./utils/csrf";
 
 import "./styles.css";
@@ -35,15 +34,13 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
                     font.Alliance.className,
                 )}
             >
-                <TanstackProvider>
-                    <CsrfProvider csrfToken={csrfToken}>
-                        <DesignSystemProvider>
-                            <HapticFeedbackBridge />
-                            <ErrorBoundary>{children}</ErrorBoundary>
-                            <ActivateTextTruncateScroll />
-                        </DesignSystemProvider>
-                    </CsrfProvider>
-                </TanstackProvider>
+                <CsrfProvider csrfToken={csrfToken}>
+                    <DesignSystemProvider>
+                        <HapticFeedbackBridge />
+                        <ErrorBoundary>{children}</ErrorBoundary>
+                        <ActivateTextTruncateScroll />
+                    </DesignSystemProvider>
+                </CsrfProvider>
             </body>
         </html>
     );
