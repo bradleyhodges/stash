@@ -288,15 +288,15 @@ describe("liability performance", () => {
         expect(result.history[0].date).toBe("2026-10-13");
         expect(result.payoffDate).toBeTruthy();
     });
-    it.each(["credit", "interest-only"])(
-        "withholds unsupported %s projections",
-        (kind) => {
-            const value = inputs();
-            if (kind === "credit") value.loans[0].type = "credit";
-            else value.loans[0].repaymentType = "INTEREST_ONLY";
-            expect(calculate(value).status).toBe("unavailable");
-        },
-    );
+    it.each([
+        "credit",
+        "interest-only",
+    ])("withholds unsupported %s projections", (kind) => {
+        const value = inputs();
+        if (kind === "credit") value.loans[0].type = "credit";
+        else value.loans[0].repaymentType = "INTEREST_ONLY";
+        expect(calculate(value).status).toBe("unavailable");
+    });
     it("keeps a stale bank observation on its actual date", () => {
         const value = inputs();
         Object.assign(value.loans[0], {

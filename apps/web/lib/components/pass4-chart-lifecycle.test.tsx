@@ -118,40 +118,39 @@ const renderers: Array<[string, (renderer: "canvas" | "svg") => ReactNode]> = [
     ],
 ];
 
-it.each(renderers)(
-    "%s owns its painter through strict mount, updates, replacement and unmount",
-    async (_name, view) => {
-        Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-        const container = document.createElement("div");
-        document.body.append(container);
-        const root = createRoot(container);
-        const start = painter.instances.length;
-        try {
-            await act(async () =>
-                root.render(<StrictMode>{view("canvas")}</StrictMode>),
-            );
-            const mounted = painter.instances.length;
-            expect(mounted - start).toBe(2);
-            expect(painter.instances[start]?.dispose).toHaveBeenCalledTimes(1);
-            await act(async () =>
-                root.render(<StrictMode>{view("canvas")}</StrictMode>),
-            );
-            expect(painter.instances.length).toBe(mounted);
-            await act(async () =>
-                root.render(<StrictMode>{view("svg")}</StrictMode>),
-            );
-            expect(painter.instances.length).toBe(mounted + 1);
-            expect(
-                painter.instances[mounted - 1]?.dispose,
-            ).toHaveBeenCalledTimes(1);
-        } finally {
-            await act(async () => root.unmount());
-            container.remove();
-        }
-        for (const instance of painter.instances.slice(start))
-            expect(instance.dispose).toHaveBeenCalledTimes(1);
-    },
-);
+it.each(
+    renderers,
+)("%s owns its painter through strict mount, updates, replacement and unmount", async (_name, view) => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const start = painter.instances.length;
+    try {
+        await act(async () =>
+            root.render(<StrictMode>{view("canvas")}</StrictMode>),
+        );
+        const mounted = painter.instances.length;
+        expect(mounted - start).toBe(2);
+        expect(painter.instances[start]?.dispose).toHaveBeenCalledTimes(1);
+        await act(async () =>
+            root.render(<StrictMode>{view("canvas")}</StrictMode>),
+        );
+        expect(painter.instances.length).toBe(mounted);
+        await act(async () =>
+            root.render(<StrictMode>{view("svg")}</StrictMode>),
+        );
+        expect(painter.instances.length).toBe(mounted + 1);
+        expect(painter.instances[mounted - 1]?.dispose).toHaveBeenCalledTimes(
+            1,
+        );
+    } finally {
+        await act(async () => root.unmount());
+        container.remove();
+    }
+    for (const instance of painter.instances.slice(start))
+        expect(instance.dispose).toHaveBeenCalledTimes(1);
+});
 
 it("keeps the calendar's civil date at local midnight instead of shifting it through UTC", () => {
     expect(formatCalendarDay(new Date(2026, 9, 18))).toBe("2026-10-18");

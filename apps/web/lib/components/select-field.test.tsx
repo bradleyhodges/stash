@@ -94,42 +94,42 @@ it.each([
     { name: "category", values: ["Uncategorised", "Hobbies"] },
     { name: "frequency", values: ["month", "two-months"] },
     { name: "priority", values: ["flexible", "essential"] },
-] as const)(
-    "preserves a selected $name after the library emits a synthetic null",
-    async ({ name, values }) => {
-        const changed = vi.fn<ChangeHandler>();
-        await act(async () =>
-            root.render(
-                <ChoiceForm
-                    name={name}
-                    choices={values.map((value) => ({ value, label: value }))}
-                    onChange={changed}
-                />,
-            ),
-        );
-        await choose(values[1]);
-        expect(selected(name)).toBe(values[1]);
-        changed.mockClear();
-        const details: Parameters<ChangeHandler>[1] = {
-            reason: "none",
-            event: new Event("base-ui"),
-            cancel: vi.fn(),
-            allowPropagation: vi.fn(),
-            isCanceled: false,
-            isPropagationAllowed: false,
-            trigger: undefined,
-        };
-        const callback = observed.handlers.get(name);
-        if (!callback) throw new Error("Missing selector callback");
-        await act(async () => callback(null, details));
-        expect(details.cancel).toHaveBeenCalledOnce();
-        expect(changed).not.toHaveBeenCalled();
-        expect(selected(name)).toBe(values[1]);
-        expect(
-            container.querySelector('[role="combobox"]')?.textContent,
-        ).toContain(values[1]);
-    },
-);
+] as const)("preserves a selected $name after the library emits a synthetic null", async ({
+    name,
+    values,
+}) => {
+    const changed = vi.fn<ChangeHandler>();
+    await act(async () =>
+        root.render(
+            <ChoiceForm
+                name={name}
+                choices={values.map((value) => ({ value, label: value }))}
+                onChange={changed}
+            />,
+        ),
+    );
+    await choose(values[1]);
+    expect(selected(name)).toBe(values[1]);
+    changed.mockClear();
+    const details: Parameters<ChangeHandler>[1] = {
+        reason: "none",
+        event: new Event("base-ui"),
+        cancel: vi.fn(),
+        allowPropagation: vi.fn(),
+        isCanceled: false,
+        isPropagationAllowed: false,
+        trigger: undefined,
+    };
+    const callback = observed.handlers.get(name);
+    if (!callback) throw new Error("Missing selector callback");
+    await act(async () => callback(null, details));
+    expect(details.cancel).toHaveBeenCalledOnce();
+    expect(changed).not.toHaveBeenCalled();
+    expect(selected(name)).toBe(values[1]);
+    expect(container.querySelector('[role="combobox"]')?.textContent).toContain(
+        values[1],
+    );
+});
 
 it("allows choosing and clearing an optional account", async () => {
     const changed = vi.fn<ChangeHandler>();

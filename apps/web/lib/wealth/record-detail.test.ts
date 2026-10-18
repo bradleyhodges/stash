@@ -295,15 +295,18 @@ describe("direct financial record lookup", () => {
         ).rejects.toMatchObject({ status: 404 });
     });
 
-    it.each(["", ".", "..", "a".repeat(129), "bad\u0000id"])(
-        "rejects malformed IDs before querying: %s",
-        async (id) => {
-            await expect(
-                readRecord("owner", "goal", id, client()),
-            ).rejects.toMatchObject({ status: 404 });
-            expect(calls).toHaveLength(0);
-        },
-    );
+    it.each([
+        "",
+        ".",
+        "..",
+        "a".repeat(129),
+        "bad\u0000id",
+    ])("rejects malformed IDs before querying: %s", async (id) => {
+        await expect(
+            readRecord("owner", "goal", id, client()),
+        ).rejects.toMatchObject({ status: 404 });
+        expect(calls).toHaveLength(0);
+    });
 
     it("treats malformed database IDs as unavailable, but preserves service failures", async () => {
         databaseError = "22P02";

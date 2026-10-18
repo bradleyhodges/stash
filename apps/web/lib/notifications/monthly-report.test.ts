@@ -84,22 +84,24 @@ describe("monthly wealth comparisons", () => {
     it.each([
         { start: 0.2, end: 0.7, change: 0.5, label: "+$1 over the month" },
         { start: 0.7, end: 0.2, change: -0.5, label: "−$1 over the month" },
-    ])(
-        "keeps signed changes on whole-dollar rounding boundaries: %j",
-        ({ start, end, change, label }) => {
-            for (const [index, metric] of metrics.entries()) {
-                const value = {
-                    ...digest,
-                    opening: { ...opening, [metric]: start },
-                    closing: { ...closing, [metric]: end },
-                };
-                expect(wealthChange(value, metric)).toBe(change);
-                expect(
-                    report(value).digest?.wealthSummary?.[index].change,
-                ).toBe(label);
-            }
-        },
-    );
+    ])("keeps signed changes on whole-dollar rounding boundaries: %j", ({
+        start,
+        end,
+        change,
+        label,
+    }) => {
+        for (const [index, metric] of metrics.entries()) {
+            const value = {
+                ...digest,
+                opening: { ...opening, [metric]: start },
+                closing: { ...closing, [metric]: end },
+            };
+            expect(wealthChange(value, metric)).toBe(change);
+            expect(report(value).digest?.wealthSummary?.[index].change).toBe(
+                label,
+            );
+        }
+    });
 
     it.each([
         { opening: null },

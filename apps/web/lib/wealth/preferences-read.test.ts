@@ -36,18 +36,18 @@ it("defaults to enabled when the owner has no preference row", async () => {
     );
     expect(mocks.abortSignal).toHaveBeenCalledWith(expect.any(AbortSignal));
 });
-it.each([true, false])(
-    "preserves an explicit saved value of %s",
-    async (value) => {
-        mocks.maybeSingle.mockResolvedValue({
-            data: { use_historical_loan_rate_scenarios: value },
-            error: null,
-        });
-        expect(await readWealthPreferences("owner")).toEqual({
-            useHistoricalRateScenarios: value,
-        });
-    },
-);
+it.each([
+    true,
+    false,
+])("preserves an explicit saved value of %s", async (value) => {
+    mocks.maybeSingle.mockResolvedValue({
+        data: { use_historical_loan_rate_scenarios: value },
+        error: null,
+    });
+    expect(await readWealthPreferences("owner")).toEqual({
+        useHistoricalRateScenarios: value,
+    });
+});
 it("does not mistake a database failure for the enabled default", async () => {
     mocks.maybeSingle.mockResolvedValue({
         data: null,

@@ -57,43 +57,37 @@ describe("dated loan amortization", () => {
         ["week", 70, "2026-02-05"],
         ["fortnight", 140, "2026-02-12"],
         ["month", 300, "2026-02-01"],
-    ] as const)(
-        "keeps the actual %s payment cadence",
-        (frequency, payment, payoffDate) => {
-            const result = simulateLoan({
-                ...input,
-                balance: 300,
-                frequency,
-                payment,
-            });
-            expect(result.payoffDate).toBe(payoffDate);
-            expect(result.totalPayments).toBe(300);
-            expect(result.points.map((point) => point.date)).toEqual(
-                payoffDate === "2026-02-01"
-                    ? ["2026-01-01", "2026-02-01"]
-                    : ["2026-01-01", "2026-02-01", payoffDate],
-            );
-        },
-    );
+    ] as const)("keeps the actual %s payment cadence", (frequency, payment, payoffDate) => {
+        const result = simulateLoan({
+            ...input,
+            balance: 300,
+            frequency,
+            payment,
+        });
+        expect(result.payoffDate).toBe(payoffDate);
+        expect(result.totalPayments).toBe(300);
+        expect(result.points.map((point) => point.date)).toEqual(
+            payoffDate === "2026-02-01"
+                ? ["2026-01-01", "2026-02-01"]
+                : ["2026-01-01", "2026-02-01", payoffDate],
+        );
+    });
 
     it.each([
         ["month", "2026-04-30"],
         ["quarter", "2026-10-31"],
         ["year", "2029-01-31"],
-    ] as const)(
-        "preserves the month-end anchor for %s payments",
-        (frequency, payoffDate) => {
-            const result = simulateLoan({
-                ...input,
-                asOf: "2026-01-31",
-                balance: 300,
-                frequency,
-            });
-            expect(result.payoffDate).toBe(payoffDate);
-            expect(result.points[1].date).toBe("2026-02-28");
-            expect(result.points[2].date).toBe("2026-03-31");
-        },
-    );
+    ] as const)("preserves the month-end anchor for %s payments", (frequency, payoffDate) => {
+        const result = simulateLoan({
+            ...input,
+            asOf: "2026-01-31",
+            balance: 300,
+            frequency,
+        });
+        expect(result.payoffDate).toBe(payoffDate);
+        expect(result.points[1].date).toBe("2026-02-28");
+        expect(result.points[2].date).toBe("2026-03-31");
+    });
 
     it("posts monthly interest before a later quarterly payment", () => {
         const result = simulateLoan({
@@ -253,18 +247,20 @@ describe("dated loan amortization", () => {
         expect(weekly.payoffDate).toBe("2026-01-08");
     });
 
-    it.each([undefined, null, "invalid", "2026-02-30"])(
-        "assumes one period for an unusable anchor %s",
-        (nextPaymentDate) => {
-            const result = simulateLoan({
-                ...input,
-                nextPaymentDate,
-                balance: 100,
-            });
-            expect(result.payoffDate).toBe("2026-02-01");
-            expect(result.assumedPaymentDate).toBe(true);
-        },
-    );
+    it.each([
+        undefined,
+        null,
+        "invalid",
+        "2026-02-30",
+    ])("assumes one period for an unusable anchor %s", (nextPaymentDate) => {
+        const result = simulateLoan({
+            ...input,
+            nextPaymentDate,
+            balance: 100,
+        });
+        expect(result.payoffDate).toBe("2026-02-01");
+        expect(result.assumedPaymentDate).toBe(true);
+    });
 
     it("ramps the rate continuously over one year and holds it thereafter", () => {
         const result = simulateLoan({

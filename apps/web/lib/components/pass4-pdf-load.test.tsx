@@ -73,30 +73,27 @@ function fixture(previous: string[] = [], numberOfLoads = 1) {
 it.each([
     ["https://example.test/document.pdf", "auto"],
     ["blob:local-document", "full-fetch"],
-] as const)(
-    "loads %s and closes previous documents only after the current document is ready",
-    (url, mode) => {
-        const f = fixture(["previous-one", "previous-two"]);
-        const close = f.start(url);
-        expect(f.manager.openDocumentUrl).toHaveBeenCalledExactlyOnceWith({
-            url,
-            mode,
-        });
-        const task = f.respond(0, "current");
-        expect(f.manager.closeDocument).not.toHaveBeenCalled();
-        expect(f.loaded).not.toHaveBeenCalled();
-        task.resolve({ pageCount: 7 });
-        expect(f.loaded).toHaveBeenCalledExactlyOnceWith(7);
-        expect(f.manager.closeDocument.mock.calls).toEqual([
-            ["previous-one"],
-            ["previous-two"],
-        ]);
-        expect([...f.documents]).toEqual(["current"]);
-        expect(f.error).not.toHaveBeenCalled();
-        close();
-        expect(f.manager.closeDocument).toHaveBeenLastCalledWith("current");
-    },
-);
+] as const)("loads %s and closes previous documents only after the current document is ready", (url, mode) => {
+    const f = fixture(["previous-one", "previous-two"]);
+    const close = f.start(url);
+    expect(f.manager.openDocumentUrl).toHaveBeenCalledExactlyOnceWith({
+        url,
+        mode,
+    });
+    const task = f.respond(0, "current");
+    expect(f.manager.closeDocument).not.toHaveBeenCalled();
+    expect(f.loaded).not.toHaveBeenCalled();
+    task.resolve({ pageCount: 7 });
+    expect(f.loaded).toHaveBeenCalledExactlyOnceWith(7);
+    expect(f.manager.closeDocument.mock.calls).toEqual([
+        ["previous-one"],
+        ["previous-two"],
+    ]);
+    expect([...f.documents]).toEqual(["current"]);
+    expect(f.error).not.toHaveBeenCalled();
+    close();
+    expect(f.manager.closeDocument).toHaveBeenLastCalledWith("current");
+});
 
 it("closes a late-owned document when cancelled before the open response", () => {
     const f = fixture(["previous"]);
@@ -120,74 +117,72 @@ it("ignores a stale open error after cancellation", () => {
     expect(f.manager.closeDocument).not.toHaveBeenCalled();
 });
 
-it.each(["success", "error"] as const)(
-    "ignores stale task %s after cancellation and closes only its own document",
-    (outcome) => {
-        const f = fixture(["previous"]);
-        const close = f.start();
-        const task = f.respond(0, "owned");
-        close();
-        if (outcome === "success") task.resolve({ pageCount: 20 });
-        else task.reject();
-        expect(f.manager.closeDocument).toHaveBeenCalled();
-        expect(
-            f.manager.closeDocument.mock.calls.every(([id]) => id === "owned"),
-        ).toBe(true);
-        expect([...f.documents]).toEqual(["previous"]);
-        expect(f.loaded).not.toHaveBeenCalled();
-        expect(f.error).not.toHaveBeenCalled();
-    },
-);
+it.each([
+    "success",
+    "error",
+] as const)("ignores stale task %s after cancellation and closes only its own document", (outcome) => {
+    const f = fixture(["previous"]);
+    const close = f.start();
+    const task = f.respond(0, "owned");
+    close();
+    if (outcome === "success") task.resolve({ pageCount: 20 });
+    else task.reject();
+    expect(f.manager.closeDocument).toHaveBeenCalled();
+    expect(
+        f.manager.closeDocument.mock.calls.every(([id]) => id === "owned"),
+    ).toBe(true);
+    expect([...f.documents]).toEqual(["previous"]);
+    expect(f.loaded).not.toHaveBeenCalled();
+    expect(f.error).not.toHaveBeenCalled();
+});
 
-it.each(["open", "task"] as const)(
-    "reports active %s failures without closing the previous document",
-    (stage) => {
-        const f = fixture(["previous"]);
-        const close = f.start();
-        if (stage === "open") f.opens[0]?.reject();
-        else f.respond(0, "failed-current").reject();
-        expect(f.error).toHaveBeenCalledOnce();
-        expect(f.loaded).not.toHaveBeenCalled();
-        expect(f.manager.closeDocument).not.toHaveBeenCalled();
-        expect(f.documents.has("previous")).toBe(true);
-        close();
-    },
-);
+it.each([
+    "open",
+    "task",
+] as const)("reports active %s failures without closing the previous document", (stage) => {
+    const f = fixture(["previous"]);
+    const close = f.start();
+    if (stage === "open") f.opens[0]?.reject();
+    else f.respond(0, "failed-current").reject();
+    expect(f.error).toHaveBeenCalledOnce();
+    expect(f.loaded).not.toHaveBeenCalled();
+    expect(f.manager.closeDocument).not.toHaveBeenCalled();
+    expect(f.documents.has("previous")).toBe(true);
+    close();
+});
 
-it.each(["before-open", "after-open"] as const)(
-    "keeps the new session document when an old %s session completes later",
-    (stage) => {
-        const f = fixture([], 2);
-        const oldLoaded = vi.fn<(count: number) => void>();
-        const oldError = vi.fn<() => void>();
-        const closeOld = startPdfViewerDocumentLoad({
-            documentManager: f.manager,
-            pdfFile: "https://example.test/old.pdf",
-            onLoaded: oldLoaded,
-            onError: oldError,
-        });
-        const oldTask =
-            stage === "after-open" ? f.respond(0, "old-document") : undefined;
-        closeOld();
-        const closeNew = f.start("https://example.test/new.pdf");
-        f.respond(1, "new-document").resolve({ pageCount: 3 });
-        const oldCompletion = oldTask ?? f.respond(0, "old-document");
-        if (stage === "after-open") oldCompletion.resolve({ pageCount: 99 });
-        expect(f.loaded).toHaveBeenCalledExactlyOnceWith(3);
-        expect(oldLoaded).not.toHaveBeenCalled();
-        expect(oldError).not.toHaveBeenCalled();
-        expect([...f.documents]).toEqual(["new-document"]);
-        expect(
-            f.manager.closeDocument.mock.calls.every(
-                ([id]) => id === "old-document",
-            ),
-        ).toBe(true);
-        closeNew();
-        expect(f.manager.closeDocument).toHaveBeenLastCalledWith(
-            "new-document",
-        );
-    },
-);
+it.each([
+    "before-open",
+    "after-open",
+] as const)("keeps the new session document when an old %s session completes later", (stage) => {
+    const f = fixture([], 2);
+    const oldLoaded = vi.fn<(count: number) => void>();
+    const oldError = vi.fn<() => void>();
+    const closeOld = startPdfViewerDocumentLoad({
+        documentManager: f.manager,
+        pdfFile: "https://example.test/old.pdf",
+        onLoaded: oldLoaded,
+        onError: oldError,
+    });
+    const oldTask =
+        stage === "after-open" ? f.respond(0, "old-document") : undefined;
+    closeOld();
+    const closeNew = f.start("https://example.test/new.pdf");
+    f.respond(1, "new-document").resolve({ pageCount: 3 });
+    const oldCompletion = oldTask ?? f.respond(0, "old-document");
+    if (stage === "after-open") oldCompletion.resolve({ pageCount: 99 });
+    expect(f.loaded).toHaveBeenCalledExactlyOnceWith(3);
+    expect(oldLoaded).not.toHaveBeenCalled();
+    expect(oldError).not.toHaveBeenCalled();
+    expect([...f.documents]).toEqual(["new-document"]);
+    expect(
+        f.manager.closeDocument.mock.calls.every(
+            ([id]) => id === "old-document",
+        ),
+    ).toBe(true);
+    closeNew();
+    expect(f.manager.closeDocument).toHaveBeenLastCalledWith("new-document");
+});
 
 it("publishes only the current session's document identity before exposing its pages", () => {
     const f = fixture([], 2);

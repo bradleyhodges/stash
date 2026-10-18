@@ -46,15 +46,12 @@ describe("separated budget status model", () => {
         [1000, 1200, -200, "Above planned income", "amber"],
         [1000, 800, 200, "Room in your plan", "green"],
         [1000, 1000, 0, "Balanced plan", "green"],
-    ] as const)(
-        "preserves the badge for income %s spending %s surplus %s",
-        (income, spending, surplus, label, tone) => {
-            expect(budgetBalanceStatus(income, spending, surplus)).toEqual({
-                label,
-                tone,
-            });
-        },
-    );
+    ] as const)("preserves the badge for income %s spending %s surplus %s", (income, spending, surplus, label, tone) => {
+        expect(budgetBalanceStatus(income, spending, surplus)).toEqual({
+            label,
+            tone,
+        });
+    });
     it("keeps the existing empty-plan setup advice", () => {
         expect(
             budgetPlanReviewMessage({ entries: [], allocations: [] }),
@@ -71,14 +68,15 @@ describe("separated metal valuation model", () => {
             unchangedManualAsset: true,
         });
     });
-    it.each(["", "0", "-1"])(
-        "does not invent a value for quantity %s",
-        (quantity) => {
-            expect(
-                otherAssetValuation(asset, "gold", quantity, prices).estimate,
-            ).toBe("");
-        },
-    );
+    it.each([
+        "",
+        "0",
+        "-1",
+    ])("does not invent a value for quantity %s", (quantity) => {
+        expect(
+            otherAssetValuation(asset, "gold", quantity, prices).estimate,
+        ).toBe("");
+    });
     it("retains manual values when no matching daily quote is available", () => {
         expect(otherAssetValuation(asset, "silver", "2", prices)).toMatchObject(
             { estimate: "", price: undefined, unchangedManualAsset: false },

@@ -285,17 +285,18 @@ describe("income public identifiers", () => {
             id: `income_rule_${id}`,
         });
     });
-    it.each([id, `account_${id}`, "employment_invalid"])(
-        "rejects unprefixed and wrong-resource IDs %s",
-        (invalid) => {
-            const command = {
-                requestId,
-                action: "employment.archive",
-                id: invalid,
-            };
-            expect(incomeCommandSchema.safeParse(command).success).toBe(false);
-        },
-    );
+    it.each([
+        id,
+        `account_${id}`,
+        "employment_invalid",
+    ])("rejects unprefixed and wrong-resource IDs %s", (invalid) => {
+        const command = {
+            requestId,
+            action: "employment.archive",
+            id: invalid,
+        };
+        expect(incomeCommandSchema.safeParse(command).success).toBe(false);
+    });
     it("rejects raw nested transaction IDs and wrong resource references", () => {
         const source = {
             provider: "bank",

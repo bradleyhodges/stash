@@ -16,33 +16,31 @@ describe("notification completion identifiers", () => {
         "failed",
         "uncertain",
         "cancelled",
-    ] as const)(
-        "records %s for a raw ULID delivery using its UUID lease",
-        async (status) => {
-            const query = vi.fn().mockResolvedValue([{ id }]);
-            await finishDeliveryInTransaction(query as unknown as Transaction, {
+    ] as const)("records %s for a raw ULID delivery using its UUID lease", async (status) => {
+        const query = vi.fn().mockResolvedValue([{ id }]);
+        await finishDeliveryInTransaction(query as unknown as Transaction, {
+            ...input,
+            status,
+        });
+        expect(query).toHaveBeenCalledTimes(1);
+        expect(query.mock.calls[0]).toContain(id);
+        expect(query.mock.calls[0]).toContain(lease);
+        expect(query.mock.calls[0]).toContain(status);
+    });
+    it.each([
+        lease,
+        `notification_${id}`,
+        "invalid",
+    ])("rejects an invalid internal delivery ID %s before writing", async (invalid) => {
+        const query = vi.fn();
+        await expect(
+            finishDeliveryInTransaction(query as unknown as Transaction, {
                 ...input,
-                status,
-            });
-            expect(query).toHaveBeenCalledTimes(1);
-            expect(query.mock.calls[0]).toContain(id);
-            expect(query.mock.calls[0]).toContain(lease);
-            expect(query.mock.calls[0]).toContain(status);
-        },
-    );
-    it.each([lease, `notification_${id}`, "invalid"])(
-        "rejects an invalid internal delivery ID %s before writing",
-        async (invalid) => {
-            const query = vi.fn();
-            await expect(
-                finishDeliveryInTransaction(query as unknown as Transaction, {
-                    ...input,
-                    id: invalid,
-                }),
-            ).rejects.toThrow();
-            expect(query).not.toHaveBeenCalled();
-        },
-    );
+                id: invalid,
+            }),
+        ).rejects.toThrow();
+        expect(query).not.toHaveBeenCalled();
+    });
     it("continues to require UUID leases and rejects stale claims", async () => {
         const query = vi.fn().mockResolvedValue([]);
         await expect(

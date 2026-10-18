@@ -142,24 +142,21 @@ describe("shadcn extension interactions", () => {
         ["secondary", "light"],
         ["ghost", "light"],
         ["link", undefined],
-    ] as const)(
-        "retains %s button haptics and forwards refs and events",
-        async (variant, haptic) => {
-            const ref = createRef<HTMLButtonElement>();
-            const onClick = vi.fn();
-            await render(
-                <Button ref={ref} variant={variant} onClick={onClick}>
-                    Action
-                </Button>,
-            );
-            expect(ref.current?.dataset.haptic).toBe(haptic);
-            expect(ref.current?.className).toContain(
-                "transition-[color,background-color,border-color,box-shadow,scale]",
-            );
-            await click("button");
-            expect(onClick).toHaveBeenCalledTimes(1);
-        },
-    );
+    ] as const)("retains %s button haptics and forwards refs and events", async (variant, haptic) => {
+        const ref = createRef<HTMLButtonElement>();
+        const onClick = vi.fn();
+        await render(
+            <Button ref={ref} variant={variant} onClick={onClick}>
+                Action
+            </Button>,
+        );
+        expect(ref.current?.dataset.haptic).toBe(haptic);
+        expect(ref.current?.className).toContain(
+            "transition-[color,background-color,border-color,box-shadow,scale]",
+        );
+        await click("button");
+        expect(onClick).toHaveBeenCalledTimes(1);
+    });
 
     it("allows press motion to be disabled without leaking the static prop", async () => {
         await render(<Button static>Action</Button>);
@@ -179,20 +176,20 @@ describe("shadcn extension interactions", () => {
         expect(onClick).not.toHaveBeenCalled();
     });
 
-    it.each([Checkbox, Switch])(
-        "retains checked callbacks and light feedback",
-        async (Control) => {
-            const changed = vi.fn();
-            await render(
-                <Control aria-label="Enabled" onCheckedChange={changed} />,
-            );
-            await click('[data-haptic="light"]');
-            expect(changed).toHaveBeenCalledWith(true, expect.any(Object));
-            expect(
-                element('[data-haptic="light"]').getAttribute("aria-checked"),
-            ).toBe("true");
-        },
-    );
+    it.each([
+        Checkbox,
+        Switch,
+    ])("retains checked callbacks and light feedback", async (Control) => {
+        const changed = vi.fn();
+        await render(
+            <Control aria-label="Enabled" onCheckedChange={changed} />,
+        );
+        await click('[data-haptic="light"]');
+        expect(changed).toHaveBeenCalledWith(true, expect.any(Object));
+        expect(
+            element('[data-haptic="light"]').getAttribute("aria-checked"),
+        ).toBe("true");
+    });
 
     it("composes dialog triggers without nested buttons and preserves close callbacks", async () => {
         const changed = vi.fn();
@@ -216,28 +213,28 @@ describe("shadcn extension interactions", () => {
         expect(changed).toHaveBeenLastCalledWith(false, expect.any(Object));
     });
 
-    it.each(["action", "cancel"])(
-        "closes alert dialogs on %s",
-        async (action) => {
-            const changed = vi.fn();
-            await render(
-                <AlertDialog onOpenChange={changed}>
-                    <AlertDialogTrigger>Delete</AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogTitle>Confirm</AlertDialogTitle>
-                        <AlertDialogAction>Confirm</AlertDialogAction>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    </AlertDialogContent>
-                </AlertDialog>,
-            );
-            expect(
-                element('[data-slot="alert-dialog-trigger"]').dataset.haptic,
-            ).toBe("warning");
-            await click('[data-slot="alert-dialog-trigger"]');
-            await click(`[data-slot="alert-dialog-${action}"]`);
-            expect(changed).toHaveBeenLastCalledWith(false, expect.any(Object));
-        },
-    );
+    it.each([
+        "action",
+        "cancel",
+    ])("closes alert dialogs on %s", async (action) => {
+        const changed = vi.fn();
+        await render(
+            <AlertDialog onOpenChange={changed}>
+                <AlertDialogTrigger>Delete</AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogTitle>Confirm</AlertDialogTitle>
+                    <AlertDialogAction>Confirm</AlertDialogAction>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                </AlertDialogContent>
+            </AlertDialog>,
+        );
+        expect(
+            element('[data-slot="alert-dialog-trigger"]').dataset.haptic,
+        ).toBe("warning");
+        await click('[data-slot="alert-dialog-trigger"]');
+        await click(`[data-slot="alert-dialog-${action}"]`);
+        expect(changed).toHaveBeenLastCalledWith(false, expect.any(Object));
+    });
 
     it("lets callers prevent an alert action from closing", async () => {
         const changed = vi.fn();
@@ -333,40 +330,41 @@ describe("shadcn extension interactions", () => {
         expect(changed).toHaveBeenCalledWith("b", expect.any(Object));
     });
 
-    it.each([{ value: 25 }, { value: [25] }, { value: [25, 75] }])(
-        "renders the correct slider thumb count for %j",
-        async ({ value }) => {
-            await render(<Slider defaultValue={value} />);
-            expect(
-                document.querySelectorAll('[data-slot="slider-thumb"]'),
-            ).toHaveLength(Array.isArray(value) ? value.length : 1);
-            expect(element('[data-slot="slider"]').dataset.haptic).toBe(
-                "selection",
-            );
-        },
-    );
+    it.each([
+        { value: 25 },
+        { value: [25] },
+        { value: [25, 75] },
+    ])("renders the correct slider thumb count for %j", async ({ value }) => {
+        await render(<Slider defaultValue={value} />);
+        expect(
+            document.querySelectorAll('[data-slot="slider-thumb"]'),
+        ).toHaveLength(Array.isArray(value) ? value.length : 1);
+        expect(element('[data-slot="slider"]').dataset.haptic).toBe(
+            "selection",
+        );
+    });
 
-    it.each([{ value: 25 }, { value: [25] }])(
-        "preserves the slider callback value shape for %j",
-        async ({ value }) => {
-            const changed = vi.fn();
-            await render(
-                <Slider defaultValue={value} onValueChange={changed} />,
+    it.each([
+        { value: 25 },
+        { value: [25] },
+    ])("preserves the slider callback value shape for %j", async ({
+        value,
+    }) => {
+        const changed = vi.fn();
+        await render(<Slider defaultValue={value} onValueChange={changed} />);
+        await act(async () => {
+            element('[data-slot="slider-thumb"] input').dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "ArrowRight",
+                    bubbles: true,
+                }),
             );
-            await act(async () => {
-                element('[data-slot="slider-thumb"] input').dispatchEvent(
-                    new KeyboardEvent("keydown", {
-                        key: "ArrowRight",
-                        bubbles: true,
-                    }),
-                );
-            });
-            expect(changed).toHaveBeenLastCalledWith(
-                Array.isArray(value) ? [26] : 26,
-                expect.any(Object),
-            );
-        },
-    );
+        });
+        expect(changed).toHaveBeenLastCalledWith(
+            Array.isArray(value) ? [26] : 26,
+            expect.any(Object),
+        );
+    });
 
     it("keeps tabs and toggle groups interactive with selection feedback", async () => {
         const tabsChanged = vi.fn();

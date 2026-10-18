@@ -260,46 +260,38 @@ describe("wealth collection page boundaries", () => {
             "Holdings",
         ],
         [SuperPage, "Contributions", "View your super accounts", "Accounts"],
-    ] as const)(
-        "returns from empty history to its source records (%s)",
-        async (Page, historyTab, action, sourceTab) => {
-            window.history.replaceState(null, "", "/");
-            mocks.query.mockReturnValue({
-                data: { ...data(), dividends: [], superContributions: [] },
-                error: null,
-                isFetching: false,
-                refetch: mocks.refetch,
-            });
-            await render(<Page />);
-            await act(async () => button(historyTab).click());
-            await act(async () => button(action).click());
-            expect(button(sourceTab).getAttribute("aria-selected")).toBe(
-                "true",
-            );
-        },
-    );
+    ] as const)("returns from empty history to its source records (%s)", async (Page, historyTab, action, sourceTab) => {
+        window.history.replaceState(null, "", "/");
+        mocks.query.mockReturnValue({
+            data: { ...data(), dividends: [], superContributions: [] },
+            error: null,
+            isFetching: false,
+            refetch: mocks.refetch,
+        });
+        await render(<Page />);
+        await act(async () => button(historyTab).click());
+        await act(async () => button(action).click());
+        expect(button(sourceTab).getAttribute("aria-selected")).toBe("true");
+    });
 
     it.each([
         ["Investments", InvestmentsPage],
         ["Liabilities", LiabilitiesPage],
         ["Superannuation", SuperPage],
         ["History", HistoryPage],
-    ] as const)(
-        "keeps the %s server heading while one query loads or retries",
-        async (title, Page) => {
-            mocks.query.mockReturnValue({
-                data: undefined,
-                error: new Error("Try again later"),
-                isFetching: false,
-                refetch: mocks.refetch,
-            });
-            await render(<Page />);
-            expect(container.querySelector("h1")?.textContent).toBe(title);
-            expect(mocks.query).toHaveBeenCalledTimes(1);
-            await act(async () => button("Try again").click());
-            expect(mocks.refetch).toHaveBeenCalledTimes(1);
-        },
-    );
+    ] as const)("keeps the %s server heading while one query loads or retries", async (title, Page) => {
+        mocks.query.mockReturnValue({
+            data: undefined,
+            error: new Error("Try again later"),
+            isFetching: false,
+            refetch: mocks.refetch,
+        });
+        await render(<Page />);
+        expect(container.querySelector("h1")?.textContent).toBe(title);
+        expect(mocks.query).toHaveBeenCalledTimes(1);
+        await act(async () => button("Try again").click());
+        expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    });
 
     it("keeps portfolio totals in AUD and distribution withholding separate from franking", async () => {
         await render(<InvestmentsPage />);

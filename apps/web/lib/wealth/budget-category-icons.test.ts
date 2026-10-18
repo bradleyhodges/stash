@@ -16,16 +16,13 @@ describe("budget category icons", () => {
         ["IconCar", "car"],
         [" IconUmbrella ", "umbrella"],
         ["IconHomeFilled", "home-filled"],
-    ])(
-        "renders the installed %s component as a decorative SVG",
-        (name, icon) => {
-            const svg = renderToStaticMarkup(renderCategoryIcon(name, null));
-            expect(svg).toContain(`tabler-icon-${icon}`);
-            expect(svg).toContain('aria-hidden="true"');
-            expect(svg).toContain('focusable="false"');
-            expect(svg).toContain('width="18"');
-        },
-    );
+    ])("renders the installed %s component as a decorative SVG", (name, icon) => {
+        const svg = renderToStaticMarkup(renderCategoryIcon(name, null));
+        expect(svg).toContain(`tabler-icon-${icon}`);
+        expect(svg).toContain('aria-hidden="true"');
+        expect(svg).toContain('focusable="false"');
+        expect(svg).toContain('width="18"');
+    });
 
     it.each([
         null,

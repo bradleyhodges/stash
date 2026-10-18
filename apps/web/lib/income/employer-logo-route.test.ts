@@ -75,21 +75,19 @@ it("catches corrupt artwork rejected asynchronously by private image serving", a
     expect(mocks.report).toHaveBeenCalled();
 });
 
-it.each([id, `account_${id}`])(
-    "rejects unprefixed or wrong-resource employer URLs: %s",
-    async (invalid) => {
-        expect(
-            (
-                await GET(
-                    new Request(
-                        `https://stash.test/api/employers/${invalid}/logo`,
-                    ),
-                    {
-                        params: Promise.resolve({ id: invalid }),
-                    },
-                )
-            ).status,
-        ).toBe(400);
-        expect(mocks.logo).not.toHaveBeenCalled();
-    },
-);
+it.each([
+    id,
+    `account_${id}`,
+])("rejects unprefixed or wrong-resource employer URLs: %s", async (invalid) => {
+    expect(
+        (
+            await GET(
+                new Request(`https://stash.test/api/employers/${invalid}/logo`),
+                {
+                    params: Promise.resolve({ id: invalid }),
+                },
+            )
+        ).status,
+    ).toBe(400);
+    expect(mocks.logo).not.toHaveBeenCalled();
+});

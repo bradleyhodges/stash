@@ -276,33 +276,33 @@ describe("notification preferences", () => {
         ).toContain("Settings changed");
         expect(field("Delivery time zone").value).toBe("Europe/London");
     });
-    it.each([true, false])(
-        "only undoes newly created push subscriptions after save failure (created=%s)",
-        async (created) => {
-            const unsubscribe = vi.fn().mockResolvedValue(true);
-            api.registerPush.mockResolvedValue({
-                created,
-                subscription: {
-                    endpoint: "https://push.example.test/subscription",
-                    toJSON: () => ({ keys: { auth: "auth", p256dh: "key" } }),
-                    unsubscribe,
-                },
-            });
-            api.mutate.mockRejectedValueOnce(
-                new Error("Subscription could not be saved"),
-            );
-            await render(<NotificationsPage />);
-            await click("Web push (0)");
-            await click("Enable on this browser");
-            expect(api.registerPush).toHaveBeenCalledWith("public-key");
-            expect(api.mutate.mock.lastCall?.[0].action).toBe("subscribe");
-            expect(unsubscribe).toHaveBeenCalledTimes(created ? 1 : 0);
-            expect(
-                container.querySelector('[role="alert"]')?.textContent,
-            ).toContain("Subscription could not be saved");
-            expect(button("Save preferences").disabled).toBe(false);
-        },
-    );
+    it.each([
+        true,
+        false,
+    ])("only undoes newly created push subscriptions after save failure (created=%s)", async (created) => {
+        const unsubscribe = vi.fn().mockResolvedValue(true);
+        api.registerPush.mockResolvedValue({
+            created,
+            subscription: {
+                endpoint: "https://push.example.test/subscription",
+                toJSON: () => ({ keys: { auth: "auth", p256dh: "key" } }),
+                unsubscribe,
+            },
+        });
+        api.mutate.mockRejectedValueOnce(
+            new Error("Subscription could not be saved"),
+        );
+        await render(<NotificationsPage />);
+        await click("Web push (0)");
+        await click("Enable on this browser");
+        expect(api.registerPush).toHaveBeenCalledWith("public-key");
+        expect(api.mutate.mock.lastCall?.[0].action).toBe("subscribe");
+        expect(unsubscribe).toHaveBeenCalledTimes(created ? 1 : 0);
+        expect(
+            container.querySelector('[role="alert"]')?.textContent,
+        ).toContain("Subscription could not be saved");
+        expect(button("Save preferences").disabled).toBe(false);
+    });
     it("unsubscribes the current browser before removing the server record and stops if local cleanup fails", async () => {
         api.currentPushHash.mockResolvedValue("current-device");
         user.devices = [

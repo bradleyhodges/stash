@@ -174,22 +174,24 @@ describe("transaction public identifiers", () => {
                 expect(parsed.rule.conditions).toEqual([["Store"]]);
         }
     });
-    it.each([raw, `account_${raw}`, `txn_${raw.toLowerCase()}`, "txn_invalid"])(
-        "rejects an invalid transaction identifier %s",
-        (transactionId) => {
-            expect(
-                transactionCommand.safeParse({
-                    action: "annotate",
-                    connectionId: id("connection"),
-                    accountId: id("account"),
-                    transactionId,
-                    category: "Food",
-                    note: "",
-                    isTransfer: false,
-                }).success,
-            ).toBe(false);
-        },
-    );
+    it.each([
+        raw,
+        `account_${raw}`,
+        `txn_${raw.toLowerCase()}`,
+        "txn_invalid",
+    ])("rejects an invalid transaction identifier %s", (transactionId) => {
+        expect(
+            transactionCommand.safeParse({
+                action: "annotate",
+                connectionId: id("connection"),
+                accountId: id("account"),
+                transactionId,
+                category: "Food",
+                note: "",
+                isTransfer: false,
+            }).success,
+        ).toBe(false);
+    });
     it("validates repeated account filters, retaining public schema output", () => {
         const parsed = transactionFilters.parse({
             account: id("account"),

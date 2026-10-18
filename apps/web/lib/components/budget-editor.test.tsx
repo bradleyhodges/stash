@@ -529,86 +529,82 @@ describe("budget row action menus", () => {
         expect(mocks.save).not.toHaveBeenCalled();
     });
 
-    it.each([true, false])(
-        "applies selected payment details without saving early (all fields: %s)",
-        async (allFields) => {
-            await act(async () => session.beginEdit());
-            const original = session.draft?.items.find(
+    it.each([
+        true,
+        false,
+    ])("applies selected payment details without saving early (all fields: %s)", async (allFields) => {
+        await act(async () => session.beginEdit());
+        const original = session.draft?.items.find(
+            (item) => item.sourceKey === `budget:${billId}`,
+        );
+        if (!original) throw new Error("Missing bill fixture");
+        const payeeId = "payee_01ARZ3NDEKTSV4RRFFQ69G5FA0";
+        await act(async () => session.updateItem({ ...original, payeeId }));
+        await openRowAction("Internet", "Modify");
+        await input('input[name="amount"]', "112");
+        expect(mocks.matchingDialog.mock.lastCall?.[0].source).toMatchObject({
+            amount: 112,
+            merchant: "Telco",
+            frequency: "month",
+            nextDue: "2026-10-01",
+        });
+        const onApply = mocks.matchingDialog.mock.lastCall?.[0].onApply;
+        const rule = {
+            id: "matching_rule_01ARZ3NDEKTSV4RRFFQ69G5FA2",
+            sourceKey: `budget:${billId}`,
+            name: "Internet payments",
+            currency: "AUD",
+            enabled: true,
+            merchantId: null,
+            merchantName: "New Telco",
+            amount: 125,
+            amountTolerance: 0,
+            intervalDays: 61,
+            intervalToleranceDays: 5,
+            descriptionKeywords: [],
+            seedTransactions: [],
+        };
+        await act(async () =>
+            onApply(
+                rule,
+                allFields
+                    ? {
+                          amount: 125,
+                          merchant: "New Telco",
+                          frequency: "two-months",
+                          nextDue: "2026-12-01",
+                      }
+                    : { nextDue: "2026-12-01" },
+            ),
+        );
+        expect(element<HTMLInputElement>('input[name="amount"]').value).toBe(
+            allFields ? "125.00" : "112.00",
+        );
+        expect(element<HTMLInputElement>('input[name="frequency"]').value).toBe(
+            allFields ? "two-months" : "month",
+        );
+        expect(session.preview?.monthlyExpenses).toBe(allFields ? 62.5 : 112);
+        await act(async () =>
+            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(
+            session.draft?.items.find(
                 (item) => item.sourceKey === `budget:${billId}`,
-            );
-            if (!original) throw new Error("Missing bill fixture");
-            const payeeId = "payee_01ARZ3NDEKTSV4RRFFQ69G5FA0";
-            await act(async () => session.updateItem({ ...original, payeeId }));
-            await openRowAction("Internet", "Modify");
-            await input('input[name="amount"]', "112");
-            expect(
-                mocks.matchingDialog.mock.lastCall?.[0].source,
-            ).toMatchObject({
-                amount: 112,
-                merchant: "Telco",
-                frequency: "month",
-                nextDue: "2026-10-01",
-            });
-            const onApply = mocks.matchingDialog.mock.lastCall?.[0].onApply;
-            const rule = {
-                id: "matching_rule_01ARZ3NDEKTSV4RRFFQ69G5FA2",
-                sourceKey: `budget:${billId}`,
-                name: "Internet payments",
-                currency: "AUD",
-                enabled: true,
-                merchantId: null,
-                merchantName: "New Telco",
-                amount: 125,
-                amountTolerance: 0,
-                intervalDays: 61,
-                intervalToleranceDays: 5,
-                descriptionKeywords: [],
-                seedTransactions: [],
-            };
-            await act(async () =>
-                onApply(
-                    rule,
-                    allFields
-                        ? {
-                              amount: 125,
-                              merchant: "New Telco",
-                              frequency: "two-months",
-                              nextDue: "2026-12-01",
-                          }
-                        : { nextDue: "2026-12-01" },
-                ),
-            );
-            expect(
-                element<HTMLInputElement>('input[name="amount"]').value,
-            ).toBe(allFields ? "125.00" : "112.00");
-            expect(
-                element<HTMLInputElement>('input[name="frequency"]').value,
-            ).toBe(allFields ? "two-months" : "month");
-            expect(session.preview?.monthlyExpenses).toBe(
-                allFields ? 62.5 : 112,
-            );
-            await act(async () =>
-                element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
-                    new Event("submit", { bubbles: true, cancelable: true }),
-                ),
-            );
-            expect(
-                session.draft?.items.find(
-                    (item) => item.sourceKey === `budget:${billId}`,
-                ),
-            ).toMatchObject({
-                merchant: allFields ? "New Telco" : "Telco",
-                payeeId: allFields ? null : payeeId,
-                budget: {
-                    amount: allFields ? 125 : 112,
-                    frequency: allFields ? "two-months" : "month",
-                    nextDue: "2026-12-01",
-                },
-            });
-            expect(session.draft?.matchingRules).toContainEqual(rule);
-            expect(mocks.save).not.toHaveBeenCalled();
-        },
-    );
+            ),
+        ).toMatchObject({
+            merchant: allFields ? "New Telco" : "Telco",
+            payeeId: allFields ? null : payeeId,
+            budget: {
+                amount: allFields ? 125 : 112,
+                frequency: allFields ? "two-months" : "month",
+                nextDue: "2026-12-01",
+            },
+        });
+        expect(session.draft?.matchingRules).toContainEqual(rule);
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
 
     it("keeps chart keys CSS-safe while retaining the complete category label", () => {
         const props = mocks.chart.mock.lastCall?.[0];
@@ -673,37 +669,31 @@ describe("budget row action menus", () => {
         expect(session.dirty).toBe(false);
         expect(session.error).toBeNull();
     });
-    it.each(["Modify", "Archive"])(
-        "keeps %s open after mouse and keyboard selection closes the menu",
-        async (action) => {
-            for (const keyboard of [false, true]) {
-                const trigger = await openRowAction(
-                    "Internet",
-                    action,
-                    keyboard,
-                );
-                await vi.waitFor(() => {
-                    expect(document.querySelector('[role="menu"]')).toBeNull();
-                    expect(
-                        document.querySelector('[role="dialog"]'),
-                    ).not.toBeNull();
-                });
-                const dialog = element('[role="dialog"]');
-                expect(dialog.querySelector("h2")?.textContent).toBe(
-                    action === "Modify" ? "Edit Internet" : "Archive Internet",
-                );
-                await act(async () => button("Cancel", dialog).click());
-                await vi.waitFor(() => {
-                    expect(
-                        document.querySelector('[role="dialog"]'),
-                    ).toBeNull();
-                    expect(document.activeElement).toBe(trigger);
-                });
-                expect(session.dirty).toBe(false);
-                expect(mocks.save).not.toHaveBeenCalled();
-            }
-        },
-    );
+    it.each([
+        "Modify",
+        "Archive",
+    ])("keeps %s open after mouse and keyboard selection closes the menu", async (action) => {
+        for (const keyboard of [false, true]) {
+            const trigger = await openRowAction("Internet", action, keyboard);
+            await vi.waitFor(() => {
+                expect(document.querySelector('[role="menu"]')).toBeNull();
+                expect(
+                    document.querySelector('[role="dialog"]'),
+                ).not.toBeNull();
+            });
+            const dialog = element('[role="dialog"]');
+            expect(dialog.querySelector("h2")?.textContent).toBe(
+                action === "Modify" ? "Edit Internet" : "Archive Internet",
+            );
+            await act(async () => button("Cancel", dialog).click());
+            await vi.waitFor(() => {
+                expect(document.querySelector('[role="dialog"]')).toBeNull();
+                expect(document.activeElement).toBe(trigger);
+            });
+            expect(session.dirty).toBe(false);
+            expect(mocks.save).not.toHaveBeenCalled();
+        }
+    });
 
     it("stages one archive without discarding other edits and persists it only on Save", async () => {
         await act(async () => session.beginEdit());
@@ -761,66 +751,63 @@ describe("budget row action menus", () => {
         ["liability", "Liabilities"],
         ["employment", "Income"],
         ["rental", "Income"],
-    ] as const)(
-        "disables archive for %s and explains its source settings on focus",
-        async (source, settings) => {
-            const entry = {
-                ...plan.entries[0],
-                id: `${source}:linked`,
-                source,
-                name: "Linked item",
-                budget: undefined,
-            };
-            await act(async () =>
-                root.render(
-                    <BudgetPlanProvider>
-                        <Probe />
-                        <BudgetGridRowActions entry={entry} />
-                    </BudgetPlanProvider>,
-                ),
+    ] as const)("disables archive for %s and explains its source settings on focus", async (source, settings) => {
+        const entry = {
+            ...plan.entries[0],
+            id: `${source}:linked`,
+            source,
+            name: "Linked item",
+            budget: undefined,
+        };
+        await act(async () =>
+            root.render(
+                <BudgetPlanProvider>
+                    <Probe />
+                    <BudgetGridRowActions entry={entry} />
+                </BudgetPlanProvider>,
+            ),
+        );
+        await act(async () =>
+            element<HTMLButtonElement>(
+                'button[aria-label="Actions for Linked item"]',
+            ).click(),
+        );
+        const items = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+        );
+        expect(items.map((item) => item.textContent?.trim())).toEqual([
+            "Modify",
+            "Archive",
+        ]);
+        const archive = items[1];
+        expect(archive.getAttribute("aria-disabled")).toBe("true");
+        await act(async () => archive.focus());
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+        });
+        await vi.waitFor(() =>
+            expect(element('[role="tooltip"]').textContent).toContain(
+                `Archive this item in the ${settings} settings.`,
+            ),
+        );
+        expect(archive.getAttribute("aria-describedby")).toBe(
+            element('[role="tooltip"]').id,
+        );
+        await act(async () => {
+            archive.click();
+            archive.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "Enter",
+                    bubbles: true,
+                    cancelable: true,
+                }),
             );
-            await act(async () =>
-                element<HTMLButtonElement>(
-                    'button[aria-label="Actions for Linked item"]',
-                ).click(),
-            );
-            const items = Array.from(
-                document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-            );
-            expect(items.map((item) => item.textContent?.trim())).toEqual([
-                "Modify",
-                "Archive",
-            ]);
-            const archive = items[1];
-            expect(archive.getAttribute("aria-disabled")).toBe("true");
-            await act(async () => archive.focus());
-            await act(async () => {
-                await new Promise((resolve) => setTimeout(resolve, 200));
-            });
-            await vi.waitFor(() =>
-                expect(element('[role="tooltip"]').textContent).toContain(
-                    `Archive this item in the ${settings} settings.`,
-                ),
-            );
-            expect(archive.getAttribute("aria-describedby")).toBe(
-                element('[role="tooltip"]').id,
-            );
-            await act(async () => {
-                archive.click();
-                archive.dispatchEvent(
-                    new KeyboardEvent("keydown", {
-                        key: "Enter",
-                        bubbles: true,
-                        cancelable: true,
-                    }),
-                );
-                session.archiveItem(entry.id);
-            });
-            expect(document.querySelector('[role="dialog"]')).toBeNull();
-            expect(session.draft).toBeNull();
-            expect(mocks.save).not.toHaveBeenCalled();
-        },
-    );
+            session.archiveItem(entry.id);
+        });
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
+        expect(session.draft).toBeNull();
+        expect(mocks.save).not.toHaveBeenCalled();
+    });
 });
 
 describe("budget categories during a page visit", () => {

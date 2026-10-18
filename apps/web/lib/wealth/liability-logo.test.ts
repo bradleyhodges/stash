@@ -55,24 +55,24 @@ const account: BankAccount = {
 };
 
 describe("linked loan bank logos", () => {
-    it.each(["bank", "manual"])(
-        "includes the linked account logo with %s balance tracking",
-        (balance_source) => {
-            const loan = liabilityDto({ ...row, balance_source }, [
-                {
-                    ...account,
-                    id: "unrelated",
-                    institutionLogo: "https://other.example/logo.png",
-                },
-                account,
-            ]);
-            expect(loan.bankLogo).toBe(account.institutionLogo);
-            // Response validation must retain the field for the main wealth API as well as loan options.
-            expect(
-                wealthStateSchema.shape.liabilities.parse([loan])[0].bankLogo,
-            ).toBe(account.institutionLogo);
-        },
-    );
+    it.each([
+        "bank",
+        "manual",
+    ])("includes the linked account logo with %s balance tracking", (balance_source) => {
+        const loan = liabilityDto({ ...row, balance_source }, [
+            {
+                ...account,
+                id: "unrelated",
+                institutionLogo: "https://other.example/logo.png",
+            },
+            account,
+        ]);
+        expect(loan.bankLogo).toBe(account.institutionLogo);
+        // Response validation must retain the field for the main wealth API as well as loan options.
+        expect(
+            wealthStateSchema.shape.liabilities.parse([loan])[0].bankLogo,
+        ).toBe(account.institutionLogo);
+    });
     it("returns null for unlinked, unavailable or logo-less accounts", () => {
         expect(
             liabilityDto({ ...row, linked_account: null }, [account]).bankLogo,

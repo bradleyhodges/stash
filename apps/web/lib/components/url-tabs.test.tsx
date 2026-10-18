@@ -145,16 +145,17 @@ describe("URL tabs", () => {
         );
     });
 
-    it.each(["#unknown", "#%E0%A4%A", "#toString"])(
-        "falls back safely for an invalid hash %s",
-        async (hash) => {
-            window.history.replaceState({}, "", `/budget${hash}`);
-            await render();
-            expect(
-                container.querySelector('[aria-selected="true"]')?.textContent,
-            ).toBe("Overview");
-        },
-    );
+    it.each([
+        "#unknown",
+        "#%E0%A4%A",
+        "#toString",
+    ])("falls back safely for an invalid hash %s", async (hash) => {
+        window.history.replaceState({}, "", `/budget${hash}`);
+        await render();
+        expect(
+            container.querySelector('[aria-selected="true"]')?.textContent,
+        ).toBe("Overview");
+    });
 
     it("follows direct hash changes without writing another history entry", async () => {
         await render();
