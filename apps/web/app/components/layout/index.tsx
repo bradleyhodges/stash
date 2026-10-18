@@ -1,5 +1,10 @@
+import IconBlack from "@repo/design-system/branding/stash/icon@black.svg";
 import IconColour from "@repo/design-system/branding/stash/icon@colour.svg";
+import IconWhite from "@repo/design-system/branding/stash/icon@colour.svg";
+import ProBadgeColour from "@repo/design-system/branding/stash/pro-badge@colour.svg";
+import ProBadgeWhite from "@repo/design-system/branding/stash/pro-badge@colour.svg";
 import WordmarkColour from "@repo/design-system/branding/stash/wordmark@black.svg";
+import WordmarkWhite from "@repo/design-system/branding/stash/wordmark@white.svg";
 import {
     Sidebar,
     SidebarHeader,
@@ -11,6 +16,7 @@ import Image from "next/image";
 import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
 import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
+import { env } from "@/env";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
 import { HeaderUser } from "./header/user";
@@ -46,17 +52,42 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                             <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-kumo-line border-b px-6">
                                 <div className="flex items-center gap-1">
                                     <Image
-                                        src={IconColour}
-                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none"
+                                        src={
+                                            env?.STASH_PRO_PRODUCT_KEY
+                                                ? IconBlack
+                                                : IconColour
+                                        }
+                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
+                                        aria-hidden={true}
+                                        alt=""
+                                    />
+                                    <Image
+                                        src={IconWhite}
+                                        className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
+                                        aria-hidden={true}
+                                        alt=""
+                                    />
+                                    <Image
+                                        src={WordmarkColour}
+                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
                                         alt="Stash"
                                         aria-hidden={true}
                                     />
                                     <Image
-                                        src={WordmarkColour}
-                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:invert"
+                                        src={WordmarkWhite}
+                                        className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
                                         alt="Stash"
                                         aria-hidden={true}
                                     />
+
+                                    {env?.STASH_PRO_PRODUCT_KEY && (
+                                        <Image
+                                            src={ProBadgeColour}
+                                            className="pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 select-none drop-shadow-md drop-shadow-primary/20"
+                                            alt="Pro"
+                                            aria-hidden={true}
+                                        />
+                                    )}
                                 </div>
                             </SidebarHeader>
 

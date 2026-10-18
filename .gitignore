@@ -277,3 +277,6 @@ packages/database/generated
 source/php
 **/.next-*/
 .image-optimizer-cache.json
+
+apps/pro/
+workers/

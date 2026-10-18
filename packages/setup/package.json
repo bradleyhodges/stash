@@ -1,0 +1,22 @@
+{
+    "name": "@repo/setup",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./index.ts",
+        "./license": "./license/schema.ts"
+    },
+    "scripts": {
+        "test": "node --test tests/*.test.mjs",
+        "typecheck": "tsc --noEmit",
+        "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json"
+    },
+    "dependencies": {
+        "zod": "^4.4.3"
+    },
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "typescript": "^7.0.2"
+    }
+}

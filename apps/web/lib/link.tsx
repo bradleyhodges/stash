@@ -30,13 +30,13 @@ export const Link = ({
         typeof props.href === "string" &&
         (props.href.startsWith("/") ||
             props.href.startsWith("#") ||
-            props.href.startsWith("https://stash.oss.bhodges.me"));
+            props.href.startsWith("https://usestash.net"));
 
     // If the link is external, format the link to add referral/campaign information for the destination website
     const formattedLink = isInternal
         ? props.href
         : formatUrl(props.href.toString(), {
-              utm_source: "stash.oss.bhodges.me",
+              utm_source: "usestash.net",
               utm_medium: utm_medium || "referral",
               ...(utm_campaign && { utm_campaign }),
           });

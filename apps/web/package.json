@@ -38,6 +38,7 @@
         "@repo/notifications": "workspace:*",
         "@repo/observability": "workspace:*",
         "@repo/security": "workspace:*",
+        "@repo/setup": "workspace:*",
         "@sentry/nextjs": "^10.69.0",
         "@t3-oss/env-nextjs": "^0.13.11",
         "@tabler/icons-react": "^3.46.0",
