@@ -8,13 +8,13 @@ import {
 } from "@tabler/icons-react";
 import { cn } from "cn";
 import * as React from "react";
-import { formatCalendarDay } from "./calendar-day";
 import {
     type DayButton,
     DayPicker,
     getDefaultClassNames,
     type Locale,
 } from "react-day-picker";
+import { formatCalendarDay } from "./calendar-day";
 
 function Calendar({
     className,

@@ -1,7 +1,10 @@
 "use client";
 
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
-import { ScrollArea as InlineScrollArea, ScrollBar } from "@repo/design-system/components/ui/scroll-area";
+import {
+    ScrollArea as InlineScrollArea,
+    ScrollBar,
+} from "@repo/design-system/components/ui/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
 
@@ -27,7 +30,16 @@ export function DocumentScrollArea({
         [viewportPropsRef, viewportRef],
     );
 
-    if (!needsManagedViewport({ viewportProps, viewportRef, viewportClassName, scrollFade, scrollbarGutter, scrollbarOverflowOnly })) {
+    if (
+        !needsManagedViewport({
+            viewportProps,
+            viewportRef,
+            viewportClassName,
+            scrollFade,
+            scrollbarGutter,
+            scrollbarOverflowOnly,
+        })
+    ) {
         return (
             <InlineScrollArea
                 {...props}
@@ -96,12 +108,29 @@ function composeDocumentRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
 }
 
 function needsManagedViewport(props: DocumentScrollAreaProps) {
-    return Boolean(props.viewportProps || props.viewportRef || props.viewportClassName || props.scrollFade || props.scrollbarGutter || props.scrollbarOverflowOnly);
+    return Boolean(
+        props.viewportProps ||
+            props.viewportRef ||
+            props.viewportClassName ||
+            props.scrollFade ||
+            props.scrollbarGutter ||
+            props.scrollbarOverflowOnly,
+    );
 }
-function DocumentScrollbars({ orientation }: { orientation: "vertical" | "horizontal" | "both" }) {
-    return <>
-        {orientation !== "horizontal" ? <ScrollBar orientation="vertical" /> : null}
-        {orientation !== "vertical" ? <ScrollBar orientation="horizontal" /> : null}
-        {orientation === "both" ? <ScrollAreaPrimitive.Corner /> : null}
-    </>;
+function DocumentScrollbars({
+    orientation,
+}: {
+    orientation: "vertical" | "horizontal" | "both";
+}) {
+    return (
+        <>
+            {orientation !== "horizontal" ? (
+                <ScrollBar orientation="vertical" />
+            ) : null}
+            {orientation !== "vertical" ? (
+                <ScrollBar orientation="horizontal" />
+            ) : null}
+            {orientation === "both" ? <ScrollAreaPrimitive.Corner /> : null}
+        </>
+    );
 }

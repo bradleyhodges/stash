@@ -35,7 +35,6 @@ import {
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
 import { useReducedMotion } from "motion/react";
-import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type FC,
@@ -47,6 +46,7 @@ import {
     useMemo,
     useRef,
 } from "react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
@@ -1184,7 +1184,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
 
     const renderLegend = (overlay: boolean) => (
         <div
-            className={`flex flex-wrap items-center gap-3 px-4 select-none ${legendJustify} ${
+            className={`flex select-none flex-wrap items-center gap-3 px-4 ${legendJustify} ${
                 overlay
                     ? "pointer-events-auto absolute inset-x-4 top-1/2 -translate-y-1/2"
                     : "py-2"

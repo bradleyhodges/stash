@@ -53,7 +53,6 @@ import {
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
 import { useReducedMotion } from "motion/react";
-import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type CSSProperties,
@@ -67,6 +66,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
@@ -180,7 +180,11 @@ const BRUSH_FILLER_OPACITY = 0; // selected-range wash — evil-brush draws none
 
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type LineAnimationType =
-    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
+    | "none"
+    | "left-to-right"
+    | "right-to-left"
+    | "center-out"
+    | "edges-in";
 export type CurveType =
     | "linear"
     | "smooth"

@@ -30,8 +30,6 @@ import {
     isoDate,
 } from "./date-values";
 
-;
-
 function dateError(
     text: string,
     min: DateInputProps["min"],

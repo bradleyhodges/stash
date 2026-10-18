@@ -43,8 +43,10 @@ function fixture(previous: string[] = [], numberOfLoads = 1) {
         closeDocument: vi.fn((id: string) => {
             documents.delete(id);
             return {
-                wait: (success: (value: void) => void, _error: () => void) =>
-                    success(undefined),
+                wait: (
+                    success: (value: undefined) => void,
+                    _error: () => void,
+                ) => success(undefined),
             };
         }),
     };

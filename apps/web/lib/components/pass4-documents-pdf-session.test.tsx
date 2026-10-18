@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
 import { createPdfEditorDocumentSession } from "@repo/design-system/components/extend/pdf-editor-document-session";
+import { describe, expect, it, vi } from "vitest";
 
 describe("PDF editor document ownership", () => {
     it("releases a late open after its source session ended", () => {

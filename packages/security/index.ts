@@ -25,9 +25,10 @@ const arcjet = arcjetKey
           ],
       })
     : null;
+
 export * from "@arcjet/next";
 
-const secure = async (
+const _secure = async (
     allow: (ArcjetWellKnownBot | ArcjetBotCategory)[],
     sourceRequest?: Request,
 ) => {

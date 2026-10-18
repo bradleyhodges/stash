@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { type PdfEditorContextValue } from "./pdf-editor-model";
+import type { PdfEditorContextValue } from "./pdf-editor-model";
 
 const PdfEditorContext = React.createContext<PdfEditorContextValue | null>(
     null,

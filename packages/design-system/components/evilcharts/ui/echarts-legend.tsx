@@ -6,6 +6,7 @@ import {
 } from "@repo/design-system/components/evilcharts/ui/echarts-chart";
 import type { CSSProperties, ReactNode } from "react";
 import { legendFillStyle, legendOutlineStyle } from "./echarts-legend-styles";
+
 export { legendFillStyle, legendOutlineStyle } from "./echarts-legend-styles";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -103,7 +104,7 @@ export function LegendEntry({
         <button
             type="button"
             aria-pressed={selected}
-            className={`${className} focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2`}
+            className={`${className} rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring`}
             onClick={onToggle}
         >
             {children}
@@ -132,7 +133,7 @@ export function LegendOverlay({
     return (
         <div
             style={style}
-            className={`flex items-center gap-4 select-none ${legendJustify}`}
+            className={`flex select-none items-center gap-4 ${legendJustify}`}
         >
             {seriesKeys.map((key) => {
                 const item = config[key];

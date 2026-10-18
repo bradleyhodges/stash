@@ -6,10 +6,8 @@ import {
     IconWallet,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-const planSources: Record<
-    PlanSource,
-    { label: string; icon: ReactNode }
-> = {
+
+const _planSources: Record<PlanSource, { label: string; icon: ReactNode }> = {
     employment: {
         label: "Employment",
         icon: <IconTie />,

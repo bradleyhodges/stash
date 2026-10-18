@@ -22,5 +22,5 @@ export const noseconeOptions: NoseconeOptions = {
     },
 };
 
-const noseconeOptionsWithToolbar: NoseconeOptions =
+const _noseconeOptionsWithToolbar: NoseconeOptions =
     withVercelToolbar(noseconeOptions);

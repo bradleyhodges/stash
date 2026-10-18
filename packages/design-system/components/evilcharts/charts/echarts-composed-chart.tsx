@@ -1,5 +1,4 @@
 "use client";
-import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
 
 import {
     Brush,
@@ -58,7 +57,6 @@ import {
 import type { ComposeOption, ImagePatternObject } from "echarts/core";
 import * as echarts from "echarts/core";
 import { useReducedMotion } from "motion/react";
-import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type CSSProperties,
@@ -71,6 +69,8 @@ import {
     useMemo,
     useRef,
 } from "react";
+import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
@@ -212,7 +212,11 @@ export type BarVariant =
     | "stripped";
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type ComposedAnimationType =
-    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
+    | "none"
+    | "left-to-right"
+    | "right-to-left"
+    | "center-out"
+    | "edges-in";
 export type CurveType =
     | "linear"
     | "smooth"

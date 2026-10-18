@@ -1,7 +1,5 @@
 "use client";
 
-import * as m from "framer-motion/m";
-
 import { SelectSeparator } from "@repo/design-system/components/select";
 import { Separator } from "@repo/design-system/components/separator";
 import { IconCurrencyDollar, IconPercentage } from "@tabler/icons-react";
@@ -11,6 +9,7 @@ import {
     LazyMotion,
     useReducedMotion,
 } from "framer-motion";
+import * as m from "framer-motion/m";
 import { useId, useState } from "react";
 import type { Employment } from "@/lib/income/types";
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";

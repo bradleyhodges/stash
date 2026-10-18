@@ -1,7 +1,6 @@
 import type { NextResponse } from "next/server";
 
-const PORTAL_CSP_REPORT_ONLY_HEADER =
-    "Content-Security-Policy-Report-Only";
+const PORTAL_CSP_REPORT_ONLY_HEADER = "Content-Security-Policy-Report-Only";
 
 const DIRECTIVES: ReadonlyArray<[string, ReadonlyArray<string>]> = [
     ["default-src", ["'self'"]],

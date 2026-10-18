@@ -1,6 +1,6 @@
 "use client";
 import type { Rect, Size } from "@embedpdf/models";
-import { type PdfEditorNormalizedRect } from "./pdf-editor-model";
+import type { PdfEditorNormalizedRect } from "./pdf-editor-model";
 
 export function clamp(value: number, min: number, max: number) {
     return Math.min(max, Math.max(min, value));

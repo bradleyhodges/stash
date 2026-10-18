@@ -1,5 +1,6 @@
 "use client";
 import { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
+
 export { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
 
 import type { DocumentState } from "@embedpdf/core";

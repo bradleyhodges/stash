@@ -950,13 +950,15 @@ function budgetItemDraftChanged(
     localRule: BillMatchingRule | null,
     existingRule: BillMatchingRule | undefined,
 ) {
-    return (pendingTag ||
+    return (
+        pendingTag ||
         Boolean(item && JSON.stringify(item) !== initial) ||
         Boolean(
             localRule &&
                 JSON.stringify(billRuleInput(localRule)) !==
                     JSON.stringify(existingRule && billRuleInput(existingRule)),
-        ));
+        )
+    );
 }
 
 function defaultBudgetItemTrigger(

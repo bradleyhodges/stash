@@ -23,6 +23,7 @@ import {
     useToastManager,
 } from "./ui/toast";
 
+export { anchoredToastManager, toastManager } from "./toast-manager";
 export {
     createToastManager,
     Toast,
@@ -37,7 +38,6 @@ export {
     toast,
     useToastManager,
 } from "./ui/toast";
-export { toastManager, anchoredToastManager } from "./toast-manager";
 export type ToastPosition =
     | "top-left"
     | "top-center"

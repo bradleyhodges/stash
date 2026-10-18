@@ -1,30 +1,29 @@
 "use client";
-import { SchemaPropertySummary } from "./schema-property-summary";
 import {
     SAMPLE_SCHEMA,
-    serializeSchema,
-    type SchemaBuilderSchema,
-    type SchemaBuilderProperty,
-    type SchemaBuilderFieldType,
-    type SchemaBuilderEnumValue,
     type SchemaBuilderArrayItemType,
-    type SchemaBuilderScalarType,
     type SchemaBuilderArrayScalarType,
+    type SchemaBuilderEnumValue,
+    type SchemaBuilderFieldType,
+    type SchemaBuilderProperty,
+    type SchemaBuilderScalarType,
+    type SchemaBuilderSchema,
+    serializeSchema,
 } from "./schema-builder-model";
-export { SAMPLE_SCHEMA, serializeSchema } from "./schema-builder-model";
+import { SchemaPropertySummary } from "./schema-property-summary";
+
 export type {
+    SchemaBuilderArrayItemType,
+    SchemaBuilderArrayScalarType,
+    SchemaBuilderEnumValue,
+    SchemaBuilderFieldType,
+    SchemaBuilderProperty,
+    SchemaBuilderScalarType,
     SchemaBuilderSchema,
     SerializedSchema,
-    SchemaBuilderProperty,
     SerializedSchemaProperty,
-    SchemaBuilderFieldType,
-    SchemaBuilderEnumValue,
-    SchemaBuilderArrayItemType,
-    SchemaBuilderScalarType,
-    SchemaBuilderArrayScalarType,
 } from "./schema-builder-model";
-
-import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+export { SAMPLE_SCHEMA, serializeSchema } from "./schema-builder-model";
 
 import {
     type CollisionDetection,
@@ -62,6 +61,7 @@ import {
     WorkerPoolContextProvider,
     type WorkerPoolOptions,
 } from "@pierre/diffs/react";
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     Collapsible,

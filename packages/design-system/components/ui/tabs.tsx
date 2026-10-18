@@ -1,6 +1,7 @@
 "use client";
 
 import { tabsListVariants } from "./tabs.base-variants";
+
 export { tabsListVariants } from "./tabs.base-variants";
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";

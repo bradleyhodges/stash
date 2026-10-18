@@ -1,5 +1,5 @@
-import { type PdfAnnotationObject } from "@embedpdf/models";
-import { type AnnotationTransferItem } from "@embedpdf/plugin-annotation/react";
+import type { PdfAnnotationObject } from "@embedpdf/models";
+import type { AnnotationTransferItem } from "@embedpdf/plugin-annotation/react";
 
 export function arrayBufferToBase64(buffer: ArrayBuffer) {
     const bytes = new Uint8Array(buffer);

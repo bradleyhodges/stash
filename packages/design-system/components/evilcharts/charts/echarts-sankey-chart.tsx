@@ -28,7 +28,6 @@ import {
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
 import { useReducedMotion } from "motion/react";
-import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type FC,
@@ -41,6 +40,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 
 // Re-export the shared types that were previously declared inline here, so
 // existing consumers/examples keep importing them from the chart module.

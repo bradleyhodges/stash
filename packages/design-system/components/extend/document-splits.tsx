@@ -1,16 +1,15 @@
 "use client";
 import {
     type DocumentSplit,
-    type PageId,
     getPageNumber,
+    type PageId,
 } from "./document-splits-model";
-export { INITIAL_SPLITS, createInitialSplits } from "./document-splits-model";
+
 export type {
     DocumentSplit,
     DocumentSplitPageId,
 } from "./document-splits-model";
-
-import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+export { createInitialSplits, INITIAL_SPLITS } from "./document-splits-model";
 
 import {
     type CollisionDetection,
@@ -33,6 +32,7 @@ import {
     verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import { FileThumbnail } from "@repo/design-system/components/extend/file-thumbnail";
 import { Button } from "@repo/design-system/components/ui/button";
 import { cn } from "@repo/design-system/lib/utils";

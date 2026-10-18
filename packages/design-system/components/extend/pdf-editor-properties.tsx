@@ -1,8 +1,7 @@
 "use client";
 import { getFormFieldTypeLabel } from "./pdf-editor-field-types";
-export { getFormFieldTypeLabel } from "./pdf-editor-field-types";
 
-import { useChoiceOptionRows } from "@repo/design-system/components/extend/pdf-choice-options";
+export { getFormFieldTypeLabel } from "./pdf-editor-field-types";
 
 import {
     blendModeLabel,
@@ -38,6 +37,7 @@ import {
 } from "@embedpdf/plugin-annotation/react";
 import { useFormCapability } from "@embedpdf/plugin-form/react";
 import { ColorPicker } from "@repo/design-system/components/extend/document-color-picker";
+import { useChoiceOptionRows } from "@repo/design-system/components/extend/pdf-choice-options";
 import {
     AlignBottomGlyph,
     AlignCenterGlyph,
@@ -406,7 +406,7 @@ function PropertySwitch({
             <span className="min-w-0">
                 <span className="block text-sm leading-4">{label}</span>
                 {description ? (
-                    <span className="text-muted-foreground block text-xs">
+                    <span className="block text-muted-foreground text-xs">
                         {description}
                     </span>
                 ) : null}
@@ -440,7 +440,7 @@ function ColorControl({
         <div className="space-y-1.5">
             <div className="flex items-center justify-between">
                 <PdfEditorFieldLabel>{label}</PdfEditorFieldLabel>
-                <span className="text-muted-foreground text-[11px] tabular-nums">
+                <span className="text-[11px] text-muted-foreground tabular-nums">
                     {isTransparent ? "None" : current}
                 </span>
             </div>
@@ -495,7 +495,7 @@ function SliderControl({
         <div className="space-y-1.5">
             <div className="flex items-center justify-between">
                 <PdfEditorFieldLabel>{label}</PdfEditorFieldLabel>
-                <span className="text-muted-foreground text-[11px] tabular-nums">
+                <span className="text-[11px] text-muted-foreground tabular-nums">
                     {format(draft)}
                 </span>
             </div>
@@ -507,7 +507,7 @@ function SliderControl({
                 value={draft}
                 aria-label={label}
                 onChange={(event) => update(Number(event.target.value))}
-                className="bg-muted accent-primary h-1.5 w-full cursor-pointer appearance-none rounded-full"
+                className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-muted accent-primary"
             />
         </div>
     );
@@ -570,7 +570,7 @@ function StrokeStylePreview({
         <svg
             aria-hidden="true"
             viewBox="0 0 56 12"
-            className="text-foreground h-6! w-24! shrink-0"
+            className="h-6! w-24! shrink-0 text-foreground"
         >
             <path
                 d={value.startsWith("cloudy") ? path : "M1 6H55"}
@@ -895,7 +895,7 @@ function LineEndingPreview({ value }: { value: PdfAnnotationLineEnding }) {
         <svg
             aria-hidden="true"
             viewBox="0 0 72 16"
-            className="text-foreground h-6! w-24! shrink-0"
+            className="h-6! w-24! shrink-0 text-foreground"
         >
             <path
                 d={`M2 8H${lineEndX}`}
@@ -1792,7 +1792,7 @@ function NoteEditor({
                     if (draft !== value) onChange(draft);
                 }}
                 className={cn(
-                    "border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring w-full resize-y rounded-lg border px-2.5 py-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-60",
+                    "w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                 )}
             />
         </PdfEditorSection>
@@ -2084,7 +2084,7 @@ function PdfPropertiesHeading({
 }: PdfPropertiesHeadingProps) {
     return (
         <div>
-            <div className="text-foreground text-sm font-medium">{title}</div>
+            <div className="font-medium text-foreground text-sm">{title}</div>
             <div className="text-muted-foreground text-xs">
                 {isEditing
                     ? structurallyLocked

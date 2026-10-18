@@ -1,7 +1,8 @@
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {

@@ -1,10 +1,5 @@
 "use client";
 
-import {
-    manualAssetValueHint,
-    otherAssetValuation,
-} from "./other-asset-valuation";
-
 import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +13,10 @@ import { MoneyField, NumberField } from "../forms/number-field";
 import { SelectField } from "../forms/select-field";
 import { today } from "../forms/values";
 import { metalPriceDateLabel, OTHER_ASSET_LABELS } from "./metal-value";
+import {
+    manualAssetValueHint,
+    otherAssetValuation,
+} from "./other-asset-valuation";
 
 type OtherAssetType = NonNullable<Asset["other"]>["type"];
 

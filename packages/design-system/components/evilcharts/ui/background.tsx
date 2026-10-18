@@ -1,7 +1,7 @@
 "use client";
-import { BackgroundDefinitions } from "./background-definitions";
 
 import { useId } from "react";
+import { BackgroundDefinitions } from "./background-definitions";
 import { useRecharts } from "./recharts-loader";
 
 // ── Background Variant Types ─────────────────────────────────────────────────

@@ -1,5 +1,4 @@
 "use client";
-import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
 
 import {
     Brush,
@@ -47,20 +46,21 @@ import {
 import type { ComposeOption, ImagePatternObject } from "echarts/core";
 import * as echarts from "echarts/core";
 import { useReducedMotion } from "motion/react";
-import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
-    type RefObject,
     Children,
     type CSSProperties,
     type FC,
     isValidElement,
     type ReactNode,
+    type RefObject,
     useCallback,
     useEffect,
     useId,
     useMemo,
     useRef,
 } from "react";
+import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
 
 // Re-export the shared types that were previously declared inline here, so
@@ -194,7 +194,11 @@ export type BarVariant =
 export type StackType = "default" | "stacked" | "percent";
 export type BarLayout = "vertical" | "horizontal";
 export type BarAnimationType =
-    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
+    | "none"
+    | "left-to-right"
+    | "right-to-left"
+    | "center-out"
+    | "edges-in";
 // TooltipVariant, TooltipRoundness, LegendVariant, and ChartConfig now live in
 // the shared @/registry/ui/echarts/* modules and are imported + re-exported at
 // the top of this file.

@@ -23,11 +23,9 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
-import { useEffect, useState } from "react";
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
-import { NumberField } from "../forms/number-field";
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetGridRowActions } from "./grid-row-actions";
 import { useBudgetEditor } from "./plan-provider";

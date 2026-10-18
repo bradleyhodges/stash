@@ -2,10 +2,6 @@
 
 export { renderXlsxScroller } from "./xlsx-viewer-scroller";
 
-import { useDocumentSource } from "@repo/design-system/components/extend/use-document-source";
-
-import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
-
 import {
     useXlsxViewer,
     useXlsxViewerController,
@@ -19,6 +15,9 @@ import {
     type XlsxViewerController,
     XlsxViewerProvider,
 } from "@extend-ai/react-xlsx";
+
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+import { useDocumentSource } from "@repo/design-system/components/extend/use-document-source";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     DropdownMenu,

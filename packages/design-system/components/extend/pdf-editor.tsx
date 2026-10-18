@@ -1,15 +1,15 @@
 "use client";
 
-import { createPdfEditorDocumentSession } from "./pdf-editor-document-session";
-
 import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import {
-    serializeAnnotationItems,
     deserializeAnnotationItems,
+    serializeAnnotationItems,
 } from "./pdf-editor-annotations";
+import { createPdfEditorDocumentSession } from "./pdf-editor-document-session";
+
 export {
-    serializeAnnotationItems,
     deserializeAnnotationItems,
+    serializeAnnotationItems,
 } from "./pdf-editor-annotations";
 
 import { createPluginRegistration } from "@embedpdf/core";

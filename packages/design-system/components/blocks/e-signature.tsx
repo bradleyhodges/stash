@@ -205,8 +205,9 @@ function SignatureDialog({
         const initialize = async () => {
             const canvas = canvasRef.current;
             if (!canvas) return;
-            const { default: SignaturePadConstructor } =
-                await import("signature_pad");
+            const { default: SignaturePadConstructor } = await import(
+                "signature_pad"
+            );
             if (cancelled) return;
             const signaturePad = new SignaturePadConstructor(canvas, {
                 minWidth: 1,
@@ -271,7 +272,7 @@ function SignatureDialog({
                         >
                             <div
                                 className={cn(
-                                    "relative overflow-hidden rounded-[3px] border border-dashed border-blue-500/70 bg-white",
+                                    "relative overflow-hidden rounded-[3px] border border-blue-500/70 border-dashed bg-white",
                                     isReady
                                         ? "cursor-crosshair"
                                         : "cursor-wait",
@@ -353,7 +354,7 @@ function SignatureFieldOverlay({
         <button
             type="button"
             className={cn(
-                "focus-visible:ring-ring absolute z-20 overflow-hidden rounded-[3px] border border-blue-500/70 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                "absolute z-20 overflow-hidden rounded-[3px] border border-blue-500/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 field.imageDataUrl
                     ? "bg-transparent shadow-none hover:bg-blue-500/5"
                     : "bg-blue-500/10 hover:bg-blue-500/15",
@@ -369,7 +370,7 @@ function SignatureFieldOverlay({
                     draggable={false}
                 />
             ) : (
-                <span className="flex size-full items-center justify-center gap-1.5 px-2 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                <span className="flex size-full items-center justify-center gap-1.5 px-2 font-medium text-[11px] text-blue-700 dark:text-blue-300">
                     <IconPencil className="size-3.5" />
                     Signature
                 </span>
@@ -437,11 +438,11 @@ function SignatureFieldsPanel({
     onDownload: () => void;
 }) {
     return (
-        <aside className={cn("bg-background flex min-h-0 flex-col", className)}>
+        <aside className={cn("flex min-h-0 flex-col bg-background", className)}>
             <DocumentScrollArea className="min-h-0 flex-1" scrollFade>
                 <div className="space-y-4 p-4">
                     <div className="space-y-1">
-                        <h3 className="text-sm font-medium">
+                        <h3 className="font-medium text-sm">
                             Signature fields
                         </h3>
                         <p className="text-muted-foreground text-xs">
@@ -449,14 +450,14 @@ function SignatureFieldsPanel({
                             signed PDF.
                         </p>
                     </div>
-                    <div className="bg-background rounded-lg border p-3">
+                    <div className="rounded-lg border bg-background p-3">
                         <div className="flex items-start gap-3">
                             <div className="grid size-9 shrink-0 place-items-center rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-300">
                                 <IconFilePencil className="size-4" />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2">
-                                    <div className="text-sm font-medium">
+                                    <div className="font-medium text-sm">
                                         {field.label}
                                     </div>
                                     <div
@@ -472,7 +473,7 @@ function SignatureFieldsPanel({
                                             : "Unsigned"}
                                     </div>
                                 </div>
-                                <div className="text-muted-foreground mt-2 text-xs">
+                                <div className="mt-2 text-muted-foreground text-xs">
                                     {Math.round(field.bbox.width)} x{" "}
                                     {Math.round(field.bbox.height)} on page{" "}
                                     {field.page}

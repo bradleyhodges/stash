@@ -6,7 +6,8 @@ export {
     incomeReceiptQuerySchema,
     incomeStateQuerySchema,
 } from "@repo/database/income/schemas";
-const employerInputSchema = wireSchema(
+
+const _employerInputSchema = wireSchema(
     internal.employerInputSchema,
     identifiers.privateEmployerInput,
     identifiers.publicEmployerInput,
@@ -16,17 +17,17 @@ export const employmentInputSchema = wireSchema(
     identifiers.privateEmploymentInput,
     identifiers.publicEmploymentInput,
 );
-const rentalInputSchema = wireSchema(
+const _rentalInputSchema = wireSchema(
     internal.rentalInputSchema,
     identifiers.privateRentalInput,
     identifiers.publicRentalInput,
 );
-const targetSchema = wireSchema(
+const _targetSchema = wireSchema(
     internal.targetSchema,
     identifiers.privateIncomeTarget,
     identifiers.publicIncomeTarget,
 );
-const sourceSchema = wireSchema(
+const _sourceSchema = wireSchema(
     internal.sourceSchema,
     identifiers.privateIncomeSource,
     identifiers.publicIncomeSource,

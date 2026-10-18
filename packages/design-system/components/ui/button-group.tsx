@@ -1,5 +1,7 @@
 import { buttonGroupVariants } from "./button-group.base-variants";
+
 export { buttonGroupVariants } from "./button-group.base-variants";
+
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { Separator } from "@repo/design-system/components/separator";

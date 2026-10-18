@@ -1,8 +1,6 @@
 "use client";
 
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
-import { budgetPlanReviewMessage } from "./balance-status";
-
 import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
 import { Separator } from "@repo/design-system/components/separator";
 import {
@@ -22,6 +20,7 @@ import { useCashFlow } from "@/lib/transactions/client";
 import { assessMonthlySpending } from "@/lib/wealth/budget-spending";
 import { money } from "@/lib/wealth/format";
 import { ProgressTrack } from "../shared/visuals";
+import { budgetPlanReviewMessage } from "./balance-status";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
 export function BudgetTabsAside() {

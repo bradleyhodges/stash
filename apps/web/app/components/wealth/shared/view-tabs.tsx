@@ -31,7 +31,7 @@ export function ViewTabsList({
             className={cn(
                 "h-10.5! min-w-0 shrink-0 p-0!",
                 !noScroller &&
-                    "max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                    "scrollbar-none max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden",
                 className,
             )}
         >

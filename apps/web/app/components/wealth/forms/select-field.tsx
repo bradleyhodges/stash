@@ -395,7 +395,7 @@ export function TimezoneSelectField({
                                             value={itemValue}
                                             className="relative flex min-h-6 w-full cursor-pointer select-none items-center gap-2 rounded-sm px-3 py-1.5 font-medium text-base outline-hidden transition-colors focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
                                         >
-                                            <div className="flex w-full flex-1 flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
+                                            <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
                                                 <span className="flex flex-row items-center gap-3">
                                                     <span className="text-muted-foreground text-sm leading-none">
                                                         {offset}

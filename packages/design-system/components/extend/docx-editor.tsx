@@ -1,9 +1,5 @@
 "use client";
 
-import { useDocumentFile } from "@repo/design-system/components/extend/use-document-source";
-
-import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
-
 import {
     type DocxBorderContext,
     type DocxBorderPreset,
@@ -28,6 +24,7 @@ import {
     PreviewCardContent,
     PreviewCardTrigger,
 } from "@repo/design-system/components/extend/document-preview-card";
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import {
     DocumentViewerThumbnailSidebar,
     useElementWidth,
@@ -38,6 +35,7 @@ import {
     createDocxTrackedChangeCardRenderer,
 } from "@repo/design-system/components/extend/docx-annotation-card";
 import { FileThumbnail } from "@repo/design-system/components/extend/file-thumbnail";
+import { useDocumentFile } from "@repo/design-system/components/extend/use-document-source";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
     DropdownMenu,

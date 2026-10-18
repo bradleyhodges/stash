@@ -1,8 +1,8 @@
-import { Button as InputButton } from "@repo/design-system/components/kumo/components/input-group/input-group-button";
 import {
-    InputGroupContext,
     InputGroupAddonContext,
+    InputGroupContext,
 } from "@repo/design-system/components/kumo/components/input-group/context";
+import { Button as InputButton } from "@repo/design-system/components/kumo/components/input-group/input-group-button";
 import { Select } from "@repo/design-system/components/kumo/components/select/select";
 import { Tabs } from "@repo/design-system/components/kumo/components/tabs/tabs";
 import { useSliderWithInput } from "@repo/design-system/hooks/use-slider-with-input";
@@ -129,9 +129,9 @@ it("keeps tabs controlled and uncontrolled selection behavior after trigger extr
 });
 
 it("preserves contextual button icon sizing, inherited disabled and explicit overrides", async () => {
-    const Icon = forwardRef<SVGSVGElement, { size?: string | number }>(({ size }, ref) => (
-        <svg ref={ref} data-icon-size={size} />
-    ));
+    const Icon = forwardRef<SVGSVGElement, { size?: string | number }>(
+        ({ size }, ref) => <svg ref={ref} data-icon-size={size} />,
+    );
     const render = (disabled?: boolean) => (
         <InputGroupContext
             value={{

@@ -1,11 +1,12 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { renderPdfThumbnailUrl } from "@repo/design-system/lib/pdf-thumbnail-utils";
+import { createInitialSplits } from "@repo/design-system/components/extend/document-splits-model";
 import {
     deserializeAnnotationItems,
     serializeAnnotationItems,
 } from "@repo/design-system/components/extend/pdf-editor-annotations";
-import { createInitialSplits } from "@repo/design-system/components/extend/document-splits-model";
 import { serializeSchema } from "@repo/design-system/components/extend/schema-builder-model";
+import { renderPdfThumbnailUrl } from "@repo/design-system/lib/pdf-thumbnail-utils";
+import { afterEach, expect, it, vi } from "vitest";
+
 const engine = vi.hoisted(() => ({ renders: vi.fn(), opens: vi.fn() }));
 vi.mock(
     "../../../../packages/design-system/node_modules/@embedpdf/engines/dist/lib/pdfium/web/worker-engine.js",

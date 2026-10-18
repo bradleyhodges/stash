@@ -8,7 +8,7 @@ import type {
     Size,
 } from "@embedpdf/models";
 import type { CaptureAreaEvent } from "@embedpdf/plugin-capture/react";
-import * as React from "react";
+import type * as React from "react";
 
 export type PdfEditorMode = "view" | "annotate" | "sign" | "forms" | "redact";
 

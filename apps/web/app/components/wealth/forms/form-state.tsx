@@ -1,7 +1,5 @@
 "use client";
 
-import * as m from "framer-motion/m";
-
 import {
     Tooltip,
     TooltipContent,
@@ -9,6 +7,7 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { domAnimation, LazyMotion } from "framer-motion";
+import * as m from "framer-motion/m";
 import {
     createContext,
     type ReactNode,

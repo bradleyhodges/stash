@@ -1,5 +1,7 @@
 import { navigationMenuTriggerStyle } from "./navigation-menu.base-variants";
+
 export { navigationMenuTriggerStyle } from "./navigation-menu.base-variants";
+
 import { NavigationMenu as NavigationMenuPrimitive } from "@base-ui/react/navigation-menu";
 import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "cn";

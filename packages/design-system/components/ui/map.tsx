@@ -30,6 +30,7 @@ const workerUrl = `https://unpkg.com/maplibre-gl@${MapLibreGL.getVersion()}/dist
 MapLibreGL.setWorkerUrl(workerUrl);
 
 import { mapStyles as defaultStyles } from "./map-styles";
+
 export { mapStyles } from "./map-styles";
 
 // A tile-less, dependency-free style with a transparent background. Use it for
@@ -1433,7 +1434,8 @@ function MapGeoJSON<
     useEffect(() => {
         if (!isLoaded || !map) return;
         const source = map.getSource(sourceId) as
-            MapLibreGL.GeoJSONSource | undefined;
+            | MapLibreGL.GeoJSONSource
+            | undefined;
         source?.setData(data as never);
     }, [isLoaded, map, data, sourceId]);
 
@@ -1819,7 +1821,8 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
     useEffect(() => {
         if (!isLoaded || !map) return;
         const source = map.getSource(sourceId) as
-            MapLibreGL.GeoJSONSource | undefined;
+            | MapLibreGL.GeoJSONSource
+            | undefined;
         source?.setData(geoJSON);
     }, [isLoaded, map, geoJSON, sourceId]);
 
@@ -1886,7 +1889,9 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
 
         const handleMouseMove = (e: MapLibreGL.MapLayerMouseEvent) => {
             const featureId = e.features?.[0]?.id as
-                string | number | undefined;
+                | string
+                | number
+                | undefined;
             if (featureId == null || featureId === hoveredId) return;
 
             setHover(featureId);

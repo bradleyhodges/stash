@@ -1,6 +1,7 @@
 "use client";
 
 import { toggleVariants } from "./toggle.base-variants";
+
 export { toggleVariants } from "./toggle.base-variants";
 
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";

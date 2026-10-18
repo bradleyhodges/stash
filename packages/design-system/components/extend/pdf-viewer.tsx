@@ -103,7 +103,6 @@ import {
 } from "@repo/design-system/components/ui/tooltip";
 import { loadSharedPdfEngine } from "@repo/design-system/lib/pdf-thumbnail-utils";
 import { cn } from "@repo/design-system/lib/utils";
-import { startPdfViewerDocumentLoad } from "./pdf-viewer-document-load";
 import {
     IconArrowRight,
     IconChevronLeft,
@@ -119,6 +118,7 @@ import {
 } from "@tabler/icons-react";
 import * as React from "react";
 import { flushSync } from "react-dom";
+import { startPdfViewerDocumentLoad } from "./pdf-viewer-document-load";
 
 export type PDFViewerPageOverlayProps = {
     pageNumber: number;
@@ -145,7 +145,10 @@ export type PDFViewerScrollAreaViewportResolver = (
     container: HTMLDivElement,
 ) => HTMLDivElement | null;
 export type PDFViewerZoomLevel =
-    number | "fit-page" | "fit-width" | "automatic";
+    | number
+    | "fit-page"
+    | "fit-width"
+    | "automatic";
 export type PDFViewerProps = {
     className?: string;
     defaultZoom?: PDFViewerZoomLevel;
@@ -454,7 +457,7 @@ function PDFViewerLoadingSkeleton({
     sidebarInline: boolean;
 }) {
     return (
-        <div className="bg-muted/30 absolute inset-0 z-20 flex">
+        <div className="absolute inset-0 z-20 flex bg-muted/30">
             {sidebarOpen ? (
                 <DocumentViewerSidebarSkeleton
                     className={THUMBNAIL_SIDEBAR_WIDTH_CLASS}
@@ -498,7 +501,7 @@ function PDFViewerFallbackShell({
         <div
             data-slot="pdf-viewer"
             className={cn(
-                "bg-background flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden",
+                "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
                 className,
             )}
         >
@@ -538,7 +541,7 @@ function PDFViewerFallbackShell({
                     onZoomChange={() => undefined}
                 />
             ) : null}
-            <div className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden">
+            <div className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30">
                 {state === "loading" ? (
                     <PDFViewerLoadingSkeleton
                         sidebarInline
@@ -546,14 +549,14 @@ function PDFViewerFallbackShell({
                     />
                 ) : null}
                 {state === "error" ? (
-                    <div className="bg-background text-muted-foreground absolute inset-0 z-20 grid place-items-center p-6 text-sm">
+                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-muted-foreground text-sm">
                         {errorMessage}
                     </div>
                 ) : null}
                 {state === "empty" ? (
-                    <div className="bg-background text-muted-foreground absolute inset-0 z-20 grid place-items-center p-6 text-center text-sm">
+                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center text-muted-foreground text-sm">
                         <div className="max-w-sm space-y-3">
-                            <div className="text-foreground font-medium">
+                            <div className="font-medium text-foreground">
                                 Upload a PDF to preview
                             </div>
                             <div>
@@ -692,7 +695,7 @@ function PDFViewerPageNumberControl({
         [numPages, onPageChange],
     );
     return (
-        <div className="text-primary flex items-center text-sm whitespace-nowrap">
+        <div className="flex items-center whitespace-nowrap text-primary text-sm">
             <span>Page</span>
             {isEditing ? (
                 <Input
@@ -910,7 +913,7 @@ function PDFViewerSearchControl({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="text-muted-foreground min-w-0 text-xs">
+                        <div className="min-w-0 text-muted-foreground text-xs">
                             <div className="truncate">
                                 {state.total ? (
                                     <>
@@ -1014,7 +1017,7 @@ function PDFViewerToolbar({
               (left, right) => left - right,
           );
     return (
-        <div className="bg-background flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <TooltipProvider>
                     <ToolbarTooltip label="Pages sidebar">
@@ -1027,7 +1030,7 @@ function PDFViewerToolbar({
                             data-active={sidebarOpen ? "" : undefined}
                             className={cn(
                                 sidebarOpen &&
-                                    "bg-accent text-accent-foreground ring-ring/40 ring-1 ring-inset",
+                                    "bg-accent text-accent-foreground ring-1 ring-ring/40 ring-inset",
                             )}
                             disabled={controlsDisabled}
                             onClick={onToggleSidebar}
@@ -1369,7 +1372,7 @@ function PDFViewerThumbnails({
                             aria-setsize={pageCount}
                             data-selected={isSelected ? "" : undefined}
                             className={cn(
-                                "hover:bg-sidebar-accent flex h-full w-full cursor-default flex-col items-center justify-between rounded-md px-2 py-0 text-xs transition-shadow outline-none select-none",
+                                "flex h-full w-full cursor-default select-none flex-col items-center justify-between rounded-md px-2 py-0 text-xs outline-none transition-shadow hover:bg-sidebar-accent",
                                 isActive || isSelected
                                     ? "bg-sidebar-accent text-foreground"
                                     : "text-muted-foreground",
@@ -2304,7 +2307,7 @@ function PDFViewerInner({
         <div
             data-slot="pdf-viewer"
             className={cn(
-                "bg-background flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden",
+                "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
                 className,
             )}
         >
@@ -2775,7 +2778,8 @@ function usePdfViewerPageRenderer({
         | undefined;
     currentZoomLevel: number;
     renderPageOverlay:
-        ((props: PDFViewerPageOverlayProps) => React.ReactNode) | undefined;
+        | ((props: PDFViewerPageOverlayProps) => React.ReactNode)
+        | undefined;
 }) {
     return React.useCallback(
         (page: PageLayout) => {
@@ -2801,7 +2805,7 @@ function usePdfViewerPageRenderer({
                         key={`${page.pageIndex}-${pageRotation}`}
                         data-pdf-viewer-page={pageNumber}
                         className={cn(
-                            "relative border border-transparent bg-transparent shadow-xs select-none selection:bg-transparent selection:text-inherit",
+                            "relative select-none border border-transparent bg-transparent shadow-xs selection:bg-transparent selection:text-inherit",
                             pageClassName?.(pageNumber),
                         )}
                         style={{ backgroundColor: "transparent" }}
@@ -2917,7 +2921,7 @@ function PDFViewerDocumentSurface({
     return (
         <div
             ref={viewerShellRef}
-            className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden"
+            className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
         >
             {isLoading ? (
                 <PDFViewerLoadingSkeleton

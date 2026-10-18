@@ -1,7 +1,8 @@
+import { PdfEditorPropertiesPanel } from "@repo/design-system/components/extend/pdf-editor-properties";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PdfEditorPropertiesPanel } from "@repo/design-system/components/extend/pdf-editor-properties";
+
 const sdk = vi.hoisted(() => ({ contents: "Existing note" }));
 vi.mock(
     "../../../../packages/design-system/node_modules/@embedpdf/plugin-annotation/dist/react/index.js",

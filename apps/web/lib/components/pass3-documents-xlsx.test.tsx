@@ -1,7 +1,7 @@
+import { WorkbookSheetTabs } from "@repo/design-system/components/extend/xlsx-viewer";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { WorkbookSheetTabs } from "@repo/design-system/components/extend/xlsx-viewer";
 
 const sdk = vi.hoisted(() => ({ paint: vi.fn(() => true) }));
 vi.mock(

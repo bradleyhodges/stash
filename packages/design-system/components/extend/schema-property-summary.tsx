@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { cn } from "@repo/design-system/lib/utils";
+import type { ReactNode } from "react";
 import type { SchemaBuilderProperty } from "./schema-builder-model";
 
 /** The read-only property summary shared by drag cards and nested previews. */

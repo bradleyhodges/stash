@@ -23,7 +23,7 @@ export const getCsrfToken = async () => {
     return isPortalCsrfToken(headerToken) ? headerToken : null;
 };
 
-const issueCsrfToken = async () => {
+const _issueCsrfToken = async () => {
     const cookieJar = await cookies();
     const csrfToken =
         readPortalCsrfToken(cookieJar.get(CSRF_COOKIE_NAME)) ??
@@ -34,7 +34,7 @@ const issueCsrfToken = async () => {
     return csrfToken;
 };
 
-const validateCsrfToken = async (csrfTokenToValidate: string) => {
+const _validateCsrfToken = async (csrfTokenToValidate: string) => {
     const cookieJar = await cookies();
     const csrfToken = readPortalCsrfToken(cookieJar.get(CSRF_COOKIE_NAME));
 

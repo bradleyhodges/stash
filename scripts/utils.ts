@@ -30,7 +30,7 @@ export const allInternalContent = [
     ...internalContentFiles,
 ];
 
-const semver = /^\d+\.\d+\.\d+$/;
+const _semver = /^\d+\.\d+\.\d+$/;
 
 export const tempDirName = "next-forge-update";
 

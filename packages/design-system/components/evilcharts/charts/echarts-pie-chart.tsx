@@ -1,5 +1,4 @@
 "use client";
-import { BackgroundDefinitions } from "../ui/background-definitions";
 
 import {
     buildChartCss,
@@ -33,7 +32,6 @@ import {
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
 import { useReducedMotion } from "motion/react";
-import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type CSSProperties,
@@ -47,6 +45,8 @@ import {
     useRef,
     useState,
 } from "react";
+import { BackgroundDefinitions } from "../ui/background-definitions";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 
 // Re-export the shared types that were previously declared inline here, so
 // existing consumers/examples keep importing them from the chart module.

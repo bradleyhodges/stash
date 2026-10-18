@@ -8,7 +8,7 @@ const ANNUAL_PERIODS: Record<Frequency, number> = {
     quarter: 4,
     year: 1,
 };
-const FREQUENCY_LABELS: Record<Frequency, string> = {
+const _FREQUENCY_LABELS: Record<Frequency, string> = {
     week: "Weekly",
     fortnight: "Fortnightly",
     month: "Monthly",

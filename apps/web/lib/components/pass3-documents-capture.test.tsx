@@ -1,7 +1,7 @@
-import { act, StrictMode, type ReactNode } from "react";
+import { PdfEditorCaptureDialog } from "@repo/design-system/components/extend/pdf-editor-dialogs";
+import { act, type ReactNode, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PdfEditorCaptureDialog } from "@repo/design-system/components/extend/pdf-editor-dialogs";
 
 const capture = vi.hoisted(() => ({
     handler: undefined as

@@ -1,5 +1,7 @@
 import { badgeVariants } from "./badge.base-variants";
+
 export { badgeVariants } from "./badge.base-variants";
+
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "class-variance-authority";

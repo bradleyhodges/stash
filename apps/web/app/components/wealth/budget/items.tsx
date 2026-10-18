@@ -1,10 +1,6 @@
 /** biome-ignore-all lint/a11y/noNoninteractiveTabindex: The overflowing table needs a keyboard focus stop for horizontal scrolling. */
 "use client";
 
-import * as m from "framer-motion/m";
-import { BudgetSavingsHeading } from "./savings-heading";
-
-
 import { Accessibility, type DragDropManagerInput } from "@dnd-kit/dom";
 import { move } from "@dnd-kit/helpers";
 import {
@@ -25,6 +21,7 @@ import {
     LazyMotion,
     useReducedMotion,
 } from "framer-motion";
+import * as m from "framer-motion/m";
 import { type ReactNode, useRef, useState } from "react";
 import {
     type BudgetDraft,
@@ -46,6 +43,7 @@ import { BudgetFilters } from "./item-filters";
 import { BudgetLinkedItem } from "./linked-item";
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetProgressTiles } from "./progress-tiles";
+import { BudgetSavingsHeading } from "./savings-heading";
 import { BudgetSelectionCheckbox } from "./selection-checkbox";
 
 const plugins: DragDropManagerInput["plugins"] = (defaults) => [

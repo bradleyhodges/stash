@@ -1,7 +1,5 @@
 "use client";
 
-import * as m from "framer-motion/m";
-
 import { BUDGET_COLUMNS } from "@repo/database/budget/editor-types";
 import {
     DropdownMenu,
@@ -18,6 +16,7 @@ import {
     IconPlus,
 } from "@tabler/icons-react";
 import { AnimatePresence, domMax, LazyMotion } from "framer-motion";
+import * as m from "framer-motion/m";
 import { useMemo } from "react";
 import { changedBudgetItems } from "@/lib/wealth/budget-editor";
 import { BudgetItemDialog } from "./item-dialog";
@@ -27,7 +26,7 @@ export { columnLabels } from "./column-labels";
 
 import { columnLabels } from "./column-labels";
 
-function BudgetEditToggle() {
+function _BudgetEditToggle() {
     const editor = useBudgetEditor();
     const { data } = useBudgetPagePlan();
     return (
