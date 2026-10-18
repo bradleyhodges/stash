@@ -24,7 +24,9 @@
         "postinstall": "npx patch-package -y",
         "deepsec-scan": "cd .deepsec && pnpm deepsec scan",
         "doctor": "npx react-doctor@latest",
-        "knip": "knip"
+        "knip": "knip",
+        "knip:production": "knip --production",
+        "knip:strict": "knip --production --strict"
     },
     "devDependencies": {
         "@auto-it/first-time-contributor": "^11.3.6",

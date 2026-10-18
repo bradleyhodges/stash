@@ -1,38 +1,41 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "tags": ["-lintignore"],
-    "project": [
-        "scripts/**/*.{js,mjs,cjs,ts}",
-        "apps/**/*.{ts,tsx}",
-        "!apps/**/.next/**",
-        "!apps/docs/**",
-        "packages/**/*.{ts,tsx}",
-        "!packages/design-system/**",
-        "!packages/database/supabase/**/*.{ts,tsx}"
-    ],
-    "ignore": [
-        "build/**",
-        "dist/**",
-        ".next/**",
-        "node_modules/**",
-        "supabase/**"
-    ],
-    "paths": {
-        "@lib": ["./lib/index.ts"],
-        "@lib/*": ["./lib/*"]
-    },
+    "includeEntryExports": true,
+    "ignoreWorkspaces": ["apps/pro", "apps/docs!"],
     "workspaces": {
-        "packages/*": {
-            "entry": ["index.{ts,tsx}"],
-            "project": ["**/*.{ts,tsx}"]
+        ".": {
+            "entry": [
+                "doctor.config.ts",
+                "scripts/audit-rate-history.mjs",
+                "scripts/update-rate-history.mjs",
+                "scripts/**/*.test.mjs"
+            ],
+            "project": [
+                "*.{js,cjs,mjs,ts,cts,mts}",
+                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "turbo/**/*.ts"
+            ],
+            "prettier": {
+                "config": ["scripts/format-tailwind/prettier.config.cjs"]
+            }
         },
-        "packages/notifications": {
-            "entry": ["worker.ts"],
-            "project": ["**/*.{ts,tsx}"]
+        "apps/api": {
+            "entry": [
+                "scripts/cron-worker.mjs!",
+                "scripts/enrich-merchants.mjs"
+            ]
         },
-        "packages/observability": {
-            "entry": ["{client,user}.ts", "status/index.tsx"],
-            "project": ["**/*.{ts,tsx}"]
+        "apps/web": {
+            "entry": ["public/notification-sw.js!"],
+            "vitest": {
+                "config": ["vitest*.config.{ts,mts}", "lib/*/vitest.config.ts"]
+            }
+        },
+        "packages/auth": {
+            "entry": ["tests/*.test.cjs"]
+        },
+        "packages/database": {
+            "entry": ["tests/*.{test,integration}.ts"]
         }
     }
 }
