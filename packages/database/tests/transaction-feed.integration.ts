@@ -47,6 +47,33 @@ async function main() {
                     "utf8",
                 ),
             );
+            const [original] = await sql<
+                { definition: string; security: Record<string, unknown> }[]
+            >`select pg_get_functiondef(oid) as definition,
+                jsonb_build_object('definer',prosecdef,'settings',proconfig,
+                    'grants',proacl,'volatility',provolatile,'arguments',proargnames) as security
+                from pg_proc where oid='public.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)'::regprocedure`;
+            await sql.unsafe(
+                original.definition.replace(
+                    "FUNCTION public.stash_transaction_feed(",
+                    "FUNCTION public.stash_transaction_feed_baseline(",
+                ),
+            );
+            await sql.unsafe(
+                await readFile(
+                    new URL(
+                        "../../setup/supabase/migrations/20261018135145_transaction_feed_query_performance.sql",
+                        import.meta.url,
+                    ),
+                    "utf8",
+                ),
+            );
+            const [replacement] = await sql<
+                { security: Record<string, unknown> }[]
+            >`select jsonb_build_object('definer',prosecdef,'settings',proconfig,
+                'grants',proacl,'volatility',provolatile,'arguments',proargnames) as security
+                from pg_proc where oid='public.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)'::regprocedure`;
+            assert.deepEqual(replacement.security, original.security);
             const add = async (
                 id: string,
                 amount: number,
@@ -79,11 +106,24 @@ async function main() {
                         user_redbark_id: string;
                     }[];
                 } = {},
+                baseline = false,
             ) => {
+                const functionName = baseline
+                    ? sql`public.stash_transaction_feed_baseline`
+                    : sql`public.stash_transaction_feed`;
                 const [result] = await sql<
                     { value: Feed }[]
-                >`select public.stash_transaction_feed(${options.user ?? "owner"},${options.accounts ?? []}::text[],${options.direction ?? "any"},${options.search ?? ""},${options.selection ? sql.json(options.selection) : null},${options.page ?? 1},${options.limit ?? 50}) as value`;
+                >`select ${functionName}(${options.user ?? "owner"},${options.accounts ?? []}::text[],${options.direction ?? "any"},${options.search ?? ""},${options.selection ? sql.json(options.selection) : null},${options.page ?? 1},${options.limit ?? 50}) as value`;
                 return result.value;
+            };
+            const assertEquivalent = async (
+                options: Parameters<typeof feed>[0] = {},
+            ) => {
+                assert.deepEqual(
+                    await feed(options),
+                    await feed(options, true),
+                    `Feed differs for ${JSON.stringify(options)}`,
+                );
             };
             const ids = (result: Feed) => result.rows.map((r) => r.id);
             await add("outgoing", -10000, {
@@ -135,6 +175,47 @@ async function main() {
                 ["incoming"],
             );
             assert.equal((await feed({ selection: [] })).total, 0);
+            const transferSelection = [
+                {
+                    id: "outgoing",
+                    user_redbark_id: "bank-a",
+                    account_id: "spending",
+                },
+                {
+                    id: "incoming",
+                    user_redbark_id: "bank-b",
+                    account_id: "savings",
+                },
+            ];
+            const selections: Parameters<typeof feed>[0][] = [
+                {},
+                { limit: 1 },
+                { limit: 2, page: 2 },
+                { limit: 2, page: 1000000 },
+                { accounts: ["spending"] },
+                { accounts: ["savings"] },
+                { accounts: ["spending", "savings"] },
+                { accounts: ["foreign", "unknown"] },
+                { direction: "income" },
+                { direction: "expense" },
+                { search: "transfer" },
+                { search: "TO SAVINGS" },
+                { search: "not present" },
+                { selection: [] },
+                { selection: transferSelection },
+                { selection: [transferSelection[0]] },
+                { selection: [...transferSelection, transferSelection[0]] },
+                {
+                    selection: [
+                        { ...transferSelection[0], account_id: "foreign" },
+                    ],
+                },
+                { user: "unknown" },
+                { user: "other" },
+                { limit: 200 },
+            ];
+            for (const selection of selections)
+                await assertEquivalent(selection);
 
             // Ambiguity is checked before filters; excluding a duplicate cannot create a pair.
             await add("duplicate", 10000, {
@@ -159,6 +240,7 @@ async function main() {
             assert.ok(
                 selected.rows.every((r) => r.transfer_counterpart_id === null),
             );
+            await assertEquivalent({ selection: transferSelection });
             await sql`delete from public.redbark_transaction where id='duplicate'`;
             await add("duplicate-out", -10000, {
                 description: "TRANSFER 123456 duplicate",
@@ -172,6 +254,7 @@ async function main() {
                     )
                     .every((r) => r.transfer_counterpart_id === null),
             );
+            await assertEquivalent({ selection: transferSelection });
             await sql`delete from public.redbark_transaction where id='duplicate-out'`;
 
             await add("account-out", -12345, {
@@ -213,16 +296,31 @@ async function main() {
                     "bad-date",
                     { description: "TRANSFER 987654", date: "2026-02-30" },
                 ],
+                [
+                    "bad-timezone",
+                    {
+                        description: "TRANSFER 987654",
+                        date: "2026-10-09T12:00:00+99:00",
+                    },
+                ],
+                ["null-date", { description: "TRANSFER 987654", date: null }],
+                [
+                    "unzoned-date",
+                    {
+                        description: "TRANSFER 987654",
+                        date: "2026-10-09T12:00:00",
+                    },
+                ],
             ] as const) {
                 await add(`${prefix}-out`, -50000, {
                     description: "TRANSFER 987654",
                 });
                 await add(`${prefix}-in`, 50000, options);
-                assert.ok(
-                    (await feed()).rows
-                        .filter((r) => r.id.startsWith(prefix))
-                        .every((r) => !r.transfer_counterpart_id),
+                const pairRows = (await feed()).rows.filter((r) =>
+                    r.id.startsWith(prefix),
                 );
+                assert.equal(pairRows.length, 2);
+                assert.ok(pairRows.every((r) => !r.transfer_counterpart_id));
                 await sql`delete from public.redbark_transaction where id in (${`${prefix}-out`},${`${prefix}-in`})`;
             }
             await add("foreign", 10000, {
@@ -263,6 +361,26 @@ async function main() {
                     ?.transfer_counterpart_id,
                 "zoned-in",
             );
+            await add("from-account-out", -32123, {
+                description: "Payment",
+            });
+            await add("from-account-in", 32123, {
+                description: "transfer FROM 1111 1111",
+            });
+            assert.equal(
+                (await feed()).rows.find((r) => r.id === "from-account-out")
+                    ?.transfer_counterpart_id,
+                "from-account-in",
+            );
+            await sql`insert into public.merchant values ('merchant-test','{"brand":"Special brand"}')`;
+            await sql`update public.redbark_transaction set merchant_id='merchant-test' where id='new-posted'`;
+            selections.push(
+                { search: "special brand" },
+                { search: "2612j1792579" },
+                { search: "FROM" },
+            );
+            for (const selection of selections)
+                await assertEquivalent(selection);
             for (const role of ["anon", "authenticated"])
                 assert.equal(
                     (
@@ -272,6 +390,14 @@ async function main() {
                     )[0].allowed,
                     false,
                 );
+            assert.equal(
+                (
+                    await sql<
+                        { allowed: boolean }[]
+                    >`select has_function_privilege('service_role','public.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)','EXECUTE') as allowed`
+                )[0].allowed,
+                true,
+            );
             const [security] =
                 await sql`select prosecdef,proconfig from pg_proc where proname='stash_transaction_feed'`;
             assert.equal(security.prosecdef, false);
@@ -288,6 +414,9 @@ async function main() {
                 elapsed < 2000,
                 `5,400-row page took ${Math.round(elapsed)}ms`,
             );
+            for (const page of [1, 2, 109, 1000000])
+                await assertEquivalent({ page, limit: 50 });
+            await assertEquivalent({ page: 2, limit: 200 });
             const plan =
                 await sql`explain (analyze,buffers,format json) select public.stash_transaction_feed('owner','{}','any','',null,1,50)`;
             console.log(
