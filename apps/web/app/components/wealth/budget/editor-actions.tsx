@@ -20,29 +20,11 @@ import * as m from "framer-motion/m";
 import { useMemo } from "react";
 import { changedBudgetItems } from "@/lib/wealth/budget-editor";
 import { BudgetItemDialog } from "./item-dialog";
-import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
+import { useBudgetEditor } from "./plan-provider";
 
 export { columnLabels } from "./column-labels";
 
 import { columnLabels } from "./column-labels";
-
-function _BudgetEditToggle() {
-    const editor = useBudgetEditor();
-    const { data } = useBudgetPagePlan();
-    return (
-        <Button
-            variant={editor.editing ? "primary" : "secondary"}
-            disabled={!data || editor.saving || editor.savingColumns}
-            aria-pressed={editor.editing}
-            onClick={() =>
-                editor.editing ? editor.finishEdit() : editor.beginEdit()
-            }
-            icon={<IconPencil className="size-4" />}
-        >
-            Edit mode
-        </Button>
-    );
-}
 
 export function BudgetEditActions() {
     const editor = useBudgetEditor();

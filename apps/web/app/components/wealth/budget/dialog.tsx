@@ -2,11 +2,10 @@
 import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconArchive, IconPencil } from "@tabler/icons-react";
+import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealthCommand } from "@/lib/wealth/client";
-import { money } from "@/lib/wealth/format";
 import type { Budget, Frequency } from "@/lib/wealth/types";
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
@@ -132,32 +131,6 @@ export function BudgetDialog({
                 onShowInBillsCalendarChange={setCalendarDraft}
                 onNotifyUpcomingPaymentsChange={setRemindersDraft}
             />
-        </EntryDialog>
-    );
-}
-
-function _ArchiveBudget({ budget }: { budget: Budget }) {
-    const save = useWealthCommand();
-    return (
-        <EntryDialog
-            title={`Archive ${budget.name}`}
-            description="This removes future planned occurrences from the calendar. Past bank transactions are unchanged."
-            submitLabel="Archive item"
-            trigger={
-                <Button
-                    variant="ghost"
-                    shape="square"
-                    aria-label={`Archive ${budget.name}`}
-                    icon={<IconArchive className="size-4" />}
-                />
-            }
-            onSubmit={(_, requestId) =>
-                save({ action: "budget.archive", id: budget.id, requestId })
-            }
-        >
-            <p className="text-sm">
-                {money(budget.amount, budget.currency)} / {budget.frequency}
-            </p>
         </EntryDialog>
     );
 }

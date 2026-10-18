@@ -269,26 +269,10 @@ export async function readBudgetPlan(
             }),
         ),
         accounts.map(
-            ({
-                id,
-                name,
-                currency,
-                institution,
-                type,
-                number,
-                institutionLogo,
-            }) => {
-                // Distinguish similarly named accounts without exposing full account numbers in the plan.
-                // const ending = number?.replace(/\D/g, "").slice(-4);
+            ({ id, name, currency, institution, type, institutionLogo }) => {
                 return {
                     id,
-                    name: [
-                        name,
-                        // institution,
-                        // ending?.length === 4 ? `••${ending}` : null,
-                    ]
-                        .filter(Boolean)
-                        .join(" · "),
+                    name: [name].filter(Boolean).join(" · "),
                     currency,
                     institution,
                     institutionLogo,

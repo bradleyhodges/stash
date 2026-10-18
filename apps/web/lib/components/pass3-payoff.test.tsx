@@ -17,12 +17,16 @@ vi.mock("@repo/design-system/components/evilcharts/ui/tooltip", () => ({
 }));
 vi.mock("@repo/design-system/components/kumo/components/button", () => ({
     Button: ({ children, onClick }: ComponentProps<"button">) => (
-        <button onClick={onClick}>{children}</button>
+        <button type="button" onClick={onClick}>
+            {children}
+        </button>
     ),
 }));
 vi.mock("@repo/design-system/components/slider", () => ({
     Slider: ({ onValueChange }: { onValueChange: (value: number) => void }) => (
-        <button onClick={() => onValueChange(250)}>Slide to 250</button>
+        <button type="button" onClick={() => onValueChange(250)}>
+            Slide to 250
+        </button>
     ),
 }));
 vi.mock("../../app/components/wealth/forms/number-field", () => ({

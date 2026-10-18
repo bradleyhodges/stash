@@ -887,9 +887,6 @@ export function PdfEditorPagesPanel({
         </div>
     );
 }
-/* -------------------------------------------------------------------------- */
-/* Comments                                                                   */
-/* -------------------------------------------------------------------------- */
 function CommentComposer({
     placeholder,
     initialValue = "",
@@ -906,9 +903,14 @@ function CommentComposer({
     onCancel?: () => void;
 }) {
     const [value, setValue] = React.useState(initialValue);
+    const inputRef = React.useRef<HTMLTextAreaElement>(null);
+    React.useEffect(() => {
+        if (autoFocus) inputRef.current?.focus();
+    }, [autoFocus]);
     return (
         <div className="space-y-1.5">
             <textarea
+                ref={inputRef}
                 value={value}
                 rows={2}
                 placeholder={placeholder}
@@ -2571,7 +2573,9 @@ function usePdfPageOperations({
             async (doc, lib) => {
                 const output = await lib.PDFDocument.create();
                 const copied = await output.copyPages(doc, selectedIndices);
-                copied.forEach((page) => output.addPage(page));
+                copied.forEach((page) => {
+                    output.addPage(page);
+                });
                 const bytes = await output.save();
                 downloadArrayBuffer(
                     bytes,
@@ -2595,7 +2599,9 @@ function usePdfPageOperations({
                 },
             );
             const copied = await doc.copyPages(source, source.getPageIndices());
-            copied.forEach((page) => doc.addPage(page));
+            copied.forEach((page) => {
+                doc.addPage(page);
+            });
         });
     return {
         rotateSelected,

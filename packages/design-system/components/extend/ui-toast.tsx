@@ -36,7 +36,10 @@ export function ToastProvider({
                 Math.max(0, item.createdAt + timeout - Date.now()),
             ),
         );
-        return () => timers.forEach((timer) => window.clearTimeout(timer));
+        return () =>
+            timers.forEach((timer) => {
+                window.clearTimeout(timer);
+            });
     }, [items, limit, timeout, toastManager]);
     const viewport = (
         <div

@@ -11,7 +11,10 @@ function createToastManager() {
     let nextId = 1;
     let items: ToastItem[] = [];
     const listeners = new Set<() => void>();
-    const emit = () => listeners.forEach((listener) => listener());
+    const emit = () =>
+        listeners.forEach((listener) => {
+            listener();
+        });
     return {
         add(item: Omit<ToastItem, "id" | "createdAt">) {
             const id = nextId++;

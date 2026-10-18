@@ -74,7 +74,9 @@ export function syncBrushOverlay(
     if (!params) {
         if (store.brushOverlay) {
             const { grips, ...rest } = store.brushOverlay;
-            [...Object.values(rest), ...grips].forEach((el) => zr.remove(el));
+            [...Object.values(rest), ...grips].forEach((el) => {
+                zr.remove(el);
+            });
             store.brushOverlay = null;
         }
         return;
@@ -102,7 +104,9 @@ export function syncBrushOverlay(
             labelEnd: new echarts.graphic.Text({ silent: true, z: 104 }),
         };
         const { grips, ...rest } = els;
-        [...Object.values(rest), ...grips].forEach((el) => zr.add(el));
+        [...Object.values(rest), ...grips].forEach((el) => {
+            zr.add(el);
+        });
         store.brushOverlay = els;
     }
 

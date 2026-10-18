@@ -52,7 +52,11 @@ async function loaded() {
 async function frame() {
     const pending = [...frames.values()];
     frames.clear();
-    await act(async () => pending.forEach((callback) => callback(0)));
+    await act(async () =>
+        pending.forEach((callback) => {
+            callback(0);
+        }),
+    );
 }
 it("reveals a decoded image after the two scheduled paint frames", async () => {
     await render("blob:pass4-reveal");

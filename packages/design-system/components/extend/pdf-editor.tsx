@@ -2313,7 +2313,7 @@ function PdfEditorDocumentLoader({
             >
                 <PdfEditorInner
                     {...innerProps}
-                    documentId={document ? activeDocumentId! : ""}
+                    documentId={document ? (activeDocumentId ?? "") : ""}
                     document={document}
                     documentState={
                         document
@@ -5466,13 +5466,14 @@ function usePdfEditorActiveToolColor({
         if ("color" in defaults) return "color";
         return null;
     }, [activeTool]);
-    const activeToolColor = activeToolColorKey
-        ? String(
-              (activeTool?.defaults as Record<string, unknown>)[
-                  activeToolColorKey
-              ] ?? "#111827",
-          )
-        : null;
+    const activeToolColor =
+        activeTool && activeToolColorKey
+            ? String(
+                  (activeTool.defaults as Record<string, unknown>)[
+                      activeToolColorKey
+                  ] ?? "#111827",
+              )
+            : null;
     return { activeToolColorKey, activeToolColor };
 }
 

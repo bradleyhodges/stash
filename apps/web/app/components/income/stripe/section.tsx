@@ -15,7 +15,6 @@ import { StripeConnectionRow } from "./connection-row";
 
 export function StripeSection({
     state,
-    heading,
 }: {
     state: IncomeState;
     heading: ReactNode;

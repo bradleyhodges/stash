@@ -110,7 +110,9 @@ function createDocxActivePageStore(): DocxActivePageStore {
             const normalizedValue = Math.max(1, Math.round(value || 1));
             if (normalizedValue === activePage) return;
             activePage = normalizedValue;
-            listeners.forEach((listener) => listener());
+            listeners.forEach((listener) => {
+                listener();
+            });
         },
         subscribe: (listener) => {
             listeners.add(listener);

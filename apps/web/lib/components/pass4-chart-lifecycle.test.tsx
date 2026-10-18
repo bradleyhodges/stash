@@ -107,12 +107,13 @@ const renderers: Array<[string, (renderer: "canvas" | "svg") => ReactNode]> = [
         "sankey",
         (renderer) => (
             <EChartsSankeyChart
-                children={null}
                 data={{ nodes: [], links: [] }}
                 config={{}}
                 renderer={renderer}
                 animation={false}
-            />
+            >
+                {null}
+            </EChartsSankeyChart>
         ),
     ],
 ];

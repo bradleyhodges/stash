@@ -22,7 +22,7 @@ export function CartesianChartFrame({
             data-chart={chartId}
             className={`relative flex flex-col text-xs ${className ?? ""}`}
         >
-            <style dangerouslySetInnerHTML={{ __html: css }} />
+            <style>{css}</style>
             <div className="relative min-h-0 w-full flex-1">
                 <div ref={mountRef} className="h-full min-h-0 w-full" />
             </div>

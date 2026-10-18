@@ -1230,7 +1230,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
             data-chart={chartId}
             className={`relative flex flex-col text-xs ${className ?? ""}`}
         >
-            <style dangerouslySetInnerHTML={{ __html: css }} />
+            <style>{css}</style>
 
             {legendTop && renderLegend(false)}
 

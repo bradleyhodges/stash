@@ -11,8 +11,6 @@ export function AssetsTable({
     pagination,
     onPage,
     header,
-    accounts,
-    currency,
     liabilities,
 }: {
     rows: WealthState["assets"];
