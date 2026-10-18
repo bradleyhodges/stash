@@ -48,13 +48,38 @@ const TimeZoneContext = createContext<TimeZoneContextValue>(FALLBACK);
 export const useTimeZone = () => useContext(TimeZoneContext);
 
 const persistZone = (zone: string) => {
-    if (typeof document === "undefined") {
+    if (typeof window === "undefined") {
         return;
     }
 
-    const secure = window.location.protocol === "https:" ? "; secure" : "";
+    const secure = window.location.protocol === "https:";
+    const cookieStore = (
+        window as Window & {
+            cookieStore?: {
+                set: (options: {
+                    name: string;
+                    value: string;
+                    path: string;
+                    maxAge: number;
+                    sameSite: "lax";
+                    secure?: boolean;
+                }) => Promise<void> | void;
+            };
+        }
+    ).cookieStore;
 
-    document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; samesite=lax${secure}`;
+    if (!cookieStore) {
+        return;
+    }
+
+    void cookieStore.set({
+        name: TIME_ZONE_COOKIE,
+        value: encodeURIComponent(zone),
+        path: "/",
+        maxAge: COOKIE_MAX_AGE_SECONDS,
+        sameSite: "lax",
+        secure,
+    });
 };
 
 export type TimeZoneProviderProps = {

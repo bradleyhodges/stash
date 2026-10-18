@@ -674,8 +674,9 @@ function ChartBackground({ variant }: { variant: BackgroundVariant }) {
             className="pointer-events-none absolute inset-0 z-0 h-full w-full"
             width="100%"
             height="100%"
-            aria-hidden
+            aria-hidden={true}
         >
+            <title>Chart background</title>
             <defs>
                 <Pattern id={patternId} />
                 {/* Gaussian blur + inset white rect → soft transparent edges. */}

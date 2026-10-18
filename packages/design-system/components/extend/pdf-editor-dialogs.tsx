@@ -1,4 +1,5 @@
 "use client";
+
 import { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
 
 export { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
@@ -82,6 +83,7 @@ import {
 import { useBrowserCapability } from "@repo/design-system/hooks/use-browser-capability";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLoader2 } from "@tabler/icons-react";
+import Image from "next/image";
 import * as React from "react";
 
 /* -------------------------------------------------------------------------- */
@@ -339,7 +341,7 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
                 <InlineDialogPanel>
                     <div className="grid place-items-center rounded-lg border bg-muted/40 p-3">
                         {result ? (
-                            <img
+                            <Image
                                 src={result.url}
                                 alt={`Captured area from page ${result.pageIndex + 1}`}
                                 className="max-h-[52vh] max-w-full rounded-md shadow-sm"
@@ -982,7 +984,7 @@ function SignatureUploadZone({
                 )}
             >
                 {previewUrl ? (
-                    <img
+                    <Image
                         src={previewUrl}
                         alt="Uploaded signature"
                         className="max-h-[90%] max-w-[90%] object-contain"

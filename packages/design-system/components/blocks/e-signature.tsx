@@ -15,6 +15,7 @@ import {
 import { ScrollArea as InlineScrollArea } from "@repo/design-system/components/ui/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconDownload, IconFilePencil, IconPencil } from "@tabler/icons-react";
+import Image from "next/image";
 import * as React from "react";
 import type SignaturePad from "signature_pad";
 
@@ -363,7 +364,7 @@ function SignatureFieldOverlay({
             onClick={onOpen}
         >
             {field.imageDataUrl ? (
-                <img
+                <Image
                     src={field.imageDataUrl}
                     alt=""
                     className="size-full object-fill"

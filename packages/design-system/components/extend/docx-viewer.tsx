@@ -13,7 +13,6 @@ import {
     type ViewerZoomLevel,
     type ViewerZoomState,
 } from "@extend-ai/react-docx";
-
 import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import {
     DocumentViewerThumbnailSidebar,
@@ -877,6 +876,7 @@ function DocxThumbnailSidebarList({
                                 }}
                             >
                                 <div
+                                    tabIndex={0}
                                     id={`${thumbnailListboxId}-page-${thumbnail.pageNumber}`}
                                     role="option"
                                     aria-current={
@@ -905,6 +905,14 @@ function DocxThumbnailSidebarList({
                                     onClick={() =>
                                         onSelectPage(thumbnail.pageNumber)
                                     }
+                                    onKeyDown={(e) => {
+                                        if (
+                                            e.key === "Enter" ||
+                                            e.key === " "
+                                        ) {
+                                            onSelectPage(thumbnail.pageNumber);
+                                        }
+                                    }}
                                 >
                                     <DocxSidebarThumbnail
                                         canvasRef={thumbnail.canvasRef}

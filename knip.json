@@ -18,7 +18,8 @@
         "@tailwindcss/typography",
         "sonner",
         "typescript",
-        "tailwindcss"
+        "tailwindcss",
+        "shadcn"
     ],
     "ignoreWorkspaces": ["apps/pro", "apps/docs!"],
     "workspaces": {

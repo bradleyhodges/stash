@@ -655,9 +655,10 @@ function BackgroundLayer({ variant }: { variant: BackgroundVariant }) {
     return (
         <svg
             className="pointer-events-none absolute inset-0 h-full w-full"
-            aria-hidden
+            aria-hidden={true}
             preserveAspectRatio="none"
         >
+            <title>Chart background</title>
             <BackgroundDefinitions
                 PatternComponent={PatternComponent}
                 patternId={patternId}

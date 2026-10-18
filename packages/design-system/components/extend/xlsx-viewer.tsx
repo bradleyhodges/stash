@@ -1142,6 +1142,7 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
             ? null
             : (thumbnailUrls[visiblePreviewIndex] ?? null);
     return (
+        // biome-ignore lint/a11y/noStaticElementInteractions: The div has mouse interaction handlers but is not a traditional interactive element.
         <div
             className="border-t bg-muted/40 px-3 py-2"
             onMouseLeave={handleContainerLeave}
@@ -1196,6 +1197,7 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
                       >
                           <div className="relative aspect-11/7 w-full overflow-hidden bg-muted/60">
                               {/* eslint-disable-next-line @next/next/no-img-element -- Workbook sheet previews are generated runtime image URLs. */}
+                              {/** biome-ignore lint/performance/noImgElement: Workbook sheet previews are generated runtime image URLs. */}
                               <img
                                   key={`${visiblePreviewIndex}-${previewUrl}`}
                                   src={previewUrl}

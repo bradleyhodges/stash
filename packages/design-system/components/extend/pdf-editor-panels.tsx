@@ -101,6 +101,7 @@ import {
 import { Switch } from "@repo/design-system/components/ui/switch";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLoader2 } from "@tabler/icons-react";
+import Image from "next/image";
 import type { degrees, ParseSpeeds, PDFDocument } from "pdf-lib";
 import * as React from "react";
 
@@ -249,6 +250,7 @@ export function PdfEditorThumbnailsPanel({
                             }}
                         >
                             <div
+                                tabIndex={0}
                                 id={`${listboxId}-page-${pageNumber}`}
                                 role="option"
                                 aria-selected={isActive}
@@ -268,6 +270,15 @@ export function PdfEditorThumbnailsPanel({
                                         : "text-muted-foreground",
                                 )}
                                 onClick={() => onSelectPage(pageNumber)}
+                                onKeyDown={(event) => {
+                                    if (
+                                        event.key === "Enter" ||
+                                        event.key === " "
+                                    ) {
+                                        event.preventDefault();
+                                        onSelectPage(pageNumber);
+                                    }
+                                }}
                             >
                                 <span
                                     className="flex items-center justify-center overflow-hidden rounded-md"
@@ -1034,6 +1045,17 @@ function CommentCard({
                         <div
                             className="mt-2"
                             onClick={(event) => event.stopPropagation()}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(event) => {
+                                if (
+                                    event.key === "Enter" ||
+                                    event.key === " "
+                                ) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                }
+                            }}
                         >
                             <CommentComposer
                                 placeholder="Write a comment…"
@@ -1095,6 +1117,14 @@ function CommentCard({
                 <div
                     className="mt-2"
                     onClick={(event) => event.stopPropagation()}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                        }
+                    }}
                 >
                     {isReplying ? (
                         <CommentComposer
@@ -1821,7 +1851,7 @@ export function PdfEditorSignaturesPanel({
                                             )
                                         }
                                     >
-                                        <img
+                                        <Image
                                             src={entry.signature.previewDataUrl}
                                             alt="Signature"
                                             className="h-12 max-w-[90%] object-contain"
@@ -1851,7 +1881,7 @@ export function PdfEditorSignaturesPanel({
                                                 )
                                             }
                                         >
-                                            <img
+                                            <Image
                                                 src={
                                                     entry.initials
                                                         .previewDataUrl
