@@ -17,6 +17,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("framer-motion", () => ({
+    domAnimation: {},
+    LazyMotion: ({ children }: { children: ReactNode }) => children,
     AnimatePresence: ({ children }: { children: ReactNode }) => children,
     motion: {
         div: ({ children }: { children: ReactNode }) => <div>{children}</div>,

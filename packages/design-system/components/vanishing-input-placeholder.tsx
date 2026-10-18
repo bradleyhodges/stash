@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@repo/design-system/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, LazyMotion, domAnimation } from "framer-motion";
+import * as m from "framer-motion/m";
 import type React from "react";
 import { useEffect, useState } from "react";
 
@@ -32,40 +33,42 @@ export const VanishingInputPlaceholder = ({
 
     return (
         <div className="group/placeholder relative h-auto">
-            <AnimatePresence mode="wait">
-                <motion.div
-                    key={index}
-                    initial={{
-                        opacity: 0,
-                        filter: "blur(10px)",
-                        x: -15,
-                    }}
-                    animate={{
-                        opacity: 1,
-                        filter: "blur(0px)",
-                        x: 0,
-                    }}
-                    exit={{
-                        opacity: 0,
-                        filter: "blur(10px)",
-                        x: 15,
-                    }}
-                    transition={{
-                        duration: 0.3,
-                    }}
-                    className={cn(
-                        "pointer-events-none absolute inset-y-0 left-3 z-10 flex h-full items-center text-gray-400 has-[+_input:not(:placeholder-shown)]:hidden",
-                        // "group-focus-within/placeholder:hidden group-focus/placeholder:hidden",
-                        className,
-                    )}
-                    variants={{
-                        hidden: { opacity: 0 },
-                        visible: { opacity: 1 },
-                    }}
-                >
-                    {placeholders[index % placeholders.length]}
-                </motion.div>
-            </AnimatePresence>
+            <LazyMotion features={domAnimation}>
+                <AnimatePresence mode="wait">
+                    <m.div
+                        key={index}
+                        initial={{
+                            opacity: 0,
+                            filter: "blur(10px)",
+                            x: -15,
+                        }}
+                        animate={{
+                            opacity: 1,
+                            filter: "blur(0px)",
+                            x: 0,
+                        }}
+                        exit={{
+                            opacity: 0,
+                            filter: "blur(10px)",
+                            x: 15,
+                        }}
+                        transition={{
+                            duration: 0.3,
+                        }}
+                        className={cn(
+                            "pointer-events-none absolute inset-y-0 left-3 z-10 flex h-full items-center text-gray-400 has-[+_input:not(:placeholder-shown)]:hidden",
+                            // "group-focus-within/placeholder:hidden group-focus/placeholder:hidden",
+                            className,
+                        )}
+                        variants={{
+                            hidden: { opacity: 0 },
+                            visible: { opacity: 1 },
+                        }}
+                    >
+                        {placeholders[index % placeholders.length]}
+                    </m.div>
+                </AnimatePresence>
+            </LazyMotion>
 
             {children}
         </div>

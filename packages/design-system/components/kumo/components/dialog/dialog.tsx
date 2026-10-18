@@ -111,7 +111,7 @@ function DialogContent({
 
     return (
         <BasePortal container={container}>
-            <BaseBackdrop className="fixed inset-0 bg-kumo-recessed opacity-80 transition-all duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+            <BaseBackdrop className="fixed inset-0 bg-kumo-recessed opacity-80 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
             <LayerCard
                 render={<BasePopup />}
                 className={cn(dialogVariants({ size }), className)}

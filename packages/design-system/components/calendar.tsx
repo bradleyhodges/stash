@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { DayButton, type RootProps } from "react-day-picker";
 import { cn } from "../lib/utils";
 import { buttonVariants } from "./button";
+import { formatCalendarDay } from "./ui/calendar-day";
 import {
     Calendar as BaseCalendar,
     type CalendarDayButton as BaseCalendarDayButton,
@@ -41,7 +42,7 @@ function CalendarRoot({ rootRef, ...props }: RootProps) {
 /** Keep DayPicker's native focus management when styling its interactive day. */
 export function CalendarDayButton({
     className,
-    locale,
+    locale: _locale,
     day,
     modifiers,
     ...props
@@ -51,7 +52,7 @@ export function CalendarDayButton({
             {...props}
             day={day}
             modifiers={modifiers}
-            data-day={day.date.toLocaleDateString(locale?.code)}
+            data-day={formatCalendarDay(day.date)}
             data-haptic="light"
             data-selected-single={
                 modifiers.selected &&
@@ -64,7 +65,7 @@ export function CalendarDayButton({
             data-range-middle={modifiers.range_middle}
             className={cn(
                 buttonVariants({ variant: "ghost", size: "icon" }),
-                "relative flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 font-normal normal-nums leading-none data-[range-end=true]:rounded-(--cell-radius) data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-(--cell-radius) data-[range-end=true]:bg-primary data-[range-middle=true]:bg-muted data-[range-start=true]:bg-primary data-[selected-single=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:text-foreground data-[range-start=true]:text-primary-foreground data-[selected-single=true]:text-primary-foreground [&>span]:text-xs [&>span]:opacity-70",
+                "data-[range-end=true]:bg-primary data-[range-middle=true]:bg-muted data-[range-start=true]:bg-primary data-[selected-single=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:text-foreground data-[range-start=true]:text-primary-foreground data-[selected-single=true]:text-primary-foreground relative flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal normal-nums data-[range-end=true]:rounded-(--cell-radius) data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-(--cell-radius) [&>span]:text-xs [&>span]:opacity-70",
                 className,
             )}
         />
