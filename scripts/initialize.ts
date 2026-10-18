@@ -19,6 +19,13 @@ import {
     url,
 } from "./utils.js";
 
+interface PackageJson {
+    packageManager?: string;
+    workspaces?: string[];
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+}
+
 const cloneNextForge = async (name: string, packageManager: string) => {
     const command = [
         "npx create-next-app@latest",
@@ -93,7 +100,7 @@ const updatePackageManagerConfiguration = async (
 ) => {
     const packageJsonPath = join(projectDir, "package.json");
     const packageJsonFile = await readFile(packageJsonPath, "utf8");
-    const packageJson = JSON.parse(packageJsonFile);
+    const packageJson = JSON.parse(packageJsonFile) as PackageJson;
 
     if (packageManager === "bun") {
         packageJson.packageManager = "bun@1.1.43";
@@ -111,7 +118,7 @@ const updatePackageManagerConfiguration = async (
 const updateWorkspaceConfiguration = async (projectDir: string) => {
     const packageJsonPath = join(projectDir, "package.json");
     const packageJsonFile = await readFile(packageJsonPath, "utf8");
-    const packageJson = JSON.parse(packageJsonFile);
+    const packageJson = JSON.parse(packageJsonFile) as PackageJson;
 
     packageJson.workspaces = ["apps/*", "packages/*"];
 
@@ -125,7 +132,7 @@ const updateWorkspaceConfiguration = async (projectDir: string) => {
 
 const updateInternalPackageDependencies = async (path: string) => {
     const pkgJsonFile = await readFile(path, "utf8");
-    const pkgJson = JSON.parse(pkgJsonFile);
+    const pkgJson = JSON.parse(pkgJsonFile) as PackageJson;
 
     if (pkgJson.dependencies) {
         // Update dependencies
