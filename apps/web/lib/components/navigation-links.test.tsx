@@ -1,4 +1,8 @@
-import { SidebarProvider } from "@repo/design-system/components/kumo/components/sidebar";
+import {
+    Sidebar,
+    SidebarProvider,
+    SidebarTrigger,
+} from "@repo/design-system/components/kumo/components/sidebar";
 import {
     type LinkComponentProps,
     useLinkComponent,
@@ -12,6 +16,10 @@ import { NavigationLinkProvider } from "@/app/providers/navigation-links";
 const nextLinks = vi.hoisted(
     () => new Map<string, { prefetch?: boolean; to?: string }>(),
 );
+const navigation = vi.hoisted(() => ({
+    pathname: "/accounts",
+    navigate: null as ((href: string) => void) | null,
+}));
 
 vi.mock("next/link", () => ({
     default: function NextLink({
@@ -19,10 +27,29 @@ vi.mock("next/link", () => ({
         ...props
     }: ComponentProps<"a"> & { prefetch?: boolean; to?: string }) {
         if (props.href) nextLinks.set(props.href, { prefetch, to: props.to });
-        return <a {...props} />;
+        return (
+            <a
+                {...props}
+                href={props.href}
+                onClick={(event) => {
+                    props.onClick?.(event);
+                    if (event.defaultPrevented || !navigation.navigate) return;
+                    event.preventDefault();
+                    if (
+                        props.href?.startsWith("/") &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        !event.shiftKey &&
+                        !event.altKey &&
+                        (!props.target || props.target === "_self")
+                    )
+                        navigation.navigate(props.href);
+                }}
+            />
+        );
     },
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/accounts" }));
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
 vi.mock("@repo/design-system/fonts", () => ({
     font: { figtree: { className: "font-figtree" } },
 }));
@@ -46,6 +73,8 @@ beforeEach(() => {
         removeEventListener() {},
     }));
     nextLinks.clear();
+    navigation.pathname = "/accounts";
+    navigation.navigate = null;
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -169,4 +198,57 @@ it("preserves anchors without a destination instead of inventing a route", async
     expect(anchors[0]?.getAttribute("aria-disabled")).toBe("true");
     expect(anchors[1]?.getAttribute("href")).toBe("");
     expect(nextLinks.size).toBe(0);
+});
+
+it("closes mobile navigation after a page change and restores keyboard focus", async () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+        matches: media === "(max-width: 767px)",
+        media,
+        addEventListener() {},
+        removeEventListener() {},
+    }));
+    const renderNavigation = () =>
+        root.render(
+            <SidebarProvider>
+                <Sidebar>
+                    <SidebarNavigation />
+                </Sidebar>
+                <SidebarTrigger />
+                <main>
+                    <h1>{navigation.pathname}</h1>
+                </main>
+            </SidebarProvider>,
+        );
+    navigation.navigate = (href) => {
+        navigation.pathname = href;
+        renderNavigation();
+    };
+    await act(async () => renderNavigation());
+    const trigger = container.querySelector<HTMLButtonElement>("button");
+    if (!trigger) throw new Error("Missing navigation trigger");
+    await act(async () => {
+        trigger.focus();
+        trigger.click();
+    });
+    const link = document.querySelector<HTMLAnchorElement>(
+        'a[href="/liabilities"]',
+    );
+    if (!link) throw new Error("Missing liabilities link");
+    await act(async () =>
+        link.dispatchEvent(
+            new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                ctrlKey: true,
+            }),
+        ),
+    );
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(container.querySelector("h1")?.textContent).toBe("/accounts");
+
+    await act(async () => link.click());
+
+    expect(container.querySelector("h1")?.textContent).toBe("/liabilities");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
 });

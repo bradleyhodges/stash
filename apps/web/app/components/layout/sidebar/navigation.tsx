@@ -7,6 +7,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarResizeHandle,
+    useSidebar,
 } from "@repo/design-system/components/kumo/components/sidebar";
 import { Separator } from "@repo/design-system/components/separator";
 import { font } from "@repo/design-system/fonts";
@@ -31,7 +32,7 @@ import {
     IconWand,
 } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { NavigationLinkProvider } from "@/app/providers/navigation-links";
 import { getActiveNavigationHref } from "./navigation-state";
 
@@ -96,6 +97,15 @@ export const SidebarNavigation = () => (
 
 const SidebarNavigationContent = () => {
     const pathname = usePathname();
+    const previousPathname = useRef(pathname);
+    const { setOpenMobile } = useSidebar();
+
+    useEffect(() => {
+        if (previousPathname.current === pathname) return;
+        previousPathname.current = pathname;
+        setOpenMobile(false);
+    }, [pathname, setOpenMobile]);
+
     const active = getActiveNavigationHref(pathname, [
         ...sections.flatMap((section) => section.items),
         ...standaloneLinks,
