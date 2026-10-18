@@ -6,6 +6,23 @@ const PDFIUM_WASM_URL = `https://cdn.jsdelivr.net/npm/@embedpdf/pdfium@${PDFIUM_
 let sharedEnginePromise: Promise<PdfEngine> | null = null;
 const pdfDocumentCache = new Map<string, Promise<PdfDocumentObject>>();
 const thumbnailUrlCache = new Map<string, Promise<string | null>>();
+const MAX_THUMBNAIL_CACHE_ENTRIES = 128;
+
+function thumbnailDataUrl(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+            typeof reader.result === "string"
+                ? resolve(reader.result)
+                : reject(new Error("The PDF thumbnail could not be read."));
+        reader.onerror = () =>
+            reject(
+                reader.error ??
+                    new Error("The PDF thumbnail could not be read."),
+            );
+        reader.readAsDataURL(blob);
+    });
+}
 
 export function loadSharedPdfEngine() {
     sharedEnginePromise ??= import(
@@ -70,9 +87,18 @@ export function renderPdfThumbnailUrl({
                 })
                 .toPromise();
 
-            return URL.createObjectURL(blob);
+            // A data URL remains valid after cache eviction and pins no Blob resource.
+            return thumbnailDataUrl(blob);
         })();
         thumbnailUrlCache.set(cacheKey, thumbnailPromise);
+        if (thumbnailUrlCache.size > MAX_THUMBNAIL_CACHE_ENTRIES) {
+            const oldestKey = thumbnailUrlCache.keys().next().value;
+            if (oldestKey !== undefined) thumbnailUrlCache.delete(oldestKey);
+        }
+        void thumbnailPromise.catch(() => {
+            if (thumbnailUrlCache.get(cacheKey) === thumbnailPromise)
+                thumbnailUrlCache.delete(cacheKey);
+        });
     }
 
     return thumbnailPromise;

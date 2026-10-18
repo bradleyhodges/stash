@@ -1,6 +1,31 @@
 "use client";
+import { SchemaPropertySummary } from "./schema-property-summary";
+import {
+    SAMPLE_SCHEMA,
+    serializeSchema,
+    type SchemaBuilderSchema,
+    type SchemaBuilderProperty,
+    type SchemaBuilderFieldType,
+    type SchemaBuilderEnumValue,
+    type SchemaBuilderArrayItemType,
+    type SchemaBuilderScalarType,
+    type SchemaBuilderArrayScalarType,
+} from "./schema-builder-model";
+export { SAMPLE_SCHEMA, serializeSchema } from "./schema-builder-model";
+export type {
+    SchemaBuilderSchema,
+    SerializedSchema,
+    SchemaBuilderProperty,
+    SerializedSchemaProperty,
+    SchemaBuilderFieldType,
+    SchemaBuilderEnumValue,
+    SchemaBuilderArrayItemType,
+    SchemaBuilderScalarType,
+    SchemaBuilderArrayScalarType,
+} from "./schema-builder-model";
 
-import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+
 import {
     type CollisionDetection,
     closestCenter,
@@ -56,10 +81,6 @@ import {
     DropdownMenuTrigger,
 } from "@repo/design-system/components/ui/dropdown-menu";
 import {
-    ScrollArea as InlineScrollArea,
-    ScrollBar,
-} from "@repo/design-system/components/ui/scroll-area";
-import {
     Tabs,
     TabsContent,
     TabsList,
@@ -103,59 +124,9 @@ function SourceCodeSquareGlyph(props: InlineRegistryIconProps) {
 function TextCheckGlyph(props: InlineRegistryIconProps) {
     return <IconTextCaption {...props} />;
 }
-export type SchemaBuilderScalarType =
-    | "string"
-    | "number"
-    | "integer"
-    | "boolean"
-    | "null";
-export type SchemaBuilderFieldType =
-    | SchemaBuilderScalarType
-    | "object"
-    | "array"
-    | "enum";
-export type SchemaBuilderArrayScalarType = Exclude<
-    SchemaBuilderScalarType,
-    "null"
->;
-export type SchemaBuilderArrayItemType =
-    | SchemaBuilderArrayScalarType
-    | "object"
-    | "enum";
-export type SchemaBuilderEnumValue = {
-    id: string;
-    value: string;
-    description: string;
-};
-export type SchemaBuilderProperty = {
-    id: string;
-    key: string;
-    type: SchemaBuilderFieldType;
-    description: string;
-    enumValues?: SchemaBuilderEnumValue[];
-    properties?: SchemaBuilderProperty[];
-    items?: {
-        type: SchemaBuilderArrayItemType;
-        properties?: SchemaBuilderProperty[];
-        enumValues?: SchemaBuilderEnumValue[];
-    };
-};
-export type SchemaBuilderSchema = {
-    properties: SchemaBuilderProperty[];
-};
+
 export type SchemaBuilderTheme = "light" | "dark";
-export type SerializedSchemaProperty = {
-    type: string;
-    description?: string;
-    enum?: string[];
-    enumDescriptions?: Record<string, string>;
-    properties?: Record<string, SerializedSchemaProperty>;
-    items?: SerializedSchemaProperty;
-};
-export type SerializedSchema = {
-    type: "object";
-    properties: Record<string, SerializedSchemaProperty>;
-};
+
 const SCALAR_TYPES: SchemaBuilderScalarType[] = [
     "string",
     "number",
@@ -397,7 +368,7 @@ function ScrollAreaVirtualizer({
     }, [virtualizer]);
     return (
         <VirtualizerContext.Provider value={virtualizer}>
-            <InlineScrollArea2
+            <DocumentScrollArea
                 className={className}
                 scrollFade={scrollFade}
                 scrollbarOverflowOnly
@@ -410,7 +381,7 @@ function ScrollAreaVirtualizer({
                 >
                     {children}
                 </div>
-            </InlineScrollArea2>
+            </DocumentScrollArea>
         </VirtualizerContext.Provider>
     );
 }
@@ -425,97 +396,7 @@ function useResolvedCodeThemeType(theme?: SchemaBuilderTheme) {
     if (theme) return theme;
     return isMounted && resolvedTheme === "dark" ? "dark" : "light";
 }
-export const SAMPLE_SCHEMA: SchemaBuilderSchema = {
-    properties: [
-        {
-            id: "statement-period",
-            key: "statement_period",
-            type: "string",
-            description: "Date range covered by the bank statement.",
-        },
-        {
-            id: "account-type",
-            key: "account_type",
-            type: "enum",
-            description: "Account product shown on the statement.",
-            enumValues: [
-                {
-                    id: "account-type-checking",
-                    value: "checking",
-                    description: "Standard checking account.",
-                },
-                {
-                    id: "account-type-savings",
-                    value: "savings",
-                    description: "Savings or money market account.",
-                },
-            ],
-        },
-        {
-            id: "account-holder",
-            key: "account_holder",
-            type: "object",
-            description: "Person or business that owns the account.",
-            properties: [
-                {
-                    id: "holder-name",
-                    key: "name",
-                    type: "string",
-                    description: "Full account holder name.",
-                },
-                {
-                    id: "holder-address",
-                    key: "address",
-                    type: "object",
-                    description: "Mailing address for the account holder.",
-                    properties: [
-                        {
-                            id: "holder-address-line-1",
-                            key: "line_1",
-                            type: "string",
-                            description: "Street address line.",
-                        },
-                        {
-                            id: "holder-address-city",
-                            key: "city",
-                            type: "string",
-                            description: "City from the mailing address.",
-                        },
-                    ],
-                },
-            ],
-        },
-        {
-            id: "transactions",
-            key: "transactions",
-            type: "array",
-            description: "Posted account activity during the statement period.",
-            items: {
-                type: "object",
-                properties: [
-                    {
-                        id: "transaction-date",
-                        key: "date",
-                        type: "string",
-                        description: "Posting date for the transaction.",
-                    },
-                    {
-                        id: "transaction-description",
-                        key: "description",
-                        type: "string",
-                        description: "Statement transaction description.",
-                    },
-                    {
-                        id: "transaction-amount",
-                        key: "amount",
-                        type: "number",
-                        description: "Signed transaction amount.",
-                    },
-                ],
-            },
-        },
-    ],
-};
+
 let nextPropertyId = 0;
 function createId(prefix: string) {
     nextPropertyId += 1;
@@ -587,87 +468,7 @@ function normalizePropertyForType(
 function formatJson(value: unknown) {
     return JSON.stringify(value, null, 2);
 }
-function serializeProperty(
-    property: SchemaBuilderProperty,
-): SerializedSchemaProperty {
-    const description = property.description.trim();
-    const base = description ? { description } : {};
-    if (property.type === "enum") {
-        const enumValues = property.enumValues ?? [];
-        return {
-            type: "string",
-            ...base,
-            enum: enumValues.map((option) => option.value),
-            enumDescriptions: Object.fromEntries(
-                enumValues
-                    .filter((option) => option.description.trim())
-                    .map((option) => [option.value, option.description]),
-            ),
-        };
-    }
-    if (property.type === "object") {
-        return {
-            type: "object",
-            ...base,
-            properties: serializeProperties(property.properties ?? []),
-        };
-    }
-    if (property.type === "array") {
-        const items = property.items ?? { type: "string" as const };
-        return {
-            type: "array",
-            ...base,
-            items:
-                items.type === "object"
-                    ? {
-                          type: "object",
-                          properties: serializeProperties(
-                              items.properties ?? [],
-                          ),
-                      }
-                    : items.type === "enum"
-                      ? {
-                            type: "string",
-                            enum: (items.enumValues ?? []).map(
-                                (option) => option.value,
-                            ),
-                            enumDescriptions: Object.fromEntries(
-                                (items.enumValues ?? [])
-                                    .filter((option) =>
-                                        option.description.trim(),
-                                    )
-                                    .map((option) => [
-                                        option.value,
-                                        option.description,
-                                    ]),
-                            ),
-                        }
-                      : { type: items.type },
-        };
-    }
-    return {
-        type: property.type,
-        ...base,
-    };
-}
-function serializeProperties(
-    properties: SchemaBuilderProperty[],
-): Record<string, SerializedSchemaProperty> {
-    return Object.fromEntries(
-        properties
-            .filter((property) => property.key.trim())
-            .map((property) => [
-                property.key.trim(),
-                serializeProperty(property),
-            ]),
-    );
-}
-export function serializeSchema(schema: SchemaBuilderSchema): SerializedSchema {
-    return {
-        type: "object",
-        properties: serializeProperties(schema.properties),
-    };
-}
+
 function updatePropertyById(
     properties: SchemaBuilderProperty[],
     id: string,
@@ -1875,27 +1676,12 @@ function SchemaPropertyDragOverlay({
     const hasNestedEditor = propertyHasNestedEditor(property);
     return (
         <div className="w-[min(680px,calc(100vw-2rem))] overflow-hidden rounded-lg border bg-background text-sm shadow-lg">
-            <div
-                className={cn(
-                    "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.35fr)] items-center",
-                    hasNestedEditor && "bg-muted/20",
-                )}
-            >
-                <div className="min-w-0 px-3 py-2 font-mono">
-                    <span className="block truncate">
-                        {property.key || "property_key"}
-                    </span>
-                </div>
-                <div className="border-l px-2 py-1.5">
-                    <SchemaTypeBadge type={getTypeStyleKey(property)} />
-                </div>
-                <div className="min-w-0 border-l px-3 py-2 text-muted-foreground">
-                    <span className="block truncate">
-                        {property.description ||
-                            "Describe what this field should extract."}
-                    </span>
-                </div>
-            </div>
+            <SchemaPropertySummary
+                property={property}
+                typeBadge={<SchemaTypeBadge type={getTypeStyleKey(property)} />}
+                variant="drag"
+                hasNestedEditor={hasNestedEditor}
+            />
             {hasNestedEditor ? (
                 <div className="border-t bg-muted/20">
                     <div className="flex h-8 items-center gap-2 px-3 font-medium text-muted-foreground text-xs">
@@ -2012,28 +1798,16 @@ function SchemaPropertiesPreview({
                     nestedEditorOpenByPropertyId[property.id] ?? true;
                 return (
                     <div key={property.id} className="border-b last:border-b-0">
-                        <div
-                            className={cn(
-                                "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.25fr)] items-center",
-                                hasNestedEditor && "bg-muted/20",
-                            )}
-                        >
-                            <div className="min-w-0 px-3 py-2 font-mono">
-                                <span className="block truncate">
-                                    {property.key || "property_key"}
-                                </span>
-                            </div>
-                            <div className="border-l px-2 py-1.5">
+                        <SchemaPropertySummary
+                            property={property}
+                            typeBadge={
                                 <SchemaTypeBadge
                                     type={getTypeStyleKey(property)}
                                 />
-                            </div>
-                            <div className="min-w-0 border-l px-3 py-2 text-muted-foreground">
-                                <span className="block truncate">
-                                    {property.description || "Description"}
-                                </span>
-                            </div>
-                        </div>
+                            }
+                            variant="preview"
+                            hasNestedEditor={hasNestedEditor}
+                        />
                         {hasNestedEditor ? (
                             <div className="border-t bg-muted/20">
                                 <div className="flex h-7 items-center gap-2 px-3 font-medium text-muted-foreground text-xs">
@@ -2184,6 +1958,125 @@ export function SchemaBuilderPanel({
         },
         [],
     );
+    const {
+        schemaCollisionDetection,
+        handleSchemaDragStart,
+        handleSchemaDragOver,
+        handleSchemaDragEnd,
+        handleSchemaDragCancel,
+    } = useSchemaBuilderPropertyDrag({
+        schema,
+        lastSchemaOverIdRef,
+        setActiveDragProperty,
+        setActiveSchemaDrag,
+        updateSchema,
+    });
+    const handleTabChange = React.useCallback((nextTab: string) => {
+        setActiveTab(nextTab);
+        if (nextTab === "json") {
+            setJsonScrollResetKey((current) => current + 1);
+        }
+    }, []);
+    return (
+        <Tabs
+            value={activeTab}
+            onValueChange={handleTabChange}
+            className={cn("flex h-140 flex-col gap-0 bg-background", className)}
+        >
+            <div className="flex min-h-12 items-center justify-between gap-3 border-b px-3">
+                <TabsList className="h-8 sm:h-7">
+                    <TabsTrigger value="form" className="h-7 sm:h-6">
+                        <IconTable className="size-4" />
+                        Form
+                    </TabsTrigger>
+                    <TabsTrigger value="json" className="h-7 sm:h-6">
+                        <IconSourceCode className="size-4" />
+                        JSON
+                    </TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="form" keepMounted className="min-h-0 flex-1">
+                <DocumentScrollArea className="h-full" scrollFade>
+                    <DndContext
+                        id={`schema-builder-${dndContextId}`}
+                        autoScroll={{
+                            threshold: { x: 0.05, y: 0.14 },
+                            acceleration: 8,
+                        }}
+                        sensors={sensors}
+                        collisionDetection={schemaCollisionDetection}
+                        measuring={SCHEMA_DND_MEASURING}
+                        onDragStart={handleSchemaDragStart}
+                        onDragOver={handleSchemaDragOver}
+                        onDragEnd={handleSchemaDragEnd}
+                        onDragCancel={handleSchemaDragCancel}
+                    >
+                        <div className="p-3">
+                            <SchemaBuilderTable
+                                properties={schema.properties}
+                                dropPreview={dropPreview}
+                                nestedEditorOpenByPropertyId={
+                                    nestedEditorOpenByPropertyId
+                                }
+                                onNestedEditorOpenChange={
+                                    handleNestedEditorOpenChange
+                                }
+                                onPropertiesChange={(properties) =>
+                                    updateSchema({ properties })
+                                }
+                            />
+                        </div>
+                        <DragOverlay adjustScale={false}>
+                            {activeDragProperty ? (
+                                <SchemaPropertyDragOverlay
+                                    property={activeDragProperty}
+                                    isNestedEditorOpen={
+                                        nestedEditorOpenByPropertyId[
+                                            activeDragProperty.id
+                                        ] ?? true
+                                    }
+                                    nestedEditorOpenByPropertyId={
+                                        nestedEditorOpenByPropertyId
+                                    }
+                                />
+                            ) : null}
+                        </DragOverlay>
+                    </DndContext>
+                </DocumentScrollArea>
+            </TabsContent>
+            <TabsContent value="json" keepMounted className="min-h-0 flex-1">
+                <SchemaJsonView
+                    scrollResetKey={jsonScrollResetKey}
+                    schema={jsonViewSchema}
+                    theme={theme}
+                />
+            </TabsContent>
+        </Tabs>
+    );
+}
+type InlineRegistryIconProps = Omit<
+    React.ComponentProps<"svg">,
+    "children" | "strokeWidth"
+> & { strokeWidth?: number };
+
+type useSchemaBuilderPropertyDragProps = {
+    schema: SchemaBuilderSchema;
+    lastSchemaOverIdRef: React.RefObject<UniqueIdentifier | null>;
+    setActiveDragProperty: React.Dispatch<
+        React.SetStateAction<SchemaBuilderProperty | null>
+    >;
+    setActiveSchemaDrag: React.Dispatch<
+        React.SetStateAction<{ activeId: string; overId: string | null } | null>
+    >;
+    updateSchema: (nextSchema: SchemaBuilderSchema) => void;
+};
+function useSchemaBuilderPropertyDrag({
+    schema,
+    lastSchemaOverIdRef,
+    setActiveDragProperty,
+    setActiveSchemaDrag,
+    updateSchema,
+}: useSchemaBuilderPropertyDragProps) {
     const schemaCollisionDetection = React.useCallback<CollisionDetection>(
         (args) => {
             if (args.active.data.current?.type !== SCHEMA_PROPERTY_DRAG_TYPE) {
@@ -2289,7 +2182,7 @@ export function SchemaBuilderPanel({
                 ? [{ id: lastSchemaOverIdRef.current }]
                 : [];
         },
-        [schema.properties],
+        [schema.properties, lastSchemaOverIdRef],
     );
     const handleSchemaDragStart = React.useCallback(
         (event: DragStartEvent) => {
@@ -2307,7 +2200,12 @@ export function SchemaBuilderPanel({
                 overId: null,
             });
         },
-        [schema.properties],
+        [
+            schema.properties,
+            lastSchemaOverIdRef,
+            setActiveDragProperty,
+            setActiveSchemaDrag,
+        ],
     );
     const handleSchemaDragOver = React.useCallback(
         (event: DragOverEvent) => {
@@ -2346,7 +2244,7 @@ export function SchemaBuilderPanel({
                 };
             });
         },
-        [schema.properties],
+        [schema.properties, lastSchemaOverIdRef, setActiveSchemaDrag],
     );
     const handleSchemaDragEnd = React.useCallback(
         (event: DragEndEvent) => {
@@ -2381,199 +2279,24 @@ export function SchemaBuilderPanel({
                 properties: nextProperties,
             });
         },
-        [schema.properties, updateSchema],
+        [
+            schema.properties,
+            updateSchema,
+            setActiveDragProperty,
+            setActiveSchemaDrag,
+            lastSchemaOverIdRef,
+        ],
     );
     const handleSchemaDragCancel = React.useCallback(() => {
         lastSchemaOverIdRef.current = null;
         setActiveDragProperty(null);
         setActiveSchemaDrag(null);
-    }, []);
-    const handleTabChange = React.useCallback((nextTab: string) => {
-        setActiveTab(nextTab);
-        if (nextTab === "json") {
-            setJsonScrollResetKey((current) => current + 1);
-        }
-    }, []);
-    return (
-        <Tabs
-            value={activeTab}
-            onValueChange={handleTabChange}
-            className={cn("flex h-140 flex-col gap-0 bg-background", className)}
-        >
-            <div className="flex min-h-12 items-center justify-between gap-3 border-b px-3">
-                <TabsList className="h-8 sm:h-7">
-                    <TabsTrigger value="form" className="h-7 sm:h-6">
-                        <IconTable className="size-4" />
-                        Form
-                    </TabsTrigger>
-                    <TabsTrigger value="json" className="h-7 sm:h-6">
-                        <IconSourceCode className="size-4" />
-                        JSON
-                    </TabsTrigger>
-                </TabsList>
-            </div>
-            <TabsContent value="form" keepMounted className="min-h-0 flex-1">
-                <InlineScrollArea2 className="h-full" scrollFade>
-                    <DndContext
-                        id={`schema-builder-${dndContextId}`}
-                        autoScroll={{
-                            threshold: { x: 0.05, y: 0.14 },
-                            acceleration: 8,
-                        }}
-                        sensors={sensors}
-                        collisionDetection={schemaCollisionDetection}
-                        measuring={SCHEMA_DND_MEASURING}
-                        onDragStart={handleSchemaDragStart}
-                        onDragOver={handleSchemaDragOver}
-                        onDragEnd={handleSchemaDragEnd}
-                        onDragCancel={handleSchemaDragCancel}
-                    >
-                        <div className="p-3">
-                            <SchemaBuilderTable
-                                properties={schema.properties}
-                                dropPreview={dropPreview}
-                                nestedEditorOpenByPropertyId={
-                                    nestedEditorOpenByPropertyId
-                                }
-                                onNestedEditorOpenChange={
-                                    handleNestedEditorOpenChange
-                                }
-                                onPropertiesChange={(properties) =>
-                                    updateSchema({ properties })
-                                }
-                            />
-                        </div>
-                        <DragOverlay adjustScale={false}>
-                            {activeDragProperty ? (
-                                <SchemaPropertyDragOverlay
-                                    property={activeDragProperty}
-                                    isNestedEditorOpen={
-                                        nestedEditorOpenByPropertyId[
-                                            activeDragProperty.id
-                                        ] ?? true
-                                    }
-                                    nestedEditorOpenByPropertyId={
-                                        nestedEditorOpenByPropertyId
-                                    }
-                                />
-                            ) : null}
-                        </DragOverlay>
-                    </DndContext>
-                </InlineScrollArea2>
-            </TabsContent>
-            <TabsContent value="json" keepMounted className="min-h-0 flex-1">
-                <SchemaJsonView
-                    scrollResetKey={jsonScrollResetKey}
-                    schema={jsonViewSchema}
-                    theme={theme}
-                />
-            </TabsContent>
-        </Tabs>
-    );
-}
-type InlineRegistryIconProps = Omit<
-    React.ComponentProps<"svg">,
-    "children" | "strokeWidth"
-> & { strokeWidth?: number };
-function InlineScrollArea2({
-    className,
-    children,
-    orientation = "both",
-    scrollFade = false,
-    scrollbarGutter = false,
-    scrollbarOverflowOnly = false,
-    viewportClassName,
-    viewportProps,
-    viewportRef,
-    ...props
-}: InlineScrollAreaProps) {
-    const {
-        className: viewportPropsClassName,
-        ref: viewportPropsRef,
-        ...resolvedViewportProps
-    } = viewportProps ?? {};
-    const composedViewportRef = React.useMemo(
-        () => InlineComposeRefs(viewportPropsRef, viewportRef),
-        [viewportPropsRef, viewportRef],
-    );
-
-    if (
-        !viewportProps &&
-        !viewportRef &&
-        !viewportClassName &&
-        !scrollFade &&
-        !scrollbarGutter &&
-        !scrollbarOverflowOnly
-    ) {
-        return (
-            <InlineScrollArea
-                {...props}
-                className={cn(
-                    "size-full min-h-0",
-                    orientation === "horizontal" &&
-                        "*:data-[orientation=vertical]:hidden",
-                    className,
-                )}
-            >
-                {children}
-                {orientation !== "vertical" ? (
-                    <ScrollBar orientation="horizontal" />
-                ) : null}
-            </InlineScrollArea>
-        );
-    }
-
-    return (
-        <ScrollAreaPrimitive.Root
-            className={cn(
-                "size-full min-h-0",
-                scrollbarOverflowOnly &&
-                    "[&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-x]))_[data-orientation=horizontal]]:hidden [&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-y]))_[data-orientation=vertical]]:hidden",
-                className,
-            )}
-            {...props}
-        >
-            <ScrollAreaPrimitive.Viewport
-                {...resolvedViewportProps}
-                ref={composedViewportRef}
-                className={cn(
-                    "h-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    scrollFade &&
-                        "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]",
-                    scrollbarGutter && orientation !== "vertical" && "pb-3.5",
-                    scrollbarGutter && orientation !== "horizontal" && "pe-3.5",
-                    viewportPropsClassName,
-                    viewportClassName,
-                )}
-                data-slot="scroll-area-viewport"
-            >
-                {children}
-            </ScrollAreaPrimitive.Viewport>
-            {orientation !== "horizontal" ? (
-                <ScrollBar orientation="vertical" />
-            ) : null}
-            {orientation !== "vertical" ? (
-                <ScrollBar orientation="horizontal" />
-            ) : null}
-            {orientation === "both" ? <ScrollAreaPrimitive.Corner /> : null}
-        </ScrollAreaPrimitive.Root>
-    );
-}
-type InlineScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
-    orientation?: "vertical" | "horizontal" | "both";
-    scrollFade?: boolean;
-    scrollbarGutter?: boolean;
-    scrollbarOverflowOnly?: boolean;
-    viewportClassName?: string;
-    viewportProps?: ScrollAreaPrimitive.Viewport.Props;
-    viewportRef?: React.Ref<HTMLDivElement>;
-};
-function InlineComposeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
-    return (node: T | null) => {
-        for (const ref of refs) {
-            if (!ref) continue;
-            if (typeof ref === "function") ref(node);
-            else ref.current = node;
-        }
+    }, [lastSchemaOverIdRef, setActiveDragProperty, setActiveSchemaDrag]);
+    return {
+        schemaCollisionDetection,
+        handleSchemaDragStart,
+        handleSchemaDragOver,
+        handleSchemaDragEnd,
+        handleSchemaDragCancel,
     };
 }

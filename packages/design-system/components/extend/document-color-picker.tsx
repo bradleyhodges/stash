@@ -665,44 +665,15 @@ export function ColorPicker({
         pending: [] as string[],
     });
     const triggerGroupRef = React.useRef<HTMLDivElement>(null);
-    if (
-        controlledValue.value !== value ||
-        controlledValue.showAlpha !== showAlpha
-    ) {
-        const parsed = value ? parseColorInput(value, "hex") : null;
-        const alpha = showAlpha ? (parsed?.alpha ?? picker.a) : 1;
-        const incoming = parsed ? rgbaToHex(parsed.rgb, alpha) : null;
-        const echoIndex =
-            incoming === null
-                ? -1
-                : controlledValue.pending.lastIndexOf(incoming);
-        setControlledValue({
-            value,
-            showAlpha,
-            pending:
-                echoIndex < 0
-                    ? []
-                    : controlledValue.pending.slice(echoIndex + 1),
-        });
-        if (
-            parsed &&
-            (echoIndex < 0 ||
-                echoIndex === controlledValue.pending.length - 1 ||
-                controlledValue.showAlpha !== showAlpha)
-        ) {
-            if (rgbaToHex(picker.rgb, picker.a) !== incoming) {
-                const derived = rgbToOklchPlane(parsed.rgb, picker.plane.h);
-                setPicker({
-                    plane: withHueContinuity(
-                        derived,
-                        picker.plane.h,
-                        derived.s / 100,
-                    ),
-                    rgb: parsed.rgb,
-                    a: alpha,
-                });
-            }
-        }
+    const reconciliation = reconcileControlledPicker(
+        value,
+        showAlpha,
+        picker,
+        controlledValue,
+    );
+    if (reconciliation) {
+        setControlledValue(reconciliation.controlledValue);
+        if (reconciliation.picker !== picker) setPicker(reconciliation.picker);
     }
     const applyState = (next: {
         plane: HsvColor;
@@ -864,6 +835,310 @@ export function ColorPicker({
         }),
     );
     const panel = (
+        <ColorPickerControls
+            resolvedVariant={resolvedVariant}
+            className={className}
+            hsva={hsva}
+            opaqueColor={opaqueColor}
+            commitHsva={commitHsva}
+            showAlpha={showAlpha}
+            supportsEyeDropper={supportsEyeDropper}
+            handleEyeDropper={handleEyeDropper}
+            oklchChannels={oklchChannels}
+            parts={parts}
+            disabled={disabled}
+            hslChannels={hslChannels}
+            rgbChannels={rgbChannels}
+            cssColor={cssColor}
+            format={format}
+            commitText={commitText}
+            setFormat={setFormat}
+        />
+    );
+    if (resolvedVariant === "panel") return panel;
+    return (
+        <ColorPickerTriggerPopover
+            open={open}
+            setOpen={setOpen}
+            resolvedVariant={resolvedVariant}
+            IconComponent={IconComponent}
+            rainbowTrigger={rainbowTrigger}
+            label={label}
+            disabled={disabled}
+            className={className}
+            onTriggerMouseDown={onTriggerMouseDown}
+            onTriggerPointerDown={onTriggerPointerDown}
+            currentColor={currentColor}
+            triggerGroupRef={triggerGroupRef}
+            cssColor={cssColor}
+            format={format}
+            parts={parts}
+            commitText={commitText}
+            showAlpha={showAlpha}
+            hsva={hsva}
+            commitHsva={commitHsva}
+            panel={panel}
+        />
+    );
+}
+export function ColorPickerPanel({
+    className,
+    color,
+    label,
+    onChange,
+    showAlpha = false,
+}: {
+    className?: string;
+    color: string;
+    label: string;
+    onChange: (color: string) => void;
+    showAlpha?: boolean;
+}) {
+    return (
+        <ColorPicker
+            className={className}
+            value={color}
+            label={label}
+            onChange={onChange}
+            showAlpha={showAlpha}
+            variant="panel"
+        />
+    );
+}
+function InlineColorPopoverContent({
+    anchor,
+    align,
+    sideOffset,
+    className,
+    ...props
+}: InlinePopover.Popup.Props &
+    Pick<InlinePopover.Positioner.Props, "anchor" | "align" | "sideOffset">) {
+    return (
+        <InlinePopover.Portal>
+            <InlinePopover.Positioner
+                anchor={anchor}
+                align={align}
+                sideOffset={sideOffset}
+                className="z-50"
+            >
+                <InlinePopover.Popup
+                    {...props}
+                    className={cn(
+                        "rounded-xl border bg-popover text-popover-foreground shadow-md outline-none",
+                        className,
+                        "p-3.5",
+                    )}
+                />
+            </InlinePopover.Positioner>
+        </InlinePopover.Portal>
+    );
+}
+type InlineRegistryIconProps = Omit<
+    React.ComponentProps<"svg">,
+    "children" | "strokeWidth"
+> & { strokeWidth?: number };
+
+type ColorPickerTriggerPopoverProps = {
+    open: boolean;
+    setOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    resolvedVariant: "input" | "swatch";
+    IconComponent: React.ComponentType<InlineRegistryIconProps> | undefined;
+    rainbowTrigger: boolean;
+    label: string;
+    disabled: boolean;
+    className: string | undefined;
+    onTriggerMouseDown: React.MouseEventHandler<HTMLButtonElement> | undefined;
+    onTriggerPointerDown:
+        | React.PointerEventHandler<HTMLButtonElement>
+        | undefined;
+    currentColor: string;
+    triggerGroupRef: React.RefObject<HTMLDivElement | null>;
+    cssColor: string;
+    format: ColorFormat;
+    parts: ColorParts;
+    commitText: (text: string) => void;
+    showAlpha: boolean;
+    hsva: HsvaColor;
+    commitHsva: (next: HsvaColor) => void;
+    panel: React.JSX.Element;
+};
+function ColorPickerTriggerPopover({
+    open,
+    setOpen,
+    resolvedVariant,
+    IconComponent,
+    rainbowTrigger,
+    label,
+    disabled,
+    className,
+    onTriggerMouseDown,
+    onTriggerPointerDown,
+    currentColor,
+    triggerGroupRef,
+    cssColor,
+    format,
+    parts,
+    commitText,
+    showAlpha,
+    hsva,
+    commitHsva,
+    panel,
+}: ColorPickerTriggerPopoverProps) {
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            {resolvedVariant === "swatch" ? (
+                <PopoverTrigger
+                    render={
+                        <Button
+                            type="button"
+                            variant={
+                                IconComponent || rainbowTrigger
+                                    ? "ghost"
+                                    : "outline"
+                            }
+                            size="icon-sm"
+                            aria-label={label}
+                            disabled={disabled}
+                            data-color-picker-trigger=""
+                            className={cn("relative shrink-0", className)}
+                            onMouseDown={onTriggerMouseDown}
+                            onPointerDown={onTriggerPointerDown}
+                        />
+                    }
+                >
+                    {rainbowTrigger ? (
+                        <span
+                            aria-hidden="true"
+                            className="size-5 shrink-0 rounded-full bg-[conic-gradient(from_90deg,#ff3b30,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30)] shadow-[0_0_0_1px_rgb(0_0_0/10%)]"
+                        />
+                    ) : IconComponent ? (
+                        <>
+                            <IconComponent className="size-4" />
+                            <span
+                                aria-hidden="true"
+                                className="absolute right-1 bottom-1 h-1 w-4 rounded-full border border-background"
+                                style={{ backgroundColor: currentColor }}
+                            />
+                        </>
+                    ) : (
+                        <span className="relative size-4 shrink-0 overflow-hidden rounded-sm">
+                            <Checkerboard size={4} />
+                            <span
+                                aria-hidden="true"
+                                className="absolute inset-0"
+                                style={{ backgroundColor: currentColor }}
+                            />
+                            <span
+                                aria-hidden="true"
+                                className="absolute inset-0 rounded-[inherit] ring-1 ring-black/12 ring-inset dark:ring-white/16"
+                            />
+                        </span>
+                    )}
+                </PopoverTrigger>
+            ) : (
+                <div
+                    ref={triggerGroupRef}
+                    data-color-picker-trigger=""
+                    data-slot="color-picker"
+                    className={cn(triggerGroupClass, className)}
+                >
+                    <PopoverTrigger
+                        render={
+                            <button
+                                type="button"
+                                aria-label={label}
+                                disabled={disabled}
+                                className={cn(
+                                    "relative ml-2 size-6 shrink-0 overflow-hidden rounded-[calc(var(--radius-md)-2px)]",
+                                    cossInputKeyboardFocusRing,
+                                )}
+                            />
+                        }
+                    >
+                        <Checkerboard size={6} />
+                        <span
+                            aria-hidden="true"
+                            className="absolute inset-0"
+                            style={{ backgroundColor: currentColor }}
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-[inherit] ring-1 ring-black/12 ring-inset dark:ring-white/16"
+                        />
+                    </PopoverTrigger>
+                    <DraftInput
+                        aria-label={`${label} value`}
+                        className="h-full w-full min-w-0 grow border-0 bg-transparent px-[calc(--spacing(2.5)-1px)] text-base tabular-nums outline-none [transition:background-color_5000000s_ease-in-out_0s] placeholder:text-muted-foreground/72 focus:border-0 focus:ring-0"
+                        copyValue={() => cssColor}
+                        disabled={disabled}
+                        value={formatColorValue(format, parts)}
+                        onCommitText={commitText}
+                    />
+                    {showAlpha && (
+                        <AlphaScrubField
+                            alphaPercent={hsva.a * 100}
+                            disabled={disabled}
+                            className="pr-[calc(--spacing(3)-1px)] pl-1"
+                            onCommit={(percent) =>
+                                commitHsva({ ...hsva, a: percent / 100 })
+                            }
+                        />
+                    )}
+                </div>
+            )}
+            <InlineColorPopoverContent
+                anchor={
+                    resolvedVariant === "swatch" ? undefined : triggerGroupRef
+                }
+                align={resolvedVariant === "swatch" ? "end" : "start"}
+                sideOffset={8}
+                className="w-auto p-0 *:data-[slot=popover-viewport]:p-3.5!"
+            >
+                {panel}
+            </InlineColorPopoverContent>
+        </Popover>
+    );
+}
+
+type ColorPickerControlsProps = {
+    resolvedVariant: "input" | "swatch" | "panel";
+    className: string | undefined;
+    hsva: HsvaColor;
+    opaqueColor: string;
+    commitHsva: (next: HsvaColor) => void;
+    showAlpha: boolean;
+    supportsEyeDropper: boolean;
+    handleEyeDropper: () => void;
+    oklchChannels: ChannelSpec[];
+    parts: ColorParts;
+    disabled: boolean;
+    hslChannels: ChannelSpec[];
+    rgbChannels: ChannelSpec[];
+    cssColor: string;
+    format: ColorFormat;
+    commitText: (text: string) => void;
+    setFormat: React.Dispatch<React.SetStateAction<ColorFormat>>;
+};
+function ColorPickerControls({
+    resolvedVariant,
+    className,
+    hsva,
+    opaqueColor,
+    commitHsva,
+    showAlpha,
+    supportsEyeDropper,
+    handleEyeDropper,
+    oklchChannels,
+    parts,
+    disabled,
+    hslChannels,
+    rgbChannels,
+    cssColor,
+    format,
+    commitText,
+    setFormat,
+}: ColorPickerControlsProps) {
+    return (
         <div
             className={cn(
                 "flex items-stretch gap-3",
@@ -1056,175 +1331,60 @@ export function ColorPicker({
             </div>
         </div>
     );
-    if (resolvedVariant === "panel") return panel;
-    return (
-        <Popover open={open} onOpenChange={setOpen}>
-            {resolvedVariant === "swatch" ? (
-                <PopoverTrigger
-                    render={
-                        <Button
-                            type="button"
-                            variant={
-                                IconComponent || rainbowTrigger
-                                    ? "ghost"
-                                    : "outline"
-                            }
-                            size="icon-sm"
-                            aria-label={label}
-                            disabled={disabled}
-                            data-color-picker-trigger=""
-                            className={cn("relative shrink-0", className)}
-                            onMouseDown={onTriggerMouseDown}
-                            onPointerDown={onTriggerPointerDown}
-                        />
-                    }
-                >
-                    {rainbowTrigger ? (
-                        <span
-                            aria-hidden="true"
-                            className="size-5 shrink-0 rounded-full bg-[conic-gradient(from_90deg,#ff3b30,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30)] shadow-[0_0_0_1px_rgb(0_0_0/10%)]"
-                        />
-                    ) : IconComponent ? (
-                        <>
-                            <IconComponent className="size-4" />
-                            <span
-                                aria-hidden="true"
-                                className="absolute right-1 bottom-1 h-1 w-4 rounded-full border border-background"
-                                style={{ backgroundColor: currentColor }}
-                            />
-                        </>
-                    ) : (
-                        <span className="relative size-4 shrink-0 overflow-hidden rounded-sm">
-                            <Checkerboard size={4} />
-                            <span
-                                aria-hidden="true"
-                                className="absolute inset-0"
-                                style={{ backgroundColor: currentColor }}
-                            />
-                            <span
-                                aria-hidden="true"
-                                className="absolute inset-0 rounded-[inherit] ring-1 ring-black/12 ring-inset dark:ring-white/16"
-                            />
-                        </span>
-                    )}
-                </PopoverTrigger>
-            ) : (
-                <div
-                    ref={triggerGroupRef}
-                    data-color-picker-trigger=""
-                    data-slot="color-picker"
-                    className={cn(triggerGroupClass, className)}
-                >
-                    <PopoverTrigger
-                        render={
-                            <button
-                                type="button"
-                                aria-label={label}
-                                disabled={disabled}
-                                className={cn(
-                                    "relative ml-2 size-6 shrink-0 overflow-hidden rounded-[calc(var(--radius-md)-2px)]",
-                                    cossInputKeyboardFocusRing,
-                                )}
-                            />
-                        }
-                    >
-                        <Checkerboard size={6} />
-                        <span
-                            aria-hidden="true"
-                            className="absolute inset-0"
-                            style={{ backgroundColor: currentColor }}
-                        />
-                        <span
-                            aria-hidden="true"
-                            className="absolute inset-0 rounded-[inherit] ring-1 ring-black/12 ring-inset dark:ring-white/16"
-                        />
-                    </PopoverTrigger>
-                    <DraftInput
-                        aria-label={`${label} value`}
-                        className="h-full w-full min-w-0 grow border-0 bg-transparent px-[calc(--spacing(2.5)-1px)] text-base tabular-nums outline-none [transition:background-color_5000000s_ease-in-out_0s] placeholder:text-muted-foreground/72 focus:border-0 focus:ring-0"
-                        copyValue={() => cssColor}
-                        disabled={disabled}
-                        value={formatColorValue(format, parts)}
-                        onCommitText={commitText}
-                    />
-                    {showAlpha && (
-                        <AlphaScrubField
-                            alphaPercent={hsva.a * 100}
-                            disabled={disabled}
-                            className="pr-[calc(--spacing(3)-1px)] pl-1"
-                            onCommit={(percent) =>
-                                commitHsva({ ...hsva, a: percent / 100 })
-                            }
-                        />
-                    )}
-                </div>
-            )}
-            <InlineColorPopoverContent
-                anchor={
-                    resolvedVariant === "swatch" ? undefined : triggerGroupRef
-                }
-                align={resolvedVariant === "swatch" ? "end" : "start"}
-                sideOffset={8}
-                className="w-auto p-0 *:data-[slot=popover-viewport]:p-3.5!"
-            >
-                {panel}
-            </InlineColorPopoverContent>
-        </Popover>
-    );
 }
-export function ColorPickerPanel({
-    className,
-    color,
-    label,
-    onChange,
-    showAlpha = false,
-}: {
-    className?: string;
-    color: string;
-    label: string;
-    onChange: (color: string) => void;
-    showAlpha?: boolean;
-}) {
-    return (
-        <ColorPicker
-            className={className}
-            value={color}
-            label={label}
-            onChange={onChange}
-            showAlpha={showAlpha}
-            variant="panel"
-        />
-    );
+
+type PickerColorState = { plane: HsvColor; rgb: RgbColor; a: number };
+type ControlledPickerValue = {
+    value: string;
+    showAlpha: boolean;
+    pending: string[];
+};
+function reconcileControlledPicker(
+    value: string,
+    showAlpha: boolean,
+    picker: PickerColorState,
+    controlledValue: ControlledPickerValue,
+) {
+    if (
+        controlledValue.value !== value ||
+        controlledValue.showAlpha !== showAlpha
+    ) {
+        const parsed = value ? parseColorInput(value, "hex") : null;
+        const alpha = showAlpha ? (parsed?.alpha ?? picker.a) : 1;
+        const incoming = parsed ? rgbaToHex(parsed.rgb, alpha) : null;
+        const echoIndex =
+            incoming === null
+                ? -1
+                : controlledValue.pending.lastIndexOf(incoming);
+        const nextControlledValue = {
+            value,
+            showAlpha,
+            pending:
+                echoIndex < 0
+                    ? []
+                    : controlledValue.pending.slice(echoIndex + 1),
+        };
+        let nextPicker = picker;
+        if (
+            parsed &&
+            (echoIndex < 0 ||
+                echoIndex === controlledValue.pending.length - 1 ||
+                controlledValue.showAlpha !== showAlpha)
+        ) {
+            if (rgbaToHex(picker.rgb, picker.a) !== incoming) {
+                const derived = rgbToOklchPlane(parsed.rgb, picker.plane.h);
+                nextPicker = {
+                    plane: withHueContinuity(
+                        derived,
+                        picker.plane.h,
+                        derived.s / 100,
+                    ),
+                    rgb: parsed.rgb,
+                    a: alpha,
+                };
+            }
+        }
+        return { controlledValue: nextControlledValue, picker: nextPicker };
+    }
+    return null;
 }
-function InlineColorPopoverContent({
-    anchor,
-    align,
-    sideOffset,
-    className,
-    ...props
-}: InlinePopover.Popup.Props &
-    Pick<InlinePopover.Positioner.Props, "anchor" | "align" | "sideOffset">) {
-    return (
-        <InlinePopover.Portal>
-            <InlinePopover.Positioner
-                anchor={anchor}
-                align={align}
-                sideOffset={sideOffset}
-                className="z-50"
-            >
-                <InlinePopover.Popup
-                    {...props}
-                    className={cn(
-                        "rounded-xl border bg-popover text-popover-foreground shadow-md outline-none",
-                        className,
-                        "p-3.5",
-                    )}
-                />
-            </InlinePopover.Positioner>
-        </InlinePopover.Portal>
-    );
-}
-type InlineRegistryIconProps = Omit<
-    React.ComponentProps<"svg">,
-    "children" | "strokeWidth"
-> & { strokeWidth?: number };

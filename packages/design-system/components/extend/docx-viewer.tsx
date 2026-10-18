@@ -1,6 +1,9 @@
 "use client";
 
-import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import { useDocumentFile } from "@repo/design-system/components/extend/use-document-source";
+
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+
 import {
     type DocxDocumentTheme,
     type DocxEditorController,
@@ -34,10 +37,6 @@ import {
     DropdownMenuTrigger,
 } from "@repo/design-system/components/ui/dropdown-menu";
 import { Input } from "@repo/design-system/components/ui/input";
-import {
-    ScrollArea as InlineScrollArea,
-    ScrollBar,
-} from "@repo/design-system/components/ui/scroll-area";
 import {
     Select,
     SelectContent,
@@ -132,19 +131,6 @@ function areNumberArraysEqual(left: number[], right: number[]) {
         left.length === right.length &&
         left.every((value, index) => value === right[index])
     );
-}
-async function loadDocxFile(
-    url: string,
-    displayFileName: string,
-): Promise<File> {
-    const response = await fetch(url);
-    if (!response.ok) {
-        throw new Error(`Failed to fetch DOCX (${response.status})`);
-    }
-    const blob = await response.blob();
-    return new File([blob], displayFileName, {
-        type: blob.type || DOCX_MIME_TYPE,
-    });
 }
 function formatDocumentName(fileName: string | undefined, url: string) {
     if (fileName?.trim()) return fileName;
@@ -839,7 +825,7 @@ function DocxThumbnailSidebarList({
         [activePage, onSelectPage, pageCount],
     );
     return (
-        <InlineScrollArea2
+        <DocumentScrollArea
             className="h-full"
             scrollFade
             viewportClassName="group/docx-thumbnail-sidebar focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -944,7 +930,7 @@ function DocxThumbnailSidebarList({
                     })}
                 </div>
             ) : null}
-        </InlineScrollArea2>
+        </DocumentScrollArea>
     );
 }
 function DocxThumbnailSidebarContent({
@@ -1141,44 +1127,8 @@ function DocxViewerContent({
     const { showTrackedChanges, setShowTrackedChanges } =
         useDocxTrackChanges(editor);
     const [reportedPageCount, setReportedPageCount] = React.useState(0);
-    const [zoomState, setZoomState] = React.useState({
-        documentKey: "",
-        level: resolvedDefaultZoomLevel,
-        resolvedZoom:
-            typeof resolvedDefaultZoomLevel === "number"
-                ? resolvedDefaultZoomLevel
-                : DEFAULT_ZOOM,
-    });
-    const activeZoomState =
-        zoomState.documentKey === documentKey
-            ? zoomState
-            : {
-                  documentKey,
-                  level: resolvedDefaultZoomLevel,
-                  resolvedZoom:
-                      typeof resolvedDefaultZoomLevel === "number"
-                          ? resolvedDefaultZoomLevel
-                          : DEFAULT_ZOOM,
-              };
-    const setZoomLevel = React.useCallback(
-        (level: ViewerZoomLevel) => {
-            setZoomState({
-                documentKey,
-                level,
-                resolvedZoom:
-                    typeof level === "number"
-                        ? level
-                        : activeZoomState.resolvedZoom,
-            });
-        },
-        [activeZoomState.resolvedZoom, documentKey],
-    );
-    const handleZoomChange = React.useCallback(
-        (state: ViewerZoomState) => {
-            setZoomState({ documentKey, ...state });
-        },
-        [documentKey],
-    );
+    const { setZoomLevel, activeZoomState, handleZoomChange } =
+        useDocxViewerZoom({ resolvedDefaultZoomLevel, documentKey });
     const [loadError, setLoadError] = React.useState<string>();
     const [isLoadingDocument, setIsLoadingDocument] = React.useState(true);
     const [isPreparingDownload, setIsPreparingDownload] = React.useState(false);
@@ -1199,10 +1149,13 @@ function DocxViewerContent({
         [documentTheme],
     );
     const hasDocument = Boolean(url || activeUploadedDocxFile);
-    const pageCount =
-        hasDocument && !isLoadingDocument && !loadError
-            ? Math.max(1, reportedPageCount || editor.totalPages)
-            : 0;
+    const pageCount = getDocxViewerPageCount(
+        hasDocument,
+        isLoadingDocument,
+        loadError,
+        reportedPageCount,
+        editor.totalPages,
+    );
     const thumbnailSidebarVisible = Boolean(
         sidebarOpen && (pageCount || isLoadingDocument),
     );
@@ -1226,22 +1179,13 @@ function DocxViewerContent({
         }),
         [viewportElement],
     );
-    const handleDownload = React.useCallback(async () => {
-        if (isPreparingDownload) return;
-        if (!activeUploadedDocxFile && !url) return;
-        setIsPreparingDownload(true);
-        try {
-            await downloadDocxFile({
-                file: activeUploadedDocxFile?.file,
-                fileName: displayFileName,
-                url,
-            });
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setIsPreparingDownload(false);
-        }
-    }, [activeUploadedDocxFile, displayFileName, isPreparingDownload, url]);
+    const { handleDownload } = useDocxViewerDownload({
+        isPreparingDownload,
+        activeUploadedDocxFile,
+        url,
+        setIsPreparingDownload,
+        displayFileName,
+    });
     useSuppressDocxPaddingWarning(!isLoadingDocument && !loadError);
     React.useEffect(() => {
         setActivePage(1);
@@ -1265,133 +1209,25 @@ function DocxViewerContent({
     // Imports mutate the shared editor instance; concurrent calls (effect
     // re-runs, StrictMode double-invoke) race inside the parser and surface as
     // bogus "Invalid DOCX ZIP" errors, so every import is chained through here.
-    const importQueueRef = React.useRef<Promise<void>>(Promise.resolve());
-    React.useEffect(() => {
-        let isCurrent = true;
-        async function load() {
-            // Superseded while queued — let the newest import run instead.
-            if (!isCurrent) return;
-            if (!activeUploadedDocxFile && !url) {
-                setIsLoadingDocument(false);
-                setLoadError(undefined);
-                setReportedPageCount(0);
-                return;
-            }
-            setIsLoadingDocument(true);
-            setLoadError(undefined);
-            setReportedPageCount(0);
-            try {
-                const docxFile =
-                    activeUploadedDocxFile?.file ??
-                    (url ? await loadDocxFile(url, displayFileName) : null);
-                if (!docxFile) return;
-                await importDocxFile(docxFile);
-                if (isCurrent) {
-                    setActivePage(1);
-                    viewportRef.current?.scrollTo({ top: 0, left: 0 });
-                }
-            } catch (error) {
-                if (isCurrent) {
-                    setLoadError(
-                        error instanceof Error
-                            ? error.message
-                            : "Unknown DOCX load error",
-                    );
-                }
-            } finally {
-                if (isCurrent) setIsLoadingDocument(false);
-            }
-        }
-        importQueueRef.current = importQueueRef.current.then(load);
-        return () => {
-            isCurrent = false;
-        };
-    }, [
+    useDocxViewerDocumentImport({
         activeUploadedDocxFile,
+        url,
         displayFileName,
+        setIsLoadingDocument,
+        setLoadError,
+        setReportedPageCount,
         importDocxFile,
         setActivePage,
-        url,
-    ]);
-    const updateActivePageFromViewport = React.useCallback(() => {
-        const viewport = viewportRef.current;
-        if (!viewport || !pageCount) return;
-        const viewportRect = viewport.getBoundingClientRect();
-        const viewportCenter = viewportRect.top + viewportRect.height / 2;
-        let closestPage = 1;
-        let closestDistance = Number.POSITIVE_INFINITY;
-        viewport
-            .querySelectorAll<HTMLElement>(
-                '[data-docx-page-wrapper="true"][data-index]',
-            )
-            .forEach((page) => {
-                const pageIndex = Number(page.dataset.index);
-                if (!Number.isFinite(pageIndex)) return;
-                const pageRect = page.getBoundingClientRect();
-                const pageCenter = pageRect.top + pageRect.height / 2;
-                const distance = Math.abs(pageCenter - viewportCenter);
-                if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closestPage = pageIndex + 1;
-                }
-            });
-        activePageStore.setActivePage((currentPage) =>
-            currentPage === closestPage ? currentPage : closestPage,
-        );
-    }, [activePageStore, pageCount]);
-    React.useEffect(() => {
-        const viewport = viewportRef.current;
-        if (!viewport || !pageCount) return;
-        let frameId = 0;
-        const handleScroll = () => {
-            window.cancelAnimationFrame(frameId);
-            frameId = window.requestAnimationFrame(
-                updateActivePageFromViewport,
-            );
-        };
-        frameId = window.requestAnimationFrame(updateActivePageFromViewport);
-        viewport.addEventListener("scroll", handleScroll, { passive: true });
-        return () => {
-            window.cancelAnimationFrame(frameId);
-            viewport.removeEventListener("scroll", handleScroll);
-        };
-    }, [pageCount, updateActivePageFromViewport]);
-    const scrollToPage = React.useCallback(
-        (pageNumber: number) => {
-            const viewport = viewportRef.current;
-            const targetPageIndex = pageNumber - 1;
-            const page = viewport?.querySelector<HTMLElement>(
-                `[data-docx-page-wrapper="true"][data-index="${targetPageIndex}"]`,
-            );
-            setActivePage(pageNumber);
-            if (!viewport) return;
-            if (!page) {
-                const pageStridePx =
-                    (pageLayout.pageHeightPx +
-                        pageLayout.viewportDefaults.pageGapPx) *
-                    (activeZoomState.resolvedZoom / 100);
-                viewport.scrollTo({
-                    top: Math.max(0, targetPageIndex * pageStridePx - 24),
-                    behavior: "auto",
-                });
-                return;
-            }
-            viewport.scrollTo({
-                top:
-                    page.getBoundingClientRect().top -
-                    viewport.getBoundingClientRect().top +
-                    viewport.scrollTop -
-                    24,
-                behavior: "auto",
-            });
-        },
-        [
-            pageLayout.pageHeightPx,
-            pageLayout.viewportDefaults.pageGapPx,
-            setActivePage,
-            activeZoomState.resolvedZoom,
-        ],
-    );
+        viewportRef,
+    });
+    const { scrollToPage } = useDocxViewerViewportNavigation({
+        viewportRef,
+        pageCount,
+        activePageStore,
+        setActivePage,
+        pageLayout,
+        activeZoomState,
+    });
     async function handleUpload(event: React.ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];
         event.target.value = "";
@@ -1463,201 +1299,29 @@ function DocxViewerContent({
                         sidebarOpen={thumbnailSidebarVisible}
                     />
                 </DocumentViewerThumbnailSidebar>
-                <InlineScrollArea2
-                    className="min-h-0 flex-1"
-                    style={{ backgroundColor: viewerBackgroundColor }}
-                    viewportClassName="px-4 py-6"
-                    viewportProps={{
-                        "aria-label": "DOCX document",
-                        onMouseDown: (event) => {
-                            if (isInteractiveViewerTarget(event.target)) return;
-                            event.currentTarget.focus({ preventScroll: true });
-                        },
-                        tabIndex: 0,
-                    }}
-                    viewportRef={setViewportRef}
-                >
-                    {!url && !activeUploadedDocxFile ? (
-                        <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                            <div className="max-w-md rounded-lg border bg-background p-4 text-sm shadow-xs">
-                                <div className="font-medium">
-                                    Upload a Word document to preview
-                                </div>
-                                <div className="mt-1 text-muted-foreground">
-                                    Pass a DOCX URL with the <code>src</code>{" "}
-                                    prop or upload a file.
-                                </div>
-                                <div className="mt-1 text-muted-foreground">
-                                    Legacy <code>.doc</code> support is limited
-                                    and experimental; convert to DOCX for best
-                                    fidelity.
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="mt-4"
-                                    onClick={() =>
-                                        fileInputRef.current?.click()
-                                    }
-                                >
-                                    <IconUpload className="size-4" />
-                                    Upload Word document
-                                </Button>
-                            </div>
-                        </div>
-                    ) : loadError ? (
-                        <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                            <div className="max-w-md rounded-lg border bg-background p-4 text-destructive text-sm shadow-xs">
-                                <div className="font-medium">
-                                    Unable to display DOCX
-                                </div>
-                                <div className="mt-1 text-muted-foreground">
-                                    {loadError}
-                                </div>
-                            </div>
-                        </div>
-                    ) : isLoadingDocument ? (
-                        loadingState
-                    ) : (
-                        <div className="flex min-h-full w-max min-w-full justify-center">
-                            <div
-                                className={cn(
-                                    effectiveIsDark &&
-                                        "docx-night-reader-shell",
-                                )}
-                            >
-                                <DocxEditorViewer
-                                    editor={editor}
-                                    mode="read-only"
-                                    zoom={activeZoomState.level}
-                                    onZoomChange={handleZoomChange}
-                                    showTrackedChanges={showTrackedChanges}
-                                    renderTrackedChangeCard={
-                                        renderTrackedChangeCard
-                                    }
-                                    showComments={showComments}
-                                    renderCommentCard={renderCommentCard}
-                                    loadingState={loadingState}
-                                    pageBackgroundColor={
-                                        effectiveIsDark ? "#0a0a0a" : undefined
-                                    }
-                                    pageGapBackgroundColor={
-                                        viewerBackgroundColor
-                                    }
-                                    pageVirtualization={pageVirtualization}
-                                    deferInitialPaginationPaint={false}
-                                    onPageCountChange={handlePageCountChange}
-                                />
-                            </div>
-                        </div>
-                    )}
-                </InlineScrollArea2>
+                <DocxViewerDocumentSurface
+                    viewerBackgroundColor={viewerBackgroundColor}
+                    setViewportRef={setViewportRef}
+                    url={url}
+                    activeUploadedDocxFile={activeUploadedDocxFile}
+                    fileInputRef={fileInputRef}
+                    loadError={loadError}
+                    isLoadingDocument={isLoadingDocument}
+                    loadingState={loadingState}
+                    effectiveIsDark={effectiveIsDark}
+                    editor={editor}
+                    activeZoomState={activeZoomState}
+                    handleZoomChange={handleZoomChange}
+                    showTrackedChanges={showTrackedChanges}
+                    renderTrackedChangeCard={renderTrackedChangeCard}
+                    showComments={showComments}
+                    renderCommentCard={renderCommentCard}
+                    pageVirtualization={pageVirtualization}
+                    handlePageCountChange={handlePageCountChange}
+                />
             </div>
         </div>
     );
-}
-function InlineScrollArea2({
-    className,
-    children,
-    orientation = "both",
-    scrollFade = false,
-    scrollbarGutter = false,
-    scrollbarOverflowOnly = false,
-    viewportClassName,
-    viewportProps,
-    viewportRef,
-    ...props
-}: InlineScrollAreaProps) {
-    const {
-        className: viewportPropsClassName,
-        ref: viewportPropsRef,
-        ...resolvedViewportProps
-    } = viewportProps ?? {};
-    const composedViewportRef = React.useMemo(
-        () => InlineComposeRefs(viewportPropsRef, viewportRef),
-        [viewportPropsRef, viewportRef],
-    );
-
-    if (
-        !viewportProps &&
-        !viewportRef &&
-        !viewportClassName &&
-        !scrollFade &&
-        !scrollbarGutter &&
-        !scrollbarOverflowOnly
-    ) {
-        return (
-            <InlineScrollArea
-                {...props}
-                className={cn(
-                    "size-full min-h-0",
-                    orientation === "horizontal" &&
-                        "*:data-[orientation=vertical]:hidden",
-                    className,
-                )}
-            >
-                {children}
-                {orientation !== "vertical" ? (
-                    <ScrollBar orientation="horizontal" />
-                ) : null}
-            </InlineScrollArea>
-        );
-    }
-
-    return (
-        <ScrollAreaPrimitive.Root
-            className={cn(
-                "size-full min-h-0",
-                scrollbarOverflowOnly &&
-                    "[&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-x]))_[data-orientation=horizontal]]:hidden [&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-y]))_[data-orientation=vertical]]:hidden",
-                className,
-            )}
-            {...props}
-        >
-            <ScrollAreaPrimitive.Viewport
-                {...resolvedViewportProps}
-                ref={composedViewportRef}
-                className={cn(
-                    "h-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    scrollFade &&
-                        "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]",
-                    scrollbarGutter && orientation !== "vertical" && "pb-3.5",
-                    scrollbarGutter && orientation !== "horizontal" && "pe-3.5",
-                    viewportPropsClassName,
-                    viewportClassName,
-                )}
-                data-slot="scroll-area-viewport"
-            >
-                {children}
-            </ScrollAreaPrimitive.Viewport>
-            {orientation !== "horizontal" ? (
-                <ScrollBar orientation="vertical" />
-            ) : null}
-            {orientation !== "vertical" ? (
-                <ScrollBar orientation="horizontal" />
-            ) : null}
-            {orientation === "both" ? <ScrollAreaPrimitive.Corner /> : null}
-        </ScrollAreaPrimitive.Root>
-    );
-}
-type InlineScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
-    orientation?: "vertical" | "horizontal" | "both";
-    scrollFade?: boolean;
-    scrollbarGutter?: boolean;
-    scrollbarOverflowOnly?: boolean;
-    viewportClassName?: string;
-    viewportProps?: ScrollAreaPrimitive.Viewport.Props;
-    viewportRef?: React.Ref<HTMLDivElement>;
-};
-function InlineComposeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
-    return (node: T | null) => {
-        for (const ref of refs) {
-            if (!ref) continue;
-            if (typeof ref === "function") ref(node);
-            else ref.current = node;
-        }
-    };
 }
 function InlineSpinner({ className, ...props }: InlineRegistryIconProps) {
     return (
@@ -1673,3 +1337,430 @@ type InlineRegistryIconProps = Omit<
     React.ComponentProps<"svg">,
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
+
+type DocxViewerDocumentSurfaceProps = {
+    viewerBackgroundColor: "color-mix(in oklab, var(--muted) 40%, transparent)";
+    setViewportRef: (element: HTMLDivElement | null) => void;
+    url: string | undefined;
+    activeUploadedDocxFile: UploadedDocxFile | null;
+    fileInputRef: React.RefObject<HTMLInputElement | null>;
+    loadError: string | undefined;
+    isLoadingDocument: boolean;
+    loadingState: React.JSX.Element;
+    effectiveIsDark: boolean;
+    editor: DocxEditorController;
+    activeZoomState: {
+        documentKey: string;
+        level: ViewerZoomLevel;
+        resolvedZoom: number;
+    };
+    handleZoomChange: (state: ViewerZoomState) => void;
+    showTrackedChanges: boolean;
+    renderTrackedChangeCard: ({
+        change,
+        formattedDate,
+        kindLabel,
+        snippet,
+        style,
+    }: import("@extend-ai/react-docx").DocxTrackedChangeCardRenderProps) => React.JSX.Element;
+    showComments: boolean;
+    renderCommentCard: ({
+        comment,
+        formattedDate,
+        snippet,
+        style,
+    }: import("@extend-ai/react-docx").DocxCommentCardRenderProps) => React.JSX.Element;
+    pageVirtualization: {
+        enabled: boolean;
+        overscan: number;
+        scrollElement: HTMLDivElement | null;
+    };
+    handlePageCountChange: (nextPageCount: number) => void;
+};
+function DocxViewerDocumentSurface({
+    viewerBackgroundColor,
+    setViewportRef,
+    url,
+    activeUploadedDocxFile,
+    fileInputRef,
+    loadError,
+    isLoadingDocument,
+    loadingState,
+    effectiveIsDark,
+    editor,
+    activeZoomState,
+    handleZoomChange,
+    showTrackedChanges,
+    renderTrackedChangeCard,
+    showComments,
+    renderCommentCard,
+    pageVirtualization,
+    handlePageCountChange,
+}: DocxViewerDocumentSurfaceProps) {
+    return (
+        <DocumentScrollArea
+            className="min-h-0 flex-1"
+            style={{ backgroundColor: viewerBackgroundColor }}
+            viewportClassName="px-4 py-6"
+            viewportProps={{
+                "aria-label": "DOCX document",
+                onMouseDown: (event) => {
+                    if (isInteractiveViewerTarget(event.target)) return;
+                    event.currentTarget.focus({ preventScroll: true });
+                },
+                tabIndex: 0,
+            }}
+            viewportRef={setViewportRef}
+        >
+            {!url && !activeUploadedDocxFile ? (
+                <div className="grid h-full min-h-96 place-items-center p-6 text-center">
+                    <div className="max-w-md rounded-lg border bg-background p-4 text-sm shadow-xs">
+                        <div className="font-medium">
+                            Upload a Word document to preview
+                        </div>
+                        <div className="mt-1 text-muted-foreground">
+                            Pass a DOCX URL with the <code>src</code> prop or
+                            upload a file.
+                        </div>
+                        <div className="mt-1 text-muted-foreground">
+                            Legacy <code>.doc</code> support is limited and
+                            experimental; convert to DOCX for best fidelity.
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-4"
+                            onClick={() => fileInputRef.current?.click()}
+                        >
+                            <IconUpload className="size-4" />
+                            Upload Word document
+                        </Button>
+                    </div>
+                </div>
+            ) : loadError ? (
+                <div className="grid h-full min-h-96 place-items-center p-6 text-center">
+                    <div className="max-w-md rounded-lg border bg-background p-4 text-destructive text-sm shadow-xs">
+                        <div className="font-medium">
+                            Unable to display DOCX
+                        </div>
+                        <div className="mt-1 text-muted-foreground">
+                            {loadError}
+                        </div>
+                    </div>
+                </div>
+            ) : isLoadingDocument ? (
+                loadingState
+            ) : (
+                <div className="flex min-h-full w-max min-w-full justify-center">
+                    <div
+                        className={cn(
+                            effectiveIsDark && "docx-night-reader-shell",
+                        )}
+                    >
+                        <DocxEditorViewer
+                            editor={editor}
+                            mode="read-only"
+                            zoom={activeZoomState.level}
+                            onZoomChange={handleZoomChange}
+                            showTrackedChanges={showTrackedChanges}
+                            renderTrackedChangeCard={renderTrackedChangeCard}
+                            showComments={showComments}
+                            renderCommentCard={renderCommentCard}
+                            loadingState={loadingState}
+                            pageBackgroundColor={
+                                effectiveIsDark ? "#0a0a0a" : undefined
+                            }
+                            pageGapBackgroundColor={viewerBackgroundColor}
+                            pageVirtualization={pageVirtualization}
+                            deferInitialPaginationPaint={false}
+                            onPageCountChange={handlePageCountChange}
+                        />
+                    </div>
+                </div>
+            )}
+        </DocumentScrollArea>
+    );
+}
+
+type useDocxViewerViewportNavigationProps = {
+    viewportRef: React.RefObject<HTMLDivElement | null>;
+    pageCount: number;
+    activePageStore: DocxActivePageStore;
+    setActivePage: React.Dispatch<React.SetStateAction<number>>;
+    pageLayout: import("@extend-ai/react-docx").DocxPageLayoutInfo;
+    activeZoomState: {
+        documentKey: string;
+        level: ViewerZoomLevel;
+        resolvedZoom: number;
+    };
+};
+function useDocxViewerViewportNavigation({
+    viewportRef,
+    pageCount,
+    activePageStore,
+    setActivePage,
+    pageLayout,
+    activeZoomState,
+}: useDocxViewerViewportNavigationProps) {
+    const updateActivePageFromViewport = React.useCallback(() => {
+        const viewport = viewportRef.current;
+        if (!viewport || !pageCount) return;
+        const viewportRect = viewport.getBoundingClientRect();
+        const viewportCenter = viewportRect.top + viewportRect.height / 2;
+        let closestPage = 1;
+        let closestDistance = Number.POSITIVE_INFINITY;
+        viewport
+            .querySelectorAll<HTMLElement>(
+                '[data-docx-page-wrapper="true"][data-index]',
+            )
+            .forEach((page) => {
+                const pageIndex = Number(page.dataset.index);
+                if (!Number.isFinite(pageIndex)) return;
+                const pageRect = page.getBoundingClientRect();
+                const pageCenter = pageRect.top + pageRect.height / 2;
+                const distance = Math.abs(pageCenter - viewportCenter);
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestPage = pageIndex + 1;
+                }
+            });
+        activePageStore.setActivePage((currentPage) =>
+            currentPage === closestPage ? currentPage : closestPage,
+        );
+    }, [activePageStore, pageCount, viewportRef]);
+    React.useEffect(() => {
+        const viewport = viewportRef.current;
+        if (!viewport || !pageCount) return;
+        let frameId = 0;
+        const handleScroll = () => {
+            window.cancelAnimationFrame(frameId);
+            frameId = window.requestAnimationFrame(
+                updateActivePageFromViewport,
+            );
+        };
+        frameId = window.requestAnimationFrame(updateActivePageFromViewport);
+        viewport.addEventListener("scroll", handleScroll, { passive: true });
+        return () => {
+            window.cancelAnimationFrame(frameId);
+            viewport.removeEventListener("scroll", handleScroll);
+        };
+    }, [pageCount, updateActivePageFromViewport, viewportRef]);
+    const scrollToPage = React.useCallback(
+        (pageNumber: number) => {
+            const viewport = viewportRef.current;
+            const targetPageIndex = pageNumber - 1;
+            const page = viewport?.querySelector<HTMLElement>(
+                `[data-docx-page-wrapper="true"][data-index="${targetPageIndex}"]`,
+            );
+            setActivePage(pageNumber);
+            if (!viewport) return;
+            if (!page) {
+                const pageStridePx =
+                    (pageLayout.pageHeightPx +
+                        pageLayout.viewportDefaults.pageGapPx) *
+                    (activeZoomState.resolvedZoom / 100);
+                viewport.scrollTo({
+                    top: Math.max(0, targetPageIndex * pageStridePx - 24),
+                    behavior: "auto",
+                });
+                return;
+            }
+            viewport.scrollTo({
+                top:
+                    page.getBoundingClientRect().top -
+                    viewport.getBoundingClientRect().top +
+                    viewport.scrollTop -
+                    24,
+                behavior: "auto",
+            });
+        },
+        [
+            pageLayout.pageHeightPx,
+            pageLayout.viewportDefaults.pageGapPx,
+            setActivePage,
+            activeZoomState.resolvedZoom,
+            viewportRef,
+        ],
+    );
+    return { scrollToPage };
+}
+
+type useDocxViewerDocumentImportProps = {
+    activeUploadedDocxFile: UploadedDocxFile | null;
+    url: string | undefined;
+    displayFileName: string;
+    setIsLoadingDocument: React.Dispatch<React.SetStateAction<boolean>>;
+    setLoadError: React.Dispatch<React.SetStateAction<string | undefined>>;
+    setReportedPageCount: React.Dispatch<React.SetStateAction<number>>;
+    importDocxFile: (file: File) => Promise<void>;
+    setActivePage: React.Dispatch<React.SetStateAction<number>>;
+    viewportRef: React.RefObject<HTMLDivElement | null>;
+};
+function useDocxViewerDocumentImport({
+    activeUploadedDocxFile,
+    url,
+    displayFileName,
+    setIsLoadingDocument,
+    setLoadError,
+    setReportedPageCount,
+    importDocxFile,
+    setActivePage,
+    viewportRef,
+}: useDocxViewerDocumentImportProps) {
+    const importQueueRef = React.useRef<Promise<void> | null>(null);
+    const remoteDocument = useDocumentFile(
+        activeUploadedDocxFile ? undefined : url,
+        displayFileName,
+        DOCX_MIME_TYPE,
+    );
+    const sourceFile = activeUploadedDocxFile?.file ?? remoteDocument.file;
+    React.useEffect(() => {
+        let isCurrent = true;
+        if (!sourceFile) {
+            setIsLoadingDocument(remoteDocument.isLoading);
+            setLoadError(remoteDocument.error?.message);
+            setReportedPageCount(0);
+            return;
+        }
+        async function importCurrentDocument() {
+            if (!isCurrent || !sourceFile) return;
+            setIsLoadingDocument(true);
+            setLoadError(undefined);
+            setReportedPageCount(0);
+            try {
+                await importDocxFile(sourceFile);
+                if (isCurrent) {
+                    setActivePage(1);
+                    viewportRef.current?.scrollTo({ top: 0, left: 0 });
+                }
+            } catch (error) {
+                if (isCurrent)
+                    setLoadError(
+                        error instanceof Error
+                            ? error.message
+                            : "Unknown DOCX load error",
+                    );
+            } finally {
+                if (isCurrent) setIsLoadingDocument(false);
+            }
+        }
+        importQueueRef.current = (
+            importQueueRef.current ?? Promise.resolve()
+        ).then(importCurrentDocument, importCurrentDocument);
+        return () => {
+            isCurrent = false;
+        };
+    }, [
+        sourceFile,
+        remoteDocument.isLoading,
+        remoteDocument.error,
+        setReportedPageCount,
+        setIsLoadingDocument,
+        setLoadError,
+        viewportRef,
+        importDocxFile,
+        setActivePage,
+    ]);
+    return {};
+}
+
+type useDocxViewerZoomProps = {
+    resolvedDefaultZoomLevel: ViewerZoomLevel;
+    documentKey: string;
+};
+function useDocxViewerZoom({
+    resolvedDefaultZoomLevel,
+    documentKey,
+}: useDocxViewerZoomProps) {
+    const [zoomState, setZoomState] = React.useState({
+        documentKey: "",
+        level: resolvedDefaultZoomLevel,
+        resolvedZoom:
+            typeof resolvedDefaultZoomLevel === "number"
+                ? resolvedDefaultZoomLevel
+                : DEFAULT_ZOOM,
+    });
+    const activeZoomState =
+        zoomState.documentKey === documentKey
+            ? zoomState
+            : {
+                  documentKey,
+                  level: resolvedDefaultZoomLevel,
+                  resolvedZoom:
+                      typeof resolvedDefaultZoomLevel === "number"
+                          ? resolvedDefaultZoomLevel
+                          : DEFAULT_ZOOM,
+              };
+    const setZoomLevel = React.useCallback(
+        (level: ViewerZoomLevel) => {
+            setZoomState({
+                documentKey,
+                level,
+                resolvedZoom:
+                    typeof level === "number"
+                        ? level
+                        : activeZoomState.resolvedZoom,
+            });
+        },
+        [activeZoomState.resolvedZoom, documentKey],
+    );
+    const handleZoomChange = React.useCallback(
+        (state: ViewerZoomState) => {
+            setZoomState({ documentKey, ...state });
+        },
+        [documentKey],
+    );
+    return { setZoomLevel, activeZoomState, handleZoomChange };
+}
+
+type useDocxViewerDownloadProps = {
+    isPreparingDownload: boolean;
+    activeUploadedDocxFile: UploadedDocxFile | null;
+    url: string | undefined;
+    setIsPreparingDownload: React.Dispatch<React.SetStateAction<boolean>>;
+    displayFileName: string;
+};
+function useDocxViewerDownload({
+    isPreparingDownload,
+    activeUploadedDocxFile,
+    url,
+    setIsPreparingDownload,
+    displayFileName,
+}: useDocxViewerDownloadProps) {
+    const handleDownload = React.useCallback(async () => {
+        if (isPreparingDownload) return;
+        if (!activeUploadedDocxFile && !url) return;
+        setIsPreparingDownload(true);
+        try {
+            await downloadDocxFile({
+                file: activeUploadedDocxFile?.file,
+                fileName: displayFileName,
+                url,
+            });
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setIsPreparingDownload(false);
+        }
+    }, [
+        activeUploadedDocxFile,
+        displayFileName,
+        isPreparingDownload,
+        url,
+        setIsPreparingDownload,
+    ]);
+    return { handleDownload };
+}
+
+function getDocxViewerPageCount(
+    hasDocument: boolean,
+    isLoading: boolean,
+    error: string | undefined,
+    reported: number,
+    total: number,
+) {
+    return hasDocument && !isLoading && !error
+        ? Math.max(1, reported || total)
+        : 0;
+}

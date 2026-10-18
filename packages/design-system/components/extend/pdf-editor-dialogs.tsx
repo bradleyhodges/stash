@@ -1,4 +1,6 @@
 "use client";
+import { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
+export { PDF_EDITOR_SHORTCUTS } from "./pdf-editor-shortcuts";
 
 import type { DocumentState } from "@embedpdf/core";
 import {
@@ -7,7 +9,6 @@ import {
     useRegistry,
 } from "@embedpdf/core/react";
 import {
-    ignore,
     PdfActionType,
     PdfAnnotationBorderStyle,
     PdfAnnotationReplyType,
@@ -520,111 +521,32 @@ export function PdfEditorSecurityDialog({
             setError(null);
         }
     }
-    const openPasswordValid =
-        !requireOpenPassword ||
-        (openPassword.length > 0 && openPassword === confirmOpenPassword);
-    const ownerPasswordValid =
-        !restrictPermissions ||
-        (ownerPassword.length > 0 && ownerPassword === confirmOwnerPassword);
-    const canApply =
-        !isApplying &&
-        (requireOpenPassword || restrictPermissions) &&
-        openPasswordValid &&
-        ownerPasswordValid;
-    const handleUnlock = () => {
-        if (!documentManager || !unlockPassword.trim()) return;
-        setIsUnlocking(true);
-        setError(null);
-        documentManager.unlockOwnerPermissions(documentId, unlockPassword).wait(
-            (success) => {
-                setIsUnlocking(false);
-                if (success) {
-                    setUnlockPassword("");
-                    notify("Owner permissions unlocked.", "success");
-                } else {
-                    setError("The owner password is incorrect.");
-                }
-            },
-            (failure) => {
-                setIsUnlocking(false);
-                setError(
-                    failure?.reason?.message ??
-                        "The document could not be unlocked.",
-                );
-            },
-        );
-    };
-    const handleApply = () => {
-        if (!documentManager || !canApply) return;
-        let flags = PdfPermissionFlag.AllowAll as number;
-        if (restrictPermissions) {
-            flags = 0;
-            for (const flag of allowedFlags) flags |= flag;
-        }
-        const userPassword = requireOpenPassword ? openPassword : "";
-        const resolvedOwnerPassword = restrictPermissions
-            ? ownerPassword
-            : requireOpenPassword
-              ? openPassword
-              : "";
-        setIsApplying(true);
-        setError(null);
-        documentManager
-            .setDocumentEncryption(documentId, {
-                userPassword,
-                ownerPassword: resolvedOwnerPassword,
-                allowedFlags: flags,
-            })
-            .wait(
-                (success) => {
-                    setIsApplying(false);
-                    if (success) {
-                        notify(
-                            "Protection is applied the next time you download the document.",
-                            "success",
-                        );
-                        onOpenChange(false);
-                    } else {
-                        setError(
-                            "The protection settings could not be applied.",
-                        );
-                    }
-                },
-                (failure) => {
-                    setIsApplying(false);
-                    setError(
-                        failure?.reason?.message ??
-                            "The protection settings could not be applied.",
-                    );
-                },
-            );
-    };
-    const handleRemove = () => {
-        if (!documentManager) return;
-        setIsApplying(true);
-        setError(null);
-        documentManager.removeEncryption(documentId).wait(
-            (success) => {
-                setIsApplying(false);
-                if (success) {
-                    notify(
-                        "Protection is removed the next time you download the document.",
-                        "success",
-                    );
-                    onOpenChange(false);
-                } else {
-                    setError("The protection could not be removed.");
-                }
-            },
-            (failure) => {
-                setIsApplying(false);
-                setError(
-                    failure?.reason?.message ??
-                        "The protection could not be removed.",
-                );
-            },
-        );
-    };
+    const {
+        handleUnlock,
+        openPasswordValid,
+        ownerPasswordValid,
+        handleRemove,
+        canApply,
+        handleApply,
+    } = usePdfSecurityActions({
+        requireOpenPassword,
+        openPassword,
+        confirmOpenPassword,
+        restrictPermissions,
+        ownerPassword,
+        confirmOwnerPassword,
+        isApplying,
+        documentManager,
+        unlockPassword,
+        setIsUnlocking,
+        setError,
+        documentId,
+        setUnlockPassword,
+        notify,
+        allowedFlags,
+        setIsApplying,
+        onOpenChange,
+    });
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-lg">
@@ -636,65 +558,11 @@ export function PdfEditorSecurityDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <InlineDialogPanel className="space-y-5">
-                    <PdfEditorSection title="Current status">
-                        <div className="flex flex-wrap items-center gap-2 text-sm">
-                            {isEncrypted ? (
-                                <Badge variant="secondary">
-                                    <LockGlyph className="size-3" />
-                                    Encrypted
-                                </Badge>
-                            ) : (
-                                <Badge variant="outline">
-                                    <UnlockGlyph className="size-3" />
-                                    Not encrypted
-                                </Badge>
-                            )}
-                            {isEncrypted ? (
-                                <Badge
-                                    variant={
-                                        isOwnerUnlocked
-                                            ? "secondary"
-                                            : "outline"
-                                    }
-                                >
-                                    <KeyGlyph className="size-3" />
-                                    {isOwnerUnlocked
-                                        ? "Owner unlocked"
-                                        : "Owner locked"}
-                                </Badge>
-                            ) : null}
-                        </div>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground text-xs">
-                            {PERMISSION_OPTIONS.map((option) => {
-                                const allowed = permissions.hasPermission(
-                                    option.flag,
-                                );
-                                return (
-                                    <div
-                                        key={option.flag}
-                                        className="flex items-center gap-1.5"
-                                    >
-                                        <span
-                                            aria-hidden="true"
-                                            className={cn(
-                                                "size-1.5 rounded-full",
-                                                allowed
-                                                    ? "bg-emerald-500"
-                                                    : "bg-destructive",
-                                            )}
-                                        />
-                                        <span
-                                            className={cn(
-                                                !allowed && "line-through",
-                                            )}
-                                        >
-                                            {option.label}
-                                        </span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </PdfEditorSection>
+                    <PdfOwnerPermissionsStatus
+                        isEncrypted={isEncrypted}
+                        isOwnerUnlocked={isOwnerUnlocked}
+                        permissions={permissions}
+                    />
 
                     {needsOwnerUnlock ? (
                         <PdfEditorSection title="Unlock owner permissions">
@@ -722,92 +590,29 @@ export function PdfEditorSecurityDialog({
                         </PdfEditorSection>
                     ) : null}
 
-                    <PdfEditorSection title="Open password">
-                        <PdfEditorCheckbox
-                            checked={requireOpenPassword}
-                            disabled={needsOwnerUnlock}
-                            onCheckedChange={setRequireOpenPassword}
-                            label="Require a password to open the document"
-                        />
-                        {requireOpenPassword ? (
-                            <div className="grid gap-2 sm:grid-cols-2">
-                                <PasswordInput
-                                    value={openPassword}
-                                    placeholder="Password"
-                                    onChange={setOpenPassword}
-                                />
-                                <PasswordInput
-                                    value={confirmOpenPassword}
-                                    placeholder="Confirm password"
-                                    onChange={setConfirmOpenPassword}
-                                />
-                                {!openPasswordValid && confirmOpenPassword ? (
-                                    <div className="text-destructive text-xs sm:col-span-2">
-                                        The passwords do not match.
-                                    </div>
-                                ) : null}
-                            </div>
-                        ) : null}
-                    </PdfEditorSection>
+                    <PdfOpenPasswordSettings
+                        requireOpenPassword={requireOpenPassword}
+                        needsOwnerUnlock={needsOwnerUnlock}
+                        setRequireOpenPassword={setRequireOpenPassword}
+                        openPassword={openPassword}
+                        setOpenPassword={setOpenPassword}
+                        confirmOpenPassword={confirmOpenPassword}
+                        setConfirmOpenPassword={setConfirmOpenPassword}
+                        openPasswordValid={openPasswordValid}
+                    />
 
-                    <PdfEditorSection title="Permissions">
-                        <PdfEditorCheckbox
-                            checked={restrictPermissions}
-                            disabled={needsOwnerUnlock}
-                            onCheckedChange={setRestrictPermissions}
-                            label="Restrict what readers can do"
-                            description="Requires an owner password to lift the restrictions later."
-                        />
-                        {restrictPermissions ? (
-                            <div className="space-y-3">
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    <PasswordInput
-                                        value={ownerPassword}
-                                        placeholder="Owner password"
-                                        onChange={setOwnerPassword}
-                                    />
-                                    <PasswordInput
-                                        value={confirmOwnerPassword}
-                                        placeholder="Confirm owner password"
-                                        onChange={setConfirmOwnerPassword}
-                                    />
-                                    {!ownerPasswordValid &&
-                                    confirmOwnerPassword ? (
-                                        <div className="text-destructive text-xs sm:col-span-2">
-                                            The passwords do not match.
-                                        </div>
-                                    ) : null}
-                                </div>
-                                <div className="grid gap-1 sm:grid-cols-2">
-                                    {PERMISSION_OPTIONS.map((option) => (
-                                        <PdfEditorCheckbox
-                                            key={option.flag}
-                                            checked={allowedFlags.has(
-                                                option.flag,
-                                            )}
-                                            onCheckedChange={(checked) =>
-                                                setAllowedFlags((previous) => {
-                                                    const next = new Set(
-                                                        previous,
-                                                    );
-                                                    if (checked) {
-                                                        next.add(option.flag);
-                                                    } else {
-                                                        next.delete(
-                                                            option.flag,
-                                                        );
-                                                    }
-                                                    return next;
-                                                })
-                                            }
-                                            label={option.label}
-                                            description={option.description}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        ) : null}
-                    </PdfEditorSection>
+                    <PdfPermissionPasswordSettings
+                        restrictPermissions={restrictPermissions}
+                        needsOwnerUnlock={needsOwnerUnlock}
+                        setRestrictPermissions={setRestrictPermissions}
+                        ownerPassword={ownerPassword}
+                        setOwnerPassword={setOwnerPassword}
+                        confirmOwnerPassword={confirmOwnerPassword}
+                        setConfirmOwnerPassword={setConfirmOwnerPassword}
+                        ownerPasswordValid={ownerPasswordValid}
+                        allowedFlags={allowedFlags}
+                        setAllowedFlags={setAllowedFlags}
+                    />
 
                     {error ? (
                         <div className="text-destructive text-xs">{error}</div>
@@ -1856,42 +1661,7 @@ export function PdfEditorLinkDialog({
 /* -------------------------------------------------------------------------- */
 /* Keyboard shortcuts                                                         */
 /* -------------------------------------------------------------------------- */
-export const PDF_EDITOR_SHORTCUTS: Array<{
-    group: string;
-    items: Array<{
-        keys: string[];
-        label: string;
-    }>;
-}> = [
-    {
-        group: "Document",
-        items: [
-            { keys: ["mod+S"], label: "Download" },
-            { keys: ["mod+P"], label: "Print" },
-            { keys: ["mod+F"], label: "Search" },
-            { keys: ["mod+Z"], label: "Undo" },
-            { keys: ["mod+shift+Z"], label: "Redo" },
-        ],
-    },
-    {
-        group: "View",
-        items: [
-            { keys: ["mod+="], label: "Zoom in" },
-            { keys: ["mod+-"], label: "Zoom out" },
-            { keys: ["mod+0"], label: "Fit page" },
-            { keys: ["H"], label: "Hand tool" },
-            { keys: ["V"], label: "Select tool" },
-        ],
-    },
-    {
-        group: "Editing",
-        items: [
-            { keys: ["Esc"], label: "Cancel tool / clear selection" },
-            { keys: ["Delete"], label: "Delete selected annotations" },
-            { keys: ["mod+A"], label: "Select all annotations on the page" },
-        ],
-    },
-];
+
 export function PdfEditorShortcutsDialog({
     open,
     onOpenChange,
@@ -2014,7 +1784,7 @@ export function PdfEditorPasswordPrompt({
         </div>
     );
 }
-export { ignore as ignorePdfTask };
+export { ignore as ignorePdfTask } from "@embedpdf/models";
 
 function InlineDialogPanel({
     className,
@@ -2072,3 +1842,352 @@ type InlineRegistryIconProps = Omit<
     React.ComponentProps<"svg">,
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
+
+type PdfPermissionPasswordSettingsProps = {
+    restrictPermissions: boolean;
+    needsOwnerUnlock: boolean;
+    setRestrictPermissions: React.Dispatch<React.SetStateAction<boolean>>;
+    ownerPassword: string;
+    setOwnerPassword: React.Dispatch<React.SetStateAction<string>>;
+    confirmOwnerPassword: string;
+    setConfirmOwnerPassword: React.Dispatch<React.SetStateAction<string>>;
+    ownerPasswordValid: boolean;
+    allowedFlags: Set<PdfPermissionFlag>;
+    setAllowedFlags: React.Dispatch<
+        React.SetStateAction<Set<PdfPermissionFlag>>
+    >;
+};
+function PdfPermissionPasswordSettings({
+    restrictPermissions,
+    needsOwnerUnlock,
+    setRestrictPermissions,
+    ownerPassword,
+    setOwnerPassword,
+    confirmOwnerPassword,
+    setConfirmOwnerPassword,
+    ownerPasswordValid,
+    allowedFlags,
+    setAllowedFlags,
+}: PdfPermissionPasswordSettingsProps) {
+    return (
+        <PdfEditorSection title="Permissions">
+            <PdfEditorCheckbox
+                checked={restrictPermissions}
+                disabled={needsOwnerUnlock}
+                onCheckedChange={setRestrictPermissions}
+                label="Restrict what readers can do"
+                description="Requires an owner password to lift the restrictions later."
+            />
+            {restrictPermissions ? (
+                <div className="space-y-3">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        <PasswordInput
+                            value={ownerPassword}
+                            placeholder="Owner password"
+                            onChange={setOwnerPassword}
+                        />
+                        <PasswordInput
+                            value={confirmOwnerPassword}
+                            placeholder="Confirm owner password"
+                            onChange={setConfirmOwnerPassword}
+                        />
+                        {!ownerPasswordValid && confirmOwnerPassword ? (
+                            <div className="text-destructive text-xs sm:col-span-2">
+                                The passwords do not match.
+                            </div>
+                        ) : null}
+                    </div>
+                    <div className="grid gap-1 sm:grid-cols-2">
+                        {PERMISSION_OPTIONS.map((option) => (
+                            <PdfEditorCheckbox
+                                key={option.flag}
+                                checked={allowedFlags.has(option.flag)}
+                                onCheckedChange={(checked) =>
+                                    setAllowedFlags((previous) => {
+                                        const next = new Set(previous);
+                                        if (checked) {
+                                            next.add(option.flag);
+                                        } else {
+                                            next.delete(option.flag);
+                                        }
+                                        return next;
+                                    })
+                                }
+                                label={option.label}
+                                description={option.description}
+                            />
+                        ))}
+                    </div>
+                </div>
+            ) : null}
+        </PdfEditorSection>
+    );
+}
+
+type PdfOpenPasswordSettingsProps = {
+    requireOpenPassword: boolean;
+    needsOwnerUnlock: boolean;
+    setRequireOpenPassword: React.Dispatch<React.SetStateAction<boolean>>;
+    openPassword: string;
+    setOpenPassword: React.Dispatch<React.SetStateAction<string>>;
+    confirmOpenPassword: string;
+    setConfirmOpenPassword: React.Dispatch<React.SetStateAction<string>>;
+    openPasswordValid: boolean;
+};
+function PdfOpenPasswordSettings({
+    requireOpenPassword,
+    needsOwnerUnlock,
+    setRequireOpenPassword,
+    openPassword,
+    setOpenPassword,
+    confirmOpenPassword,
+    setConfirmOpenPassword,
+    openPasswordValid,
+}: PdfOpenPasswordSettingsProps) {
+    return (
+        <PdfEditorSection title="Open password">
+            <PdfEditorCheckbox
+                checked={requireOpenPassword}
+                disabled={needsOwnerUnlock}
+                onCheckedChange={setRequireOpenPassword}
+                label="Require a password to open the document"
+            />
+            {requireOpenPassword ? (
+                <div className="grid gap-2 sm:grid-cols-2">
+                    <PasswordInput
+                        value={openPassword}
+                        placeholder="Password"
+                        onChange={setOpenPassword}
+                    />
+                    <PasswordInput
+                        value={confirmOpenPassword}
+                        placeholder="Confirm password"
+                        onChange={setConfirmOpenPassword}
+                    />
+                    {!openPasswordValid && confirmOpenPassword ? (
+                        <div className="text-destructive text-xs sm:col-span-2">
+                            The passwords do not match.
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
+        </PdfEditorSection>
+    );
+}
+
+type PdfOwnerPermissionsStatusProps = {
+    isEncrypted: boolean;
+    isOwnerUnlocked: boolean;
+    permissions: import("@embedpdf/core/react").DocumentPermissions;
+};
+function PdfOwnerPermissionsStatus({
+    isEncrypted,
+    isOwnerUnlocked,
+    permissions,
+}: PdfOwnerPermissionsStatusProps) {
+    return (
+        <PdfEditorSection title="Current status">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+                {isEncrypted ? (
+                    <Badge variant="secondary">
+                        <LockGlyph className="size-3" />
+                        Encrypted
+                    </Badge>
+                ) : (
+                    <Badge variant="outline">
+                        <UnlockGlyph className="size-3" />
+                        Not encrypted
+                    </Badge>
+                )}
+                {isEncrypted ? (
+                    <Badge variant={isOwnerUnlocked ? "secondary" : "outline"}>
+                        <KeyGlyph className="size-3" />
+                        {isOwnerUnlocked ? "Owner unlocked" : "Owner locked"}
+                    </Badge>
+                ) : null}
+            </div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground text-xs">
+                {PERMISSION_OPTIONS.map((option) => {
+                    const allowed = permissions.hasPermission(option.flag);
+                    return (
+                        <div
+                            key={option.flag}
+                            className="flex items-center gap-1.5"
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={cn(
+                                    "size-1.5 rounded-full",
+                                    allowed
+                                        ? "bg-emerald-500"
+                                        : "bg-destructive",
+                                )}
+                            />
+                            <span className={cn(!allowed && "line-through")}>
+                                {option.label}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        </PdfEditorSection>
+    );
+}
+
+type usePdfSecurityActionsProps = {
+    requireOpenPassword: boolean;
+    openPassword: string;
+    confirmOpenPassword: string;
+    restrictPermissions: boolean;
+    ownerPassword: string;
+    confirmOwnerPassword: string;
+    isApplying: boolean;
+    documentManager: Readonly<
+        import("@embedpdf/plugin-document-manager").DocumentManagerCapability
+    > | null;
+    unlockPassword: string;
+    setIsUnlocking: React.Dispatch<React.SetStateAction<boolean>>;
+    setError: React.Dispatch<React.SetStateAction<string | null>>;
+    documentId: string;
+    setUnlockPassword: React.Dispatch<React.SetStateAction<string>>;
+    notify: (
+        message: string,
+        tone?: import("./pdf-editor-shared").PdfEditorNoticeTone,
+    ) => void;
+    allowedFlags: Set<PdfPermissionFlag>;
+    setIsApplying: React.Dispatch<React.SetStateAction<boolean>>;
+    onOpenChange: (open: boolean) => void;
+};
+function usePdfSecurityActions({
+    requireOpenPassword,
+    openPassword,
+    confirmOpenPassword,
+    restrictPermissions,
+    ownerPassword,
+    confirmOwnerPassword,
+    isApplying,
+    documentManager,
+    unlockPassword,
+    setIsUnlocking,
+    setError,
+    documentId,
+    setUnlockPassword,
+    notify,
+    allowedFlags,
+    setIsApplying,
+    onOpenChange,
+}: usePdfSecurityActionsProps) {
+    const openPasswordValid =
+        !requireOpenPassword ||
+        (openPassword.length > 0 && openPassword === confirmOpenPassword);
+    const ownerPasswordValid =
+        !restrictPermissions ||
+        (ownerPassword.length > 0 && ownerPassword === confirmOwnerPassword);
+    const canApply =
+        !isApplying &&
+        (requireOpenPassword || restrictPermissions) &&
+        openPasswordValid &&
+        ownerPasswordValid;
+    const handleUnlock = () => {
+        if (!documentManager || !unlockPassword.trim()) return;
+        setIsUnlocking(true);
+        setError(null);
+        documentManager.unlockOwnerPermissions(documentId, unlockPassword).wait(
+            (success) => {
+                setIsUnlocking(false);
+                if (success) {
+                    setUnlockPassword("");
+                    notify("Owner permissions unlocked.", "success");
+                } else {
+                    setError("The owner password is incorrect.");
+                }
+            },
+            (failure) => {
+                setIsUnlocking(false);
+                setError(
+                    failure?.reason?.message ??
+                        "The document could not be unlocked.",
+                );
+            },
+        );
+    };
+    const handleApply = () => {
+        if (!documentManager || !canApply) return;
+        let flags = PdfPermissionFlag.AllowAll as number;
+        if (restrictPermissions) {
+            flags = 0;
+            for (const flag of allowedFlags) flags |= flag;
+        }
+        const userPassword = requireOpenPassword ? openPassword : "";
+        const resolvedOwnerPassword = restrictPermissions
+            ? ownerPassword
+            : requireOpenPassword
+              ? openPassword
+              : "";
+        setIsApplying(true);
+        setError(null);
+        documentManager
+            .setDocumentEncryption(documentId, {
+                userPassword,
+                ownerPassword: resolvedOwnerPassword,
+                allowedFlags: flags,
+            })
+            .wait(
+                (success) => {
+                    setIsApplying(false);
+                    if (success) {
+                        notify(
+                            "Protection is applied the next time you download the document.",
+                            "success",
+                        );
+                        onOpenChange(false);
+                    } else {
+                        setError(
+                            "The protection settings could not be applied.",
+                        );
+                    }
+                },
+                (failure) => {
+                    setIsApplying(false);
+                    setError(
+                        failure?.reason?.message ??
+                            "The protection settings could not be applied.",
+                    );
+                },
+            );
+    };
+    const handleRemove = () => {
+        if (!documentManager) return;
+        setIsApplying(true);
+        setError(null);
+        documentManager.removeEncryption(documentId).wait(
+            (success) => {
+                setIsApplying(false);
+                if (success) {
+                    notify(
+                        "Protection is removed the next time you download the document.",
+                        "success",
+                    );
+                    onOpenChange(false);
+                } else {
+                    setError("The protection could not be removed.");
+                }
+            },
+            (failure) => {
+                setIsApplying(false);
+                setError(
+                    failure?.reason?.message ??
+                        "The protection could not be removed.",
+                );
+            },
+        );
+    };
+    return {
+        handleUnlock,
+        openPasswordValid,
+        ownerPasswordValid,
+        handleRemove,
+        canApply,
+        handleApply,
+    };
+}

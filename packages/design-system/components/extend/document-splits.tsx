@@ -1,6 +1,17 @@
 "use client";
+import {
+    type DocumentSplit,
+    type PageId,
+    getPageNumber,
+} from "./document-splits-model";
+export { INITIAL_SPLITS, createInitialSplits } from "./document-splits-model";
+export type {
+    DocumentSplit,
+    DocumentSplitPageId,
+} from "./document-splits-model";
 
-import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+
 import {
     type CollisionDetection,
     closestCenter,
@@ -24,21 +35,10 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { FileThumbnail } from "@repo/design-system/components/extend/file-thumbnail";
 import { Button } from "@repo/design-system/components/ui/button";
-import {
-    ScrollArea as InlineScrollArea,
-    ScrollBar,
-} from "@repo/design-system/components/ui/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGripVertical, IconPlus, IconTrash } from "@tabler/icons-react";
 import * as React from "react";
 
-export type DocumentSplitPageId = `page-${number}`;
-export type DocumentSplit = {
-    id: string;
-    title: string;
-    pages: DocumentSplitPageId[];
-};
-type PageId = DocumentSplitPageId;
 type SplitGroup = DocumentSplit;
 const THUMBNAIL_WIDTH = 72;
 const THUMBNAIL_HEIGHT = 92;
@@ -72,51 +72,7 @@ const splitterCollisionDetection: CollisionDetection = (args) => {
     }
     return closestCenter(args);
 };
-export const INITIAL_SPLITS: DocumentSplit[] = [
-    {
-        id: "split-1",
-        title: "Abstract and intro",
-        pages: ["page-1", "page-2", "page-3"],
-    },
-    {
-        id: "split-2",
-        title: "Model architecture",
-        pages: ["page-4", "page-5", "page-6", "page-7"],
-    },
-    {
-        id: "split-3",
-        title: "Training and results",
-        pages: ["page-8", "page-9", "page-10"],
-    },
-];
-export function createInitialSplits(pageCount: number) {
-    if (pageCount <= 0) return INITIAL_SPLITS;
-    const pages = Array.from(
-        { length: pageCount },
-        (_, index) => `page-${index + 1}` as PageId,
-    );
-    const chunkSize = Math.max(1, Math.ceil(pageCount / 3));
-    return Array.from(
-        { length: Math.ceil(pageCount / chunkSize) },
-        (_, index) => {
-            const startIndex = index * chunkSize;
-            const groupPages = pages.slice(startIndex, startIndex + chunkSize);
-            const firstPage = getPageNumber(groupPages[0]);
-            const lastPage = getPageNumber(groupPages[groupPages.length - 1]);
-            return {
-                id: `split-${index + 1}`,
-                title:
-                    firstPage === lastPage
-                        ? `Page ${firstPage}`
-                        : `Pages ${firstPage}-${lastPage}`,
-                pages: groupPages,
-            };
-        },
-    );
-}
-function getPageNumber(pageId: PageId) {
-    return Number(pageId.replace("page-", ""));
-}
+
 function getSplitSortableId(groupId: string) {
     return `split-sortable-${groupId}`;
 }
@@ -332,7 +288,7 @@ function SplitGroupCard({
                         items={group.pages}
                         strategy={horizontalListSortingStrategy}
                     >
-                        <InlineScrollArea2
+                        <DocumentScrollArea
                             className="h-27.5 w-full overflow-hidden"
                             orientation="horizontal"
                             scrollbarGutter
@@ -349,7 +305,7 @@ function SplitGroupCard({
                                     />
                                 ))}
                             </div>
-                        </InlineScrollArea2>
+                        </DocumentScrollArea>
                     </SortableContext>
                 ) : (
                     <div className="grid h-26 place-items-center rounded-lg bg-muted/35 text-muted-foreground text-xs">
@@ -631,7 +587,7 @@ export function DocumentSplits({
                 onDragEnd={handleDragEnd}
                 onDragCancel={handleDragCancel}
             >
-                <InlineScrollArea2 className="min-h-0 flex-1" scrollFade>
+                <DocumentScrollArea className="min-h-0 flex-1" scrollFade>
                     <SortableContext
                         items={splits.map((group) =>
                             getSplitSortableId(group.id),
@@ -659,7 +615,7 @@ export function DocumentSplits({
                             ))}
                         </div>
                     </SortableContext>
-                </InlineScrollArea2>
+                </DocumentScrollArea>
                 <DragOverlay
                     dropAnimation={DRAG_OVERLAY_DROP_ANIMATION}
                     zIndex={40}
@@ -698,106 +654,4 @@ export function DocumentSplits({
             </DndContext>
         </aside>
     );
-}
-function InlineScrollArea2({
-    className,
-    children,
-    orientation = "both",
-    scrollFade = false,
-    scrollbarGutter = false,
-    scrollbarOverflowOnly = false,
-    viewportClassName,
-    viewportProps,
-    viewportRef,
-    ...props
-}: InlineScrollAreaProps) {
-    const {
-        className: viewportPropsClassName,
-        ref: viewportPropsRef,
-        ...resolvedViewportProps
-    } = viewportProps ?? {};
-    const composedViewportRef = React.useMemo(
-        () => InlineComposeRefs(viewportPropsRef, viewportRef),
-        [viewportPropsRef, viewportRef],
-    );
-
-    if (
-        !viewportProps &&
-        !viewportRef &&
-        !viewportClassName &&
-        !scrollFade &&
-        !scrollbarGutter &&
-        !scrollbarOverflowOnly
-    ) {
-        return (
-            <InlineScrollArea
-                {...props}
-                className={cn(
-                    "size-full min-h-0",
-                    orientation === "horizontal" &&
-                        "*:data-[orientation=vertical]:hidden",
-                    className,
-                )}
-            >
-                {children}
-                {orientation !== "vertical" ? (
-                    <ScrollBar orientation="horizontal" />
-                ) : null}
-            </InlineScrollArea>
-        );
-    }
-
-    return (
-        <ScrollAreaPrimitive.Root
-            className={cn(
-                "size-full min-h-0",
-                scrollbarOverflowOnly &&
-                    "[&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-x]))_[data-orientation=horizontal]]:hidden [&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-y]))_[data-orientation=vertical]]:hidden",
-                className,
-            )}
-            {...props}
-        >
-            <ScrollAreaPrimitive.Viewport
-                {...resolvedViewportProps}
-                ref={composedViewportRef}
-                className={cn(
-                    "h-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    scrollFade &&
-                        "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]",
-                    scrollbarGutter && orientation !== "vertical" && "pb-3.5",
-                    scrollbarGutter && orientation !== "horizontal" && "pe-3.5",
-                    viewportPropsClassName,
-                    viewportClassName,
-                )}
-                data-slot="scroll-area-viewport"
-            >
-                {children}
-            </ScrollAreaPrimitive.Viewport>
-            {orientation !== "horizontal" ? (
-                <ScrollBar orientation="vertical" />
-            ) : null}
-            {orientation !== "vertical" ? (
-                <ScrollBar orientation="horizontal" />
-            ) : null}
-            {orientation === "both" ? <ScrollAreaPrimitive.Corner /> : null}
-        </ScrollAreaPrimitive.Root>
-    );
-}
-type InlineScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
-    orientation?: "vertical" | "horizontal" | "both";
-    scrollFade?: boolean;
-    scrollbarGutter?: boolean;
-    scrollbarOverflowOnly?: boolean;
-    viewportClassName?: string;
-    viewportProps?: ScrollAreaPrimitive.Viewport.Props;
-    viewportRef?: React.Ref<HTMLDivElement>;
-};
-function InlineComposeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
-    return (node: T | null) => {
-        for (const ref of refs) {
-            if (!ref) continue;
-            if (typeof ref === "function") ref(node);
-            else ref.current = node;
-        }
-    };
 }

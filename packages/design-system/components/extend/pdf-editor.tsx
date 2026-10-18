@@ -1,6 +1,17 @@
 "use client";
 
-import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import { createPdfEditorDocumentSession } from "./pdf-editor-document-session";
+
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+import {
+    serializeAnnotationItems,
+    deserializeAnnotationItems,
+} from "./pdf-editor-annotations";
+export {
+    serializeAnnotationItems,
+    deserializeAnnotationItems,
+} from "./pdf-editor-annotations";
+
 import { createPluginRegistration } from "@embedpdf/core";
 import {
     EmbedPDF,
@@ -275,10 +286,6 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@repo/design-system/components/ui/popover";
-import {
-    ScrollArea as InlineScrollArea,
-    ScrollBar,
-} from "@repo/design-system/components/ui/scroll-area";
 import {
     Select,
     SelectContent,
@@ -561,94 +568,7 @@ function useEditorSource(
 /* -------------------------------------------------------------------------- */
 /* Annotation JSON serialization                                              */
 /* -------------------------------------------------------------------------- */
-function arrayBufferToBase64(buffer: ArrayBuffer) {
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    for (let index = 0; index < bytes.length; index += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-    }
-    return btoa(binary);
-}
-function base64ToArrayBuffer(value: string) {
-    const binary = atob(value);
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) {
-        bytes[index] = binary.charCodeAt(index);
-    }
-    return bytes.buffer;
-}
-type SerializedAnnotationItem = {
-    annotation: PdfAnnotationObject;
-    ctx?: {
-        data: string;
-        mimeType?: string;
-    };
-};
-export function serializeAnnotationItems(items: AnnotationTransferItem[]) {
-    return {
-        format: "extend-ui/pdf-editor-annotations",
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        annotations: items.map((item): SerializedAnnotationItem => {
-            const context = item.ctx as
-                | {
-                      data?: ArrayBuffer;
-                      mimeType?: string;
-                  }
-                | undefined;
-            return {
-                annotation: item.annotation,
-                ...(context?.data instanceof ArrayBuffer
-                    ? {
-                          ctx: {
-                              data: arrayBufferToBase64(context.data),
-                              mimeType: context.mimeType,
-                          },
-                      }
-                    : {}),
-            };
-        }),
-    };
-}
-export function deserializeAnnotationItems(
-    payload: unknown,
-): AnnotationTransferItem[] {
-    const list = Array.isArray(payload)
-        ? payload
-        : payload &&
-            typeof payload === "object" &&
-            Array.isArray(
-                (
-                    payload as {
-                        annotations?: unknown;
-                    }
-                ).annotations,
-            )
-          ? (
-                payload as {
-                    annotations: unknown[];
-                }
-            ).annotations
-          : null;
-    if (!list) throw new Error("Unrecognized annotation export.");
-    return list.map((entry) => {
-        const item = entry as SerializedAnnotationItem;
-        if (!item || typeof item !== "object" || !item.annotation) {
-            throw new Error("Unrecognized annotation export.");
-        }
-        return {
-            annotation: item.annotation,
-            ...(item.ctx?.data
-                ? {
-                      ctx: {
-                          data: base64ToArrayBuffer(item.ctx.data),
-                          mimeType: item.ctx.mimeType,
-                      } as AnnotationTransferItem["ctx"],
-                  }
-                : {}),
-        };
-    });
-}
+
 /* -------------------------------------------------------------------------- */
 /* Viewport                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -1078,107 +998,35 @@ function PdfEditorAnnotationMenu({
     if (isLink) {
         const target = (object as PdfLinkAnnoObject).target;
         return (
-            <SelectionMenuShell
+            <PdfAnnotationLinkActions
                 rect={rect}
                 placement={placement}
                 menuWrapperProps={menuWrapperProps}
-            >
-                <MenuButton
-                    label="Open link"
-                    glyph={ExternalLinkGlyph}
-                    disabled={!target}
-                    onClick={() => {
-                        if (!target) return;
-                        annotation.navigateTarget(target).wait((result) => {
-                            if (result.outcome === "uri") {
-                                window.open(result.uri, "_blank", "noopener");
-                            }
-                        }, noop);
-                    }}
-                />
-                <MenuButton
-                    label="Edit link"
-                    glyph={EditGlyph}
-                    disabled={!canModify}
-                    onClick={() =>
-                        editor.openDialog({
-                            type: "link",
-                            source: "annotation",
-                        })
-                    }
-                />
-                <MenuButton
-                    label="Delete"
-                    glyph={TrashGlyph}
-                    destructive
-                    disabled={!canDelete}
-                    onClick={remove}
-                />
-            </SelectionMenuShell>
+                target={target}
+                annotation={annotation}
+                canModify={canModify}
+                editor={editor}
+                canDelete={canDelete}
+                remove={remove}
+            />
         );
     }
     return (
-        <SelectionMenuShell
+        <PdfAnnotationCommonActions
             rect={rect}
             placement={placement}
             menuWrapperProps={menuWrapperProps}
-        >
-            {!isWidget && editor.features.comments ? (
-                <MenuButton
-                    label="Comment"
-                    glyph={CommentGlyph}
-                    onClick={() => editor.setRightPanel("comments")}
-                />
-            ) : null}
-            <MenuButton
-                label="Properties"
-                glyph={SlidersGlyph}
-                onClick={() => editor.setRightPanel("properties")}
-            />
-            {!isWidget && canModify ? (
-                <MenuButton
-                    label="Add link"
-                    glyph={LinkGlyph}
-                    onClick={() =>
-                        editor.openDialog({
-                            type: "link",
-                            source: "annotation",
-                        })
-                    }
-                />
-            ) : null}
-            {!isWidget &&
-            editor.features.stamps &&
-            canModify &&
-            STAMP_SOURCE_TYPES.has(object.type) ? (
-                <MenuButton
-                    label="Save as stamp"
-                    glyph={StampGlyph}
-                    onClick={() => editor.setRightPanel("stamps")}
-                />
-            ) : null}
-            {!isWidget && canModify ? (
-                <MenuButton
-                    label={isLocked ? "Unlock" : "Lock"}
-                    glyph={isLocked ? UnlockGlyph : LockGlyph}
-                    onClick={() => {
-                        const flags = object.flags ?? [];
-                        annotation.updateAnnotation(pageIndex, id, {
-                            flags: isLocked
-                                ? flags.filter((flag) => flag !== "locked")
-                                : [...flags, "locked"],
-                        });
-                    }}
-                />
-            ) : null}
-            <MenuButton
-                label="Delete"
-                glyph={TrashGlyph}
-                destructive
-                disabled={!canDelete}
-                onClick={remove}
-            />
-        </SelectionMenuShell>
+            isWidget={isWidget}
+            editor={editor}
+            canModify={canModify}
+            object={object}
+            isLocked={isLocked}
+            annotation={annotation}
+            pageIndex={pageIndex}
+            id={id}
+            canDelete={canDelete}
+            remove={remove}
+        />
     );
 }
 function PdfEditorGroupMenu({
@@ -2018,26 +1866,34 @@ function PdfEditorInner({
     onToast,
     onSelectionAction,
 }: PdfEditorInnerProps) {
-    const { registry } = useRegistry();
-    const permissions = useDocumentPermissions(documentId);
-    const { state: scrollState, provides: scroll } = useScroll(documentId);
-    const { provides: scrollCapability } = useScrollCapability();
-    const { state: zoomState, provides: zoom } = useZoom(documentId);
-    const { provides: rotate } = useRotate(documentId);
-    const { spreadMode, provides: spread } = useSpread(documentId);
-    const { provides: pan, isPanning } = usePan(documentId);
-    const { state: captureState, provides: capture } = useCapture(documentId);
-    const { provides: fullscreen, state: fullscreenState } = useFullscreen();
-    const { provides: historyCapability } = useHistoryCapability();
-    const { provides: annotationCapability } = useAnnotationCapability();
-    const { state: annotationState, provides: annotation } =
-        useAnnotation(documentId);
-    const { state: redactionState, provides: redaction } =
-        useRedaction(documentId);
-    const { provides: exportScope } = useExport(documentId);
-    const { provides: print } = usePrint(documentId);
-    const { provides: formCapability } = useFormCapability();
-    const { provides: selectionCapability } = useSelectionCapability();
+    const {
+        registry,
+        scroll,
+        exportScope,
+        print,
+        scrollState,
+        zoomState,
+        annotationState,
+        annotationCapability,
+        historyCapability,
+        formCapability,
+        selectionCapability,
+        zoom,
+        permissions,
+        isPanning,
+        captureState,
+        redactionState,
+        pan,
+        capture,
+        spreadMode,
+        spread,
+        scrollCapability,
+        annotation,
+        redaction,
+        fullscreenState,
+        rotate,
+        fullscreen,
+    } = usePdfEditorDocumentCapabilities({ documentId });
     const [mode, setModeState] = React.useState<PdfEditorMode>(defaultMode);
     const modeRef = React.useRef(mode);
     const [rightPanel, setRightPanel] =
@@ -2070,30 +1926,21 @@ function PdfEditorInner({
     const numPages = pdfDocument?.pageCount ?? 0;
     const controlsDisabled = !numPages;
     const currentZoom = zoomState.currentZoomLevel;
-    const selectedAnnotations = React.useMemo(
-        () => getSelectedAnnotations(annotationState),
-        [annotationState],
-    );
-    const activeToolId = annotationState.activeToolId;
-    const activeTool = React.useMemo(
-        () =>
-            activeToolId && annotationCapability
-                ? annotationCapability.getTool(activeToolId)
-                : null,
-        [activeToolId, annotationCapability],
-    );
-    const historyScope = React.useMemo(
-        () => historyCapability?.forDocument(documentId) ?? null,
-        [documentId, historyCapability],
-    );
-    const formScope = React.useMemo(
-        () => formCapability?.forDocument(documentId) ?? null,
-        [documentId, formCapability],
-    );
-    const selectionScope = React.useMemo(
-        () => selectionCapability?.forDocument(documentId) ?? null,
-        [documentId, selectionCapability],
-    );
+    const {
+        formScope,
+        selectionScope,
+        historyScope,
+        activeToolId,
+        activeTool,
+        selectedAnnotations,
+    } = usePdfEditorDocumentScopes({
+        annotationState,
+        annotationCapability,
+        historyCapability,
+        documentId,
+        formCapability,
+        selectionCapability,
+    });
     /* ---- notices ---------------------------------------------------------- */
     const notify = React.useCallback(
         (message: string, tone: PdfEditorNoticeTone = "info") => {
@@ -2113,90 +1960,25 @@ function PdfEditorInner({
         [],
     );
     /* ---- tool helpers ----------------------------------------------------- */
-    const deactivateTools = React.useCallback(() => {
-        annotation?.setActiveTool(null);
-        if (redactionState.isRedacting) redaction?.endRedact();
-        if (isPanning) pan?.disablePan();
-        if (captureState.isMarqueeCaptureActive)
-            capture?.disableMarqueeCapture();
-        if (zoomState.isMarqueeZoomActive) zoom?.disableMarqueeZoom();
-    }, [
+    const { setMode, deactivateTools, setActiveTool } = usePdfEditorToolMode({
         annotation,
-        capture,
-        captureState.isMarqueeCaptureActive,
+        redactionState,
+        redaction,
         isPanning,
         pan,
-        redaction,
-        redactionState.isRedacting,
+        captureState,
+        capture,
+        zoomState,
         zoom,
-        zoomState.isMarqueeZoomActive,
-    ]);
-    const setActiveTool = React.useCallback(
-        (toolId: string | null) => {
-            if (!annotation) return;
-            if (isPanning) pan?.disablePan();
-            if (captureState.isMarqueeCaptureActive)
-                capture?.disableMarqueeCapture();
-            if (zoomState.isMarqueeZoomActive) zoom?.disableMarqueeZoom();
-            if (redactionState.isRedacting) redaction?.endRedact();
-            annotation.setActiveTool(
-                toolId !== null && annotationState.activeToolId === toolId
-                    ? null
-                    : toolId,
-            );
-        },
-        [
-            annotation,
-            annotationState.activeToolId,
-            capture,
-            captureState.isMarqueeCaptureActive,
-            isPanning,
-            pan,
-            redaction,
-            redactionState.isRedacting,
-            zoom,
-            zoomState.isMarqueeZoomActive,
-        ],
-    );
-    const setMode = React.useCallback(
-        (nextMode: PdfEditorMode) => {
-            if (modeRef.current !== nextMode) {
-                modeRef.current = nextMode;
-                setModeState(nextMode);
-                onModeChange?.(nextMode);
-            }
-            const defaultPanel: Record<
-                PdfEditorMode,
-                PdfEditorRightPanel | null
-            > = {
-                view: null,
-                annotate: "properties",
-                sign: "signatures",
-                forms: "forms",
-                redact: "redactions",
-            };
-            const panel = defaultPanel[nextMode];
-            if (panel) setRightPanel(panel);
-            else setRightPanel(null);
-        },
-        [onModeChange],
-    );
-    React.useEffect(() => {
-        deactivateTools();
-        annotation?.deselectAnnotation();
-        // Only react to mode changes here; tool state is otherwise managed by the toolbar.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mode]);
-    React.useEffect(() => {
-        annotation?.setLocked(
-            mode === "forms" && formDesignMode
-                ? { type: LockModeType.None }
-                : { type: LockModeType.Include, categories: ["form"] },
-        );
-    }, [annotation, formDesignMode, mode]);
-    React.useEffect(() => {
-        if (mode !== "forms" && formDesignMode) setFormDesignMode(false);
-    }, [formDesignMode, mode, setFormDesignMode]);
+        annotationState,
+        modeRef,
+        setModeState,
+        onModeChange,
+        setRightPanel,
+        mode,
+        formDesignMode,
+        setFormDesignMode,
+    });
     /* ---- history ---------------------------------------------------------- */
     React.useEffect(() => {
         if (!historyScope) return;
@@ -2211,61 +1993,19 @@ function PdfEditorInner({
         return historyScope.onHistoryChange(sync);
     }, [historyScope]);
     /* ---- callbacks: page, annotations, forms, redactions ------------------ */
-    React.useEffect(() => {
-        if (!controlsDisabled && activePage > 0)
-            onActivePageChange?.(activePage);
-    }, [activePage, controlsDisabled, onActivePageChange]);
-    const onAnnotationEventRef = React.useRef(onAnnotationEvent);
-    const onAnnotationsChangeRef = React.useRef(onAnnotationsChange);
-    const onFormValuesChangeRef = React.useRef(onFormValuesChange);
-    const onRedactionsAppliedRef = React.useRef(onRedactionsApplied);
-    React.useEffect(() => {
-        onAnnotationEventRef.current = onAnnotationEvent;
-        onAnnotationsChangeRef.current = onAnnotationsChange;
-        onFormValuesChangeRef.current = onFormValuesChange;
-        onRedactionsAppliedRef.current = onRedactionsApplied;
+    usePdfEditorEvents({
+        controlsDisabled,
+        activePage,
+        onActivePageChange,
+        onAnnotationEvent,
+        onAnnotationsChange,
+        onFormValuesChange,
+        onRedactionsApplied,
+        annotation,
+        formScope,
+        redaction,
+        notify,
     });
-    React.useEffect(() => {
-        if (!annotation) return;
-        let timeout: number | null = null;
-        const unsubscribe = annotation.onAnnotationEvent((event) => {
-            onAnnotationEventRef.current?.(event);
-            if (!onAnnotationsChangeRef.current) return;
-            if (event.type === "loaded" || !event.committed) return;
-            if (timeout !== null) window.clearTimeout(timeout);
-            timeout = window.setTimeout(() => {
-                timeout = null;
-                annotation.exportAnnotations().wait((items) => {
-                    onAnnotationsChangeRef.current?.(items);
-                }, noop);
-            }, 400);
-        });
-        return () => {
-            if (timeout !== null) window.clearTimeout(timeout);
-            unsubscribe();
-        };
-    }, [annotation]);
-    React.useEffect(() => {
-        if (!formScope) return;
-        return formScope.onFieldValueChange(() => {
-            onFormValuesChangeRef.current?.(formScope.getFormValues());
-        });
-    }, [formScope]);
-    React.useEffect(() => {
-        if (!redaction) return;
-        return redaction.onRedactionEvent((event) => {
-            if (event.type !== "commit") return;
-            if (event.success) {
-                notify(
-                    "Redactions applied. The content was removed from the document.",
-                    "success",
-                );
-                onRedactionsAppliedRef.current?.();
-            } else {
-                notify("The redactions could not be applied.", "error");
-            }
-        });
-    }, [notify, redaction]);
     /* ---- initial zoom (numeric defaults never lift the viewport gate) ----- */
     const initialZoomDocumentRef = React.useRef<string | null>(null);
     React.useEffect(() => {
@@ -2275,1706 +2015,234 @@ function PdfEditorInner({
         zoom.requestZoom(toZoomLevel(defaultZoom));
     }, [defaultZoom, documentId, pdfDocument, zoom]);
     /* ---- document actions ------------------------------------------------- */
-    const scrollToPage = React.useCallback(
-        (
-            pageNumber: number,
-            options?:
-                | {
-                      smooth?: boolean;
-                  }
-                | ScrollIntoViewOptions,
-        ) => {
-            const smooth =
-                options && "smooth" in options
-                    ? options.smooth
-                    : options && "behavior" in options
-                      ? options.behavior === "smooth"
-                      : false;
-            scroll?.scrollToPage({
-                pageNumber,
-                behavior: smooth ? "smooth" : "auto",
-            });
-        },
-        [scroll],
-    );
-    const scrollToAnnotation = React.useCallback(
-        (target: PdfAnnotationObject) => {
-            scroll?.scrollToPage({
-                pageNumber: target.pageIndex + 1,
-                pageCoordinates: {
-                    x: target.rect.origin.x,
-                    y: target.rect.origin.y,
-                },
-                alignX: 50,
-                alignY: 25,
-                behavior: "smooth",
-            });
-        },
-        [scroll],
-    );
-    const getDocumentBuffer = React.useCallback(async () => {
-        if (!exportScope) throw new Error("The document is not ready.");
-        if (annotation && annotationState.hasPendingChanges) {
-            try {
-                await annotation.commit().toPromise();
-            } catch {
-                // Continue with whatever the engine currently holds.
-            }
-        }
-        return exportScope.saveAsCopy().toPromise();
-    }, [annotation, annotationState.hasPendingChanges, exportScope]);
-    const downloadDocument = React.useCallback(
-        async (name?: string) => {
-            const targetName = getPdfFileName(name ?? fileName);
-            setIsDownloading(true);
-            try {
-                const buffer = await getDocumentBuffer();
-                downloadArrayBuffer(buffer, targetName);
-                onSave?.({ buffer, fileName: targetName });
-            } catch (error) {
-                console.error(error);
-                notify("The document could not be saved.", "error");
-            } finally {
-                setIsDownloading(false);
-            }
-        },
-        [fileName, getDocumentBuffer, notify, onSave],
-    );
-    const flattenDocument = React.useCallback(() => {
-        setDialog({
-            type: "confirm",
-            title: "Flatten annotations and form fields?",
-            description:
-                "Annotations and filled form fields become part of the page content and can no longer be edited.",
-            confirmLabel: "Flatten",
-            destructive: true,
-            onConfirm: async () => {
-                if (!registry || !pdfDocument) return;
-                try {
-                    if (annotation && annotationState.hasPendingChanges) {
-                        await annotation.commit().toPromise();
-                    }
-                    const engine = registry.getEngine();
-                    for (const page of pdfDocument.pages) {
-                        await engine
-                            .flattenPage(pdfDocument, page, {
-                                flag: PdfPageFlattenFlag.Display,
-                            })
-                            .toPromise();
-                    }
-                    const buffer = await engine
-                        .saveAsCopy(pdfDocument)
-                        .toPromise();
-                    onReplaceDocument(buffer, fileName);
-                    notify(
-                        "Annotations flattened into the page content.",
-                        "success",
-                    );
-                } catch (error) {
-                    console.error(error);
-                    notify("The document could not be flattened.", "error");
-                }
-            },
-        });
-    }, [
-        annotation,
-        annotationState.hasPendingChanges,
-        fileName,
-        notify,
-        onReplaceDocument,
-        pdfDocument,
-        registry,
-    ]);
-    const exportAnnotationsJson = React.useCallback(() => {
-        if (!annotation) return;
-        annotation.exportAnnotations().wait(
-            (items) => {
-                downloadBlob(
-                    new Blob(
-                        [
-                            JSON.stringify(
-                                serializeAnnotationItems(items),
-                                null,
-                                2,
-                            ),
-                        ],
-                        {
-                            type: "application/json",
-                        },
-                    ),
-                    `${fileName.replace(/\.pdf$/i, "")}-annotations.json`,
-                );
-                notify(
-                    `Exported ${items.length} annotation${items.length === 1 ? "" : "s"}.`,
-                    "success",
-                );
-            },
-            () => notify("The annotations could not be exported.", "error"),
-        );
-    }, [annotation, fileName, notify]);
-    const importAnnotationsFile = React.useCallback(
-        async (file: File) => {
-            if (!annotation) return;
-            try {
-                const items = deserializeAnnotationItems(
-                    JSON.parse(await file.text()),
-                );
-                annotation.importAnnotations(items);
-                notify(
-                    `Imported ${items.length} annotation${items.length === 1 ? "" : "s"}.`,
-                    "success",
-                );
-            } catch {
-                notify("The file is not a valid annotation export.", "error");
-            }
-        },
-        [annotation, notify],
-    );
-    const deleteSelectedAnnotations = React.useCallback(() => {
-        if (!annotation || selectedAnnotations.length === 0) return;
-        const deletable = selectedAnnotations.filter(
-            (item) => !annotation.isAnnotationStructurallyLocked(item.object),
-        );
-        if (deletable.length === 0) return;
-        annotation.deleteAnnotations(
-            deletable.map((item) => ({
-                pageIndex: item.object.pageIndex,
-                id: item.object.id,
-            })),
-        );
-    }, [annotation, selectedAnnotations]);
-    const applyAllRedactions = React.useCallback(() => {
-        if (!redaction || redactionState.pendingCount === 0) return;
-        setDialog({
-            type: "confirm",
-            title: `Apply ${redactionState.pendingCount} redaction${redactionState.pendingCount === 1 ? "" : "s"}?`,
-            description:
-                "Redaction permanently removes the marked content from the document. This cannot be undone.",
-            confirmLabel: "Apply redactions",
-            onConfirm: () => {
-                redaction.commitAllPending().wait(noop, noop);
-            },
-        });
-    }, [redaction, redactionState.pendingCount]);
-    /* ---- imperative handle ------------------------------------------------ */
-    React.useEffect(() => {
-        if (controlsDisabled) return;
-        handleRef.current = {
-            getDocumentBuffer,
-            download: downloadDocument,
-            print: async (options) => {
-                if (!print) throw new Error("Printing is not available.");
-                await print.print(options).toPromise();
-            },
-            exportAnnotations: async () => {
-                if (!annotation) return [];
-                return annotation.exportAnnotations().toPromise();
-            },
-            importAnnotations: (items) => annotation?.importAnnotations(items),
-            getFormValues: () => formScope?.getFormValues() ?? {},
-            setFormValues: async (values) => {
-                if (!formScope) return;
-                await formScope.setFormValues(values).toPromise();
-            },
-            applyRedactions: async () => {
-                if (!redaction) return;
-                await redaction.commitAllPending().toPromise();
-            },
-            setMode,
-            setActiveTool: (toolId) => annotation?.setActiveTool(toolId),
-            scrollToPage: (pageNumber, options) =>
-                scrollToPage(pageNumber, options),
-            undo: () => historyScope?.undo(),
-            redo: () => historyScope?.redo(),
-            getViewportElement: () => viewportElementRef.current,
-        };
-        return () => {
-            handleRef.current = null;
-        };
-    }, [
-        annotation,
-        controlsDisabled,
+    const { scrollToPage, scrollToAnnotation } = usePdfEditorNavigation({
+        scroll,
+    });
+    const {
         downloadDocument,
-        formScope,
         getDocumentBuffer,
+        importAnnotationsFile,
+        flattenDocument,
+        exportAnnotationsJson,
+    } = usePdfEditorDocumentFiles({
+        exportScope,
+        annotation,
+        annotationState,
+        fileName,
+        setIsDownloading,
+        onSave,
+        notify,
+        setDialog,
+        registry,
+        pdfDocument,
+        onReplaceDocument,
+    });
+    const { deleteSelectedAnnotations, applyAllRedactions } =
+        usePdfEditorAnnotationActions({
+            annotation,
+            selectedAnnotations,
+            redaction,
+            redactionState,
+            setDialog,
+        });
+    /* ---- imperative handle ------------------------------------------------ */
+    usePdfEditorHandle({
+        controlsDisabled,
         handleRef,
-        historyScope,
+        downloadDocument,
         print,
+        annotation,
+        formScope,
         redaction,
         scrollToPage,
+        historyScope,
+        viewportElementRef,
+        getDocumentBuffer,
         setMode,
-    ]);
+    });
     /* ---- keyboard shortcuts ----------------------------------------------- */
-    const handleKeyDown = React.useCallback(
-        (event: React.KeyboardEvent<HTMLDivElement>) => {
-            if (controlsDisabled) return;
-            const key = event.key;
-            const mod = event.metaKey || event.ctrlKey;
-            if (isTypingTarget(event.target)) {
-                if (key === "Escape") (event.target as HTMLElement).blur();
-                return;
-            }
-            if (key === "Escape") {
-                deactivateTools();
-                annotation?.deselectAnnotation();
-                selectionScope?.clear();
-                setSearchOpen(false);
-                event.preventDefault();
-                return;
-            }
-            if (
-                (key === "Delete" || key === "Backspace") &&
-                selectedAnnotations.length > 0
-            ) {
-                deleteSelectedAnnotations();
-                event.preventDefault();
-                return;
-            }
-            if (mod && key.toLowerCase() === "z") {
-                if (event.shiftKey) historyScope?.redo();
-                else historyScope?.undo();
-                event.preventDefault();
-                return;
-            }
-            if (mod && key.toLowerCase() === "y") {
-                historyScope?.redo();
-                event.preventDefault();
-                return;
-            }
-            if (mod && (key === "=" || key === "+")) {
-                zoom?.zoomIn();
-                event.preventDefault();
-                return;
-            }
-            if (mod && key === "-") {
-                zoom?.zoomOut();
-                event.preventDefault();
-                return;
-            }
-            if (mod && key === "0") {
-                zoom?.requestZoom(ZoomMode.FitPage);
-                event.preventDefault();
-                return;
-            }
-            if (mod && key.toLowerCase() === "p" && features.print) {
-                setDialog({ type: "print" });
-                event.preventDefault();
-                return;
-            }
-            if (mod && key.toLowerCase() === "s" && showDownload) {
-                void downloadDocument();
-                event.preventDefault();
-                return;
-            }
-            if (mod && key.toLowerCase() === "f") {
-                setSearchOpen(true);
-                event.preventDefault();
-                return;
-            }
-            if (
-                mod &&
-                key.toLowerCase() === "a" &&
-                annotation &&
-                mode !== "view"
-            ) {
-                const ids =
-                    annotationState.pages[Math.max(0, activePage - 1)] ?? [];
-                if (ids.length > 0) {
-                    annotation.setSelection(ids);
-                    event.preventDefault();
-                }
-                return;
-            }
-            if (!mod && !event.altKey && key.toLowerCase() === "h") {
-                pan?.togglePan();
-                event.preventDefault();
-                return;
-            }
-            if (!mod && !event.altKey && key.toLowerCase() === "v") {
-                deactivateTools();
-                event.preventDefault();
-            }
-        },
-        [
-            activePage,
-            annotation,
-            annotationState.pages,
-            controlsDisabled,
-            deactivateTools,
-            deleteSelectedAnnotations,
-            downloadDocument,
-            features.print,
-            historyScope,
-            mode,
-            pan,
-            selectedAnnotations.length,
-            selectionScope,
-            showDownload,
-            zoom,
-        ],
-    );
-    const handlePointerDownCapture = React.useCallback(
-        (event: React.PointerEvent<HTMLDivElement>) => {
-            const root = rootRef.current;
-            if (!root) return;
-            const active = window.document.activeElement;
-            if (active && root.contains(active) && active !== root) return;
-            if (!(event.target instanceof Node) || !root.contains(event.target))
-                return;
-            if (isTypingTarget(event.target)) return;
-            root.focus({ preventScroll: true });
-        },
-        [],
-    );
+    const { handleKeyDown, handlePointerDownCapture } = usePdfEditorKeyboard({
+        controlsDisabled,
+        deactivateTools,
+        annotation,
+        selectionScope,
+        setSearchOpen,
+        selectedAnnotations,
+        deleteSelectedAnnotations,
+        historyScope,
+        zoom,
+        features,
+        setDialog,
+        showDownload,
+        downloadDocument,
+        mode,
+        annotationState,
+        activePage,
+        pan,
+        rootRef,
+    });
     /* ---- context ---------------------------------------------------------- */
-    const openDialog = React.useCallback(
-        (request: PdfEditorDialogRequest) => setDialog(request),
-        [],
-    );
-    const toggleLeftPanel = React.useCallback(
-        (panel: PdfEditorLeftPanel) =>
-            setLeftPanel((previous) => (previous === panel ? null : panel)),
-        [setLeftPanel],
-    );
-    const toggleRightPanel = React.useCallback(
-        (panel: PdfEditorRightPanel) =>
-            setRightPanel((previous) => (previous === panel ? null : panel)),
-        [],
-    );
-    const contextValue = React.useMemo<PdfEditorContextValue>(
-        () => ({
-            documentId,
-            document: pdfDocument,
-            fileName,
-            mode,
-            setMode,
-            leftPanel,
+    const { toggleRightPanel, contextValue, toggleLeftPanel } =
+        usePdfEditorContext({
+            setDialog,
             setLeftPanel,
-            toggleLeftPanel,
-            rightPanel,
             setRightPanel,
-            toggleRightPanel,
-            openDialog,
-            notify,
-            features,
-            permissions,
-            annotationAuthor,
-            selectionActions,
-            formDesignMode,
-            setFormDesignMode,
-            replaceDocument: (buffer, name) =>
-                onReplaceDocument(buffer, name ?? fileName),
-            downloadDocument,
-            getDocumentBuffer,
-            scrollToPage,
-            scrollToAnnotation,
-            onCapture,
-            onSelectionAction,
-            signatureFontsStylesheetUrl,
-        }),
-        [
+            pdfDocument,
+            onReplaceDocument,
+            fileName,
             annotationAuthor,
             documentId,
             downloadDocument,
             features,
-            fileName,
             formDesignMode,
             getDocumentBuffer,
             leftPanel,
             mode,
             notify,
             onCapture,
-            onReplaceDocument,
             onSelectionAction,
-            openDialog,
-            pdfDocument,
             permissions,
             rightPanel,
             scrollToAnnotation,
             scrollToPage,
             selectionActions,
             setFormDesignMode,
-            setLeftPanel,
             setMode,
             signatureFontsStylesheetUrl,
-            toggleLeftPanel,
-            toggleRightPanel,
-        ],
-    );
+        });
     /* ---- page renderer ---------------------------------------------------- */
-    const renderPage = React.useCallback(
-        (page: PageLayout) => (
-            <Rotate documentId={documentId} pageIndex={page.pageIndex}>
-                <PagePointerProvider
-                    documentId={documentId}
-                    pageIndex={page.pageIndex}
-                    data-pdf-editor-page={page.pageNumber}
-                    className="relative select-none border border-transparent bg-transparent shadow-xs selection:bg-transparent selection:text-inherit"
-                    style={{ backgroundColor: "transparent" }}
-                >
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-white"
-                    />
-                    <RenderLayer
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                        scale={Math.min(
-                            currentZoom,
-                            PAGE_BASE_RENDER_MAX_SCALE,
-                        )}
-                        dpr={PAGE_BASE_RENDER_DPR}
-                        className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-100 blur-[0.35px] transition-none"
-                    />
-                    <TilingLayer
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                        className="pointer-events-none opacity-100 transition-none [&_img]:opacity-100 [&_img]:transition-none"
-                    />
-                    <SearchLayer
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                        className="pointer-events-none"
-                        highlightColor="rgba(253, 224, 71, 0.45)"
-                        activeHighlightColor="rgba(249, 115, 22, 0.55)"
-                    />
-                    <MarqueeZoom
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                    />
-                    <MarqueeCapture
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                    />
-                    <SelectionLayer
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                        textStyle={{ background: "rgba(59, 130, 246, 0.3)" }}
-                        selectionMenu={(props) => (
-                            <PdfEditorTextSelectionMenu
-                                {...props}
-                                documentId={documentId}
-                            />
-                        )}
-                    />
-                    <AnnotationLayer
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                        selectionOutline={{
-                            color: PDF_EDITOR_SELECTION_COLOR,
-                            style: "solid",
-                            width: 1,
-                            offset: 2,
-                        }}
-                        groupSelectionOutline={{
-                            color: PDF_EDITOR_SELECTION_COLOR,
-                            style: "dashed",
-                            width: 1,
-                            offset: 3,
-                        }}
-                        resizeUI={{
-                            size: 10,
-                            color: PDF_EDITOR_SELECTION_COLOR,
-                        }}
-                        vertexUI={{
-                            size: 10,
-                            color: PDF_EDITOR_SELECTION_COLOR,
-                        }}
-                        rotationUI={{
-                            size: 18,
-                            color: "#ffffff",
-                            iconColor: PDF_EDITOR_SELECTION_COLOR,
-                            connectorColor: PDF_EDITOR_SELECTION_COLOR,
-                            showConnector: true,
-                        }}
-                        selectionMenu={(props) => (
-                            <PdfEditorAnnotationMenu
-                                {...props}
-                                documentId={documentId}
-                            />
-                        )}
-                        groupSelectionMenu={(props) => (
-                            <PdfEditorGroupMenu
-                                {...props}
-                                documentId={documentId}
-                            />
-                        )}
-                    />
-                    <RedactionLayer
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                        selectionMenu={(props) => (
-                            <PdfEditorRedactionMenu
-                                {...props}
-                                documentId={documentId}
-                            />
-                        )}
-                    />
-                    {renderPageOverlay?.({
-                        pageNumber: page.pageNumber,
-                        pageWidth: page.width,
-                        pageHeight: page.height,
-                        scale: currentZoom,
-                        rotation: 0,
-                    })}
-                </PagePointerProvider>
-            </Rotate>
-        ),
-        [currentZoom, documentId, renderPageOverlay],
-    );
+    const { renderPage } = usePdfEditorPageRenderer({
+        documentId,
+        currentZoom,
+        renderPageOverlay,
+    });
     /* ---- toolbar pieces --------------------------------------------------- */
-    const activeToolColorKey = React.useMemo(() => {
-        if (!activeTool) return null;
-        const defaults = activeTool.defaults as Record<string, unknown>;
-        if ("fontColor" in defaults) return "fontColor";
-        if ("strokeColor" in defaults) return "strokeColor";
-        if ("color" in defaults) return "color";
-        return null;
-    }, [activeTool]);
-    const activeToolColor = activeToolColorKey
-        ? String(
-              (activeTool?.defaults as Record<string, unknown>)[
-                  activeToolColorKey
-              ] ?? "#111827",
-          )
-        : null;
+    const { activeToolColorKey, activeToolColor } = usePdfEditorActiveToolColor(
+        { activeTool },
+    );
     const visibleLeftTabs = LEFT_PANEL_TABS.filter(
         (tab) => tab.feature === null || features[tab.feature],
     );
     const visibleRightTabs = RIGHT_PANEL_TABS.filter(
         (tab) => tab.feature === null || features[tab.feature],
     );
-    const canAnnotate = features.annotate && permissions.canModifyAnnotations;
-    const canRedact = features.redact && permissions.canModifyContents;
-    const canDesignForms = features.forms && permissions.canModifyAnnotations;
-    const selectToolButton = (
-        <PdfEditorToolButton
-            label="Select"
-            shortcut="V"
-            active={
-                !activeToolId &&
-                !isPanning &&
-                !captureState.isMarqueeCaptureActive &&
-                !zoomState.isMarqueeZoomActive &&
-                !redactionState.isRedacting
-            }
-            onClick={deactivateTools}
-        >
-            <CursorGlyph className="size-4" />
-        </PdfEditorToolButton>
+    const ribbon = (
+        <PdfEditorModeRibbon
+            features={features}
+            permissions={permissions}
+            activeToolId={activeToolId}
+            isPanning={isPanning}
+            captureState={captureState}
+            zoomState={zoomState}
+            redactionState={redactionState}
+            deactivateTools={deactivateTools}
+            setActiveTool={setActiveTool}
+            mode={mode}
+            pan={pan}
+            zoom={zoom}
+            capture={capture}
+            spreadMode={spreadMode}
+            controlsDisabled={controlsDisabled}
+            spread={spread}
+            horizontalScroll={horizontalScroll}
+            setHorizontalScroll={setHorizontalScroll}
+            scrollCapability={scrollCapability}
+            documentId={documentId}
+            rightPanel={rightPanel}
+            toggleRightPanel={toggleRightPanel}
+            activeTool={activeTool}
+            activeToolColorKey={activeToolColorKey}
+            activeToolColor={activeToolColor}
+            annotationCapability={annotationCapability}
+            selectedAnnotations={selectedAnnotations}
+            deleteSelectedAnnotations={deleteSelectedAnnotations}
+            setDialog={setDialog}
+            annotationState={annotationState}
+            annotation={annotation}
+            formDesignMode={formDesignMode}
+            setFormDesignMode={setFormDesignMode}
+            redaction={redaction}
+            applyAllRedactions={applyAllRedactions}
+        />
     );
-    const renderToolButton = (
-        tool: {
-            id: string;
-            label: string;
-            glyph: PdfEditorGlyph;
-            hint?: string;
-        },
-        disabled: boolean,
-    ) => {
-        const Glyph = tool.glyph;
-        return (
-            <PdfEditorToolButton
-                key={tool.id}
-                label={tool.hint ? `${tool.label} · ${tool.hint}` : tool.label}
-                active={activeToolId === tool.id}
-                disabled={disabled}
-                onClick={() => setActiveTool(tool.id)}
-            >
-                <Glyph className="size-4" />
-            </PdfEditorToolButton>
-        );
-    };
-    let ribbon: React.ReactNode = null;
-    if (mode === "view") {
-        ribbon = (
-            <>
-                {selectToolButton}
-                <PdfEditorToolButton
-                    label="Hand tool"
-                    shortcut="H"
-                    active={isPanning}
-                    onClick={() => pan?.togglePan()}
-                >
-                    <HandGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Zoom to area"
-                    active={zoomState.isMarqueeZoomActive}
-                    onClick={() => zoom?.toggleMarqueeZoom()}
-                >
-                    <MarqueeZoomGlyph className="size-4" />
-                </PdfEditorToolButton>
-                {features.capture ? (
-                    <PdfEditorToolButton
-                        label="Capture area as image"
-                        active={captureState.isMarqueeCaptureActive}
-                        onClick={() => capture?.toggleMarqueeCapture()}
-                    >
-                        <CameraGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                ) : null}
-                <PdfEditorToolbarSeparator />
-                <Select
-                    items={SPREAD_MODE_OPTIONS}
-                    value={spreadMode}
-                    disabled={controlsDisabled}
-                    modal={false}
-                    onValueChange={(value) =>
-                        spread?.setSpreadMode(String(value) as SpreadMode)
-                    }
-                >
-                    <SelectTrigger
-                        size="sm"
-                        className="w-33"
-                        aria-label="Page layout"
-                    >
-                        <BookOpenGlyph className="size-4 text-muted-foreground" />
-                        <SelectValue placeholder="Layout" />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                        {SPREAD_MODE_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <Select
-                    items={SCROLL_DIRECTION_OPTIONS}
-                    value={horizontalScroll ? "horizontal" : "vertical"}
-                    disabled={controlsDisabled}
-                    modal={false}
-                    onValueChange={(value) => {
-                        const horizontal = value === "horizontal";
-                        setHorizontalScroll(horizontal);
-                        scrollCapability?.setScrollStrategy(
-                            horizontal
-                                ? ScrollStrategy.Horizontal
-                                : ScrollStrategy.Vertical,
-                            documentId,
-                        );
-                    }}
-                >
-                    <SelectTrigger
-                        size="sm"
-                        className="w-32"
-                        aria-label="Scroll direction"
-                    >
-                        <SelectValue placeholder="Scroll" />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                        {SCROLL_DIRECTION_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </>
-        );
-    } else if (mode === "annotate") {
-        ribbon = (
-            <>
-                {selectToolButton}
-                {PDF_EDITOR_ANNOTATION_TOOL_GROUPS.map((group) => (
-                    <React.Fragment key={group.id}>
-                        <PdfEditorToolbarSeparator />
-                        {group.tools.map((tool) =>
-                            renderToolButton(tool, !canAnnotate),
-                        )}
-                    </React.Fragment>
-                ))}
-                {features.stamps ? (
-                    <PdfEditorToolButton
-                        label="Rubber stamps"
-                        active={rightPanel === "stamps"}
-                        disabled={!canAnnotate}
-                        onClick={() => toggleRightPanel("stamps")}
-                    >
-                        <StampGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                ) : null}
-                {activeTool && activeToolColorKey && activeToolColor ? (
-                    <>
-                        <PdfEditorToolbarSeparator />
-                        <ColorPicker
-                            label={`${activeTool.name} color`}
-                            icon={PaletteGlyph}
-                            color={activeToolColor}
-                            onChange={(color) =>
-                                annotationCapability?.setToolDefaults(
-                                    activeTool.id,
-                                    {
-                                        [activeToolColorKey]: color,
-                                    },
-                                )
-                            }
-                        />
-                    </>
-                ) : null}
-                <div className="ml-auto flex items-center gap-0.5">
-                    <PdfEditorToolButton
-                        label="Delete selected"
-                        shortcut="Delete"
-                        disabled={selectedAnnotations.length === 0}
-                        onClick={deleteSelectedAnnotations}
-                    >
-                        <TrashGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                    {features.comments ? (
-                        <PdfEditorToolButton
-                            label="Comments"
-                            active={rightPanel === "comments"}
-                            onClick={() => toggleRightPanel("comments")}
-                        >
-                            <CommentsGlyph className="size-4" />
-                        </PdfEditorToolButton>
-                    ) : null}
-                    <PdfEditorToolButton
-                        label="Properties"
-                        active={rightPanel === "properties"}
-                        onClick={() => toggleRightPanel("properties")}
-                    >
-                        <SlidersGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                </div>
-            </>
-        );
-    } else if (mode === "sign") {
-        ribbon = (
-            <>
-                {selectToolButton}
-                <PdfEditorToolbarSeparator />
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={!canAnnotate}
-                    onClick={() => setDialog({ type: "signature" })}
-                >
-                    <PlusGlyph className="size-4" />
-                    Create signature
-                </Button>
-                <PdfEditorToolButton
-                    label="Saved signatures"
-                    active={rightPanel === "signatures"}
-                    onClick={() => toggleRightPanel("signatures")}
-                >
-                    <SignatureGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolbarSeparator />
-                {renderToolButton(
-                    {
-                        id: "freeText",
-                        label: "Text box",
-                        glyph: TextGlyph,
-                        hint: "Click to add text",
-                    },
-                    !canAnnotate,
-                )}
-                <PdfEditorToolButton
-                    label="Date · Click to add today's date"
-                    disabled={!canAnnotate}
-                    active={
-                        activeToolId === "freeText" &&
-                        Boolean(annotationState.activeToolContext?.date)
-                    }
-                    onClick={() => {
-                        if (!annotation) return;
-                        annotationCapability?.setToolDefaults("freeText", {
-                            contents: new Date().toLocaleDateString(),
-                        });
-                        annotation.setActiveTool("freeText", { date: true });
-                    }}
-                >
-                    <FileTextGlyph className="size-4" />
-                </PdfEditorToolButton>
-                {renderToolButton(
-                    {
-                        id: "ink",
-                        label: "Draw",
-                        glyph: EditGlyph,
-                        hint: "Sign by hand",
-                    },
-                    !canAnnotate,
-                )}
-            </>
-        );
-    } else if (mode === "forms") {
-        ribbon = (
-            <>
-                {selectToolButton}
-                <PdfEditorToolbarSeparator />
-                <div
-                    role="group"
-                    aria-label="Form mode"
-                    className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
-                >
-                    <Button
-                        type="button"
-                        size="xs"
-                        variant={formDesignMode ? "ghost" : "default"}
-                        aria-pressed={!formDesignMode}
-                        onClick={() => setFormDesignMode(false)}
-                    >
-                        Fill
-                    </Button>
-                    <Button
-                        type="button"
-                        size="xs"
-                        variant={formDesignMode ? "default" : "ghost"}
-                        aria-pressed={formDesignMode}
-                        disabled={!canDesignForms}
-                        onClick={() => setFormDesignMode(true)}
-                    >
-                        Design
-                    </Button>
-                </div>
-                {formDesignMode ? (
-                    <>
-                        <PdfEditorToolbarSeparator />
-                        {PDF_EDITOR_FORM_TOOLS.map((tool) =>
-                            renderToolButton(tool, !canDesignForms),
-                        )}
-                    </>
-                ) : null}
-                <div className="ml-auto flex items-center gap-0.5">
-                    <PdfEditorToolButton
-                        label="Delete selected"
-                        shortcut="Delete"
-                        disabled={
-                            selectedAnnotations.length === 0 || !formDesignMode
-                        }
-                        onClick={deleteSelectedAnnotations}
-                    >
-                        <TrashGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                    <PdfEditorToolButton
-                        label="Form fields"
-                        active={rightPanel === "forms"}
-                        onClick={() => toggleRightPanel("forms")}
-                    >
-                        <TextFieldGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                    <PdfEditorToolButton
-                        label="Properties"
-                        active={rightPanel === "properties"}
-                        onClick={() => toggleRightPanel("properties")}
-                    >
-                        <SlidersGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                </div>
-            </>
-        );
-    } else if (mode === "redact") {
-        const activeType = redactionState.activeType;
-        const pendingCount = redactionState.pendingCount;
-        ribbon = (
-            <>
-                {selectToolButton}
-                <PdfEditorToolbarSeparator />
-                <PdfEditorToolButton
-                    label="Redact · Select text or drag an area"
-                    active={activeType === RedactionMode.Redact}
-                    disabled={!canRedact}
-                    onClick={() => {
-                        deactivateTools();
-                        if (activeType !== RedactionMode.Redact)
-                            redaction?.enableRedact();
-                    }}
-                >
-                    <EyeOffGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Mark text"
-                    active={activeType === RedactionMode.RedactSelection}
-                    disabled={!canRedact}
-                    onClick={() => {
-                        deactivateTools();
-                        if (activeType !== RedactionMode.RedactSelection)
-                            redaction?.enableRedactSelection();
-                    }}
-                >
-                    <StrikethroughGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Mark area"
-                    active={activeType === RedactionMode.MarqueeRedact}
-                    disabled={!canRedact}
-                    onClick={() => {
-                        deactivateTools();
-                        if (activeType !== RedactionMode.MarqueeRedact)
-                            redaction?.enableMarqueeRedact();
-                    }}
-                >
-                    <RedactAreaGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolbarSeparator />
-                <Badge
-                    variant={pendingCount > 0 ? "secondary" : "outline"}
-                    className="me-1 tabular-nums"
-                >
-                    {pendingCount} pending
-                </Badge>
-                <Button
-                    type="button"
-                    size="sm"
-                    disabled={!canRedact || pendingCount === 0}
-                    onClick={applyAllRedactions}
-                >
-                    Apply all
-                </Button>
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={pendingCount === 0}
-                    onClick={() => redaction?.clearPending()}
-                >
-                    Clear
-                </Button>
-                <div className="ml-auto flex items-center gap-0.5">
-                    <PdfEditorToolButton
-                        label="Redactions"
-                        active={rightPanel === "redactions"}
-                        onClick={() => toggleRightPanel("redactions")}
-                    >
-                        <EyeOffGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                    <PdfEditorToolButton
-                        label="Properties"
-                        active={rightPanel === "properties"}
-                        onClick={() => toggleRightPanel("properties")}
-                    >
-                        <SlidersGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                </div>
-            </>
-        );
-    }
-    let rightPanelContent: React.ReactNode = null;
-    switch (rightPanel) {
-        case "properties":
-            rightPanelContent = (
-                <PdfEditorPropertiesPanel documentId={documentId} />
-            );
-            break;
-        case "comments":
-            rightPanelContent = (
-                <PdfEditorCommentsPanel documentId={documentId} />
-            );
-            break;
-        case "redactions":
-            rightPanelContent = (
-                <PdfEditorRedactionsPanel documentId={documentId} />
-            );
-            break;
-        case "stamps":
-            rightPanelContent = (
-                <PdfEditorStampsPanel documentId={documentId} />
-            );
-            break;
-        case "signatures":
-            rightPanelContent = (
-                <PdfEditorSignaturesPanel documentId={documentId} />
-            );
-            break;
-        case "forms":
-            rightPanelContent = <PdfEditorFormsPanel documentId={documentId} />;
-            break;
-        default:
-            rightPanelContent = null;
-    }
-    let leftPanelContent: React.ReactNode = null;
-    switch (leftPanel) {
-        case "thumbnails":
-            leftPanelContent = (
-                <PdfEditorThumbnailsPanel
-                    documentId={documentId}
-                    activePage={activePage}
-                    pageCount={numPages}
-                    onSelectPage={(pageNumber) => scrollToPage(pageNumber)}
-                />
-            );
-            break;
-        case "outline":
-            leftPanelContent = (
-                <PdfEditorOutlinePanel documentId={documentId} />
-            );
-            break;
-        case "attachments":
-            leftPanelContent = (
-                <PdfEditorAttachmentsPanel documentId={documentId} />
-            );
-            break;
-        case "pages":
-            leftPanelContent = (
-                <PdfEditorPagesPanel
-                    documentId={documentId}
-                    activePage={activePage}
-                />
-            );
-            break;
-        default:
-            leftPanelContent = null;
-    }
+    const rightPanelContent = (
+        <PdfEditorRightPanelContent
+            panel={rightPanel}
+            documentId={documentId}
+        />
+    );
+    const leftPanelContent = (
+        <PdfEditorLeftPanelContent
+            panel={leftPanel}
+            documentId={documentId}
+            activePage={activePage}
+            numPages={numPages}
+            scrollToPage={scrollToPage}
+        />
+    );
     return (
-        <PdfEditorContextProvider value={contextValue}>
-            <ToastProvider
-                limit={3}
-                timeout={NOTICE_DURATION_MS}
-                toastManager={editorToastManager}
-                portalProps={{ container: toastContainer }}
-                viewportProps={{ className: "absolute" }}
-            >
-                <div
-                    data-slot="pdf-editor"
-                    data-mode={mode}
-                    data-state={documentState}
-                    aria-busy={documentState === "loading"}
-                    data-fullscreen={
-                        fullscreenState.isFullscreen ? "" : undefined
-                    }
-                    className={cn(
-                        "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
-                        className,
-                        // The fullscreen plugin auto-mounts a wrapper around the EmbedPDF
-                        // tree; when that wrapper is fullscreen, fill it instead of the
-                        // consumer-provided height.
-                        fullscreenState.isFullscreen && "h-full max-h-full",
-                    )}
-                >
-                    <div
-                        ref={setRootElement}
-                        tabIndex={-1}
-                        className="relative flex h-full min-h-0 flex-1 flex-col outline-none"
-                        onKeyDown={handleKeyDown}
-                        onPointerDownCapture={handlePointerDownCapture}
-                    >
-                        <input
-                            ref={uploadInputRef}
-                            aria-label="Open PDF"
-                            type="file"
-                            accept="application/pdf,.pdf"
-                            className="sr-only"
-                            tabIndex={-1}
-                            onChange={(event) => {
-                                const file = event.target.files?.[0];
-                                if (file) onUploadFile(file);
-                                event.currentTarget.value = "";
-                            }}
-                        />
-                        <input
-                            ref={annotationImportInputRef}
-                            aria-label="Import annotations"
-                            type="file"
-                            accept="application/json,.json"
-                            className="sr-only"
-                            tabIndex={-1}
-                            onChange={(event) => {
-                                const file = event.target.files?.[0];
-                                if (file) void importAnnotationsFile(file);
-                                event.currentTarget.value = "";
-                            }}
-                        />
-
-                        {showToolbar ? (
-                            <TooltipProvider delay={TOOLTIP_DELAY_MS}>
-                                <fieldset
-                                    disabled={controlsDisabled}
-                                    className="contents"
-                                >
-                                    <div
-                                        data-slot="pdf-editor-toolbar"
-                                        className={cn(
-                                            "flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2",
-                                            compactToolbar && "gap-0 px-0 py-0",
-                                        )}
-                                    >
-                                        <div
-                                            className={cn(
-                                                "flex min-w-0 items-center gap-2",
-                                                compactToolbar &&
-                                                    "w-full px-3 py-2",
-                                            )}
-                                        >
-                                            <PdfEditorToolButton
-                                                label="Pages sidebar"
-                                                active={leftPanel !== null}
-                                                disabled={controlsDisabled}
-                                                onClick={() =>
-                                                    toggleLeftPanel(
-                                                        "thumbnails",
-                                                    )
-                                                }
-                                            >
-                                                <PanelLeftGlyph className="size-4" />
-                                            </PdfEditorToolButton>
-                                            <PdfEditorPageControl
-                                                activePage={activePage}
-                                                numPages={numPages}
-                                                disabled={controlsDisabled}
-                                                onPageChange={(pageNumber) =>
-                                                    scrollToPage(pageNumber)
-                                                }
-                                            />
-                                        </div>
-                                        <InlineScrollArea2
-                                            orientation="horizontal"
-                                            scrollFade
-                                            scrollbarOverflowOnly
-                                            className={cn(
-                                                "min-w-0 flex-1",
-                                                compactToolbar &&
-                                                    "h-12 w-full flex-none border-t",
-                                            )}
-                                            viewportClassName={cn(
-                                                compactToolbar && "px-3 py-2",
-                                            )}
-                                        >
-                                            <div
-                                                className={cn(
-                                                    "flex w-max min-w-full items-center gap-1",
-                                                    compactToolbar
-                                                        ? "justify-start"
-                                                        : "justify-end",
-                                                )}
-                                            >
-                                                <div className="flex items-center gap-0.5">
-                                                    <PdfEditorToolButton
-                                                        label="Undo"
-                                                        shortcut="mod+Z"
-                                                        disabled={
-                                                            !historyState.canUndo
-                                                        }
-                                                        onClick={() =>
-                                                            historyScope?.undo()
-                                                        }
-                                                    >
-                                                        <UndoGlyph className="size-4" />
-                                                    </PdfEditorToolButton>
-                                                    <PdfEditorToolButton
-                                                        label="Redo"
-                                                        shortcut="mod+shift+Z"
-                                                        disabled={
-                                                            !historyState.canRedo
-                                                        }
-                                                        onClick={() =>
-                                                            historyScope?.redo()
-                                                        }
-                                                    >
-                                                        <RedoGlyph className="size-4" />
-                                                    </PdfEditorToolButton>
-                                                </div>
-                                                <PdfEditorToolbarSeparator />
-                                                <PdfEditorZoomControl
-                                                    documentId={documentId}
-                                                    disabled={controlsDisabled}
-                                                />
-                                                <PdfEditorToolbarSeparator />
-                                                <div className="flex items-center gap-0.5">
-                                                    <PdfEditorToolButton
-                                                        label="Rotate counterclockwise"
-                                                        disabled={
-                                                            controlsDisabled
-                                                        }
-                                                        onClick={() =>
-                                                            rotate?.rotateBackward()
-                                                        }
-                                                    >
-                                                        <RotateGlyph className="size-4 -scale-x-100" />
-                                                    </PdfEditorToolButton>
-                                                    <PdfEditorToolButton
-                                                        label="Rotate clockwise"
-                                                        disabled={
-                                                            controlsDisabled
-                                                        }
-                                                        onClick={() =>
-                                                            rotate?.rotateForward()
-                                                        }
-                                                    >
-                                                        <RotateGlyph className="size-4" />
-                                                    </PdfEditorToolButton>
-                                                </div>
-                                                <PdfEditorToolbarSeparator />
-                                                <PdfEditorSearchControl
-                                                    documentId={documentId}
-                                                    disabled={controlsDisabled}
-                                                    open={searchOpen}
-                                                    onOpenChange={setSearchOpen}
-                                                />
-                                                <PdfEditorToolButton
-                                                    label="Details panel"
-                                                    active={rightPanel !== null}
-                                                    disabled={controlsDisabled}
-                                                    onClick={() =>
-                                                        toggleRightPanel(
-                                                            "properties",
-                                                        )
-                                                    }
-                                                >
-                                                    <PanelRightGlyph className="size-4" />
-                                                </PdfEditorToolButton>
-                                                {toolbarActions ? (
-                                                    <>
-                                                        <PdfEditorToolbarSeparator />
-                                                        {toolbarActions}
-                                                    </>
-                                                ) : null}
-                                                <PdfEditorToolbarSeparator />
-                                                {showDownload ? (
-                                                    <PdfEditorToolButton
-                                                        label="Download"
-                                                        shortcut="mod+S"
-                                                        disabled={
-                                                            controlsDisabled ||
-                                                            isDownloading
-                                                        }
-                                                        onClick={() =>
-                                                            void downloadDocument()
-                                                        }
-                                                    >
-                                                        {isDownloading ? (
-                                                            <InlineSpinner className="size-4" />
-                                                        ) : (
-                                                            <DownloadGlyph className="size-4" />
-                                                        )}
-                                                    </PdfEditorToolButton>
-                                                ) : null}
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger
-                                                        render={
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon-sm"
-                                                                aria-label="More actions"
-                                                            >
-                                                                <MoreGlyph className="size-4" />
-                                                            </Button>
-                                                        }
-                                                    ></DropdownMenuTrigger>
-                                                    <DropdownMenuContent
-                                                        align="end"
-                                                        className="w-60"
-                                                    >
-                                                        <DropdownMenuGroup>
-                                                            <DropdownMenuLabel className="truncate">
-                                                                {fileName}
-                                                            </DropdownMenuLabel>
-                                                            {showUpload ? (
-                                                                <DropdownMenuItem
-                                                                    onClick={() =>
-                                                                        uploadInputRef.current?.click()
-                                                                    }
-                                                                >
-                                                                    <UploadGlyph className="size-4" />
-                                                                    Open PDF…
-                                                                </DropdownMenuItem>
-                                                            ) : null}
-                                                            {showDownload ? (
-                                                                <DropdownMenuItem
-                                                                    disabled={
-                                                                        controlsDisabled
-                                                                    }
-                                                                    onClick={() =>
-                                                                        void downloadDocument()
-                                                                    }
-                                                                >
-                                                                    <DownloadGlyph className="size-4" />
-                                                                    Download
-                                                                    <DropdownMenuShortcut>
-                                                                        ⌘S
-                                                                    </DropdownMenuShortcut>
-                                                                </DropdownMenuItem>
-                                                            ) : null}
-                                                            {features.print ? (
-                                                                <DropdownMenuItem
-                                                                    disabled={
-                                                                        controlsDisabled ||
-                                                                        !permissions.canPrint
-                                                                    }
-                                                                    onClick={() =>
-                                                                        setDialog(
-                                                                            {
-                                                                                type: "print",
-                                                                            },
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <PrintGlyph className="size-4" />
-                                                                    Print…
-                                                                    <DropdownMenuShortcut>
-                                                                        ⌘P
-                                                                    </DropdownMenuShortcut>
-                                                                </DropdownMenuItem>
-                                                            ) : null}
-                                                            {features.capture ? (
-                                                                <DropdownMenuItem
-                                                                    disabled={
-                                                                        controlsDisabled
-                                                                    }
-                                                                    onClick={() =>
-                                                                        capture?.toggleMarqueeCapture()
-                                                                    }
-                                                                >
-                                                                    <CameraGlyph className="size-4" />
-                                                                    Capture area
-                                                                    as image
-                                                                </DropdownMenuItem>
-                                                            ) : null}
-                                                            {features.fullscreen ? (
-                                                                <DropdownMenuItem
-                                                                    onClick={() =>
-                                                                        fullscreen?.toggleFullscreen()
-                                                                    }
-                                                                >
-                                                                    {fullscreenState.isFullscreen ? (
-                                                                        <ExitFullscreenGlyph className="size-4" />
-                                                                    ) : (
-                                                                        <FullscreenGlyph className="size-4" />
-                                                                    )}
-                                                                    {fullscreenState.isFullscreen
-                                                                        ? "Exit full screen"
-                                                                        : "Full screen"}
-                                                                </DropdownMenuItem>
-                                                            ) : null}
-                                                        </DropdownMenuGroup>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuGroup>
-                                                            <DropdownMenuItem
-                                                                disabled={
-                                                                    controlsDisabled
-                                                                }
-                                                                onClick={() =>
-                                                                    setDialog({
-                                                                        type: "properties",
-                                                                    })
-                                                                }
-                                                            >
-                                                                <InfoGlyph className="size-4" />
-                                                                Document
-                                                                properties…
-                                                            </DropdownMenuItem>
-                                                            {features.security ? (
-                                                                <DropdownMenuItem
-                                                                    disabled={
-                                                                        controlsDisabled
-                                                                    }
-                                                                    onClick={() =>
-                                                                        setDialog(
-                                                                            {
-                                                                                type: "security",
-                                                                            },
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <ShieldGlyph className="size-4" />
-                                                                    Security…
-                                                                </DropdownMenuItem>
-                                                            ) : null}
-                                                            <DropdownMenuItem
-                                                                disabled={
-                                                                    controlsDisabled ||
-                                                                    !permissions.canModifyContents
-                                                                }
-                                                                onClick={
-                                                                    flattenDocument
-                                                                }
-                                                            >
-                                                                <LayersGlyph className="size-4" />
-                                                                Flatten
-                                                                annotations…
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuGroup>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuGroup>
-                                                            <DropdownMenuItem
-                                                                disabled={
-                                                                    controlsDisabled
-                                                                }
-                                                                onClick={
-                                                                    exportAnnotationsJson
-                                                                }
-                                                            >
-                                                                <DownloadGlyph className="size-4" />
-                                                                Export
-                                                                annotations
-                                                                (JSON)
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem
-                                                                disabled={
-                                                                    controlsDisabled ||
-                                                                    !permissions.canModifyAnnotations
-                                                                }
-                                                                onClick={() =>
-                                                                    annotationImportInputRef.current?.click()
-                                                                }
-                                                            >
-                                                                <UploadGlyph className="size-4" />
-                                                                Import
-                                                                annotations
-                                                                (JSON)…
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuGroup>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuGroup>
-                                                            <DropdownMenuLabel>
-                                                                Page layout
-                                                            </DropdownMenuLabel>
-                                                            <DropdownMenuRadioGroup
-                                                                value={
-                                                                    spreadMode
-                                                                }
-                                                                onValueChange={(
-                                                                    value,
-                                                                ) =>
-                                                                    spread?.setSpreadMode(
-                                                                        String(
-                                                                            value,
-                                                                        ) as SpreadMode,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <DropdownMenuRadioItem
-                                                                    value={
-                                                                        SpreadMode.None
-                                                                    }
-                                                                >
-                                                                    Single page
-                                                                </DropdownMenuRadioItem>
-                                                                <DropdownMenuRadioItem
-                                                                    value={
-                                                                        SpreadMode.Odd
-                                                                    }
-                                                                >
-                                                                    Two pages
-                                                                </DropdownMenuRadioItem>
-                                                                <DropdownMenuRadioItem
-                                                                    value={
-                                                                        SpreadMode.Even
-                                                                    }
-                                                                >
-                                                                    Two pages,
-                                                                    cover first
-                                                                </DropdownMenuRadioItem>
-                                                            </DropdownMenuRadioGroup>
-                                                        </DropdownMenuGroup>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            onClick={() =>
-                                                                setDialog({
-                                                                    type: "shortcuts",
-                                                                })
-                                                            }
-                                                        >
-                                                            <KeyboardGlyph className="size-4" />
-                                                            Keyboard shortcuts
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </div>
-                                        </InlineScrollArea2>
-                                    </div>
-                                    <div
-                                        data-slot="pdf-editor-ribbon"
-                                        className="flex min-h-10 items-center gap-1 border-b bg-muted/30 px-3 py-1.5"
-                                    >
-                                        <PdfEditorModeSwitch
-                                            mode={mode}
-                                            features={features}
-                                            compact={compactToolbar}
-                                            onModeChange={setMode}
-                                        />
-                                        <PdfEditorToolbarSeparator className="mx-1.5" />
-                                        <InlineScrollArea2
-                                            orientation="horizontal"
-                                            scrollFade
-                                            scrollbarOverflowOnly
-                                            className="min-w-0 flex-1 self-stretch"
-                                        >
-                                            <div className="flex w-max min-w-full items-center gap-0.5 py-0.5">
-                                                {ribbon}
-                                            </div>
-                                        </InlineScrollArea2>
-                                    </div>
-                                </fieldset>
-                            </TooltipProvider>
-                        ) : null}
-
-                        <div
-                            ref={shellRef}
-                            className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
-                        >
-                            <PdfEditorWorkspace
-                                leftInline={leftInline}
-                                rightInline={rightInline}
-                                left={
-                                    leftPanel !== null ? (
-                                        <div className="flex h-full flex-col">
-                                            <PanelTabStrip
-                                                tabs={visibleLeftTabs}
-                                                value={leftPanel}
-                                                onChange={setLeftPanel}
-                                                onClose={() =>
-                                                    setLeftPanel(null)
-                                                }
-                                                label="Sidebar panels"
-                                                disabled={controlsDisabled}
-                                            />
-                                            <div className="min-h-0 flex-1">
-                                                {controlsDisabled
-                                                    ? null
-                                                    : leftPanelContent}
-                                            </div>
-                                        </div>
-                                    ) : null
-                                }
-                                right={
-                                    rightPanel !== null ? (
-                                        <div className="flex h-full flex-col">
-                                            <PanelTabStrip
-                                                tabs={visibleRightTabs}
-                                                value={rightPanel}
-                                                onChange={setRightPanel}
-                                                onClose={() =>
-                                                    setRightPanel(null)
-                                                }
-                                                label="Detail panels"
-                                                disabled={controlsDisabled}
-                                            />
-                                            <div className="min-h-0 flex-1 overflow-hidden">
-                                                {controlsDisabled ? null : rightPanel ===
-                                                  "properties" ? (
-                                                    <PdfEditorScrollArea
-                                                        className="h-full w-full"
-                                                        scrollbarGutter={false}
-                                                    >
-                                                        {rightPanelContent}
-                                                    </PdfEditorScrollArea>
-                                                ) : (
-                                                    rightPanelContent
-                                                )}
-                                            </div>
-                                        </div>
-                                    ) : null
-                                }
-                            >
-                                {controlsDisabled ? (
-                                    unavailableContent
-                                ) : (
-                                    <PdfEditorViewport
-                                        documentId={documentId}
-                                        className="relative h-full max-h-full min-h-0 min-w-0 flex-1"
-                                    >
-                                        <PdfEditorViewportBridge
-                                            viewportElementRef={
-                                                viewportElementRef
-                                            }
-                                        />
-                                        <GlobalPointerProvider
-                                            documentId={documentId}
-                                        >
-                                            <Scroller
-                                                documentId={documentId}
-                                                renderPage={renderPage}
-                                            />
-                                        </GlobalPointerProvider>
-                                        <CopyToClipboard />
-                                    </PdfEditorViewport>
-                                )}
-                            </PdfEditorWorkspace>
-                        </div>
-
-                        {!controlsDisabled ? (
-                            <>
-                                {features.capture ? (
-                                    <PdfEditorCaptureDialog
-                                        documentId={documentId}
-                                    />
-                                ) : null}
-                                <PdfEditorPrintDialog
-                                    documentId={documentId}
-                                    open={dialog?.type === "print"}
-                                    onOpenChange={(open) => {
-                                        if (!open) setDialog(null);
-                                    }}
-                                />
-                                <PdfEditorSecurityDialog
-                                    documentId={documentId}
-                                    open={dialog?.type === "security"}
-                                    onOpenChange={(open) => {
-                                        if (!open) setDialog(null);
-                                    }}
-                                />
-                                <PdfEditorPropertiesDialog
-                                    documentId={documentId}
-                                    open={dialog?.type === "properties"}
-                                    onOpenChange={(open) => {
-                                        if (!open) setDialog(null);
-                                    }}
-                                />
-                                <PdfEditorShortcutsDialog
-                                    open={dialog?.type === "shortcuts"}
-                                    onOpenChange={(open) => {
-                                        if (!open) setDialog(null);
-                                    }}
-                                />
-                                <PdfEditorSignatureDialog
-                                    open={dialog?.type === "signature"}
-                                    onOpenChange={(open) => {
-                                        if (!open) setDialog(null);
-                                    }}
-                                />
-                                <PdfEditorLinkDialog
-                                    documentId={documentId}
-                                    open={dialog?.type === "link"}
-                                    source={
-                                        dialog?.type === "link"
-                                            ? dialog.source
-                                            : "selection"
-                                    }
-                                    onOpenChange={(open) => {
-                                        if (!open) setDialog(null);
-                                    }}
-                                />
-                                <PdfEditorConfirmDialog
-                                    open={dialog?.type === "confirm"}
-                                    title={
-                                        dialog?.type === "confirm"
-                                            ? dialog.title
-                                            : ""
-                                    }
-                                    description={
-                                        dialog?.type === "confirm"
-                                            ? dialog.description
-                                            : undefined
-                                    }
-                                    confirmLabel={
-                                        dialog?.type === "confirm"
-                                            ? dialog.confirmLabel
-                                            : undefined
-                                    }
-                                    destructive={
-                                        dialog?.type === "confirm"
-                                            ? dialog.destructive
-                                            : false
-                                    }
-                                    onConfirm={() => {
-                                        if (dialog?.type === "confirm")
-                                            dialog.onConfirm();
-                                    }}
-                                    onOpenChange={(open) => {
-                                        if (!open) setDialog(null);
-                                    }}
-                                />
-                            </>
-                        ) : null}
-                    </div>
-                </div>
-            </ToastProvider>
-        </PdfEditorContextProvider>
+        <PdfEditorShell
+            contextValue={contextValue}
+            editorToastManager={editorToastManager}
+            toastContainer={toastContainer}
+            mode={mode}
+            documentState={documentState}
+            fullscreenState={fullscreenState}
+            className={className}
+            setRootElement={setRootElement}
+            handleKeyDown={handleKeyDown}
+            handlePointerDownCapture={handlePointerDownCapture}
+            uploadInputRef={uploadInputRef}
+            onUploadFile={onUploadFile}
+            annotationImportInputRef={annotationImportInputRef}
+            importAnnotationsFile={importAnnotationsFile}
+            showToolbar={showToolbar}
+            controlsDisabled={controlsDisabled}
+            compactToolbar={compactToolbar}
+            leftPanel={leftPanel}
+            toggleLeftPanel={toggleLeftPanel}
+            activePage={activePage}
+            numPages={numPages}
+            scrollToPage={scrollToPage}
+            historyState={historyState}
+            historyScope={historyScope}
+            documentId={documentId}
+            rotate={rotate}
+            searchOpen={searchOpen}
+            setSearchOpen={setSearchOpen}
+            rightPanel={rightPanel}
+            toggleRightPanel={toggleRightPanel}
+            toolbarActions={toolbarActions}
+            showDownload={showDownload}
+            isDownloading={isDownloading}
+            downloadDocument={downloadDocument}
+            fileName={fileName}
+            showUpload={showUpload}
+            features={features}
+            permissions={permissions}
+            setDialog={setDialog}
+            capture={capture}
+            fullscreen={fullscreen}
+            flattenDocument={flattenDocument}
+            exportAnnotationsJson={exportAnnotationsJson}
+            spreadMode={spreadMode}
+            spread={spread}
+            setMode={setMode}
+            ribbon={ribbon}
+            shellRef={shellRef}
+            leftInline={leftInline}
+            rightInline={rightInline}
+            visibleLeftTabs={visibleLeftTabs}
+            setLeftPanel={setLeftPanel}
+            leftPanelContent={leftPanelContent}
+            visibleRightTabs={visibleRightTabs}
+            setRightPanel={setRightPanel}
+            rightPanelContent={rightPanelContent}
+            unavailableContent={unavailableContent}
+            viewportElementRef={viewportElementRef}
+            renderPage={renderPage}
+            dialog={dialog}
+        />
     );
 }
 /* -------------------------------------------------------------------------- */
@@ -4013,127 +2281,30 @@ function PdfEditorDocumentLoader({
     const registryState = useRegistry();
     const { provides: documentManager } = useDocumentManagerCapability();
     const { activeDocumentId, activeDocument } = useActiveDocument();
-    const [loadError, setLoadError] = React.useState<{
-        sourceKey: string;
-        message: string;
-    } | null>(null);
-    const [requestedDocument, setRequestedDocument] = React.useState<{
-        sourceKey: string;
-        documentId: string;
-    } | null>(null);
-    const [leftPanel, setLeftPanel] = React.useState<PdfEditorLeftPanel | null>(
-        null,
-    );
-    const [formDesignMode, setFormDesignMode] = React.useState(false);
-    const openedSourceRef = React.useRef<string | null>(null);
-    const successRef = React.useRef(onDocumentLoadSuccess);
-    const errorRef = React.useRef(onDocumentLoadError);
-    React.useEffect(() => {
-        successRef.current = onDocumentLoadSuccess;
-        errorRef.current = onDocumentLoadError;
+    const {
+        requestedDocument,
+        loadError,
+        leftPanel,
+        setLeftPanel,
+        formDesignMode,
+        setFormDesignMode,
+    } = usePdfEditorSourceDocument({
+        onDocumentLoadSuccess,
+        onDocumentLoadError,
+        documentManager,
+        source,
     });
-    React.useEffect(() => {
-        if (!documentManager || !source) return;
-        if (openedSourceRef.current === source.key) return;
-        openedSourceRef.current = source.key;
-        setLoadError(null);
-        const previousIds = documentManager
-            .getOpenDocuments()
-            .map((item) => item.id);
-        const fail = (message: string) => {
-            if (openedSourceRef.current !== source.key) return;
-            setLoadError({ sourceKey: source.key, message });
-            errorRef.current?.(message);
-        };
-        const task =
-            source.kind === "url"
-                ? documentManager.openDocumentUrl({
-                      url: source.url,
-                      name: source.name,
-                      mode: source.url.startsWith("blob:")
-                          ? "full-fetch"
-                          : "auto",
-                      autoActivate: previousIds.length === 0,
-                  })
-                : documentManager.openDocumentBuffer({
-                      buffer: source.buffer.slice(0),
-                      name: source.name,
-                      autoActivate: previousIds.length === 0,
-                  });
-        task.wait(
-            (response) => {
-                if (openedSourceRef.current !== source.key) return;
-                setRequestedDocument({
-                    sourceKey: source.key,
-                    documentId: response.documentId,
-                });
-                response.task.wait(
-                    (openedDocument) => {
-                        if (openedSourceRef.current !== source.key) return;
-                        documentManager.setActiveDocument(response.documentId);
-                        successRef.current?.({
-                            numPages: openedDocument.pageCount,
-                            documentId: response.documentId,
-                            fileName: source.name,
-                        });
-                        previousIds.forEach((id) => {
-                            if (id !== response.documentId) {
-                                documentManager
-                                    .closeDocument(id)
-                                    .wait(noop, noop);
-                            }
-                        });
-                    },
-                    (failure) => {
-                        // Password prompts are handled through the document state.
-                        if (failure?.reason?.code === PdfErrorCode.Password) {
-                            documentManager.setActiveDocument(
-                                response.documentId,
-                            );
-                            return;
-                        }
-                        fail(
-                            failure?.reason?.message ??
-                                "The PDF could not be loaded.",
-                        );
-                    },
-                );
-            },
-            (failure) =>
-                fail(
-                    failure?.reason?.message ?? "The PDF could not be loaded.",
-                ),
-        );
-    }, [documentManager, source]);
     const fileName = source?.name ?? getPdfFileName(fileNameOverride);
-    const isRequestedDocument =
-        requestedDocument?.sourceKey === source?.key &&
-        requestedDocument?.documentId === activeDocumentId;
-    const currentError =
-        loadError?.sourceKey === source?.key ? loadError?.message : undefined;
-    const passwordRequired =
-        isRequestedDocument &&
-        activeDocument?.status === "error" &&
-        activeDocument.errorCode === PdfErrorCode.Password;
-    const documentFailed =
-        currentError !== undefined ||
-        (isRequestedDocument &&
-            activeDocument?.status === "error" &&
-            !passwordRequired);
-    const document =
-        !sourceLoading &&
-        !documentFailed &&
-        !engineError &&
-        isRequestedDocument &&
-        activeDocument?.status === "loaded"
-            ? activeDocument.document
-            : null;
-    const status =
-        engineError || documentFailed
-            ? "error"
-            : !source && !sourceLoading
-              ? "empty"
-              : "loading";
+    const { document, passwordRequired, status, currentError } =
+        resolvePdfEditorLoadedDocument({
+            requestedDocument,
+            source,
+            activeDocumentId,
+            loadError,
+            activeDocument,
+            sourceLoading,
+            engineError,
+        });
     return (
         <TooltipProvider delay={TOOLTIP_DELAY_MS}>
             <PdfEditorSignaturePersistence storageKey={signatureStorageKey} />
@@ -4442,108 +2613,6 @@ export const PDFEditor = React.forwardRef<PDFEditorHandle, PDFEditorProps>(
         );
     },
 );
-function InlineScrollArea2({
-    className,
-    children,
-    orientation = "both",
-    scrollFade = false,
-    scrollbarGutter = false,
-    scrollbarOverflowOnly = false,
-    viewportClassName,
-    viewportProps,
-    viewportRef,
-    ...props
-}: InlineScrollAreaProps) {
-    const {
-        className: viewportPropsClassName,
-        ref: viewportPropsRef,
-        ...resolvedViewportProps
-    } = viewportProps ?? {};
-    const composedViewportRef = React.useMemo(
-        () => InlineComposeRefs(viewportPropsRef, viewportRef),
-        [viewportPropsRef, viewportRef],
-    );
-
-    if (
-        !viewportProps &&
-        !viewportRef &&
-        !viewportClassName &&
-        !scrollFade &&
-        !scrollbarGutter &&
-        !scrollbarOverflowOnly
-    ) {
-        return (
-            <InlineScrollArea
-                {...props}
-                className={cn(
-                    "size-full min-h-0",
-                    orientation === "horizontal" &&
-                        "*:data-[orientation=vertical]:hidden",
-                    className,
-                )}
-            >
-                {children}
-                {orientation !== "vertical" ? (
-                    <ScrollBar orientation="horizontal" />
-                ) : null}
-            </InlineScrollArea>
-        );
-    }
-
-    return (
-        <ScrollAreaPrimitive.Root
-            className={cn(
-                "size-full min-h-0",
-                scrollbarOverflowOnly &&
-                    "[&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-x]))_[data-orientation=horizontal]]:hidden [&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-y]))_[data-orientation=vertical]]:hidden",
-                className,
-            )}
-            {...props}
-        >
-            <ScrollAreaPrimitive.Viewport
-                {...resolvedViewportProps}
-                ref={composedViewportRef}
-                className={cn(
-                    "h-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    scrollFade &&
-                        "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]",
-                    scrollbarGutter && orientation !== "vertical" && "pb-3.5",
-                    scrollbarGutter && orientation !== "horizontal" && "pe-3.5",
-                    viewportPropsClassName,
-                    viewportClassName,
-                )}
-                data-slot="scroll-area-viewport"
-            >
-                {children}
-            </ScrollAreaPrimitive.Viewport>
-            {orientation !== "horizontal" ? (
-                <ScrollBar orientation="vertical" />
-            ) : null}
-            {orientation !== "vertical" ? (
-                <ScrollBar orientation="horizontal" />
-            ) : null}
-            {orientation === "both" ? <ScrollAreaPrimitive.Corner /> : null}
-        </ScrollAreaPrimitive.Root>
-    );
-}
-type InlineScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
-    orientation?: "vertical" | "horizontal" | "both";
-    scrollFade?: boolean;
-    scrollbarGutter?: boolean;
-    scrollbarOverflowOnly?: boolean;
-    viewportClassName?: string;
-    viewportProps?: ScrollAreaPrimitive.Viewport.Props;
-    viewportRef?: React.Ref<HTMLDivElement>;
-};
-function InlineComposeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
-    return (node: T | null) => {
-        for (const ref of refs) {
-            if (!ref) continue;
-            if (typeof ref === "function") ref(node);
-            else ref.current = node;
-        }
-    };
-}
 function InlineSpinner({ className, ...props }: InlineRegistryIconProps) {
     return (
         <IconLoader2
@@ -4558,3 +2627,3454 @@ type InlineRegistryIconProps = Omit<
     React.ComponentProps<"svg">,
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
+
+type PdfEditorFileMenuProps = {
+    fileName: string;
+    showUpload: boolean;
+    uploadInputRef: React.RefObject<HTMLInputElement | null>;
+    showDownload: boolean;
+    controlsDisabled: boolean;
+    downloadDocument: (name?: string) => Promise<void>;
+    features: Required<PdfEditorFeatureFlags>;
+    permissions: import("@embedpdf/core/react").DocumentPermissions;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+    capture: import("@embedpdf/plugin-capture").CaptureScope | null;
+    fullscreen: Readonly<
+        import("@embedpdf/plugin-fullscreen").FullscreenCapability
+    > | null;
+    fullscreenState: import("@embedpdf/plugin-fullscreen").FullscreenState;
+    flattenDocument: () => void;
+    exportAnnotationsJson: () => void;
+    annotationImportInputRef: React.RefObject<HTMLInputElement | null>;
+    spreadMode: SpreadMode;
+    spread: import("@embedpdf/plugin-spread").SpreadScope | null;
+};
+function PdfEditorFileMenu({
+    fileName,
+    showUpload,
+    uploadInputRef,
+    showDownload,
+    controlsDisabled,
+    downloadDocument,
+    features,
+    permissions,
+    setDialog,
+    capture,
+    fullscreen,
+    fullscreenState,
+    flattenDocument,
+    exportAnnotationsJson,
+    annotationImportInputRef,
+    spreadMode,
+    spread,
+}: PdfEditorFileMenuProps) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="More actions"
+                    >
+                        <MoreGlyph className="size-4" />
+                    </Button>
+                }
+            ></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel className="truncate">
+                        {fileName}
+                    </DropdownMenuLabel>
+                    {showUpload ? (
+                        <DropdownMenuItem
+                            onClick={() => uploadInputRef.current?.click()}
+                        >
+                            <UploadGlyph className="size-4" />
+                            Open PDF…
+                        </DropdownMenuItem>
+                    ) : null}
+                    {showDownload ? (
+                        <DropdownMenuItem
+                            disabled={controlsDisabled}
+                            onClick={() => void downloadDocument()}
+                        >
+                            <DownloadGlyph className="size-4" />
+                            Download
+                            <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                    ) : null}
+                    {features.print ? (
+                        <DropdownMenuItem
+                            disabled={controlsDisabled || !permissions.canPrint}
+                            onClick={() =>
+                                setDialog({
+                                    type: "print",
+                                })
+                            }
+                        >
+                            <PrintGlyph className="size-4" />
+                            Print…
+                            <DropdownMenuShortcut>⌘P</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                    ) : null}
+                    {features.capture ? (
+                        <DropdownMenuItem
+                            disabled={controlsDisabled}
+                            onClick={() => capture?.toggleMarqueeCapture()}
+                        >
+                            <CameraGlyph className="size-4" />
+                            Capture area as image
+                        </DropdownMenuItem>
+                    ) : null}
+                    {features.fullscreen ? (
+                        <DropdownMenuItem
+                            onClick={() => fullscreen?.toggleFullscreen()}
+                        >
+                            {fullscreenState.isFullscreen ? (
+                                <ExitFullscreenGlyph className="size-4" />
+                            ) : (
+                                <FullscreenGlyph className="size-4" />
+                            )}
+                            {fullscreenState.isFullscreen
+                                ? "Exit full screen"
+                                : "Full screen"}
+                        </DropdownMenuItem>
+                    ) : null}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuItem
+                        disabled={controlsDisabled}
+                        onClick={() =>
+                            setDialog({
+                                type: "properties",
+                            })
+                        }
+                    >
+                        <InfoGlyph className="size-4" />
+                        Document properties…
+                    </DropdownMenuItem>
+                    {features.security ? (
+                        <DropdownMenuItem
+                            disabled={controlsDisabled}
+                            onClick={() =>
+                                setDialog({
+                                    type: "security",
+                                })
+                            }
+                        >
+                            <ShieldGlyph className="size-4" />
+                            Security…
+                        </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuItem
+                        disabled={
+                            controlsDisabled || !permissions.canModifyContents
+                        }
+                        onClick={flattenDocument}
+                    >
+                        <LayersGlyph className="size-4" />
+                        Flatten annotations…
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuItem
+                        disabled={controlsDisabled}
+                        onClick={exportAnnotationsJson}
+                    >
+                        <DownloadGlyph className="size-4" />
+                        Export annotations (JSON)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        disabled={
+                            controlsDisabled ||
+                            !permissions.canModifyAnnotations
+                        }
+                        onClick={() =>
+                            annotationImportInputRef.current?.click()
+                        }
+                    >
+                        <UploadGlyph className="size-4" />
+                        Import annotations (JSON)…
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel>Page layout</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                        value={spreadMode}
+                        onValueChange={(value) =>
+                            spread?.setSpreadMode(String(value) as SpreadMode)
+                        }
+                    >
+                        <DropdownMenuRadioItem value={SpreadMode.None}>
+                            Single page
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value={SpreadMode.Odd}>
+                            Two pages
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value={SpreadMode.Even}>
+                            Two pages, cover first
+                        </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    onClick={() =>
+                        setDialog({
+                            type: "shortcuts",
+                        })
+                    }
+                >
+                    <KeyboardGlyph className="size-4" />
+                    Keyboard shortcuts
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+type usePdfEditorPageRendererProps = {
+    documentId: string;
+    currentZoom: number;
+    renderPageOverlay:
+        | ((props: PDFEditorPageOverlayProps) => React.ReactNode)
+        | undefined;
+};
+function usePdfEditorPageRenderer({
+    documentId,
+    currentZoom,
+    renderPageOverlay,
+}: usePdfEditorPageRendererProps) {
+    const renderPage = React.useCallback(
+        (page: PageLayout) => (
+            <Rotate documentId={documentId} pageIndex={page.pageIndex}>
+                <PagePointerProvider
+                    documentId={documentId}
+                    pageIndex={page.pageIndex}
+                    data-pdf-editor-page={page.pageNumber}
+                    className="relative select-none border border-transparent bg-transparent shadow-xs selection:bg-transparent selection:text-inherit"
+                    style={{ backgroundColor: "transparent" }}
+                >
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-white"
+                    />
+                    <RenderLayer
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                        scale={Math.min(
+                            currentZoom,
+                            PAGE_BASE_RENDER_MAX_SCALE,
+                        )}
+                        dpr={PAGE_BASE_RENDER_DPR}
+                        className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-100 blur-[0.35px] transition-none"
+                    />
+                    <TilingLayer
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                        className="pointer-events-none opacity-100 transition-none [&_img]:opacity-100 [&_img]:transition-none"
+                    />
+                    <SearchLayer
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                        className="pointer-events-none"
+                        highlightColor="rgba(253, 224, 71, 0.45)"
+                        activeHighlightColor="rgba(249, 115, 22, 0.55)"
+                    />
+                    <MarqueeZoom
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                    />
+                    <MarqueeCapture
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                    />
+                    <SelectionLayer
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                        textStyle={{ background: "rgba(59, 130, 246, 0.3)" }}
+                        selectionMenu={(props) => (
+                            <PdfEditorTextSelectionMenu
+                                {...props}
+                                documentId={documentId}
+                            />
+                        )}
+                    />
+                    <AnnotationLayer
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                        selectionOutline={{
+                            color: PDF_EDITOR_SELECTION_COLOR,
+                            style: "solid",
+                            width: 1,
+                            offset: 2,
+                        }}
+                        groupSelectionOutline={{
+                            color: PDF_EDITOR_SELECTION_COLOR,
+                            style: "dashed",
+                            width: 1,
+                            offset: 3,
+                        }}
+                        resizeUI={{
+                            size: 10,
+                            color: PDF_EDITOR_SELECTION_COLOR,
+                        }}
+                        vertexUI={{
+                            size: 10,
+                            color: PDF_EDITOR_SELECTION_COLOR,
+                        }}
+                        rotationUI={{
+                            size: 18,
+                            color: "#ffffff",
+                            iconColor: PDF_EDITOR_SELECTION_COLOR,
+                            connectorColor: PDF_EDITOR_SELECTION_COLOR,
+                            showConnector: true,
+                        }}
+                        selectionMenu={(props) => (
+                            <PdfEditorAnnotationMenu
+                                {...props}
+                                documentId={documentId}
+                            />
+                        )}
+                        groupSelectionMenu={(props) => (
+                            <PdfEditorGroupMenu
+                                {...props}
+                                documentId={documentId}
+                            />
+                        )}
+                    />
+                    <RedactionLayer
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                        selectionMenu={(props) => (
+                            <PdfEditorRedactionMenu
+                                {...props}
+                                documentId={documentId}
+                            />
+                        )}
+                    />
+                    {renderPageOverlay?.({
+                        pageNumber: page.pageNumber,
+                        pageWidth: page.width,
+                        pageHeight: page.height,
+                        scale: currentZoom,
+                        rotation: 0,
+                    })}
+                </PagePointerProvider>
+            </Rotate>
+        ),
+        [currentZoom, documentId, renderPageOverlay],
+    );
+    return { renderPage };
+}
+
+type usePdfEditorContextProps = {
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+    setLeftPanel: React.Dispatch<
+        React.SetStateAction<PdfEditorLeftPanel | null>
+    >;
+    setRightPanel: React.Dispatch<
+        React.SetStateAction<PdfEditorRightPanel | null>
+    >;
+    pdfDocument: PdfDocumentObject | null;
+    onReplaceDocument: (buffer: ArrayBuffer, fileName: string) => void;
+    fileName: string;
+    annotationAuthor: string;
+    documentId: string;
+    downloadDocument: (name?: string) => Promise<void>;
+    features: Required<PdfEditorFeatureFlags>;
+    formDesignMode: boolean;
+    getDocumentBuffer: () => Promise<ArrayBuffer>;
+    leftPanel: PdfEditorLeftPanel | null;
+    mode: PdfEditorMode;
+    notify: (message: string, tone?: PdfEditorNoticeTone) => void;
+    onCapture: ((event: CaptureAreaEvent) => void) | undefined;
+    onSelectionAction:
+        | ((actionId: string, payload: PdfEditorSelectionPayload) => void)
+        | undefined;
+    permissions: import("@embedpdf/core/react").DocumentPermissions;
+    rightPanel: PdfEditorRightPanel | null;
+    scrollToAnnotation: (target: PdfAnnotationObject) => void;
+    scrollToPage: (
+        pageNumber: number,
+        options?: { smooth?: boolean } | ScrollIntoViewOptions,
+    ) => void;
+    selectionActions: PdfEditorSelectionAction[];
+    setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
+    setMode: (nextMode: PdfEditorMode) => void;
+    signatureFontsStylesheetUrl: string | null;
+};
+function usePdfEditorContext({
+    setDialog,
+    setLeftPanel,
+    setRightPanel,
+    pdfDocument,
+    onReplaceDocument,
+    fileName,
+    annotationAuthor,
+    documentId,
+    downloadDocument,
+    features,
+    formDesignMode,
+    getDocumentBuffer,
+    leftPanel,
+    mode,
+    notify,
+    onCapture,
+    onSelectionAction,
+    permissions,
+    rightPanel,
+    scrollToAnnotation,
+    scrollToPage,
+    selectionActions,
+    setFormDesignMode,
+    setMode,
+    signatureFontsStylesheetUrl,
+}: usePdfEditorContextProps) {
+    const openDialog = React.useCallback(
+        (request: PdfEditorDialogRequest) => setDialog(request),
+        [setDialog],
+    );
+    const toggleLeftPanel = React.useCallback(
+        (panel: PdfEditorLeftPanel) =>
+            setLeftPanel((previous) => (previous === panel ? null : panel)),
+        [setLeftPanel],
+    );
+    const toggleRightPanel = React.useCallback(
+        (panel: PdfEditorRightPanel) =>
+            setRightPanel((previous) => (previous === panel ? null : panel)),
+        [setRightPanel],
+    );
+    const contextValue = React.useMemo<PdfEditorContextValue>(
+        () => ({
+            documentId,
+            document: pdfDocument,
+            fileName,
+            mode,
+            setMode,
+            leftPanel,
+            setLeftPanel,
+            toggleLeftPanel,
+            rightPanel,
+            setRightPanel,
+            toggleRightPanel,
+            openDialog,
+            notify,
+            features,
+            permissions,
+            annotationAuthor,
+            selectionActions,
+            formDesignMode,
+            setFormDesignMode,
+            replaceDocument: (buffer, name) =>
+                onReplaceDocument(buffer, name ?? fileName),
+            downloadDocument,
+            getDocumentBuffer,
+            scrollToPage,
+            scrollToAnnotation,
+            onCapture,
+            onSelectionAction,
+            signatureFontsStylesheetUrl,
+        }),
+        [
+            annotationAuthor,
+            documentId,
+            downloadDocument,
+            features,
+            fileName,
+            formDesignMode,
+            getDocumentBuffer,
+            leftPanel,
+            mode,
+            notify,
+            onCapture,
+            onReplaceDocument,
+            onSelectionAction,
+            openDialog,
+            pdfDocument,
+            permissions,
+            rightPanel,
+            scrollToAnnotation,
+            scrollToPage,
+            selectionActions,
+            setFormDesignMode,
+            setLeftPanel,
+            setMode,
+            signatureFontsStylesheetUrl,
+            toggleLeftPanel,
+            toggleRightPanel,
+            setRightPanel,
+        ],
+    );
+    return { toggleRightPanel, contextValue, toggleLeftPanel };
+}
+
+type usePdfEditorKeyboardProps = {
+    controlsDisabled: boolean;
+    deactivateTools: () => void;
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    selectionScope: import("@embedpdf/plugin-selection").SelectionScope | null;
+    setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    selectedAnnotations: import("@embedpdf/plugin-annotation").TrackedAnnotation<PdfAnnotationObject>[];
+    deleteSelectedAnnotations: () => void;
+    historyScope: import("@embedpdf/plugin-history").HistoryScope | null;
+    zoom: import("@embedpdf/plugin-zoom").ZoomScope | null;
+    features: Required<PdfEditorFeatureFlags>;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+    showDownload: boolean;
+    downloadDocument: (name?: string) => Promise<void>;
+    mode: PdfEditorMode;
+    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
+    activePage: number;
+    pan: import("@embedpdf/plugin-pan").PanScope | null;
+    rootRef: React.RefObject<HTMLDivElement | null>;
+};
+function usePdfEditorKeyboard({
+    controlsDisabled,
+    deactivateTools,
+    annotation,
+    selectionScope,
+    setSearchOpen,
+    selectedAnnotations,
+    deleteSelectedAnnotations,
+    historyScope,
+    zoom,
+    features,
+    setDialog,
+    showDownload,
+    downloadDocument,
+    mode,
+    annotationState,
+    activePage,
+    pan,
+    rootRef,
+}: usePdfEditorKeyboardProps) {
+    const handleKeyDown = React.useCallback(
+        (event: React.KeyboardEvent<HTMLDivElement>) => {
+            if (controlsDisabled) return;
+            const key = event.key;
+            const mod = event.metaKey || event.ctrlKey;
+            if (isTypingTarget(event.target)) {
+                if (key === "Escape") (event.target as HTMLElement).blur();
+                return;
+            }
+            if (key === "Escape") {
+                deactivateTools();
+                annotation?.deselectAnnotation();
+                selectionScope?.clear();
+                setSearchOpen(false);
+                event.preventDefault();
+                return;
+            }
+            if (
+                (key === "Delete" || key === "Backspace") &&
+                selectedAnnotations.length > 0
+            ) {
+                deleteSelectedAnnotations();
+                event.preventDefault();
+                return;
+            }
+            if (mod && key.toLowerCase() === "z") {
+                if (event.shiftKey) historyScope?.redo();
+                else historyScope?.undo();
+                event.preventDefault();
+                return;
+            }
+            if (mod && key.toLowerCase() === "y") {
+                historyScope?.redo();
+                event.preventDefault();
+                return;
+            }
+            if (mod && (key === "=" || key === "+")) {
+                zoom?.zoomIn();
+                event.preventDefault();
+                return;
+            }
+            if (mod && key === "-") {
+                zoom?.zoomOut();
+                event.preventDefault();
+                return;
+            }
+            if (mod && key === "0") {
+                zoom?.requestZoom(ZoomMode.FitPage);
+                event.preventDefault();
+                return;
+            }
+            if (mod && key.toLowerCase() === "p" && features.print) {
+                setDialog({ type: "print" });
+                event.preventDefault();
+                return;
+            }
+            if (mod && key.toLowerCase() === "s" && showDownload) {
+                void downloadDocument();
+                event.preventDefault();
+                return;
+            }
+            if (mod && key.toLowerCase() === "f") {
+                setSearchOpen(true);
+                event.preventDefault();
+                return;
+            }
+            if (
+                mod &&
+                key.toLowerCase() === "a" &&
+                annotation &&
+                mode !== "view"
+            ) {
+                const ids =
+                    annotationState.pages[Math.max(0, activePage - 1)] ?? [];
+                if (ids.length > 0) {
+                    annotation.setSelection(ids);
+                    event.preventDefault();
+                }
+                return;
+            }
+            if (!mod && !event.altKey && key.toLowerCase() === "h") {
+                pan?.togglePan();
+                event.preventDefault();
+                return;
+            }
+            if (!mod && !event.altKey && key.toLowerCase() === "v") {
+                deactivateTools();
+                event.preventDefault();
+            }
+        },
+        [
+            activePage,
+            annotation,
+            annotationState.pages,
+            controlsDisabled,
+            deactivateTools,
+            deleteSelectedAnnotations,
+            downloadDocument,
+            features.print,
+            historyScope,
+            mode,
+            pan,
+            selectedAnnotations.length,
+            selectionScope,
+            showDownload,
+            zoom,
+            setSearchOpen,
+            setDialog,
+        ],
+    );
+    const handlePointerDownCapture = React.useCallback(
+        (event: React.PointerEvent<HTMLDivElement>) => {
+            const root = rootRef.current;
+            if (!root) return;
+            const active = window.document.activeElement;
+            if (active && root.contains(active) && active !== root) return;
+            if (!(event.target instanceof Node) || !root.contains(event.target))
+                return;
+            if (isTypingTarget(event.target)) return;
+            root.focus({ preventScroll: true });
+        },
+        [rootRef],
+    );
+    return { handleKeyDown, handlePointerDownCapture };
+}
+
+type usePdfEditorHandleProps = {
+    controlsDisabled: boolean;
+    handleRef: React.MutableRefObject<PDFEditorHandle | null>;
+    downloadDocument: (name?: string) => Promise<void>;
+    print: import("@embedpdf/plugin-print").PrintScope | null;
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    formScope: import("@embedpdf/plugin-form").FormScope | null;
+    redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
+    scrollToPage: (
+        pageNumber: number,
+        options?: { smooth?: boolean } | ScrollIntoViewOptions,
+    ) => void;
+    historyScope: import("@embedpdf/plugin-history").HistoryScope | null;
+    viewportElementRef: React.RefObject<HTMLDivElement | null>;
+    getDocumentBuffer: () => Promise<ArrayBuffer>;
+    setMode: (nextMode: PdfEditorMode) => void;
+};
+function usePdfEditorHandle({
+    controlsDisabled,
+    handleRef,
+    downloadDocument,
+    print,
+    annotation,
+    formScope,
+    redaction,
+    scrollToPage,
+    historyScope,
+    viewportElementRef,
+    getDocumentBuffer,
+    setMode,
+}: usePdfEditorHandleProps) {
+    React.useEffect(() => {
+        if (controlsDisabled) return;
+        handleRef.current = {
+            getDocumentBuffer,
+            download: downloadDocument,
+            print: async (options) => {
+                if (!print) throw new Error("Printing is not available.");
+                await print.print(options).toPromise();
+            },
+            exportAnnotations: async () => {
+                if (!annotation) return [];
+                return annotation.exportAnnotations().toPromise();
+            },
+            importAnnotations: (items) => annotation?.importAnnotations(items),
+            getFormValues: () => formScope?.getFormValues() ?? {},
+            setFormValues: async (values) => {
+                if (!formScope) return;
+                await formScope.setFormValues(values).toPromise();
+            },
+            applyRedactions: async () => {
+                if (!redaction) return;
+                await redaction.commitAllPending().toPromise();
+            },
+            setMode,
+            setActiveTool: (toolId) => annotation?.setActiveTool(toolId),
+            scrollToPage: (pageNumber, options) =>
+                scrollToPage(pageNumber, options),
+            undo: () => historyScope?.undo(),
+            redo: () => historyScope?.redo(),
+            getViewportElement: () => viewportElementRef.current,
+        };
+        return () => {
+            handleRef.current = null;
+        };
+    }, [
+        annotation,
+        controlsDisabled,
+        downloadDocument,
+        formScope,
+        getDocumentBuffer,
+        handleRef,
+        historyScope,
+        print,
+        redaction,
+        scrollToPage,
+        setMode,
+        viewportElementRef,
+    ]);
+    return {};
+}
+
+type usePdfEditorDocumentFilesProps = {
+    exportScope: import("@embedpdf/plugin-export").ExportScope | null;
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
+    fileName: string;
+    setIsDownloading: React.Dispatch<React.SetStateAction<boolean>>;
+    onSave:
+        | ((result: { buffer: ArrayBuffer; fileName: string }) => void)
+        | undefined;
+    notify: (message: string, tone?: PdfEditorNoticeTone) => void;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+    registry: import("@embedpdf/core").PluginRegistry | null;
+    pdfDocument: PdfDocumentObject | null;
+    onReplaceDocument: (buffer: ArrayBuffer, fileName: string) => void;
+};
+function usePdfEditorDocumentFiles({
+    exportScope,
+    annotation,
+    annotationState,
+    fileName,
+    setIsDownloading,
+    onSave,
+    notify,
+    setDialog,
+    registry,
+    pdfDocument,
+    onReplaceDocument,
+}: usePdfEditorDocumentFilesProps) {
+    const getDocumentBuffer = React.useCallback(async () => {
+        if (!exportScope) throw new Error("The document is not ready.");
+        if (annotation && annotationState.hasPendingChanges) {
+            try {
+                await annotation.commit().toPromise();
+            } catch {
+                // Continue with whatever the engine currently holds.
+            }
+        }
+        return exportScope.saveAsCopy().toPromise();
+    }, [annotation, annotationState.hasPendingChanges, exportScope]);
+    const downloadDocument = React.useCallback(
+        async (name?: string) => {
+            const targetName = getPdfFileName(name ?? fileName);
+            setIsDownloading(true);
+            try {
+                const buffer = await getDocumentBuffer();
+                downloadArrayBuffer(buffer, targetName);
+                onSave?.({ buffer, fileName: targetName });
+            } catch (error) {
+                console.error(error);
+                notify("The document could not be saved.", "error");
+            } finally {
+                setIsDownloading(false);
+            }
+        },
+        [fileName, getDocumentBuffer, notify, onSave, setIsDownloading],
+    );
+    const flattenDocument = React.useCallback(() => {
+        setDialog({
+            type: "confirm",
+            title: "Flatten annotations and form fields?",
+            description:
+                "Annotations and filled form fields become part of the page content and can no longer be edited.",
+            confirmLabel: "Flatten",
+            destructive: true,
+            onConfirm: async () => {
+                if (!registry || !pdfDocument) return;
+                try {
+                    if (annotation && annotationState.hasPendingChanges) {
+                        await annotation.commit().toPromise();
+                    }
+                    const engine = registry.getEngine();
+                    for (const page of pdfDocument.pages) {
+                        await engine
+                            .flattenPage(pdfDocument, page, {
+                                flag: PdfPageFlattenFlag.Display,
+                            })
+                            .toPromise();
+                    }
+                    const buffer = await engine
+                        .saveAsCopy(pdfDocument)
+                        .toPromise();
+                    onReplaceDocument(buffer, fileName);
+                    notify(
+                        "Annotations flattened into the page content.",
+                        "success",
+                    );
+                } catch (error) {
+                    console.error(error);
+                    notify("The document could not be flattened.", "error");
+                }
+            },
+        });
+    }, [
+        annotation,
+        annotationState.hasPendingChanges,
+        fileName,
+        notify,
+        onReplaceDocument,
+        pdfDocument,
+        registry,
+        setDialog,
+    ]);
+    const exportAnnotationsJson = React.useCallback(() => {
+        if (!annotation) return;
+        annotation.exportAnnotations().wait(
+            (items) => {
+                downloadBlob(
+                    new Blob(
+                        [
+                            JSON.stringify(
+                                serializeAnnotationItems(items),
+                                null,
+                                2,
+                            ),
+                        ],
+                        {
+                            type: "application/json",
+                        },
+                    ),
+                    `${fileName.replace(/\.pdf$/i, "")}-annotations.json`,
+                );
+                notify(
+                    `Exported ${items.length} annotation${items.length === 1 ? "" : "s"}.`,
+                    "success",
+                );
+            },
+            () => notify("The annotations could not be exported.", "error"),
+        );
+    }, [annotation, fileName, notify]);
+    const importAnnotationsFile = React.useCallback(
+        async (file: File) => {
+            if (!annotation) return;
+            try {
+                const items = deserializeAnnotationItems(
+                    JSON.parse(await file.text()),
+                );
+                annotation.importAnnotations(items);
+                notify(
+                    `Imported ${items.length} annotation${items.length === 1 ? "" : "s"}.`,
+                    "success",
+                );
+            } catch {
+                notify("The file is not a valid annotation export.", "error");
+            }
+        },
+        [annotation, notify],
+    );
+    return {
+        downloadDocument,
+        getDocumentBuffer,
+        importAnnotationsFile,
+        flattenDocument,
+        exportAnnotationsJson,
+    };
+}
+
+type usePdfEditorEventsProps = {
+    controlsDisabled: boolean;
+    activePage: number;
+    onActivePageChange: ((pageNumber: number) => void) | undefined;
+    onAnnotationEvent: ((event: AnnotationEvent) => void) | undefined;
+    onAnnotationsChange:
+        | ((items: AnnotationTransferItem[]) => void)
+        | undefined;
+    onFormValuesChange: ((values: Record<string, string>) => void) | undefined;
+    onRedactionsApplied: (() => void) | undefined;
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    formScope: import("@embedpdf/plugin-form").FormScope | null;
+    redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
+    notify: (message: string, tone?: PdfEditorNoticeTone) => void;
+};
+function usePdfEditorEvents({
+    controlsDisabled,
+    activePage,
+    onActivePageChange,
+    onAnnotationEvent,
+    onAnnotationsChange,
+    onFormValuesChange,
+    onRedactionsApplied,
+    annotation,
+    formScope,
+    redaction,
+    notify,
+}: usePdfEditorEventsProps) {
+    React.useEffect(() => {
+        if (!controlsDisabled && activePage > 0)
+            onActivePageChange?.(activePage);
+    }, [activePage, controlsDisabled, onActivePageChange]);
+    const onAnnotationEventRef = React.useRef(onAnnotationEvent);
+    const onAnnotationsChangeRef = React.useRef(onAnnotationsChange);
+    const onFormValuesChangeRef = React.useRef(onFormValuesChange);
+    const onRedactionsAppliedRef = React.useRef(onRedactionsApplied);
+    React.useEffect(() => {
+        onAnnotationEventRef.current = onAnnotationEvent;
+        onAnnotationsChangeRef.current = onAnnotationsChange;
+        onFormValuesChangeRef.current = onFormValuesChange;
+        onRedactionsAppliedRef.current = onRedactionsApplied;
+    });
+    React.useEffect(() => {
+        if (!annotation) return;
+        let timeout: number | null = null;
+        const unsubscribe = annotation.onAnnotationEvent((event) => {
+            onAnnotationEventRef.current?.(event);
+            if (!onAnnotationsChangeRef.current) return;
+            if (event.type === "loaded" || !event.committed) return;
+            if (timeout !== null) window.clearTimeout(timeout);
+            timeout = window.setTimeout(() => {
+                timeout = null;
+                annotation.exportAnnotations().wait((items) => {
+                    onAnnotationsChangeRef.current?.(items);
+                }, noop);
+            }, 400);
+        });
+        return () => {
+            if (timeout !== null) window.clearTimeout(timeout);
+            unsubscribe();
+        };
+    }, [annotation]);
+    React.useEffect(() => {
+        if (!formScope) return;
+        return formScope.onFieldValueChange(() => {
+            onFormValuesChangeRef.current?.(formScope.getFormValues());
+        });
+    }, [formScope]);
+    React.useEffect(() => {
+        if (!redaction) return;
+        return redaction.onRedactionEvent((event) => {
+            if (event.type !== "commit") return;
+            if (event.success) {
+                notify(
+                    "Redactions applied. The content was removed from the document.",
+                    "success",
+                );
+                onRedactionsAppliedRef.current?.();
+            } else {
+                notify("The redactions could not be applied.", "error");
+            }
+        });
+    }, [notify, redaction]);
+    return {};
+}
+
+type usePdfEditorToolModeProps = {
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    redactionState: import("@embedpdf/plugin-redaction").RedactionDocumentState;
+    redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
+    isPanning: boolean;
+    pan: import("@embedpdf/plugin-pan").PanScope | null;
+    captureState: import("@embedpdf/plugin-capture").CaptureDocumentState;
+    capture: import("@embedpdf/plugin-capture").CaptureScope | null;
+    zoomState: import("@embedpdf/plugin-zoom").ZoomDocumentState;
+    zoom: import("@embedpdf/plugin-zoom").ZoomScope | null;
+    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
+    modeRef: React.RefObject<PdfEditorMode>;
+    setModeState: React.Dispatch<React.SetStateAction<PdfEditorMode>>;
+    onModeChange: ((mode: PdfEditorMode) => void) | undefined;
+    setRightPanel: React.Dispatch<
+        React.SetStateAction<PdfEditorRightPanel | null>
+    >;
+    mode: PdfEditorMode;
+    formDesignMode: boolean;
+    setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
+};
+function usePdfEditorToolMode({
+    annotation,
+    redactionState,
+    redaction,
+    isPanning,
+    pan,
+    captureState,
+    capture,
+    zoomState,
+    zoom,
+    annotationState,
+    modeRef,
+    setModeState,
+    onModeChange,
+    setRightPanel,
+    mode,
+    formDesignMode,
+    setFormDesignMode,
+}: usePdfEditorToolModeProps) {
+    const deactivateTools = React.useCallback(() => {
+        annotation?.setActiveTool(null);
+        if (redactionState.isRedacting) redaction?.endRedact();
+        if (isPanning) pan?.disablePan();
+        if (captureState.isMarqueeCaptureActive)
+            capture?.disableMarqueeCapture();
+        if (zoomState.isMarqueeZoomActive) zoom?.disableMarqueeZoom();
+    }, [
+        annotation,
+        capture,
+        captureState.isMarqueeCaptureActive,
+        isPanning,
+        pan,
+        redaction,
+        redactionState.isRedacting,
+        zoom,
+        zoomState.isMarqueeZoomActive,
+    ]);
+    const setActiveTool = React.useCallback(
+        (toolId: string | null) => {
+            if (!annotation) return;
+            if (isPanning) pan?.disablePan();
+            if (captureState.isMarqueeCaptureActive)
+                capture?.disableMarqueeCapture();
+            if (zoomState.isMarqueeZoomActive) zoom?.disableMarqueeZoom();
+            if (redactionState.isRedacting) redaction?.endRedact();
+            annotation.setActiveTool(
+                toolId !== null && annotationState.activeToolId === toolId
+                    ? null
+                    : toolId,
+            );
+        },
+        [
+            annotation,
+            annotationState.activeToolId,
+            capture,
+            captureState.isMarqueeCaptureActive,
+            isPanning,
+            pan,
+            redaction,
+            redactionState.isRedacting,
+            zoom,
+            zoomState.isMarqueeZoomActive,
+        ],
+    );
+    const setMode = React.useCallback(
+        (nextMode: PdfEditorMode) => {
+            if (modeRef.current !== nextMode) {
+                modeRef.current = nextMode;
+                setModeState(nextMode);
+                onModeChange?.(nextMode);
+            }
+            const defaultPanel: Record<
+                PdfEditorMode,
+                PdfEditorRightPanel | null
+            > = {
+                view: null,
+                annotate: "properties",
+                sign: "signatures",
+                forms: "forms",
+                redact: "redactions",
+            };
+            const panel = defaultPanel[nextMode];
+            if (panel) setRightPanel(panel);
+            else setRightPanel(null);
+        },
+        [onModeChange, modeRef, setModeState, setRightPanel],
+    );
+    React.useEffect(() => {
+        deactivateTools();
+        annotation?.deselectAnnotation();
+        // Only react to mode changes here; tool state is otherwise managed by the toolbar.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mode]);
+    React.useEffect(() => {
+        annotation?.setLocked(
+            mode === "forms" && formDesignMode
+                ? { type: LockModeType.None }
+                : { type: LockModeType.Include, categories: ["form"] },
+        );
+    }, [annotation, formDesignMode, mode]);
+    React.useEffect(() => {
+        if (mode !== "forms" && formDesignMode) setFormDesignMode(false);
+    }, [formDesignMode, mode, setFormDesignMode]);
+    return { setMode, deactivateTools, setActiveTool };
+}
+
+type PdfEditorModeRibbonProps = {
+    features: Required<PdfEditorFeatureFlags>;
+    permissions: import("@embedpdf/core/react").DocumentPermissions;
+    activeToolId: string | null;
+    isPanning: boolean;
+    captureState: import("@embedpdf/plugin-capture").CaptureDocumentState;
+    zoomState: import("@embedpdf/plugin-zoom").ZoomDocumentState;
+    redactionState: import("@embedpdf/plugin-redaction").RedactionDocumentState;
+    deactivateTools: () => void;
+    setActiveTool: (toolId: string | null) => void;
+    mode: PdfEditorMode;
+    pan: import("@embedpdf/plugin-pan").PanScope | null;
+    zoom: import("@embedpdf/plugin-zoom").ZoomScope | null;
+    capture: import("@embedpdf/plugin-capture").CaptureScope | null;
+    spreadMode: SpreadMode;
+    controlsDisabled: boolean;
+    spread: import("@embedpdf/plugin-spread").SpreadScope | null;
+    horizontalScroll: boolean;
+    setHorizontalScroll: React.Dispatch<React.SetStateAction<boolean>>;
+    scrollCapability: Readonly<
+        import("@embedpdf/plugin-scroll").ScrollCapability
+    > | null;
+    documentId: string;
+    rightPanel: PdfEditorRightPanel | null;
+    toggleRightPanel: (panel: PdfEditorRightPanel) => void;
+    activeTool:
+        | (import("@embedpdf/plugin-annotation").AnnotationToolRecord & {
+              id: string;
+              name: string;
+              labelKey?: string;
+              categories?: string[];
+              matchScore: (annotation: PdfAnnotationObject) => number;
+              defaults:
+                  | Partial<import("@embedpdf/models").PdfInkAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfTextAnnoObject>
+                  | Partial<PdfLinkAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfPolygonAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfPolylineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfHighlightAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfLineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfWidgetAnnoObject>
+                  | Partial<
+                        import("@embedpdf/models").PdfFileAttachmentAnnoObject
+                    >
+                  | Partial<import("@embedpdf/models").PdfStampAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfSquareAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfCircleAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfSquigglyAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfUnderlineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfStrikeOutAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfCaretAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfFreeTextAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfRedactAnnoObject>
+                  | Partial<
+                        import("@embedpdf/models").PdfUnsupportedAnnoObject
+                    >;
+              interaction: {
+                  mode?: string;
+                  exclusive: boolean;
+                  cursor?: string;
+                  textSelection?: boolean;
+                  showSelectionRects?: boolean;
+                  isDraggable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isResizable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isRotatable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  lockAspectRatio?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  lockGroupAspectRatio?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupDraggable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupResizable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupRotatable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+              };
+              behavior?:
+                  | ({
+                        deactivateToolAfterCreate?: boolean;
+                        selectAfterCreate?: boolean;
+                        editAfterCreate?: boolean;
+                        useAppearanceStream?: boolean;
+                        showGhost?: boolean;
+                    } & { insertUpright?: boolean })
+                  | undefined;
+              pointerHandler?:
+                  | import("@embedpdf/plugin-annotation").HandlerFactory<
+                        PdfAnnotationObject,
+                        string
+                    >
+                  | undefined;
+              selectionHandler?:
+                  | import("@embedpdf/plugin-annotation").SelectionHandlerFactory<PdfAnnotationObject>
+                  | undefined;
+              transform?:
+                  | import("@embedpdf/plugin-annotation").PatchFunction<PdfAnnotationObject>
+                  | undefined;
+          } & {
+              clickBehavior?:
+                  | import("@embedpdf/plugin-annotation").ShapeClickBehavior
+                  | import("@embedpdf/plugin-annotation").FreeTextClickBehavior
+                  | import("@embedpdf/plugin-annotation").LineClickBehavior
+                  | undefined;
+          })
+        | null
+        | undefined;
+    activeToolColorKey: "color" | "fontColor" | "strokeColor" | null;
+    activeToolColor: string | null;
+    annotationCapability: Readonly<
+        import("@embedpdf/plugin-annotation").AnnotationCapability<
+            import("@embedpdf/plugin-annotation").AnnotationToolMap
+        >
+    > | null;
+    selectedAnnotations: import("@embedpdf/plugin-annotation").TrackedAnnotation<PdfAnnotationObject>[];
+    deleteSelectedAnnotations: () => void;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    formDesignMode: boolean;
+    setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
+    redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
+    applyAllRedactions: () => void;
+};
+function PdfEditorModeRibbon({
+    features,
+    permissions,
+    activeToolId,
+    isPanning,
+    captureState,
+    zoomState,
+    redactionState,
+    deactivateTools,
+    setActiveTool,
+    mode,
+    pan,
+    zoom,
+    capture,
+    spreadMode,
+    controlsDisabled,
+    spread,
+    horizontalScroll,
+    setHorizontalScroll,
+    scrollCapability,
+    documentId,
+    rightPanel,
+    toggleRightPanel,
+    activeTool,
+    activeToolColorKey,
+    activeToolColor,
+    annotationCapability,
+    selectedAnnotations,
+    deleteSelectedAnnotations,
+    setDialog,
+    annotationState,
+    annotation,
+    formDesignMode,
+    setFormDesignMode,
+    redaction,
+    applyAllRedactions,
+}: PdfEditorModeRibbonProps) {
+    const canAnnotate = features.annotate && permissions.canModifyAnnotations;
+    const canRedact = features.redact && permissions.canModifyContents;
+    const canDesignForms = features.forms && permissions.canModifyAnnotations;
+    const selectToolButton = (
+        <PdfEditorToolButton
+            label="Select"
+            shortcut="V"
+            active={
+                !activeToolId &&
+                !isPanning &&
+                !captureState.isMarqueeCaptureActive &&
+                !zoomState.isMarqueeZoomActive &&
+                !redactionState.isRedacting
+            }
+            onClick={deactivateTools}
+        >
+            <CursorGlyph className="size-4" />
+        </PdfEditorToolButton>
+    );
+    const renderToolButton = (
+        tool: {
+            id: string;
+            label: string;
+            glyph: PdfEditorGlyph;
+            hint?: string;
+        },
+        disabled: boolean,
+    ) => {
+        const Glyph = tool.glyph;
+        return (
+            <PdfEditorToolButton
+                key={tool.id}
+                label={tool.hint ? `${tool.label} · ${tool.hint}` : tool.label}
+                active={activeToolId === tool.id}
+                disabled={disabled}
+                onClick={() => setActiveTool(tool.id)}
+            >
+                <Glyph className="size-4" />
+            </PdfEditorToolButton>
+        );
+    };
+    let ribbon: React.ReactNode = null;
+    if (mode === "view") {
+        ribbon = (
+            <PdfViewModeCommands
+                selectToolButton={selectToolButton}
+                isPanning={isPanning}
+                pan={pan}
+                zoomState={zoomState}
+                zoom={zoom}
+                features={features}
+                captureState={captureState}
+                capture={capture}
+                spreadMode={spreadMode}
+                controlsDisabled={controlsDisabled}
+                spread={spread}
+                horizontalScroll={horizontalScroll}
+                setHorizontalScroll={setHorizontalScroll}
+                scrollCapability={scrollCapability}
+                documentId={documentId}
+            />
+        );
+    } else if (mode === "annotate") {
+        ribbon = (
+            <PdfAnnotateModeCommands
+                selectToolButton={selectToolButton}
+                renderToolButton={renderToolButton}
+                canAnnotate={canAnnotate}
+                features={features}
+                rightPanel={rightPanel}
+                toggleRightPanel={toggleRightPanel}
+                activeTool={activeTool}
+                activeToolColorKey={activeToolColorKey}
+                activeToolColor={activeToolColor}
+                annotationCapability={annotationCapability}
+                selectedAnnotations={selectedAnnotations}
+                deleteSelectedAnnotations={deleteSelectedAnnotations}
+            />
+        );
+    } else if (mode === "sign") {
+        ribbon = (
+            <>
+                {selectToolButton}
+                <PdfEditorToolbarSeparator />
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!canAnnotate}
+                    onClick={() => setDialog({ type: "signature" })}
+                >
+                    <PlusGlyph className="size-4" />
+                    Create signature
+                </Button>
+                <PdfEditorToolButton
+                    label="Saved signatures"
+                    active={rightPanel === "signatures"}
+                    onClick={() => toggleRightPanel("signatures")}
+                >
+                    <SignatureGlyph className="size-4" />
+                </PdfEditorToolButton>
+                <PdfEditorToolbarSeparator />
+                {renderToolButton(
+                    {
+                        id: "freeText",
+                        label: "Text box",
+                        glyph: TextGlyph,
+                        hint: "Click to add text",
+                    },
+                    !canAnnotate,
+                )}
+                <PdfEditorToolButton
+                    label="Date · Click to add today's date"
+                    disabled={!canAnnotate}
+                    active={
+                        activeToolId === "freeText" &&
+                        Boolean(annotationState.activeToolContext?.date)
+                    }
+                    onClick={() => {
+                        if (!annotation) return;
+                        annotationCapability?.setToolDefaults("freeText", {
+                            contents: new Date().toLocaleDateString(),
+                        });
+                        annotation.setActiveTool("freeText", { date: true });
+                    }}
+                >
+                    <FileTextGlyph className="size-4" />
+                </PdfEditorToolButton>
+                {renderToolButton(
+                    {
+                        id: "ink",
+                        label: "Draw",
+                        glyph: EditGlyph,
+                        hint: "Sign by hand",
+                    },
+                    !canAnnotate,
+                )}
+            </>
+        );
+    } else if (mode === "forms") {
+        ribbon = (
+            <PdfFormsModeCommands
+                selectToolButton={selectToolButton}
+                formDesignMode={formDesignMode}
+                setFormDesignMode={setFormDesignMode}
+                canDesignForms={canDesignForms}
+                renderToolButton={renderToolButton}
+                selectedAnnotations={selectedAnnotations}
+                deleteSelectedAnnotations={deleteSelectedAnnotations}
+                rightPanel={rightPanel}
+                toggleRightPanel={toggleRightPanel}
+            />
+        );
+    } else if (mode === "redact") {
+        const activeType = redactionState.activeType;
+        const pendingCount = redactionState.pendingCount;
+        ribbon = (
+            <PdfRedactModeCommands
+                selectToolButton={selectToolButton}
+                activeType={activeType}
+                canRedact={canRedact}
+                deactivateTools={deactivateTools}
+                redaction={redaction}
+                pendingCount={pendingCount}
+                applyAllRedactions={applyAllRedactions}
+                rightPanel={rightPanel}
+                toggleRightPanel={toggleRightPanel}
+            />
+        );
+    }
+    return ribbon;
+}
+
+type PdfRedactModeCommandsProps = {
+    selectToolButton: React.JSX.Element;
+    activeType: RedactionMode | null;
+    canRedact: boolean;
+    deactivateTools: () => void;
+    redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
+    pendingCount: number;
+    applyAllRedactions: () => void;
+    rightPanel: PdfEditorRightPanel | null;
+    toggleRightPanel: (panel: PdfEditorRightPanel) => void;
+};
+function PdfRedactModeCommands({
+    selectToolButton,
+    activeType,
+    canRedact,
+    deactivateTools,
+    redaction,
+    pendingCount,
+    applyAllRedactions,
+    rightPanel,
+    toggleRightPanel,
+}: PdfRedactModeCommandsProps) {
+    return (
+        <>
+            {selectToolButton}
+            <PdfEditorToolbarSeparator />
+            <PdfEditorToolButton
+                label="Redact · Select text or drag an area"
+                active={activeType === RedactionMode.Redact}
+                disabled={!canRedact}
+                onClick={() => {
+                    deactivateTools();
+                    if (activeType !== RedactionMode.Redact)
+                        redaction?.enableRedact();
+                }}
+            >
+                <EyeOffGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Mark text"
+                active={activeType === RedactionMode.RedactSelection}
+                disabled={!canRedact}
+                onClick={() => {
+                    deactivateTools();
+                    if (activeType !== RedactionMode.RedactSelection)
+                        redaction?.enableRedactSelection();
+                }}
+            >
+                <StrikethroughGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Mark area"
+                active={activeType === RedactionMode.MarqueeRedact}
+                disabled={!canRedact}
+                onClick={() => {
+                    deactivateTools();
+                    if (activeType !== RedactionMode.MarqueeRedact)
+                        redaction?.enableMarqueeRedact();
+                }}
+            >
+                <RedactAreaGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolbarSeparator />
+            <Badge
+                variant={pendingCount > 0 ? "secondary" : "outline"}
+                className="me-1 tabular-nums"
+            >
+                {pendingCount} pending
+            </Badge>
+            <Button
+                type="button"
+                size="sm"
+                disabled={!canRedact || pendingCount === 0}
+                onClick={applyAllRedactions}
+            >
+                Apply all
+            </Button>
+            <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={pendingCount === 0}
+                onClick={() => redaction?.clearPending()}
+            >
+                Clear
+            </Button>
+            <div className="ml-auto flex items-center gap-0.5">
+                <PdfEditorToolButton
+                    label="Redactions"
+                    active={rightPanel === "redactions"}
+                    onClick={() => toggleRightPanel("redactions")}
+                >
+                    <EyeOffGlyph className="size-4" />
+                </PdfEditorToolButton>
+                <PdfEditorToolButton
+                    label="Properties"
+                    active={rightPanel === "properties"}
+                    onClick={() => toggleRightPanel("properties")}
+                >
+                    <SlidersGlyph className="size-4" />
+                </PdfEditorToolButton>
+            </div>
+        </>
+    );
+}
+
+type PdfFormsModeCommandsProps = {
+    selectToolButton: React.JSX.Element;
+    formDesignMode: boolean;
+    setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
+    canDesignForms: boolean;
+    renderToolButton: (
+        tool: {
+            id: string;
+            label: string;
+            glyph: PdfEditorGlyph;
+            hint?: string;
+        },
+        disabled: boolean,
+    ) => React.JSX.Element;
+    selectedAnnotations: import("@embedpdf/plugin-annotation").TrackedAnnotation<PdfAnnotationObject>[];
+    deleteSelectedAnnotations: () => void;
+    rightPanel: PdfEditorRightPanel | null;
+    toggleRightPanel: (panel: PdfEditorRightPanel) => void;
+};
+function PdfFormsModeCommands({
+    selectToolButton,
+    formDesignMode,
+    setFormDesignMode,
+    canDesignForms,
+    renderToolButton,
+    selectedAnnotations,
+    deleteSelectedAnnotations,
+    rightPanel,
+    toggleRightPanel,
+}: PdfFormsModeCommandsProps) {
+    return (
+        <>
+            {selectToolButton}
+            <PdfEditorToolbarSeparator />
+            <div
+                role="group"
+                aria-label="Form mode"
+                className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
+            >
+                <Button
+                    type="button"
+                    size="xs"
+                    variant={formDesignMode ? "ghost" : "default"}
+                    aria-pressed={!formDesignMode}
+                    onClick={() => setFormDesignMode(false)}
+                >
+                    Fill
+                </Button>
+                <Button
+                    type="button"
+                    size="xs"
+                    variant={formDesignMode ? "default" : "ghost"}
+                    aria-pressed={formDesignMode}
+                    disabled={!canDesignForms}
+                    onClick={() => setFormDesignMode(true)}
+                >
+                    Design
+                </Button>
+            </div>
+            {formDesignMode ? (
+                <>
+                    <PdfEditorToolbarSeparator />
+                    {PDF_EDITOR_FORM_TOOLS.map((tool) =>
+                        renderToolButton(tool, !canDesignForms),
+                    )}
+                </>
+            ) : null}
+            <div className="ml-auto flex items-center gap-0.5">
+                <PdfEditorToolButton
+                    label="Delete selected"
+                    shortcut="Delete"
+                    disabled={
+                        selectedAnnotations.length === 0 || !formDesignMode
+                    }
+                    onClick={deleteSelectedAnnotations}
+                >
+                    <TrashGlyph className="size-4" />
+                </PdfEditorToolButton>
+                <PdfEditorToolButton
+                    label="Form fields"
+                    active={rightPanel === "forms"}
+                    onClick={() => toggleRightPanel("forms")}
+                >
+                    <TextFieldGlyph className="size-4" />
+                </PdfEditorToolButton>
+                <PdfEditorToolButton
+                    label="Properties"
+                    active={rightPanel === "properties"}
+                    onClick={() => toggleRightPanel("properties")}
+                >
+                    <SlidersGlyph className="size-4" />
+                </PdfEditorToolButton>
+            </div>
+        </>
+    );
+}
+
+type PdfAnnotateModeCommandsProps = {
+    selectToolButton: React.JSX.Element;
+    renderToolButton: (
+        tool: {
+            id: string;
+            label: string;
+            glyph: PdfEditorGlyph;
+            hint?: string;
+        },
+        disabled: boolean,
+    ) => React.JSX.Element;
+    canAnnotate: boolean;
+    features: Required<PdfEditorFeatureFlags>;
+    rightPanel: PdfEditorRightPanel | null;
+    toggleRightPanel: (panel: PdfEditorRightPanel) => void;
+    activeTool:
+        | (import("@embedpdf/plugin-annotation").AnnotationToolRecord & {
+              id: string;
+              name: string;
+              labelKey?: string;
+              categories?: string[];
+              matchScore: (annotation: PdfAnnotationObject) => number;
+              defaults:
+                  | Partial<import("@embedpdf/models").PdfInkAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfTextAnnoObject>
+                  | Partial<PdfLinkAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfPolygonAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfPolylineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfHighlightAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfLineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfWidgetAnnoObject>
+                  | Partial<
+                        import("@embedpdf/models").PdfFileAttachmentAnnoObject
+                    >
+                  | Partial<import("@embedpdf/models").PdfStampAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfSquareAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfCircleAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfSquigglyAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfUnderlineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfStrikeOutAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfCaretAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfFreeTextAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfRedactAnnoObject>
+                  | Partial<
+                        import("@embedpdf/models").PdfUnsupportedAnnoObject
+                    >;
+              interaction: {
+                  mode?: string;
+                  exclusive: boolean;
+                  cursor?: string;
+                  textSelection?: boolean;
+                  showSelectionRects?: boolean;
+                  isDraggable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isResizable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isRotatable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  lockAspectRatio?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  lockGroupAspectRatio?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupDraggable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupResizable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupRotatable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+              };
+              behavior?:
+                  | ({
+                        deactivateToolAfterCreate?: boolean;
+                        selectAfterCreate?: boolean;
+                        editAfterCreate?: boolean;
+                        useAppearanceStream?: boolean;
+                        showGhost?: boolean;
+                    } & { insertUpright?: boolean })
+                  | undefined;
+              pointerHandler?:
+                  | import("@embedpdf/plugin-annotation").HandlerFactory<
+                        PdfAnnotationObject,
+                        string
+                    >
+                  | undefined;
+              selectionHandler?:
+                  | import("@embedpdf/plugin-annotation").SelectionHandlerFactory<PdfAnnotationObject>
+                  | undefined;
+              transform?:
+                  | import("@embedpdf/plugin-annotation").PatchFunction<PdfAnnotationObject>
+                  | undefined;
+          } & {
+              clickBehavior?:
+                  | import("@embedpdf/plugin-annotation").ShapeClickBehavior
+                  | import("@embedpdf/plugin-annotation").FreeTextClickBehavior
+                  | import("@embedpdf/plugin-annotation").LineClickBehavior
+                  | undefined;
+          })
+        | null
+        | undefined;
+    activeToolColorKey: "strokeColor" | "color" | "fontColor" | null;
+    activeToolColor: string | null;
+    annotationCapability: Readonly<
+        import("@embedpdf/plugin-annotation").AnnotationCapability<
+            import("@embedpdf/plugin-annotation").AnnotationToolMap
+        >
+    > | null;
+    selectedAnnotations: import("@embedpdf/plugin-annotation").TrackedAnnotation<PdfAnnotationObject>[];
+    deleteSelectedAnnotations: () => void;
+};
+function PdfAnnotateModeCommands({
+    selectToolButton,
+    renderToolButton,
+    canAnnotate,
+    features,
+    rightPanel,
+    toggleRightPanel,
+    activeTool,
+    activeToolColorKey,
+    activeToolColor,
+    annotationCapability,
+    selectedAnnotations,
+    deleteSelectedAnnotations,
+}: PdfAnnotateModeCommandsProps) {
+    return (
+        <>
+            {selectToolButton}
+            {PDF_EDITOR_ANNOTATION_TOOL_GROUPS.map((group) => (
+                <React.Fragment key={group.id}>
+                    <PdfEditorToolbarSeparator />
+                    {group.tools.map((tool) =>
+                        renderToolButton(tool, !canAnnotate),
+                    )}
+                </React.Fragment>
+            ))}
+            {features.stamps ? (
+                <PdfEditorToolButton
+                    label="Rubber stamps"
+                    active={rightPanel === "stamps"}
+                    disabled={!canAnnotate}
+                    onClick={() => toggleRightPanel("stamps")}
+                >
+                    <StampGlyph className="size-4" />
+                </PdfEditorToolButton>
+            ) : null}
+            {activeTool && activeToolColorKey && activeToolColor ? (
+                <>
+                    <PdfEditorToolbarSeparator />
+                    <ColorPicker
+                        label={`${activeTool.name} color`}
+                        icon={PaletteGlyph}
+                        color={activeToolColor}
+                        onChange={(color) =>
+                            annotationCapability?.setToolDefaults(
+                                activeTool.id,
+                                {
+                                    [activeToolColorKey]: color,
+                                },
+                            )
+                        }
+                    />
+                </>
+            ) : null}
+            <div className="ml-auto flex items-center gap-0.5">
+                <PdfEditorToolButton
+                    label="Delete selected"
+                    shortcut="Delete"
+                    disabled={selectedAnnotations.length === 0}
+                    onClick={deleteSelectedAnnotations}
+                >
+                    <TrashGlyph className="size-4" />
+                </PdfEditorToolButton>
+                {features.comments ? (
+                    <PdfEditorToolButton
+                        label="Comments"
+                        active={rightPanel === "comments"}
+                        onClick={() => toggleRightPanel("comments")}
+                    >
+                        <CommentsGlyph className="size-4" />
+                    </PdfEditorToolButton>
+                ) : null}
+                <PdfEditorToolButton
+                    label="Properties"
+                    active={rightPanel === "properties"}
+                    onClick={() => toggleRightPanel("properties")}
+                >
+                    <SlidersGlyph className="size-4" />
+                </PdfEditorToolButton>
+            </div>
+        </>
+    );
+}
+
+type PdfViewModeCommandsProps = {
+    selectToolButton: React.JSX.Element;
+    isPanning: boolean;
+    pan: import("@embedpdf/plugin-pan").PanScope | null;
+    zoomState: import("@embedpdf/plugin-zoom").ZoomDocumentState;
+    zoom: import("@embedpdf/plugin-zoom").ZoomScope | null;
+    features: Required<PdfEditorFeatureFlags>;
+    captureState: import("@embedpdf/plugin-capture").CaptureDocumentState;
+    capture: import("@embedpdf/plugin-capture").CaptureScope | null;
+    spreadMode: SpreadMode;
+    controlsDisabled: boolean;
+    spread: import("@embedpdf/plugin-spread").SpreadScope | null;
+    horizontalScroll: boolean;
+    setHorizontalScroll: React.Dispatch<React.SetStateAction<boolean>>;
+    scrollCapability: Readonly<
+        import("@embedpdf/plugin-scroll").ScrollCapability
+    > | null;
+    documentId: string;
+};
+function PdfViewModeCommands({
+    selectToolButton,
+    isPanning,
+    pan,
+    zoomState,
+    zoom,
+    features,
+    captureState,
+    capture,
+    spreadMode,
+    controlsDisabled,
+    spread,
+    horizontalScroll,
+    setHorizontalScroll,
+    scrollCapability,
+    documentId,
+}: PdfViewModeCommandsProps) {
+    return (
+        <>
+            {selectToolButton}
+            <PdfEditorToolButton
+                label="Hand tool"
+                shortcut="H"
+                active={isPanning}
+                onClick={() => pan?.togglePan()}
+            >
+                <HandGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Zoom to area"
+                active={zoomState.isMarqueeZoomActive}
+                onClick={() => zoom?.toggleMarqueeZoom()}
+            >
+                <MarqueeZoomGlyph className="size-4" />
+            </PdfEditorToolButton>
+            {features.capture ? (
+                <PdfEditorToolButton
+                    label="Capture area as image"
+                    active={captureState.isMarqueeCaptureActive}
+                    onClick={() => capture?.toggleMarqueeCapture()}
+                >
+                    <CameraGlyph className="size-4" />
+                </PdfEditorToolButton>
+            ) : null}
+            <PdfEditorToolbarSeparator />
+            <Select
+                items={SPREAD_MODE_OPTIONS}
+                value={spreadMode}
+                disabled={controlsDisabled}
+                modal={false}
+                onValueChange={(value) =>
+                    spread?.setSpreadMode(String(value) as SpreadMode)
+                }
+            >
+                <SelectTrigger
+                    size="sm"
+                    className="w-33"
+                    aria-label="Page layout"
+                >
+                    <BookOpenGlyph className="size-4 text-muted-foreground" />
+                    <SelectValue placeholder="Layout" />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                    {SPREAD_MODE_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+            <Select
+                items={SCROLL_DIRECTION_OPTIONS}
+                value={horizontalScroll ? "horizontal" : "vertical"}
+                disabled={controlsDisabled}
+                modal={false}
+                onValueChange={(value) => {
+                    const horizontal = value === "horizontal";
+                    setHorizontalScroll(horizontal);
+                    scrollCapability?.setScrollStrategy(
+                        horizontal
+                            ? ScrollStrategy.Horizontal
+                            : ScrollStrategy.Vertical,
+                        documentId,
+                    );
+                }}
+            >
+                <SelectTrigger
+                    size="sm"
+                    className="w-32"
+                    aria-label="Scroll direction"
+                >
+                    <SelectValue placeholder="Scroll" />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                    {SCROLL_DIRECTION_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </>
+    );
+}
+
+type PdfEditorPluginDialogsProps = {
+    features: Required<PdfEditorFeatureFlags>;
+    documentId: string;
+    dialog: PdfEditorDialogRequest | null;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+};
+function PdfEditorPluginDialogs({
+    features,
+    documentId,
+    dialog,
+    setDialog,
+}: PdfEditorPluginDialogsProps) {
+    return (
+        <>
+            {features.capture ? (
+                <PdfEditorCaptureDialog documentId={documentId} />
+            ) : null}
+            <PdfEditorPrintDialog
+                documentId={documentId}
+                open={dialog?.type === "print"}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
+            <PdfEditorSecurityDialog
+                documentId={documentId}
+                open={dialog?.type === "security"}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
+            <PdfEditorPropertiesDialog
+                documentId={documentId}
+                open={dialog?.type === "properties"}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
+            <PdfEditorShortcutsDialog
+                open={dialog?.type === "shortcuts"}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
+            <PdfEditorSignatureDialog
+                open={dialog?.type === "signature"}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
+            <PdfEditorLinkDialog
+                documentId={documentId}
+                open={dialog?.type === "link"}
+                source={dialog?.type === "link" ? dialog.source : "selection"}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
+            <PdfEditorConfirmDialog
+                open={dialog?.type === "confirm"}
+                title={dialog?.type === "confirm" ? dialog.title : ""}
+                description={
+                    dialog?.type === "confirm" ? dialog.description : undefined
+                }
+                confirmLabel={
+                    dialog?.type === "confirm" ? dialog.confirmLabel : undefined
+                }
+                destructive={
+                    dialog?.type === "confirm" ? dialog.destructive : false
+                }
+                onConfirm={() => {
+                    if (dialog?.type === "confirm") dialog.onConfirm();
+                }}
+                onOpenChange={(open) => {
+                    if (!open) setDialog(null);
+                }}
+            />
+        </>
+    );
+}
+
+type EditorDocumentWorkspaceProps = {
+    leftInline: boolean;
+    rightInline: boolean;
+    leftPanel: PdfEditorLeftPanel | null;
+    visibleLeftTabs: {
+        id: PdfEditorLeftPanel;
+        label: string;
+        glyph: PdfEditorGlyph;
+        feature: keyof PdfEditorFeatureFlags | null;
+    }[];
+    setLeftPanel: React.Dispatch<
+        React.SetStateAction<PdfEditorLeftPanel | null>
+    >;
+    controlsDisabled: boolean;
+    leftPanelContent: React.ReactNode;
+    rightPanel: PdfEditorRightPanel | null;
+    visibleRightTabs: {
+        id: PdfEditorRightPanel;
+        label: string;
+        glyph: PdfEditorGlyph;
+        feature: keyof PdfEditorFeatureFlags | null;
+    }[];
+    setRightPanel: React.Dispatch<
+        React.SetStateAction<PdfEditorRightPanel | null>
+    >;
+    rightPanelContent: React.ReactNode;
+    unavailableContent: React.ReactNode;
+    documentId: string;
+    viewportElementRef: React.RefObject<HTMLDivElement | null>;
+    renderPage: (page: PageLayout) => React.JSX.Element;
+};
+function EditorDocumentWorkspace({
+    leftInline,
+    rightInline,
+    leftPanel,
+    visibleLeftTabs,
+    setLeftPanel,
+    controlsDisabled,
+    leftPanelContent,
+    rightPanel,
+    visibleRightTabs,
+    setRightPanel,
+    rightPanelContent,
+    unavailableContent,
+    documentId,
+    viewportElementRef,
+    renderPage,
+}: EditorDocumentWorkspaceProps) {
+    return (
+        <PdfEditorWorkspace
+            leftInline={leftInline}
+            rightInline={rightInline}
+            left={
+                leftPanel !== null ? (
+                    <div className="flex h-full flex-col">
+                        <PanelTabStrip
+                            tabs={visibleLeftTabs}
+                            value={leftPanel}
+                            onChange={setLeftPanel}
+                            onClose={() => setLeftPanel(null)}
+                            label="Sidebar panels"
+                            disabled={controlsDisabled}
+                        />
+                        <div className="min-h-0 flex-1">
+                            {controlsDisabled ? null : leftPanelContent}
+                        </div>
+                    </div>
+                ) : null
+            }
+            right={
+                rightPanel !== null ? (
+                    <div className="flex h-full flex-col">
+                        <PanelTabStrip
+                            tabs={visibleRightTabs}
+                            value={rightPanel}
+                            onChange={setRightPanel}
+                            onClose={() => setRightPanel(null)}
+                            label="Detail panels"
+                            disabled={controlsDisabled}
+                        />
+                        <div className="min-h-0 flex-1 overflow-hidden">
+                            {controlsDisabled ? null : rightPanel ===
+                              "properties" ? (
+                                <PdfEditorScrollArea
+                                    className="h-full w-full"
+                                    scrollbarGutter={false}
+                                >
+                                    {rightPanelContent}
+                                </PdfEditorScrollArea>
+                            ) : (
+                                rightPanelContent
+                            )}
+                        </div>
+                    </div>
+                ) : null
+            }
+        >
+            {controlsDisabled ? (
+                unavailableContent
+            ) : (
+                <PdfEditorViewport
+                    documentId={documentId}
+                    className="relative h-full max-h-full min-h-0 min-w-0 flex-1"
+                >
+                    <PdfEditorViewportBridge
+                        viewportElementRef={viewportElementRef}
+                    />
+                    <GlobalPointerProvider documentId={documentId}>
+                        <Scroller
+                            documentId={documentId}
+                            renderPage={renderPage}
+                        />
+                    </GlobalPointerProvider>
+                    <CopyToClipboard />
+                </PdfEditorViewport>
+            )}
+        </PdfEditorWorkspace>
+    );
+}
+
+type PdfEditorToolbarProps = {
+    controlsDisabled: boolean;
+    compactToolbar: boolean;
+    leftPanel: PdfEditorLeftPanel | null;
+    toggleLeftPanel: (panel: PdfEditorLeftPanel) => void;
+    activePage: number;
+    numPages: number;
+    scrollToPage: (
+        pageNumber: number,
+        options?: { smooth?: boolean } | ScrollIntoViewOptions,
+    ) => void;
+    historyState: { canUndo: boolean; canRedo: boolean };
+    historyScope: import("@embedpdf/plugin-history").HistoryScope | null;
+    documentId: string;
+    rotate: import("@embedpdf/plugin-rotate").RotateScope | null;
+    searchOpen: boolean;
+    setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    rightPanel: PdfEditorRightPanel | null;
+    toggleRightPanel: (panel: PdfEditorRightPanel) => void;
+    toolbarActions: React.ReactNode;
+    showDownload: boolean;
+    isDownloading: boolean;
+    downloadDocument: (name?: string) => Promise<void>;
+    fileName: string;
+    showUpload: boolean;
+    uploadInputRef: React.RefObject<HTMLInputElement | null>;
+    features: Required<PdfEditorFeatureFlags>;
+    permissions: import("@embedpdf/core/react").DocumentPermissions;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+    capture: import("@embedpdf/plugin-capture").CaptureScope | null;
+    fullscreen: Readonly<
+        import("@embedpdf/plugin-fullscreen").FullscreenCapability
+    > | null;
+    fullscreenState: import("@embedpdf/plugin-fullscreen").FullscreenState;
+    flattenDocument: () => void;
+    exportAnnotationsJson: () => void;
+    annotationImportInputRef: React.RefObject<HTMLInputElement | null>;
+    spreadMode: SpreadMode;
+    spread: import("@embedpdf/plugin-spread").SpreadScope | null;
+    mode: PdfEditorMode;
+    setMode: (nextMode: PdfEditorMode) => void;
+    ribbon: React.JSX.Element;
+};
+function PdfEditorToolbar({
+    controlsDisabled,
+    compactToolbar,
+    leftPanel,
+    toggleLeftPanel,
+    activePage,
+    numPages,
+    scrollToPage,
+    historyState,
+    historyScope,
+    documentId,
+    rotate,
+    searchOpen,
+    setSearchOpen,
+    rightPanel,
+    toggleRightPanel,
+    toolbarActions,
+    showDownload,
+    isDownloading,
+    downloadDocument,
+    fileName,
+    showUpload,
+    uploadInputRef,
+    features,
+    permissions,
+    setDialog,
+    capture,
+    fullscreen,
+    fullscreenState,
+    flattenDocument,
+    exportAnnotationsJson,
+    annotationImportInputRef,
+    spreadMode,
+    spread,
+    mode,
+    setMode,
+    ribbon,
+}: PdfEditorToolbarProps) {
+    return (
+        <TooltipProvider delay={TOOLTIP_DELAY_MS}>
+            <fieldset disabled={controlsDisabled} className="contents">
+                <div
+                    data-slot="pdf-editor-toolbar"
+                    className={cn(
+                        "flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2",
+                        compactToolbar && "gap-0 px-0 py-0",
+                    )}
+                >
+                    <div
+                        className={cn(
+                            "flex min-w-0 items-center gap-2",
+                            compactToolbar && "w-full px-3 py-2",
+                        )}
+                    >
+                        <PdfEditorToolButton
+                            label="Pages sidebar"
+                            active={leftPanel !== null}
+                            disabled={controlsDisabled}
+                            onClick={() => toggleLeftPanel("thumbnails")}
+                        >
+                            <PanelLeftGlyph className="size-4" />
+                        </PdfEditorToolButton>
+                        <PdfEditorPageControl
+                            activePage={activePage}
+                            numPages={numPages}
+                            disabled={controlsDisabled}
+                            onPageChange={(pageNumber) =>
+                                scrollToPage(pageNumber)
+                            }
+                        />
+                    </div>
+                    <DocumentScrollArea
+                        orientation="horizontal"
+                        scrollFade
+                        scrollbarOverflowOnly
+                        className={cn(
+                            "min-w-0 flex-1",
+                            compactToolbar && "h-12 w-full flex-none border-t",
+                        )}
+                        viewportClassName={cn(compactToolbar && "px-3 py-2")}
+                    >
+                        <div
+                            className={cn(
+                                "flex w-max min-w-full items-center gap-1",
+                                compactToolbar
+                                    ? "justify-start"
+                                    : "justify-end",
+                            )}
+                        >
+                            <div className="flex items-center gap-0.5">
+                                <PdfEditorToolButton
+                                    label="Undo"
+                                    shortcut="mod+Z"
+                                    disabled={!historyState.canUndo}
+                                    onClick={() => historyScope?.undo()}
+                                >
+                                    <UndoGlyph className="size-4" />
+                                </PdfEditorToolButton>
+                                <PdfEditorToolButton
+                                    label="Redo"
+                                    shortcut="mod+shift+Z"
+                                    disabled={!historyState.canRedo}
+                                    onClick={() => historyScope?.redo()}
+                                >
+                                    <RedoGlyph className="size-4" />
+                                </PdfEditorToolButton>
+                            </div>
+                            <PdfEditorToolbarSeparator />
+                            <PdfEditorZoomControl
+                                documentId={documentId}
+                                disabled={controlsDisabled}
+                            />
+                            <PdfEditorToolbarSeparator />
+                            <div className="flex items-center gap-0.5">
+                                <PdfEditorToolButton
+                                    label="Rotate counterclockwise"
+                                    disabled={controlsDisabled}
+                                    onClick={() => rotate?.rotateBackward()}
+                                >
+                                    <RotateGlyph className="size-4 -scale-x-100" />
+                                </PdfEditorToolButton>
+                                <PdfEditorToolButton
+                                    label="Rotate clockwise"
+                                    disabled={controlsDisabled}
+                                    onClick={() => rotate?.rotateForward()}
+                                >
+                                    <RotateGlyph className="size-4" />
+                                </PdfEditorToolButton>
+                            </div>
+                            <PdfEditorToolbarSeparator />
+                            <PdfEditorSearchControl
+                                documentId={documentId}
+                                disabled={controlsDisabled}
+                                open={searchOpen}
+                                onOpenChange={setSearchOpen}
+                            />
+                            <PdfEditorToolButton
+                                label="Details panel"
+                                active={rightPanel !== null}
+                                disabled={controlsDisabled}
+                                onClick={() => toggleRightPanel("properties")}
+                            >
+                                <PanelRightGlyph className="size-4" />
+                            </PdfEditorToolButton>
+                            {toolbarActions ? (
+                                <>
+                                    <PdfEditorToolbarSeparator />
+                                    {toolbarActions}
+                                </>
+                            ) : null}
+                            <PdfEditorToolbarSeparator />
+                            {showDownload ? (
+                                <PdfEditorToolButton
+                                    label="Download"
+                                    shortcut="mod+S"
+                                    disabled={controlsDisabled || isDownloading}
+                                    onClick={() => void downloadDocument()}
+                                >
+                                    {isDownloading ? (
+                                        <InlineSpinner className="size-4" />
+                                    ) : (
+                                        <DownloadGlyph className="size-4" />
+                                    )}
+                                </PdfEditorToolButton>
+                            ) : null}
+                            <PdfEditorFileMenu
+                                fileName={fileName}
+                                showUpload={showUpload}
+                                uploadInputRef={uploadInputRef}
+                                showDownload={showDownload}
+                                controlsDisabled={controlsDisabled}
+                                downloadDocument={downloadDocument}
+                                features={features}
+                                permissions={permissions}
+                                setDialog={setDialog}
+                                capture={capture}
+                                fullscreen={fullscreen}
+                                fullscreenState={fullscreenState}
+                                flattenDocument={flattenDocument}
+                                exportAnnotationsJson={exportAnnotationsJson}
+                                annotationImportInputRef={
+                                    annotationImportInputRef
+                                }
+                                spreadMode={spreadMode}
+                                spread={spread}
+                            />
+                        </div>
+                    </DocumentScrollArea>
+                </div>
+                <div
+                    data-slot="pdf-editor-ribbon"
+                    className="flex min-h-10 items-center gap-1 border-b bg-muted/30 px-3 py-1.5"
+                >
+                    <PdfEditorModeSwitch
+                        mode={mode}
+                        features={features}
+                        compact={compactToolbar}
+                        onModeChange={setMode}
+                    />
+                    <PdfEditorToolbarSeparator className="mx-1.5" />
+                    <DocumentScrollArea
+                        orientation="horizontal"
+                        scrollFade
+                        scrollbarOverflowOnly
+                        className="min-w-0 flex-1 self-stretch"
+                    >
+                        <div className="flex w-max min-w-full items-center gap-0.5 py-0.5">
+                            {ribbon}
+                        </div>
+                    </DocumentScrollArea>
+                </div>
+            </fieldset>
+        </TooltipProvider>
+    );
+}
+
+type PdfEditorShellProps = {
+    contextValue: PdfEditorContextValue;
+    editorToastManager: {
+        add(
+            item: Omit<
+                {
+                    id: number;
+                    createdAt: number;
+                    title: React.ReactNode;
+                    type?: "info" | "success" | "error";
+                },
+                "id" | "createdAt"
+            >,
+        ): number;
+        getSnapshot: () => {
+            id: number;
+            createdAt: number;
+            title: React.ReactNode;
+            type?: "info" | "success" | "error";
+        }[];
+        remove(id: number): void;
+        subscribe(listener: () => void): () => boolean;
+    };
+    toastContainer: HTMLDivElement | null;
+    mode: PdfEditorMode;
+    documentState: "error" | "loading" | "ready" | "empty" | "password";
+    fullscreenState: import("@embedpdf/plugin-fullscreen").FullscreenState;
+    className: string | undefined;
+    setRootElement: (element: HTMLDivElement | null) => void;
+    handleKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+    handlePointerDownCapture: (
+        event: React.PointerEvent<HTMLDivElement>,
+    ) => void;
+    uploadInputRef: React.RefObject<HTMLInputElement | null>;
+    onUploadFile: (file: File) => void;
+    annotationImportInputRef: React.RefObject<HTMLInputElement | null>;
+    importAnnotationsFile: (file: File) => Promise<void>;
+    showToolbar: boolean;
+    controlsDisabled: boolean;
+    compactToolbar: boolean;
+    leftPanel: PdfEditorLeftPanel | null;
+    toggleLeftPanel: (panel: PdfEditorLeftPanel) => void;
+    activePage: number;
+    numPages: number;
+    scrollToPage: (
+        pageNumber: number,
+        options?: { smooth?: boolean } | ScrollIntoViewOptions,
+    ) => void;
+    historyState: { canUndo: boolean; canRedo: boolean };
+    historyScope: import("@embedpdf/plugin-history").HistoryScope | null;
+    documentId: string;
+    rotate: import("@embedpdf/plugin-rotate").RotateScope | null;
+    searchOpen: boolean;
+    setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
+    rightPanel: PdfEditorRightPanel | null;
+    toggleRightPanel: (panel: PdfEditorRightPanel) => void;
+    toolbarActions: React.ReactNode;
+    showDownload: boolean;
+    isDownloading: boolean;
+    downloadDocument: (name?: string) => Promise<void>;
+    fileName: string;
+    showUpload: boolean;
+    features: Required<PdfEditorFeatureFlags>;
+    permissions: import("@embedpdf/core/react").DocumentPermissions;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+    capture: import("@embedpdf/plugin-capture").CaptureScope | null;
+    fullscreen: Readonly<
+        import("@embedpdf/plugin-fullscreen").FullscreenCapability
+    > | null;
+    flattenDocument: () => void;
+    exportAnnotationsJson: () => void;
+    spreadMode: SpreadMode;
+    spread: import("@embedpdf/plugin-spread").SpreadScope | null;
+    setMode: (nextMode: PdfEditorMode) => void;
+    ribbon: React.JSX.Element;
+    shellRef: React.RefObject<HTMLDivElement | null>;
+    leftInline: boolean;
+    rightInline: boolean;
+    visibleLeftTabs: {
+        id: PdfEditorLeftPanel;
+        label: string;
+        glyph: PdfEditorGlyph;
+        feature: keyof PdfEditorFeatureFlags | null;
+    }[];
+    setLeftPanel: React.Dispatch<
+        React.SetStateAction<PdfEditorLeftPanel | null>
+    >;
+    leftPanelContent: React.ReactNode;
+    visibleRightTabs: {
+        id: PdfEditorRightPanel;
+        label: string;
+        glyph: PdfEditorGlyph;
+        feature: keyof PdfEditorFeatureFlags | null;
+    }[];
+    setRightPanel: React.Dispatch<
+        React.SetStateAction<PdfEditorRightPanel | null>
+    >;
+    rightPanelContent: React.ReactNode;
+    unavailableContent: React.ReactNode;
+    viewportElementRef: React.RefObject<HTMLDivElement | null>;
+    renderPage: (page: PageLayout) => React.JSX.Element;
+    dialog: PdfEditorDialogRequest | null;
+};
+function PdfEditorShell({
+    contextValue,
+    editorToastManager,
+    toastContainer,
+    mode,
+    documentState,
+    fullscreenState,
+    className,
+    setRootElement,
+    handleKeyDown,
+    handlePointerDownCapture,
+    uploadInputRef,
+    onUploadFile,
+    annotationImportInputRef,
+    importAnnotationsFile,
+    showToolbar,
+    controlsDisabled,
+    compactToolbar,
+    leftPanel,
+    toggleLeftPanel,
+    activePage,
+    numPages,
+    scrollToPage,
+    historyState,
+    historyScope,
+    documentId,
+    rotate,
+    searchOpen,
+    setSearchOpen,
+    rightPanel,
+    toggleRightPanel,
+    toolbarActions,
+    showDownload,
+    isDownloading,
+    downloadDocument,
+    fileName,
+    showUpload,
+    features,
+    permissions,
+    setDialog,
+    capture,
+    fullscreen,
+    flattenDocument,
+    exportAnnotationsJson,
+    spreadMode,
+    spread,
+    setMode,
+    ribbon,
+    shellRef,
+    leftInline,
+    rightInline,
+    visibleLeftTabs,
+    setLeftPanel,
+    leftPanelContent,
+    visibleRightTabs,
+    setRightPanel,
+    rightPanelContent,
+    unavailableContent,
+    viewportElementRef,
+    renderPage,
+    dialog,
+}: PdfEditorShellProps) {
+    return (
+        <PdfEditorContextProvider value={contextValue}>
+            <ToastProvider
+                limit={3}
+                timeout={NOTICE_DURATION_MS}
+                toastManager={editorToastManager}
+                portalProps={{ container: toastContainer }}
+                viewportProps={{ className: "absolute" }}
+            >
+                <div
+                    data-slot="pdf-editor"
+                    data-mode={mode}
+                    data-state={documentState}
+                    aria-busy={documentState === "loading"}
+                    data-fullscreen={
+                        fullscreenState.isFullscreen ? "" : undefined
+                    }
+                    className={cn(
+                        "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
+                        className,
+                        // The fullscreen plugin auto-mounts a wrapper around the EmbedPDF
+                        // tree; when that wrapper is fullscreen, fill it instead of the
+                        // consumer-provided height.
+                        fullscreenState.isFullscreen && "h-full max-h-full",
+                    )}
+                >
+                    <div
+                        ref={setRootElement}
+                        tabIndex={-1}
+                        className="relative flex h-full min-h-0 flex-1 flex-col outline-none"
+                        onKeyDown={handleKeyDown}
+                        onPointerDownCapture={handlePointerDownCapture}
+                    >
+                        <input
+                            ref={uploadInputRef}
+                            aria-label="Open PDF"
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            className="sr-only"
+                            tabIndex={-1}
+                            onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (file) onUploadFile(file);
+                                event.currentTarget.value = "";
+                            }}
+                        />
+                        <input
+                            ref={annotationImportInputRef}
+                            aria-label="Import annotations"
+                            type="file"
+                            accept="application/json,.json"
+                            className="sr-only"
+                            tabIndex={-1}
+                            onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (file) void importAnnotationsFile(file);
+                                event.currentTarget.value = "";
+                            }}
+                        />
+
+                        {showToolbar ? (
+                            <PdfEditorToolbar
+                                controlsDisabled={controlsDisabled}
+                                compactToolbar={compactToolbar}
+                                leftPanel={leftPanel}
+                                toggleLeftPanel={toggleLeftPanel}
+                                activePage={activePage}
+                                numPages={numPages}
+                                scrollToPage={scrollToPage}
+                                historyState={historyState}
+                                historyScope={historyScope}
+                                documentId={documentId}
+                                rotate={rotate}
+                                searchOpen={searchOpen}
+                                setSearchOpen={setSearchOpen}
+                                rightPanel={rightPanel}
+                                toggleRightPanel={toggleRightPanel}
+                                toolbarActions={toolbarActions}
+                                showDownload={showDownload}
+                                isDownloading={isDownloading}
+                                downloadDocument={downloadDocument}
+                                fileName={fileName}
+                                showUpload={showUpload}
+                                uploadInputRef={uploadInputRef}
+                                features={features}
+                                permissions={permissions}
+                                setDialog={setDialog}
+                                capture={capture}
+                                fullscreen={fullscreen}
+                                fullscreenState={fullscreenState}
+                                flattenDocument={flattenDocument}
+                                exportAnnotationsJson={exportAnnotationsJson}
+                                annotationImportInputRef={
+                                    annotationImportInputRef
+                                }
+                                spreadMode={spreadMode}
+                                spread={spread}
+                                mode={mode}
+                                setMode={setMode}
+                                ribbon={ribbon}
+                            />
+                        ) : null}
+
+                        <div
+                            ref={shellRef}
+                            className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
+                        >
+                            <EditorDocumentWorkspace
+                                leftInline={leftInline}
+                                rightInline={rightInline}
+                                leftPanel={leftPanel}
+                                visibleLeftTabs={visibleLeftTabs}
+                                setLeftPanel={setLeftPanel}
+                                controlsDisabled={controlsDisabled}
+                                leftPanelContent={leftPanelContent}
+                                rightPanel={rightPanel}
+                                visibleRightTabs={visibleRightTabs}
+                                setRightPanel={setRightPanel}
+                                rightPanelContent={rightPanelContent}
+                                unavailableContent={unavailableContent}
+                                documentId={documentId}
+                                viewportElementRef={viewportElementRef}
+                                renderPage={renderPage}
+                            />
+                        </div>
+
+                        {!controlsDisabled ? (
+                            <PdfEditorPluginDialogs
+                                features={features}
+                                documentId={documentId}
+                                dialog={dialog}
+                                setDialog={setDialog}
+                            />
+                        ) : null}
+                    </div>
+                </div>
+            </ToastProvider>
+        </PdfEditorContextProvider>
+    );
+}
+
+type usePdfEditorActiveToolColorProps = {
+    activeTool:
+        | (import("@embedpdf/plugin-annotation").AnnotationToolRecord & {
+              id: string;
+              name: string;
+              labelKey?: string;
+              categories?: string[];
+              matchScore: (annotation: PdfAnnotationObject) => number;
+              defaults:
+                  | Partial<import("@embedpdf/models").PdfInkAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfTextAnnoObject>
+                  | Partial<PdfLinkAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfPolygonAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfPolylineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfHighlightAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfLineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfWidgetAnnoObject>
+                  | Partial<
+                        import("@embedpdf/models").PdfFileAttachmentAnnoObject
+                    >
+                  | Partial<import("@embedpdf/models").PdfStampAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfSquareAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfCircleAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfSquigglyAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfUnderlineAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfStrikeOutAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfCaretAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfFreeTextAnnoObject>
+                  | Partial<import("@embedpdf/models").PdfRedactAnnoObject>
+                  | Partial<
+                        import("@embedpdf/models").PdfUnsupportedAnnoObject
+                    >;
+              interaction: {
+                  mode?: string;
+                  exclusive: boolean;
+                  cursor?: string;
+                  textSelection?: boolean;
+                  showSelectionRects?: boolean;
+                  isDraggable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isResizable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isRotatable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  lockAspectRatio?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  lockGroupAspectRatio?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupDraggable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupResizable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+                  isGroupRotatable?: import("@embedpdf/plugin-annotation").DynamicBooleanProp;
+              };
+              behavior?:
+                  | ({
+                        deactivateToolAfterCreate?: boolean;
+                        selectAfterCreate?: boolean;
+                        editAfterCreate?: boolean;
+                        useAppearanceStream?: boolean;
+                        showGhost?: boolean;
+                    } & { insertUpright?: boolean })
+                  | undefined;
+              pointerHandler?:
+                  | import("@embedpdf/plugin-annotation").HandlerFactory<
+                        PdfAnnotationObject,
+                        string
+                    >
+                  | undefined;
+              selectionHandler?:
+                  | import("@embedpdf/plugin-annotation").SelectionHandlerFactory<PdfAnnotationObject>
+                  | undefined;
+              transform?:
+                  | import("@embedpdf/plugin-annotation").PatchFunction<PdfAnnotationObject>
+                  | undefined;
+          } & {
+              clickBehavior?:
+                  | import("@embedpdf/plugin-annotation").ShapeClickBehavior
+                  | import("@embedpdf/plugin-annotation").FreeTextClickBehavior
+                  | import("@embedpdf/plugin-annotation").LineClickBehavior
+                  | undefined;
+          })
+        | null
+        | undefined;
+};
+function usePdfEditorActiveToolColor({
+    activeTool,
+}: usePdfEditorActiveToolColorProps) {
+    const activeToolColorKey = React.useMemo<
+        "color" | "fontColor" | "strokeColor" | null
+    >(() => {
+        if (!activeTool) return null;
+        const defaults = activeTool.defaults as Record<string, unknown>;
+        if ("fontColor" in defaults) return "fontColor";
+        if ("strokeColor" in defaults) return "strokeColor";
+        if ("color" in defaults) return "color";
+        return null;
+    }, [activeTool]);
+    const activeToolColor = activeToolColorKey
+        ? String(
+              (activeTool?.defaults as Record<string, unknown>)[
+                  activeToolColorKey
+              ] ?? "#111827",
+          )
+        : null;
+    return { activeToolColorKey, activeToolColor };
+}
+
+type usePdfEditorAnnotationActionsProps = {
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    selectedAnnotations: import("@embedpdf/plugin-annotation").TrackedAnnotation<PdfAnnotationObject>[];
+    redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
+    redactionState: import("@embedpdf/plugin-redaction").RedactionDocumentState;
+    setDialog: React.Dispatch<
+        React.SetStateAction<PdfEditorDialogRequest | null>
+    >;
+};
+function usePdfEditorAnnotationActions({
+    annotation,
+    selectedAnnotations,
+    redaction,
+    redactionState,
+    setDialog,
+}: usePdfEditorAnnotationActionsProps) {
+    const deleteSelectedAnnotations = React.useCallback(() => {
+        if (!annotation || selectedAnnotations.length === 0) return;
+        const deletable = selectedAnnotations.filter(
+            (item) => !annotation.isAnnotationStructurallyLocked(item.object),
+        );
+        if (deletable.length === 0) return;
+        annotation.deleteAnnotations(
+            deletable.map((item) => ({
+                pageIndex: item.object.pageIndex,
+                id: item.object.id,
+            })),
+        );
+    }, [annotation, selectedAnnotations]);
+    const applyAllRedactions = React.useCallback(() => {
+        if (!redaction || redactionState.pendingCount === 0) return;
+        setDialog({
+            type: "confirm",
+            title: `Apply ${redactionState.pendingCount} redaction${redactionState.pendingCount === 1 ? "" : "s"}?`,
+            description:
+                "Redaction permanently removes the marked content from the document. This cannot be undone.",
+            confirmLabel: "Apply redactions",
+            onConfirm: () => {
+                redaction.commitAllPending().wait(noop, noop);
+            },
+        });
+    }, [redaction, redactionState.pendingCount, setDialog]);
+    return { deleteSelectedAnnotations, applyAllRedactions };
+}
+
+type usePdfEditorNavigationProps = {
+    scroll: import("@embedpdf/plugin-scroll").ScrollScope | null;
+};
+function usePdfEditorNavigation({ scroll }: usePdfEditorNavigationProps) {
+    const scrollToPage = React.useCallback(
+        (
+            pageNumber: number,
+            options?:
+                | {
+                      smooth?: boolean;
+                  }
+                | ScrollIntoViewOptions,
+        ) => {
+            const smooth =
+                options && "smooth" in options
+                    ? options.smooth
+                    : options && "behavior" in options
+                      ? options.behavior === "smooth"
+                      : false;
+            scroll?.scrollToPage({
+                pageNumber,
+                behavior: smooth ? "smooth" : "auto",
+            });
+        },
+        [scroll],
+    );
+    const scrollToAnnotation = React.useCallback(
+        (target: PdfAnnotationObject) => {
+            scroll?.scrollToPage({
+                pageNumber: target.pageIndex + 1,
+                pageCoordinates: {
+                    x: target.rect.origin.x,
+                    y: target.rect.origin.y,
+                },
+                alignX: 50,
+                alignY: 25,
+                behavior: "smooth",
+            });
+        },
+        [scroll],
+    );
+    return { scrollToPage, scrollToAnnotation };
+}
+
+type usePdfEditorSourceDocumentProps = {
+    onDocumentLoadSuccess:
+        | ((info: {
+              numPages: number;
+              documentId: string;
+              fileName: string;
+          }) => void)
+        | undefined;
+    onDocumentLoadError: ((message: string) => void) | undefined;
+    documentManager: Readonly<
+        import("@embedpdf/plugin-document-manager").DocumentManagerCapability
+    > | null;
+    source: EditorSource | null;
+};
+function usePdfEditorSourceDocument({
+    onDocumentLoadSuccess,
+    onDocumentLoadError,
+    documentManager,
+    source,
+}: usePdfEditorSourceDocumentProps) {
+    const [loadError, setLoadError] = React.useState<{
+        sourceKey: string;
+        message: string;
+    } | null>(null);
+    const [requestedDocument, setRequestedDocument] = React.useState<{
+        sourceKey: string;
+        documentId: string;
+    } | null>(null);
+    const [leftPanel, setLeftPanel] = React.useState<PdfEditorLeftPanel | null>(
+        null,
+    );
+    const [formDesignMode, setFormDesignMode] = React.useState(false);
+    const successRef = React.useRef(onDocumentLoadSuccess);
+    const errorRef = React.useRef(onDocumentLoadError);
+    React.useEffect(() => {
+        successRef.current = onDocumentLoadSuccess;
+        errorRef.current = onDocumentLoadError;
+    });
+    React.useEffect(() => {
+        if (!documentManager || !source) return;
+        const session = createPdfEditorDocumentSession((id) =>
+            documentManager.closeDocument(id).wait(noop, noop),
+        );
+        setLoadError(null);
+        const previousIds = documentManager
+            .getOpenDocuments()
+            .map((item) => item.id);
+        const fail = (message: string) => {
+            if (!session.isCurrent()) return;
+            setLoadError({ sourceKey: source.key, message });
+            errorRef.current?.(message);
+        };
+        const task =
+            source.kind === "url"
+                ? documentManager.openDocumentUrl({
+                      url: source.url,
+                      name: source.name,
+                      mode: source.url.startsWith("blob:")
+                          ? "full-fetch"
+                          : "auto",
+                      autoActivate: previousIds.length === 0,
+                  })
+                : documentManager.openDocumentBuffer({
+                      buffer: source.buffer.slice(0),
+                      name: source.name,
+                      autoActivate: previousIds.length === 0,
+                  });
+        task.wait(
+            (response) => {
+                if (!session.opened(response.documentId)) return;
+                setRequestedDocument({
+                    sourceKey: source.key,
+                    documentId: response.documentId,
+                });
+                response.task.wait(
+                    (openedDocument) => {
+                        if (!session.isCurrent()) return;
+                        documentManager.setActiveDocument(response.documentId);
+                        successRef.current?.({
+                            numPages: openedDocument.pageCount,
+                            documentId: response.documentId,
+                            fileName: source.name,
+                        });
+                        previousIds.forEach((id) => {
+                            if (id !== response.documentId) {
+                                documentManager
+                                    .closeDocument(id)
+                                    .wait(noop, noop);
+                            }
+                        });
+                    },
+                    (failure) => {
+                        if (!session.isCurrent()) return;
+                        // Password prompts are handled through the document state.
+                        if (failure?.reason?.code === PdfErrorCode.Password) {
+                            documentManager.setActiveDocument(
+                                response.documentId,
+                            );
+                            return;
+                        }
+                        fail(
+                            failure?.reason?.message ??
+                                "The PDF could not be loaded.",
+                        );
+                    },
+                );
+            },
+            (failure) =>
+                fail(
+                    failure?.reason?.message ?? "The PDF could not be loaded.",
+                ),
+        );
+        return session.dispose;
+    }, [documentManager, source]);
+    return {
+        requestedDocument,
+        loadError,
+        leftPanel,
+        setLeftPanel,
+        formDesignMode,
+        setFormDesignMode,
+    };
+}
+
+function PdfEditorRightPanelContent({
+    panel: rightPanel,
+    documentId,
+}: {
+    panel: PdfEditorRightPanel | null;
+    documentId: string;
+}) {
+    switch (rightPanel) {
+        case "properties":
+            return <PdfEditorPropertiesPanel documentId={documentId} />;
+        case "comments":
+            return <PdfEditorCommentsPanel documentId={documentId} />;
+        case "redactions":
+            return <PdfEditorRedactionsPanel documentId={documentId} />;
+        case "stamps":
+            return <PdfEditorStampsPanel documentId={documentId} />;
+        case "signatures":
+            return <PdfEditorSignaturesPanel documentId={documentId} />;
+        case "forms":
+            return <PdfEditorFormsPanel documentId={documentId} />;
+        default:
+            return null;
+    }
+}
+function PdfEditorLeftPanelContent({
+    panel: leftPanel,
+    documentId,
+    activePage,
+    numPages,
+    scrollToPage,
+}: {
+    panel: PdfEditorLeftPanel | null;
+    documentId: string;
+    activePage: number;
+    numPages: number;
+    scrollToPage: (page: number) => void;
+}) {
+    switch (leftPanel) {
+        case "thumbnails":
+            return (
+                <PdfEditorThumbnailsPanel
+                    documentId={documentId}
+                    activePage={activePage}
+                    pageCount={numPages}
+                    onSelectPage={(pageNumber) => scrollToPage(pageNumber)}
+                />
+            );
+        case "outline":
+            return <PdfEditorOutlinePanel documentId={documentId} />;
+        case "attachments":
+            return <PdfEditorAttachmentsPanel documentId={documentId} />;
+        case "pages":
+            return (
+                <PdfEditorPagesPanel
+                    documentId={documentId}
+                    activePage={activePage}
+                />
+            );
+        default:
+            return null;
+    }
+}
+
+type usePdfEditorDocumentScopesProps = {
+    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
+    annotationCapability: Readonly<
+        import("@embedpdf/plugin-annotation").AnnotationCapability<
+            import("@embedpdf/plugin-annotation").AnnotationToolMap
+        >
+    > | null;
+    historyCapability: Readonly<
+        import("@embedpdf/plugin-history").HistoryCapability
+    > | null;
+    documentId: string;
+    formCapability: Readonly<
+        import("@embedpdf/plugin-form").FormCapability
+    > | null;
+    selectionCapability: Readonly<
+        import("@embedpdf/plugin-selection").SelectionCapability
+    > | null;
+};
+function usePdfEditorDocumentScopes({
+    annotationState,
+    annotationCapability,
+    historyCapability,
+    documentId,
+    formCapability,
+    selectionCapability,
+}: usePdfEditorDocumentScopesProps) {
+    const selectedAnnotations = React.useMemo(
+        () => getSelectedAnnotations(annotationState),
+        [annotationState],
+    );
+    const activeToolId = annotationState.activeToolId;
+    const activeTool = React.useMemo(
+        () =>
+            activeToolId && annotationCapability
+                ? annotationCapability.getTool(activeToolId)
+                : null,
+        [activeToolId, annotationCapability],
+    );
+    const historyScope = React.useMemo(
+        () => historyCapability?.forDocument(documentId) ?? null,
+        [documentId, historyCapability],
+    );
+    const formScope = React.useMemo(
+        () => formCapability?.forDocument(documentId) ?? null,
+        [documentId, formCapability],
+    );
+    const selectionScope = React.useMemo(
+        () => selectionCapability?.forDocument(documentId) ?? null,
+        [documentId, selectionCapability],
+    );
+    return {
+        formScope,
+        selectionScope,
+        historyScope,
+        activeToolId,
+        activeTool,
+        selectedAnnotations,
+    };
+}
+
+type usePdfEditorDocumentCapabilitiesProps = {
+    documentId: string;
+};
+function usePdfEditorDocumentCapabilities({
+    documentId,
+}: usePdfEditorDocumentCapabilitiesProps) {
+    const { registry } = useRegistry();
+    const permissions = useDocumentPermissions(documentId);
+    const { state: scrollState, provides: scroll } = useScroll(documentId);
+    const { provides: scrollCapability } = useScrollCapability();
+    const { state: zoomState, provides: zoom } = useZoom(documentId);
+    const { provides: rotate } = useRotate(documentId);
+    const { spreadMode, provides: spread } = useSpread(documentId);
+    const { provides: pan, isPanning } = usePan(documentId);
+    const { state: captureState, provides: capture } = useCapture(documentId);
+    const { provides: fullscreen, state: fullscreenState } = useFullscreen();
+    const { provides: historyCapability } = useHistoryCapability();
+    const { provides: annotationCapability } = useAnnotationCapability();
+    const { state: annotationState, provides: annotation } =
+        useAnnotation(documentId);
+    const { state: redactionState, provides: redaction } =
+        useRedaction(documentId);
+    const { provides: exportScope } = useExport(documentId);
+    const { provides: print } = usePrint(documentId);
+    const { provides: formCapability } = useFormCapability();
+    const { provides: selectionCapability } = useSelectionCapability();
+    return {
+        registry,
+        scroll,
+        exportScope,
+        print,
+        scrollState,
+        zoomState,
+        annotationState,
+        annotationCapability,
+        historyCapability,
+        formCapability,
+        selectionCapability,
+        zoom,
+        permissions,
+        isPanning,
+        captureState,
+        redactionState,
+        pan,
+        capture,
+        spreadMode,
+        spread,
+        scrollCapability,
+        annotation,
+        redaction,
+        fullscreenState,
+        rotate,
+        fullscreen,
+    };
+}
+
+type resolvePdfEditorLoadedDocumentProps = {
+    requestedDocument: { sourceKey: string; documentId: string } | null;
+    source: EditorSource | null;
+    activeDocumentId: string | null;
+    loadError: { sourceKey: string; message: string } | null;
+    activeDocument: import("@embedpdf/core").DocumentState | null;
+    sourceLoading: boolean;
+    engineError: string | undefined;
+};
+function resolvePdfEditorLoadedDocument({
+    requestedDocument,
+    source,
+    activeDocumentId,
+    loadError,
+    activeDocument,
+    sourceLoading,
+    engineError,
+}: resolvePdfEditorLoadedDocumentProps) {
+    const isRequestedDocument =
+        requestedDocument?.sourceKey === source?.key &&
+        requestedDocument?.documentId === activeDocumentId;
+    const currentError =
+        loadError?.sourceKey === source?.key ? loadError?.message : undefined;
+    const passwordRequired =
+        isRequestedDocument &&
+        activeDocument?.status === "error" &&
+        activeDocument.errorCode === PdfErrorCode.Password;
+    const documentFailed =
+        currentError !== undefined ||
+        (isRequestedDocument &&
+            activeDocument?.status === "error" &&
+            !passwordRequired);
+    const document =
+        !sourceLoading &&
+        !documentFailed &&
+        !engineError &&
+        isRequestedDocument &&
+        activeDocument?.status === "loaded"
+            ? activeDocument.document
+            : null;
+    const status: "error" | "empty" | "loading" =
+        engineError || documentFailed
+            ? "error"
+            : !source && !sourceLoading
+              ? "empty"
+              : "loading";
+    return { document, passwordRequired, status, currentError };
+}
+
+type PdfAnnotationLinkActionsProps = {
+    rect: import("@embedpdf/models").Rect;
+    placement: AnnotationSelectionMenuProps["placement"];
+    menuWrapperProps: AnnotationSelectionMenuProps["menuWrapperProps"];
+    target: import("@embedpdf/models").PdfLinkTarget | undefined;
+    annotation: NonNullable<ReturnType<typeof useAnnotation>["provides"]>;
+    canModify: boolean;
+    editor: PdfEditorContextValue;
+    canDelete: boolean;
+    remove: () => void;
+};
+function PdfAnnotationLinkActions({
+    rect,
+    placement,
+    menuWrapperProps,
+    target,
+    annotation,
+    canModify,
+    editor,
+    canDelete,
+    remove,
+}: PdfAnnotationLinkActionsProps) {
+    return (
+        <SelectionMenuShell
+            rect={rect}
+            placement={placement}
+            menuWrapperProps={menuWrapperProps}
+        >
+            <MenuButton
+                label="Open link"
+                glyph={ExternalLinkGlyph}
+                disabled={!target}
+                onClick={() => {
+                    if (!target) return;
+                    annotation.navigateTarget(target).wait((result) => {
+                        if (result.outcome === "uri") {
+                            window.open(result.uri, "_blank", "noopener");
+                        }
+                    }, noop);
+                }}
+            />
+            <MenuButton
+                label="Edit link"
+                glyph={EditGlyph}
+                disabled={!canModify}
+                onClick={() =>
+                    editor.openDialog({
+                        type: "link",
+                        source: "annotation",
+                    })
+                }
+            />
+            <MenuButton
+                label="Delete"
+                glyph={TrashGlyph}
+                destructive
+                disabled={!canDelete}
+                onClick={remove}
+            />
+        </SelectionMenuShell>
+    );
+}
+
+type PdfAnnotationCommonActionsProps = {
+    rect: import("@embedpdf/models").Rect;
+    placement: AnnotationSelectionMenuProps["placement"];
+    menuWrapperProps: AnnotationSelectionMenuProps["menuWrapperProps"];
+    isWidget: boolean;
+    editor: PdfEditorContextValue;
+    canModify: boolean;
+    object: PdfAnnotationObject;
+    isLocked: boolean;
+    annotation: NonNullable<ReturnType<typeof useAnnotation>["provides"]>;
+    pageIndex: number;
+    id: string;
+    canDelete: boolean;
+    remove: () => void;
+};
+function PdfAnnotationCommonActions({
+    rect,
+    placement,
+    menuWrapperProps,
+    isWidget,
+    editor,
+    canModify,
+    object,
+    isLocked,
+    annotation,
+    pageIndex,
+    id,
+    canDelete,
+    remove,
+}: PdfAnnotationCommonActionsProps) {
+    return (
+        <SelectionMenuShell
+            rect={rect}
+            placement={placement}
+            menuWrapperProps={menuWrapperProps}
+        >
+            {!isWidget && editor.features.comments ? (
+                <MenuButton
+                    label="Comment"
+                    glyph={CommentGlyph}
+                    onClick={() => editor.setRightPanel("comments")}
+                />
+            ) : null}
+            <MenuButton
+                label="Properties"
+                glyph={SlidersGlyph}
+                onClick={() => editor.setRightPanel("properties")}
+            />
+            {!isWidget && canModify ? (
+                <MenuButton
+                    label="Add link"
+                    glyph={LinkGlyph}
+                    onClick={() =>
+                        editor.openDialog({
+                            type: "link",
+                            source: "annotation",
+                        })
+                    }
+                />
+            ) : null}
+            {!isWidget &&
+            editor.features.stamps &&
+            canModify &&
+            STAMP_SOURCE_TYPES.has(object.type) ? (
+                <MenuButton
+                    label="Save as stamp"
+                    glyph={StampGlyph}
+                    onClick={() => editor.setRightPanel("stamps")}
+                />
+            ) : null}
+            {!isWidget && canModify ? (
+                <MenuButton
+                    label={isLocked ? "Unlock" : "Lock"}
+                    glyph={isLocked ? UnlockGlyph : LockGlyph}
+                    onClick={() => {
+                        const flags = object.flags ?? [];
+                        annotation.updateAnnotation(pageIndex, id, {
+                            flags: isLocked
+                                ? flags.filter((flag) => flag !== "locked")
+                                : [...flags, "locked"],
+                        });
+                    }}
+                />
+            ) : null}
+            <MenuButton
+                label="Delete"
+                glyph={TrashGlyph}
+                destructive
+                disabled={!canDelete}
+                onClick={remove}
+            />
+        </SelectionMenuShell>
+    );
+}

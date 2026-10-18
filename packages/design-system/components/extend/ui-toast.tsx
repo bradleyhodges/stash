@@ -4,38 +4,8 @@ import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
 import { createPortal } from "react-dom";
 
-type ToastTone = "error" | "info" | "success";
-type ToastItem = {
-    id: number;
-    createdAt: number;
-    title: React.ReactNode;
-    type?: ToastTone;
-};
-function createToastManager() {
-    let nextId = 1;
-    let items: ToastItem[] = [];
-    const listeners = new Set<() => void>();
-    const emit = () => listeners.forEach((listener) => listener());
-    return {
-        add(item: Omit<ToastItem, "id" | "createdAt">) {
-            const id = nextId++;
-            items = [...items, { ...item, id, createdAt: Date.now() }];
-            emit();
-            return id;
-        },
-        getSnapshot: () => items,
-        remove(id: number) {
-            items = items.filter((item) => item.id !== id);
-            emit();
-        },
-        subscribe(listener: () => void) {
-            listeners.add(listener);
-            return () => listeners.delete(listener);
-        },
-    };
-}
-export const ToastPrimitive = { createToastManager };
-type ToastManager = ReturnType<typeof createToastManager>;
+import type { ToastManager } from "./ui-toast-manager";
+export { ToastPrimitive } from "./ui-toast-manager";
 export function ToastProvider({
     children,
     limit = 3,

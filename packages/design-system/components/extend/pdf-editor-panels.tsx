@@ -756,230 +756,46 @@ export function PdfEditorPagesPanel({
             return new Set([pageIndex]);
         });
     };
-    const runOperation = async (
-        label: string,
-        mutate: (doc: PDFDocument, lib: PdfLibModule) => Promise<void> | void,
-        options: {
-            replace?: boolean;
-        } = { replace: true },
-    ) => {
-        setBusy(label);
-        try {
-            const [buffer, lib] = await Promise.all([
-                getDocumentBuffer(),
-                loadPdfLib(),
-            ]);
-            const doc = await lib.PDFDocument.load(buffer, {
-                ignoreEncryption: true,
-                parseSpeed: lib.ParseSpeeds.Fastest,
-                updateMetadata: false,
-            });
-            await mutate(doc, lib);
-            if (options.replace !== false) {
-                const bytes = await doc.save({ objectsPerTick: 500 });
-                replaceDocument(toArrayBuffer(bytes), fileName);
-                notify(`${label} applied.`, "success");
-            }
-        } catch (error) {
-            console.error(error);
-            notify(`${label} failed.`, "error");
-        } finally {
-            setBusy(null);
-        }
-    };
-    const rotateSelected = (delta: 90 | -90) =>
-        runOperation("Rotate pages", (doc, lib) => {
-            for (const index of selectedIndices) {
-                const page = doc.getPage(index);
-                page.setRotation(
-                    lib.degrees((page.getRotation().angle + delta + 360) % 360),
-                );
-            }
-        });
-    const deleteSelected = () => {
-        if (selectedIndices.length >= pages.length) {
-            notify("A document needs at least one page.", "error");
-            return;
-        }
-        openDialog({
-            type: "confirm",
-            title: `Delete ${selectedIndices.length === 1 ? "this page" : `${selectedIndices.length} pages`}?`,
-            description:
-                "Content and annotations on the deleted pages are removed permanently.",
-            confirmLabel: "Delete",
-            destructive: true,
-            onConfirm: async () => {
-                setBusy("Delete pages");
-                try {
-                    if (!registry || !document) {
-                        throw new Error("The document is not ready.");
-                    }
-                    if (annotation && annotationState.hasPendingChanges) {
-                        await annotation.commit().toPromise();
-                    }
-                    const engine = registry.getEngine();
-                    for (const index of [...selectedIndices].reverse()) {
-                        await engine.deletePage(document, index).toPromise();
-                    }
-                    const buffer = await engine
-                        .saveAsCopy(document)
-                        .toPromise();
-                    replaceDocument(buffer, fileName);
-                    notify("Delete pages applied.", "success");
-                } catch (error) {
-                    console.error(error);
-                    notify("Delete pages failed.", "error");
-                } finally {
-                    setBusy(null);
-                }
-            },
-        });
-    };
-    const moveSelected = (direction: -1 | 1) => {
-        const first = selectedIndices[0];
-        const last = selectedIndices[selectedIndices.length - 1];
-        if (direction === -1 && first === 0) return;
-        if (direction === 1 && last === pages.length - 1) return;
-        void runOperation("Move pages", (doc) => {
-            // pdf-lib has no move API: detach the neighbouring page from the page
-            // tree and re-insert it on the other side of the selected block.
-            if (direction === -1) {
-                const page = doc.getPage(first - 1);
-                doc.removePage(first - 1);
-                doc.insertPage(last, page);
-            } else {
-                const page = doc.getPage(last + 1);
-                doc.removePage(last + 1);
-                doc.insertPage(first, page);
-            }
-        });
-    };
-    const insertBlankAfter = () => {
-        const referenceIndex = hasSelection
-            ? selectedIndices[selectedIndices.length - 1]
-            : Math.max(0, activePage - 1);
-        void runOperation("Insert page", (doc) => {
-            const reference = doc.getPage(referenceIndex);
-            const { width, height } = reference.getSize();
-            doc.insertPage(referenceIndex + 1, [width, height]);
-        });
-    };
-    const extractSelected = () =>
-        runOperation(
-            "Extract pages",
-            async (doc, lib) => {
-                const output = await lib.PDFDocument.create();
-                const copied = await output.copyPages(doc, selectedIndices);
-                copied.forEach((page) => output.addPage(page));
-                const bytes = await output.save();
-                downloadArrayBuffer(
-                    bytes,
-                    withFileNameSuffix(fileName, "-pages"),
-                );
-                notify(
-                    `Extracted ${selectedIndices.length} page${selectedIndices.length === 1 ? "" : "s"}.`,
-                    "success",
-                );
-            },
-            { replace: false },
-        );
-    const appendFile = (file: File) =>
-        runOperation("Append PDF", async (doc, lib) => {
-            const source = await lib.PDFDocument.load(
-                await file.arrayBuffer(),
-                {
-                    ignoreEncryption: true,
-                    parseSpeed: lib.ParseSpeeds.Fastest,
-                    updateMetadata: false,
-                },
-            );
-            const copied = await doc.copyPages(source, source.getPageIndices());
-            copied.forEach((page) => doc.addPage(page));
-        });
+    const {
+        rotateSelected,
+        moveSelected,
+        insertBlankAfter,
+        extractSelected,
+        deleteSelected,
+        appendFile,
+    } = usePdfPageOperations({
+        setBusy,
+        getDocumentBuffer,
+        replaceDocument,
+        fileName,
+        notify,
+        selectedIndices,
+        pages,
+        openDialog,
+        registry,
+        document,
+        annotation,
+        annotationState,
+        hasSelection,
+        activePage,
+    });
     return (
         <div className="flex h-full flex-col">
-            <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b px-2 py-1.5">
-                <PdfEditorToolButton
-                    label="Rotate left"
-                    disabled={!canAssemble || !hasSelection}
-                    onClick={() => rotateSelected(-90)}
-                >
-                    <RotateGlyph className="size-4 -scale-x-100" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Rotate right"
-                    disabled={!canAssemble || !hasSelection}
-                    onClick={() => rotateSelected(90)}
-                >
-                    <RotateGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolbarSeparator />
-                <PdfEditorToolButton
-                    label="Move up"
-                    disabled={
-                        !canAssemble ||
-                        !isContiguous ||
-                        selectedIndices[0] === 0
-                    }
-                    onClick={() => moveSelected(-1)}
-                >
-                    <ArrowUpGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Move down"
-                    disabled={
-                        !canAssemble ||
-                        !isContiguous ||
-                        selectedIndices[selectedIndices.length - 1] ===
-                            pages.length - 1
-                    }
-                    onClick={() => moveSelected(1)}
-                >
-                    <ArrowDownGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolbarSeparator />
-                <PdfEditorToolButton
-                    label="Insert blank page after"
-                    disabled={!canAssemble}
-                    onClick={insertBlankAfter}
-                >
-                    <FilePlusGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Append PDF"
-                    disabled={!canAssemble}
-                    onClick={() => appendInputRef.current?.click()}
-                >
-                    <MergeGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Extract selected pages"
-                    disabled={busy !== null || !hasSelection}
-                    onClick={() => void extractSelected()}
-                >
-                    <ScissorsGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <PdfEditorToolButton
-                    label="Delete pages"
-                    disabled={!canAssemble || !hasSelection}
-                    onClick={deleteSelected}
-                >
-                    <TrashGlyph className="size-4" />
-                </PdfEditorToolButton>
-                <input
-                    ref={appendInputRef}
-                    aria-label="Append PDF pages"
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    className="sr-only"
-                    tabIndex={-1}
-                    onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) void appendFile(file);
-                        event.currentTarget.value = "";
-                    }}
-                />
-            </div>
+            <PdfPagesCommands
+                canAssemble={canAssemble}
+                hasSelection={hasSelection}
+                rotateSelected={rotateSelected}
+                isContiguous={isContiguous}
+                selectedIndices={selectedIndices}
+                moveSelected={moveSelected}
+                pages={pages}
+                insertBlankAfter={insertBlankAfter}
+                appendInputRef={appendInputRef}
+                busy={busy}
+                extractSelected={extractSelected}
+                deleteSelected={deleteSelected}
+                appendFile={appendFile}
+            />
             <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 text-muted-foreground text-xs">
                 <span>
                     {hasSelection
@@ -1199,49 +1015,14 @@ function CommentCard({
                     <Glyph className="size-3.5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                            <div className="truncate font-medium text-sm">
-                                {annotation.object.author || "Guest"}
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                                {meta.label} · page{" "}
-                                {annotation.object.pageIndex + 1}
-                                {annotation.object.modified ||
-                                annotation.object.created
-                                    ? ` · ${formatRelativeDate(annotation.object.modified ?? annotation.object.created)}`
-                                    : ""}
-                            </div>
-                        </div>
-                        {!readOnly ? (
-                            <div className="flex shrink-0 items-center gap-0.5">
-                                <PdfEditorToolButton
-                                    label={
-                                        contents
-                                            ? "Edit comment"
-                                            : "Add comment"
-                                    }
-                                    size="icon-xs"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        setIsEditing(true);
-                                    }}
-                                >
-                                    <EditGlyph className="size-3.5" />
-                                </PdfEditorToolButton>
-                                <PdfEditorToolButton
-                                    label="Delete"
-                                    size="icon-xs"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        onDelete(annotation);
-                                    }}
-                                >
-                                    <TrashGlyph className="size-3.5" />
-                                </PdfEditorToolButton>
-                            </div>
-                        ) : null}
-                    </div>
+                    <PdfCommentHeading
+                        annotation={annotation}
+                        meta={meta}
+                        readOnly={readOnly}
+                        contents={contents}
+                        setIsEditing={setIsEditing}
+                        onDelete={onDelete}
+                    />
                     {quotedText ? (
                         <blockquote className="mt-1.5 line-clamp-3 border-l-2 pl-2 text-muted-foreground text-xs italic">
                             {quotedText}
@@ -1829,84 +1610,19 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
     };
     return (
         <div className="flex h-full flex-col">
-            <div className="shrink-0 space-y-2 border-b px-3 py-2">
-                <div className="flex items-center gap-1.5">
-                    <Select
-                        items={libraryOptions}
-                        value={libraryId}
-                        onValueChange={(value) => setLibraryId(String(value))}
-                    >
-                        <SelectTrigger size="sm" className="min-w-0 flex-1">
-                            <SelectValue placeholder="Library" />
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                            {libraryOptions.map((option) => (
-                                <SelectItem
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <PdfEditorToolButton
-                        label="Import stamps from a PDF"
-                        disabled={busy}
-                        onClick={() => importInputRef.current?.click()}
-                    >
-                        <UploadGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                    <PdfEditorToolButton
-                        label="Export library"
-                        disabled={
-                            busy ||
-                            (libraryId === "all"
-                                ? libraries.length === 0
-                                : !libraries.some(
-                                      (library) => library.id === libraryId,
-                                  ))
-                        }
-                        onClick={() => {
-                            const targets =
-                                libraryId === "all"
-                                    ? libraries.map((library) => library.id)
-                                    : [libraryId];
-                            targets.forEach(exportLibrary);
-                        }}
-                    >
-                        <DownloadGlyph className="size-4" />
-                    </PdfEditorToolButton>
-                </div>
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="w-full"
-                    disabled={
-                        !canCreateFromSelection ||
-                        busy ||
-                        !permissions.canModifyAnnotations
-                    }
-                    onClick={createFromSelection}
-                >
-                    <StampGlyph className="size-4" />
-                    Save selection as stamp
-                </Button>
-                <input
-                    ref={importInputRef}
-                    aria-label="Import stamp library"
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    className="sr-only"
-                    tabIndex={-1}
-                    onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) void importLibrary(file);
-                        event.currentTarget.value = "";
-                    }}
-                />
-            </div>
+            <PdfStampLibraryCommands
+                libraryOptions={libraryOptions}
+                libraryId={libraryId}
+                setLibraryId={setLibraryId}
+                busy={busy}
+                importInputRef={importInputRef}
+                libraries={libraries}
+                exportLibrary={exportLibrary}
+                canCreateFromSelection={canCreateFromSelection}
+                permissions={permissions}
+                createFromSelection={createFromSelection}
+                importLibrary={importLibrary}
+            />
             {stamps.length === 0 ? (
                 <PdfEditorEmptyState
                     glyph={StampGlyph}
@@ -2421,3 +2137,472 @@ type InlineRegistryIconProps = Omit<
     React.ComponentProps<"svg">,
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
+
+type PdfPagesCommandsProps = {
+    canAssemble: boolean;
+    hasSelection: boolean;
+    rotateSelected: (delta: 90 | -90) => Promise<void>;
+    isContiguous: boolean;
+    selectedIndices: number[];
+    moveSelected: (direction: -1 | 1) => void;
+    pages: import("@embedpdf/models").PdfPageObject[];
+    insertBlankAfter: () => void;
+    appendInputRef: React.RefObject<HTMLInputElement | null>;
+    busy: string | null;
+    extractSelected: () => Promise<void>;
+    deleteSelected: () => void;
+    appendFile: (file: File) => Promise<void>;
+};
+function PdfPagesCommands({
+    canAssemble,
+    hasSelection,
+    rotateSelected,
+    isContiguous,
+    selectedIndices,
+    moveSelected,
+    pages,
+    insertBlankAfter,
+    appendInputRef,
+    busy,
+    extractSelected,
+    deleteSelected,
+    appendFile,
+}: PdfPagesCommandsProps) {
+    return (
+        <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b px-2 py-1.5">
+            <PdfEditorToolButton
+                label="Rotate left"
+                disabled={!canAssemble || !hasSelection}
+                onClick={() => rotateSelected(-90)}
+            >
+                <RotateGlyph className="size-4 -scale-x-100" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Rotate right"
+                disabled={!canAssemble || !hasSelection}
+                onClick={() => rotateSelected(90)}
+            >
+                <RotateGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolbarSeparator />
+            <PdfEditorToolButton
+                label="Move up"
+                disabled={
+                    !canAssemble || !isContiguous || selectedIndices[0] === 0
+                }
+                onClick={() => moveSelected(-1)}
+            >
+                <ArrowUpGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Move down"
+                disabled={
+                    !canAssemble ||
+                    !isContiguous ||
+                    selectedIndices[selectedIndices.length - 1] ===
+                        pages.length - 1
+                }
+                onClick={() => moveSelected(1)}
+            >
+                <ArrowDownGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolbarSeparator />
+            <PdfEditorToolButton
+                label="Insert blank page after"
+                disabled={!canAssemble}
+                onClick={insertBlankAfter}
+            >
+                <FilePlusGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Append PDF"
+                disabled={!canAssemble}
+                onClick={() => appendInputRef.current?.click()}
+            >
+                <MergeGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Extract selected pages"
+                disabled={busy !== null || !hasSelection}
+                onClick={() => void extractSelected()}
+            >
+                <ScissorsGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <PdfEditorToolButton
+                label="Delete pages"
+                disabled={!canAssemble || !hasSelection}
+                onClick={deleteSelected}
+            >
+                <TrashGlyph className="size-4" />
+            </PdfEditorToolButton>
+            <input
+                ref={appendInputRef}
+                aria-label="Append PDF pages"
+                type="file"
+                accept="application/pdf,.pdf"
+                className="sr-only"
+                tabIndex={-1}
+                onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void appendFile(file);
+                    event.currentTarget.value = "";
+                }}
+            />
+        </div>
+    );
+}
+
+type PdfStampLibraryCommandsProps = {
+    libraryOptions: { label: string; value: string }[];
+    libraryId: string;
+    setLibraryId: React.Dispatch<React.SetStateAction<string>>;
+    busy: boolean;
+    importInputRef: React.RefObject<HTMLInputElement | null>;
+    libraries: import("@embedpdf/plugin-stamp").StampLibrary[];
+    exportLibrary: (targetLibraryId: string) => void;
+    canCreateFromSelection: boolean;
+    permissions: import("@embedpdf/core/react").DocumentPermissions;
+    createFromSelection: () => void;
+    importLibrary: (file: File) => Promise<void>;
+};
+function PdfStampLibraryCommands({
+    libraryOptions,
+    libraryId,
+    setLibraryId,
+    busy,
+    importInputRef,
+    libraries,
+    exportLibrary,
+    canCreateFromSelection,
+    permissions,
+    createFromSelection,
+    importLibrary,
+}: PdfStampLibraryCommandsProps) {
+    return (
+        <div className="shrink-0 space-y-2 border-b px-3 py-2">
+            <div className="flex items-center gap-1.5">
+                <Select
+                    items={libraryOptions}
+                    value={libraryId}
+                    onValueChange={(value) => setLibraryId(String(value))}
+                >
+                    <SelectTrigger size="sm" className="min-w-0 flex-1">
+                        <SelectValue placeholder="Library" />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                        {libraryOptions.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                <PdfEditorToolButton
+                    label="Import stamps from a PDF"
+                    disabled={busy}
+                    onClick={() => importInputRef.current?.click()}
+                >
+                    <UploadGlyph className="size-4" />
+                </PdfEditorToolButton>
+                <PdfEditorToolButton
+                    label="Export library"
+                    disabled={
+                        busy ||
+                        (libraryId === "all"
+                            ? libraries.length === 0
+                            : !libraries.some(
+                                  (library) => library.id === libraryId,
+                              ))
+                    }
+                    onClick={() => {
+                        const targets =
+                            libraryId === "all"
+                                ? libraries.map((library) => library.id)
+                                : [libraryId];
+                        targets.forEach(exportLibrary);
+                    }}
+                >
+                    <DownloadGlyph className="size-4" />
+                </PdfEditorToolButton>
+            </div>
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full"
+                disabled={
+                    !canCreateFromSelection ||
+                    busy ||
+                    !permissions.canModifyAnnotations
+                }
+                onClick={createFromSelection}
+            >
+                <StampGlyph className="size-4" />
+                Save selection as stamp
+            </Button>
+            <input
+                ref={importInputRef}
+                aria-label="Import stamp library"
+                type="file"
+                accept="application/pdf,.pdf"
+                className="sr-only"
+                tabIndex={-1}
+                onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void importLibrary(file);
+                    event.currentTarget.value = "";
+                }}
+            />
+        </div>
+    );
+}
+
+type PdfCommentHeadingProps = {
+    annotation: TrackedAnnotation<
+        import("@embedpdf/models").PdfAnnotationObject
+    >;
+    meta: import("./pdf-editor-catalog").PdfEditorAnnotationMeta;
+    readOnly: boolean;
+    contents: string;
+    setIsEditing: React.Dispatch<React.SetStateAction<boolean>>;
+    onDelete: (annotation: TrackedAnnotation) => void;
+};
+function PdfCommentHeading({
+    annotation,
+    meta,
+    readOnly,
+    contents,
+    setIsEditing,
+    onDelete,
+}: PdfCommentHeadingProps) {
+    return (
+        <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+                <div className="truncate font-medium text-sm">
+                    {annotation.object.author || "Guest"}
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                    {meta.label} · page {annotation.object.pageIndex + 1}
+                    {annotation.object.modified || annotation.object.created
+                        ? ` · ${formatRelativeDate(annotation.object.modified ?? annotation.object.created)}`
+                        : ""}
+                </div>
+            </div>
+            {!readOnly ? (
+                <div className="flex shrink-0 items-center gap-0.5">
+                    <PdfEditorToolButton
+                        label={contents ? "Edit comment" : "Add comment"}
+                        size="icon-xs"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            setIsEditing(true);
+                        }}
+                    >
+                        <EditGlyph className="size-3.5" />
+                    </PdfEditorToolButton>
+                    <PdfEditorToolButton
+                        label="Delete"
+                        size="icon-xs"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onDelete(annotation);
+                        }}
+                    >
+                        <TrashGlyph className="size-3.5" />
+                    </PdfEditorToolButton>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+type usePdfPageOperationsProps = {
+    setBusy: React.Dispatch<React.SetStateAction<string | null>>;
+    getDocumentBuffer: () => Promise<ArrayBuffer>;
+    replaceDocument: (buffer: ArrayBuffer, fileName?: string) => void;
+    fileName: string;
+    notify: (
+        message: string,
+        tone?: import("./pdf-editor-shared").PdfEditorNoticeTone,
+    ) => void;
+    selectedIndices: number[];
+    pages: import("@embedpdf/models").PdfPageObject[];
+    openDialog: (
+        request: import("./pdf-editor-shared").PdfEditorDialogRequest,
+    ) => void;
+    registry: import("@embedpdf/core").PluginRegistry | null;
+    document: import("@embedpdf/models").PdfDocumentObject | null;
+    annotation:
+        | import("@embedpdf/plugin-annotation").AnnotationScope<
+              import("@embedpdf/plugin-annotation").AnnotationToolMap
+          >
+        | null;
+    annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
+    hasSelection: boolean;
+    activePage: number;
+};
+function usePdfPageOperations({
+    setBusy,
+    getDocumentBuffer,
+    replaceDocument,
+    fileName,
+    notify,
+    selectedIndices,
+    pages,
+    openDialog,
+    registry,
+    document,
+    annotation,
+    annotationState,
+    hasSelection,
+    activePage,
+}: usePdfPageOperationsProps) {
+    const runOperation = async (
+        label: string,
+        mutate: (doc: PDFDocument, lib: PdfLibModule) => Promise<void> | void,
+        options: {
+            replace?: boolean;
+        } = { replace: true },
+    ) => {
+        setBusy(label);
+        try {
+            const [buffer, lib] = await Promise.all([
+                getDocumentBuffer(),
+                loadPdfLib(),
+            ]);
+            const doc = await lib.PDFDocument.load(buffer, {
+                ignoreEncryption: true,
+                parseSpeed: lib.ParseSpeeds.Fastest,
+                updateMetadata: false,
+            });
+            await mutate(doc, lib);
+            if (options.replace !== false) {
+                const bytes = await doc.save({ objectsPerTick: 500 });
+                replaceDocument(toArrayBuffer(bytes), fileName);
+                notify(`${label} applied.`, "success");
+            }
+        } catch (error) {
+            console.error(error);
+            notify(`${label} failed.`, "error");
+        } finally {
+            setBusy(null);
+        }
+    };
+    const rotateSelected = (delta: 90 | -90) =>
+        runOperation("Rotate pages", (doc, lib) => {
+            for (const index of selectedIndices) {
+                const page = doc.getPage(index);
+                page.setRotation(
+                    lib.degrees((page.getRotation().angle + delta + 360) % 360),
+                );
+            }
+        });
+    const deleteSelected = () => {
+        if (selectedIndices.length >= pages.length) {
+            notify("A document needs at least one page.", "error");
+            return;
+        }
+        openDialog({
+            type: "confirm",
+            title: `Delete ${selectedIndices.length === 1 ? "this page" : `${selectedIndices.length} pages`}?`,
+            description:
+                "Content and annotations on the deleted pages are removed permanently.",
+            confirmLabel: "Delete",
+            destructive: true,
+            onConfirm: async () => {
+                setBusy("Delete pages");
+                try {
+                    if (!registry || !document) {
+                        throw new Error("The document is not ready.");
+                    }
+                    if (annotation && annotationState.hasPendingChanges) {
+                        await annotation.commit().toPromise();
+                    }
+                    const engine = registry.getEngine();
+                    for (const index of [...selectedIndices].reverse()) {
+                        await engine.deletePage(document, index).toPromise();
+                    }
+                    const buffer = await engine
+                        .saveAsCopy(document)
+                        .toPromise();
+                    replaceDocument(buffer, fileName);
+                    notify("Delete pages applied.", "success");
+                } catch (error) {
+                    console.error(error);
+                    notify("Delete pages failed.", "error");
+                } finally {
+                    setBusy(null);
+                }
+            },
+        });
+    };
+    const moveSelected = (direction: -1 | 1) => {
+        const first = selectedIndices[0];
+        const last = selectedIndices[selectedIndices.length - 1];
+        if (direction === -1 && first === 0) return;
+        if (direction === 1 && last === pages.length - 1) return;
+        void runOperation("Move pages", (doc) => {
+            // pdf-lib has no move API: detach the neighbouring page from the page
+            // tree and re-insert it on the other side of the selected block.
+            if (direction === -1) {
+                const page = doc.getPage(first - 1);
+                doc.removePage(first - 1);
+                doc.insertPage(last, page);
+            } else {
+                const page = doc.getPage(last + 1);
+                doc.removePage(last + 1);
+                doc.insertPage(first, page);
+            }
+        });
+    };
+    const insertBlankAfter = () => {
+        const referenceIndex = hasSelection
+            ? selectedIndices[selectedIndices.length - 1]
+            : Math.max(0, activePage - 1);
+        void runOperation("Insert page", (doc) => {
+            const reference = doc.getPage(referenceIndex);
+            const { width, height } = reference.getSize();
+            doc.insertPage(referenceIndex + 1, [width, height]);
+        });
+    };
+    const extractSelected = () =>
+        runOperation(
+            "Extract pages",
+            async (doc, lib) => {
+                const output = await lib.PDFDocument.create();
+                const copied = await output.copyPages(doc, selectedIndices);
+                copied.forEach((page) => output.addPage(page));
+                const bytes = await output.save();
+                downloadArrayBuffer(
+                    bytes,
+                    withFileNameSuffix(fileName, "-pages"),
+                );
+                notify(
+                    `Extracted ${selectedIndices.length} page${selectedIndices.length === 1 ? "" : "s"}.`,
+                    "success",
+                );
+            },
+            { replace: false },
+        );
+    const appendFile = (file: File) =>
+        runOperation("Append PDF", async (doc, lib) => {
+            const source = await lib.PDFDocument.load(
+                await file.arrayBuffer(),
+                {
+                    ignoreEncryption: true,
+                    parseSpeed: lib.ParseSpeeds.Fastest,
+                    updateMetadata: false,
+                },
+            );
+            const copied = await doc.copyPages(source, source.getPageIndices());
+            copied.forEach((page) => doc.addPage(page));
+        });
+    return {
+        rotateSelected,
+        moveSelected,
+        insertBlankAfter,
+        extractSelected,
+        deleteSelected,
+        appendFile,
+    };
+}
