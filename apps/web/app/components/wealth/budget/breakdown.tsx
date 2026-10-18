@@ -16,13 +16,13 @@ const colours = [
     "#1e40af",
     "#94a3b8",
 ];
-const compact = (value: number) =>
-    new Intl.NumberFormat("en-AU", {
-        style: "currency",
-        currency: "AUD",
-        notation: "compact",
-        maximumFractionDigits: 1,
-    }).format(value);
+const compactFormatter = new Intl.NumberFormat("en-AU", {
+    style: "currency",
+    currency: "AUD",
+    notation: "compact",
+    maximumFractionDigits: 1,
+});
+const compact = (value: number) => compactFormatter.format(value);
 export function BudgetBreakdown({
     plan,
     heading,

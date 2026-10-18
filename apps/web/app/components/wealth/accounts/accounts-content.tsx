@@ -33,8 +33,10 @@ export function AccountsContent({
     const attention = accounts.filter(
         (account) => accountHealth(account) !== "recent",
     ).length;
+    const collapsedGroups = new Set(collapsed);
     const allCollapsed =
-        groups.length > 0 && groups.every(([name]) => collapsed.includes(name));
+        groups.length > 0 &&
+        groups.every(([name]) => collapsedGroups.has(name));
     const reset = () => {
         setFilters(initialFilters);
         setCollapsed([]);

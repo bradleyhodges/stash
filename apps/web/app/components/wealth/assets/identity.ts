@@ -1,6 +1,10 @@
 import type { Asset } from "@/lib/wealth/types";
 import { OTHER_ASSET_LABELS } from "./metal-value";
 
+const quantityFormatter = new Intl.NumberFormat("en-AU", {
+    maximumFractionDigits: 6,
+});
+
 /** Recognisable identity in the list without exposing VINs or lengthy optional details. */
 export function assetIdentity(asset: Asset): string | null {
     if (asset.kind === "other" && asset.other && asset.other.type !== "other") {
@@ -9,7 +13,7 @@ export function assetIdentity(asset: Asset): string | null {
             OTHER_ASSET_LABELS[asset.other.type],
             quantity === null
                 ? null
-                : `${new Intl.NumberFormat("en-AU", { maximumFractionDigits: 6 }).format(quantity)} g`,
+                : `${quantityFormatter.format(quantity)} g`,
         ]
             .filter(Boolean)
             .join(" · ");

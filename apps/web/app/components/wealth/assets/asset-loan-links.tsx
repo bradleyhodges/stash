@@ -20,6 +20,7 @@ export function AssetLoanSelector({
 }) {
     const checkboxId = useId();
     const [selected, setSelected] = useState(initialIds);
+    const selectedIds = new Set(selected);
     const available = new Map(loans.map((loan) => [loan.id, loan]));
     const selectedLoans = selected.map((id) => available.get(id));
     const known = selectedLoans.every(
@@ -52,7 +53,7 @@ export function AssetLoanSelector({
                     ...loans.map((loan) => loan.id),
                 ].map((id) => {
                     const loan = available.get(id);
-                    const checked = selected.includes(id);
+                    const checked = selectedIds.has(id);
                     return (
                         <label
                             htmlFor={`${checkboxId}-${id}`}

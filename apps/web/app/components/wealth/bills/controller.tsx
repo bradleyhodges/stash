@@ -20,6 +20,12 @@ import { BillsCashflowChart } from "./cashflow-chart";
 import { BillsPaymentDialog } from "./payment-dialog";
 import { BillsSuggestions } from "./suggestions";
 
+const monthFormatter = new Intl.DateTimeFormat("en-AU", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+});
+
 export function BillsController({
     suggestionsHeading,
 }: {
@@ -46,10 +52,7 @@ export function BillsController({
         (entry) => entry.showInBillsCalendar !== false,
     );
     const occurrences = planOccurrences(calendarEntries, from, to);
-    const title = new Intl.DateTimeFormat("en-AU", {
-        month: "long",
-        year: "numeric",
-    }).format(start);
+    const title = monthFormatter.format(new Date(Date.UTC(year, month, 1)));
     if (!query.data)
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />

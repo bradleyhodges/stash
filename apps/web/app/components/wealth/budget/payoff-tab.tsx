@@ -18,7 +18,7 @@ import {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Slider } from "@repo/design-system/components/slider";
 import { cn } from "@repo/design-system/lib/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
     budgetPayoffComparison,
     payoffDuration,
@@ -61,14 +61,22 @@ export function BudgetPayoffTab({
     extra: number;
     onChange: (value: number) => void;
 }) {
-    const [amountText, setAmountText] = useState(String(extra));
-    useEffect(() => {
-        setAmountText((current) =>
-            Number(current.replaceAll(",", "")) === extra
-                ? current
-                : String(extra),
-        );
-    }, [extra]);
+    const [amountDraft, setAmountDraft] = useState<{
+        text: string;
+        amount: number;
+    } | null>(null);
+    const amountText =
+        amountDraft?.amount === extra ? amountDraft.text : String(extra);
+    const axisFormatter = useMemo(
+        () =>
+            new Intl.NumberFormat("en-AU", {
+                style: "currency",
+                currency,
+                notation: "compact",
+                maximumFractionDigits: 0,
+            }),
+        [currency],
+    );
     const comparison = useMemo(
         () => budgetPayoffComparison(loan, savedExtra, extra, asOf),
         [loan, savedExtra, extra, asOf],
@@ -149,10 +157,12 @@ export function BudgetPayoffTab({
                         required={false}
                         // hint={`Added to your configured ${money(loan.scheduledMonthlyPayment, currency)} monthly payment.`}
                         onInput={(event) => {
-                            setAmountText(event.currentTarget.value);
-                            const value = Number(
-                                event.currentTarget.value.replaceAll(",", ""),
-                            );
+                            const text = event.currentTarget.value;
+                            const value = Number(text.replaceAll(",", ""));
+                            setAmountDraft({
+                                text,
+                                amount: Number.isFinite(value) ? value : extra,
+                            });
                             if (Number.isFinite(value)) onChange(value);
                         }}
                         className="w-50 w-full"
@@ -266,12 +276,7 @@ export function BudgetPayoffTab({
                                 domain={[0, comparison.ceiling]}
                                 tickCount={4}
                                 tickFormatter={(value) =>
-                                    new Intl.NumberFormat("en-AU", {
-                                        style: "currency",
-                                        currency,
-                                        notation: "compact",
-                                        maximumFractionDigits: 0,
-                                    }).format(Number(value))
+                                    axisFormatter.format(Number(value))
                                 }
                             />
                             <ChartTooltip

@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+    title: "Request blocked | Stash",
+    description: "This request was blocked by the firewall.",
+    robots: { index: false, follow: false },
+};
+
 const FirewallPage = () => {
     return (
         <div>

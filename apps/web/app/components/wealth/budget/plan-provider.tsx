@@ -54,8 +54,10 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
     const [draft, setDraft] = useState<BudgetDraft | null>(null);
     const [selection, setSelection] = useState<string[]>([]);
     const [bulkMessage, setBulkMessage] = useState<string | null>(null);
+    const selectedSourceKeys = new Set(selection);
     const selectedItems =
-        draft?.items.filter((item) => selection.includes(item.sourceKey)) ?? [];
+        draft?.items.filter((item) => selectedSourceKeys.has(item.sourceKey)) ??
+        [];
     const selectedKeys = new Set(selectedItems.map((item) => item.sourceKey));
     const [modalItem, setModalItem] = useState<BudgetEditorItem | null>(null);
     const [modalDirty, setModalDirty] = useState(false);
@@ -154,6 +156,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             const available = new Set(
                 draft.items.map((item) => item.sourceKey),
             );
+            const changedKeys = new Set(keys);
             setSelection((current) =>
                 checked
                     ? [
@@ -162,7 +165,7 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
                               ...keys.filter((key) => available.has(key)),
                           ]),
                       ]
-                    : current.filter((key) => !keys.includes(key)),
+                    : current.filter((key) => !changedKeys.has(key)),
             );
             setBulkMessage(null);
         },

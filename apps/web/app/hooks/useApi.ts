@@ -42,6 +42,10 @@ export const useApi = <T>(
                 headers,
             });
 
+            if (!response.ok) {
+                throw new Error("Unable to load data. Please try again.");
+            }
+
             return response.json() as Promise<ApiResponse<T>>;
         },
     });

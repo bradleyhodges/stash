@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Timestamp } from "@repo/design-system/components/time";
 import { useIncomeCommand } from "@/lib/income/client";
 import type { IncomeState } from "@/lib/income/types";
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
@@ -25,9 +26,17 @@ export function StripeConnectionRow({
                     )}
                 </div>
                 <div className="mt-1 text-kumo-subtle text-sm">
-                    {row.lastSuccessAt
-                        ? `Last completed sync ${new Date(row.lastSuccessAt).toLocaleString("en-AU")}`
-                        : "First import has not completed"}
+                    {row.lastSuccessAt ? (
+                        <>
+                            Last completed sync{" "}
+                            <Timestamp
+                                value={row.lastSuccessAt}
+                                preset="dateTime"
+                            />
+                        </>
+                    ) : (
+                        "First import has not completed"
+                    )}
                 </div>
                 <div className="mt-2">
                     <Status

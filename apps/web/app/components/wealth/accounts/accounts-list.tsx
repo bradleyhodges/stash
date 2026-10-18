@@ -20,6 +20,7 @@ export function AccountsList({
     onReset,
 }: AccountsListProps) {
     const { user } = useUser();
+    const collapsedGroups = new Set(collapsed);
     if (!groups.length) {
         return (
             <EmptyState
@@ -51,7 +52,7 @@ export function AccountsList({
                         key={institution}
                         institution={institution}
                         accounts={accounts}
-                        collapsed={collapsed.includes(institution)}
+                        collapsed={collapsedGroups.has(institution)}
                         onToggle={() => onToggle(institution)}
                         preferredCurrency={user?.currency}
                     />

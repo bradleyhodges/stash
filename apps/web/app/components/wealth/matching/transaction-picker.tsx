@@ -222,7 +222,6 @@ function PaymentChoices({
 }) {
     const [search, setSearch] = useState("");
     const [queryText, setQueryText] = useState("");
-    const [_dataReady, setDataReady] = useState(false);
     useEffect(() => {
         const timer = setTimeout(() => setQueryText(search.trim()), 250);
         return () => clearTimeout(timer);
@@ -268,10 +267,8 @@ function PaymentChoices({
 
     useEffect(() => {
         if (!query.isFetching && rows.length > 0 && !savedPending) {
-            setDataReady(true);
             onDataReady?.();
         } else {
-            setDataReady(false);
             onDataNotReady?.();
         }
     }, [

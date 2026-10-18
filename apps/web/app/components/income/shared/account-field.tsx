@@ -14,18 +14,18 @@ export function AccountField({
 }) {
     const [selected, setSelected] = useState(value ?? "");
 
+    const accounts = [...state.accounts]
+        // Sort the account by name
+        .sort((a, b) => a.name.localeCompare(b.name))
+        // Sort the account by bank name
+        .sort(
+            (a, b) =>
+                a.institutionName?.localeCompare(b.institutionName ?? "") ?? 0,
+        );
+
     return (
         <AccountSelectField
-            accounts={state.accounts
-                // Sort the account by name
-                ?.sort((a, b) => a.name.localeCompare(b.name))
-                // Sort the account by bank name
-                ?.sort(
-                    (a, b) =>
-                        a.institutionName?.localeCompare(
-                            b.institutionName ?? "",
-                        ) ?? 0,
-                )}
+            accounts={accounts}
             label="Receiving bank account"
             name="linkedAccountId"
             value={selected}
@@ -41,7 +41,7 @@ export function AccountField({
                     <option value={selected}>Current linked account</option>
                 )}
 
-            {state.accounts.map((account) => (
+            {accounts.map((account) => (
                 <option
                     value={account.id}
                     key={`${account.connectionId}:${account.id}`}

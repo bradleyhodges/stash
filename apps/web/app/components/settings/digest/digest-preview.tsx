@@ -5,6 +5,11 @@ import { FormGrid } from "../../wealth/forms/form-layout";
 import { SelectField } from "../../wealth/forms/select-field";
 import { Section, SectionContent } from "../../wealth/shared/section";
 
+const monthFormatter = new Intl.DateTimeFormat("en-AU", {
+    month: "long",
+    timeZone: "UTC",
+});
+
 export function DigestPreview({
     latest,
     heading,
@@ -41,10 +46,7 @@ export function DigestPreview({
                                                 latest
                                             }
                                         >
-                                            {new Intl.DateTimeFormat("en-AU", {
-                                                month: "long",
-                                                timeZone: "UTC",
-                                            }).format(
+                                            {monthFormatter.format(
                                                 new Date(
                                                     Date.UTC(2000, index, 1),
                                                 ),
