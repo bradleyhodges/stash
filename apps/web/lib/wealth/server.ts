@@ -9,6 +9,7 @@ import {
     publicWealthState,
 } from "@repo/database/records/wire/wealth";
 import { readWealth } from "@repo/database/wealth/read";
+import type { WealthReadScope } from "@repo/database/wealth/scopes";
 import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
 import { wealthStateSchema } from "./schemas";
@@ -53,10 +54,11 @@ export async function readWealthState(
     userId: string,
     page = 1,
     limit = 100,
+    scope: WealthReadScope = "all",
 ): Promise<WealthState> {
     let data: WealthState;
     try {
-        data = publicWealthState(await readWealth(userId, page, limit));
+        data = publicWealthState(await readWealth(userId, page, limit, scope));
     } catch (error) {
         reportWealthFailure("read");
         throw new WealthAccessError(

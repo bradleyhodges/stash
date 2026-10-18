@@ -22,7 +22,7 @@ export function InvestmentsContent({
         defaultValue: "holdings",
     });
     const [page, setPage] = useTabPage(view);
-    const query = useWealth(page);
+    const query = useWealth(page, "investments");
     const data = query.data;
     return (
         <>

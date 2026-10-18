@@ -6,7 +6,7 @@ import type { LiabilityInput } from "@/lib/wealth/types";
 import { LoanFields } from "../forms/loan-fields";
 
 export function AssetLoanFields({ type }: { type: LiabilityInput["type"] }) {
-    const query = useWealth();
+    const query = useWealth(1, "portfolio");
     const accounts = query.data?.accounts ?? [];
     const [accountId, setAccountId] = useState("");
     const [balanceSource, setBalanceSource] = useState("manual");

@@ -307,9 +307,9 @@ describe("wealth collection page boundaries", () => {
         expect(container.querySelector("dl dd")?.textContent).toBe("$200.00");
         expect(container.textContent).toContain("Not recorded");
         await act(async () => button("Next").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        expect(mocks.query).toHaveBeenLastCalledWith(2, "investments");
         await act(async () => button("Dividends & distributions").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(1);
+        expect(mocks.query).toHaveBeenLastCalledWith(1, "investments");
         const list = container.querySelector(
             '[aria-label="Distribution history"]',
         );
@@ -340,7 +340,7 @@ describe("wealth collection page boundaries", () => {
             ),
         ).toBeNull();
         await act(async () => button("Next").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        expect(mocks.query).toHaveBeenLastCalledWith(2, "portfolio");
     });
 
     it("keeps statement super balances separate from contribution totals", async () => {
@@ -348,9 +348,9 @@ describe("wealth collection page boundaries", () => {
         expect(mocks.query).toHaveBeenCalledTimes(1);
         expect(container.querySelector("dl dd")?.textContent).toBe("$5,000.00");
         await act(async () => button("Next").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        expect(mocks.query).toHaveBeenLastCalledWith(2, "super");
         await act(async () => button("Contributions").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(1);
+        expect(mocks.query).toHaveBeenLastCalledWith(1, "super");
         const list = container.querySelector(
             '[aria-label="Contribution history"]',
         );
@@ -361,7 +361,7 @@ describe("wealth collection page boundaries", () => {
                 .slice(-3),
         ).toEqual(["$100.00", "$15.00", "$85.00"]);
         await act(async () => button("Next").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        expect(mocks.query).toHaveBeenLastCalledWith(2, "super");
         expect(
             container.querySelector('[aria-label="Pagination"]')?.textContent,
         ).toContain("Page 2");
@@ -375,9 +375,9 @@ describe("wealth collection page boundaries", () => {
             "Incomplete balances · Excludes USD",
         );
         await act(async () => button("Next").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        expect(mocks.query).toHaveBeenLastCalledWith(2, "history");
         await act(async () => button("Asset values").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(1);
+        expect(mocks.query).toHaveBeenLastCalledWith(1, "history");
         expect(container.textContent).toMatch(/(?:USD\s|US\$)2,500\.00/);
         await act(async () => button("Repayments").click());
         expect(container.textContent).toContain("$115.00");

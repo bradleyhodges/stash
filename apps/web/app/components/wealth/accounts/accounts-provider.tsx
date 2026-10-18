@@ -15,7 +15,7 @@ const AccountsContext = createContext<AccountsContextValue | null>(null);
 /** One query owns both the page actions and the paginated account collection. */
 export function AccountsProvider({ children }: { children: ReactNode }) {
     const [page, setPage] = useState(1);
-    const query = useWealth(page);
+    const query = useWealth(page, "portfolio");
     const missingRecord = useLinkedRecord({
         prefix: "account",
         pagination: query.data?.pagination.accounts,

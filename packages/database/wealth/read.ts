@@ -7,6 +7,7 @@ import type { Tables } from "../types/supabase";
 import { readBankAccounts } from "./accounts";
 import { creditCardMinimum } from "./credit-card-minimum";
 import { resolveLoanTerms } from "./loan-terms";
+import type { WealthReadScope } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-details";
 import { calculateWealthSummary } from "./summary";
 import {
@@ -346,15 +347,21 @@ export function portfolioFromRows(
     };
 }
 
-/** Public wealth DTO composition is deliberately visible here; no database DTO views or RPCs. */
+/** Scoped reads preserve complete portfolio totals and omit unrelated supporting queries. */
 export async function readWealth(
     userId: string,
     page = 1,
     limit = 100,
+    scope: WealthReadScope = "all",
 ): Promise<WealthState> {
     const db = await createSupabaseServiceClient();
     const from = (page - 1) * limit,
         to = page * limit - 1;
+    const emptyCollection: { data: never[]; count: number; error: null } = {
+        data: [],
+        count: 0,
+        error: null,
+    };
     const [
         portfolio,
         budgets,
@@ -368,70 +375,88 @@ export async function readWealth(
         planning,
     ] = await Promise.all([
         readPortfolio(userId, db),
-        db
-            .from("budget")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .is("deleted_at", null)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("wealth_goal")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .is("deleted_at", null)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("trade")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("dividend")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("super_contribution")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("liability_payment")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("asset_valuation")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("wealth_snapshot")
-            .select("*", { count: "exact" })
-            .eq("user", userId)
-            .order("id", { ascending: false })
-            .range(from, to)
-            .abortSignal(queryTimeout()),
-        db
-            .from("wealth_planning")
-            .select("*")
-            .eq("user", userId)
-            .abortSignal(queryTimeout())
-            .maybeSingle(),
+        scope === "all"
+            ? db
+                  .from("budget")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .is("deleted_at", null)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "goals"
+            ? db
+                  .from("wealth_goal")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .is("deleted_at", null)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "investments"
+            ? db
+                  .from("trade")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "investments"
+            ? db
+                  .from("dividend")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "super"
+            ? db
+                  .from("super_contribution")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "history"
+            ? db
+                  .from("liability_payment")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "history"
+            ? db
+                  .from("asset_valuation")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "overview" || scope === "history"
+            ? db
+                  .from("wealth_snapshot")
+                  .select("*", { count: "exact" })
+                  .eq("user", userId)
+                  .order("id", { ascending: false })
+                  .range(from, to)
+                  .abortSignal(queryTimeout())
+            : emptyCollection,
+        scope === "all" || scope === "planning"
+            ? db
+                  .from("wealth_planning")
+                  .select("*")
+                  .eq("user", userId)
+                  .abortSignal(queryTimeout())
+                  .maybeSingle()
+            : { data: null, error: null },
     ]);
     const assets = pageRows(portfolio.assets, page, limit),
         liabilities = pageRows(portfolio.liabilities, page, limit),
@@ -455,6 +480,7 @@ export async function readWealth(
         };
     };
     return {
+        ...(scope === "all" ? {} : { scope }),
         assets: assets.rows,
         liabilities: liabilities.rows,
         accounts: accounts.rows,

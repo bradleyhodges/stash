@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
+import { WEALTH_READ_SCOPES } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-details";
 import { LOAN_SYNCED_FIELDS, type WealthCommand } from "./types";
 
@@ -391,6 +392,10 @@ export const wealthPaginationSchema = z.strictObject({
     limit: z.coerce.number().int().min(1).max(200).default(100),
 });
 
+export const wealthReadQuerySchema = wealthPaginationSchema.extend({
+    scope: z.enum(WEALTH_READ_SCOPES).optional(),
+});
+
 const numeric = z.number().finite();
 const bankLoanTerms = z.object({
     interestRate: rate.optional(),
@@ -411,6 +416,7 @@ const bankLoanTerms = z.object({
 });
 /** Validate the shaped repository result before it crosses into the client. */
 export const wealthStateSchema = z.object({
+    scope: z.enum(WEALTH_READ_SCOPES).optional(),
     assets: z.array(
         asset.extend({
             valuationSource: z.enum(["manual", "goldapi"]).optional(),

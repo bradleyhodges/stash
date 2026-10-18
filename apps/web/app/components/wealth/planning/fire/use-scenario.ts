@@ -11,7 +11,7 @@ import {
 import { scenarioResult } from "../scenario-result";
 
 export function useFireScenario() {
-    const query = useWealth();
+    const query = useWealth(1, "planning");
     const command = useWealthCommand();
     const plan = useBudgetPlan();
     const [cashFlowSource, setCashFlowSource] = useState("plan");

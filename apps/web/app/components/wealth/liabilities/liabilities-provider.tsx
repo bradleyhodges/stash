@@ -11,7 +11,7 @@ const LiabilitiesContext = createContext<LiabilitiesContextValue | null>(null);
 /** Shares the loaded account choices between the page action and the loan table. */
 export function LiabilitiesProvider({ children }: { children: ReactNode }) {
     const [page, setPage] = useState(1);
-    const query = useWealth(page);
+    const query = useWealth(page, "portfolio");
     return (
         <LiabilitiesContext.Provider value={{ query, setPage }}>
             {children}

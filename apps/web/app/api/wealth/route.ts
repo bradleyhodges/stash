@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     wealthCommandSchema,
-    wealthPaginationSchema,
+    wealthReadQuerySchema,
 } from "@/lib/wealth/schemas";
 import {
     readWealthJson,
@@ -37,16 +37,29 @@ function failure(error: unknown) {
 export async function GET(request: NextRequest) {
     try {
         const userId = await requireWealthUser();
-        const query = wealthPaginationSchema.safeParse(
+        const query = wealthReadQuerySchema.safeParse(
             Object.fromEntries(request.nextUrl.searchParams),
         );
         if (!query.success)
             return NextResponse.json(
-                { error: "Use page >= 1 and limit between 1 and 200" },
+                {
+                    error: "Use a supported scope, page >= 1 and limit between 1 and 200",
+                },
                 { status: 400, headers },
             );
         return NextResponse.json(
-            await readWealthState(userId, query.data.page, query.data.limit),
+            query.data.scope === undefined
+                ? await readWealthState(
+                      userId,
+                      query.data.page,
+                      query.data.limit,
+                  )
+                : await readWealthState(
+                      userId,
+                      query.data.page,
+                      query.data.limit,
+                      query.data.scope,
+                  ),
             { headers },
         );
     } catch (error) {

@@ -348,7 +348,7 @@ describe("Accounts", () => {
         await choose("Account type", "Savings");
         await act(async () => button("Collapse all").click());
         await act(async () => button("Next").click());
-        expect(query).toHaveBeenLastCalledWith(2);
+        expect(query).toHaveBeenLastCalledWith(2, "portfolio");
         expect(accountLinks()).toHaveLength(3);
         expect(selectTrigger("Account type").textContent).toContain(
             "All types",
@@ -372,7 +372,7 @@ describe("Accounts", () => {
             },
         }));
         await render();
-        expect(query).toHaveBeenLastCalledWith(2);
+        expect(query).toHaveBeenLastCalledWith(2, "portfolio");
         expect(document.activeElement?.id).toBe(
             "account-account_01M4QMYT73B7FANB0FQAXJ2603",
         );

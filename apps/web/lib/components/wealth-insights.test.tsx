@@ -83,8 +83,8 @@ const goal: Goal = {
     targetDate: null,
 };
 vi.mock("@/lib/wealth/client", () => ({
-    useWealth: (page = 1) => {
-        goalsState.request(page);
+    useWealth: (page = 1, scope?: string) => {
+        goalsState.request(page, scope);
         return {
             data: {
                 budgets: budgetItems,
@@ -344,7 +344,7 @@ describe("wealth insight interactions", () => {
         await act(async () => root.render(<GoalsPage />));
         await search("goalSearch", "Emergency");
         await act(async () => button("Next").click());
-        expect(goalsState.request).toHaveBeenLastCalledWith(2);
+        expect(goalsState.request).toHaveBeenLastCalledWith(2, "goals");
         expect(
             container.querySelector<HTMLInputElement>('[name="goalSearch"]')
                 ?.value,
@@ -354,7 +354,7 @@ describe("wealth insight interactions", () => {
         );
         expect(container.textContent).toContain("Goals on this page");
         await act(async () => button("Previous").click());
-        expect(goalsState.request).toHaveBeenLastCalledWith(1);
+        expect(goalsState.request).toHaveBeenLastCalledWith(1, "goals");
         expect(container.querySelector("article")?.textContent).toContain(
             "Emergency fund",
         );

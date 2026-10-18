@@ -44,7 +44,7 @@ export function HistoryContent({
         defaultValue: "snapshots",
     });
     const [page, setPage] = useTabPage(view);
-    const query = useWealth(page);
+    const query = useWealth(page, "history");
     const data = query.data;
     return (
         <Tabs value={view} onValueChange={setView} className="gap-5">

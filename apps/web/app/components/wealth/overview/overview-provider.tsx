@@ -9,7 +9,7 @@ const OverviewContext = createContext<ReturnType<typeof useWealth> | null>(
 
 /** Share the latest saved wealth data with the snapshot action and dashboard content. */
 export function OverviewProvider({ children }: { children: ReactNode }) {
-    const query = useWealth();
+    const query = useWealth(1, "overview");
     return (
         <OverviewContext.Provider value={query}>
             {children}

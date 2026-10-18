@@ -21,7 +21,7 @@ export function SuperContent({
         defaultValue: "accounts",
     });
     const [page, setPage] = useTabPage(view);
-    const query = useWealth(page);
+    const query = useWealth(page, "super");
     const data = query.data;
     return (
         <>

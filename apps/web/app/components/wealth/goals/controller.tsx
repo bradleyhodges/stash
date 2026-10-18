@@ -21,7 +21,7 @@ export function GoalsController({
     children: ReactNode;
 }) {
     const [page, setPage] = useState(1);
-    const query = useWealth(page);
+    const query = useWealth(page, "goals");
     const plan = useBudgetPlan();
     const data = query.data;
     const asOf = today();

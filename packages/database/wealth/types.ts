@@ -1,4 +1,5 @@
 import type { RecordLink } from "../records/links";
+import type { WealthReadScope } from "./scopes";
 import type { WealthSnapshotDetails } from "./snapshot-details";
 
 /** Public financial DTOs. Amounts are decimal numbers; currency stays explicit. */
@@ -316,6 +317,8 @@ export interface WealthSummary {
     missingBalances: number;
 }
 export interface WealthState {
+    /** Scoped reads leave unrelated collections empty and planning at its defaults. */
+    scope?: WealthReadScope;
     assets: Asset[];
     liabilities: Liability[];
     accounts: BankAccount[];

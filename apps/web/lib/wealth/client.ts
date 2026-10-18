@@ -1,5 +1,6 @@
 "use client";
 
+import type { WealthReadScope } from "@repo/database/wealth/scopes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
 import type {
@@ -11,14 +12,18 @@ import type {
 
 const QUERY_KEY = ["wealth"] as const;
 
-export function useWealth(page = 1) {
+/** Scope is part of the key so omitted histories never replace a complete cached read. */
+export function useWealth(page = 1, scope: WealthReadScope = "all") {
     return useQuery<WealthState, Error>({
-        queryKey: [...QUERY_KEY, page],
+        queryKey: [...QUERY_KEY, page, scope],
         queryFn: async ({ signal }) => {
-            const response = await fetch(`/api/wealth?page=${page}&limit=100`, {
-                signal,
-                cache: "no-store",
-            });
+            const response = await fetch(
+                `/api/wealth?page=${page}&limit=100&scope=${scope}`,
+                {
+                    signal,
+                    cache: "no-store",
+                },
+            );
             if (!response.ok)
                 throw new Error(
                     response.status === 401
