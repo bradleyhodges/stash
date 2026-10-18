@@ -1,0 +1,1259 @@
+[
+    {
+        "id": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js::1:107832::react-doctor/artifact-secret-leak::1187847c220150f316cc3aa2ea677f116023d26aa4e09c9f076f73f53233fe83",
+        "rule": "artifact-secret-leak",
+        "file": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js",
+        "sha256": "507f80ae8f3ecd15c7fe0687a6a04f005b6289bdd7edb4e82f4546455b84a6a0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/jose%404.15.9/node_modules/jose/dist/node/cjs/key/import.js",
+            "line": 24,
+            "column": 51,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js::1:161871::react-doctor/jwt-insecure-verification::47a5419474cba67061fd39f2c0a093aa7b384f8bcf07acd5b7b9352ac954d609",
+        "rule": "jwt-insecure-verification",
+        "file": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js",
+        "sha256": "507f80ae8f3ecd15c7fe0687a6a04f005b6289bdd7edb4e82f4546455b84a6a0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/jose%404.15.9/node_modules/jose/dist/node/cjs/jwt/unsecured.js",
+            "line": 11,
+            "column": 57,
+            "name": "alg"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js::10:36394::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js",
+        "sha256": "507f80ae8f3ecd15c7fe0687a6a04f005b6289bdd7edb4e82f4546455b84a6a0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/oauth%400.9.15/node_modules/oauth/lib/oauth.js",
+            "line": 236,
+            "column": 28,
+            "name": "Math"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js.map::1:1150959::react-doctor/artifact-secret-leak::1187847c220150f316cc3aa2ea677f116023d26aa4e09c9f076f73f53233fe83",
+        "rule": "artifact-secret-leak",
+        "file": "apps/web/.next-design-review/server/chunks/[root-of-the-server]__1sr6oim._.js.map",
+        "sha256": "6f05a6dc7bade8a7ab7e39da8f23ed0f11efa02210de4927891e5f2a8519155a",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 604,
+        "serverEnvironmentReaders": [
+            "../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/jwt/index.js",
+            "../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/index.js",
+            "../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/middleware.js",
+            "../../../../../packages/auth/keys.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0-8v5a9._.js::1:39911::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0-8v5a9._.js",
+        "sha256": "c6e36f193ce1663259240260710b93b76df48e09c365b0b54f8dc5c4831cff64",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0-8v5a9._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0-8v5a9._.js",
+        "sha256": "c6e36f193ce1663259240260710b93b76df48e09c365b0b54f8dc5c4831cff64",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0-8v5a9._.js.map::1:161687::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0-8v5a9._.js.map",
+        "sha256": "7b3aae65827cf5f6f788b9e434ddcdac0ffc6d5ab46b081913f0b513aec713e7",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0aqhnqz._.js::1:4068::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0aqhnqz._.js",
+        "sha256": "254e7f79addb80c56d501c251a486cd2915cd498b3d3a132f970fdddba382158",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/zod%404.6.5/node_modules/zod/v4/core/util.js",
+            "line": 199,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0edhh0l._.js::1:32650::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0edhh0l._.js",
+        "sha256": "fd6c0c7e2b485bb79b1c30f76f7378957c70657811bb1af3b188bfa78e3dc6d0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0edhh0l._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0edhh0l._.js",
+        "sha256": "fd6c0c7e2b485bb79b1c30f76f7378957c70657811bb1af3b188bfa78e3dc6d0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0edhh0l._.js.map::1:141635::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0edhh0l._.js.map",
+        "sha256": "6e3e20ecd00d9a40cf2e02abc6e45e9b10b93df4f0dd8eb635f5fa773b1f927d",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0f50v_e._.js::1:39911::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0f50v_e._.js",
+        "sha256": "b18da36593daaf09040ddb9a45cf6f27bbedb9008af7f987072fc7e10732165f",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0f50v_e._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0f50v_e._.js",
+        "sha256": "b18da36593daaf09040ddb9a45cf6f27bbedb9008af7f987072fc7e10732165f",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0f50v_e._.js.map::1:161687::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0f50v_e._.js.map",
+        "sha256": "b30022345ac04c25b01b8cbba0c854a4c3ae12a71339494c7b7fc0389a0bf299",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0gegidg._.js::42:46989::react-doctor/artifact-secret-leak::1187847c220150f316cc3aa2ea677f116023d26aa4e09c9f076f73f53233fe83",
+        "rule": "artifact-secret-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0gegidg._.js",
+        "sha256": "5f706e1787865913c63047ade8dcd608f11660b92b029dfb8d374e4c2c34eab7",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/jose%404.15.9/node_modules/jose/dist/node/cjs/key/import.js",
+            "line": 24,
+            "column": 51,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0gegidg._.js::42:101017::react-doctor/jwt-insecure-verification::47a5419474cba67061fd39f2c0a093aa7b384f8bcf07acd5b7b9352ac954d609",
+        "rule": "jwt-insecure-verification",
+        "file": "apps/web/.next-design-review/server/chunks/_0gegidg._.js",
+        "sha256": "5f706e1787865913c63047ade8dcd608f11660b92b029dfb8d374e4c2c34eab7",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/jose%404.15.9/node_modules/jose/dist/node/cjs/jwt/unsecured.js",
+            "line": 11,
+            "column": 57,
+            "name": "alg"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0gegidg._.js::51:36388::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0gegidg._.js",
+        "sha256": "5f706e1787865913c63047ade8dcd608f11660b92b029dfb8d374e4c2c34eab7",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/oauth%400.9.15/node_modules/oauth/lib/oauth.js",
+            "line": 236,
+            "column": 28,
+            "name": "Math"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0gegidg._.js.map::1:244724::react-doctor/artifact-secret-leak::1187847c220150f316cc3aa2ea677f116023d26aa4e09c9f076f73f53233fe83",
+        "rule": "artifact-secret-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0gegidg._.js.map",
+        "sha256": "54e2e62502c589e657d92ab941415e89d6f8b31e29238b78c604bf89b7d5d4cb",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 348,
+        "serverEnvironmentReaders": [
+            "../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/jwt/index.js",
+            "../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/index.js",
+            "../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/middleware.js"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0igubk4._.js::1:11449::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0igubk4._.js",
+        "sha256": "58a5982431fd405df1d524e53f00bb32e0bba9badd30f8fab880f1e5e26bcd8a",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0igubk4._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0igubk4._.js",
+        "sha256": "58a5982431fd405df1d524e53f00bb32e0bba9badd30f8fab880f1e5e26bcd8a",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0igubk4._.js.map::1:83068::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0igubk4._.js.map",
+        "sha256": "38de0ad80cf0cd0381ccc9c9ebda79cd4811c335b6d8d809ef60029c0ca79093",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0m9ayet._.js::19:246752::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0m9ayet._.js",
+        "sha256": "ae2d109f3a384f061c7461dd34287dc2b58d4431608f2c8b576a1dceffc50bee",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/%40opentelemetry%2Bsdk-trace%402.10.0_%40opentelemetry%2Bapi%401.9.1/node_modules/%40opentelemetry/sdk-trace/src/platform/node/RandomIdGenerator.ts",
+            "line": 31,
+            "column": 35,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0s12511._.js::1:14994::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_0s12511._.js",
+        "sha256": "bec12ca72661adc2a07bd823e30f76dec1eae704d2a41a70e281b83adf5f380b",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0s12511._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0s12511._.js",
+        "sha256": "bec12ca72661adc2a07bd823e30f76dec1eae704d2a41a70e281b83adf5f380b",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_0s12511._.js.map::1:92311::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_0s12511._.js.map",
+        "sha256": "6863a6e7746b9768630cfed8a159417b832a030e5b2ac364c19c01cd94caa18a",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_10we_8g._.js::1:52297::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_10we_8g._.js",
+        "sha256": "28f27bfcb149ab9cad488ae8c9246aa1c4961482baccd30865981c0598545dae",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_10we_8g._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_10we_8g._.js",
+        "sha256": "28f27bfcb149ab9cad488ae8c9246aa1c4961482baccd30865981c0598545dae",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_10we_8g._.js.map::1:184408::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_10we_8g._.js.map",
+        "sha256": "1b9f7f2d602825f9efb2e5ec94a4fcfb018ed3e5d2b7778ab4a288bcb59ab467",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_11nlfvo._.js::1:9519::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_11nlfvo._.js",
+        "sha256": "ac4485482b62e7697271602c8952183b95532ddcf2f25178e8f192096cc784d0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_11nlfvo._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_11nlfvo._.js",
+        "sha256": "ac4485482b62e7697271602c8952183b95532ddcf2f25178e8f192096cc784d0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_11nlfvo._.js.map::1:80322::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_11nlfvo._.js.map",
+        "sha256": "3524cb37e3087a315d09a374f75c02ce221291d67ff497374083ada2e7ff11a3",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_11nz9a5._.js::19:246752::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_11nz9a5._.js",
+        "sha256": "95d688e88e246df0cf98be9fc79366e5935b86f07025dd01f2289e4600700907",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/%40opentelemetry%2Bsdk-trace%402.10.0_%40opentelemetry%2Bapi%401.9.1/node_modules/%40opentelemetry/sdk-trace/src/platform/node/RandomIdGenerator.ts",
+            "line": 31,
+            "column": 35,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_17lfn2-._.js::1:11449::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_17lfn2-._.js",
+        "sha256": "506267df0233f752d76445c481ba9aacf9412d9fdd5faec286ad3e83e8bd9a2e",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_17lfn2-._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_17lfn2-._.js",
+        "sha256": "506267df0233f752d76445c481ba9aacf9412d9fdd5faec286ad3e83e8bd9a2e",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_17lfn2-._.js.map::1:83068::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_17lfn2-._.js.map",
+        "sha256": "26054f19fa42bb4fd4e71fe9f571bbb242661f95fcee05a6abb00d2e55f2c875",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1f4_gnv._.js::19:253387::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1f4_gnv._.js",
+        "sha256": "a1a84d43a678d9558a33e91c675d46a73707e417260eafdd3af4a4ae2cfd591c",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/%40opentelemetry%2Bsdk-trace%402.10.0_%40opentelemetry%2Bapi%401.9.1/node_modules/%40opentelemetry/sdk-trace/src/platform/node/RandomIdGenerator.ts",
+            "line": 31,
+            "column": 35,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1fq9ko2._.js::1:39911::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1fq9ko2._.js",
+        "sha256": "f0c0710ed909a8184c831ce7010a1539a556bb6af02b9e63279ba25e7f39c246",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1fq9ko2._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1fq9ko2._.js",
+        "sha256": "f0c0710ed909a8184c831ce7010a1539a556bb6af02b9e63279ba25e7f39c246",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1fq9ko2._.js.map::1:161687::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1fq9ko2._.js.map",
+        "sha256": "71d4d0c114001130cbe70ee994f736fb1d38d3e5efed495cfb6ec031c9fdedb7",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1gd5fyq._.js::1:40774::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1gd5fyq._.js",
+        "sha256": "8c5d43268327175230476388b8f7d3339cf94390da9462e72a0e4b65206f8428",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1gd5fyq._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1gd5fyq._.js",
+        "sha256": "8c5d43268327175230476388b8f7d3339cf94390da9462e72a0e4b65206f8428",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1gd5fyq._.js.map::1:163959::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1gd5fyq._.js.map",
+        "sha256": "c925a848de92359ad33995ac9b024265f8c6d662009d6fc0b393690211f447ba",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1h_gc9x._.js::1:13170::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1h_gc9x._.js",
+        "sha256": "0791397eabd7bdfc321ba2affbd36e6e66ec85764ec301b61b736d55c5aa1e86",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/zod%404.4.3/node_modules/zod/v4/core/util.js",
+            "line": 126,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1i8u8_9._.js::1:10223::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1i8u8_9._.js",
+        "sha256": "e55cc689134d78c5bb40689ab5627413fafc7e1d942b3788c4057c2968ed6d87",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1i8u8_9._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1i8u8_9._.js",
+        "sha256": "e55cc689134d78c5bb40689ab5627413fafc7e1d942b3788c4057c2968ed6d87",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1i8u8_9._.js.map::1:80322::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1i8u8_9._.js.map",
+        "sha256": "cf029cf0841799734ce0852f71572de8d6dee56e9bfed8e828438112053f468f",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1n5bu5a._.js::4:10746::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1n5bu5a._.js",
+        "sha256": "4df2b6f5bb465309958eb1c1c0c80d2ed7c60349062d344a9668c9086af56272",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/zod%404.6.5/node_modules/zod/v4/core/util.js",
+            "line": 199,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1v8pxe8._.js::1:10823::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1v8pxe8._.js",
+        "sha256": "368cad10640f563d99b465d7c365d83e97bdadf055b94051b572220e7a879cde",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1v8pxe8._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1v8pxe8._.js",
+        "sha256": "368cad10640f563d99b465d7c365d83e97bdadf055b94051b572220e7a879cde",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1v8pxe8._.js.map::1:81690::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1v8pxe8._.js.map",
+        "sha256": "087e25b1e662a202fc2b293cbd25dac274c052aff872c85af41e239b2b917a83",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1wkz5rq._.js::1:13413::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1wkz5rq._.js",
+        "sha256": "0bad980d23180a4063ea11c049844721f96f764470c1cae3bc4f33287f61f7e1",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1wkz5rq._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1wkz5rq._.js",
+        "sha256": "0bad980d23180a4063ea11c049844721f96f764470c1cae3bc4f33287f61f7e1",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1wkz5rq._.js.map::1:89559::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1wkz5rq._.js.map",
+        "sha256": "b1440dd64a8c4c445d5427fa02fa1a879ee68a25f83b79c644182529c438be1d",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1xx04bu._.js::1:11837::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1xx04bu._.js",
+        "sha256": "135e2340bd973639a1d05918fc8d11fe7a3944f6126f00f7d16bff4faccb93e0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1xx04bu._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1xx04bu._.js",
+        "sha256": "135e2340bd973639a1d05918fc8d11fe7a3944f6126f00f7d16bff4faccb93e0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1xx04bu._.js.map::1:84432::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1xx04bu._.js.map",
+        "sha256": "69607b758b00c975ae693e01c04abb03fda67acbd516e4b19cbde7ee3e9707cf",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1zcbzdl._.js::1:10223::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/_1zcbzdl._.js",
+        "sha256": "46852db2dc71041382b1157c257e137c6754ff1a4915c029f47ae6af8f15c07e",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../node_modules/.pnpm/postgres%403.4.9/node_modules/postgres/src/connection.js",
+            "line": 87,
+            "column": 20,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1zcbzdl._.js::43:117::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1zcbzdl._.js",
+        "sha256": "46852db2dc71041382b1157c257e137c6754ff1a4915c029f47ae6af8f15c07e",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/_1zcbzdl._.js.map::1:80322::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/_1zcbzdl._.js.map",
+        "sha256": "6e3cff16484dda85bde7763d83d0f8420caa0372c3a8530d0988743a5a844306",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 47,
+        "serverEnvironmentReaders": [
+            "../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/0ysl_design-system_components_evilcharts_charts_echarts-bar-chart_tsx_1unqb00._.js::1:124391::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/0ysl_design-system_components_evilcharts_charts_echarts-bar-chart_tsx_1unqb00._.js",
+        "sha256": "aa2a19e571e4d858eda918c145730a942247edb0ed5a5fbddf8cb1340d50ec61",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../packages/design-system/components/evilcharts/charts/echarts-bar-chart.tsx",
+            "line": 2465,
+            "column": 21,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/1a7c_zod_v4_028187e._.js::1:10419::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/1a7c_zod_v4_028187e._.js",
+        "sha256": "315cc70d02521358e5d469eb1123fac70fe1b7b5f7f50699b14df35893ca50e5",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/zod%404.4.3/node_modules/zod/v4/core/util.js",
+            "line": 126,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/1a7c_zod_v4_1xyh1sd._.js::1:10419::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/1a7c_zod_v4_1xyh1sd._.js",
+        "sha256": "07babdfafabbf32a21591d81c5ef53011e7b1f225baf9475d5eb452f5f8a1b32",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/zod%404.4.3/node_modules/zod/v4/core/util.js",
+            "line": 126,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/[root-of-the-server]__1kchx8p._.js::1:12865::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/[root-of-the-server]__1kchx8p._.js",
+        "sha256": "002e4a782779d542ba915b37431e3bc815d7f526f8e9ea4f9d52e0b83a87633a",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/web-haptics%400.0.6_react-dom_fa4a93ec62a0aa4d52a543ef20a65137/node_modules/web-haptics/dist/chunk-4NSAIXAB.mjs",
+            "line": 2,
+            "column": 4610,
+            "name": "Math"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_05b4xin._.js::1:106633::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_05b4xin._.js",
+        "sha256": "232273b53beb577ad1587306464d80cdad0ae4abe381215baab4e0aee85ae2ed",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/echarts%406.1.0/node_modules/echarts/lib/util/clazz.js",
+            "line": 147,
+            "column": 27,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_0c4spo_._.js::19:261757::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_0c4spo_._.js",
+        "sha256": "689f7a9495b0ee01e80698d56ea96f6030ed6061edc669a02cd0f4af727f9c88",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/%40opentelemetry%2Bsdk-trace%402.10.0_%40opentelemetry%2Bapi%401.9.1/node_modules/%40opentelemetry/sdk-trace/src/platform/node/RandomIdGenerator.ts",
+            "line": 31,
+            "column": 35,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_0fuvtm8._.js::1:26797::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_0fuvtm8._.js",
+        "sha256": "5205ca8c359fd3dac1445bca9c597c664553679920a087f00bd8bfcf6a401f5b",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/nprogress%400.2.0/node_modules/nprogress/nprogress.js",
+            "line": 152,
+            "column": 37,
+            "name": "Math"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_0iz_elj._.js::1:4061::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_0iz_elj._.js",
+        "sha256": "d4c24505e5b9f0e0942b518df577b381da91ccd04ab9db4cf2d6fd74eac6f8de",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/zod%404.6.5/node_modules/zod/v4/core/util.js",
+            "line": 199,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_0yig9b8._.js::45:42::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_0yig9b8._.js",
+        "sha256": "cdd536f68aacf0b273c53ce43010835458bb78e92dd70362ef95d99ec2959515",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/text-truncate-scroll%401.3.5/node_modules/text-truncate-scroll/lib/index.js",
+            "line": 146,
+            "column": 22,
+            "name": "Math"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_14c_vps._.js::19:246781::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_14c_vps._.js",
+        "sha256": "c25e52fd253918c8c2864b175111481ac704920c9eb037cbafb1c801f2ced34d",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/%40opentelemetry%2Bsdk-trace%402.10.0_%40opentelemetry%2Bapi%401.9.1/node_modules/%40opentelemetry/sdk-trace/src/platform/node/RandomIdGenerator.ts",
+            "line": 31,
+            "column": 35,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_16p803a._.js::1:252804::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_16p803a._.js",
+        "sha256": "490346bb7c6ad1cbedbbd90fbe2ef8fc324a79922ae4998c8561886fdf2b8cc2",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../packages/design-system/components/evilcharts/charts/echarts-line-chart.tsx",
+            "line": 618,
+            "column": 37,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js::46:15954::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js",
+        "sha256": "d75b2a1b725c2885959ab897e8b298340b39c3de5fdaee2994797b68b278a07c",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/zod%404.4.3/node_modules/zod/v4/core/util.js",
+            "line": 126,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js::111:48546::react-doctor/artifact-secret-leak::1187847c220150f316cc3aa2ea677f116023d26aa4e09c9f076f73f53233fe83",
+        "rule": "artifact-secret-leak",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js",
+        "sha256": "d75b2a1b725c2885959ab897e8b298340b39c3de5fdaee2994797b68b278a07c",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/jose%404.15.9/node_modules/jose/dist/node/cjs/key/import.js",
+            "line": 24,
+            "column": 51,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js::111:102596::react-doctor/jwt-insecure-verification::47a5419474cba67061fd39f2c0a093aa7b384f8bcf07acd5b7b9352ac954d609",
+        "rule": "jwt-insecure-verification",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js",
+        "sha256": "d75b2a1b725c2885959ab897e8b298340b39c3de5fdaee2994797b68b278a07c",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/jose%404.15.9/node_modules/jose/dist/node/cjs/jwt/unsecured.js",
+            "line": 11,
+            "column": 57,
+            "name": "alg"
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js::194:118::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js",
+        "sha256": "d75b2a1b725c2885959ab897e8b298340b39c3de5fdaee2994797b68b278a07c",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../packages/database/transaction.ts",
+            "line": 18,
+            "column": 28,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js.map::1:203671::react-doctor/artifact-secret-leak::1187847c220150f316cc3aa2ea677f116023d26aa4e09c9f076f73f53233fe83",
+        "rule": "artifact-secret-leak",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js.map",
+        "sha256": "e72327b5ddd2f891924f0ffa9de7c34b138e65b5428ccd2811d663994c7aa4b0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 466,
+        "serverEnvironmentReaders": [
+            "../../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/jwt/index.js",
+            "../../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/index.js",
+            "../../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/middleware.js",
+            "../../../../../../packages/auth/keys.ts",
+            "../../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js.map::1:2825254::react-doctor/artifact-env-leak::007361af6def595432b64d1e81a048456d2c269f0ce0335e0d97759a2857b79c",
+        "rule": "artifact-env-leak",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_19ufv4j._.js.map",
+        "sha256": "e72327b5ddd2f891924f0ffa9de7c34b138e65b5428ccd2811d663994c7aa4b0",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "sourceCount": 466,
+        "serverEnvironmentReaders": [
+            "../../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/jwt/index.js",
+            "../../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/index.js",
+            "../../../../../../node_modules/.pnpm/next-auth%404.24.15_next%4016.2_e021f26cd79943d8702b5a0f50a403bf/node_modules/next-auth/next/middleware.js",
+            "../../../../../../packages/auth/keys.ts",
+            "../../../../../../packages/database/transaction.ts"
+        ]
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_1kk6fyp._.js::1:106633::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_1kk6fyp._.js",
+        "sha256": "413649177890dac15be9a78adf882b37bd6875e60baf9b038c5ecd8dfed30e61",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/echarts%406.1.0/node_modules/echarts/lib/util/clazz.js",
+            "line": 147,
+            "column": 27,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_1qrux92._.js::1:7586::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_1qrux92._.js",
+        "sha256": "435f0187dcc4c279e82a77aa4ca6daaa3ae68c62380a60488f80239f94e5df26",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/zod%404.6.5/node_modules/zod/v4/core/util.js",
+            "line": 199,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/_1uizdxq._.js::19:246781::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/_1uizdxq._.js",
+        "sha256": "072e62554617d3dfb9af0b9361c1251b93c20348b911707f0c571bb3e5f167fc",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/%40opentelemetry%2Bsdk-trace%402.10.0_%40opentelemetry%2Bapi%401.9.1/node_modules/%40opentelemetry/sdk-trace/src/platform/node/RandomIdGenerator.ts",
+            "line": 31,
+            "column": 35,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/node_modules__pnpm_0bf3knd._.js::1:38012::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/node_modules__pnpm_0bf3knd._.js",
+        "sha256": "2cb089c86c1bf232a180638153cbc8d94a6a9bc6b76630be02187256143e724e",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/redux%405.0.1/node_modules/redux/dist/redux.mjs",
+            "line": 11,
+            "column": 25,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/node_modules__pnpm_1v61c9g._.js::1:43776::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/node_modules__pnpm_1v61c9g._.js",
+        "sha256": "a98ac4f006827fe0392571d1ed074dff935d412c7c197125b2a1b1fb78c89adf",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/redux%405.0.1/node_modules/redux/dist/redux.mjs",
+            "line": 11,
+            "column": 25,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/chunks/ssr/packages_notifications_digest_ts_1i8ccf4._.js::1:4038::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/chunks/ssr/packages_notifications_digest_ts_1i8ccf4._.js",
+        "sha256": "a8c97383f494bc46b60246eca8b8b63edbfd0e5532af50caef530d6a4f959c8c",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "../../../../../../node_modules/.pnpm/zod%404.6.5/node_modules/zod/v4/core/util.js",
+            "line": 199,
+            "column": 32,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/server/edge/chunks/[root-of-the-server]__0yo6p4l._.js::4:2142::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/server/edge/chunks/[root-of-the-server]__0yo6p4l._.js",
+        "sha256": "f69a85bf11f4d68c541f3eaecd6287bbb10fc9ea01d0c7bed510c94b072abc91",
+        "serverOutput": true,
+        "outcome": "Rejected",
+        "original": {
+            "source": "turbopack:///[project]/node_modules/.pnpm/@sentry+core@10.69.0/node_modules/@sentry/core/src/utils/randomSafeContext.ts",
+            "line": 20,
+            "column": 78,
+            "name": null
+        }
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/09nicp03i_zbt.js::1:43886::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/09nicp03i_zbt.js",
+        "sha256": "bf2a15548b704a3eca15ff5a3ad93007469346ae0839e95a9183ef85a347f813",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/0cz1d0mv5g_q7.js::1:3208::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/0cz1d0mv5g_q7.js",
+        "sha256": "0973c1d64c88adc8e3c950410cb58b288f72118d5965b78049438deb8f2f9683",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/0d2d9byq0psg1.js::1:225824::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/0d2d9byq0psg1.js",
+        "sha256": "4a5c30cb8d6c4880be505ea4ddff349dc8fba0709c198fa60aa48c51b56221af",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/0n1yvo_oo2q8z.js::4:44128::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/0n1yvo_oo2q8z.js",
+        "sha256": "007f53fc84bd5a003d203f43e125c32769f8d94fdf31eca31a6c09e8ad76ebe5",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/0o_g-cidz7206.js::1:4157::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/0o_g-cidz7206.js",
+        "sha256": "5c31b268306e0b96d6b92ab876b5b3c4bad632c1a35f7e94097e7ff124f65a95",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/0utpv964gajia.js::15:91122::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/0utpv964gajia.js",
+        "sha256": "8d5152e8ccd2163bf33efeb4f539a5ed4d845e9eb4f2866b079bb57bdfda8d38",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/1jqgqznxr9co_.js::1:10510::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/1jqgqznxr9co_.js",
+        "sha256": "f1c44f2f4c4182d188094db0dcd217514a387e41b6afa8dc9b23bc21a166019e",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/1r698bf3an094.js::1:7683::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/1r698bf3an094.js",
+        "sha256": "6f5668b733e482a29c0ad53f7f64c4878968eacc447d7631653104de6dee884a",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/20yphc0wzlyct.js::1:39286::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/20yphc0wzlyct.js",
+        "sha256": "fc43f5733b5f0289ecf2aa249d74e04695028c4f088c9456aacef42b4d782da2",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/2ais1b-6hdlk-.js::1:129420::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/2ais1b-6hdlk-.js",
+        "sha256": "abca1d65af907509c89087a0686bebfdba1cadb3c2781117a7c135a4d1ba8e3e",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/2tv--y6gqolgh.js::1:124509::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/2tv--y6gqolgh.js",
+        "sha256": "fa6b1da59edc19ec6a1e721f2d85173b4aab417166c169933d63cc47555d08b8",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/2yp9zqs4rzeq_.js::1:27044::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/2yp9zqs4rzeq_.js",
+        "sha256": "669eeda7ecee46cc1c2fc7f75e0814909c31294c3a60ace1177f447e2e3337e7",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/2zwiwktftzyhu.js::1:38302::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/2zwiwktftzyhu.js",
+        "sha256": "42620057c25258e22f91fac221d757680909fdf8c0e25d01ad25ac7c4fa0df3f",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/3rop9e4t7odq9.js::1:4719::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/3rop9e4t7odq9.js",
+        "sha256": "de29385e4c0d9ad51b3969330a3168c09f39c4132a97dc6a314c70fa3f7ef0ef",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    },
+    {
+        "id": "apps/web/.next-design-review/static/chunks/3v4tr74jz2pt2.js::1:129420::react-doctor/insecure-crypto-risk::347602e799fdab25b6bfcd96594172448267a0ce79f3cc67a9a91c2d725734fe",
+        "rule": "insecure-crypto-risk",
+        "file": "apps/web/.next-design-review/static/chunks/3v4tr74jz2pt2.js",
+        "sha256": "a99cc38215887a456da0e9d46cd5989c6018985fcb3962b0cca9928f012662bb",
+        "serverOutput": false,
+        "outcome": "Rejected"
+    }
+]

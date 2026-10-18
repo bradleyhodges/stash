@@ -37,16 +37,16 @@ Predictable password-reset tokens or authentication nonces can be guessed; weak 
 
 The canonical recipe excludes generated/build files and exempts randomness used for non-secret identifiers. All 57 locations are generated output. Source-map tracing found:
 
-| Original behavior | Locations with source maps | Assessment |
-| --- | ---: | --- |
-| Postgres prepared-statement names | 15 | Query labels, not database credentials |
-| Zod generated names | 9 | Internal generated identifiers, not access tokens |
-| OpenTelemetry trace/span IDs | 6 | Observability correlation, not authentication |
-| OAuth 1 nonce helper | 2 | Uses Math.random; dormant with the configured credentials-only provider |
-| Chart loading animation | 2 | Display values, not secrets |
-| ECharts class identifiers | 2 | Internal class labels |
-| Redux action identifiers | 2 | Internal action names |
-| Haptic audio, progress animation, scrolling-text IDs, Sentry randomness | 4 | Sound, animation, UI identification, and observability |
+| Original behavior                                                       | Locations with source maps | Assessment                                                              |
+| ----------------------------------------------------------------------- | -------------------------: | ----------------------------------------------------------------------- |
+| Postgres prepared-statement names                                       |                         15 | Query labels, not database credentials                                  |
+| Zod generated names                                                     |                          9 | Internal generated identifiers, not access tokens                       |
+| OpenTelemetry trace/span IDs                                            |                          6 | Observability correlation, not authentication                           |
+| OAuth 1 nonce helper                                                    |                          2 | Uses Math.random; dormant with the configured credentials-only provider |
+| Chart loading animation                                                 |                          2 | Display values, not secrets                                             |
+| ECharts class identifiers                                               |                          2 | Internal class labels                                                   |
+| Redux action identifiers                                                |                          2 | Internal action names                                                   |
+| Haptic audio, progress animation, scrolling-text IDs, Sentry randomness |                          4 | Sound, animation, UI identification, and observability                  |
 
 The remaining 15 browser bundles have no adjacent source maps. Their exact reported snippets implement Redux action names (3), polyfill symbols (1), chart loading animation (2), Next router cache-busting (1), Zod generated names (3), Sentry replay sampling (1), ECharts class labels (2), progress animation (1), and haptic audio (1).
 
@@ -77,3 +77,13 @@ No other findings were changed in this pass.
 - `npx --yes react-doctor@latest --verbose --yes --json-out C:\Users\bradley\AppData\Local\Temp\stash-react-doctor-final.json`: 0.9.18, 1,350 files, 546 findings, score 41/100, exit 1. Target counts unchanged. No new diagnostic compared with the initial 0.9.18 full scan.
 - `pnpm --filter @repo/auth typecheck`: blocked by TS5102 in the existing tsconfig (`baseUrl` was removed). No TypeScript configuration was changed by this pass.
 - Production build and deployed login check: not run; no production application code changed. Token checks exercise the actual installed library locally.
+
+## Final pass: environment artifact review
+
+The complete remaining-items pass additionally reviewed all 32 `artifact-env-leak` locations. The canonical recipe was fetched again with `Cache-Control: no-cache` and `Pragma: no-cache`. It applies to browser-delivered artifacts and explicitly excludes server build output.
+
+All 16 JavaScript locations map to `packages/database/transaction.ts:18`, the runtime read `process.env.DATABASE_URL`. All 16 associated source maps contain that server module. The module imports `server-only`; the generated JavaScript still reads the environment at runtime rather than containing a substituted connection string. All 32 locations are beneath `.next-design-review/server/chunks`, including the SSR chunk. This is a server configuration read, not evidence of a browser environment dump. Outcome: **Rejected**, with no suppression or generated-file deletion.
+
+A real browser-delivered database credential could let someone access the database directly and would require immediate removal and rotation. Renaming this valid server variable or changing the database connection would not fix the reported pattern and would break server operations. This review does not claim to audit an externally deployed site.
+
+All 98 artifact locations across the four security rules were read again; the audit records a SHA-256 hash and available original source location for each artifact in `react-doctor-pass-4-artifacts.json`. The prior 66 source-mapping assessments still apply. The installed authentication decoder's three regression tests passed again, including unsigned-token rejection and wrong-key rejection. Generated findings remain visible to React Doctor; none were silenced.
