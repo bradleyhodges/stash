@@ -95,7 +95,12 @@ const renderers: Array<[string, (renderer: "canvas" | "svg") => ReactNode]> = [
     [
         "radial",
         (renderer) => (
-            <EChartsRadialChart data={[]} config={{}} renderer={renderer} />
+            <EChartsRadialChart
+                nameKey="name"
+                data={[]}
+                config={{}}
+                renderer={renderer}
+            />
         ),
     ],
     [

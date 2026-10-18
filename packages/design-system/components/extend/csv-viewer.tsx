@@ -464,7 +464,7 @@ function CsvSearchPopover({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 text-muted-foreground text-xs">
+                        <div className="text-muted-foreground min-w-0 text-xs">
                             <div className="truncate">
                                 {searchResults.length ? (
                                     <>
@@ -726,181 +726,63 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
     return (
         <div
             className={cn(
-                "flex h-140 w-full flex-col overflow-hidden bg-background",
+                "bg-background flex h-140 w-full flex-col overflow-hidden",
                 className,
             )}
         >
-            <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-b bg-background px-3 py-2">
-                <TooltipProvider>
-                    <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
-                        <div className="flex flex-none items-center gap-1">
-                            <ToolbarTooltip label="Zoom out">
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Zoom out"
-                                    disabled={zoom <= ZOOM_OPTIONS[0]}
-                                    onClick={() => stepZoom(-1)}
-                                >
-                                    <IconCircleMinus className="size-4" />
-                                </Button>
-                            </ToolbarTooltip>
-                            <Select
-                                value={zoom.toString()}
-                                onValueChange={(value) =>
-                                    setZoom(
-                                        Number(
-                                            value,
-                                        ) as (typeof ZOOM_OPTIONS)[number],
-                                    )
+            <input
+                ref={inputRef}
+                type="file"
+                accept=".csv,.tsv,text/csv,text/tab-separated-values"
+                className="hidden"
+                onChange={handleUpload}
+            />
+            <CsvViewerToolbar
+                zoom={zoom}
+                onZoomChange={(value) => setZoom(value as typeof zoom)}
+                onStepZoom={stepZoom}
+                isPending={isPending}
+                downloadDisabled={isCsvDownloadDisabled(parsed, isPending)}
+                onDownload={handleDownload}
+                onUploadClick={() => inputRef.current?.click()}
+                searchContent={
+                    search ? (
+                        <>
+                            <Separator
+                                orientation="vertical"
+                                className="mx-1 h-4 self-center"
+                            />
+                            <CsvSearchPopover
+                                headers={parsed.headers}
+                                rows={parsed.rows}
+                                gridRef={gridRef}
+                                key={dataIdentity}
+                                controlsDisabled={searchDisabled}
+                                onGridSelectionChange={
+                                    handleGridSelectionChange
                                 }
-                                modal={false}
-                            >
-                                <SelectTrigger
-                                    size="sm"
-                                    className="w-21 min-w-21"
-                                    aria-label="Zoom level"
-                                >
-                                    <SelectValue>
-                                        {Math.round(zoom * 100)}%
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent
-                                    align="end"
-                                    alignItemWithTrigger={false}
-                                >
-                                    {ZOOM_OPTIONS.map((option) => (
-                                        <SelectItem
-                                            key={option}
-                                            value={option.toString()}
-                                        >
-                                            {Math.round(option * 100)}%
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <ToolbarTooltip label="Zoom in">
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label="Zoom in"
-                                    disabled={
-                                        zoom >=
-                                        ZOOM_OPTIONS[ZOOM_OPTIONS.length - 1]
-                                    }
-                                    onClick={() => stepZoom(1)}
-                                >
-                                    <IconCirclePlusFilled className="size-4" />
-                                </Button>
-                            </ToolbarTooltip>
-                        </div>
-                        {search ? (
-                            <>
-                                <Separator
-                                    orientation="vertical"
-                                    className="mx-1 h-4 self-center"
-                                />
-                                <CsvSearchPopover
-                                    headers={parsed.headers}
-                                    rows={parsed.rows}
-                                    gridRef={gridRef}
-                                    key={dataIdentity}
-                                    controlsDisabled={searchDisabled}
-                                    onGridSelectionChange={
-                                        handleGridSelectionChange
-                                    }
-                                />
-                            </>
-                        ) : null}
-                        <Separator
-                            orientation="vertical"
-                            className="mx-1 h-4 self-center"
-                        />
-                        <input
-                            ref={inputRef}
-                            type="file"
-                            accept=".csv,.tsv,text/csv,text/tab-separated-values"
-                            className="hidden"
-                            onChange={handleUpload}
-                        />
-                        <CsvFileActionsMenu
-                            downloadDisabled={
-                                Boolean(parsed.error) ||
-                                isPending ||
-                                (parsed.headers.length === 0 &&
-                                    parsed.rows.length === 0)
-                            }
-                            isPending={isPending}
-                            onDownload={handleDownload}
-                            onUploadClick={() => inputRef.current?.click()}
-                        />
-                    </div>
-                </TooltipProvider>
-            </div>
+                            />
+                        </>
+                    ) : null
+                }
+            />
             <div className="min-h-0 flex-1">
-                {parsed.error ? (
-                    <div className="flex h-full items-center justify-center px-4 text-center text-destructive text-sm">
-                        {parsed.error}
-                    </div>
-                ) : parsed.rows.length === 0 ? (
-                    <div className="grid h-full place-items-center bg-muted/30 p-4">
-                        <div className="max-w-md rounded-lg border bg-background p-4 text-center text-sm shadow-xs">
-                            <p className="font-medium">
-                                Upload a CSV to preview
-                            </p>
-                            <p className="mt-1 text-muted-foreground">
-                                Pass delimited text with the <code>data</code>{" "}
-                                prop or upload a CSV file.
-                            </p>
-                            <InlineLoadingButton
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="mt-4"
-                                loading={isPending}
-                                onClick={() => inputRef.current?.click()}
-                            >
-                                <IconUpload className="size-4" />
-                                Upload CSV
-                            </InlineLoadingButton>
-                        </div>
-                    </div>
-                ) : gridLoadError ? (
-                    <div
-                        role="alert"
-                        className="grid h-full place-items-center bg-background p-4 text-destructive text-sm"
-                    >
-                        {gridLoadError}
-                    </div>
-                ) : !glide ? (
-                    <div className="grid h-full place-items-center bg-background">
-                        <InlineSpinner className="size-4" />
-                    </div>
-                ) : (
-                    <glide.DataEditor
-                        ref={search ? gridRef : undefined}
-                        key={zoom}
-                        columns={columns}
-                        rows={parsed.rows.length}
-                        getCellContent={getCellContent}
-                        rowMarkers="number"
-                        rowSelectionMode="multi"
-                        gridSelection={search ? gridSelection : undefined}
-                        onGridSelectionChange={
-                            search ? handleGridSelectionChange : undefined
-                        }
-                        scrollToActiveCell={search}
-                        keybindings={{ search: true }}
-                        smoothScrollX
-                        smoothScrollY
-                        getCellsForSelection
-                        width="100%"
-                        height="100%"
-                        theme={theme}
-                        rowHeight={scale(34)}
-                        headerHeight={scale(36)}
-                    />
-                )}
+                <CsvPreviewGrid
+                    parsed={parsed}
+                    isPending={isPending}
+                    inputRef={inputRef}
+                    gridLoadError={gridLoadError}
+                    glide={glide}
+                    search={search}
+                    gridRef={gridRef}
+                    zoom={zoom}
+                    columns={columns}
+                    getCellContent={getCellContent}
+                    gridSelection={gridSelection}
+                    handleGridSelectionChange={handleGridSelectionChange}
+                    theme={theme}
+                    scale={scale}
+                />
             </div>
         </div>
     );
@@ -944,3 +826,213 @@ type InlineRegistryIconProps = Omit<
     React.ComponentProps<"svg">,
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
+
+function isCsvDownloadDisabled(
+    parsed: { error: string | null; headers: string[]; rows: string[][] },
+    isPending: boolean,
+) {
+    return (
+        Boolean(parsed.error) ||
+        isPending ||
+        (parsed.headers.length === 0 && parsed.rows.length === 0)
+    );
+}
+function CsvViewerToolbar({
+    zoom,
+    onZoomChange,
+    onStepZoom,
+    isPending,
+    downloadDisabled,
+    onDownload,
+    onUploadClick,
+    searchContent,
+}: {
+    zoom: number;
+    onZoomChange: (value: number) => void;
+    onStepZoom: (direction: -1 | 1) => void;
+    isPending: boolean;
+    downloadDisabled: boolean;
+    onDownload: () => void;
+    onUploadClick: () => void;
+    searchContent: React.ReactNode;
+}) {
+    return (
+        <div className="bg-background flex min-h-12 flex-wrap items-center justify-end gap-2 border-b px-3 py-2">
+            <TooltipProvider>
+                <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
+                    <div className="flex flex-none items-center gap-1">
+                        <ToolbarTooltip label="Zoom out">
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Zoom out"
+                                disabled={zoom <= ZOOM_OPTIONS[0]}
+                                onClick={() => onStepZoom(-1)}
+                            >
+                                <IconCircleMinus className="size-4" />
+                            </Button>
+                        </ToolbarTooltip>
+                        <Select
+                            value={zoom.toString()}
+                            onValueChange={(value) =>
+                                onZoomChange(Number(value))
+                            }
+                            modal={false}
+                        >
+                            <SelectTrigger
+                                size="sm"
+                                className="w-21 min-w-21"
+                                aria-label="Zoom level"
+                            >
+                                <SelectValue>
+                                    {Math.round(zoom * 100)}%
+                                </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent
+                                align="end"
+                                alignItemWithTrigger={false}
+                            >
+                                {ZOOM_OPTIONS.map((option) => (
+                                    <SelectItem
+                                        key={option}
+                                        value={option.toString()}
+                                    >
+                                        {Math.round(option * 100)}%
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <ToolbarTooltip label="Zoom in">
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Zoom in"
+                                disabled={
+                                    zoom >=
+                                    ZOOM_OPTIONS[ZOOM_OPTIONS.length - 1]
+                                }
+                                onClick={() => onStepZoom(1)}
+                            >
+                                <IconCirclePlusFilled className="size-4" />
+                            </Button>
+                        </ToolbarTooltip>
+                    </div>
+                    {searchContent}
+                    <Separator
+                        orientation="vertical"
+                        className="mx-1 h-4 self-center"
+                    />
+                    <CsvFileActionsMenu
+                        downloadDisabled={downloadDisabled}
+                        isPending={isPending}
+                        onDownload={onDownload}
+                        onUploadClick={onUploadClick}
+                    />
+                </div>
+            </TooltipProvider>
+        </div>
+    );
+}
+
+/** Owns the CSV preview's error, empty, loading and grid presentation. */
+function CsvPreviewGrid({
+    parsed,
+    isPending,
+    inputRef,
+    gridLoadError,
+    glide,
+    search,
+    gridRef,
+    zoom,
+    columns,
+    getCellContent,
+    gridSelection,
+    handleGridSelectionChange,
+    theme,
+    scale,
+}: {
+    parsed: { headers: string[]; rows: string[][]; error: string | null };
+    isPending: boolean;
+    inputRef: React.RefObject<HTMLInputElement | null>;
+    gridLoadError: string | null;
+    glide: typeof GlideDataGrid | null;
+    search: boolean;
+    gridRef: React.RefObject<GlideDataGrid.DataEditorRef | null>;
+    zoom: 2 | 0.75 | 1 | 1.25 | 1.5;
+    columns: GlideDataGrid.GridColumn[];
+    getCellContent: ([col, row]: Item) => GridCell;
+    gridSelection: GlideDataGrid.GridSelection;
+    handleGridSelectionChange: (selection: GridSelection) => void;
+    theme: Partial<GlideDataGrid.Theme>;
+    scale: (value: number) => number;
+}) {
+    if (parsed.error)
+        return (
+            <div className="text-destructive flex h-full items-center justify-center px-4 text-center text-sm">
+                {parsed.error}
+            </div>
+        );
+    if (parsed.rows.length === 0)
+        return (
+            <div className="bg-muted/30 grid h-full place-items-center p-4">
+                <div className="bg-background max-w-md rounded-lg border p-4 text-center text-sm shadow-xs">
+                    <p className="font-medium">Upload a CSV to preview</p>
+                    <p className="text-muted-foreground mt-1">
+                        Pass delimited text with the <code>data</code> prop or
+                        upload a CSV file.
+                    </p>
+                    <InlineLoadingButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-4"
+                        loading={isPending}
+                        onClick={() => inputRef.current?.click()}
+                    >
+                        <IconUpload className="size-4" />
+                        Upload CSV
+                    </InlineLoadingButton>
+                </div>
+            </div>
+        );
+    if (gridLoadError)
+        return (
+            <div
+                role="alert"
+                className="bg-background text-destructive grid h-full place-items-center p-4 text-sm"
+            >
+                {gridLoadError}
+            </div>
+        );
+    if (!glide)
+        return (
+            <div className="bg-background grid h-full place-items-center">
+                <InlineSpinner className="size-4" />
+            </div>
+        );
+    return (
+        <glide.DataEditor
+            ref={search ? gridRef : undefined}
+            key={zoom}
+            columns={columns}
+            rows={parsed.rows.length}
+            getCellContent={getCellContent}
+            rowMarkers="number"
+            rowSelectionMode="multi"
+            gridSelection={search ? gridSelection : undefined}
+            onGridSelectionChange={
+                search ? handleGridSelectionChange : undefined
+            }
+            scrollToActiveCell={search}
+            keybindings={{ search: true }}
+            smoothScrollX
+            smoothScrollY
+            getCellsForSelection
+            width="100%"
+            height="100%"
+            theme={theme}
+            rowHeight={scale(34)}
+            headerHeight={scale(36)}
+        />
+    );
+}

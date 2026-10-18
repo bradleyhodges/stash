@@ -103,6 +103,7 @@ import {
 } from "@repo/design-system/components/ui/tooltip";
 import { loadSharedPdfEngine } from "@repo/design-system/lib/pdf-thumbnail-utils";
 import { cn } from "@repo/design-system/lib/utils";
+import { startPdfViewerDocumentLoad } from "./pdf-viewer-document-load";
 import {
     IconArrowRight,
     IconChevronLeft,
@@ -144,10 +145,7 @@ export type PDFViewerScrollAreaViewportResolver = (
     container: HTMLDivElement,
 ) => HTMLDivElement | null;
 export type PDFViewerZoomLevel =
-    | number
-    | "fit-page"
-    | "fit-width"
-    | "automatic";
+    number | "fit-page" | "fit-width" | "automatic";
 export type PDFViewerProps = {
     className?: string;
     defaultZoom?: PDFViewerZoomLevel;
@@ -456,7 +454,7 @@ function PDFViewerLoadingSkeleton({
     sidebarInline: boolean;
 }) {
     return (
-        <div className="absolute inset-0 z-20 flex bg-muted/30">
+        <div className="bg-muted/30 absolute inset-0 z-20 flex">
             {sidebarOpen ? (
                 <DocumentViewerSidebarSkeleton
                     className={THUMBNAIL_SIDEBAR_WIDTH_CLASS}
@@ -500,7 +498,7 @@ function PDFViewerFallbackShell({
         <div
             data-slot="pdf-viewer"
             className={cn(
-                "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
+                "bg-background flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden",
                 className,
             )}
         >
@@ -540,7 +538,7 @@ function PDFViewerFallbackShell({
                     onZoomChange={() => undefined}
                 />
             ) : null}
-            <div className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30">
+            <div className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden">
                 {state === "loading" ? (
                     <PDFViewerLoadingSkeleton
                         sidebarInline
@@ -548,14 +546,14 @@ function PDFViewerFallbackShell({
                     />
                 ) : null}
                 {state === "error" ? (
-                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-muted-foreground text-sm">
+                    <div className="bg-background text-muted-foreground absolute inset-0 z-20 grid place-items-center p-6 text-sm">
                         {errorMessage}
                     </div>
                 ) : null}
                 {state === "empty" ? (
-                    <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center text-muted-foreground text-sm">
+                    <div className="bg-background text-muted-foreground absolute inset-0 z-20 grid place-items-center p-6 text-center text-sm">
                         <div className="max-w-sm space-y-3">
-                            <div className="font-medium text-foreground">
+                            <div className="text-foreground font-medium">
                                 Upload a PDF to preview
                             </div>
                             <div>
@@ -694,7 +692,7 @@ function PDFViewerPageNumberControl({
         [numPages, onPageChange],
     );
     return (
-        <div className="flex items-center whitespace-nowrap text-primary text-sm">
+        <div className="text-primary flex items-center text-sm whitespace-nowrap">
             <span>Page</span>
             {isEditing ? (
                 <Input
@@ -912,7 +910,7 @@ function PDFViewerSearchControl({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 text-muted-foreground text-xs">
+                        <div className="text-muted-foreground min-w-0 text-xs">
                             <div className="truncate">
                                 {state.total ? (
                                     <>
@@ -1016,7 +1014,7 @@ function PDFViewerToolbar({
               (left, right) => left - right,
           );
     return (
-        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2">
+        <div className="bg-background flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <TooltipProvider>
                     <ToolbarTooltip label="Pages sidebar">
@@ -1029,7 +1027,7 @@ function PDFViewerToolbar({
                             data-active={sidebarOpen ? "" : undefined}
                             className={cn(
                                 sidebarOpen &&
-                                    "bg-accent text-accent-foreground ring-1 ring-ring/40 ring-inset",
+                                    "bg-accent text-accent-foreground ring-ring/40 ring-1 ring-inset",
                             )}
                             disabled={controlsDisabled}
                             onClick={onToggleSidebar}
@@ -1371,7 +1369,7 @@ function PDFViewerThumbnails({
                             aria-setsize={pageCount}
                             data-selected={isSelected ? "" : undefined}
                             className={cn(
-                                "flex h-full w-full cursor-default select-none flex-col items-center justify-between rounded-md px-2 py-0 text-xs outline-none transition-shadow hover:bg-sidebar-accent",
+                                "hover:bg-sidebar-accent flex h-full w-full cursor-default flex-col items-center justify-between rounded-md px-2 py-0 text-xs transition-shadow outline-none select-none",
                                 isActive || isSelected
                                     ? "bg-sidebar-accent text-foreground"
                                     : "text-muted-foreground",
@@ -2269,97 +2267,19 @@ function PDFViewerInner({
             setIsPreparingDownload(false);
         }
     }, [fileName, isPreparingDownload, pageRotationDeltas, pdfFile]);
-    const rotateSelectedPages = React.useCallback(
-        (direction: -1 | 1) => {
-            if (!pdfDocument || !registry || activePage < 1) return;
-            const documentState = registry.getStore().getState().core.documents[
-                documentId
-            ];
-            const currentDocument = documentState?.document ?? pdfDocument;
-            const selectedTargetPageIndexes = Array.from(
-                selectedPageIndexesRef.current,
-            ).filter((pageIndex) => currentDocument.pages[pageIndex]);
-            const fallbackPageIndex = activePage - 1;
-            const targetPageIndexes = (
-                selectedTargetPageIndexes.length
-                    ? selectedTargetPageIndexes
-                    : [fallbackPageIndex]
-            )
-                .filter((pageIndex) => currentDocument.pages[pageIndex])
-                .sort((a, b) => a - b);
-            if (targetPageIndexes.length === 0) return;
-            const previousDeltas = pageRotationDeltasRef.current;
-            const nextDeltas = new Map(previousDeltas);
-            const referencePageIndex =
-                activePage > 0 && currentDocument.pages[activePage - 1]
-                    ? activePage - 1
-                    : targetPageIndexes[0];
-            let scrollDelta = 0;
-            for (const pageIndex of targetPageIndexes) {
-                const currentPage = currentDocument.pages[pageIndex];
-                if (!currentPage) continue;
-                const previousDelta = previousDeltas.get(pageIndex) ?? 0;
-                const nextDelta = normalizeRotation(previousDelta + direction);
-                const basePageRotation =
-                    basePageRotations[pageIndex] ??
-                    normalizeRotation(currentPage.rotation);
-                const previousPageRotation = normalizeRotation(
-                    basePageRotation + previousDelta,
-                );
-                const nextPageRotation = normalizeRotation(
-                    basePageRotation + nextDelta,
-                );
-                const previousRotatedSize = getRotatedDimensions({
-                    height: currentPage.size.height * currentZoomLevel,
-                    rotation: previousPageRotation,
-                    width: currentPage.size.width * currentZoomLevel,
-                });
-                const nextRotatedSize = getRotatedDimensions({
-                    height: currentPage.size.height * currentZoomLevel,
-                    rotation: nextPageRotation,
-                    width: currentPage.size.width * currentZoomLevel,
-                });
-                const heightDelta =
-                    nextRotatedSize.height - previousRotatedSize.height;
-                if (pageIndex < referencePageIndex) {
-                    scrollDelta += heightDelta;
-                } else if (pageIndex === referencePageIndex) {
-                    scrollDelta += heightDelta / 2;
-                }
-                if (nextDelta) {
-                    nextDeltas.set(pageIndex, nextDelta);
-                } else {
-                    nextDeltas.delete(pageIndex);
-                }
-            }
-            const store = registry.getStore();
-            const viewport = viewportElementRef.current;
-            pageRotationDeltasRef.current = nextDeltas;
-            flushSync(() => {
-                setPageRotationDeltas(nextDeltas);
-                store.dispatchToCore(
-                    refreshPages(documentId, targetPageIndexes),
-                );
-            });
-            if (viewport && scrollDelta !== 0) {
-                viewport.scrollTop += scrollDelta;
-            }
-            (
-                thumbnailPlugin as {
-                    calculateWindowState?: (documentId: string) => void;
-                } | null
-            )?.calculateWindowState?.(documentId);
-        },
-        [
-            activePage,
-            basePageRotations,
-            currentZoomLevel,
-            documentId,
-            pdfDocument,
-            registry,
-            thumbnailPlugin,
-        ],
-    );
+    const rotateSelectedPages = usePdfViewerRotationCommand({
+        pdfDocument,
+        registry,
+        activePage,
+        documentId,
+        selectedPageIndexesRef,
+        pageRotationDeltasRef,
+        basePageRotations,
+        currentZoomLevel,
+        viewportElementRef,
+        setPageRotationDeltas,
+        thumbnailPlugin,
+    });
     const handleUpload = React.useCallback(
         (file: File) => {
             onUploadFile(file);
@@ -2367,109 +2287,24 @@ function PDFViewerInner({
         },
         [onPdfUpload, onUploadFile],
     );
-    const renderPage = React.useCallback(
-        (page: PageLayout) => {
-            const pageNumber = page.pageNumber;
-            const basePageRotation =
-                basePageRotations[page.pageIndex] ??
-                pdfDocument?.pages[page.pageIndex]?.rotation ??
-                normalizeRotation(0);
-            const pageRotation = normalizeRotation(
-                basePageRotation +
-                    (pageRotationDeltas.get(page.pageIndex) ?? 0),
-            );
-            return (
-                <Rotate
-                    documentId={documentId}
-                    pageIndex={page.pageIndex}
-                    rotation={pageRotation}
-                >
-                    <PagePointerProvider
-                        documentId={documentId}
-                        pageIndex={page.pageIndex}
-                        rotation={pageRotation}
-                        key={`${page.pageIndex}-${pageRotation}`}
-                        data-pdf-viewer-page={pageNumber}
-                        className={cn(
-                            "relative select-none border border-transparent bg-transparent shadow-xs selection:bg-transparent selection:text-inherit",
-                            pageClassName?.(pageNumber),
-                        )}
-                        style={{ backgroundColor: "transparent" }}
-                        onPointerDown={(
-                            event: React.PointerEvent<HTMLDivElement>,
-                        ) => onPagePointerDown?.(event, pageNumber)}
-                        onPointerMove={(
-                            event: React.PointerEvent<HTMLDivElement>,
-                        ) => onPagePointerMove?.(event, pageNumber)}
-                        onPointerUp={(
-                            event: React.PointerEvent<HTMLDivElement>,
-                        ) => onPagePointerUp?.(event, pageNumber)}
-                        onPointerCancel={(
-                            event: React.PointerEvent<HTMLDivElement>,
-                        ) => onPagePointerCancel?.(event, pageNumber)}
-                    >
-                        <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 bg-white"
-                        />
-                        <RenderLayer
-                            documentId={documentId}
-                            pageIndex={page.pageIndex}
-                            scale={Math.min(
-                                currentZoomLevel,
-                                PAGE_BASE_RENDER_MAX_SCALE,
-                            )}
-                            dpr={PAGE_BASE_RENDER_DPR}
-                            className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-100 blur-[0.35px] transition-none"
-                        />
-                        <TilingLayer
-                            documentId={documentId}
-                            pageIndex={page.pageIndex}
-                            key={`tiles-${page.pageIndex}-${pageRotation}`}
-                            className="pointer-events-none opacity-100 transition-none [&_img]:opacity-100 [&_img]:transition-none"
-                        />
-                        <SearchLayer
-                            documentId={documentId}
-                            pageIndex={page.pageIndex}
-                            className="pointer-events-none"
-                            highlightColor="rgba(253, 224, 71, 0.45)"
-                            activeHighlightColor="rgba(249, 115, 22, 0.55)"
-                        />
-                        <PDFViewerTextSelectionLayer
-                            documentId={documentId}
-                            pageIndex={page.pageIndex}
-                            scale={currentZoomLevel}
-                        />
-                        {renderPageOverlay?.({
-                            pageNumber,
-                            pageWidth: page.width,
-                            pageHeight: page.height,
-                            scale: currentZoomLevel,
-                            rotation: rotationToDegrees(pageRotation),
-                        })}
-                    </PagePointerProvider>
-                </Rotate>
-            );
-        },
-        [
-            basePageRotations,
-            currentZoomLevel,
-            onPagePointerCancel,
-            onPagePointerDown,
-            onPagePointerMove,
-            onPagePointerUp,
-            pageClassName,
-            pageRotationDeltas,
-            renderPageOverlay,
-            documentId,
-            pdfDocument,
-        ],
-    );
+    const renderPage = usePdfViewerPageRenderer({
+        basePageRotations,
+        pdfDocument,
+        pageRotationDeltas,
+        documentId,
+        pageClassName,
+        onPagePointerDown,
+        onPagePointerMove,
+        onPagePointerUp,
+        onPagePointerCancel,
+        currentZoomLevel,
+        renderPageOverlay,
+    });
     return (
         <div
             data-slot="pdf-viewer"
             className={cn(
-                "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
+                "bg-background flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden",
                 className,
             )}
         >
@@ -2502,61 +2337,23 @@ function PDFViewerInner({
                     zoomLevel={zoomState.zoomLevel}
                 />
             ) : null}
-            <div
-                ref={viewerShellRef}
-                className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
-            >
-                {isLoading ? (
-                    <PDFViewerLoadingSkeleton
-                        sidebarInline={sidebarInline}
-                        sidebarOpen={sidebarOpen}
-                    />
-                ) : null}
-                <div className="flex h-full max-h-full min-h-0 w-full flex-1 overflow-hidden">
-                    <DocumentViewerThumbnailSidebar
-                        closedInlineClassName={THUMBNAIL_SIDEBAR_CLOSED_CLASS}
-                        inline={sidebarInline}
-                        open={thumbnailSidebarVisible}
-                        widthClassName={THUMBNAIL_SIDEBAR_WIDTH_CLASS}
-                    >
-                        {thumbnailSidebarVisible ? (
-                            <PDFViewerThumbnails
-                                basePageRotations={basePageRotations}
-                                documentId={documentId}
-                                activePage={activePage}
-                                pageCount={numPages}
-                                pageRotationDeltas={pageRotationDeltas}
-                                pdfDocument={pdfDocument}
-                                selectedPageIndexes={selectedPageIndexes}
-                                onSelectPage={selectThumbnailPage}
-                            />
-                        ) : null}
-                    </DocumentViewerThumbnailSidebar>
-                    <PDFViewerScrollAreaViewport
-                        documentId={documentId}
-                        className="relative h-full max-h-full min-h-0 min-w-0 flex-1"
-                    >
-                        <PDFViewerViewportBridge
-                            viewportElementRef={viewportElementRef}
-                        />
-                        <PDFViewerSelectionCopyShortcut
-                            documentId={documentId}
-                        />
-                        <PDFViewerSelectionReleaseGuard
-                            documentId={documentId}
-                        />
-                        <GlobalPointerProvider documentId={documentId}>
-                            <PDFViewerScroller
-                                basePageRotations={basePageRotations}
-                                documentId={documentId}
-                                pageRotationDeltas={pageRotationDeltas}
-                                renderPage={renderPage}
-                            />
-                        </GlobalPointerProvider>
-                        <CopyToClipboard />
-                    </PDFViewerScrollAreaViewport>
-                </div>
-            </div>
+            <PDFViewerDocumentSurface
+                viewerShellRef={viewerShellRef}
+                isLoading={isLoading}
+                sidebarInline={sidebarInline}
+                sidebarOpen={sidebarOpen}
+                thumbnailSidebarVisible={thumbnailSidebarVisible}
+                basePageRotations={basePageRotations}
+                documentId={documentId}
+                activePage={activePage}
+                numPages={numPages}
+                pageRotationDeltas={pageRotationDeltas}
+                pdfDocument={pdfDocument}
+                selectedPageIndexes={selectedPageIndexes}
+                selectThumbnailPage={selectThumbnailPage}
+                viewportElementRef={viewportElementRef}
+                renderPage={renderPage}
+            />
         </div>
     );
 }
@@ -2571,45 +2368,37 @@ function PDFViewerDocumentLoader({
     const { provides: documentManager } = useDocumentManagerCapability();
     const { activeDocumentId, activeDocument } = useActiveDocument();
     const [loadError, setLoadError] = React.useState(false);
-    const openedFileRef = React.useRef<string | null>(null);
+    const [requestedDocumentId, setRequestedDocumentId] = React.useState<
+        string | null
+    >(null);
     const onDocumentLoadSuccessRef = React.useRef(onDocumentLoadSuccess);
     React.useEffect(() => {
         onDocumentLoadSuccessRef.current = onDocumentLoadSuccess;
     });
     React.useEffect(() => {
         if (!documentManager || !pdfFile) return;
-        if (openedFileRef.current === pdfFile) return;
-        openedFileRef.current = pdfFile;
-        setLoadError(false);
-        const previousDocumentIds = documentManager
-            .getOpenDocuments()
-            .map((openDocument) => openDocument.id);
-        const handleOpenError = () => {
-            if (openedFileRef.current === pdfFile) setLoadError(true);
-        };
-        documentManager
-            .openDocumentUrl({
-                url: pdfFile,
-                mode: pdfFile.startsWith("blob:") ? "full-fetch" : "auto",
-            })
-            .wait((response) => {
-                response.task.wait((openedDocument) => {
-                    onDocumentLoadSuccessRef.current?.(
-                        openedDocument.pageCount,
-                    );
-                    previousDocumentIds.forEach((documentIdToClose) => {
-                        documentManager.closeDocument(documentIdToClose).wait(
-                            () => undefined,
-                            () => undefined,
-                        );
-                    });
-                }, handleOpenError);
-            }, handleOpenError);
+        return startPdfViewerDocumentLoad({
+            documentManager,
+            pdfFile,
+            onLoaded: (pageCount) =>
+                onDocumentLoadSuccessRef.current?.(pageCount),
+            onError: () => setLoadError(true),
+            onOpened: setRequestedDocumentId,
+        });
     }, [documentManager, pdfFile]);
+    const ownsActiveDocument = activeDocumentId === requestedDocumentId;
     const document =
-        activeDocument?.status === "loaded" ? activeDocument.document : null;
-    const documentFailed = loadError || activeDocument?.status === "error";
-    if (!activeDocumentId || documentFailed || !pdfFile) {
+        ownsActiveDocument && activeDocument?.status === "loaded"
+            ? activeDocument.document
+            : null;
+    const documentFailed =
+        loadError || (ownsActiveDocument && activeDocument?.status === "error");
+    if (
+        !activeDocumentId ||
+        !ownsActiveDocument ||
+        documentFailed ||
+        !pdfFile
+    ) {
         return (
             <PDFViewerFallbackShell
                 className={innerProps.className}
@@ -2774,6 +2563,7 @@ export const PDFViewer = React.forwardRef<PDFViewerHandle, PDFViewerProps>(
             >
                 <EmbedPDF engine={engine} plugins={plugins}>
                     <PDFViewerDocumentLoader
+                        key={pdfFile}
                         viewerRef={ref}
                         pdfFile={pdfFile}
                         defaultZoom={defaultZoom}
@@ -2814,3 +2604,367 @@ type InlineRegistryIconProps = Omit<
     React.ComponentProps<"svg">,
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
+
+/** Applies selected-page rotations and preserves the viewport anchor. */
+function usePdfViewerRotationCommand({
+    pdfDocument,
+    registry,
+    activePage,
+    documentId,
+    selectedPageIndexesRef,
+    pageRotationDeltasRef,
+    basePageRotations,
+    currentZoomLevel,
+    viewportElementRef,
+    setPageRotationDeltas,
+    thumbnailPlugin,
+}: {
+    pdfDocument: PdfDocumentObject | null;
+    registry: ReturnType<typeof useRegistry>["registry"];
+    activePage: number;
+    documentId: string;
+    selectedPageIndexesRef: React.RefObject<Set<number>>;
+    pageRotationDeltasRef: React.RefObject<PageRotationDeltas>;
+    basePageRotations: Rotation[];
+    currentZoomLevel: number;
+    viewportElementRef: React.RefObject<HTMLDivElement | null>;
+    setPageRotationDeltas: React.Dispatch<
+        React.SetStateAction<PageRotationDeltas>
+    >;
+    thumbnailPlugin: ReturnType<typeof useThumbnailPlugin>["plugin"];
+}) {
+    return React.useCallback(
+        (direction: -1 | 1) => {
+            if (!pdfDocument || !registry || activePage < 1) return;
+            const documentState = registry.getStore().getState().core.documents[
+                documentId
+            ];
+            const currentDocument = documentState?.document ?? pdfDocument;
+            const selectedTargetPageIndexes = Array.from(
+                selectedPageIndexesRef.current,
+            ).filter((pageIndex) => currentDocument.pages[pageIndex]);
+            const fallbackPageIndex = activePage - 1;
+            const targetPageIndexes = (
+                selectedTargetPageIndexes.length
+                    ? selectedTargetPageIndexes
+                    : [fallbackPageIndex]
+            )
+                .filter((pageIndex) => currentDocument.pages[pageIndex])
+                .sort((a, b) => a - b);
+            if (targetPageIndexes.length === 0) return;
+            const previousDeltas = pageRotationDeltasRef.current;
+            const nextDeltas = new Map(previousDeltas);
+            const referencePageIndex =
+                activePage > 0 && currentDocument.pages[activePage - 1]
+                    ? activePage - 1
+                    : targetPageIndexes[0];
+            let scrollDelta = 0;
+            for (const pageIndex of targetPageIndexes) {
+                const currentPage = currentDocument.pages[pageIndex];
+                if (!currentPage) continue;
+                const previousDelta = previousDeltas.get(pageIndex) ?? 0;
+                const nextDelta = normalizeRotation(previousDelta + direction);
+                const basePageRotation =
+                    basePageRotations[pageIndex] ??
+                    normalizeRotation(currentPage.rotation);
+                const previousPageRotation = normalizeRotation(
+                    basePageRotation + previousDelta,
+                );
+                const nextPageRotation = normalizeRotation(
+                    basePageRotation + nextDelta,
+                );
+                const previousRotatedSize = getRotatedDimensions({
+                    height: currentPage.size.height * currentZoomLevel,
+                    rotation: previousPageRotation,
+                    width: currentPage.size.width * currentZoomLevel,
+                });
+                const nextRotatedSize = getRotatedDimensions({
+                    height: currentPage.size.height * currentZoomLevel,
+                    rotation: nextPageRotation,
+                    width: currentPage.size.width * currentZoomLevel,
+                });
+                const heightDelta =
+                    nextRotatedSize.height - previousRotatedSize.height;
+                if (pageIndex < referencePageIndex) {
+                    scrollDelta += heightDelta;
+                } else if (pageIndex === referencePageIndex) {
+                    scrollDelta += heightDelta / 2;
+                }
+                if (nextDelta) {
+                    nextDeltas.set(pageIndex, nextDelta);
+                } else {
+                    nextDeltas.delete(pageIndex);
+                }
+            }
+            const store = registry.getStore();
+            const viewport = viewportElementRef.current;
+            pageRotationDeltasRef.current = nextDeltas;
+            flushSync(() => {
+                setPageRotationDeltas(nextDeltas);
+                store.dispatchToCore(
+                    refreshPages(documentId, targetPageIndexes),
+                );
+            });
+            if (viewport && scrollDelta !== 0) {
+                viewport.scrollTop += scrollDelta;
+            }
+            (
+                thumbnailPlugin as {
+                    calculateWindowState?: (documentId: string) => void;
+                } | null
+            )?.calculateWindowState?.(documentId);
+        },
+        [
+            selectedPageIndexesRef,
+            pageRotationDeltasRef,
+            viewportElementRef,
+            setPageRotationDeltas,
+            activePage,
+            basePageRotations,
+            currentZoomLevel,
+            documentId,
+            pdfDocument,
+            registry,
+            thumbnailPlugin,
+        ],
+    );
+}
+
+/** Composes the render, text, search and pointer layers for a PDF page. */
+function usePdfViewerPageRenderer({
+    basePageRotations,
+    pdfDocument,
+    pageRotationDeltas,
+    documentId,
+    pageClassName,
+    onPagePointerDown,
+    onPagePointerMove,
+    onPagePointerUp,
+    onPagePointerCancel,
+    currentZoomLevel,
+    renderPageOverlay,
+}: {
+    basePageRotations: Rotation[];
+    pdfDocument: PdfDocumentObject | null;
+    pageRotationDeltas: PageRotationDeltas;
+    documentId: string;
+    pageClassName: ((pageNumber: number) => string | undefined) | undefined;
+    onPagePointerDown:
+        | ((
+              event: React.PointerEvent<HTMLDivElement>,
+              pageNumber: number,
+          ) => void)
+        | undefined;
+    onPagePointerMove:
+        | ((
+              event: React.PointerEvent<HTMLDivElement>,
+              pageNumber: number,
+          ) => void)
+        | undefined;
+    onPagePointerUp:
+        | ((
+              event: React.PointerEvent<HTMLDivElement>,
+              pageNumber: number,
+          ) => void)
+        | undefined;
+    onPagePointerCancel:
+        | ((
+              event: React.PointerEvent<HTMLDivElement>,
+              pageNumber: number,
+          ) => void)
+        | undefined;
+    currentZoomLevel: number;
+    renderPageOverlay:
+        ((props: PDFViewerPageOverlayProps) => React.ReactNode) | undefined;
+}) {
+    return React.useCallback(
+        (page: PageLayout) => {
+            const pageNumber = page.pageNumber;
+            const basePageRotation =
+                basePageRotations[page.pageIndex] ??
+                pdfDocument?.pages[page.pageIndex]?.rotation ??
+                normalizeRotation(0);
+            const pageRotation = normalizeRotation(
+                basePageRotation +
+                    (pageRotationDeltas.get(page.pageIndex) ?? 0),
+            );
+            return (
+                <Rotate
+                    documentId={documentId}
+                    pageIndex={page.pageIndex}
+                    rotation={pageRotation}
+                >
+                    <PagePointerProvider
+                        documentId={documentId}
+                        pageIndex={page.pageIndex}
+                        rotation={pageRotation}
+                        key={`${page.pageIndex}-${pageRotation}`}
+                        data-pdf-viewer-page={pageNumber}
+                        className={cn(
+                            "relative border border-transparent bg-transparent shadow-xs select-none selection:bg-transparent selection:text-inherit",
+                            pageClassName?.(pageNumber),
+                        )}
+                        style={{ backgroundColor: "transparent" }}
+                        onPointerDown={(
+                            event: React.PointerEvent<HTMLDivElement>,
+                        ) => onPagePointerDown?.(event, pageNumber)}
+                        onPointerMove={(
+                            event: React.PointerEvent<HTMLDivElement>,
+                        ) => onPagePointerMove?.(event, pageNumber)}
+                        onPointerUp={(
+                            event: React.PointerEvent<HTMLDivElement>,
+                        ) => onPagePointerUp?.(event, pageNumber)}
+                        onPointerCancel={(
+                            event: React.PointerEvent<HTMLDivElement>,
+                        ) => onPagePointerCancel?.(event, pageNumber)}
+                    >
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 bg-white"
+                        />
+                        <RenderLayer
+                            documentId={documentId}
+                            pageIndex={page.pageIndex}
+                            scale={Math.min(
+                                currentZoomLevel,
+                                PAGE_BASE_RENDER_MAX_SCALE,
+                            )}
+                            dpr={PAGE_BASE_RENDER_DPR}
+                            className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-100 blur-[0.35px] transition-none"
+                        />
+                        <TilingLayer
+                            documentId={documentId}
+                            pageIndex={page.pageIndex}
+                            key={`tiles-${page.pageIndex}-${pageRotation}`}
+                            className="pointer-events-none opacity-100 transition-none [&_img]:opacity-100 [&_img]:transition-none"
+                        />
+                        <SearchLayer
+                            documentId={documentId}
+                            pageIndex={page.pageIndex}
+                            className="pointer-events-none"
+                            highlightColor="rgba(253, 224, 71, 0.45)"
+                            activeHighlightColor="rgba(249, 115, 22, 0.55)"
+                        />
+                        <PDFViewerTextSelectionLayer
+                            documentId={documentId}
+                            pageIndex={page.pageIndex}
+                            scale={currentZoomLevel}
+                        />
+                        {renderPageOverlay?.({
+                            pageNumber,
+                            pageWidth: page.width,
+                            pageHeight: page.height,
+                            scale: currentZoomLevel,
+                            rotation: rotationToDegrees(pageRotation),
+                        })}
+                    </PagePointerProvider>
+                </Rotate>
+            );
+        },
+        [
+            basePageRotations,
+            currentZoomLevel,
+            onPagePointerCancel,
+            onPagePointerDown,
+            onPagePointerMove,
+            onPagePointerUp,
+            pageClassName,
+            pageRotationDeltas,
+            renderPageOverlay,
+            documentId,
+            pdfDocument,
+        ],
+    );
+}
+
+/** Document viewport, text interaction and thumbnail navigation share one surface. */
+function PDFViewerDocumentSurface({
+    viewerShellRef,
+    isLoading,
+    sidebarInline,
+    sidebarOpen,
+    thumbnailSidebarVisible,
+    basePageRotations,
+    documentId,
+    activePage,
+    numPages,
+    pageRotationDeltas,
+    pdfDocument,
+    selectedPageIndexes,
+    selectThumbnailPage,
+    viewportElementRef,
+    renderPage,
+}: {
+    viewerShellRef: React.RefObject<HTMLDivElement | null>;
+    isLoading: boolean;
+    sidebarInline: boolean;
+    sidebarOpen: boolean;
+    thumbnailSidebarVisible: boolean;
+    basePageRotations: Rotation[];
+    documentId: string;
+    activePage: number;
+    numPages: number;
+    pageRotationDeltas: PageRotationDeltas;
+    pdfDocument: PdfDocumentObject | null;
+    selectedPageIndexes: Set<number>;
+    selectThumbnailPage: (
+        pageNumber: number,
+        mode: ThumbnailSelectionMode,
+    ) => void;
+    viewportElementRef: React.RefObject<HTMLDivElement | null>;
+    renderPage: (page: PageLayout) => React.ReactNode;
+}) {
+    return (
+        <div
+            ref={viewerShellRef}
+            className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden"
+        >
+            {isLoading ? (
+                <PDFViewerLoadingSkeleton
+                    sidebarInline={sidebarInline}
+                    sidebarOpen={sidebarOpen}
+                />
+            ) : null}
+            <div className="flex h-full max-h-full min-h-0 w-full flex-1 overflow-hidden">
+                <DocumentViewerThumbnailSidebar
+                    closedInlineClassName={THUMBNAIL_SIDEBAR_CLOSED_CLASS}
+                    inline={sidebarInline}
+                    open={thumbnailSidebarVisible}
+                    widthClassName={THUMBNAIL_SIDEBAR_WIDTH_CLASS}
+                >
+                    {thumbnailSidebarVisible ? (
+                        <PDFViewerThumbnails
+                            basePageRotations={basePageRotations}
+                            documentId={documentId}
+                            activePage={activePage}
+                            pageCount={numPages}
+                            pageRotationDeltas={pageRotationDeltas}
+                            pdfDocument={pdfDocument}
+                            selectedPageIndexes={selectedPageIndexes}
+                            onSelectPage={selectThumbnailPage}
+                        />
+                    ) : null}
+                </DocumentViewerThumbnailSidebar>
+                <PDFViewerScrollAreaViewport
+                    documentId={documentId}
+                    className="relative h-full max-h-full min-h-0 min-w-0 flex-1"
+                >
+                    <PDFViewerViewportBridge
+                        viewportElementRef={viewportElementRef}
+                    />
+                    <PDFViewerSelectionCopyShortcut documentId={documentId} />
+                    <PDFViewerSelectionReleaseGuard documentId={documentId} />
+                    <GlobalPointerProvider documentId={documentId}>
+                        <PDFViewerScroller
+                            basePageRotations={basePageRotations}
+                            documentId={documentId}
+                            pageRotationDeltas={pageRotationDeltas}
+                            renderPage={renderPage}
+                        />
+                    </GlobalPointerProvider>
+                    <CopyToClipboard />
+                </PDFViewerScrollAreaViewport>
+            </div>
+        </div>
+    );
+}
