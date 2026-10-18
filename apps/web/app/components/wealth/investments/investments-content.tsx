@@ -1,7 +1,7 @@
 "use client";
 import { Tabs } from "@repo/design-system/components/tabs";
-import { type ReactNode, useState } from "react";
-import { useUrlTab } from "@/lib/navigation/use-url-tab";
+import type { ReactNode } from "react";
+import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
 import { LoadState } from "../shared/load-state";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
@@ -17,11 +17,11 @@ export function InvestmentsContent({
     headers: Record<"holdings" | "trades" | "dividends", ReactNode>;
     notice: ReactNode;
 }) {
-    const [page, setPage] = useState(1);
     const [view, setView] = useUrlTab({
         values: ["holdings", "trades", "dividends"],
         defaultValue: "holdings",
     });
+    const [page, setPage] = useTabPage(view);
     const query = useWealth(page);
     const data = query.data;
     return (
@@ -72,6 +72,7 @@ export function InvestmentsContent({
                                 pagination={data.pagination.dividends}
                                 onPage={setPage}
                                 header={headers.dividends}
+                                onViewHoldings={() => setView("holdings")}
                             />
                         </ViewTabsPanel>
                     </Tabs>

@@ -11,9 +11,15 @@ import {
 } from "vitest";
 import { EmploymentForm } from "../../app/components/income/employment/employment-form";
 import { IncomePage } from "../../app/components/income/income-page";
+import { RentalForm } from "../../app/components/income/rental/rental-form";
 import { AccountField } from "../../app/components/income/shared/account-field";
 import { TargetField } from "../../app/components/income/shared/target-field";
-import type { Employment, IncomeReceipts, IncomeState } from "../income/types";
+import type {
+    Employment,
+    IncomeReceipts,
+    IncomeState,
+    RentalIncome,
+} from "../income/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
@@ -424,9 +430,7 @@ describe("Income composition", () => {
         expect(container.textContent).toContain(
             "Showing the last loaded records",
         );
-        expect(container.textContent).toContain(
-            "Keep rent connected to your property",
-        );
+        expect(container.textContent).toContain("Start with a rental property");
         await act(async () => button("Retry").click());
         expect(hooks.refetch).toHaveBeenCalledTimes(1);
     });
@@ -486,6 +490,107 @@ describe("Income composition", () => {
         const data = new FormData(form);
         expect(data.get("linkedAccountId")).toBe("older-account");
         expect(data.get("target")).toBe("employment:older-employment");
+    });
+});
+
+describe("rental agreement tabs", () => {
+    const rental: RentalIncome = {
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        name: "Apartment tenancy",
+        propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+        propertyName: "Apartment",
+        amount: 550,
+        currency: "AUD",
+        frequency: "week",
+        startDate: "2026-01-01",
+        endDate: null,
+        nextDue: "2026-10-20",
+        linkedAccountId: null,
+    };
+
+    it("reports required fields on the unvisited payments tab", async () => {
+        await act(async () =>
+            root.render(
+                <RentalForm state={incomeState()} initiallyOpen url={false} />,
+            ),
+        );
+        await submitEmployment();
+        expect(hooks.save).not.toHaveBeenCalled();
+        expect(
+            document
+                .querySelector('input[name="amount"]')
+                ?.getAttribute("aria-invalid"),
+        ).toBe("true");
+        const payments = [...document.querySelectorAll('[role="tab"]')].find(
+            (node) => node.textContent?.startsWith("Rent & payments"),
+        );
+        expect(payments?.textContent).toContain("1");
+    });
+
+    it("preserves hidden payment edits, confirms discard and submits both tabs", async () => {
+        await act(async () =>
+            root.render(
+                <RentalForm
+                    state={incomeState()}
+                    rental={rental}
+                    initiallyOpen
+                    url={false}
+                />,
+            ),
+        );
+        await tabSection("Rent & payments");
+        await enter("Rent", "625");
+        await tabSection("Agreement");
+        await act(async () => button("Cancel").click());
+        expect(window.confirm).toHaveBeenCalled();
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        await submitEmployment();
+        expect(hooks.save).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: "rental.update",
+                id: rental.id,
+                rental: expect.objectContaining({
+                    amount: 625,
+                    name: rental.name,
+                    propertyId: rental.propertyId,
+                    nextDue: rental.nextDue,
+                }),
+            }),
+        );
+    });
+
+    it("shows a cross-tab error when rent falls outside the agreement dates", async () => {
+        await act(async () =>
+            root.render(
+                <RentalForm
+                    state={incomeState()}
+                    rental={rental}
+                    initiallyOpen
+                    url={false}
+                />,
+            ),
+        );
+        const end = document.querySelector<HTMLInputElement>(
+            'input[id][placeholder="DD/MM/YYYY"][name="endDate-display"]',
+        );
+        const endLabel = [...document.querySelectorAll("label")].find((node) =>
+            node.textContent?.startsWith("Agreement ends"),
+        );
+        const input =
+            end ??
+            ((endLabel &&
+                document.getElementById(endLabel.htmlFor)) as HTMLInputElement);
+        await act(async () => {
+            input.value = "01/02/2026";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await submitEmployment();
+        expect(hooks.save).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain(
+            "Due date must be within the rental dates",
+        );
     });
 });
 

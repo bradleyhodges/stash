@@ -289,7 +289,7 @@ export function TimezoneSelectField({
                 <label
                     htmlFor={id}
                     className={cn(
-                        "font-semibold text-[#32373d] text-sm",
+                        "font-semibold text-[#32373d] text-sm dark:text-foreground",
                         !showLabel && "sr-only",
                     )}
                 >
@@ -531,7 +531,7 @@ export function ListSelectField({
                 <label
                     htmlFor={id}
                     className={cn(
-                        "font-semibold text-[#32373d] text-sm",
+                        "font-semibold text-[#32373d] text-sm dark:text-foreground",
                         !showLabel && "sr-only",
                     )}
                 >

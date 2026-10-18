@@ -131,7 +131,7 @@ export function Field({
                 <label
                     htmlFor={id}
                     className={cn(
-                        "flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm",
+                        "flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground",
                         !showLabel && "sr-only",
                     )}
                 >

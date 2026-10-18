@@ -7,9 +7,10 @@ import { useWealthCommand } from "@/lib/wealth/client";
 import type { Holding } from "@/lib/wealth/types";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/form-layout";
+import { FormGrid, FormSection } from "../forms/form-layout";
 import { NumberField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
+import { HoldingSummary } from "./holding-summary";
 
 export function PriceDialog({
     holding,
@@ -22,7 +23,8 @@ export function PriceDialog({
             returnUrl={"/investments#holdings"}
             {...control}
             title="Update holding price"
-            description={`Record a price for ${holding.symbol} in ${holding.currency}.`}
+            description="Add a dated price to update this holding’s recorded value."
+            successMessage="Holding price updated"
             trigger={
                 <Button
                     variant="ghost"
@@ -41,27 +43,28 @@ export function PriceDialog({
                 })
             }
         >
-            <p className="text-kumo-subtle text-sm">
-                {holding.name} · {holding.units} units
-            </p>
-            <FormGrid>
-                <NumberField
-                    name="price"
-                    label="Price per unit"
-                    min="0"
-                    decimals={8}
-                    defaultValue={holding.currentPrice}
-                    required
-                />
-                <Field
-                    name="date"
-                    label="Price date"
-                    type="date"
-                    defaultValue={today()}
-                    max={today()}
-                    required
-                />
-            </FormGrid>
+            <HoldingSummary holding={holding} />
+            <FormSection title="Valuation">
+                <FormGrid>
+                    <NumberField
+                        name="price"
+                        label="Price per unit"
+                        hint={`In ${holding.currency}`}
+                        min="0"
+                        decimals={8}
+                        defaultValue={holding.currentPrice}
+                        required
+                    />
+                    <Field
+                        name="date"
+                        label="Price date"
+                        type="date"
+                        defaultValue={today()}
+                        max={today()}
+                        required
+                    />
+                </FormGrid>
+            </FormSection>
         </EntryDialog>
     );
 }

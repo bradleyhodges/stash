@@ -1,16 +1,16 @@
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
 import type { ReactNode } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
 import { CollectionFooter } from "../shared/collection-footer";
-import { Section, SectionContent } from "../shared/section";
+import { EmptyState } from "../shared/empty-state";
+import {
+    RecordList,
+    RecordListDetails,
+    RecordListItem,
+    RecordListValue,
+} from "../shared/record-list";
+import { unitPrice } from "./format";
+import { TradeDialog } from "./trade-dialog";
 
 export function TradesTable({
     rows,
@@ -24,54 +24,58 @@ export function TradesTable({
     header: ReactNode;
 }) {
     return (
-        <Section>
+        <section className="space-y-4">
             {header}
-            <SectionContent>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Date</TableHead>
-                            <TableHead>Holding</TableHead>
-                            <TableHead>Side</TableHead>
-                            <TableHead>Units</TableHead>
-                            <TableHead>Price</TableHead>
-                            <TableHead>Fees</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {rows.map((trade) => {
-                            return (
-                                <TableRow key={trade.id}>
-                                    <TableCell>
-                                        {dateLabel(trade.date)}
-                                    </TableCell>
-                                    <TableCell>{trade.holdingName}</TableCell>
-                                    <TableCell>
-                                        {trade.side === "buy" ? "Buy" : "Sell"}
-                                    </TableCell>
-                                    <TableCell>
-                                        {trade.units.toLocaleString("en-AU", {
-                                            maximumFractionDigits: 8,
-                                        })}
-                                    </TableCell>
-                                    <TableCell>
-                                        {money(trade.price, trade.currency)}
-                                    </TableCell>
-                                    <TableCell>
-                                        {money(trade.fees, trade.currency)}
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
-                {!rows.length && (
-                    <p className="py-6 text-kumo-subtle text-sm">
-                        No trades recorded.
-                    </p>
-                )}
-                <CollectionFooter {...pagination} onPage={onPage} />
-            </SectionContent>
-        </Section>
+            {rows.length ? (
+                <RecordList
+                    label="Trade history"
+                    actions={false}
+                    columns="minmax(180px,1.8fr) repeat(4,minmax(100px,1fr))"
+                    headings={[
+                        "Holding",
+                        "Trade",
+                        "Units",
+                        "Unit price",
+                        "Fees",
+                    ]}
+                >
+                    {rows.map((trade) => (
+                        <RecordListItem key={trade.id}>
+                            <div className="col-span-2 min-w-0 xl:col-auto">
+                                <p className="wrap-break-word font-medium text-sm">
+                                    {trade.holdingName}
+                                </p>
+                                <p className="mt-1 text-kumo-subtle text-xs">
+                                    {dateLabel(trade.date)} · {trade.currency}
+                                </p>
+                            </div>
+                            <RecordListDetails>
+                                <RecordListValue label="Trade">
+                                    {trade.side === "buy" ? "Buy" : "Sell"}
+                                </RecordListValue>
+                                <RecordListValue label="Units">
+                                    {trade.units.toLocaleString("en-AU", {
+                                        maximumFractionDigits: 8,
+                                    })}
+                                </RecordListValue>
+                                <RecordListValue label="Unit price">
+                                    {unitPrice(trade.price, trade.currency)}
+                                </RecordListValue>
+                                <RecordListValue label="Fees">
+                                    {money(trade.fees, trade.currency)}
+                                </RecordListValue>
+                            </RecordListDetails>
+                        </RecordListItem>
+                    ))}
+                </RecordList>
+            ) : (
+                <EmptyState
+                    title="No trades recorded yet"
+                    description="Record a completed purchase or sale using your broker’s trade confirmation."
+                    action={<TradeDialog />}
+                />
+            )}
+            <CollectionFooter {...pagination} onPage={onPage} />
+        </section>
     );
 }

@@ -1,80 +1,97 @@
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactNode } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
-import type { WealthState } from "@/lib/wealth/types";
+import type { SuperContribution, WealthState } from "@/lib/wealth/types";
 import { AccountLabel } from "../shared/account-label";
 import { CollectionFooter } from "../shared/collection-footer";
-import { Section, SectionContent } from "../shared/section";
+import { EmptyState } from "../shared/empty-state";
+import {
+    RecordList,
+    RecordListDetails,
+    RecordListItem,
+    RecordListValue,
+} from "../shared/record-list";
+
+const contributionLabels: Record<SuperContribution["type"], string> = {
+    employer: "Employer",
+    "salary-sacrifice": "Salary sacrifice",
+    personal: "Personal",
+};
 
 export function ContributionsTable({
     rows,
     pagination,
     onPage,
     header,
+    onViewAccounts,
 }: {
     rows: WealthState["superContributions"];
     pagination: WealthState["pagination"]["superContributions"];
     onPage: (page: number) => void;
     header: ReactNode;
+    onViewAccounts: () => void;
 }) {
     return (
-        <Section>
+        <section className="space-y-4">
             {header}
-            <SectionContent>
-                {rows.length ? (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Date</TableHead>
-                                <TableHead>Account</TableHead>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Gross contribution</TableHead>
-                                <TableHead>Contributions tax</TableHead>
-                                <TableHead>Net contribution</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {rows.map((item) => (
-                                <TableRow key={item.id}>
-                                    <TableCell>
-                                        {dateLabel(item.date)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <AccountLabel name={item.accountName} />
-                                    </TableCell>
-                                    <TableCell>
-                                        {item.type.replaceAll("-", " ")}
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {money(item.amount, item.currency)}
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {money(item.tax, item.currency)}
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {money(
-                                            item.amount - item.tax,
-                                            item.currency,
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                ) : (
-                    <p className="py-6 text-kumo-subtle text-sm">
-                        No contributions recorded yet.
-                    </p>
-                )}
-                <CollectionFooter {...pagination} onPage={onPage} />
-            </SectionContent>
-        </Section>
+            {rows.length ? (
+                <RecordList
+                    label="Contribution history"
+                    actions={false}
+                    columns="minmax(180px,1.8fr) repeat(4,minmax(100px,1fr))"
+                    headings={[
+                        "Fund or account",
+                        "Type",
+                        "Gross amount",
+                        "Tax deducted",
+                        "Net contribution",
+                    ]}
+                >
+                    {rows.map((item) => (
+                        <RecordListItem key={item.id}>
+                            <div className="col-span-2 min-w-0 xl:col-auto">
+                                <p className="wrap-break-word font-medium text-sm">
+                                    <AccountLabel name={item.accountName} />
+                                </p>
+                                <p className="mt-1 text-kumo-subtle text-xs">
+                                    {dateLabel(item.date)} · {item.currency}
+                                </p>
+                            </div>
+                            <RecordListDetails>
+                                <RecordListValue label="Type">
+                                    {contributionLabels[item.type]}
+                                </RecordListValue>
+                                <RecordListValue label="Gross amount">
+                                    {money(item.amount, item.currency)}
+                                </RecordListValue>
+                                <RecordListValue label="Tax deducted">
+                                    {money(item.tax, item.currency)}
+                                </RecordListValue>
+                                <RecordListValue
+                                    label="Net contribution"
+                                    className="font-semibold"
+                                >
+                                    {money(
+                                        item.amount - item.tax,
+                                        item.currency,
+                                    )}
+                                </RecordListValue>
+                            </RecordListDetails>
+                        </RecordListItem>
+                    ))}
+                </RecordList>
+            ) : (
+                <EmptyState
+                    title="No contributions recorded yet"
+                    description="Choose Record contribution from a super account’s actions to add money received by that fund."
+                    action={
+                        <Button variant="secondary" onClick={onViewAccounts}>
+                            View your super accounts
+                        </Button>
+                    }
+                />
+            )}
+            <CollectionFooter {...pagination} onPage={onPage} />
+        </section>
     );
 }

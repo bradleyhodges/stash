@@ -1,19 +1,19 @@
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
+import { recordHref } from "@repo/database/records/links";
 import type { ReactNode } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
-import { Section, SectionContent } from "../shared/section";
-import { DividendDialog } from "./dividend-dialog";
-import { PriceDialog } from "./price-dialog";
+import {
+    RecordList,
+    RecordListActions,
+    RecordListDetails,
+    RecordListItem,
+    RecordListValue,
+} from "../shared/record-list";
+import { TextLink } from "../shared/text-link";
+import { investmentLabels, unitPrice } from "./format";
+import { HoldingActions } from "./holding-actions";
 import { TradeDialog } from "./trade-dialog";
 
 export function HoldingsTable({
@@ -28,75 +28,76 @@ export function HoldingsTable({
     header: ReactNode;
 }) {
     return (
-        <Section>
+        <section className="space-y-4">
             {header}
-            <SectionContent>
-                {rows.length ? (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Holding</TableHead>
-                                <TableHead>Units</TableHead>
-                                <TableHead>Recorded price</TableHead>
-                                <TableHead>Market value</TableHead>
-                                <TableHead>Price date</TableHead>
-                                <TableHead>
-                                    <span className="sr-only">Actions</span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {rows.map((holding) => (
-                                <TableRow key={holding.id}>
-                                    <TableCell>
-                                        <div className="font-medium">
-                                            {holding.symbol}
-                                        </div>
-                                        <p className="mt-1 text-kumo-subtle text-sm">
-                                            {holding.name} · {holding.type}
-                                        </p>
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {holding.units.toLocaleString("en-AU", {
-                                            maximumFractionDigits: 8,
-                                        })}
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {money(
-                                            holding.currentPrice,
-                                            holding.currency,
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="font-medium tabular-nums">
-                                        {money(
-                                            holding.currentPrice *
-                                                holding.units,
-                                            holding.currency,
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
+            {rows.length ? (
+                <RecordList
+                    label="Portfolio holdings"
+                    columns="minmax(180px,1.8fr) minmax(90px,0.8fr) minmax(130px,1fr) minmax(130px,1fr) 44px"
+                    headings={[
+                        "Holding",
+                        "Units",
+                        "Recorded price",
+                        "Holding value",
+                    ]}
+                >
+                    {rows.map((holding) => (
+                        <RecordListItem key={holding.id}>
+                            <div className="min-w-0">
+                                <TextLink
+                                    href={recordHref("holding", holding.id)}
+                                    prefetch={false}
+                                    className="text-foreground"
+                                >
+                                    {holding.symbol}
+                                </TextLink>
+                                <p className="wrap-break-word mt-1 text-kumo-subtle text-sm">
+                                    {holding.name}
+                                </p>
+                                <p className="mt-1 text-kumo-subtle text-xs">
+                                    {investmentLabels[holding.type]} ·{" "}
+                                    {holding.currency}
+                                </p>
+                            </div>
+                            <RecordListDetails>
+                                <RecordListValue label="Units">
+                                    {holding.units.toLocaleString("en-AU", {
+                                        maximumFractionDigits: 8,
+                                    })}
+                                </RecordListValue>
+                                <RecordListValue label="Recorded price">
+                                    {unitPrice(
+                                        holding.currentPrice,
+                                        holding.currency,
+                                    )}
+                                    <span className="mt-1 block text-kumo-subtle text-xs">
                                         {dateLabel(holding.priceDate)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex justify-end gap-1">
-                                            <TradeDialog holding={holding} />
-                                            <PriceDialog holding={holding} />
-                                            <DividendDialog holding={holding} />
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                ) : (
-                    <EmptyState
-                        title="Start with your first trade"
-                        description="Record purchases and sales, including brokerage. Fractional units are supported, and holdings are calculated from your trade history."
-                        action={<TradeDialog />}
-                    />
-                )}
-                <CollectionFooter {...pagination} onPage={onPage} />
-            </SectionContent>
-        </Section>
+                                    </span>
+                                </RecordListValue>
+                                <RecordListValue
+                                    label="Holding value"
+                                    className="font-semibold"
+                                >
+                                    {money(
+                                        holding.currentPrice * holding.units,
+                                        holding.currency,
+                                    )}
+                                </RecordListValue>
+                            </RecordListDetails>
+                            <RecordListActions>
+                                <HoldingActions holding={holding} />
+                            </RecordListActions>
+                        </RecordListItem>
+                    ))}
+                </RecordList>
+            ) : (
+                <EmptyState
+                    title="Record your first investment"
+                    description="Add a purchase from your broker statement. Your holdings will follow your recorded trades."
+                    action={<TradeDialog />}
+                />
+            )}
+            <CollectionFooter {...pagination} onPage={onPage} />
+        </section>
     );
 }

@@ -1,14 +1,4 @@
-import {
-    HelpCallout,
-    HelpCalloutClose,
-    HelpCalloutContent,
-    HelpCalloutDescription,
-    HelpCalloutHeader,
-    HelpCalloutTitle,
-    HelpCalloutTrigger,
-} from "../shared/help-callout";
-import { Notice } from "../shared/notice";
-import { SectionHeader, SectionTitle } from "../shared/section";
+import { InfoPopover } from "../shared/info-popover";
 import { Workspace } from "../shared/workspace";
 import { InvestmentsContent } from "./investments-content";
 import { TradeDialog } from "./trade-dialog";
@@ -19,67 +9,46 @@ export function InvestmentsPage() {
             <InvestmentsContent
                 headers={{
                     holdings: (
-                        <SectionHeader>
-                            <div className="flex items-center gap-0.5">
-                                <SectionTitle>Your portfolio</SectionTitle>
-                                <HelpCallout>
-                                    <HelpCalloutTrigger aria-label="About your portfolio" />
-                                    <HelpCalloutContent>
-                                        <HelpCalloutHeader>
-                                            <HelpCalloutTitle>
-                                                Your portfolio
-                                            </HelpCalloutTitle>
-                                            <HelpCalloutClose />
-                                        </HelpCalloutHeader>
-                                        <HelpCalloutDescription>
-                                            Price dates make older valuations
-                                            visible. Trades record activity; a
-                                            valuation updates the current price.
-                                        </HelpCalloutDescription>
-                                    </HelpCalloutContent>
-                                </HelpCallout>
-                            </div>
-                        </SectionHeader>
+                        <header className="flex items-center gap-1">
+                            <h2 className="font-bold text-lg tracking-tight">
+                                Your portfolio
+                            </h2>
+                            <InfoPopover title="Your portfolio">
+                                Values use your recorded prices. Update a
+                                holding’s price from its actions menu when you
+                                have a more recent valuation.
+                            </InfoPopover>
+                        </header>
                     ),
                     trades: (
-                        <SectionHeader>
-                            <div className="flex items-center gap-0.5">
-                                <SectionTitle>Trade history</SectionTitle>
-                            </div>
-                        </SectionHeader>
+                        <header>
+                            <h2 className="font-bold text-lg tracking-tight">
+                                Trade history
+                            </h2>
+                            <p className="mt-1 text-kumo-subtle text-sm">
+                                Your recorded purchases, sales and brokerage.
+                            </p>
+                        </header>
                     ),
                     dividends: (
-                        <SectionHeader>
-                            <div className="flex items-center gap-0.5">
-                                <SectionTitle>
-                                    Dividends and distributions
-                                </SectionTitle>
-                                <HelpCallout>
-                                    <HelpCalloutTrigger aria-label="About dividends and distributions" />
-                                    <HelpCalloutContent>
-                                        <HelpCalloutHeader>
-                                            <HelpCalloutTitle>
-                                                Dividends and distributions
-                                            </HelpCalloutTitle>
-                                            <HelpCalloutClose />
-                                        </HelpCalloutHeader>
-                                        <HelpCalloutDescription>
-                                            Cash received, withholding and
-                                            franking credits remain separate.
-                                        </HelpCalloutDescription>
-                                    </HelpCalloutContent>
-                                </HelpCallout>
-                            </div>
-                        </SectionHeader>
+                        <header className="flex items-center gap-1">
+                            <h2 className="font-bold text-lg tracking-tight">
+                                Dividends & distributions
+                            </h2>
+                            <InfoPopover title="Dividends and distributions">
+                                Cash received, withholding and franking credits
+                                are recorded separately. For reinvested
+                                dividends, record the distribution and the
+                                associated purchase.
+                            </InfoPopover>
+                        </header>
                     ),
                 }}
                 notice={
-                    <Notice>
-                        Prices are manually recorded, not a live market feed.
-                        For dividend reinvestment, record the distribution and
-                        its associated purchase as separate entries. No trades
-                        are placed through Stash.
-                    </Notice>
+                    <p className="text-kumo-subtle text-xs leading-5">
+                        Prices are manually recorded. Stash does not place
+                        trades or provide a live market feed.
+                    </p>
                 }
             />
         </Workspace>

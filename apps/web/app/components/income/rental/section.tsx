@@ -1,23 +1,27 @@
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@repo/design-system/components/table";
+import { recordHref } from "@repo/database/records/links";
 import type { ReactNode } from "react";
-import type { IncomeState } from "@/lib/income/types";
+import type { IncomeState, RentalIncome } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { EmptyState } from "../../wealth/shared/empty-state";
 import {
-    Section,
-    SectionContent,
-    SectionHeader,
-} from "../../wealth/shared/section";
+    RecordList,
+    RecordListActions,
+    RecordListDetails,
+    RecordListItem,
+    RecordListValue,
+} from "../../wealth/shared/record-list";
 import { TextLink } from "../../wealth/shared/text-link";
-import { ArchiveIncome } from "../shared/archive";
+import { RentalActions } from "./rental-actions";
 import { RentalForm } from "./rental-form";
+
+const rentFrequencies: Record<RentalIncome["frequency"], string> = {
+    week: "Weekly",
+    fortnight: "Fortnightly",
+    month: "Monthly",
+    "two-months": "Every two months",
+    quarter: "Quarterly",
+    year: "Yearly",
+};
 
 export function RentalSection({
     state,
@@ -27,70 +31,88 @@ export function RentalSection({
     heading: ReactNode;
 }) {
     return (
-        <Section>
-            <SectionHeader>
+        <section className="space-y-6">
+            <header className="flex flex-wrap items-center justify-between gap-3 [&_h2]:font-bold [&_h2]:text-lg">
                 {heading}
                 <RentalForm state={state} />
-            </SectionHeader>
-            <SectionContent>
-                {state.rentals.length ? (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Agreement</TableHead>
-                                <TableHead>Property</TableHead>
-                                <TableHead>Next due</TableHead>
-                                <TableHead className="text-right">
-                                    Expected rent
-                                </TableHead>
-                                <TableHead>
-                                    <span className="sr-only">Actions</span>
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {state.rentals.map((row) => (
-                                <TableRow key={row.id}>
-                                    <TableCell className="font-medium">
-                                        {row.name}
-                                    </TableCell>
-                                    <TableCell>{row.propertyName}</TableCell>
-                                    <TableCell>
-                                        {dateLabel(row.nextDue)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {money(row.amount, row.currency)} /{" "}
-                                        {row.frequency}
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex justify-end gap-1">
-                                            <RentalForm
-                                                state={state}
-                                                rental={row}
-                                            />
-                                            <ArchiveIncome
-                                                action="rental.archive"
-                                                id={row.id}
-                                                name={row.name}
-                                            />
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                ) : (
-                    <EmptyState
-                        title="Keep rent connected to your property"
-                        description="Add the agreement, payment frequency and expected amount, then match bank or Stripe receipts to it."
-                    />
-                )}
-                {!state.properties.length && (
-                    <TextLink href="/property">
-                        Add a property to start tracking its rental income
-                    </TextLink>
-                )}
-            </SectionContent>
-        </Section>
+            </header>
+            {state.rentals.length ? (
+                <RecordList
+                    label="Rental agreements"
+                    columns="minmax(180px,1.7fr) minmax(140px,1.2fr) minmax(100px,1fr) minmax(120px,1fr) 44px"
+                    headings={[
+                        "Agreement",
+                        "Property",
+                        "Next due",
+                        "Expected rent",
+                    ]}
+                >
+                    {state.rentals.map((rental) => (
+                        <RecordListItem key={rental.id}>
+                            <div className="min-w-0">
+                                <TextLink
+                                    href={recordHref("rental", rental.id)}
+                                    prefetch={false}
+                                    className="wrap-break-word text-foreground"
+                                >
+                                    {rental.name}
+                                </TextLink>
+                                <p className="mt-1 text-kumo-subtle text-xs">
+                                    From {dateLabel(rental.startDate)}
+                                    {rental.endDate &&
+                                        ` to ${dateLabel(rental.endDate)}`}
+                                </p>
+                            </div>
+                            <RecordListDetails>
+                                <RecordListValue label="Property">
+                                    <TextLink
+                                        href={recordHref(
+                                            "property",
+                                            rental.propertyId,
+                                        )}
+                                        prefetch={false}
+                                        className="wrap-break-word font-normal"
+                                    >
+                                        {rental.propertyName}
+                                    </TextLink>
+                                </RecordListValue>
+                                <RecordListValue label="Next due">
+                                    {dateLabel(rental.nextDue)}
+                                </RecordListValue>
+                                <RecordListValue label="Expected rent">
+                                    <span className="font-medium">
+                                        {money(rental.amount, rental.currency)}
+                                    </span>
+                                    <span className="mt-1 block text-kumo-subtle text-xs">
+                                        {rentFrequencies[rental.frequency]}
+                                    </span>
+                                </RecordListValue>
+                            </RecordListDetails>
+                            <RecordListActions>
+                                <RentalActions rental={rental} state={state} />
+                            </RecordListActions>
+                        </RecordListItem>
+                    ))}
+                </RecordList>
+            ) : (
+                <EmptyState
+                    title={
+                        state.properties.length
+                            ? "Add your first rental agreement"
+                            : "Start with a rental property"
+                    }
+                    description={
+                        state.properties.length
+                            ? "Set the rent, payment cycle and receiving account for your property."
+                            : "Add the property first, then connect its rental agreement and expected payments."
+                    }
+                    action={
+                        !state.properties.length ? (
+                            <TextLink href="/property">Add a property</TextLink>
+                        ) : undefined
+                    }
+                />
+            )}
+        </section>
     );
 }

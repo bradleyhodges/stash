@@ -251,13 +251,34 @@ function button(text: string) {
     if (!found) throw new Error(`Missing button: ${text}`);
     return found;
 }
-function tableCells(table: Element) {
-    return Array.from(table.querySelectorAll("tbody td")).map((cell) =>
-        cell.textContent?.trim(),
-    );
-}
-
 describe("wealth collection page boundaries", () => {
+    it.each([
+        [
+            InvestmentsPage,
+            "Dividends & distributions",
+            "View your holdings",
+            "Holdings",
+        ],
+        [SuperPage, "Contributions", "View your super accounts", "Accounts"],
+    ] as const)(
+        "returns from empty history to its source records (%s)",
+        async (Page, historyTab, action, sourceTab) => {
+            window.history.replaceState(null, "", "/");
+            mocks.query.mockReturnValue({
+                data: { ...data(), dividends: [], superContributions: [] },
+                error: null,
+                isFetching: false,
+                refetch: mocks.refetch,
+            });
+            await render(<Page />);
+            await act(async () => button(historyTab).click());
+            await act(async () => button(action).click());
+            expect(button(sourceTab).getAttribute("aria-selected")).toBe(
+                "true",
+            );
+        },
+    );
+
     it.each([
         ["Investments", InvestmentsPage],
         ["Liabilities", LiabilitiesPage],
@@ -288,15 +309,16 @@ describe("wealth collection page boundaries", () => {
         await act(async () => button("Next").click());
         expect(mocks.query).toHaveBeenLastCalledWith(2);
         await act(async () => button("Dividends & distributions").click());
-        expect(mocks.query).toHaveBeenLastCalledWith(2);
-        const table = container.querySelector("table");
-        if (!table) throw new Error("Distribution table missing");
-        expect(tableCells(table).slice(-4)).toEqual([
-            "$100.00",
-            "$20.00",
-            "$15.00",
-            "$80.00",
-        ]);
+        expect(mocks.query).toHaveBeenLastCalledWith(1);
+        const list = container.querySelector(
+            '[aria-label="Distribution history"]',
+        );
+        if (!list) throw new Error("Distribution list missing");
+        expect(
+            [...list.querySelectorAll("dd")]
+                .map((cell) => cell.textContent?.trim())
+                .slice(-4),
+        ).toEqual(["$100.00", "$20.00", "$15.00", "$80.00"]);
     });
 
     it("shares liability data with the add action and leaves unavailable bank debt explicit", async () => {
@@ -325,17 +347,23 @@ describe("wealth collection page boundaries", () => {
         await render(<SuperPage />);
         expect(mocks.query).toHaveBeenCalledTimes(1);
         expect(container.querySelector("dl dd")?.textContent).toBe("$5,000.00");
-        const table = container.querySelectorAll("table")[1];
-        expect(tableCells(table).slice(-3)).toEqual([
-            "$100.00",
-            "$15.00",
-            "$85.00",
-        ]);
+        await act(async () => button("Next").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(2);
+        await act(async () => button("Contributions").click());
+        expect(mocks.query).toHaveBeenLastCalledWith(1);
+        const list = container.querySelector(
+            '[aria-label="Contribution history"]',
+        );
+        if (!list) throw new Error("Contribution list missing");
+        expect(
+            [...list.querySelectorAll("dd")]
+                .map((cell) => cell.textContent?.trim())
+                .slice(-3),
+        ).toEqual(["$100.00", "$15.00", "$85.00"]);
         await act(async () => button("Next").click());
         expect(mocks.query).toHaveBeenLastCalledWith(2);
         expect(
-            container.querySelectorAll('[aria-label="Pagination"]')[1]
-                ?.textContent,
+            container.querySelector('[aria-label="Pagination"]')?.textContent,
         ).toContain("Page 2");
     });
 

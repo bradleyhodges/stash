@@ -25,15 +25,15 @@ export function InvestmentMetrics({
                 },
                 {
                     label: "Holdings",
-                    value: data.pagination.holdings.total,
+                    value: String(data.pagination.holdings.total),
                 },
                 {
                     label: "Trade records",
-                    value: data.pagination.trades.total,
+                    value: String(data.pagination.trades.total),
                 },
                 {
                     label: "Distribution records",
-                    value: data.pagination.dividends.total,
+                    value: String(data.pagination.dividends.total),
                 },
             ]}
         />

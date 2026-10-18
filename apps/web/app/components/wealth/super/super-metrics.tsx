@@ -17,11 +17,11 @@ export function SuperMetrics({
                 },
                 {
                     label: "Super accounts",
-                    value: data.pagination.superAccounts.total,
+                    value: String(data.pagination.superAccounts.total),
                 },
                 {
                     label: "Contribution records",
-                    value: data.pagination.superContributions.total,
+                    value: String(data.pagination.superContributions.total),
                 },
             ]}
         />

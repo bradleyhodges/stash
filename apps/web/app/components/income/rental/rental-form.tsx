@@ -1,12 +1,10 @@
 "use client";
 import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { IconBuildingEstate, IconPlus } from "@tabler/icons-react";
+import { useState } from "react";
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
-import type {
-    IncomeState,
-    RentalIncome,
-    RentalInput,
-} from "@/lib/income/types";
+import type { IncomeState, RentalIncome } from "@/lib/income/types";
 import { CurrencyField } from "../../wealth/forms/currency-field";
 import {
     EntryDialog,
@@ -16,10 +14,11 @@ import { Field } from "../../wealth/forms/field";
 import { FormGrid, FormSection } from "../../wealth/forms/form-layout";
 import { RecurringAmount } from "../../wealth/forms/recurring-amount";
 import { SelectField } from "../../wealth/forms/select-field";
-import { fieldNumber, fieldText, today } from "../../wealth/forms/values";
+import { today } from "../../wealth/forms/values";
+import { ViewTabsList, ViewTabsPanel } from "../../wealth/shared/view-tabs";
 import { AccountField } from "../shared/account-field";
 import { MoreIncomeChoices } from "../shared/choices";
-import { optionalText } from "../shared/values";
+import { readRental, validateRental } from "./input";
 
 export function RentalForm({
     state: initialState,
@@ -44,18 +43,45 @@ export function RentalForm({
               ]
             : state.properties;
     const save = useIncomeCommand();
+    const [section, setSection] = useState("agreement");
     return (
         <EntryDialog
             url={recordHref("rental", rental?.id ?? "new")}
             returnUrl={"/income#rental"}
             {...control}
-            title={rental ? "Edit rental income" : "Add rental income"}
+            title={
+                <span className="flex items-center gap-2">
+                    <IconBuildingEstate
+                        aria-hidden="true"
+                        className="size-5 shrink-0 text-kumo-subtle"
+                    />
+                    <span className="truncate">
+                        {rental ? `Edit ${rental.name}` : "Add rental income"}
+                    </span>
+                </span>
+            }
+            successMessage="Rental income saved"
+            validate={validateRental}
+            onOpen={() => setSection("agreement")}
+            tabsConfig={{ value: section, onValueChange: setSection }}
+            tabsList={
+                <ViewTabsList
+                    label="Rental details"
+                    items={[
+                        { value: "agreement", label: "Agreement" },
+                        { value: "payments", label: "Rent & payments" },
+                    ]}
+                    triggerClassName="px-4 sm:px-6"
+                />
+            }
+            fieldsetClassName="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
             trigger={
                 rental ? (
                     <Button variant="ghost">Edit</Button>
                 ) : (
                     <Button
-                        variant="secondary"
+                        variant="primary"
+                        icon={<IconPlus className="size-4" />}
                         disabled={!state.properties.length}
                     >
                         Add rental income
@@ -63,20 +89,7 @@ export function RentalForm({
                 )
             }
             onSubmit={async (form, requestId) => {
-                const input: RentalInput = {
-                    name: fieldText(form, "name"),
-                    propertyId: fieldText(form, "propertyId"),
-                    amount: fieldNumber(form, "amount"),
-                    currency: fieldText(form, "currency"),
-                    frequency: fieldText(
-                        form,
-                        "frequency",
-                    ) as RentalInput["frequency"],
-                    startDate: fieldText(form, "startDate"),
-                    endDate: optionalText(form, "endDate"),
-                    nextDue: fieldText(form, "nextDue"),
-                    linkedAccountId: optionalText(form, "linkedAccountId"),
-                };
+                const input = readRental(form);
                 await save(
                     rental
                         ? {
@@ -89,69 +102,87 @@ export function RentalForm({
                 );
             }}
         >
-            <FormSection title="Rental agreement">
-                <Field
-                    name="name"
-                    label="Rental name"
-                    required
-                    maxLength={160}
-                    defaultValue={rental?.name}
-                    placeholder="e.g. Main residence tenancy"
-                />
-                <SelectField
-                    name="propertyId"
-                    label="Property"
-                    required
-                    defaultValue={rental?.propertyId ?? ""}
-                >
-                    <option value="" disabled>
-                        Choose a property
-                    </option>
-                    {properties.map((property) => (
-                        <option value={property.id} key={property.id}>
-                            {property.name} · {property.currency}
+            <ViewTabsPanel
+                value="agreement"
+                noWorkspaceStyles
+                className="space-y-5"
+            >
+                <FormSection>
+                    <Field
+                        name="name"
+                        label="Agreement name"
+                        required
+                        maxLength={160}
+                        defaultValue={rental?.name}
+                        placeholder="e.g. Subiaco apartment"
+                    />
+                    <SelectField
+                        name="propertyId"
+                        label="Property"
+                        required
+                        defaultValue={rental?.propertyId ?? ""}
+                    >
+                        <option value="" disabled>
+                            Choose a property
                         </option>
-                    ))}
-                </SelectField>
-            </FormSection>
-            <FormSection title="Rent schedule">
-                <FormGrid>
+                        {properties.map((property) => (
+                            <option value={property.id} key={property.id}>
+                                {property.name} · {property.currency}
+                            </option>
+                        ))}
+                    </SelectField>
+                    <MoreIncomeChoices choices={choices} />
+                    <FormGrid>
+                        <Field
+                            name="startDate"
+                            label="Agreement starts"
+                            type="date"
+                            required
+                            defaultValue={rental?.startDate ?? today()}
+                        />
+                        <Field
+                            name="endDate"
+                            label="Agreement ends"
+                            type="date"
+                            defaultValue={rental?.endDate ?? ""}
+                        />
+                    </FormGrid>
+                </FormSection>
+            </ViewTabsPanel>
+            <ViewTabsPanel
+                value="payments"
+                noWorkspaceStyles
+                className="space-y-5"
+            >
+                <FormSection title="Rent schedule">
                     <RecurringAmount
                         name="amount"
                         label="Rent"
                         frequency={rental?.frequency}
-                        help="Enter rent for one payment cycle before Stripe fees. For example, $550 paid weekly is entered as 550 with Weekly selected. Payments are matched separately from this expected schedule."
+                        help="Enter the rent for one payment cycle, before any fees. Actual receipts are matched separately."
                         defaultValue={rental?.amount}
                     />
-                    <CurrencyField value={rental?.currency} />
-                </FormGrid>
-                <FormGrid>
-                    <Field
-                        name="nextDue"
-                        label="Next rent due"
-                        type="date"
-                        required
-                        defaultValue={rental?.nextDue ?? today()}
+                    <FormGrid>
+                        <Field
+                            name="nextDue"
+                            label="Next rent due"
+                            type="date"
+                            required
+                            defaultValue={rental?.nextDue ?? today()}
+                        />
+                        <CurrencyField value={rental?.currency} />
+                    </FormGrid>
+                </FormSection>
+                <FormSection
+                    title="Receiving account"
+                    description="Link the account that receives rent to help match incoming payments."
+                >
+                    <AccountField
+                        state={state}
+                        value={rental?.linkedAccountId}
                     />
-                </FormGrid>
-                <AccountField state={state} value={rental?.linkedAccountId} />
-                <MoreIncomeChoices choices={choices} />
-                <FormGrid>
-                    <Field
-                        name="startDate"
-                        label="Agreement starts"
-                        type="date"
-                        required
-                        defaultValue={rental?.startDate ?? today()}
-                    />
-                    <Field
-                        name="endDate"
-                        label="Agreement ends (optional)"
-                        type="date"
-                        defaultValue={rental?.endDate ?? ""}
-                    />
-                </FormGrid>
-            </FormSection>
+                </FormSection>
+            </ViewTabsPanel>
         </EntryDialog>
     );
 }

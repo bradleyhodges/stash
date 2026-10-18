@@ -2,13 +2,13 @@
 import { recordHref } from "@repo/database/records/links";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { IconPencil } from "@tabler/icons-react";
+import { IconPencil, IconPigMoney, IconPlus } from "@tabler/icons-react";
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { SuperAccount } from "@/lib/wealth/types";
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
-import { FormGrid } from "../forms/form-layout";
+import { FormGrid, FormSection } from "../forms/form-layout";
 import { MoneyField } from "../forms/number-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 
@@ -22,7 +22,18 @@ export function SuperDialog({
             url={recordHref("super", account?.id ?? "new")}
             returnUrl={"/super"}
             {...control}
-            title={account ? "Update super balance" : "Add super account"}
+            title={
+                <span className="flex items-center gap-2">
+                    <IconPigMoney
+                        aria-hidden="true"
+                        className="size-5 shrink-0 text-kumo-subtle"
+                    />
+                    <span className="truncate">
+                        {account ? `Edit ${account.name}` : "Add super account"}
+                    </span>
+                </span>
+            }
+            successMessage="Super account saved"
             trigger={
                 account ? (
                     <Button
@@ -31,7 +42,14 @@ export function SuperDialog({
                         aria-label={`Update ${account.name}`}
                         icon={<IconPencil className="size-4" />}
                     />
-                ) : undefined
+                ) : (
+                    <Button
+                        variant="primary"
+                        icon={<IconPlus className="size-4" />}
+                    >
+                        Add super account
+                    </Button>
+                )
             }
             onSubmit={(form, requestId) => {
                 const input = {
@@ -52,29 +70,36 @@ export function SuperDialog({
                 );
             }}
         >
-            <Field
-                name="name"
-                label="Fund or account name"
-                maxLength={160}
-                defaultValue={account?.name}
-                required
-            />
-            <FormGrid>
-                <MoneyField
-                    name="balance"
-                    label="Current balance"
-                    defaultValue={account?.balance}
-                />
+            <FormSection title="Account details">
                 <Field
-                    name="balanceDate"
-                    label="Balance date"
-                    type="date"
-                    defaultValue={account?.balanceDate ?? today()}
-                    max={today()}
+                    name="name"
+                    label="Fund or account name"
+                    maxLength={160}
+                    defaultValue={account?.name}
                     required
                 />
-            </FormGrid>
-            <CurrencyField value={account?.currency} />
+                <CurrencyField value={account?.currency} />
+            </FormSection>
+            <FormSection
+                title="Statement balance"
+                description="Use the closing balance from your fund, including returns, fees and insurance."
+            >
+                <FormGrid>
+                    <MoneyField
+                        name="balance"
+                        label="Balance"
+                        defaultValue={account?.balance}
+                    />
+                    <Field
+                        name="balanceDate"
+                        label="Balance date"
+                        type="date"
+                        defaultValue={account?.balanceDate ?? today()}
+                        max={today()}
+                        required
+                    />
+                </FormGrid>
+            </FormSection>
         </EntryDialog>
     );
 }

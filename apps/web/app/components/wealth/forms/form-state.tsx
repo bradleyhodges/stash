@@ -246,7 +246,7 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
             id={id}
             role="alert"
             aria-live="polite"
-            className="mt-2 text-destructive text-xs"
+            className="mt-2 text-red-700 text-xs dark:text-red-400"
         >
             {message}
         </p>
@@ -276,7 +276,7 @@ export function FormTabErrors({ value }: { value: string }) {
             exit={{ opacity: 0, scale: 0.5 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
             data-slot="form-tab-errors"
-            className="-ml-1 inline-flex size-4.5 items-center justify-center rounded-full bg-red-600/15 text-red-700 text-xs tabular-nums transition-colors group-hover/tabs-trigger:bg-gray-400/20 group-hover/tabs-trigger:text-inherit group-data-active/tabs-trigger:hidden"
+            className="-ml-1 inline-flex size-4.5 items-center justify-center rounded-full bg-red-600/15 text-red-700 text-xs tabular-nums transition-colors group-hover/tabs-trigger:bg-gray-400/20 group-hover/tabs-trigger:text-inherit group-data-active/tabs-trigger:hidden dark:bg-red-400/15 dark:text-red-300"
         >
             <Tooltip>
                 <TooltipTrigger
