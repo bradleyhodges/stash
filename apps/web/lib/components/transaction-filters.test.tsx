@@ -2,6 +2,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { TransactionDateFilter } from "../../app/components/wealth/transactions/date-filter";
+import { initialTransactionFilters } from "../../app/components/wealth/transactions/filter-state";
+import { TransactionFilters } from "../../app/components/wealth/transactions/filters";
 import { TransactionSelectionFilter } from "../../app/components/wealth/transactions/selection-filter";
 
 vi.mock("@repo/design-system/fonts", () => ({
@@ -49,6 +51,49 @@ function button(text: string) {
 async function click(text: string) {
     await act(async () => button(text).click());
 }
+
+it("replaces the search draft after URL navigation and clears an unsubmitted draft", async () => {
+    const value = initialTransactionFilters(
+        new URLSearchParams("search=first&range=all"),
+    );
+    const render = async (search: string) => {
+        await act(async () =>
+            root.render(
+                <TransactionFilters
+                    value={{ ...value, search, from: "2026-10-01" }}
+                    onChange={apply}
+                    busy={false}
+                />,
+            ),
+        );
+    };
+    await render("first");
+    await render("second");
+    expect(
+        container.querySelector<HTMLInputElement>('input[type="search"]')
+            ?.value,
+    ).toBe("second");
+    await render("");
+    const field = container.querySelector<HTMLInputElement>(
+        'input[type="search"]',
+    );
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(field, "unfinished");
+        field?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(field?.value).toBe("unfinished");
+    await click("Clear filters");
+    expect(
+        container.querySelector<HTMLInputElement>('input[type="search"]')
+            ?.value,
+    ).toBe("");
+    expect(apply).toHaveBeenCalledWith(
+        expect.objectContaining({ search: "", from: "", page: 1 }),
+    );
+});
 
 it("allows multiple selections, applies together, and discards cancelled drafts", async () => {
     await act(async () =>

@@ -32,37 +32,17 @@ export function TransactionFilters({
     onChange: (value: TransactionFilterState) => void;
     busy: boolean;
 }) {
-    const [search, setSearch] = useState(value.search);
+    const [searchReset, setSearchReset] = useState(0);
     const apply = (next: Partial<TransactionFilterState>) =>
         onChange({ ...value, ...next, page: 1 });
     return (
         <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end gap-3">
-                <ValidatedForm
-                    className="flex min-w-60 flex-1 items-end gap-2"
-                    onSubmit={() => {
-                        apply({ search: search.trim() });
-                    }}
-                >
-                    <div className="min-w-0 flex-1">
-                        <Field
-                            label="Search transactions"
-                            name="search"
-                            type="search"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            maxLength={100}
-                            placeholder="Merchant or description…"
-                        />
-                    </div>
-                    <Button
-                        type="submit"
-                        variant="secondary"
-                        aria-label="Search transactions"
-                        icon={<IconSearch />}
-                        shape="square"
-                    />
-                </ValidatedForm>
+                <TransactionSearch
+                    key={`${value.search}:${searchReset}`}
+                    initialValue={value.search}
+                    onApply={(search) => apply({ search })}
+                />
                 <TransactionSelectionFilter
                     label="Accounts"
                     options={(data?.accounts ?? []).map((account) => ({
@@ -129,7 +109,7 @@ export function TransactionFilters({
                         size="sm"
                         icon={<IconX />}
                         onClick={() => {
-                            setSearch("");
+                            setSearchReset((current) => current + 1);
                             apply({
                                 search: "",
                                 account: "",
@@ -146,5 +126,41 @@ export function TransactionFilters({
                 )}
             </div>
         </div>
+    );
+}
+
+/** A new applied search replaces its draft; account/date changes keep an unfinished search intact. */
+function TransactionSearch({
+    initialValue,
+    onApply,
+}: {
+    initialValue: string;
+    onApply: (search: string) => void;
+}) {
+    const [search, setSearch] = useState(initialValue);
+    return (
+        <ValidatedForm
+            className="flex min-w-60 flex-1 items-end gap-2"
+            onSubmit={() => onApply(search.trim())}
+        >
+            <div className="min-w-0 flex-1">
+                <Field
+                    label="Search transactions"
+                    name="search"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    maxLength={100}
+                    placeholder="Merchant or description…"
+                />
+            </div>
+            <Button
+                type="submit"
+                variant="secondary"
+                aria-label="Search transactions"
+                icon={<IconSearch />}
+                shape="square"
+            />
+        </ValidatedForm>
     );
 }

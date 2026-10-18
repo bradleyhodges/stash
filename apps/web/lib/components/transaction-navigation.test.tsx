@@ -1,0 +1,95 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { TransactionFilterState } from "../../app/components/wealth/transactions/filters";
+import { TransactionsContent } from "../../app/components/wealth/transactions/transactions-content";
+
+const mocks = vi.hoisted(() => ({
+    params: new URLSearchParams("search=first&range=all"),
+    query: vi.fn(),
+    replace: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+    useSearchParams: () => mocks.params,
+    useRouter: () => ({ replace: mocks.replace }),
+}));
+vi.mock("@/lib/transactions/client", () => ({ useTransactions: mocks.query }));
+vi.mock("../../app/components/wealth/cash-flow/transaction-insights", () => ({
+    TransactionInsights: () => null,
+}));
+vi.mock("../../app/components/wealth/transactions/table", () => ({
+    TransactionsTable: () => null,
+}));
+vi.mock("../../app/components/wealth/transactions/pagination", () => ({
+    TransactionPagination: () => null,
+}));
+vi.mock("../../app/components/wealth/transactions/filters", () => ({
+    TransactionFilters: ({
+        value,
+        onChange,
+    }: {
+        value: TransactionFilterState;
+        onChange: (next: TransactionFilterState) => void;
+    }) => (
+        <button
+            type="button"
+            onClick={() => onChange({ ...value, search: "edited" })}
+        >
+            {value.search}
+        </button>
+    ),
+}));
+let root: Root;
+let container: HTMLDivElement;
+async function render() {
+    await act(async () =>
+        root.render(
+            <TransactionsContent filterHeader={null} insightsHeader={null} />,
+        ),
+    );
+}
+beforeEach(() => {
+    mocks.params = new URLSearchParams("search=first&range=all");
+    mocks.query.mockReturnValue({
+        data: { transactions: [], page: 1, limit: 50, total: 0 },
+        error: null,
+        isFetching: false,
+    });
+    mocks.replace.mockReset();
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+});
+it("applies external URL changes to the query and controls without remounting the page", async () => {
+    await render();
+    expect(container.querySelector("button")?.textContent).toBe("first");
+    mocks.params = new URLSearchParams("search=second&range=all&page=2");
+    await render();
+    expect(mocks.query).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "second", page: 2 }),
+    );
+    expect(container.querySelector("button")?.textContent).toBe("second");
+    mocks.params = new URLSearchParams("search=first&range=all");
+    await render();
+    expect(mocks.query).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: "first", page: 1 }),
+    );
+});
+it("updates client filter history without a server-component navigation", async () => {
+    const history = vi
+        .spyOn(window.history, "replaceState")
+        .mockImplementation(() => undefined);
+    await render();
+    await act(async () => container.querySelector("button")?.click());
+    expect(history).toHaveBeenCalledWith(
+        null,
+        "",
+        expect.stringContaining("search=edited"),
+    );
+    expect(mocks.replace).not.toHaveBeenCalled();
+});

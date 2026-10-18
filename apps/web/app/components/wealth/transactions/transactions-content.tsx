@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type ReactNode, useMemo } from "react";
 import { useTransactions } from "@/lib/transactions/client";
 import { TransactionInsights } from "../cash-flow/transaction-insights";
 import { EmptyState } from "../shared/empty-state";
@@ -23,13 +23,14 @@ export function TransactionsContent({
     insightsHeader: ReactNode;
 }) {
     const params = useSearchParams();
-    const router = useRouter();
-    const [filters, setFilters] = useState(() =>
-        initialTransactionFilters(new URLSearchParams(params.toString())),
+    const queryString = params.toString();
+    const filters = useMemo(
+        () => initialTransactionFilters(new URLSearchParams(queryString)),
+        [queryString],
     );
     const applyFilters = (next: TransactionFilterState) => {
-        setFilters(next);
-        router.replace(transactionFilterUrl(next), { scroll: false });
+        // Next synchronizes useSearchParams with native history without a server-page request.
+        window.history.replaceState(null, "", transactionFilterUrl(next));
     };
     const query = useTransactions(filters);
     const data = query.data;
