@@ -9,7 +9,7 @@ import {
     TableRow as BaseTableRow,
 } from "./ui/table";
 
-export * from "./ui/table";
+export { Table, TableBody, TableCaption, TableHead } from "./ui/table";
 
 export function TableHeader({
     className,

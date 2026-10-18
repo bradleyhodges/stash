@@ -6,7 +6,14 @@ import {
     SheetTrigger as BaseSheetTrigger,
 } from "./ui/sheet";
 
-export * from "./ui/sheet";
+export {
+    Sheet,
+    SheetClose,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from "./ui/sheet";
 
 export function SheetTrigger(
     props: React.ComponentProps<typeof BaseSheetTrigger>,

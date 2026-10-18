@@ -6,7 +6,7 @@ import {
     AccordionTrigger as BaseAccordionTrigger,
 } from "./ui/accordion";
 
-export * from "./ui/accordion";
+export { Accordion, AccordionItem } from "./ui/accordion";
 
 export function AccordionTrigger({
     className,

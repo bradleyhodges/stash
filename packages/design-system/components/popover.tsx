@@ -9,7 +9,12 @@ import {
     PopoverContent as BasePopoverContent,
 } from "./ui/popover";
 
-export * from "./ui/popover";
+export {
+    PopoverDescription,
+    PopoverHeader,
+    PopoverTitle,
+    PopoverTrigger,
+} from "./ui/popover";
 
 export const PopoverClose = PopoverPrimitive.Close;
 

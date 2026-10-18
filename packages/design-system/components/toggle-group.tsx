@@ -2,7 +2,7 @@
 import type * as React from "react";
 import { ToggleGroupItem as BaseToggleGroupItem } from "./ui/toggle-group";
 
-export * from "./ui/toggle-group";
+export { ToggleGroup } from "./ui/toggle-group";
 
 export function ToggleGroupItem(
     props: React.ComponentProps<typeof BaseToggleGroupItem>,

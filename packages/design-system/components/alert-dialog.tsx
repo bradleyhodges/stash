@@ -6,7 +6,18 @@ import {
     AlertDialogTrigger as BaseAlertDialogTrigger,
 } from "./ui/alert-dialog";
 
-export * from "./ui/alert-dialog";
+export {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogMedia,
+    AlertDialogOverlay,
+    AlertDialogPortal,
+    AlertDialogTitle,
+} from "./ui/alert-dialog";
 
 export function AlertDialogTrigger(
     props: React.ComponentProps<typeof BaseAlertDialogTrigger>,

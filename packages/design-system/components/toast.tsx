@@ -9,9 +9,9 @@ import {
     IconLoader,
 } from "@tabler/icons-react";
 import { cn } from "../lib/utils";
+import { anchoredToastManager, toastManager } from "./toast-manager";
 import {
     ToastProvider as BaseToastProvider,
-    createToastManager,
     Toast,
     ToastAction,
     ToastClose,
@@ -20,13 +20,24 @@ import {
     ToastPortal,
     ToastTitle,
     ToastViewport,
-    toast,
     useToastManager,
 } from "./ui/toast";
 
-export * from "./ui/toast";
-export const toastManager = toast;
-export const anchoredToastManager = createToastManager();
+export {
+    createToastManager,
+    Toast,
+    ToastAction,
+    ToastClose,
+    ToastContent,
+    ToastDescription,
+    Toaster,
+    ToastPortal,
+    ToastTitle,
+    ToastViewport,
+    toast,
+    useToastManager,
+} from "./ui/toast";
+export { toastManager, anchoredToastManager } from "./toast-manager";
 export type ToastPosition =
     | "top-left"
     | "top-center"

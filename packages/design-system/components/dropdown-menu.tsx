@@ -5,7 +5,21 @@ import {
     DropdownMenuContent as BaseDropdownMenuContent,
 } from "./ui/dropdown-menu";
 
-export * from "./ui/dropdown-menu";
+export {
+    DropdownMenu,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuPortal,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuSeparator,
+    DropdownMenuShortcut,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
+    DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 
 export const DropdownMenuContent = ({
     className,

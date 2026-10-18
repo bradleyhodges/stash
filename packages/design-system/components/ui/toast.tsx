@@ -13,7 +13,7 @@ import {
 import { cn } from "cn";
 import * as React from "react";
 
-const toast = ToastPrimitive.createToastManager();
+import { createToastManager, toast } from "../toast-manager";
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
     return <ToastPrimitive.Provider {...props} />;
@@ -210,11 +210,9 @@ function Toaster({
     );
 }
 
-const createToastManager = ToastPrimitive.createToastManager;
 const useToastManager = ToastPrimitive.useToastManager;
 
 export {
-    createToastManager,
     Toast,
     ToastAction,
     ToastClose,
@@ -225,6 +223,7 @@ export {
     ToastProvider,
     ToastTitle,
     ToastViewport,
-    toast,
     useToastManager,
 };
+
+export { createToastManager, toast } from "../toast-manager";

@@ -7,7 +7,7 @@ import {
     TabsTrigger as BaseTabsTrigger,
 } from "./ui/tabs";
 
-export * from "./ui/tabs";
+export { Tabs, TabsContent, tabsListVariants } from "./ui/tabs";
 
 export const TabsList = ({
     className,

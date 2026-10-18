@@ -3,7 +3,16 @@ import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "../lib/utils";
 import { InputGroup, InputGroupAddon } from "./ui/input-group";
 
-export * from "./ui/command";
+export {
+    Command,
+    CommandDialog,
+    CommandEmpty,
+    CommandGroup,
+    CommandItem,
+    CommandList,
+    CommandSeparator,
+    CommandShortcut,
+} from "./ui/command";
 
 export function CommandInput({
     className,

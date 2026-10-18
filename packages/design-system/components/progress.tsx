@@ -2,7 +2,12 @@ import type * as React from "react";
 import { cn } from "../lib/utils";
 import { Progress as BaseProgress } from "./ui/progress";
 
-export * from "./ui/progress";
+export {
+    ProgressIndicator,
+    ProgressLabel,
+    ProgressTrack,
+    ProgressValue,
+} from "./ui/progress";
 
 export const Progress = ({
     className,
