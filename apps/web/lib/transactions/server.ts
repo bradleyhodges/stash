@@ -1,3 +1,4 @@
+import { runTransactionLookups } from "./lookup-batches";
 import "server-only";
 import { createHash } from "node:crypto";
 import {
@@ -169,7 +170,6 @@ function present(value: string | null) {
 
 const LOOKUP_IDS = 50;
 const LOOKUP_BYTES = 6000;
-const LOOKUP_CONCURRENCY = 4;
 
 /** PostgREST filters are URL-encoded; bound both count and bytes before the gateway. */
 function lookupBatches(values: string[]): string[][] {
@@ -303,13 +303,7 @@ async function shape(
             }
         });
     }
-    // Share one concurrency budget across all enrichment families, including empty lists.
-    for (let offset = 0; offset < lookups.length; offset += LOOKUP_CONCURRENCY)
-        await Promise.all(
-            lookups
-                .slice(offset, offset + LOOKUP_CONCURRENCY)
-                .map((lookup) => lookup()),
-        );
+    await runTransactionLookups(lookups);
     const accounts = new Map(
         ctx.transferAccounts.map((row) => [
             JSON.stringify([row.connectionId, row.id]),
@@ -636,23 +630,27 @@ async function readRecurringCandidates(userId: string): Promise<
         key: createHash("sha256").update(row.key).digest("hex"),
     }));
     const decided = new Set<string>();
-    // Ask only about candidate keys in bounded batches; old decisions cannot hide new ones.
+    const decisionLookups: (() => Promise<void>)[] = [];
+    // Keep candidate filters bounded and share the same request budget as enrichment.
     for (let offset = 0; offset < candidates.length; offset += 100) {
         const keys = candidates
             .slice(offset, offset + 100)
             .map((row) => row.key);
-        const rows =
-            checked(
-                await db
-                    .from("recurring_decision")
-                    .select("group_key")
-                    .eq("user", userId)
-                    .in("group_key", keys)
-                    .abortSignal(timeout()),
-                "decisions",
-            ) ?? [];
-        for (const row of rows) decided.add(row.group_key);
+        decisionLookups.push(async () => {
+            const rows =
+                checked(
+                    await db
+                        .from("recurring_decision")
+                        .select("group_key")
+                        .eq("user", userId)
+                        .in("group_key", keys)
+                        .abortSignal(timeout()),
+                    "decisions",
+                ) ?? [];
+            for (const row of rows) decided.add(row.group_key);
+        });
     }
+    await runTransactionLookups(decisionLookups);
     const suggestions = candidates.filter((row) => !decided.has(row.key));
     return { suggestions, sampleSize: transactions.length, limited };
 }
