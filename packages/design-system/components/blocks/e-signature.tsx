@@ -1,6 +1,6 @@
 "use client";
 
-import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import { PdfBlockResizableShell } from "@repo/design-system/components/extend/pdf-block-resizable-shell";
 import { PDFViewer } from "@repo/design-system/components/extend/pdf-viewer";
 import { Button } from "@repo/design-system/components/ui/button";
@@ -12,10 +12,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/ui/dialog";
-import {
-    ScrollArea as InlineScrollArea,
-    ScrollBar,
-} from "@repo/design-system/components/ui/scroll-area";
+import { ScrollArea as InlineScrollArea } from "@repo/design-system/components/ui/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconDownload, IconFilePencil, IconPencil } from "@tabler/icons-react";
 import * as React from "react";
@@ -208,9 +205,8 @@ function SignatureDialog({
         const initialize = async () => {
             const canvas = canvasRef.current;
             if (!canvas) return;
-            const { default: SignaturePadConstructor } = await import(
-                "signature_pad"
-            );
+            const { default: SignaturePadConstructor } =
+                await import("signature_pad");
             if (cancelled) return;
             const signaturePad = new SignaturePadConstructor(canvas, {
                 minWidth: 1,
@@ -275,7 +271,7 @@ function SignatureDialog({
                         >
                             <div
                                 className={cn(
-                                    "relative overflow-hidden rounded-[3px] border border-blue-500/70 border-dashed bg-white",
+                                    "relative overflow-hidden rounded-[3px] border border-dashed border-blue-500/70 bg-white",
                                     isReady
                                         ? "cursor-crosshair"
                                         : "cursor-wait",
@@ -357,7 +353,7 @@ function SignatureFieldOverlay({
         <button
             type="button"
             className={cn(
-                "absolute z-20 overflow-hidden rounded-[3px] border border-blue-500/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "focus-visible:ring-ring absolute z-20 overflow-hidden rounded-[3px] border border-blue-500/70 transition-colors focus-visible:ring-2 focus-visible:outline-none",
                 field.imageDataUrl
                     ? "bg-transparent shadow-none hover:bg-blue-500/5"
                     : "bg-blue-500/10 hover:bg-blue-500/15",
@@ -373,7 +369,7 @@ function SignatureFieldOverlay({
                     draggable={false}
                 />
             ) : (
-                <span className="flex size-full items-center justify-center gap-1.5 px-2 font-medium text-[11px] text-blue-700 dark:text-blue-300">
+                <span className="flex size-full items-center justify-center gap-1.5 px-2 text-[11px] font-medium text-blue-700 dark:text-blue-300">
                     <IconPencil className="size-3.5" />
                     Signature
                 </span>
@@ -441,11 +437,11 @@ function SignatureFieldsPanel({
     onDownload: () => void;
 }) {
     return (
-        <aside className={cn("flex min-h-0 flex-col bg-background", className)}>
-            <InlineScrollArea2 className="min-h-0 flex-1" scrollFade>
+        <aside className={cn("bg-background flex min-h-0 flex-col", className)}>
+            <DocumentScrollArea className="min-h-0 flex-1" scrollFade>
                 <div className="space-y-4 p-4">
                     <div className="space-y-1">
-                        <h3 className="font-medium text-sm">
+                        <h3 className="text-sm font-medium">
                             Signature fields
                         </h3>
                         <p className="text-muted-foreground text-xs">
@@ -453,14 +449,14 @@ function SignatureFieldsPanel({
                             signed PDF.
                         </p>
                     </div>
-                    <div className="rounded-lg border bg-background p-3">
+                    <div className="bg-background rounded-lg border p-3">
                         <div className="flex items-start gap-3">
                             <div className="grid size-9 shrink-0 place-items-center rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-300">
                                 <IconFilePencil className="size-4" />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2">
-                                    <div className="font-medium text-sm">
+                                    <div className="text-sm font-medium">
                                         {field.label}
                                     </div>
                                     <div
@@ -476,7 +472,7 @@ function SignatureFieldsPanel({
                                             : "Unsigned"}
                                     </div>
                                 </div>
-                                <div className="mt-2 text-muted-foreground text-xs">
+                                <div className="text-muted-foreground mt-2 text-xs">
                                     {Math.round(field.bbox.width)} x{" "}
                                     {Math.round(field.bbox.height)} on page{" "}
                                     {field.page}
@@ -520,7 +516,7 @@ function SignatureFieldsPanel({
                         {isDownloading ? "Exporting..." : "Export signed PDF"}
                     </Button>
                 </div>
-            </InlineScrollArea2>
+            </DocumentScrollArea>
         </aside>
     );
 }
@@ -618,106 +614,4 @@ function InlineDialogPanel({
             </div>
         </InlineScrollArea>
     );
-}
-function InlineScrollArea2({
-    className,
-    children,
-    orientation = "both",
-    scrollFade = false,
-    scrollbarGutter = false,
-    scrollbarOverflowOnly = false,
-    viewportClassName,
-    viewportProps,
-    viewportRef,
-    ...props
-}: InlineScrollAreaProps) {
-    const {
-        className: viewportPropsClassName,
-        ref: viewportPropsRef,
-        ...resolvedViewportProps
-    } = viewportProps ?? {};
-    const composedViewportRef = React.useMemo(
-        () => InlineComposeRefs(viewportPropsRef, viewportRef),
-        [viewportPropsRef, viewportRef],
-    );
-
-    if (
-        !viewportProps &&
-        !viewportRef &&
-        !viewportClassName &&
-        !scrollFade &&
-        !scrollbarGutter &&
-        !scrollbarOverflowOnly
-    ) {
-        return (
-            <InlineScrollArea
-                {...props}
-                className={cn(
-                    "size-full min-h-0",
-                    orientation === "horizontal" &&
-                        "*:data-[orientation=vertical]:hidden",
-                    className,
-                )}
-            >
-                {children}
-                {orientation !== "vertical" ? (
-                    <ScrollBar orientation="horizontal" />
-                ) : null}
-            </InlineScrollArea>
-        );
-    }
-
-    return (
-        <ScrollAreaPrimitive.Root
-            className={cn(
-                "size-full min-h-0",
-                scrollbarOverflowOnly &&
-                    "[&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-x]))_[data-orientation=horizontal]]:hidden [&:not(:has([data-slot=scroll-area-viewport][data-has-overflow-y]))_[data-orientation=vertical]]:hidden",
-                className,
-            )}
-            {...props}
-        >
-            <ScrollAreaPrimitive.Viewport
-                {...resolvedViewportProps}
-                ref={composedViewportRef}
-                className={cn(
-                    "h-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    scrollFade &&
-                        "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]",
-                    scrollbarGutter && orientation !== "vertical" && "pb-3.5",
-                    scrollbarGutter && orientation !== "horizontal" && "pe-3.5",
-                    viewportPropsClassName,
-                    viewportClassName,
-                )}
-                data-slot="scroll-area-viewport"
-            >
-                {children}
-            </ScrollAreaPrimitive.Viewport>
-            {orientation !== "horizontal" ? (
-                <ScrollBar orientation="vertical" />
-            ) : null}
-            {orientation !== "vertical" ? (
-                <ScrollBar orientation="horizontal" />
-            ) : null}
-            {orientation === "both" ? <ScrollAreaPrimitive.Corner /> : null}
-        </ScrollAreaPrimitive.Root>
-    );
-}
-type InlineScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
-    orientation?: "vertical" | "horizontal" | "both";
-    scrollFade?: boolean;
-    scrollbarGutter?: boolean;
-    scrollbarOverflowOnly?: boolean;
-    viewportClassName?: string;
-    viewportProps?: ScrollAreaPrimitive.Viewport.Props;
-    viewportRef?: React.Ref<HTMLDivElement>;
-};
-function InlineComposeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
-    return (node: T | null) => {
-        for (const ref of refs) {
-            if (!ref) continue;
-            if (typeof ref === "function") ref(node);
-            else ref.current = node;
-        }
-    };
 }

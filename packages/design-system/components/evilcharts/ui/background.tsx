@@ -1,4 +1,5 @@
 "use client";
+import { BackgroundDefinitions } from "./background-definitions";
 
 import { useId } from "react";
 import { useRecharts } from "./recharts-loader";
@@ -275,24 +276,12 @@ export function ChartBackground({ variant }: ChartBackgroundProps) {
 
     return (
         <ZIndexLayer zIndex={-1}>
-            <defs>
-                <PatternComponent id={patternId} />
-                {/* Gaussian blur filter for soft edge fade */}
-                <filter id={filterId}>
-                    <feGaussianBlur stdDeviation="25" />
-                </filter>
-                {/* Mask: a slightly inset white rect with blur creates smooth transparent edges */}
-                <mask id={maskId} maskUnits="userSpaceOnUse">
-                    <rect
-                        x="8%"
-                        y="20%"
-                        width="85%"
-                        height="60%"
-                        fill="white"
-                        filter={`url(#${filterId})`}
-                    />
-                </mask>
-            </defs>
+            <BackgroundDefinitions
+                PatternComponent={PatternComponent}
+                patternId={patternId}
+                maskId={maskId}
+                filterId={filterId}
+            />
             <rect
                 width="100%"
                 height="100%"

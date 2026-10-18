@@ -1,4 +1,5 @@
 "use client";
+import { BackgroundDefinitions } from "../ui/background-definitions";
 
 import {
     buildChartCss,
@@ -31,7 +32,8 @@ import {
 } from "echarts/components";
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type CSSProperties,
@@ -656,24 +658,12 @@ function BackgroundLayer({ variant }: { variant: BackgroundVariant }) {
             aria-hidden
             preserveAspectRatio="none"
         >
-            <defs>
-                <PatternComponent id={patternId} />
-                {/* Gaussian blur for a soft edge fade — a slightly inset white rect blurred
-            into a mask leaves smooth transparent edges. */}
-                <filter id={filterId}>
-                    <feGaussianBlur stdDeviation="25" />
-                </filter>
-                <mask id={maskId} maskUnits="userSpaceOnUse">
-                    <rect
-                        x="8%"
-                        y="20%"
-                        width="85%"
-                        height="60%"
-                        fill="white"
-                        filter={`url(#${filterId})`}
-                    />
-                </mask>
-            </defs>
+            <BackgroundDefinitions
+                PatternComponent={PatternComponent}
+                patternId={patternId}
+                maskId={maskId}
+                filterId={filterId}
+            />
             <rect
                 width="100%"
                 height="100%"
@@ -1140,6 +1130,128 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
     ]);
 
     // ── Init + resize + theme observer (per renderer instance) ───────────────────
+    usePieChartRenderer({
+        mountRef,
+        containerRef,
+        echartsRef,
+        live,
+        renderer,
+        config,
+        sectorKeys,
+        buildOption,
+        chartOptions,
+        isLoading,
+        animation,
+        shouldReduceMotion,
+        tooltipSlot,
+        pie,
+    });
+
+    // ── Legend overlay position ──────────────────────────────────────────────────
+    const legendStyle: CSSProperties = {
+        position: "absolute",
+        left: 16,
+        right: 16,
+        pointerEvents: "auto",
+        ...(legendSlot.verticalAlign === "top"
+            ? { top: 12 }
+            : legendSlot.verticalAlign === "bottom"
+              ? { bottom: 12 }
+              : { top: "50%", transform: "translateY(-50%)" }),
+    };
+
+    return (
+        <div
+            ref={containerRef}
+            data-chart={chartId}
+            className={`relative flex flex-col text-xs ${className ?? ""}`}
+        >
+            {/** biome-ignore lint/security/noDangerouslySetInnerHtml: this is required for evilcharts to work */}
+            <style dangerouslySetInnerHTML={{ __html: css }} />
+
+            <div
+                className="relative min-h-0 w-full flex-1"
+                data-slot="container"
+            >
+                {backgroundSlot.present && !isLoading && (
+                    <BackgroundLayer
+                        variant={backgroundSlot.variant}
+                        data-slot="background"
+                    />
+                )}
+                <div
+                    ref={mountRef}
+                    className="relative h-full min-h-0 w-full [&>:has([data-slot='tooltip']>div)]:w-fit"
+                    data-slot="chart"
+                />
+            </div>
+
+            {legendSlot.present && !isLoading && (
+                <LegendOverlay
+                    seriesKeys={sectorKeys}
+                    config={config}
+                    variant={legendSlot.variant}
+                    align={legendSlot.align}
+                    verticalAlign={legendSlot.verticalAlign}
+                    selectedKey={selectedSector}
+                    hoveredKey={null}
+                    isClickable={legendSlot.isClickable}
+                    onToggle={(key) =>
+                        selectSector(selectedSector === key ? null : key)
+                    }
+                    style={legendStyle}
+                    data-slot="legend"
+                />
+            )}
+
+            {isLoading && (
+                <ChartLoadingOverlay reducedMotion={shouldReduceMotion} />
+            )}
+        </div>
+    );
+}
+
+// Compound API: every part hangs off the root as a static member, so a consumer
+// writes <EChartsPieChart.Pie/>, <EChartsPieChart.Tooltip/>, … from a single
+// import — no colliding named marker exports when several charts share one file.
+EChartsPieChart.Pie = Pie;
+EChartsPieChart.Label = Label;
+EChartsPieChart.Tooltip = Tooltip;
+EChartsPieChart.Legend = Legend;
+EChartsPieChart.Background = Background;
+
+/** Owns the painter, subscriptions, option updates and animation frames. */
+function usePieChartRenderer({
+    mountRef,
+    containerRef,
+    echartsRef,
+    live,
+    renderer,
+    config,
+    sectorKeys,
+    buildOption,
+    chartOptions,
+    isLoading,
+    animation,
+    shouldReduceMotion,
+    tooltipSlot,
+    pie,
+}: {
+    mountRef: import("react").RefObject<HTMLDivElement | null>;
+    containerRef: import("react").RefObject<HTMLDivElement | null>;
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    live: LiveState;
+    renderer: EChartsRenderer;
+    config: ChartConfig;
+    sectorKeys: string[];
+    buildOption: () => EChartsOption;
+    chartOptions: Record<string, unknown> | undefined;
+    isLoading: boolean;
+    animation: boolean;
+    shouldReduceMotion: boolean | null;
+    tooltipSlot: TooltipSlot;
+    pie: PieSlot | null;
+}) {
     useEffect(() => {
         const mount = mountRef.current;
         const container = containerRef.current;
@@ -1200,9 +1312,8 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
             live.hasRevealed = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [renderer]);
+    }, [echartsRef, containerRef, mountRef, renderer]);
 
-    // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────
     useEffect(() => {
         const chart = echartsRef.current;
         const container = containerRef.current;
@@ -1245,6 +1356,8 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
             push(false);
         };
     }, [
+        echartsRef,
+        containerRef,
         live,
         buildOption,
         chartOptions,
@@ -1256,7 +1369,6 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
         sectorKeys,
     ]);
 
-    // ── Default tooltip index — show a sector's tooltip with no hover ─────────────
     useEffect(() => {
         const chart = echartsRef.current;
         if (
@@ -1275,9 +1387,14 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
             });
         });
         return () => cancelAnimationFrame(raf);
-    }, [isLoading, tooltipSlot.present, tooltipSlot.defaultIndex, renderer]);
+    }, [
+        echartsRef,
+        isLoading,
+        tooltipSlot.present,
+        tooltipSlot.defaultIndex,
+        renderer,
+    ]);
 
-    // ── Loading shimmer — rAF sweeps a bright window around the ring ──────────────
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || !isLoading) return;
@@ -1324,91 +1441,5 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
-    }, [live, isLoading, pie, renderer]);
-
-    // ── Legend overlay position ──────────────────────────────────────────────────
-    const legendStyle: CSSProperties = {
-        position: "absolute",
-        left: 16,
-        right: 16,
-        pointerEvents: "auto",
-        ...(legendSlot.verticalAlign === "top"
-            ? { top: 12 }
-            : legendSlot.verticalAlign === "bottom"
-              ? { bottom: 12 }
-              : { top: "50%", transform: "translateY(-50%)" }),
-    };
-
-    return (
-        <div
-            ref={containerRef}
-            data-chart={chartId}
-            className={`relative flex flex-col text-xs ${className ?? ""}`}
-        >
-            {/** biome-ignore lint/security/noDangerouslySetInnerHtml: this is required for evilcharts to work */}
-            <style dangerouslySetInnerHTML={{ __html: css }} />
-
-            <div
-                className="relative min-h-0 w-full flex-1"
-                data-slot="container"
-            >
-                {backgroundSlot.present && !isLoading && (
-                    <BackgroundLayer
-                        variant={backgroundSlot.variant}
-                        data-slot="background"
-                    />
-                )}
-                <div
-                    ref={mountRef}
-                    className="relative h-full min-h-0 w-full [&>:has([data-slot='tooltip']>div)]:w-fit"
-                    data-slot="chart"
-                />
-            </div>
-
-            {legendSlot.present && !isLoading && (
-                <LegendOverlay
-                    seriesKeys={sectorKeys}
-                    config={config}
-                    variant={legendSlot.variant}
-                    align={legendSlot.align}
-                    verticalAlign={legendSlot.verticalAlign}
-                    selectedKey={selectedSector}
-                    hoveredKey={null}
-                    isClickable={legendSlot.isClickable}
-                    onToggle={(key) =>
-                        selectSector(selectedSector === key ? null : key)
-                    }
-                    style={legendStyle}
-                    data-slot="legend"
-                />
-            )}
-
-            {isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <motion.div
-                        initial={
-                            shouldReduceMotion
-                                ? false
-                                : { opacity: 0, scale: 0.92 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25, ease: "easeOut" }}
-                        className="flex items-center justify-center gap-2 rounded-md border bg-background px-2 py-0.5 text-primary text-sm"
-                    >
-                        <div className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" />
-                        <span>Loading</span>
-                    </motion.div>
-                </div>
-            )}
-        </div>
-    );
+    }, [echartsRef, live, isLoading, pie, renderer]);
 }
-
-// Compound API: every part hangs off the root as a static member, so a consumer
-// writes <EChartsPieChart.Pie/>, <EChartsPieChart.Tooltip/>, … from a single
-// import — no colliding named marker exports when several charts share one file.
-EChartsPieChart.Pie = Pie;
-EChartsPieChart.Label = Label;
-EChartsPieChart.Tooltip = Tooltip;
-EChartsPieChart.Legend = Legend;
-EChartsPieChart.Background = Background;

@@ -52,7 +52,8 @@ import {
 } from "echarts/components";
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type CSSProperties,
@@ -179,11 +180,7 @@ const BRUSH_FILLER_OPACITY = 0; // selected-range wash — evil-brush draws none
 
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type LineAnimationType =
-    | "none"
-    | "left-to-right"
-    | "right-to-left"
-    | "center-out"
-    | "edges-in";
+    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 export type CurveType =
     | "linear"
     | "smooth"
@@ -1621,152 +1618,28 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
             }
             toggleSelectedDataKey(key);
         },
-        [live, toggleSelectedDataKey],
+        [echartsRef, live, toggleSelectedDataKey],
     );
 
     // Reposition the brush overlays from the live refs — safe to call from drag
     // events, hover tracking, and pushes alike, since it never touches setOption.
-    const syncBrushOverlayNow = useCallback(() => {
-        const chart = echartsRef.current;
-        if (!chart) return;
-
-        const geom = live.brushGeom;
-        const tokens = live.resolved?.tokens;
-        if (!geom || !tokens) {
-            syncBrushOverlay(chart, live, null);
-            return;
-        }
-
-        const range = live.brushRange;
-        const categories = live.categories;
-        const format = live.handlers.brushFormatLabel;
-        const lastIndex = Math.max(categories.length - 1, 0);
-        const startIndex = Math.round((range.start / 100) * lastIndex);
-        const endIndex = Math.round((range.end / 100) * lastIndex);
-        const labels =
-            format && categories.length
-                ? {
-                      start: format(categories[startIndex] ?? "", startIndex),
-                      end: format(categories[endIndex] ?? "", endIndex),
-                  }
-                : null;
-
-        syncBrushOverlay(chart, live, {
-            range,
-            geom,
-            size: { width: chart.getWidth(), height: chart.getHeight() },
-            tokens,
-            labels,
-            showLabels: live.brushHover.inside,
-            hover: live.brushHover,
-        });
-    }, [live]);
+    const syncBrushOverlayNow = useLineChartBrushOverlay({ echartsRef, live });
 
     // ── Option builder ─────────────────────────────────────────────────────────
     // Thin orchestrator over the pure builders above: snapshot the imperative
     // surface (refs, renderer size) into an OptionBuildContext, then assemble.
-    const buildOption = useCallback((): EChartsOption => {
-        const resolved = live.resolved;
-        if (!resolved) return {};
-
-        const categories = data.map((row) => String(row[xCategoryKey]));
-        live.categories = categories;
-
-        // buildLineSeries fills this with each line's full per-datum points (with the
-        // multi-color dot itemStyle) so the reveal hover handler slices real data.
-        const revealSink: Record<string, unknown[]> = {};
-
-        const ctx: OptionBuildContext = {
-            data,
-            config,
-            lines,
-            curveType,
-            selectedDataKey,
-            hasSelection,
-            showGrid,
-            xAxisSlot,
-            yAxisSlot,
-            tooltipSlot,
-            legendSlot,
-            isLoading,
-            loadingData,
-            showBrush,
-            brushHeight,
-            enableHoverHighlight,
-            enableHoverReveal,
-            revealIndex: live.revealIndex,
-            revealSink,
-            resolved,
-            rendererSize: {
-                width:
-                    echartsRef.current?.getWidth() ??
-                    mountRef.current?.clientWidth ??
-                    0,
-                height:
-                    echartsRef.current?.getHeight() ??
-                    mountRef.current?.clientHeight ??
-                    0,
-            },
-            categories,
-            brushRange: live.brushRange,
-            getHoveredKey: () => live.hoveredKey,
-        };
-
-        const { grid, brushBottom } = buildChartLayout(ctx);
-        live.brushGeom = showBrush
-            ? { bottom: brushBottom, height: brushHeight }
-            : null;
-
-        const { xAxis, yAxis } = buildMainAxes(ctx);
-
-        if (isLoading) return buildLoadingOption(ctx, { grid, xAxis, yAxis });
-
-        const brush = showBrush ? buildBrushOption(ctx, brushBottom) : null;
-
-        const series = [...buildLineSeries(ctx), ...(brush?.miniSeries ?? [])];
-        // buildLineSeries has now filled revealSink with each line's full per-datum
-        // points — hand them to the hover handler for slicing.
-        if (enableHoverReveal) live.revealValues = revealSink;
-        // Record the exact series order so a line-body click (which reports only a
-        // seriesIndex) can recover its key — buffer/reveal/mini/loading series break
-        // the "index === key position" shortcut, so map each index to its id here.
-        live.seriesKeyByIndex = series.map((s) => {
-            const id = String(s.id ?? "");
-            return id && !id.startsWith("__") ? id : undefined;
-        });
-        // Map each key to its silent companion series ids (glow overlays, buffer tail,
-        // hover-reveal base), mirroring exactly what buildLineSeries emits — the hover
-        // handlers highlight/downplay these together with the parent so focus:"series"
-        // never strands a line's own glow or forecast tail apart from it.
-        const companionIdsByKey = new Map<string, string[]>();
-        for (const line of lines) {
-            const ids: string[] = [];
-            if (line.glowing) {
-                for (let i = 0; i < GLOW_LAYERS.length; i++)
-                    ids.push(`__glow-${i}-${line.dataKey}`);
-            }
-            if (line.enableBufferLine && data.length >= 2)
-                ids.push(`${BUFFER_PREFIX}${line.dataKey}`);
-            if (enableHoverReveal) ids.push(`${REVEAL_PREFIX}${line.dataKey}`);
-            if (ids.length) companionIdsByKey.set(line.dataKey, ids);
-        }
-        live.companionIdsByKey = companionIdsByKey;
-
-        return {
-            animation: false,
-            grid: brush ? [grid, brush.miniGrid] : grid,
-            xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
-            yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
-            tooltip: buildTooltipOption(ctx),
-            dataZoom: brush?.dataZoom,
-            series,
-        };
-    }, [
+    const buildOption = useLineChartOption({
         live,
         data,
-        config,
-        lines,
         xCategoryKey,
+        echartsRef,
+        mountRef,
+        showBrush,
+        brushHeight,
+        isLoading,
+        enableHoverReveal,
+        lines,
+        config,
         curveType,
         selectedDataKey,
         hasSelection,
@@ -1775,15 +1648,141 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
         yAxisSlot,
         tooltipSlot,
         legendSlot,
-        isLoading,
         loadingData,
-        showBrush,
-        brushHeight,
         enableHoverHighlight,
-        enableHoverReveal,
-    ]);
+    });
 
     // ── Init + resize + theme observer (per renderer instance) ──────────────────
+    useLineChartRenderer({
+        mountRef,
+        containerRef,
+        live,
+        setHoveredDataKey,
+        echartsRef,
+        toggleSelection,
+        syncBrushOverlayNow,
+        renderer,
+        config,
+        seriesKeys,
+        buildOption,
+        chartOptions,
+        isLoading,
+        animation,
+        effectiveAnimation,
+        shouldReduceMotion,
+        lines,
+        hasSelection,
+        loadingPoints,
+        loadingData,
+    });
+
+    // ── Legend overlay position ──────────────────────────────────────────────────
+    // Insets match the Recharts legend's breathing room inside the plot frame.
+    const legendStyle: CSSProperties = {
+        position: "absolute",
+        left: 16,
+        right: 16,
+        pointerEvents: "auto",
+        ...(legendSlot.verticalAlign === "top"
+            ? { top: 12 }
+            : legendSlot.verticalAlign === "bottom"
+              ? { bottom: showBrush ? brushHeight + 16 : 12 }
+              : { top: "50%", transform: "translateY(-50%)" }),
+    };
+
+    return (
+        <div
+            ref={containerRef}
+            data-chart={chartId}
+            className={`relative flex flex-col text-xs ${className ?? ""}`}
+        >
+            <style dangerouslySetInnerHTML={{ __html: css }} />
+
+            <div className="relative min-h-0 w-full flex-1">
+                <div ref={mountRef} className="h-full min-h-0 w-full" />
+            </div>
+
+            {legendSlot.present && !isLoading && (
+                <LegendOverlay
+                    seriesKeys={seriesKeys}
+                    config={config}
+                    variant={legendSlot.variant}
+                    align={legendSlot.align}
+                    verticalAlign={legendSlot.verticalAlign}
+                    selectedKey={selectedDataKey}
+                    hoveredKey={hoveredDataKey}
+                    isClickable={legendSlot.isClickable}
+                    onToggle={toggleSelection}
+                    style={legendStyle}
+                />
+            )}
+
+            {isLoading && (
+                <ChartLoadingOverlay reducedMotion={shouldReduceMotion} />
+            )}
+        </div>
+    );
+}
+
+// Compound API: every part hangs off the root as a static member, so a consumer
+// writes <EChartsLineChart.Line/>, <EChartsLineChart.Tooltip/>, … from a single
+// import — no colliding named marker exports when several charts share one file.
+EChartsLineChart.Line = Line;
+EChartsLineChart.Dot = Dot;
+EChartsLineChart.ActiveDot = ActiveDot;
+EChartsLineChart.XAxis = XAxis;
+EChartsLineChart.YAxis = YAxis;
+EChartsLineChart.Grid = Grid;
+EChartsLineChart.Tooltip = Tooltip;
+EChartsLineChart.Legend = Legend;
+EChartsLineChart.Brush = Brush;
+
+/** Owns the painter, subscriptions, option updates and animation frames. */
+function useLineChartRenderer({
+    mountRef,
+    containerRef,
+    live,
+    setHoveredDataKey,
+    echartsRef,
+    toggleSelection,
+    syncBrushOverlayNow,
+    renderer,
+    config,
+    seriesKeys,
+    buildOption,
+    chartOptions,
+    isLoading,
+    animation,
+    effectiveAnimation,
+    shouldReduceMotion,
+    lines,
+    hasSelection,
+    loadingPoints,
+    loadingData,
+}: {
+    mountRef: import("react").RefObject<HTMLDivElement | null>;
+    containerRef: import("react").RefObject<HTMLDivElement | null>;
+    live: LiveState;
+    setHoveredDataKey: import("react").Dispatch<
+        import("react").SetStateAction<string | null>
+    >;
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    toggleSelection: (key: string) => void;
+    syncBrushOverlayNow: () => void;
+    renderer: EChartsRenderer;
+    config: ChartConfig;
+    seriesKeys: string[];
+    buildOption: () => EChartsOption;
+    chartOptions: Record<string, unknown> | undefined;
+    isLoading: boolean;
+    animation: boolean;
+    effectiveAnimation: LineAnimationType;
+    shouldReduceMotion: boolean | null;
+    lines: LineSeriesConfig[];
+    hasSelection: boolean;
+    loadingPoints: number;
+    loadingData: () => number[];
+}) {
     useEffect(() => {
         const mount = mountRef.current;
         const container = containerRef.current;
@@ -2050,9 +2049,8 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
             live.hasRevealed = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [renderer]);
+    }, [echartsRef, containerRef, mountRef, renderer]);
 
-    // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────
     useEffect(() => {
         const chart = echartsRef.current;
         const container = containerRef.current;
@@ -2105,6 +2103,8 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
             push(false);
         };
     }, [
+        echartsRef,
+        containerRef,
         renderer,
         live,
         buildOption,
@@ -2118,7 +2118,6 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
         syncBrushOverlayNow,
     ]);
 
-    // ── Animated dashed stroke — rAF sweeps the dash offset while unselected ─────
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || isLoading) return;
@@ -2163,9 +2162,8 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
             if (delayTimer !== undefined) clearTimeout(delayTimer);
             cancelAnimationFrame(raf);
         };
-    }, [renderer, live, lines, hasSelection, isLoading]);
+    }, [echartsRef, renderer, live, lines, hasSelection, isLoading]);
 
-    // ── Loading shimmer — rAF sweeps a bright band, regenerating data off-screen ─
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || !isLoading) return;
@@ -2228,79 +2226,217 @@ export function EChartsLineChart<TData extends Record<string, unknown>>({
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
-    }, [renderer, live, isLoading, loadingPoints, loadingData]);
-
-    // ── Legend overlay position ──────────────────────────────────────────────────
-    // Insets match the Recharts legend's breathing room inside the plot frame.
-    const legendStyle: CSSProperties = {
-        position: "absolute",
-        left: 16,
-        right: 16,
-        pointerEvents: "auto",
-        ...(legendSlot.verticalAlign === "top"
-            ? { top: 12 }
-            : legendSlot.verticalAlign === "bottom"
-              ? { bottom: showBrush ? brushHeight + 16 : 12 }
-              : { top: "50%", transform: "translateY(-50%)" }),
-    };
-
-    return (
-        <div
-            ref={containerRef}
-            data-chart={chartId}
-            className={`relative flex flex-col text-xs ${className ?? ""}`}
-        >
-            <style dangerouslySetInnerHTML={{ __html: css }} />
-
-            <div className="relative min-h-0 w-full flex-1">
-                <div ref={mountRef} className="h-full min-h-0 w-full" />
-            </div>
-
-            {legendSlot.present && !isLoading && (
-                <LegendOverlay
-                    seriesKeys={seriesKeys}
-                    config={config}
-                    variant={legendSlot.variant}
-                    align={legendSlot.align}
-                    verticalAlign={legendSlot.verticalAlign}
-                    selectedKey={selectedDataKey}
-                    hoveredKey={hoveredDataKey}
-                    isClickable={legendSlot.isClickable}
-                    onToggle={toggleSelection}
-                    style={legendStyle}
-                />
-            )}
-
-            {isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <motion.div
-                        initial={
-                            shouldReduceMotion
-                                ? false
-                                : { opacity: 0, scale: 0.92 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25, ease: "easeOut" }}
-                        className="flex items-center justify-center gap-2 rounded-md border bg-background px-2 py-0.5 text-primary text-sm"
-                    >
-                        <div className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" />
-                        <span>Loading</span>
-                    </motion.div>
-                </div>
-            )}
-        </div>
-    );
+    }, [echartsRef, renderer, live, isLoading, loadingPoints, loadingData]);
 }
 
-// Compound API: every part hangs off the root as a static member, so a consumer
-// writes <EChartsLineChart.Line/>, <EChartsLineChart.Tooltip/>, … from a single
-// import — no colliding named marker exports when several charts share one file.
-EChartsLineChart.Line = Line;
-EChartsLineChart.Dot = Dot;
-EChartsLineChart.ActiveDot = ActiveDot;
-EChartsLineChart.XAxis = XAxis;
-EChartsLineChart.YAxis = YAxis;
-EChartsLineChart.Grid = Grid;
-EChartsLineChart.Tooltip = Tooltip;
-EChartsLineChart.Legend = Legend;
-EChartsLineChart.Brush = Brush;
+/** Synchronizes brush geometry without restarting the chart renderer. */
+function useLineChartBrushOverlay({
+    echartsRef,
+    live,
+}: {
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    live: LiveState;
+}) {
+    return useCallback(() => {
+        const chart = echartsRef.current;
+        if (!chart) return;
+
+        const geom = live.brushGeom;
+        const tokens = live.resolved?.tokens;
+        if (!geom || !tokens) {
+            syncBrushOverlay(chart, live, null);
+            return;
+        }
+
+        const range = live.brushRange;
+        const categories = live.categories;
+        const format = live.handlers.brushFormatLabel;
+        const lastIndex = Math.max(categories.length - 1, 0);
+        const startIndex = Math.round((range.start / 100) * lastIndex);
+        const endIndex = Math.round((range.end / 100) * lastIndex);
+        const labels =
+            format && categories.length
+                ? {
+                      start: format(categories[startIndex] ?? "", startIndex),
+                      end: format(categories[endIndex] ?? "", endIndex),
+                  }
+                : null;
+
+        syncBrushOverlay(chart, live, {
+            range,
+            geom,
+            size: { width: chart.getWidth(), height: chart.getHeight() },
+            tokens,
+            labels,
+            showLabels: live.brushHover.inside,
+            hover: live.brushHover,
+        });
+    }, [echartsRef, live]);
+}
+
+/** Builds the ECharts option from the declarative chart configuration. */
+function useLineChartOption<TData extends Record<string, unknown>>({
+    live,
+    data,
+    xCategoryKey,
+    echartsRef,
+    mountRef,
+    showBrush,
+    brushHeight,
+    isLoading,
+    enableHoverReveal,
+    lines,
+    config,
+    curveType,
+    selectedDataKey,
+    hasSelection,
+    showGrid,
+    xAxisSlot,
+    yAxisSlot,
+    tooltipSlot,
+    legendSlot,
+    loadingData,
+    enableHoverHighlight,
+}: {
+    live: LiveState;
+    data: TData[];
+    xCategoryKey: string;
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    mountRef: import("react").RefObject<HTMLDivElement | null>;
+    showBrush: boolean;
+    brushHeight: number;
+    isLoading: boolean;
+    enableHoverReveal: boolean;
+    lines: LineSeriesConfig[];
+    config: ChartConfig;
+    curveType: CurveType;
+    selectedDataKey: string | null;
+    hasSelection: boolean;
+    showGrid: boolean;
+    xAxisSlot: XAxisSlot;
+    yAxisSlot: YAxisSlot;
+    tooltipSlot: TooltipSlot;
+    legendSlot: LegendSlot;
+    loadingData: () => number[];
+    enableHoverHighlight: boolean;
+}) {
+    return useCallback((): EChartsOption => {
+        const resolved = live.resolved;
+        if (!resolved) return {};
+
+        const categories = data.map((row) => String(row[xCategoryKey]));
+        live.categories = categories;
+
+        // buildLineSeries fills this with each line's full per-datum points (with the
+        // multi-color dot itemStyle) so the reveal hover handler slices real data.
+        const revealSink: Record<string, unknown[]> = {};
+
+        const ctx: OptionBuildContext = {
+            data,
+            config,
+            lines,
+            curveType,
+            selectedDataKey,
+            hasSelection,
+            showGrid,
+            xAxisSlot,
+            yAxisSlot,
+            tooltipSlot,
+            legendSlot,
+            isLoading,
+            loadingData,
+            showBrush,
+            brushHeight,
+            enableHoverHighlight,
+            enableHoverReveal,
+            revealIndex: live.revealIndex,
+            revealSink,
+            resolved,
+            rendererSize: {
+                width:
+                    echartsRef.current?.getWidth() ??
+                    mountRef.current?.clientWidth ??
+                    0,
+                height:
+                    echartsRef.current?.getHeight() ??
+                    mountRef.current?.clientHeight ??
+                    0,
+            },
+            categories,
+            brushRange: live.brushRange,
+            getHoveredKey: () => live.hoveredKey,
+        };
+
+        const { grid, brushBottom } = buildChartLayout(ctx);
+        live.brushGeom = showBrush
+            ? { bottom: brushBottom, height: brushHeight }
+            : null;
+
+        const { xAxis, yAxis } = buildMainAxes(ctx);
+
+        if (isLoading) return buildLoadingOption(ctx, { grid, xAxis, yAxis });
+
+        const brush = showBrush ? buildBrushOption(ctx, brushBottom) : null;
+
+        const series = [...buildLineSeries(ctx), ...(brush?.miniSeries ?? [])];
+        // buildLineSeries has now filled revealSink with each line's full per-datum
+        // points — hand them to the hover handler for slicing.
+        if (enableHoverReveal) live.revealValues = revealSink;
+        // Record the exact series order so a line-body click (which reports only a
+        // seriesIndex) can recover its key — buffer/reveal/mini/loading series break
+        // the "index === key position" shortcut, so map each index to its id here.
+        live.seriesKeyByIndex = series.map((s) => {
+            const id = String(s.id ?? "");
+            return id && !id.startsWith("__") ? id : undefined;
+        });
+        // Map each key to its silent companion series ids (glow overlays, buffer tail,
+        // hover-reveal base), mirroring exactly what buildLineSeries emits — the hover
+        // handlers highlight/downplay these together with the parent so focus:"series"
+        // never strands a line's own glow or forecast tail apart from it.
+        const companionIdsByKey = new Map<string, string[]>();
+        for (const line of lines) {
+            const ids: string[] = [];
+            if (line.glowing) {
+                for (let i = 0; i < GLOW_LAYERS.length; i++)
+                    ids.push(`__glow-${i}-${line.dataKey}`);
+            }
+            if (line.enableBufferLine && data.length >= 2)
+                ids.push(`${BUFFER_PREFIX}${line.dataKey}`);
+            if (enableHoverReveal) ids.push(`${REVEAL_PREFIX}${line.dataKey}`);
+            if (ids.length) companionIdsByKey.set(line.dataKey, ids);
+        }
+        live.companionIdsByKey = companionIdsByKey;
+
+        return {
+            animation: false,
+            grid: brush ? [grid, brush.miniGrid] : grid,
+            xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
+            yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
+            tooltip: buildTooltipOption(ctx),
+            dataZoom: brush?.dataZoom,
+            series,
+        };
+    }, [
+        echartsRef,
+        mountRef,
+        live,
+        data,
+        config,
+        lines,
+        xCategoryKey,
+        curveType,
+        selectedDataKey,
+        hasSelection,
+        showGrid,
+        xAxisSlot,
+        yAxisSlot,
+        tooltipSlot,
+        legendSlot,
+        isLoading,
+        loadingData,
+        showBrush,
+        brushHeight,
+        enableHoverHighlight,
+        enableHoverReveal,
+    ]);
+}

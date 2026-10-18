@@ -1,4 +1,5 @@
 "use client";
+import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
 
 import {
     Brush,
@@ -45,8 +46,10 @@ import {
 } from "echarts/components";
 import type { ComposeOption, ImagePatternObject } from "echarts/core";
 import * as echarts from "echarts/core";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
+    type RefObject,
     Children,
     type CSSProperties,
     type FC,
@@ -191,11 +194,7 @@ export type BarVariant =
 export type StackType = "default" | "stacked" | "percent";
 export type BarLayout = "vertical" | "horizontal";
 export type BarAnimationType =
-    | "none"
-    | "left-to-right"
-    | "right-to-left"
-    | "center-out"
-    | "edges-in";
+    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 // TooltipVariant, TooltipRoundness, LegendVariant, and ChartConfig now live in
 // the shared @/registry/ui/echarts/* modules and are imported + re-exported at
 // the top of this file.
@@ -1719,22 +1718,17 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         !isLoading && bars.some((bar) => bar.variant === "stripped");
 
     // Refresh the handlers' snapshot of the latest callbacks/flags every render.
-    live.handlers = {
-        onBrushChange: brushSlot.onChange,
+    live.handlers = getBarHandlers({
+        brushSlot,
+        hasStrippedBars,
+        bars,
+        stackType,
+        stackSegmentGap,
         clickableKeys,
-        brushFormatLabel: brushSlot.formatLabel,
         seriesKeys,
-        hasStripped: hasStrippedBars,
-        hasBlocks: bars.some((bar) => bar.variant === "blocks"),
-        hasStackGap:
-            (stackType === "stacked" || stackType === "percent") &&
-            bars.length > 1 &&
-            stackSegmentGap > 0,
-        expandableKey:
-            bars.find((bar) => bar.variant === "expandable")?.dataKey ?? null,
         barCategoryGap,
         isHorizontal,
-    };
+    });
     live.dataLength = data.length;
 
     // The brush is meaningful only when the category axis is on x (vertical layout).
@@ -1742,110 +1736,19 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
 
     // Reposition the brush overlays from the live refs — safe to call from drag
     // events, hover tracking, and pushes alike, since it never touches setOption.
-    const syncBrushOverlayNow = useCallback(() => {
-        const chart = echartsRef.current;
-        if (!chart) return;
-
-        const geom = live.brushGeom;
-        const tokens = live.resolved?.tokens;
-        if (!geom || !tokens) {
-            syncBrushOverlay(chart, live, null);
-            return;
-        }
-
-        const range = live.brushRange;
-        const categories = live.categories;
-        const format = live.handlers.brushFormatLabel;
-        const lastIndex = Math.max(categories.length - 1, 0);
-        const startIndex = Math.round((range.start / 100) * lastIndex);
-        const endIndex = Math.round((range.end / 100) * lastIndex);
-        const labels =
-            format && categories.length
-                ? {
-                      start: format(categories[startIndex] ?? "", startIndex),
-                      end: format(categories[endIndex] ?? "", endIndex),
-                  }
-                : null;
-
-        syncBrushOverlay(chart, live, {
-            range,
-            geom,
-            size: { width: chart.getWidth(), height: chart.getHeight() },
-            tokens,
-            labels,
-            showLabels: live.brushHover.inside,
-            hover: live.brushHover,
-        });
-    }, [live]);
+    const syncBrushOverlayNow = useBarChartBrushOverlay({ echartsRef, live });
 
     // ── Option builder ─────────────────────────────────────────────────────────
-    const buildOption = useCallback((): EChartsOption => {
-        const resolved = live.resolved;
-        if (!resolved) return {};
-
-        const categories = data.map((row) => String(row[categoryKey]));
-        live.categories = categories;
-
-        const ctx: OptionBuildContext = {
-            data,
-            config,
-            bars,
-            seriesKeys,
-            animationType,
-            barRadius,
-            isHorizontal,
-            isStacked,
-            stackSegmentGap,
-            isPercent,
-            selectedDataKey,
-            hasSelection,
-            showGrid,
-            categorySlot,
-            valueSlot,
-            tooltipSlot,
-            legendSlot,
-            isLoading,
-            loadingData,
-            showBrush: brushEnabled,
-            brushHeight,
-            barGap,
-            barCategoryGap,
-            resolved,
-            categories,
-            brushRange: live.brushRange,
-            valuePxPerUnit: live.valuePxPerUnit,
-            barWidthPx: live.barWidthPx,
-            expand: live.expand,
-            maxHighlightIndex,
-        };
-
-        const { grid, brushBottom } = buildChartLayout(ctx);
-        live.brushGeom = brushEnabled
-            ? { bottom: brushBottom, height: brushHeight }
-            : null;
-
-        const { xAxis, yAxis } = buildMainAxes(ctx);
-
-        if (isLoading) return buildLoadingOption(ctx, { grid, xAxis, yAxis });
-
-        const brush = brushEnabled ? buildBrushOption(ctx, brushBottom) : null;
-
-        return {
-            animation: false,
-            grid: brush ? [grid, brush.miniGrid] : grid,
-            xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
-            yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
-            tooltip: buildTooltipOption(ctx),
-            dataZoom: brush?.dataZoom,
-            series: [...buildBarSeries(ctx), ...(brush?.miniSeries ?? [])],
-        };
-    }, [
+    const buildOption = useBarChartOption({
         live,
         data,
+        categoryKey,
+        brushEnabled,
+        brushHeight,
+        isLoading,
         config,
         bars,
         seriesKeys,
-        categoryKey,
         animationType,
         barRadius,
         isHorizontal,
@@ -1859,16 +1762,194 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         valueSlot,
         tooltipSlot,
         legendSlot,
-        isLoading,
         loadingData,
-        brushEnabled,
-        brushHeight,
         barGap,
         barCategoryGap,
         maxHighlightIndex,
-    ]);
+    });
 
     // ── Init + resize + theme observer (per renderer instance) ──────────────────
+    useBarChartRenderer({
+        mountRef,
+        containerRef,
+        renderer,
+        echartsRef,
+        live,
+        toggleSelection,
+        syncBrushOverlayNow,
+        config,
+        seriesKeys,
+        isHorizontal,
+        buildOption,
+        chartOptions,
+        barCategoryGap,
+        data,
+        bars,
+        isLoading,
+        animation,
+        effectiveAnimation,
+        shouldReduceMotion,
+        tooltipSlot,
+        loadingBars,
+        loadingData,
+    });
+
+    // ── Legend overlay position ──────────────────────────────────────────────────
+    // Insets match the Recharts legend's breathing room inside the plot frame.
+    const legendStyle = getBarLegendStyle({
+        legendSlot,
+        brushEnabled,
+        brushHeight,
+    });
+
+    return (
+        <CartesianChartFrame
+            containerRef={containerRef}
+            mountRef={mountRef}
+            chartId={chartId}
+            css={css}
+            className={className}
+        >
+            {legendSlot.present && !isLoading && (
+                <LegendOverlay
+                    seriesKeys={seriesKeys}
+                    config={config}
+                    variant={legendSlot.variant}
+                    align={legendSlot.align}
+                    verticalAlign={legendSlot.verticalAlign}
+                    selectedKey={selectedDataKey}
+                    hoveredKey={null}
+                    isClickable={legendSlot.isClickable}
+                    onToggle={toggleSelection}
+                    style={legendStyle}
+                />
+            )}
+            {isLoading && (
+                <ChartLoadingOverlay reducedMotion={shouldReduceMotion} />
+            )}
+        </CartesianChartFrame>
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Loading skeleton helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Skeleton bar heights as a smooth random walk in a comfortable band — reads
+// like a resting chart instead of raw noise spikes.
+function getLoadingBarData(bars: number): number[] {
+    const rows: number[] = [];
+    let value = 40 + Math.random() * 25;
+    for (let i = 0; i < bars; i++) {
+        value = Math.min(85, Math.max(20, value + (Math.random() - 0.5) * 30));
+        rows.push(Math.round(value));
+    }
+    return rows;
+}
+
+// Gradient stops forming a hard clip window around `center`: full `peak` alpha
+// inside, zero outside, with a small feather so the edge isn't aliased.
+// `center` may run outside [0, 1] so the window fully enters and exits the frame.
+function shimmerWindowStops(center: number, color: string, peak: number) {
+    const half = LOADING_SHIMMER_BAND;
+    const feather = LOADING_SHIMMER_FEATHER;
+
+    const alphaAt = (x: number) => {
+        const dist = Math.abs(x - center);
+        if (dist <= half - feather) return peak;
+        if (dist >= half) return 0;
+        // Sine-eased falloff — a linear ramp still reads as a hard cut.
+        return (
+            peak *
+            Math.sin(((1 - (dist - (half - feather)) / feather) * Math.PI) / 2)
+        );
+    };
+
+    const offsets = [
+        0,
+        center - half,
+        center - half + feather,
+        center,
+        center + half - feather,
+        center + half,
+        1,
+    ]
+        .filter((x) => x >= 0 && x <= 1)
+        .sort((a, b) => a - b);
+
+    const stops: { offset: number; color: string }[] = [];
+    for (const offset of offsets) {
+        if (
+            stops.length === 0 ||
+            offset - stops[stops.length - 1].offset > 1e-4
+        ) {
+            stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
+        }
+    }
+    return stops;
+}
+
+// Compound API: every part hangs off the root as a static member, so a consumer
+// writes <EChartsBarChart.Bar/>, <EChartsBarChart.Tooltip/>, … from a single
+// import — no colliding named marker exports when several charts share one file.
+EChartsBarChart.Bar = Bar;
+EChartsBarChart.XAxis = XAxis;
+EChartsBarChart.YAxis = YAxis;
+EChartsBarChart.Grid = Grid;
+EChartsBarChart.Tooltip = Tooltip;
+EChartsBarChart.Legend = Legend;
+EChartsBarChart.Brush = Brush;
+
+/** Owns the painter, subscriptions, option pushes and animation frames for one bar chart. */
+function useBarChartRenderer({
+    mountRef,
+    containerRef,
+    renderer,
+    echartsRef,
+    live,
+    toggleSelection,
+    syncBrushOverlayNow,
+    config,
+    seriesKeys,
+    isHorizontal,
+    buildOption,
+    chartOptions,
+    barCategoryGap,
+    data,
+    bars,
+    isLoading,
+    animation,
+    effectiveAnimation,
+    shouldReduceMotion,
+    tooltipSlot,
+    loadingBars,
+    loadingData,
+}: {
+    mountRef: RefObject<HTMLDivElement | null>;
+    containerRef: RefObject<HTMLDivElement | null>;
+    renderer: EChartsRenderer;
+    echartsRef: RefObject<EChartsInstance | null>;
+    live: LiveState;
+    toggleSelection: (key: string) => void;
+    syncBrushOverlayNow: () => void;
+    config: ChartConfig;
+    seriesKeys: string[];
+    isHorizontal: boolean;
+    buildOption: () => EChartsOption;
+    chartOptions: EChartsBarChartProps<Record<string, unknown>>["chartOptions"];
+    barCategoryGap: number | undefined;
+    data: Record<string, unknown>[];
+    bars: CollectedConfig["bars"];
+    isLoading: boolean;
+    animation: boolean;
+    effectiveAnimation: NonNullable<
+        EChartsBarChartProps<Record<string, unknown>>["animationType"]
+    >;
+    shouldReduceMotion: boolean | null;
+    tooltipSlot: TooltipSlot;
+    loadingBars: number;
+    loadingData: () => number[];
+}) {
     useEffect(() => {
         const mount = mountRef.current;
         const container = containerRef.current;
@@ -2067,9 +2148,8 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
             live.hasRevealed = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [renderer]);
+    }, [echartsRef, containerRef, mountRef, renderer]);
 
-    // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────
     useEffect(() => {
         const chart = echartsRef.current;
         const container = containerRef.current;
@@ -2275,6 +2355,8 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
             push(false);
         };
     }, [
+        echartsRef,
+        containerRef,
         renderer,
         live,
         buildOption,
@@ -2292,9 +2374,6 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         syncBrushOverlayNow,
     ]);
 
-    // ── Default tooltip — show the tooltip at `defaultIndex` with no hover ────────
-    // Recharts' `defaultIndex` keeps a tooltip open on load; ECharts has no static
-    // equivalent, so dispatch `showTip` once the layout has settled.
     useEffect(() => {
         const chart = echartsRef.current;
         const index = tooltipSlot.defaultIndex;
@@ -2309,6 +2388,7 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         }, 300);
         return () => clearTimeout(timer);
     }, [
+        echartsRef,
         renderer,
         tooltipSlot.present,
         tooltipSlot.defaultIndex,
@@ -2317,7 +2397,6 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         seriesKeys.length,
     ]);
 
-    // ── Loading shimmer — rAF sweeps a bright band across the gray bars ──────────
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || !isLoading) return;
@@ -2380,11 +2459,210 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
-    }, [renderer, live, isLoading, loadingBars, loadingData]);
+    }, [echartsRef, renderer, live, isLoading, loadingBars, loadingData]);
+}
 
-    // ── Legend overlay position ──────────────────────────────────────────────────
-    // Insets match the Recharts legend's breathing room inside the plot frame.
-    const legendStyle: CSSProperties = {
+/** Synchronizes brush geometry without restarting the chart renderer. */
+function useBarChartBrushOverlay({
+    echartsRef,
+    live,
+}: {
+    echartsRef: RefObject<echarts.ECharts | null>;
+    live: LiveState;
+}) {
+    return useCallback(() => {
+        const chart = echartsRef.current;
+        if (!chart) return;
+
+        const geom = live.brushGeom;
+        const tokens = live.resolved?.tokens;
+        if (!geom || !tokens) {
+            syncBrushOverlay(chart, live, null);
+            return;
+        }
+
+        const range = live.brushRange;
+        const categories = live.categories;
+        const format = live.handlers.brushFormatLabel;
+        const lastIndex = Math.max(categories.length - 1, 0);
+        const startIndex = Math.round((range.start / 100) * lastIndex);
+        const endIndex = Math.round((range.end / 100) * lastIndex);
+        const labels =
+            format && categories.length
+                ? {
+                      start: format(categories[startIndex] ?? "", startIndex),
+                      end: format(categories[endIndex] ?? "", endIndex),
+                  }
+                : null;
+
+        syncBrushOverlay(chart, live, {
+            range,
+            geom,
+            size: { width: chart.getWidth(), height: chart.getHeight() },
+            tokens,
+            labels,
+            showLabels: live.brushHover.inside,
+            hover: live.brushHover,
+        });
+    }, [echartsRef, live]);
+}
+
+/** Builds the ECharts option from the declarative chart configuration. */
+function useBarChartOption<TData extends Record<string, unknown>>({
+    live,
+    data,
+    categoryKey,
+    brushEnabled,
+    brushHeight,
+    isLoading,
+    config,
+    bars,
+    seriesKeys,
+    animationType,
+    barRadius,
+    isHorizontal,
+    isStacked,
+    stackSegmentGap,
+    isPercent,
+    selectedDataKey,
+    hasSelection,
+    showGrid,
+    categorySlot,
+    valueSlot,
+    tooltipSlot,
+    legendSlot,
+    loadingData,
+    barGap,
+    barCategoryGap,
+    maxHighlightIndex,
+}: {
+    live: LiveState;
+    data: TData[];
+    categoryKey: string;
+    brushEnabled: boolean;
+    brushHeight: number;
+    isLoading: boolean;
+    config: ChartConfig;
+    bars: BarSeriesConfig[];
+    seriesKeys: string[];
+    animationType: BarAnimationType;
+    barRadius: number;
+    isHorizontal: boolean;
+    isStacked: boolean;
+    stackSegmentGap: number;
+    isPercent: boolean;
+    selectedDataKey: string | null;
+    hasSelection: boolean;
+    showGrid: boolean;
+    categorySlot: AxisSlot;
+    valueSlot: AxisSlot;
+    tooltipSlot: TooltipSlot;
+    legendSlot: LegendSlot;
+    loadingData: () => number[];
+    barGap: number | undefined;
+    barCategoryGap: number | undefined;
+    maxHighlightIndex: number | null;
+}) {
+    return useCallback((): EChartsOption => {
+        const resolved = live.resolved;
+        if (!resolved) return {};
+
+        const categories = data.map((row) => String(row[categoryKey]));
+        live.categories = categories;
+
+        const ctx: OptionBuildContext = {
+            data,
+            config,
+            bars,
+            seriesKeys,
+            animationType,
+            barRadius,
+            isHorizontal,
+            isStacked,
+            stackSegmentGap,
+            isPercent,
+            selectedDataKey,
+            hasSelection,
+            showGrid,
+            categorySlot,
+            valueSlot,
+            tooltipSlot,
+            legendSlot,
+            isLoading,
+            loadingData,
+            showBrush: brushEnabled,
+            brushHeight,
+            barGap,
+            barCategoryGap,
+            resolved,
+            categories,
+            brushRange: live.brushRange,
+            valuePxPerUnit: live.valuePxPerUnit,
+            barWidthPx: live.barWidthPx,
+            expand: live.expand,
+            maxHighlightIndex,
+        };
+
+        const { grid, brushBottom } = buildChartLayout(ctx);
+        live.brushGeom = brushEnabled
+            ? { bottom: brushBottom, height: brushHeight }
+            : null;
+
+        const { xAxis, yAxis } = buildMainAxes(ctx);
+
+        if (isLoading) return buildLoadingOption(ctx, { grid, xAxis, yAxis });
+
+        const brush = brushEnabled ? buildBrushOption(ctx, brushBottom) : null;
+
+        return {
+            animation: false,
+            grid: brush ? [grid, brush.miniGrid] : grid,
+            xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
+            yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
+            tooltip: buildTooltipOption(ctx),
+            dataZoom: brush?.dataZoom,
+            series: [...buildBarSeries(ctx), ...(brush?.miniSeries ?? [])],
+        };
+    }, [
+        live,
+        data,
+        config,
+        bars,
+        seriesKeys,
+        categoryKey,
+        animationType,
+        barRadius,
+        isHorizontal,
+        isStacked,
+        stackSegmentGap,
+        isPercent,
+        selectedDataKey,
+        hasSelection,
+        showGrid,
+        categorySlot,
+        valueSlot,
+        tooltipSlot,
+        legendSlot,
+        isLoading,
+        loadingData,
+        brushEnabled,
+        brushHeight,
+        barGap,
+        barCategoryGap,
+        maxHighlightIndex,
+    ]);
+}
+
+function getBarLegendStyle({
+    legendSlot,
+    brushEnabled,
+    brushHeight,
+}: {
+    legendSlot: LegendSlot;
+    brushEnabled: boolean;
+    brushHeight: number;
+}): CSSProperties {
+    return {
         position: "absolute",
         left: 16,
         right: 16,
@@ -2395,120 +2673,43 @@ export function EChartsBarChart<TData extends Record<string, unknown>>({
               ? { bottom: brushEnabled ? brushHeight + 16 : 12 }
               : { top: "50%", transform: "translateY(-50%)" }),
     };
-
-    return (
-        <div
-            ref={containerRef}
-            data-chart={chartId}
-            className={`relative flex flex-col text-xs ${className ?? ""}`}
-        >
-            <style dangerouslySetInnerHTML={{ __html: css }} />
-
-            <div className="relative min-h-0 w-full flex-1">
-                <div ref={mountRef} className="h-full min-h-0 w-full" />
-            </div>
-
-            {legendSlot.present && !isLoading && (
-                <LegendOverlay
-                    seriesKeys={seriesKeys}
-                    config={config}
-                    variant={legendSlot.variant}
-                    align={legendSlot.align}
-                    verticalAlign={legendSlot.verticalAlign}
-                    selectedKey={selectedDataKey}
-                    hoveredKey={null}
-                    isClickable={legendSlot.isClickable}
-                    onToggle={toggleSelection}
-                    style={legendStyle}
-                />
-            )}
-
-            {isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <motion.div
-                        initial={
-                            shouldReduceMotion
-                                ? false
-                                : { opacity: 0, scale: 0.92 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25, ease: "easeOut" }}
-                        className="flex items-center justify-center gap-2 rounded-md border bg-background px-2 py-0.5 text-primary text-sm"
-                    >
-                        <div className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" />
-                        <span>Loading</span>
-                    </motion.div>
-                </div>
-            )}
-        </div>
-    );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Loading skeleton helpers
-// ─────────────────────────────────────────────────────────────────────────────
-
-// Skeleton bar heights as a smooth random walk in a comfortable band — reads
-// like a resting chart instead of raw noise spikes.
-function getLoadingBarData(bars: number): number[] {
-    const rows: number[] = [];
-    let value = 40 + Math.random() * 25;
-    for (let i = 0; i < bars; i++) {
-        value = Math.min(85, Math.max(20, value + (Math.random() - 0.5) * 30));
-        rows.push(Math.round(value));
-    }
-    return rows;
-}
-
-// Gradient stops forming a hard clip window around `center`: full `peak` alpha
-// inside, zero outside, with a small feather so the edge isn't aliased.
-// `center` may run outside [0, 1] so the window fully enters and exits the frame.
-function shimmerWindowStops(center: number, color: string, peak: number) {
-    const half = LOADING_SHIMMER_BAND;
-    const feather = LOADING_SHIMMER_FEATHER;
-
-    const alphaAt = (x: number) => {
-        const dist = Math.abs(x - center);
-        if (dist <= half - feather) return peak;
-        if (dist >= half) return 0;
-        // Sine-eased falloff — a linear ramp still reads as a hard cut.
-        return (
-            peak *
-            Math.sin(((1 - (dist - (half - feather)) / feather) * Math.PI) / 2)
-        );
+function getBarHandlers({
+    brushSlot,
+    hasStrippedBars,
+    bars,
+    stackType,
+    stackSegmentGap,
+    clickableKeys,
+    seriesKeys,
+    barCategoryGap,
+    isHorizontal,
+}: {
+    clickableKeys: Set<string>;
+    seriesKeys: string[];
+    barCategoryGap: number | undefined;
+    isHorizontal: boolean;
+    brushSlot: BrushSlot;
+    hasStrippedBars: boolean;
+    bars: BarSeriesConfig[];
+    stackType: StackType;
+    stackSegmentGap: number;
+}): LiveState["handlers"] {
+    return {
+        onBrushChange: brushSlot.onChange,
+        clickableKeys,
+        brushFormatLabel: brushSlot.formatLabel,
+        seriesKeys,
+        hasStripped: hasStrippedBars,
+        hasBlocks: bars.some((bar) => bar.variant === "blocks"),
+        hasStackGap:
+            (stackType === "stacked" || stackType === "percent") &&
+            bars.length > 1 &&
+            stackSegmentGap > 0,
+        expandableKey:
+            bars.find((bar) => bar.variant === "expandable")?.dataKey ?? null,
+        barCategoryGap,
+        isHorizontal,
     };
-
-    const offsets = [
-        0,
-        center - half,
-        center - half + feather,
-        center,
-        center + half - feather,
-        center + half,
-        1,
-    ]
-        .filter((x) => x >= 0 && x <= 1)
-        .sort((a, b) => a - b);
-
-    const stops: { offset: number; color: string }[] = [];
-    for (const offset of offsets) {
-        if (
-            stops.length === 0 ||
-            offset - stops[stops.length - 1].offset > 1e-4
-        ) {
-            stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
-        }
-    }
-    return stops;
 }
-
-// Compound API: every part hangs off the root as a static member, so a consumer
-// writes <EChartsBarChart.Bar/>, <EChartsBarChart.Tooltip/>, … from a single
-// import — no colliding named marker exports when several charts share one file.
-EChartsBarChart.Bar = Bar;
-EChartsBarChart.XAxis = XAxis;
-EChartsBarChart.YAxis = YAxis;
-EChartsBarChart.Grid = Grid;
-EChartsBarChart.Tooltip = Tooltip;
-EChartsBarChart.Legend = Legend;
-EChartsBarChart.Brush = Brush;

@@ -1,4 +1,5 @@
 "use client";
+import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
 
 import {
     Brush,
@@ -56,7 +57,8 @@ import {
 } from "echarts/components";
 import type { ComposeOption, ImagePatternObject } from "echarts/core";
 import * as echarts from "echarts/core";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type CSSProperties,
@@ -210,11 +212,7 @@ export type BarVariant =
     | "stripped";
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type ComposedAnimationType =
-    | "none"
-    | "left-to-right"
-    | "right-to-left"
-    | "center-out"
-    | "edges-in";
+    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 export type CurveType =
     | "linear"
     | "smooth"
@@ -1694,114 +1692,25 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
 
     // Reposition the brush overlays from the live refs — safe to call from drag
     // events, hover tracking, and pushes alike, since it never touches setOption.
-    const syncBrushOverlayNow = useCallback(() => {
-        const chart = echartsRef.current;
-        if (!chart) return;
-
-        const geom = live.brushGeom;
-        const tokens = live.resolved?.tokens;
-        if (!geom || !tokens) {
-            syncBrushOverlay(chart, live, null);
-            return;
-        }
-
-        const range = live.brushRange;
-        const categories = live.categories;
-        const format = live.handlers.brushFormatLabel;
-        const lastIndex = Math.max(categories.length - 1, 0);
-        const startIndex = Math.round((range.start / 100) * lastIndex);
-        const endIndex = Math.round((range.end / 100) * lastIndex);
-        const labels =
-            format && categories.length
-                ? {
-                      start: format(categories[startIndex] ?? "", startIndex),
-                      end: format(categories[endIndex] ?? "", endIndex),
-                  }
-                : null;
-
-        syncBrushOverlay(chart, live, {
-            range,
-            geom,
-            size: { width: chart.getWidth(), height: chart.getHeight() },
-            tokens,
-            labels,
-            showLabels: live.brushHover.inside,
-            hover: live.brushHover,
-        });
-    }, [live]);
+    const syncBrushOverlayNow = useComposedChartBrushOverlay({
+        echartsRef,
+        live,
+    });
 
     // ── Option builder ─────────────────────────────────────────────────────────
     // Thin orchestrator over the pure builders above: snapshot the imperative
     // surface (refs, renderer size) into an OptionBuildContext, then assemble.
-    const buildOption = useCallback((): EChartsOption => {
-        const resolved = live.resolved;
-        if (!resolved) return {};
-
-        const categories = data.map((row) => String(row[xCategoryKey]));
-        live.categories = categories;
-
-        const ctx: OptionBuildContext = {
-            data,
-            config,
-            bars,
-            lines,
-            seriesKeys,
-            curveType,
-            animationType,
-            barGap,
-            barCategoryGap,
-            selectedDataKey,
-            showGrid,
-            xAxisSlot,
-            yAxisSlot,
-            tooltipSlot,
-            legendSlot,
-            isLoading,
-            loadingData,
-            loadingLineData,
-            showBrush,
-            brushHeight,
-            resolved,
-            categories,
-            brushRange: live.brushRange,
-        };
-
-        const { grid, brushBottom } = buildChartLayout(ctx);
-        live.brushGeom = showBrush
-            ? { bottom: brushBottom, height: brushHeight }
-            : null;
-
-        const { xAxis, yAxis } = buildMainAxes(ctx);
-
-        if (isLoading) return buildLoadingOption(ctx, { grid, xAxis, yAxis });
-
-        const brush = showBrush ? buildBrushOption(ctx, brushBottom) : null;
-
-        return {
-            animation: false,
-            grid: brush ? [grid, brush.miniGrid] : grid,
-            xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
-            yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
-            tooltip: buildTooltipOption(ctx),
-            dataZoom: brush?.dataZoom,
-            // bars before lines so the polyline strokes read above the columns. Line
-            // glow copies come AFTER the main series (their z keeps them under the lines
-            // and over the bars) so the seriesIndex→key map for clicks stays intact.
-            series: [
-                ...buildBarSeries(ctx),
-                ...buildLineSeries(ctx),
-                ...buildLineGlowSeries(ctx),
-                ...(brush?.miniSeries ?? []),
-            ],
-        };
-    }, [
+    const buildOption = useComposedChartOption({
         live,
         data,
+        xCategoryKey,
+        showBrush,
+        brushHeight,
+        isLoading,
         config,
         bars,
         lines,
         seriesKeys,
-        xCategoryKey,
         curveType,
         animationType,
         barGap,
@@ -1812,14 +1721,137 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
         yAxisSlot,
         tooltipSlot,
         legendSlot,
-        isLoading,
         loadingData,
         loadingLineData,
-        showBrush,
-        brushHeight,
-    ]);
+    });
 
     // ── Init + resize + theme observer (per renderer instance) ──────────────────
+    useComposedChartRenderer({
+        mountRef,
+        containerRef,
+        echartsRef,
+        live,
+        toggleSelection,
+        syncBrushOverlayNow,
+        renderer,
+        config,
+        seriesKeys,
+        buildOption,
+        chartOptions,
+        isLoading,
+        animation,
+        effectiveAnimation,
+        shouldReduceMotion,
+        tooltipSlot,
+        lines,
+        selectedDataKey,
+        loadingBars,
+        loadingData,
+        loadingLineData,
+    });
+
+    // ── Legend overlay position ──────────────────────────────────────────────────
+    // Insets match the Recharts legend's breathing room inside the plot frame.
+    const legendStyle: CSSProperties = {
+        position: "absolute",
+        left: 16,
+        right: 16,
+        pointerEvents: "auto",
+        ...(legendSlot.verticalAlign === "top"
+            ? { top: 12 }
+            : legendSlot.verticalAlign === "bottom"
+              ? { bottom: showBrush ? brushHeight + 16 : 12 }
+              : { top: "50%", transform: "translateY(-50%)" }),
+    };
+
+    return (
+        <CartesianChartFrame
+            containerRef={containerRef}
+            mountRef={mountRef}
+            chartId={chartId}
+            css={css}
+            className={className}
+        >
+            {legendSlot.present && !isLoading && (
+                <LegendOverlay
+                    seriesKeys={seriesKeys}
+                    config={config}
+                    variant={legendSlot.variant}
+                    align={legendSlot.align}
+                    verticalAlign={legendSlot.verticalAlign}
+                    selectedKey={selectedDataKey}
+                    hoveredKey={null}
+                    isClickable={legendSlot.isClickable}
+                    onToggle={toggleSelection}
+                    style={legendStyle}
+                />
+            )}
+            {isLoading && (
+                <ChartLoadingOverlay reducedMotion={shouldReduceMotion} />
+            )}
+        </CartesianChartFrame>
+    );
+}
+
+// Composible parts attached as statics, so the chart reads as a single
+// dot-notation namespace: <EChartsComposedChart.Bar />, .Line, .Brush, …
+EChartsComposedChart.Bar = Bar;
+EChartsComposedChart.Line = Line;
+EChartsComposedChart.Dot = Dot;
+EChartsComposedChart.ActiveDot = ActiveDot;
+EChartsComposedChart.XAxis = XAxis;
+EChartsComposedChart.YAxis = YAxis;
+EChartsComposedChart.Grid = Grid;
+EChartsComposedChart.Tooltip = Tooltip;
+EChartsComposedChart.Legend = Legend;
+EChartsComposedChart.Brush = Brush;
+
+/** Owns the painter, subscriptions, option updates and animation frames. */
+function useComposedChartRenderer({
+    mountRef,
+    containerRef,
+    echartsRef,
+    live,
+    toggleSelection,
+    syncBrushOverlayNow,
+    renderer,
+    config,
+    seriesKeys,
+    buildOption,
+    chartOptions,
+    isLoading,
+    animation,
+    effectiveAnimation,
+    shouldReduceMotion,
+    tooltipSlot,
+    lines,
+    selectedDataKey,
+    loadingBars,
+    loadingData,
+    loadingLineData,
+}: {
+    mountRef: import("react").RefObject<HTMLDivElement | null>;
+    containerRef: import("react").RefObject<HTMLDivElement | null>;
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    live: LiveState;
+    toggleSelection: (key: string) => void;
+    syncBrushOverlayNow: () => void;
+    renderer: EChartsRenderer;
+    config: ChartConfig;
+    seriesKeys: string[];
+    buildOption: () => EChartsOption;
+    chartOptions: Record<string, unknown> | undefined;
+    isLoading: boolean;
+    animation: boolean;
+    effectiveAnimation: ComposedAnimationType;
+    shouldReduceMotion: boolean | null;
+    tooltipSlot: TooltipSlot;
+    lines: LineSeriesConfig[];
+    selectedDataKey: string | null;
+    loadingBars: number;
+    loadingData: () => number[];
+    loadingLineData: () => number[];
+}) {
     useEffect(() => {
         const mount = mountRef.current;
         const container = containerRef.current;
@@ -1947,9 +1979,8 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
             live.hasRevealed = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [renderer]);
+    }, [echartsRef, containerRef, mountRef, renderer]);
 
-    // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────
     useEffect(() => {
         const chart = echartsRef.current;
         const container = containerRef.current;
@@ -2003,6 +2034,8 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
             push(false);
         };
     }, [
+        echartsRef,
+        containerRef,
         renderer,
         live,
         buildOption,
@@ -2016,7 +2049,6 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
         syncBrushOverlayNow,
     ]);
 
-    // ── Default tooltip index — show the tooltip at a fixed point with no hover ───
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || isLoading) return;
@@ -2041,6 +2073,7 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
             if (!chart.isDisposed()) chart.dispatchAction({ type: "hideTip" });
         };
     }, [
+        echartsRef,
         renderer,
         live,
         isLoading,
@@ -2048,7 +2081,6 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
         tooltipSlot.defaultIndex,
     ]);
 
-    // ── Animated dashed stroke — rAF sweeps the dash offset while unselected ─────
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || isLoading) return;
@@ -2090,9 +2122,8 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
             if (delayTimer !== undefined) clearTimeout(delayTimer);
             cancelAnimationFrame(raf);
         };
-    }, [renderer, live, lines, selectedDataKey, isLoading]);
+    }, [echartsRef, renderer, live, lines, selectedDataKey, isLoading]);
 
-    // ── Loading shimmer — rAF sweeps a bright clip window across the skeleton ─────
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || !isLoading) return;
@@ -2172,79 +2203,193 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
-    }, [renderer, live, isLoading, loadingBars, loadingData, loadingLineData]);
-
-    // ── Legend overlay position ──────────────────────────────────────────────────
-    // Insets match the Recharts legend's breathing room inside the plot frame.
-    const legendStyle: CSSProperties = {
-        position: "absolute",
-        left: 16,
-        right: 16,
-        pointerEvents: "auto",
-        ...(legendSlot.verticalAlign === "top"
-            ? { top: 12 }
-            : legendSlot.verticalAlign === "bottom"
-              ? { bottom: showBrush ? brushHeight + 16 : 12 }
-              : { top: "50%", transform: "translateY(-50%)" }),
-    };
-
-    return (
-        <div
-            ref={containerRef}
-            data-chart={chartId}
-            className={`relative flex flex-col text-xs ${className ?? ""}`}
-        >
-            <style dangerouslySetInnerHTML={{ __html: css }} />
-
-            <div className="relative min-h-0 w-full flex-1">
-                <div ref={mountRef} className="h-full min-h-0 w-full" />
-            </div>
-
-            {legendSlot.present && !isLoading && (
-                <LegendOverlay
-                    seriesKeys={seriesKeys}
-                    config={config}
-                    variant={legendSlot.variant}
-                    align={legendSlot.align}
-                    verticalAlign={legendSlot.verticalAlign}
-                    selectedKey={selectedDataKey}
-                    hoveredKey={null}
-                    isClickable={legendSlot.isClickable}
-                    onToggle={toggleSelection}
-                    style={legendStyle}
-                />
-            )}
-
-            {isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <motion.div
-                        initial={
-                            shouldReduceMotion
-                                ? false
-                                : { opacity: 0, scale: 0.92 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25, ease: "easeOut" }}
-                        className="flex items-center justify-center gap-2 rounded-md border bg-background px-2 py-0.5 text-primary text-sm"
-                    >
-                        <div className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" />
-                        <span>Loading</span>
-                    </motion.div>
-                </div>
-            )}
-        </div>
-    );
+    }, [
+        echartsRef,
+        renderer,
+        live,
+        isLoading,
+        loadingBars,
+        loadingData,
+        loadingLineData,
+    ]);
 }
 
-// Composible parts attached as statics, so the chart reads as a single
-// dot-notation namespace: <EChartsComposedChart.Bar />, .Line, .Brush, …
-EChartsComposedChart.Bar = Bar;
-EChartsComposedChart.Line = Line;
-EChartsComposedChart.Dot = Dot;
-EChartsComposedChart.ActiveDot = ActiveDot;
-EChartsComposedChart.XAxis = XAxis;
-EChartsComposedChart.YAxis = YAxis;
-EChartsComposedChart.Grid = Grid;
-EChartsComposedChart.Tooltip = Tooltip;
-EChartsComposedChart.Legend = Legend;
-EChartsComposedChart.Brush = Brush;
+/** Synchronizes brush geometry without restarting the chart renderer. */
+function useComposedChartBrushOverlay({
+    echartsRef,
+    live,
+}: {
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    live: LiveState;
+}) {
+    return useCallback(() => {
+        const chart = echartsRef.current;
+        if (!chart) return;
+
+        const geom = live.brushGeom;
+        const tokens = live.resolved?.tokens;
+        if (!geom || !tokens) {
+            syncBrushOverlay(chart, live, null);
+            return;
+        }
+
+        const range = live.brushRange;
+        const categories = live.categories;
+        const format = live.handlers.brushFormatLabel;
+        const lastIndex = Math.max(categories.length - 1, 0);
+        const startIndex = Math.round((range.start / 100) * lastIndex);
+        const endIndex = Math.round((range.end / 100) * lastIndex);
+        const labels =
+            format && categories.length
+                ? {
+                      start: format(categories[startIndex] ?? "", startIndex),
+                      end: format(categories[endIndex] ?? "", endIndex),
+                  }
+                : null;
+
+        syncBrushOverlay(chart, live, {
+            range,
+            geom,
+            size: { width: chart.getWidth(), height: chart.getHeight() },
+            tokens,
+            labels,
+            showLabels: live.brushHover.inside,
+            hover: live.brushHover,
+        });
+    }, [echartsRef, live]);
+}
+
+/** Builds the ECharts option from the declarative chart configuration. */
+function useComposedChartOption<TData extends Record<string, unknown>>({
+    live,
+    data,
+    xCategoryKey,
+    showBrush,
+    brushHeight,
+    isLoading,
+    config,
+    bars,
+    lines,
+    seriesKeys,
+    curveType,
+    animationType,
+    barGap,
+    barCategoryGap,
+    selectedDataKey,
+    showGrid,
+    xAxisSlot,
+    yAxisSlot,
+    tooltipSlot,
+    legendSlot,
+    loadingData,
+    loadingLineData,
+}: {
+    live: LiveState;
+    data: TData[];
+    xCategoryKey: string;
+    showBrush: boolean;
+    brushHeight: number;
+    isLoading: boolean;
+    config: ChartConfig;
+    bars: BarSeriesConfig[];
+    lines: LineSeriesConfig[];
+    seriesKeys: string[];
+    curveType: CurveType;
+    animationType: ComposedAnimationType;
+    barGap: string | number | undefined;
+    barCategoryGap: string | number | undefined;
+    selectedDataKey: string | null;
+    showGrid: boolean;
+    xAxisSlot: XAxisSlot;
+    yAxisSlot: YAxisSlot;
+    tooltipSlot: TooltipSlot;
+    legendSlot: LegendSlot;
+    loadingData: () => number[];
+    loadingLineData: () => number[];
+}) {
+    return useCallback((): EChartsOption => {
+        const resolved = live.resolved;
+        if (!resolved) return {};
+
+        const categories = data.map((row) => String(row[xCategoryKey]));
+        live.categories = categories;
+
+        const ctx: OptionBuildContext = {
+            data,
+            config,
+            bars,
+            lines,
+            seriesKeys,
+            curveType,
+            animationType,
+            barGap,
+            barCategoryGap,
+            selectedDataKey,
+            showGrid,
+            xAxisSlot,
+            yAxisSlot,
+            tooltipSlot,
+            legendSlot,
+            isLoading,
+            loadingData,
+            loadingLineData,
+            showBrush,
+            brushHeight,
+            resolved,
+            categories,
+            brushRange: live.brushRange,
+        };
+
+        const { grid, brushBottom } = buildChartLayout(ctx);
+        live.brushGeom = showBrush
+            ? { bottom: brushBottom, height: brushHeight }
+            : null;
+
+        const { xAxis, yAxis } = buildMainAxes(ctx);
+
+        if (isLoading) return buildLoadingOption(ctx, { grid, xAxis, yAxis });
+
+        const brush = showBrush ? buildBrushOption(ctx, brushBottom) : null;
+
+        return {
+            animation: false,
+            grid: brush ? [grid, brush.miniGrid] : grid,
+            xAxis: brush ? [xAxis, brush.miniXAxis] : xAxis,
+            yAxis: brush ? [yAxis, brush.miniYAxis] : yAxis,
+            tooltip: buildTooltipOption(ctx),
+            dataZoom: brush?.dataZoom,
+            // bars before lines so the polyline strokes read above the columns. Line
+            // glow copies come AFTER the main series (their z keeps them under the lines
+            // and over the bars) so the seriesIndex→key map for clicks stays intact.
+            series: [
+                ...buildBarSeries(ctx),
+                ...buildLineSeries(ctx),
+                ...buildLineGlowSeries(ctx),
+                ...(brush?.miniSeries ?? []),
+            ],
+        };
+    }, [
+        live,
+        data,
+        config,
+        bars,
+        lines,
+        seriesKeys,
+        xCategoryKey,
+        curveType,
+        animationType,
+        barGap,
+        barCategoryGap,
+        selectedDataKey,
+        showGrid,
+        xAxisSlot,
+        yAxisSlot,
+        tooltipSlot,
+        legendSlot,
+        isLoading,
+        loadingData,
+        loadingLineData,
+        showBrush,
+        brushHeight,
+    ]);
+}

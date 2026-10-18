@@ -75,12 +75,7 @@ type CurveType = RechartsAreaComponentProps["type"];
 type AreaDotProp = RechartsAreaComponentProps["dot"];
 type AreaActiveDotProp = RechartsAreaComponentProps["activeDot"];
 type AreaVariant =
-    | "gradient"
-    | "gradient-reverse"
-    | "solid"
-    | "dotted"
-    | "lines"
-    | "hatched";
+    "gradient" | "gradient-reverse" | "solid" | "dotted" | "lines" | "hatched";
 type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 type StackType = "default" | "expanded" | "stacked";
 
@@ -94,11 +89,7 @@ type StackType = "default" | "expanded" | "stacked";
  * OS "reduce motion" preference falls back to automatically.
  */
 type AreaAnimationType =
-    | "none"
-    | "left-to-right"
-    | "right-to-left"
-    | "center-out"
-    | "edges-in";
+    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 type RevealAnimationType = Exclude<AreaAnimationType, "none">;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -420,38 +411,15 @@ export function Area({
             >
                 {isAnimatedDashed && !hasSelection && <AnimatedDashedStroke />}
             </RechartsArea>
-            <defs>
-                {revealType !== "none" && (
-                    <RevealMask id={id} type={revealType} />
-                )}
-                <ColorGradient
-                    id={id}
-                    dataKey={dataKey}
-                    config={config}
-                    isExpanded={isExpanded}
-                />
-                {variant === "gradient" && (
-                    <GradientPattern id={id} dataKey={dataKey} />
-                )}
-                {variant === "gradient-reverse" && (
-                    <ReverseGradientPattern id={id} dataKey={dataKey} />
-                )}
-                {variant === "solid" && (
-                    <SolidPattern id={id} dataKey={dataKey} />
-                )}
-                {variant === "dotted" && (
-                    <DottedPattern id={id} dataKey={dataKey} />
-                )}
-                {variant === "lines" && (
-                    <LinesPattern id={id} dataKey={dataKey} />
-                )}
-                {variant === "hatched" && (
-                    <HatchedPattern id={id} dataKey={dataKey} />
-                )}
-                {showUnselected && (
-                    <UnselectedPattern id={id} dataKey={dataKey} />
-                )}
-            </defs>
+            <AreaDefinitions
+                revealType={revealType}
+                id={id}
+                dataKey={dataKey}
+                config={config}
+                isExpanded={isExpanded}
+                variant={variant}
+                showUnselected={showUnselected}
+            />
         </>
     );
 }
@@ -973,47 +941,7 @@ const SolidPattern = ({ id, dataKey }: StyleProps) => {
 
 /** Diagonal-line texture fill, masked from the series color gradient. */
 const LinesPattern = ({ id, dataKey }: StyleProps) => {
-    return (
-        <>
-            <pattern
-                id={`${id}-lines-texture`}
-                patternUnits="userSpaceOnUse"
-                width="5"
-                height="5"
-                patternTransform="rotate(45)"
-            >
-                <line
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="5"
-                    stroke="white"
-                    strokeWidth="1"
-                />
-            </pattern>
-            <mask id={`${id}-lines-mask`}>
-                <rect
-                    width="100%"
-                    height="100%"
-                    fill={`url(#${id}-lines-texture)`}
-                    fillOpacity="0.3"
-                />
-            </mask>
-            <pattern
-                id={`${id}-lines`}
-                patternUnits="userSpaceOnUse"
-                width="100%"
-                height="100%"
-            >
-                <rect
-                    width="100%"
-                    height="100%"
-                    fill={`url(#${id}-colors-${dataKey})`}
-                    mask={`url(#${id}-lines-mask)`}
-                />
-            </pattern>
-        </>
-    );
+    return <DiagonalAreaPattern id={id} dataKey={dataKey} name="lines" />;
 };
 
 /** Dotted texture fill, masked from the series color gradient. */
@@ -1112,47 +1040,7 @@ const HatchedPattern = ({ id, dataKey }: StyleProps) => {
 
 /** Diagonal-line fill used to push a non-selected area into the background. */
 const UnselectedPattern = ({ id, dataKey }: StyleProps) => {
-    return (
-        <>
-            <pattern
-                id={`${id}-unselected-texture`}
-                patternUnits="userSpaceOnUse"
-                width="5"
-                height="5"
-                patternTransform="rotate(45)"
-            >
-                <line
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="5"
-                    stroke="white"
-                    strokeWidth="1"
-                />
-            </pattern>
-            <mask id={`${id}-unselected-mask`}>
-                <rect
-                    width="100%"
-                    height="100%"
-                    fill={`url(#${id}-unselected-texture)`}
-                    fillOpacity="0.3"
-                />
-            </mask>
-            <pattern
-                id={`${id}-unselected`}
-                patternUnits="userSpaceOnUse"
-                width="100%"
-                height="100%"
-            >
-                <rect
-                    width="100%"
-                    height="100%"
-                    fill={`url(#${id}-colors-${dataKey})`}
-                    mask={`url(#${id}-unselected-mask)`}
-                />
-            </pattern>
-        </>
-    );
+    return <DiagonalAreaPattern id={id} dataKey={dataKey} name="unselected" />;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1337,3 +1225,97 @@ const LoadingPattern = ({
 };
 
 export type { AreaProps };
+
+/** SVG definitions belonging to one uniquely identified area series. */
+function AreaDefinitions({
+    revealType,
+    id,
+    dataKey,
+    config,
+    isExpanded,
+    variant,
+    showUnselected,
+}: {
+    revealType: AreaAnimationType;
+    id: string;
+    dataKey: string;
+    config: ChartConfig;
+    isExpanded: boolean;
+    variant: AreaVariant;
+    showUnselected: boolean;
+}) {
+    return (
+        <defs>
+            {revealType !== "none" && <RevealMask id={id} type={revealType} />}
+            <ColorGradient
+                id={id}
+                dataKey={dataKey}
+                config={config}
+                isExpanded={isExpanded}
+            />
+            {variant === "gradient" && (
+                <GradientPattern id={id} dataKey={dataKey} />
+            )}
+            {variant === "gradient-reverse" && (
+                <ReverseGradientPattern id={id} dataKey={dataKey} />
+            )}
+            {variant === "solid" && <SolidPattern id={id} dataKey={dataKey} />}
+            {variant === "dotted" && (
+                <DottedPattern id={id} dataKey={dataKey} />
+            )}
+            {variant === "lines" && <LinesPattern id={id} dataKey={dataKey} />}
+            {variant === "hatched" && (
+                <HatchedPattern id={id} dataKey={dataKey} />
+            )}
+            {showUnselected && <UnselectedPattern id={id} dataKey={dataKey} />}
+        </defs>
+    );
+}
+
+function DiagonalAreaPattern({
+    id,
+    dataKey,
+    name,
+}: StyleProps & { name: "lines" | "unselected" }) {
+    return (
+        <>
+            <pattern
+                id={`${id}-${name}-texture`}
+                patternUnits="userSpaceOnUse"
+                width="5"
+                height="5"
+                patternTransform="rotate(45)"
+            >
+                <line
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="5"
+                    stroke="white"
+                    strokeWidth="1"
+                />
+            </pattern>
+            <mask id={`${id}-${name}-mask`}>
+                <rect
+                    width="100%"
+                    height="100%"
+                    fill={`url(#${id}-${name}-texture)`}
+                    fillOpacity="0.3"
+                />
+            </mask>
+            <pattern
+                id={`${id}-${name}`}
+                patternUnits="userSpaceOnUse"
+                width="100%"
+                height="100%"
+            >
+                <rect
+                    width="100%"
+                    height="100%"
+                    fill={`url(#${id}-colors-${dataKey})`}
+                    mask={`url(#${id}-${name}-mask)`}
+                />
+            </pattern>
+        </>
+    );
+}

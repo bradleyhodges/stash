@@ -3,9 +3,10 @@
 import {
     type ChartConfig,
     getColorsCount,
-    indicatorBackground,
 } from "@repo/design-system/components/evilcharts/ui/echarts-chart";
 import type { CSSProperties, ReactNode } from "react";
+import { legendFillStyle, legendOutlineStyle } from "./echarts-legend-styles";
+export { legendFillStyle, legendOutlineStyle } from "./echarts-legend-styles";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Legend overlay (React) — replicates ChartLegendContent + its 7 indicators.
@@ -21,30 +22,6 @@ export type LegendVariant =
     | "rounded-square-outline"
     | "vertical-bar"
     | "horizontal-bar";
-
-export function legendFillStyle(
-    key: string,
-    colorsCount: number,
-): CSSProperties {
-    if (colorsCount <= 1) return { backgroundColor: `var(--color-${key}-0)` };
-    return { background: indicatorBackground(key, colorsCount) };
-}
-
-// Punches out the centre with a mask-composite so only the "border" shows —
-// works with gradients and border-radius, unlike plain border-color.
-export function legendOutlineStyle(
-    key: string,
-    colorsCount: number,
-): CSSProperties {
-    const mask: CSSProperties = {
-        WebkitMask:
-            "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-        WebkitMaskComposite: "xor",
-        mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-        maskComposite: "exclude",
-    };
-    return { ...legendFillStyle(key, colorsCount), ...mask };
-}
 
 export function LegendIndicator({
     variant,
@@ -126,7 +103,7 @@ export function LegendEntry({
         <button
             type="button"
             aria-pressed={selected}
-            className={`${className} rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+            className={`${className} focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2`}
             onClick={onToggle}
         >
             {children}
@@ -155,7 +132,7 @@ export function LegendOverlay({
     return (
         <div
             style={style}
-            className={`flex select-none items-center gap-4 ${legendJustify}`}
+            className={`flex items-center gap-4 select-none ${legendJustify}`}
         >
             {seriesKeys.map((key) => {
                 const item = config[key];

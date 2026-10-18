@@ -34,7 +34,8 @@ import {
 } from "echarts/components";
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type FC,
@@ -1152,193 +1153,22 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
     ]);
 
     // ── Init + resize + theme observer (per renderer instance) ───────────────────
-    useEffect(() => {
-        const mount = mountRef.current;
-        const container = containerRef.current;
-        if (!mount || !container) return;
-
-        const chart = echarts.init(mount, null, { renderer });
-        echartsRef.current = chart;
-
-        const resizeObserver = new ResizeObserver(() => {
-            // Observers always fire once right after observe(). Repushing on that
-            // no-op fire would land one frame into the intro and stomp the reveal —
-            // only react when the renderer size actually changed.
-            if (
-                mount.clientWidth === chart.getWidth() &&
-                mount.clientHeight === chart.getHeight()
-            ) {
-                return;
-            }
-            chart.resize();
-            live.repush();
-        });
-        resizeObserver.observe(mount);
-
-        // Light/dark flips change no React state — re-resolve and push directly.
-        const themeObserver = new MutationObserver(() => live.repush());
-        themeObserver.observe(document.documentElement, {
-            attributes: true,
-            attributeFilter: ["class"],
-        });
-
-        chart.on("click", (params) => {
-            if (!live.handlers.clickable) return;
-            const p = params as {
-                seriesId?: string;
-                dataIndex?: number;
-                componentType?: string;
-            };
-            // Only the main ring series is clickable; the track/skeleton are silent.
-            if (p.componentType !== "series" || p.seriesId !== MAIN_SERIES_ID)
-                return;
-            if (typeof p.dataIndex !== "number") return;
-            const name = live.categories[p.dataIndex];
-            if (name != null) toggleSelection(name);
-        });
-
-        return () => {
-            resizeObserver.disconnect();
-            themeObserver.disconnect();
-            chart.dispose();
-            echartsRef.current = null;
-            // The reveal guard belongs to the chart instance it guarded. Without this
-            // reset, StrictMode's dev-only mount→unmount→remount plays the entrance on
-            // the throwaway instance and the surviving one renders without it.
-            live.hasRevealed = false;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [renderer]);
-
-    // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────
-    useEffect(() => {
-        const chart = echartsRef.current;
-        const container = containerRef.current;
-        if (!chart || !container) return;
-
-        // Colors come from the <style> committed just before this effect ran — read
-        // them here, right before the push, rather than round-tripping through state.
-        live.resolved = resolveColors(container, config, configKeys);
-
-        const push = (withEntrance: boolean) => {
-            const option = buildOption();
-            const merged = chartOptions
-                ? { ...option, ...chartOptions }
-                : option;
-            Object.assign(merged, {
-                animation: withEntrance,
-                animationDuration: REVEAL_DURATION,
-                animationDurationUpdate: 0,
-            });
-            // chartOptions is an untyped escape hatch — the spread erases the option's
-            // shape, so re-assert it. The only cast in the file.
-            chart.setOption(merged as EChartsOption, { notMerge: true });
-
-            // Show the default tooltip once the option is in place (item trigger →
-            // target the main series by its stable index).
-            if (
-                !isLoading &&
-                tooltipSlot.present &&
-                tooltipSlot.defaultIndex != null
-            ) {
-                chart.dispatchAction({
-                    type: "showTip",
-                    seriesIndex: 0,
-                    dataIndex: tooltipSlot.defaultIndex,
-                });
-            }
-        };
-
-        // Intro reveal — ECharts' native bar sweep, enabled only for the first real
-        // render. Every later push (selection, theme) applies instantly, since
-        // notMerge would otherwise replay the entrance on each of them. A loading
-        // cycle re-arms it: the Recharts twin remounts its <RadialBar> while loading
-        // and replays the intro, so data → loading → data sweeps in again here too.
-        if (isLoading) live.hasRevealed = false;
-        const shouldReveal = !live.hasRevealed && !isLoading;
-        if (shouldReveal) live.hasRevealed = true;
-        const revealEnabled = shouldReveal && !shouldReduceMotion;
-        push(revealEnabled);
-
-        // Theme flips and resizes re-enter here without touching React: re-read the
-        // tokens (the .dark class changed) and push an update-style option.
-        live.repush = () => {
-            live.resolved = resolveColors(container, config, configKeys);
-            push(false);
-        };
-    }, [
+    useRadialChartRenderer({
+        mountRef,
+        containerRef,
+        echartsRef,
         live,
+        toggleSelection,
+        renderer,
+        config,
+        configKeys,
         buildOption,
         chartOptions,
         isLoading,
-        shouldReduceMotion,
-        config,
-        renderer,
-        configKeys,
         tooltipSlot,
-    ]);
-
-    // ── Loading shimmer — rAF sweeps a bright band, regenerating data off-screen ──
-    useEffect(() => {
-        const chart = echartsRef.current;
-        if (!chart || !isLoading) return;
-
-        let raf = 0;
-        let lastPhase = 0;
-        const start = performance.now();
-        const tick = (now: number) => {
-            const phase =
-                ((((now - start) / LOADING_ANIMATION_DURATION) % 1) + 1) % 1;
-            // Wrapped past 1 → the band is off-screen; swap in fresh random data.
-            if (phase < lastPhase)
-                live.loadingRows = getLoadingData(LOADING_BARS);
-            lastPhase = phase;
-
-            // Read tokens per frame, so a theme flip mid-loading retints the shimmer.
-            const foreground =
-                live.resolved?.tokens.foreground ?? FALLBACK_COLOR;
-            const w = chart.getWidth();
-            const h = chart.getHeight();
-            if (!w || !h) {
-                raf = requestAnimationFrame(tick);
-                return;
-            }
-            // Sweep the clip window from fully off-screen to fully off-screen along a
-            // 45° axis (ABSOLUTE pixel coords via the gradient's `global` flag), so
-            // every ring is cut by the same diagonal band.
-            const maxT = (w + h) / (2 * w);
-            const center =
-                phase * (maxT + 2 * LOADING_SHIMMER_BAND) -
-                LOADING_SHIMMER_BAND;
-            const clip = new echarts.graphic.LinearGradient(
-                0,
-                0,
-                w,
-                w,
-                shimmerWindowStops(
-                    center,
-                    foreground,
-                    LOADING_SHIMMER_MAX_OPACITY,
-                ),
-                true,
-            );
-            chart.setOption(
-                {
-                    series: [
-                        {
-                            id: LOADING_SERIES_ID,
-                            data: loadingData(),
-                            itemStyle: { color: clip },
-                        },
-                    ],
-                },
-                { silent: true, lazyUpdate: true },
-            );
-            raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(raf);
-    }, [live, isLoading, loadingData, renderer]);
+        shouldReduceMotion,
+        loadingData,
+    });
 
     // ── Legend overlay (HTML) ─────────────────────────────────────────────────────
     // One entry per ring. Unlike the area twin's absolutely-positioned legend, the
@@ -1354,7 +1184,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
 
     const renderLegend = (overlay: boolean) => (
         <div
-            className={`flex select-none flex-wrap items-center gap-3 px-4 ${legendJustify} ${
+            className={`flex flex-wrap items-center gap-3 px-4 select-none ${legendJustify} ${
                 overlay
                     ? "pointer-events-auto absolute inset-x-4 top-1/2 -translate-y-1/2"
                     : "py-2"
@@ -1419,21 +1249,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
             {legendBottom && renderLegend(false)}
 
             {isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <motion.div
-                        initial={
-                            shouldReduceMotion
-                                ? false
-                                : { opacity: 0, scale: 0.92 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25, ease: "easeOut" }}
-                        className="flex items-center justify-center gap-2 rounded-md border bg-background px-2 py-0.5 text-primary text-sm"
-                    >
-                        <div className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" />
-                        <span>Loading</span>
-                    </motion.div>
-                </div>
+                <ChartLoadingOverlay reducedMotion={shouldReduceMotion} />
             )}
         </div>
     );
@@ -1442,3 +1258,224 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
 EChartsRadialChart.RadialBar = RadialBar;
 EChartsRadialChart.Tooltip = Tooltip;
 EChartsRadialChart.Legend = Legend;
+
+/** Owns the painter, subscriptions, option updates and animation frames. */
+function useRadialChartRenderer({
+    mountRef,
+    containerRef,
+    echartsRef,
+    live,
+    toggleSelection,
+    renderer,
+    config,
+    configKeys,
+    buildOption,
+    chartOptions,
+    isLoading,
+    tooltipSlot,
+    shouldReduceMotion,
+    loadingData,
+}: {
+    mountRef: import("react").RefObject<HTMLDivElement | null>;
+    containerRef: import("react").RefObject<HTMLDivElement | null>;
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    live: LiveState;
+    toggleSelection: (key: string) => void;
+    renderer: EChartsRenderer;
+    config: ChartConfig;
+    configKeys: string[];
+    buildOption: () => EChartsOption;
+    chartOptions: Record<string, unknown> | undefined;
+    isLoading: boolean;
+    tooltipSlot: TooltipSlot;
+    shouldReduceMotion: boolean | null;
+    loadingData: () => number[];
+}) {
+    useEffect(() => {
+        const mount = mountRef.current;
+        const container = containerRef.current;
+        if (!mount || !container) return;
+
+        const chart = echarts.init(mount, null, { renderer });
+        echartsRef.current = chart;
+
+        const resizeObserver = new ResizeObserver(() => {
+            // Observers always fire once right after observe(). Repushing on that
+            // no-op fire would land one frame into the intro and stomp the reveal —
+            // only react when the renderer size actually changed.
+            if (
+                mount.clientWidth === chart.getWidth() &&
+                mount.clientHeight === chart.getHeight()
+            ) {
+                return;
+            }
+            chart.resize();
+            live.repush();
+        });
+        resizeObserver.observe(mount);
+
+        // Light/dark flips change no React state — re-resolve and push directly.
+        const themeObserver = new MutationObserver(() => live.repush());
+        themeObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class"],
+        });
+
+        chart.on("click", (params) => {
+            if (!live.handlers.clickable) return;
+            const p = params as {
+                seriesId?: string;
+                dataIndex?: number;
+                componentType?: string;
+            };
+            // Only the main ring series is clickable; the track/skeleton are silent.
+            if (p.componentType !== "series" || p.seriesId !== MAIN_SERIES_ID)
+                return;
+            if (typeof p.dataIndex !== "number") return;
+            const name = live.categories[p.dataIndex];
+            if (name != null) toggleSelection(name);
+        });
+
+        return () => {
+            resizeObserver.disconnect();
+            themeObserver.disconnect();
+            chart.dispose();
+            echartsRef.current = null;
+            // The reveal guard belongs to the chart instance it guarded. Without this
+            // reset, StrictMode's dev-only mount→unmount→remount plays the entrance on
+            // the throwaway instance and the surviving one renders without it.
+            live.hasRevealed = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [echartsRef, containerRef, mountRef, renderer]);
+
+    useEffect(() => {
+        const chart = echartsRef.current;
+        const container = containerRef.current;
+        if (!chart || !container) return;
+
+        // Colors come from the <style> committed just before this effect ran — read
+        // them here, right before the push, rather than round-tripping through state.
+        live.resolved = resolveColors(container, config, configKeys);
+
+        const push = (withEntrance: boolean) => {
+            const option = buildOption();
+            const merged = chartOptions
+                ? { ...option, ...chartOptions }
+                : option;
+            Object.assign(merged, {
+                animation: withEntrance,
+                animationDuration: REVEAL_DURATION,
+                animationDurationUpdate: 0,
+            });
+            // chartOptions is an untyped escape hatch — the spread erases the option's
+            // shape, so re-assert it. The only cast in the file.
+            chart.setOption(merged as EChartsOption, { notMerge: true });
+
+            // Show the default tooltip once the option is in place (item trigger →
+            // target the main series by its stable index).
+            if (
+                !isLoading &&
+                tooltipSlot.present &&
+                tooltipSlot.defaultIndex != null
+            ) {
+                chart.dispatchAction({
+                    type: "showTip",
+                    seriesIndex: 0,
+                    dataIndex: tooltipSlot.defaultIndex,
+                });
+            }
+        };
+
+        // Intro reveal — ECharts' native bar sweep, enabled only for the first real
+        // render. Every later push (selection, theme) applies instantly, since
+        // notMerge would otherwise replay the entrance on each of them. A loading
+        // cycle re-arms it: the Recharts twin remounts its <RadialBar> while loading
+        // and replays the intro, so data → loading → data sweeps in again here too.
+        if (isLoading) live.hasRevealed = false;
+        const shouldReveal = !live.hasRevealed && !isLoading;
+        if (shouldReveal) live.hasRevealed = true;
+        const revealEnabled = shouldReveal && !shouldReduceMotion;
+        push(revealEnabled);
+
+        // Theme flips and resizes re-enter here without touching React: re-read the
+        // tokens (the .dark class changed) and push an update-style option.
+        live.repush = () => {
+            live.resolved = resolveColors(container, config, configKeys);
+            push(false);
+        };
+    }, [
+        echartsRef,
+        containerRef,
+        live,
+        buildOption,
+        chartOptions,
+        isLoading,
+        shouldReduceMotion,
+        config,
+        renderer,
+        configKeys,
+        tooltipSlot,
+    ]);
+
+    useEffect(() => {
+        const chart = echartsRef.current;
+        if (!chart || !isLoading) return;
+
+        let raf = 0;
+        let lastPhase = 0;
+        const start = performance.now();
+        const tick = (now: number) => {
+            const phase =
+                ((((now - start) / LOADING_ANIMATION_DURATION) % 1) + 1) % 1;
+            // Wrapped past 1 → the band is off-screen; swap in fresh random data.
+            if (phase < lastPhase)
+                live.loadingRows = getLoadingData(LOADING_BARS);
+            lastPhase = phase;
+
+            // Read tokens per frame, so a theme flip mid-loading retints the shimmer.
+            const foreground =
+                live.resolved?.tokens.foreground ?? FALLBACK_COLOR;
+            const w = chart.getWidth();
+            const h = chart.getHeight();
+            if (!w || !h) {
+                raf = requestAnimationFrame(tick);
+                return;
+            }
+            // Sweep the clip window from fully off-screen to fully off-screen along a
+            // 45° axis (ABSOLUTE pixel coords via the gradient's `global` flag), so
+            // every ring is cut by the same diagonal band.
+            const maxT = (w + h) / (2 * w);
+            const center =
+                phase * (maxT + 2 * LOADING_SHIMMER_BAND) -
+                LOADING_SHIMMER_BAND;
+            const clip = new echarts.graphic.LinearGradient(
+                0,
+                0,
+                w,
+                w,
+                shimmerWindowStops(
+                    center,
+                    foreground,
+                    LOADING_SHIMMER_MAX_OPACITY,
+                ),
+                true,
+            );
+            chart.setOption(
+                {
+                    series: [
+                        {
+                            id: LOADING_SERIES_ID,
+                            data: loadingData(),
+                            itemStyle: { color: clip },
+                        },
+                    ],
+                },
+                { silent: true, lazyUpdate: true },
+            );
+            raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(raf);
+    }, [echartsRef, live, isLoading, loadingData, renderer]);
+}

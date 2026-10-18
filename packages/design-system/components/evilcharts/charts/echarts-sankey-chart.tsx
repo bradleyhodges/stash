@@ -27,7 +27,8 @@ import {
 } from "echarts/components";
 import type { ComposeOption } from "echarts/core";
 import * as echarts from "echarts/core";
-import { motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
+import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import {
     Children,
     type FC,
@@ -1294,6 +1295,82 @@ export function EChartsSankeyChart({
     ]);
 
     // ── Init + resize + theme observer (per renderer instance) ───────────────────
+    useSankeyChartRenderer({
+        mountRef,
+        containerRef,
+        echartsRef,
+        live,
+        toggleSelection,
+        renderer,
+        config,
+        nodeNames,
+        buildOption,
+        chartOptions,
+        isLoading,
+        animation,
+        animationType,
+        shouldReduceMotion,
+        data,
+    });
+
+    return (
+        <div
+            ref={containerRef}
+            data-chart={chartId}
+            className={`relative flex flex-col text-xs ${className ?? ""}`}
+        >
+            <style dangerouslySetInnerHTML={{ __html: css }} />
+
+            <div className="relative min-h-0 w-full flex-1">
+                <div ref={mountRef} className="h-full min-h-0 w-full" />
+            </div>
+
+            {isLoading && (
+                <ChartLoadingOverlay reducedMotion={shouldReduceMotion} />
+            )}
+        </div>
+    );
+}
+
+EChartsSankeyChart.Node = Node;
+EChartsSankeyChart.NodeLabel = NodeLabel;
+EChartsSankeyChart.Link = Link;
+EChartsSankeyChart.Tooltip = Tooltip;
+
+/** Owns the painter, subscriptions, option updates and animation frames. */
+function useSankeyChartRenderer({
+    mountRef,
+    containerRef,
+    echartsRef,
+    live,
+    toggleSelection,
+    renderer,
+    config,
+    nodeNames,
+    buildOption,
+    chartOptions,
+    isLoading,
+    animation,
+    animationType,
+    shouldReduceMotion,
+    data,
+}: {
+    mountRef: import("react").RefObject<HTMLDivElement | null>;
+    containerRef: import("react").RefObject<HTMLDivElement | null>;
+    echartsRef: import("react").RefObject<echarts.ECharts | null>;
+    live: LiveState;
+    toggleSelection: (name: string) => void;
+    renderer: EChartsRenderer;
+    config: ChartConfig;
+    nodeNames: string[];
+    buildOption: () => EChartsOption;
+    chartOptions: Record<string, unknown> | undefined;
+    isLoading: boolean;
+    animation: boolean;
+    animationType: SankeyAnimationType;
+    shouldReduceMotion: boolean | null;
+    data: SankeyData;
+}) {
     useEffect(() => {
         const mount = mountRef.current;
         const container = containerRef.current;
@@ -1348,9 +1425,8 @@ export function EChartsSankeyChart({
             live.hasRevealed = false;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [renderer]);
+    }, [echartsRef, containerRef, mountRef, renderer]);
 
-    // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────
     useEffect(() => {
         const chart = echartsRef.current;
         const container = containerRef.current;
@@ -1436,6 +1512,8 @@ export function EChartsSankeyChart({
             live.intro = null;
         };
     }, [
+        echartsRef,
+        containerRef,
         live,
         buildOption,
         chartOptions,
@@ -1449,7 +1527,6 @@ export function EChartsSankeyChart({
         nodeNames,
     ]);
 
-    // ── Loading shimmer — rAF sweeps a bright band across the fixed skeleton ──────
     useEffect(() => {
         const chart = echartsRef.current;
         if (!chart || !isLoading) return;
@@ -1513,42 +1590,5 @@ export function EChartsSankeyChart({
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
-    }, [live, isLoading, renderer]);
-
-    return (
-        <div
-            ref={containerRef}
-            data-chart={chartId}
-            className={`relative flex flex-col text-xs ${className ?? ""}`}
-        >
-            <style dangerouslySetInnerHTML={{ __html: css }} />
-
-            <div className="relative min-h-0 w-full flex-1">
-                <div ref={mountRef} className="h-full min-h-0 w-full" />
-            </div>
-
-            {isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <motion.div
-                        initial={
-                            shouldReduceMotion
-                                ? false
-                                : { opacity: 0, scale: 0.92 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.25, ease: "easeOut" }}
-                        className="flex items-center justify-center gap-2 rounded-md border bg-background px-2 py-0.5 text-primary text-sm"
-                    >
-                        <div className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" />
-                        <span>Loading</span>
-                    </motion.div>
-                </div>
-            )}
-        </div>
-    );
+    }, [echartsRef, live, isLoading, renderer]);
 }
-
-EChartsSankeyChart.Node = Node;
-EChartsSankeyChart.NodeLabel = NodeLabel;
-EChartsSankeyChart.Link = Link;
-EChartsSankeyChart.Tooltip = Tooltip;

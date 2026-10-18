@@ -1,7 +1,6 @@
 "use client";
 
 import * as MapLibreGL from "maplibre-gl";
-// @ts-expect-error - no types for maplibre-gl.css
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { cn } from "cnfast";
@@ -30,11 +29,8 @@ const workerUrl = `https://unpkg.com/maplibre-gl@${MapLibreGL.getVersion()}/dist
 
 MapLibreGL.setWorkerUrl(workerUrl);
 
-const defaultStyles = {
-    dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-    light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-    liberty: "https://tiles.openfreemap.org/styles/liberty",
-};
+import { mapStyles as defaultStyles } from "./map-styles";
+export { mapStyles } from "./map-styles";
 
 // A tile-less, dependency-free style with a transparent background. Use it for
 // data visualizations (choropleths, world arcs, dot maps) where you draw your
@@ -603,8 +599,10 @@ function MapMarker({
         pitchAlignment,
     ]);
 
+    const markerContext = useMemo(() => ({ marker, map }), [marker, map]);
+
     return (
-        <MarkerContext.Provider value={{ marker, map }}>
+        <MarkerContext.Provider value={markerContext}>
             {children}
         </MarkerContext.Provider>
     );
@@ -1435,8 +1433,7 @@ function MapGeoJSON<
     useEffect(() => {
         if (!isLoaded || !map) return;
         const source = map.getSource(sourceId) as
-            | MapLibreGL.GeoJSONSource
-            | undefined;
+            MapLibreGL.GeoJSONSource | undefined;
         source?.setData(data as never);
     }, [isLoaded, map, data, sourceId]);
 
@@ -1822,8 +1819,7 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
     useEffect(() => {
         if (!isLoaded || !map) return;
         const source = map.getSource(sourceId) as
-            | MapLibreGL.GeoJSONSource
-            | undefined;
+            MapLibreGL.GeoJSONSource | undefined;
         source?.setData(geoJSON);
     }, [isLoaded, map, geoJSON, sourceId]);
 
@@ -1890,9 +1886,7 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
 
         const handleMouseMove = (e: MapLibreGL.MapLayerMouseEvent) => {
             const featureId = e.features?.[0]?.id as
-                | string
-                | number
-                | undefined;
+                string | number | undefined;
             if (featureId == null || featureId === hoveredId) return;
 
             setHover(featureId);
@@ -2300,7 +2294,6 @@ export type {
     MarkerTooltipProps,
 };
 export {
-    defaultStyles as mapStyles,
     Map,
     MapArc,
     MapClusterLayer,
