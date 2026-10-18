@@ -22,7 +22,13 @@ import {
     IconWand,
 } from "@tabler/icons-react";
 import { AnimatePresence } from "framer-motion";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+    type ReactNode,
+    type RefObject,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import type { Transaction } from "@/lib/transactions/types";
 import {
     useBillMatchingCommand,
@@ -115,13 +121,14 @@ export function BillTransactionPicker({
             submitLabel="Use selected payments"
             successMessage="Payments selected"
             submitDisabled={
-                !dataReady ||
-                (saved.isPending &&
-                    selected.some(
-                        (identity) =>
-                            !allRows.has(billTransactionKey(identity)),
-                    )) ||
                 selected.length === 0
+                    ? prior.length === 0
+                    : !dataReady ||
+                      (saved.isPending &&
+                          selected.some(
+                              (identity) =>
+                                  !allRows.has(billTransactionKey(identity)),
+                          ))
             }
             trackFormChanges={false}
             dirty={
@@ -319,113 +326,15 @@ function PaymentChoices({
                             </h3>
                         )}
 
-                        <div
-                            ref={viewport}
-                            className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
-                            aria-label="Past payments"
-                            role="region"
-                            aria-busy={query.isFetching}
-                        >
-                            {query.isPending && (
-                                <p
-                                    className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
-                                    role="status"
-                                >
-                                    <Spinner className="size-4 text-kumo-subtle" />
-                                    Loading transactions…
-                                </p>
-                            )}
-
-                            {!query.isPending &&
-                                !rows.length &&
-                                !query.error && (
-                                    <div className="flex size-full flex-col items-center justify-center gap-1 px-4 py-8">
-                                        <IconCactus
-                                            stroke={2}
-                                            className="size-8 text-kumo-subtle/60"
-                                        />
-                                        <p className="font-bold text-base">
-                                            She's not out there...
-                                        </p>
-
-                                        <p className="max-w-xs text-center text-kumo-subtle text-sm">
-                                            We couldn't find any expenses that
-                                            match that merchant or description.
-                                            Try something else maybe?
-                                        </p>
-                                    </div>
-                                )}
-
-                            {rows.map((row) => {
-                                const key = keyFor(row),
-                                    checked = selectedKeys.has(key);
-                                return (
-                                    <PaymentChoice
-                                        key={key}
-                                        row={row}
-                                        checked={checked}
-                                        disabled={
-                                            !checked && selected.length >= 50
-                                        }
-                                        onCheckedChange={(value) =>
-                                            onToggle(row, value)
-                                        }
-                                    />
-                                );
-                            })}
-
-                            {query.error && (
-                                <div className="space-y-2 p-4">
-                                    <p
-                                        role="alert"
-                                        className="text-destructive text-sm"
-                                    >
-                                        {query.error.message}
-                                    </p>
-                                    <Button
-                                        variant="secondary"
-                                        onClick={() =>
-                                            void (query.isFetchNextPageError
-                                                ? query.fetchNextPage()
-                                                : query.refetch())
-                                        }
-                                    >
-                                        Try again
-                                    </Button>
-                                </div>
-                            )}
-
-                            <div ref={sentinel} className="p-2 text-center">
-                                {query.hasNextPage && (
-                                    <Button
-                                        variant="ghost"
-                                        disabled={query.isFetching}
-                                        onClick={() =>
-                                            void query.fetchNextPage()
-                                        }
-                                        className={cn(
-                                            "flex w-full flex-row items-center justify-center gap-2.5 font-semibold",
-                                            query.isFetching ||
-                                                (query.isFetchingNextPage &&
-                                                    "text-kumo-subtle text-sm"),
-                                        )}
-                                    >
-                                        {query.isFetching ||
-                                        query.isFetchingNextPage ? (
-                                            <>
-                                                <Spinner className="size-4 text-kumo-subtle" />
-                                                Loading more…
-                                            </>
-                                        ) : (
-                                            <>
-                                                <IconArrowDown stroke={2} />
-                                                Load more payments
-                                            </>
-                                        )}
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
+                        <PaymentResults
+                            query={query}
+                            rows={rows}
+                            selectedKeys={selectedKeys}
+                            selectedCount={selected.length}
+                            onToggle={onToggle}
+                            viewport={viewport}
+                            sentinel={sentinel}
+                        />
 
                         <div className="flex items-center justify-between gap-2 text-kumo-subtle text-xs">
                             {selected.length > 0 ? (
@@ -460,6 +369,121 @@ function PaymentChoices({
                     </>
                 )}
             </AnimatePresence>
+        </div>
+    );
+}
+
+function PaymentResults({
+    query,
+    rows,
+    selectedKeys,
+    selectedCount,
+    onToggle,
+    viewport,
+    sentinel,
+}: {
+    query: ReturnType<typeof useBillTransactions>;
+    rows: Transaction[];
+    selectedKeys: Set<string>;
+    selectedCount: number;
+    onToggle: (row: Transaction, checked: boolean) => void;
+    viewport: RefObject<HTMLDivElement | null>;
+    sentinel: RefObject<HTMLDivElement | null>;
+}) {
+    return (
+        <div
+            ref={viewport}
+            className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
+            aria-label="Past payments"
+            role="region"
+            aria-busy={query.isFetching}
+        >
+            {query.isPending && (
+                <p
+                    className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
+                    role="status"
+                >
+                    <Spinner className="size-4 text-kumo-subtle" />
+                    Loading transactions…
+                </p>
+            )}
+
+            {!query.isPending && !rows.length && !query.error && (
+                <div className="flex size-full flex-col items-center justify-center gap-1 px-4 py-8">
+                    <IconCactus
+                        stroke={2}
+                        className="size-8 text-kumo-subtle/60"
+                    />
+                    <p className="font-bold text-base">
+                        She's not out there...
+                    </p>
+
+                    <p className="max-w-xs text-center text-kumo-subtle text-sm">
+                        We couldn't find any expenses that match that merchant
+                        or description. Try something else maybe?
+                    </p>
+                </div>
+            )}
+
+            {rows.map((row) => {
+                const key = keyFor(row),
+                    checked = selectedKeys.has(key);
+                return (
+                    <PaymentChoice
+                        key={key}
+                        row={row}
+                        checked={checked}
+                        disabled={!checked && selectedCount >= 50}
+                        onCheckedChange={(value) => onToggle(row, value)}
+                    />
+                );
+            })}
+
+            {query.error && (
+                <div className="space-y-2 p-4">
+                    <p role="alert" className="text-destructive text-sm">
+                        {query.error.message}
+                    </p>
+                    <Button
+                        variant="secondary"
+                        onClick={() =>
+                            void (query.isFetchNextPageError
+                                ? query.fetchNextPage()
+                                : query.refetch())
+                        }
+                    >
+                        Try again
+                    </Button>
+                </div>
+            )}
+
+            <div ref={sentinel} className="p-2 text-center">
+                {query.hasNextPage && (
+                    <Button
+                        variant="ghost"
+                        disabled={query.isFetching}
+                        onClick={() => void query.fetchNextPage()}
+                        className={cn(
+                            "flex w-full flex-row items-center justify-center gap-2.5 font-semibold",
+                            query.isFetching ||
+                                (query.isFetchingNextPage &&
+                                    "text-kumo-subtle text-sm"),
+                        )}
+                    >
+                        {query.isFetching || query.isFetchingNextPage ? (
+                            <>
+                                <Spinner className="size-4 text-kumo-subtle" />
+                                Loading more…
+                            </>
+                        ) : (
+                            <>
+                                <IconArrowDown stroke={2} />
+                                Load more payments
+                            </>
+                        )}
+                    </Button>
+                )}
+            </div>
         </div>
     );
 }

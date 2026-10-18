@@ -4,6 +4,7 @@ import {
     billTransactionKey,
     type TransactionIdentity,
 } from "@repo/database/budget-matching/types";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
@@ -78,6 +79,18 @@ export function SelectedPayments({
                                 "flex cursor-pointer items-center gap-3 border-kumo-line/60 border-b px-6 py-3 last:border-b-0 hover:bg-kumo-tint/40",
                             )}
                         >
+                            <Checkbox
+                                id={`${id}-${index}`}
+                                checked={checked}
+                                aria-label={`Select unavailable payment ${index + 1}`}
+                                disabled={
+                                    pending ||
+                                    (!checked && selected.length >= 50)
+                                }
+                                onCheckedChange={(value) =>
+                                    onToggle(identity, value === true)
+                                }
+                            />
                             <span className="min-w-0 text-sm">
                                 {pending ? (
                                     <p

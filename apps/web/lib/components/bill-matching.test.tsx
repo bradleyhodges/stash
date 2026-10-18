@@ -183,16 +183,16 @@ it("preserves saved examples and selections across pagination and filtered searc
     await act(async () => button("Choose past payments").click());
     await settle();
     expect(document.querySelectorAll('[role="checkbox"]').length).toBe(2);
-    expect(document.body.textContent).toContain("2026-08-01");
+    expect(document.body.textContent).toContain("01/08/2026");
     expect(
-        element('[aria-label="Select Telco on 2026-08-01"]').getAttribute(
+        element('[aria-label="Select Telco on 1 Aug 2026"]').getAttribute(
             "aria-checked",
         ),
     ).toBe("true");
     expect(document.body.textContent).toContain("1 / 50 selected");
     await act(async () =>
         element<HTMLButtonElement>(
-            '[aria-label="Select Telco on 2026-10-01"]',
+            '[aria-label="Select Telco on 1 Oct 2026"]',
         ).click(),
     );
     await act(async () => button("Load more payments").click());
@@ -225,7 +225,7 @@ it("preserves saved examples and selections across pagination and filtered searc
     ).toBe(true);
     await act(async () =>
         element<HTMLButtonElement>(
-            '[aria-label="Select Telco on 2026-09-01"]',
+            '[aria-label="Select Telco on 1 Sep 2026"]',
         ).click(),
     );
     expect(document.body.textContent).toContain("3 / 50 selected");
@@ -275,15 +275,15 @@ it("lets a rule reopened from rules management remove all saved examples while p
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit matching").click());
-    await act(async () => button("Choose past payments").click());
+    await act(async () => button("Edit draft rule").click());
+    await act(async () => button("Prefill with past payments").click());
     await settle();
     expect(paymentReads).toEqual([
         { action: "payments.read", transactionIds: rule.seedTransactions },
     ]);
     await act(async () =>
         element<HTMLButtonElement>(
-            '[aria-label="Select Telco on 2026-08-01"]',
+            '[aria-label="Select Telco on 1 Aug 2026"]',
         ).click(),
     );
     expect(button("Use selected payments").disabled).toBe(false);
@@ -350,12 +350,12 @@ it("does not duplicate saved payments in search results and enforces the shared 
     await act(async () => button("Choose past payments").click());
     await settle();
     const priorCheckbox = element<HTMLButtonElement>(
-        '[aria-label="Select Telco on 2026-08-01"]',
+        '[aria-label="Select Telco on 1 Aug 2026"]',
     );
     await act(async () => priorCheckbox.click());
     await act(async () =>
         element<HTMLButtonElement>(
-            '[aria-label="Select Telco on 2026-10-01"]',
+            '[aria-label="Select Telco on 1 Oct 2026"]',
         ).click(),
     );
     expect(document.body.textContent).toContain("50 / 50 selected");
@@ -378,7 +378,7 @@ it("shows a saved payment only once when it is also on the current search page",
     await act(async () => button("Choose past payments").click());
     await settle();
     expect(
-        document.querySelectorAll('[aria-label="Select Telco on 2026-10-01"]'),
+        document.querySelectorAll('[aria-label="Select Telco on 1 Oct 2026"]'),
     ).toHaveLength(1);
 });
 
@@ -406,7 +406,7 @@ it("shows a retry when saved payment lookup fails and preserves the selection", 
     await act(async () => button("Retry selected payments").click());
     await settle();
     expect(
-        element('[aria-label="Select Telco on 2026-08-01"]').getAttribute(
+        element('[aria-label="Select Telco on 1 Aug 2026"]').getAttribute(
             "aria-checked",
         ),
     ).toBe("true");
@@ -459,7 +459,7 @@ it("offers non-AUD budget sources before choosing sample payments", async () => 
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Link payments automatically").click());
+    await act(async () => button("Set up automatic payment matching").click());
     await act(async () =>
         element<HTMLButtonElement>('[role="combobox"]').click(),
     );
@@ -497,12 +497,12 @@ it("only offers the enabled control for a persisted rule", async () => {
         );
 
     await act(async () => renderRule(false));
-    await act(async () => button("Edit matching").click());
+    await act(async () => button("Edit draft rule").click());
     expect(document.body.textContent).not.toContain("Enable this rule");
 
     await act(async () => button("Cancel").click());
     await act(async () => renderRule(true));
-    await act(async () => button("Edit matching").click());
+    await act(async () => button("Edit matching rule").click());
     expect(document.body.textContent).toContain("Enable this rule");
 });
 
@@ -538,10 +538,10 @@ it("keeps an API rule pristine on open and saves edits without its navigation me
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit matching").click());
+    await act(async () => button("Edit draft rule").click());
     await act(async () => button("Close").click());
     expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
-    await act(async () => button("Edit matching").click());
+    await act(async () => button("Edit draft rule").click());
     const field = element<HTMLInputElement>('input[name="matchingName"]');
     await act(async () => {
         Object.getOwnPropertyDescriptor(
@@ -599,7 +599,7 @@ async function openPrefillConfirmation() {
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit matching").click());
+    await act(async () => button("Edit draft rule").click());
     await act(async () =>
         element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
             new Event("submit", { bubbles: true, cancelable: true }),
@@ -711,7 +711,7 @@ it("lets the user edit multiple merchant aliases without losing commas in a name
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Link payments automatically").click());
+    await act(async () => button("Set up automatic payment matching").click());
     await act(async () =>
         element<HTMLButtonElement>('button[aria-label="Remove Acme"]').click(),
     );
@@ -780,7 +780,7 @@ it.each([false, true])(
                 </QueryClientProvider>,
             ),
         );
-        await act(async () => button("Edit matching").click());
+        await act(async () => button("Edit draft rule").click());
         await addMerchant("Carpe Online");
         if (removeDefault) {
             await act(async () =>
@@ -858,7 +858,7 @@ it("keeps a phrase chip intact through draftRule and removes deleted keyword chi
             </QueryClientProvider>,
         ),
     );
-    await act(async () => button("Edit matching").click());
+    await act(async () => button("Edit draft rule").click());
     const field = element<HTMLInputElement>('input[name="matchingKeywords"]');
     const phrase = "public transport, WA";
     await act(async () => {
