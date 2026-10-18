@@ -635,6 +635,14 @@ export type Database = {
                         | null;
                     annual_bonus_percent: number | null;
                     annual_salary: number | null;
+                    au_salary_sacrifice_amount: number | null;
+                    au_salary_sacrifice_frequency:
+                        | Database["public"]["Enums"]["salary_frequency"]
+                        | null;
+                    au_voluntary_super_amount: number | null;
+                    pro_rata_casual_hours: number | null;
+                    pro_rata_casual_unit: string | null;
+                    pro_rata_casual_period: string | null;
                     au_super_percent: number | null;
                     au_tax_no_taxfree_threshold: boolean;
                     created_at: string;
@@ -664,6 +672,14 @@ export type Database = {
                         | null;
                     annual_bonus_percent?: number | null;
                     annual_salary?: number | null;
+                    au_salary_sacrifice_amount?: number | null;
+                    au_salary_sacrifice_frequency?:
+                        | Database["public"]["Enums"]["salary_frequency"]
+                        | null;
+                    au_voluntary_super_amount?: number | null;
+                    pro_rata_casual_hours?: number | null;
+                    pro_rata_casual_unit?: string | null;
+                    pro_rata_casual_period?: string | null;
                     au_super_percent?: number | null;
                     au_tax_no_taxfree_threshold?: boolean;
                     created_at?: string;
@@ -693,6 +709,14 @@ export type Database = {
                         | null;
                     annual_bonus_percent?: number | null;
                     annual_salary?: number | null;
+                    au_salary_sacrifice_amount?: number | null;
+                    au_salary_sacrifice_frequency?:
+                        | Database["public"]["Enums"]["salary_frequency"]
+                        | null;
+                    au_voluntary_super_amount?: number | null;
+                    pro_rata_casual_hours?: number | null;
+                    pro_rata_casual_unit?: string | null;
+                    pro_rata_casual_period?: string | null;
                     au_super_percent?: number | null;
                     au_tax_no_taxfree_threshold?: boolean;
                     created_at?: string;
@@ -4843,6 +4867,7 @@ export type Database = {
                 | "subcontractor"
                 | "temp"
                 | "intern"
+                | "self_employed"
                 | "other";
             liability_type:
                 | "car"
@@ -5789,6 +5814,7 @@ export const Constants = {
                 "subcontractor",
                 "temp",
                 "intern",
+                "self_employed",
                 "other",
             ],
             liability_type: [

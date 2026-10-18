@@ -69,6 +69,14 @@ export function employmentDto(
         superPercent: r.au_super_percent,
         claimTaxFreeThreshold: !r.au_tax_no_taxfree_threshold,
         linkedAccountId: r.linked_pay_account,
+        proRataCasualHours: r.pro_rata_casual_hours,
+        proRataCasualUnit:
+            r.pro_rata_casual_unit as Employment["proRataCasualUnit"],
+        proRataCasualPeriod:
+            r.pro_rata_casual_period as Employment["proRataCasualPeriod"],
+        salarySacrificeAmount: r.au_salary_sacrifice_amount,
+        salarySacrificeFrequency: r.au_salary_sacrifice_frequency,
+        voluntarySuperAmount: r.au_voluntary_super_amount,
     };
 }
 export function rentalDto(

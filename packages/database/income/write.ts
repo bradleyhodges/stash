@@ -108,6 +108,27 @@ async function dispatch(
                 au_super_percent: e.superPercent,
                 au_tax_no_taxfree_threshold: !e.claimTaxFreeThreshold,
                 linked_pay_account: e.linkedAccountId,
+                ...(e.proRataCasualHours !== undefined
+                    ? { pro_rata_casual_hours: e.proRataCasualHours }
+                    : {}),
+                ...(e.proRataCasualUnit !== undefined
+                    ? { pro_rata_casual_unit: e.proRataCasualUnit }
+                    : {}),
+                ...(e.proRataCasualPeriod !== undefined
+                    ? { pro_rata_casual_period: e.proRataCasualPeriod }
+                    : {}),
+                ...(e.salarySacrificeAmount !== undefined
+                    ? { au_salary_sacrifice_amount: e.salarySacrificeAmount }
+                    : {}),
+                ...(e.salarySacrificeFrequency !== undefined
+                    ? {
+                          au_salary_sacrifice_frequency:
+                              e.salarySacrificeFrequency,
+                      }
+                    : {}),
+                ...(e.voluntarySuperAmount !== undefined
+                    ? { au_voluntary_super_amount: e.voluntarySuperAmount }
+                    : {}),
             };
             return requireRow(
                 c.action === "employment.create"

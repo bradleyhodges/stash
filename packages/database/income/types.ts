@@ -9,6 +9,7 @@ export type EmploymentType =
     | "subcontractor"
     | "temp"
     | "intern"
+    | "self_employed"
     | "other";
 export type EmploymentStatus =
     | "employed"
@@ -69,6 +70,12 @@ export interface EmploymentInput {
     superPercent: number | null;
     claimTaxFreeThreshold: boolean;
     linkedAccountId: string | null;
+    proRataCasualHours?: number | null;
+    proRataCasualUnit?: "hour" | "day" | null;
+    proRataCasualPeriod?: "week" | "fortnight" | "month" | null;
+    salarySacrificeAmount?: number | null;
+    salarySacrificeFrequency?: PayFrequency | null;
+    voluntarySuperAmount?: number | null;
 }
 export interface Employment extends Omit<EmploymentInput, "employer"> {
     links?: { account: RecordLink | null; employer: RecordLink | null };

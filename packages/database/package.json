@@ -4,6 +4,7 @@
     "main": "./index.ts",
     "types": "./index.ts",
     "scripts": {
+        "test:employment-planning": "tsx --conditions=react-server tests/employment-planning.integration.ts",
         "typecheck:merchants": "tsc --project tsconfig.merchants.json --noEmit --emitDeclarationOnly false",
         "test:merchant-rules": "tsx --conditions=react-server tests/merchant-rules.integration.ts",
         "test:merchant-cooldown": "tsx --conditions=react-server tests/merchant-cooldown.integration.ts",

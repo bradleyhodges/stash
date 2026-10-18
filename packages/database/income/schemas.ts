@@ -45,6 +45,7 @@ const employmentFields = {
         "subcontractor",
         "temp",
         "intern",
+        "self_employed",
         "other",
     ]),
     status: z.enum([
@@ -74,10 +75,76 @@ const employmentFields = {
     superPercent: percent.nullable(),
     claimTaxFreeThreshold: z.boolean(),
     linkedAccountId: id.nullable(),
+    proRataCasualHours: z
+        .number()
+        .finite()
+        .min(0)
+        .max(558)
+        .multipleOf(0.1)
+        .nullable()
+        .optional(),
+    proRataCasualUnit: z.enum(["hour", "day"]).nullable().optional(),
+    proRataCasualPeriod: z
+        .enum(["week", "fortnight", "month"])
+        .nullable()
+        .optional(),
+    salarySacrificeAmount: amount.positive().nullable().optional(),
+    salarySacrificeFrequency: z
+        .enum(["m", "x2m", "2m", "w", "2w", "4w"])
+        .nullable()
+        .optional(),
+    voluntarySuperAmount: amount.positive().nullable().optional(),
 };
 export const employmentInputSchema = z
     .strictObject({ ...employmentFields, employer: employerInputSchema })
     .superRefine((value, context) => {
+        for (const group of [
+            ["proRataCasualHours", "proRataCasualUnit", "proRataCasualPeriod"],
+            ["salarySacrificeAmount", "salarySacrificeFrequency"],
+        ] as const) {
+            if (!group.some((field) => value[field] !== undefined)) continue;
+            for (const field of group)
+                if (value[field] === undefined)
+                    context.addIssue({
+                        code: "custom",
+                        path: [field],
+                        message:
+                            "Include all fields when updating or clearing this plan.",
+                    });
+        }
+        const proRata = [
+            value.proRataCasualHours,
+            value.proRataCasualUnit,
+            value.proRataCasualPeriod,
+        ];
+        if (proRata.some((entry) => entry != null)) {
+            for (const field of [
+                "proRataCasualHours",
+                "proRataCasualUnit",
+                "proRataCasualPeriod",
+            ] as const)
+                if (value[field] == null)
+                    context.addIssue({
+                        code: "custom",
+                        path: [field],
+                        message:
+                            "Enter the hours or days, unit, and period together.",
+                    });
+        }
+        if (
+            (value.salarySacrificeAmount != null) !==
+            (value.salarySacrificeFrequency != null)
+        )
+            context.addIssue({
+                code: "custom",
+                path: [
+                    value.salarySacrificeAmount == null
+                        ? "salarySacrificeAmount"
+                        : "salarySacrificeFrequency",
+                ],
+                message:
+                    "Enter a salary sacrifice amount and frequency together.",
+            });
         for (const field of ["endDate", "resignDate"] as const)
             if (value[field] && value[field] < value.startDate)
                 context.addIssue({
