@@ -12,6 +12,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGripVertical, IconPlus, IconX } from "@tabler/icons-react";
 import type { RuleConditionRow } from "@/lib/transactions/rule-conditions";
+import { FieldError, useFieldBinding } from "../forms/form-state";
 import { SelectField } from "../forms/select-field";
 
 export function ConditionRow({
@@ -35,6 +36,17 @@ export function ConditionRow({
     onAdd: () => void;
     onRemove: () => void;
 }) {
+    const binding = useFieldBinding({
+        name: `condition-${row.id}`,
+        label: `Condition ${index + 1}`,
+        value: row.phrase,
+        required: true,
+        validate: (value) =>
+            String(value).trim().length < 2
+                ? "Use at least 2 characters."
+                : undefined,
+    });
+    const errorId = `condition-${row.id}-error`;
     const { ref, handleRef, isDragging } = useSortable({
         id: row.id,
         index,
@@ -85,44 +97,57 @@ export function ConditionRow({
                     </SelectField>
                 )}
             </div>
-            <InputGroup className="h-11 min-w-0 flex-1 bg-background">
-                <InputGroupInput
-                    data-condition-input={row.id}
-                    aria-label={`Condition ${index + 1}`}
-                    aria-describedby={helpId}
-                    name={index === 0 ? "pattern" : `condition-${index + 1}`}
-                    value={row.phrase}
-                    onChange={(event) =>
-                        onChange({ phrase: event.target.value })
-                    }
-                    minLength={2}
-                    maxLength={160}
-                    required
-                    placeholder="e.g. electricity provider"
-                    className="h-full text-base"
-                />
-                <InputGroupAddon align="inline-end" className="gap-0">
-                    <InputGroupButton
-                        size="icon-sm"
-                        aria-label={`Add condition after ${index + 1}`}
-                        title="Add condition"
-                        disabled={count >= MAX_RULE_CONDITIONS}
-                        onClick={onAdd}
-                    >
-                        <IconPlus aria-hidden="true" />
-                    </InputGroupButton>
-                    {count > 1 && (
+            <div className="min-w-0 flex-1">
+                <InputGroup className="h-11 bg-background">
+                    <InputGroupInput
+                        ref={binding.ref}
+                        aria-invalid={binding.error ? true : undefined}
+                        onInput={(event) =>
+                            binding.change(event.currentTarget.value)
+                        }
+                        onBlur={binding.blur}
+                        data-condition-input={row.id}
+                        aria-label={`Condition ${index + 1}`}
+                        aria-describedby={[helpId, binding.error && errorId]
+                            .filter(Boolean)
+                            .join(" ")}
+                        name={
+                            index === 0 ? "pattern" : `condition-${index + 1}`
+                        }
+                        value={row.phrase}
+                        onChange={(event) =>
+                            onChange({ phrase: event.target.value })
+                        }
+                        minLength={2}
+                        maxLength={160}
+                        required
+                        placeholder="e.g. electricity provider"
+                        className="h-full text-base"
+                    />
+                    <InputGroupAddon align="inline-end" className="gap-0">
                         <InputGroupButton
                             size="icon-sm"
-                            aria-label={`Remove condition ${index + 1}`}
-                            title="Remove condition"
-                            onClick={onRemove}
+                            aria-label={`Add condition after ${index + 1}`}
+                            title="Add condition"
+                            disabled={count >= MAX_RULE_CONDITIONS}
+                            onClick={onAdd}
                         >
-                            <IconX aria-hidden="true" />
+                            <IconPlus aria-hidden="true" />
                         </InputGroupButton>
-                    )}
-                </InputGroupAddon>
-            </InputGroup>
+                        {count > 1 && (
+                            <InputGroupButton
+                                size="icon-sm"
+                                aria-label={`Remove condition ${index + 1}`}
+                                title="Remove condition"
+                                onClick={onRemove}
+                            >
+                                <IconX aria-hidden="true" />
+                            </InputGroupButton>
+                        )}
+                    </InputGroupAddon>
+                </InputGroup>
+                <FieldError id={errorId} message={binding.error} />
+            </div>
         </li>
     );
 }

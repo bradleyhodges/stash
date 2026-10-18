@@ -14,7 +14,7 @@ import { ViewTabsList, ViewTabsPanel } from "../../wealth/shared/view-tabs";
 import { BonusFields } from "./bonus-fields";
 import { EmployerFields } from "./employer-fields";
 import { EmployerLogo } from "./employer-logo";
-import { readEmployment } from "./input";
+import { readEmployment, validateEmployment } from "./input";
 import {
     type EmploymentDialogSection,
     employmentDialogSections,
@@ -79,13 +79,15 @@ export function EmploymentForm({
                           },
                 );
             }}
+            validate={(form) => validateEmployment(form, employer)}
+            onOpen={() => setSection("employer")}
             tabsConfig={{
                 value: section,
                 onValueChange: setSection,
             }}
             tabsList={
                 <ViewTabsList
-                    label={"Add budget item"}
+                    label="Employment details"
                     items={Object.entries(employmentDialogSections).map(
                         ([key, label]) => ({
                             value: key,
@@ -93,7 +95,7 @@ export function EmploymentForm({
                         }),
                     )}
                     className="z-10 flex h-10.5 shrink-0"
-                    noScroller={true}
+                    triggerClassName="px-3 sm:px-6"
                 />
             }
             fieldsetClassName="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"

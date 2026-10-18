@@ -53,6 +53,20 @@ function displayDate(value: string): string {
     return calendarDate(value) ? value.split("-").reverse().join("/") : "";
 }
 
+function dateError(
+    text: string,
+    min: DateInputProps["min"],
+    max: DateInputProps["max"],
+): string {
+    const iso = dateFromDisplay(text);
+    if (text && !iso) return "Enter a valid date as DD/MM/YYYY.";
+    if (iso && typeof min === "string" && iso < min)
+        return `Choose ${displayDate(min)} or later.`;
+    if (iso && typeof max === "string" && iso > max)
+        return `Choose ${displayDate(max)} or earlier.`;
+    return "";
+}
+
 type DateInputProps = Pick<
     ComponentProps<typeof Input>,
     | "id"
@@ -66,9 +80,12 @@ type DateInputProps = Pick<
     | "max"
     | "className"
     | "aria-describedby"
+    | "aria-invalid"
 > & {
     label: string;
     onValueChange?: (value: string) => void;
+    onDraftChange?: (value: string) => void;
+    inputRef?: (node: HTMLInputElement | null) => void;
     calendarProps?: ComponentProps<typeof Calendar>;
 };
 
@@ -82,6 +99,8 @@ export function DateInput({
     label,
     className,
     onValueChange,
+    onDraftChange,
+    inputRef,
     calendarProps,
     ...props
 }: DateInputProps) {
@@ -98,8 +117,9 @@ export function DateInput({
         (node: HTMLInputElement | null) => {
             input.current = node;
             maskRef(node);
+            inputRef?.(node);
         },
-        [maskRef],
+        [maskRef, inputRef],
     );
     const iso = dateFromDisplay(text);
     const minimum = typeof min === "string" ? calendarDate(min) : undefined;
@@ -114,20 +134,14 @@ export function DateInput({
     }, [value]);
 
     useEffect(() => {
-        const error =
-            text && !iso
-                ? "Enter a valid date as DD/MM/YYYY."
-                : iso && typeof min === "string" && iso < min
-                  ? `Choose ${displayDate(min)} or later.`
-                  : iso && typeof max === "string" && iso > max
-                    ? `Choose ${displayDate(max)} or earlier.`
-                    : "";
-        input.current?.setCustomValidity(error);
-    }, [text, iso, min, max]);
+        input.current?.setCustomValidity(dateError(text, min, max));
+    }, [text, min, max]);
 
     function update(next: string) {
         setText(next);
         const nextIso = dateFromDisplay(next);
+        input.current?.setCustomValidity(dateError(next, min, max));
+        onDraftChange?.(next);
         // Do not publish an incomplete date to query filters or calculations.
         if (!next || nextIso) {
             lastPublished.current = nextIso;

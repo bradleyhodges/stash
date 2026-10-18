@@ -40,7 +40,7 @@ vi.mock("@/lib/notifications/push", () => ({
     registerPush: api.registerPush,
     unsubscribeCurrentPush: api.unsubscribeCurrentPush,
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), promise: vi.fn() } }));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -135,7 +135,7 @@ function button(name: string) {
 }
 function field(label: string) {
     const element = [...container.querySelectorAll("label")].find(
-        (item) => item.textContent === label,
+        (item) => item.textContent?.replace(/Optional$/, "").trim() === label,
     );
     const input = element && document.getElementById(element.htmlFor);
     if (!input) throw new Error(`Missing field: ${label}`);
@@ -204,11 +204,11 @@ describe("notification preferences", () => {
         await click("Discord (0)");
         await input(
             "Private channel webhook",
-            "https://discord.com/api/webhooks/replacement",
+            "https://discord.com/api/webhooks/123456789012345/test_webhook_token_123456789012345",
         );
         await submit();
         expect(api.mutate.mock.lastCall?.[0].discordWebhook).toBe(
-            "https://discord.com/api/webhooks/replacement",
+            "https://discord.com/api/webhooks/123456789012345/test_webhook_token_123456789012345",
         );
         await check("Remove saved webhook");
         await submit();
@@ -360,11 +360,11 @@ describe("application settings", () => {
             settings: admin.settings,
         });
         await input("Resend API key", "re_replacement");
-        await input("Auth token", "replacement-token");
+        await input("Auth token", "0123456789abcdef0123456789abcdef");
         await submit();
         expect(api.mutate.mock.lastCall?.[0]).toMatchObject({
             resendToken: "re_replacement",
-            twilioAuthToken: "replacement-token",
+            twilioAuthToken: "0123456789abcdef0123456789abcdef",
         });
         await click("Notification providers");
         await click("Remove saved email credentials");

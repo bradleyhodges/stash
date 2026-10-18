@@ -224,6 +224,7 @@ it("keeps failed edits open for retry and disables dismissal during a save", asy
 });
 
 it("discards changed preferences without saving", async () => {
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     const closed = vi.fn();
     await renderDialog(entry, "2026-10-14", closed);
     await act(async () => checkbox(1).click());

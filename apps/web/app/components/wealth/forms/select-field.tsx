@@ -37,6 +37,7 @@ import {
     useState,
 } from "react";
 import { InfoPopover } from "../shared/info-popover";
+import { FieldError, useFieldBinding } from "./form-state";
 
 type SelectFieldHelp = {
     label: string;
@@ -141,6 +142,40 @@ function renderChoice(
     );
 }
 
+function renderSelectedChoice(
+    items: Choice[],
+    renderItem?: (item: Choice) => ReactNode,
+) {
+    if (!renderItem && !items.some((item) => item.content ?? item.icon))
+        return undefined;
+    return (value: string | null) => {
+        const item = items.find((choice) => choice.value === value);
+        return item ? choiceNode(item, renderItem) : null;
+    };
+}
+
+function SelectMenu({
+    items,
+    groupLabel,
+    renderItem,
+}: {
+    items: Choice[];
+    groupLabel?: string;
+    renderItem?: (item: Choice) => ReactNode;
+}) {
+    const options = items.map((item) =>
+        renderChoice(item, renderItem, String(item.value)),
+    );
+    return groupLabel ? (
+        <SelectGroup>
+            <SelectLabel>{groupLabel}</SelectLabel>
+            {options}
+        </SelectGroup>
+    ) : (
+        options
+    );
+}
+
 /** Options feed the shared Select. Groups, separators, and other children stay in the menu. */
 function readSelectChildren(
     children: ReactNode,
@@ -194,6 +229,13 @@ export function TimezoneSelectField({
     const [_selectedValue, setSelectedValue] = useState<string | null>(
         value ?? null,
     );
+    const binding = useFieldBinding({
+        name: props.name,
+        label,
+        value: value ?? _selectedValue ?? defaultValue,
+        required: props.required,
+        disabled: props.disabled,
+    });
 
     const timezones = Intl.supportedValuesOf("timeZone");
 
@@ -249,16 +291,21 @@ export function TimezoneSelectField({
             </div>
 
             <Popover onOpenChange={setOpen} open={open}>
-                <PopoverTrigger
+                <div
                     data-slot="input-container"
                     className={cn(
                         "group relative h-9 w-full",
                         containerClassName,
                     )}
                 >
-                    <button
+                    <PopoverTrigger
+                        id={id}
+                        ref={binding.ref}
+                        aria-invalid={binding.error ? true : undefined}
+                        aria-describedby={
+                            binding.error ? `${id}-error` : undefined
+                        }
                         aria-expanded={open}
-                        aria-controls={id}
                         className={cn(
                             "peer group/select-trigger relative z-20 flex h-[inherit] w-full min-w-0 items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-input bg-white px-3.5 py-0 font-medium text-base text-black shadow-xs outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-9 data-[size=sm]:h-8 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:hover:bg-input/50 [&>svg:last-child]:hidden [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
                         )}
@@ -285,21 +332,21 @@ export function TimezoneSelectField({
                         <span aria-hidden="true">
                             <IconChevronDown className="size-4 shrink-0 opacity-50 transition-transform duration-200 group-aria-expanded/select-trigger:rotate-180 motion-reduce:transition-none" />
                         </span>
-                    </button>
+                    </PopoverTrigger>
 
                     <div
                         aria-hidden="true"
                         data-slot="input-border"
                         className="pointer-events-none absolute -inset-px z-10 select-none rounded-[15px] bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-aria-invalid:opacity-100"
                     />
-                </PopoverTrigger>
+                </div>
 
                 <PopoverContent
                     align="start"
                     side="bottom"
                     className="w-full min-w-(--radix-popper-anchor-width) min-w-fit border-input p-0!"
                     naked
-                    id={id}
+                    id={`${id}-options`}
                 >
                     <Command
                         filter={(value, search) => {
@@ -332,6 +379,7 @@ export function TimezoneSelectField({
                                                         : currentValue;
                                                 onValueChange?.(newValue);
                                                 setSelectedValue(newValue);
+                                                binding.change(newValue);
                                                 setOpen(false);
                                             }}
                                             value={itemValue}
@@ -361,6 +409,7 @@ export function TimezoneSelectField({
                     </Command>
                 </PopoverContent>
             </Popover>
+            <FieldError id={`${id}-error`} message={binding.error} />
         </div>
     );
 }
@@ -400,6 +449,14 @@ export function SelectField({
     );
 }
 
+function controlDescription(id: string, hint?: string, error?: string) {
+    return (
+        [hint && `${id}-hint`, error && `${id}-error`]
+            .filter(Boolean)
+            .join(" ") || undefined
+    );
+}
+
 export function ListSelectField({
     label,
     hint,
@@ -432,6 +489,15 @@ export function ListSelectField({
     rejectClassNames?: boolean;
 }) {
     const id = useId();
+    const [localValue, setLocalValue] = useState(props.defaultValue ?? null);
+    const value = props.value === undefined ? localValue : props.value;
+    const binding = useFieldBinding({
+        name: props.name,
+        label,
+        value,
+        required: props.required,
+        disabled: props.disabled,
+    });
 
     return (
         <div
@@ -465,6 +531,7 @@ export function ListSelectField({
             <Select<string | null>
                 items={items}
                 {...props}
+                value={value}
                 onValueChange={(value, details) => {
                     if (
                         value === null &&
@@ -474,11 +541,19 @@ export function ListSelectField({
                         return;
                     }
                     onValueChange?.(value, details);
+                    setLocalValue(value);
+                    binding.change(value ?? "");
                 }}
             >
                 <SelectTrigger
                     id={id}
-                    aria-describedby={hint ? `${id}-hint` : undefined}
+                    ref={binding.ref}
+                    aria-invalid={binding.error ? true : undefined}
+                    aria-describedby={controlDescription(
+                        id,
+                        hint,
+                        binding.error,
+                    )}
                     className={cn(
                         !rejectClassNames &&
                             "w-full min-w-0 bg-white font-medium text-base data-placeholder:text-muted-foreground",
@@ -488,45 +563,22 @@ export function ListSelectField({
                 >
                     {icon && icon}
                     <SelectValue>
-                        {renderItem ||
-                        items.some((item) => item.content ?? item.icon)
-                            ? (value: string | null) => {
-                                  const item = items.find(
-                                      (item) => item.value === value,
-                                  );
-                                  return item
-                                      ? choiceNode(item, renderItem)
-                                      : null;
-                              }
-                            : undefined}
+                        {renderSelectedChoice(items, renderItem)}
                     </SelectValue>
                 </SelectTrigger>
 
                 <SelectContent position="popper" className="min-w-fit p-1">
-                    {menu ??
-                        (groupLabel ? (
-                            <SelectGroup>
-                                <SelectLabel>{groupLabel}</SelectLabel>
-                                {items.map((item) =>
-                                    renderChoice(
-                                        item,
-                                        renderItem,
-                                        `${id}-${String(item.value)}`,
-                                    ),
-                                )}
-                            </SelectGroup>
-                        ) : (
-                            items.map((item) =>
-                                renderChoice(
-                                    item,
-                                    renderItem,
-                                    `${id}-${String(item.value)}`,
-                                ),
-                            )
-                        ))}
+                    {menu ?? (
+                        <SelectMenu
+                            items={items}
+                            groupLabel={groupLabel}
+                            renderItem={renderItem}
+                        />
+                    )}
                 </SelectContent>
             </Select>
 
+            <FieldError id={`${id}-error`} message={binding.error} />
             {hint && (
                 <p id={`${id}-hint`} className="mt-1 text-kumo-subtle text-xs">
                     {hint}

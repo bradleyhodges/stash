@@ -63,7 +63,7 @@ export function ReviewTransaction({
                 setBudgetItemId(row.budgetItemId ?? "");
                 setNote(row.note);
             }}
-            submitDisabled={!category}
+            submitDisabled={!categories.length && !initialCategory}
             description={`${row.merchant || row.description} · ${money(row.amount, row.currency)}`}
             trigger={
                 <Button

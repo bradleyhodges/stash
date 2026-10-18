@@ -1,5 +1,6 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { toast } from "sonner";
 import {
     afterEach,
     beforeAll,
@@ -58,6 +59,7 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -65,6 +67,7 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.restoreAllMocks();
 });
 
 function element<T extends HTMLElement>(selector: string): T {
@@ -74,6 +77,148 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 describe("guided wealth forms", () => {
+    it("clears an invalid date error as soon as the completed date is valid", async () => {
+        const save = vi.fn();
+        await act(async () =>
+            root.render(
+                <EntryDialog title="Edit date" initiallyOpen onSubmit={save}>
+                    <Field name="date" label="Date" type="date" required />
+                </EntryDialog>,
+            ),
+        );
+        const input = element<HTMLInputElement>(
+            'input[placeholder="DD/MM/YYYY"]',
+        );
+        await act(async () => {
+            input.value = "12/";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await act(async () =>
+            element<HTMLFormElement>("form").dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(input.getAttribute("aria-invalid")).toBe("true");
+        expect(save).not.toHaveBeenCalled();
+        await act(async () => {
+            input.value = "20/10/2026";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(input.getAttribute("aria-invalid")).toBeNull();
+    });
+
+    it("shows a saving promise and protects the dialog until the save finishes", async () => {
+        let finish!: () => void;
+        const save = vi.fn(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                }),
+        );
+        const promiseToast = vi.spyOn(toast, "promise");
+        await act(async () =>
+            root.render(
+                <EntryDialog
+                    title="Save record"
+                    initiallyOpen
+                    onSubmit={save}
+                    successMessage="Record saved"
+                >
+                    <Field
+                        name="name"
+                        label="Name"
+                        required
+                        defaultValue="Internet"
+                    />
+                </EntryDialog>,
+            ),
+        );
+        await act(async () =>
+            element<HTMLFormElement>("form").dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(element<HTMLFormElement>("form").getAttribute("aria-busy")).toBe(
+            "true",
+        );
+        expect(promiseToast).toHaveBeenCalledWith(
+            expect.any(Promise),
+            expect.objectContaining({ loading: "Saving…" }),
+        );
+        expect(
+            [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+                (button) => button.textContent === "Cancel",
+            )?.disabled,
+        ).toBe(true);
+        await act(async () =>
+            element<HTMLButtonElement>('[data-slot="dialog-close"]').click(),
+        );
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        const unload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(true);
+        await act(async () => finish());
+        expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
+        expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("validates required controls immediately and excludes disabled fieldsets", async () => {
+        const save = vi.fn();
+        await act(async () =>
+            root.render(
+                <EntryDialog
+                    title="Required fields"
+                    initiallyOpen
+                    onSubmit={save}
+                >
+                    <Field name="name" label="Name" required />
+                    <fieldset disabled>
+                        <Field
+                            name="inactive"
+                            label="Inactive setting"
+                            required
+                        />
+                    </fieldset>
+                </EntryDialog>,
+            ),
+        );
+        const form = element<HTMLFormElement>("form");
+        await act(async () =>
+            form.dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(save).not.toHaveBeenCalled();
+        expect(
+            element<HTMLInputElement>('input[name="name"]').getAttribute(
+                "aria-invalid",
+            ),
+        ).toBe("true");
+        expect(
+            element<HTMLInputElement>('input[name="inactive"]').getAttribute(
+                "aria-invalid",
+            ),
+        ).toBeNull();
+        await act(async () => {
+            const name = element<HTMLInputElement>('input[name="name"]');
+            name.value = "Internet";
+            name.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(
+            element<HTMLInputElement>('input[name="name"]').getAttribute(
+                "aria-invalid",
+            ),
+        ).toBeNull();
+        await act(async () =>
+            form.dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(save).toHaveBeenCalledTimes(1);
+    });
+
     it("opens a linked record directly and keeps one request key for retries", async () => {
         const save = vi.fn().mockRejectedValueOnce(new Error("Try again"));
         const opened = vi.fn();
@@ -177,6 +322,7 @@ describe("guided wealth forms", () => {
                 '[role="dialog"] button',
             ),
         ).find((button) => button.textContent === "Cancel");
+        vi.mocked(window.confirm).mockReturnValueOnce(true);
         await act(async () => cancel?.click());
         expect(closed).toHaveBeenCalledTimes(1);
         expect(unload.defaultPrevented).toBe(false);
@@ -197,7 +343,7 @@ describe("guided wealth forms", () => {
         date.value = "12/";
         expect(formSnapshot(form)).not.toBe(before);
     });
-    it("requires Cancel to dismiss changed fields and permits dismissal after reverting", async () => {
+    it("confirms changed fields and permits dismissal after reverting", async () => {
         await act(async () =>
             root.render(
                 <EntryDialog title="Edit bill" onSubmit={vi.fn()}>
@@ -226,7 +372,7 @@ describe("guided wealth forms", () => {
         expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
     });
 
-    it("allows Cancel to discard a dirty form", async () => {
+    it("allows Cancel to discard a dirty form after confirmation", async () => {
         await act(async () =>
             root.render(
                 <EntryDialog title="Edit bill" onSubmit={vi.fn()}>
@@ -256,6 +402,7 @@ describe("guided wealth forms", () => {
                 '[role="dialog"] button',
             ),
         ).find((button) => button.textContent === "Cancel");
+        vi.mocked(window.confirm).mockReturnValueOnce(true);
         await act(async () => cancel?.click());
         expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
     });

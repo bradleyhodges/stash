@@ -31,6 +31,7 @@ export function GeneralFields({
                     <FormGrid>
                         <Field
                             label="Application name"
+                            name="title"
                             required
                             maxLength={60}
                             value={settings.title}
@@ -40,6 +41,7 @@ export function GeneralFields({
                         />
                         <Field
                             label="Application URL"
+                            name="applicationUrl"
                             type="url"
                             value={settings.applicationUrl}
                             onChange={(event) =>
@@ -66,6 +68,7 @@ export function GeneralFields({
                     <FormGrid>
                         <TimezoneSelectField
                             label="Default delivery time zone"
+                            name="timezone"
                             value={settings.timezone}
                             onValueChange={(value) =>
                                 onChange({ timezone: value })
@@ -75,6 +78,7 @@ export function GeneralFields({
                         <NumberField
                             decimals={0}
                             label="Day of the month"
+                            name="digestDay"
                             min={1}
                             max={28}
                             value={settings.digestDay}
@@ -93,6 +97,7 @@ export function GeneralFields({
                         <NumberField
                             decimals={0}
                             label="Delivery hour (0–23)"
+                            name="digestHour"
                             min={0}
                             max={23}
                             value={settings.digestHour}
@@ -119,6 +124,7 @@ export function GeneralFields({
                     <FormGrid>
                         <TimezoneSelectField
                             label="Default delivery time zone"
+                            name="timezone"
                             value={settings.timezone}
                             onValueChange={(value) =>
                                 onChange({ timezone: value })
@@ -128,6 +134,7 @@ export function GeneralFields({
                         <NumberField
                             decimals={0}
                             label="Day of the month"
+                            name="digestDay"
                             min={1}
                             max={28}
                             value={settings.digestDay}
@@ -146,6 +153,7 @@ export function GeneralFields({
                         <NumberField
                             decimals={0}
                             label="Delivery hour (0–23)"
+                            name="digestHour"
                             min={0}
                             max={23}
                             value={settings.digestHour}

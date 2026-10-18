@@ -16,6 +16,7 @@ export function SmsProviderFields({
             <FormGrid>
                 <Field
                     label="Account SID"
+                    name="twilioAccountSid"
                     value={settings.twilioAccountSid}
                     onChange={(event) =>
                         onChange({ twilioAccountSid: event.target.value })
@@ -24,6 +25,7 @@ export function SmsProviderFields({
                 />
                 <Field
                     label="Sending number"
+                    name="twilioFrom"
                     type="tel"
                     value={settings.twilioFrom}
                     onChange={(event) =>
@@ -34,6 +36,7 @@ export function SmsProviderFields({
                 />
                 <Field
                     label="Auth token"
+                    name="twilioAuthToken"
                     type="password"
                     autoComplete="off"
                     value={credentials.twilio}

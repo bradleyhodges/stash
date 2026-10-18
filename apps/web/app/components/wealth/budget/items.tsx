@@ -36,6 +36,7 @@ import {
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
+import { ValidatedForm } from "../forms/validated-form";
 import { SectionDescription, SectionTitle } from "../shared/section";
 import { BudgetSavings } from "./allocation-list";
 import { BudgetBulkActions } from "./bulk-actions";
@@ -234,12 +235,9 @@ export function BudgetItems({
                         role="region"
                         aria-label="Budget table, scroll for more columns"
                     >
-                        <form
+                        <ValidatedForm
                             id="budget-items-form"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                void editor.save();
-                            }}
+                            onSubmit={() => editor.save()}
                         >
                             <fieldset
                                 disabled={editor.saving}
@@ -405,7 +403,7 @@ export function BudgetItems({
                                     ))}
                                 </table>
                             </fieldset>
-                        </form>
+                        </ValidatedForm>
 
                         {!groups.length && (
                             <div className="space-y-2 px-6 py-10 text-center">

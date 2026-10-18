@@ -18,7 +18,9 @@ import {
 import { Input } from "@repo/design-system/components/input";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "cn";
-import { ZodError } from "zod";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { FieldError } from "@/app/components/wealth/forms/form-state";
 
 export const LoginForm = ({
     className,
@@ -27,25 +29,50 @@ export const LoginForm = ({
 }: React.ComponentProps<"div"> & {
     callbackUrl: string;
 }) => {
-    const credentialsAction = (formData: FormData) => {
-        const username = formData.get("username");
-        const password = formData.get("password");
-
-        try {
-            const credentials = signInSchema.parse({ username, password });
-            void signIn("credentials", {
+    const form = useForm<{ username: string; password: string }>({
+        defaultValues: { username: "", password: "" },
+        resolver: (values) => {
+            const result = signInSchema.safeParse(values);
+            return result.success
+                ? { values: result.data, errors: {} }
+                : {
+                      values: {},
+                      errors: Object.fromEntries(
+                          result.error.issues.map((issue) => [
+                              issue.path[0],
+                              { type: "validate", message: issue.message },
+                          ]),
+                      ),
+                  };
+        },
+    });
+    const credentialsAction = form.handleSubmit(async (credentials) => {
+        const promise = (async () => {
+            const result = await signIn("credentials", {
                 username: credentials.username,
                 password: credentials.password,
                 callbackUrl,
+                redirect: false,
             });
-        } catch (error) {
-            if (error instanceof ZodError) {
-                console.error(error.format());
-                return;
-            }
-            throw error;
+            if (!result?.ok || result.error)
+                throw new Error(
+                    "Unable to sign in. Check your username and password.",
+                );
+            window.location.assign(result.url ?? callbackUrl);
+        })();
+        toast.promise(promise, {
+            loading: "Signing in…",
+            success: "Signed in",
+            error: "Unable to sign in. Check your username and password.",
+        });
+        try {
+            await promise;
+        } catch {
+            form.setError("root", {
+                message: "Unable to sign in. Check your username and password.",
+            });
         }
-    };
+    });
 
     return (
         <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -60,7 +87,7 @@ export const LoginForm = ({
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <form action={credentialsAction}>
+                    <form noValidate onSubmit={credentialsAction}>
                         <input
                             type="hidden"
                             name="callbackUrl"
@@ -73,10 +100,24 @@ export const LoginForm = ({
                                 </FieldLabel>
                                 <Input
                                     id="username"
-                                    name="username"
+                                    {...form.register("username")}
                                     type="text"
                                     placeholder="jsmith"
                                     required
+                                    aria-invalid={Boolean(
+                                        form.formState.errors.username,
+                                    )}
+                                    aria-describedby={
+                                        form.formState.errors.username
+                                            ? "username-error"
+                                            : undefined
+                                    }
+                                />
+                                <FieldError
+                                    id="username-error"
+                                    message={
+                                        form.formState.errors.username?.message
+                                    }
                                 />
                             </Field>
                             <Field>
@@ -93,14 +134,41 @@ export const LoginForm = ({
                                 </div>
                                 <Input
                                     id="password"
-                                    name="password"
+                                    {...form.register("password")}
                                     type="password"
                                     required
+                                    aria-invalid={Boolean(
+                                        form.formState.errors.password,
+                                    )}
+                                    aria-describedby={
+                                        form.formState.errors.password
+                                            ? "password-error"
+                                            : undefined
+                                    }
+                                />
+                                <FieldError
+                                    id="password-error"
+                                    message={
+                                        form.formState.errors.password?.message
+                                    }
                                 />
                             </Field>
 
                             <Field>
-                                <Button type="submit">Login</Button>
+                                <FieldError
+                                    id="login-error"
+                                    message={
+                                        form.formState.errors.root?.message
+                                    }
+                                />
+                                <Button
+                                    type="submit"
+                                    disabled={form.formState.isSubmitting}
+                                >
+                                    {form.formState.isSubmitting
+                                        ? "Signing in…"
+                                        : "Login"}
+                                </Button>
                                 {/* <FieldDescription className="text-center">
                                     Don&apos;t have an account?{" "}
                                     <a href="#">Sign up</a>

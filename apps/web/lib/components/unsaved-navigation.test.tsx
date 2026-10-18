@@ -368,10 +368,11 @@ describe("shared unsaved navigation", () => {
             matching?.querySelectorAll<HTMLButtonElement>("button") ?? [],
         ).find((node) => node.textContent === "Cancel");
         if (!cancel) throw new Error("Missing nested Cancel");
+        confirm.mockReturnValueOnce(true);
         await act(async () => cancel.click());
         expect(navigate("/accounts").defaultPrevented).toBe(false);
         expect(unload().defaultPrevented).toBe(false);
-        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(confirm).toHaveBeenCalledTimes(2);
     });
 
     it("observes uncontrolled edits and reverts without requiring a React render", async () => {

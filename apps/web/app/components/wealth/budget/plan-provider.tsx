@@ -18,6 +18,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { toast } from "sonner";
 import {
     applyBudgetBulkAction,
     type BudgetBulkAction,
@@ -285,10 +286,22 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             setSaving(true);
             setError(null);
             try {
-                const result = await saveCommand({
+                const promise = saveCommand({
                     ...payload,
                     requestId: request.current.id,
                 });
+                toast.promise(promise, {
+                    loading: "Saving budget…",
+                    success: (result) =>
+                        result && "failures" in result && result.failures.length
+                            ? "Some budget changes still need attention"
+                            : "Budget saved",
+                    error: (failure: unknown) =>
+                        failure instanceof Error
+                            ? failure.message
+                            : "Your budget could not be saved. Try again.",
+                });
+                const result = await promise;
                 setColumns(draft.visibleColumns);
                 if (result && "failures" in result && result.failures.length) {
                     setDraft(rebaseBudgetDraft(draft, result));
@@ -330,11 +343,17 @@ function useBudgetEditSession(query: ReturnType<typeof useBudgetPlan>) {
             setSavingColumns(true);
             setError(null);
             try {
-                await saveCommand({
+                const promise = saveCommand({
                     action: "preferences.save",
                     requestId: crypto.randomUUID(),
                     visibleColumns: next,
                 });
+                toast.promise(promise, {
+                    loading: "Saving columns…",
+                    success: "Columns saved",
+                    error: "Column preferences could not be saved.",
+                });
+                await promise;
                 setColumns(next);
             } catch (failure) {
                 setError(

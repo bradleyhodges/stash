@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { DateSelection } from "@/lib/transactions/date-range";
 import type { TransactionState } from "@/lib/transactions/types";
 import { Field } from "../forms/field";
+import { ValidatedForm } from "../forms/validated-form";
 import { AccountLabel } from "../shared/account-label";
 import { TransactionDateFilter } from "./date-filter";
 import { TransactionExport } from "./export";
@@ -37,10 +38,9 @@ export function TransactionFilters({
     return (
         <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end gap-3">
-                <form
+                <ValidatedForm
                     className="flex min-w-60 flex-1 items-end gap-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
+                    onSubmit={() => {
                         apply({ search: search.trim() });
                     }}
                 >
@@ -62,7 +62,7 @@ export function TransactionFilters({
                         icon={<IconSearch />}
                         shape="square"
                     />
-                </form>
+                </ValidatedForm>
                 <TransactionSelectionFilter
                     label="Accounts"
                     options={(data?.accounts ?? []).map((account) => ({

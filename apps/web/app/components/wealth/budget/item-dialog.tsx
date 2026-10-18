@@ -25,7 +25,6 @@ import {
     IconPencil,
     IconPlus,
 } from "@tabler/icons-react";
-import dayjs from "dayjs";
 import { type ReactElement, useEffect, useState } from "react";
 import { env } from "@/env";
 import Link from "@/lib/link";
@@ -392,7 +391,6 @@ export function BudgetItemDialog({
                                         onValueChange={(nextDue) =>
                                             updateBudget({ nextDue })
                                         }
-                                        min={dayjs().format("YYYY-MM-DD")}
                                     />
                                 </FormGrid>
                             </>

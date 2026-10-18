@@ -18,6 +18,9 @@ import type { Employment, IncomeReceipts, IncomeState } from "../income/types";
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
+vi.mock("@repo/design-system/branding/stripe/logo@black.svg", () => ({
+    default: { src: "/stripe-test.svg", width: 468, height: 222 },
+}));
 const hooks = vi.hoisted(() => ({
     config: vi.fn(),
     receipts: vi.fn(),
@@ -119,6 +122,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(window, "confirm").mockReturnValue(false);
     window.history.replaceState(null, "", "/income");
     hooks.config.mockImplementation((page = 1) => ({
         data: incomeState(page),
@@ -138,6 +142,7 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.restoreAllMocks();
 });
 function button(text: string) {
     const match = [
@@ -163,7 +168,119 @@ async function choose(label: string, value: string) {
     await act(async () => option.click());
 }
 
+async function enter(label: string, value: string) {
+    const input = select(label) as HTMLInputElement;
+    await act(async () => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+}
+
+async function tabSection(value: string) {
+    const tab = [
+        ...document.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ].find((node) => node.textContent?.startsWith(value));
+    if (!tab) throw new Error(`Missing tab ${value}`);
+    await act(async () => tab.click());
+    return tab;
+}
+
+async function submitEmployment() {
+    const form = document.querySelector("[role='dialog'] form");
+    if (!form) throw new Error("Missing employment form");
+    await act(async () =>
+        form.dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+}
+
 describe("Income composition", () => {
+    it("marks missing fields on every tab before submitting and clears errors as they are corrected", async () => {
+        await act(async () =>
+            root.render(<EmploymentForm state={incomeState()} />),
+        );
+        await act(async () => button("Add employment").click());
+        await submitEmployment();
+        expect(hooks.save).not.toHaveBeenCalled();
+        expect(select("Employer name").getAttribute("aria-invalid")).toBe(
+            "true",
+        );
+        expect(
+            document.querySelector('[role="tab"][aria-selected="true"]')
+                ?.textContent,
+        ).toContain("Employer1");
+        expect(
+            [...document.querySelectorAll('[role="tab"]')].find((node) =>
+                node.textContent?.startsWith("Pay2"),
+            ),
+        ).toBeTruthy();
+        await enter("Employer name", "Example employer");
+        expect(select("Employer name").hasAttribute("aria-invalid")).toBe(
+            false,
+        );
+        await tabSection("Pay");
+        await enter("Annual salary before tax", "100000");
+        await enter("Next pay date", "30/10/2026");
+        expect(
+            document.querySelectorAll('[data-slot="form-tab-errors"]'),
+        ).toHaveLength(0);
+        await tabSection("Employer");
+        await submitEmployment();
+        expect(hooks.save).toHaveBeenCalledTimes(1);
+        expect(hooks.save.mock.calls[0][0].employment).toMatchObject({
+            annualSalary: 100000,
+            nextPayDate: "2026-10-30",
+            netPay: null,
+        });
+        await act(async () =>
+            vi.waitFor(() => expect(window.location.pathname).toBe("/income")),
+        );
+    });
+
+    it("retains planning fields across tabs, confirms hidden edits, and discards only after approval", async () => {
+        await act(async () =>
+            root.render(<EmploymentForm state={incomeState()} />),
+        );
+        await act(async () => button("Add employment").click());
+        await choose("Employment type", "Part time");
+        await enter("Hours", "38");
+        await tabSection("Tax & Super");
+        await act(async () =>
+            select(
+                "I make salary sacrifice superannuation contributions",
+            ).click(),
+        );
+        await enter("Salary sacrifice super amount", "125.50");
+        await tabSection("Employer");
+        expect((select("Hours") as HTMLInputElement).value).toBe("38.0");
+        const unload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(true);
+        await act(async () => button("Cancel").click());
+        expect(window.confirm).toHaveBeenCalledWith(
+            "Discard your unsaved changes?",
+        );
+        expect(
+            document.querySelector('[role="dialog"][data-open]'),
+        ).not.toBeNull();
+        await tabSection("Tax & Super");
+        expect(
+            (select("Salary sacrifice super amount") as HTMLInputElement).value,
+        ).toBe("125.50");
+        vi.mocked(window.confirm).mockReturnValueOnce(true);
+        await act(async () => button("Cancel").click());
+        await act(async () =>
+            vi.waitFor(() => expect(window.location.pathname).toBe("/income")),
+        );
+        await act(async () => button("Add employment").click());
+        expect(select("Employment type").textContent).toContain("Full time");
+        await tabSection("Tax & Super");
+        expect(
+            document.querySelector('input[name="salarySacrificeAmount"]'),
+        ).toBeNull();
+        expect(hooks.save).not.toHaveBeenCalled();
+    });
     it("submits employer, regular pay and collapsed optional fields together with a request identity", async () => {
         const employment: Employment = {
             id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAV",
@@ -195,7 +312,14 @@ describe("Income composition", () => {
             superPercent: 12,
             claimTaxFreeThreshold: true,
             linkedAccountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            proRataCasualHours: 38,
+            proRataCasualUnit: "hour",
+            proRataCasualPeriod: "fortnight",
+            salarySacrificeAmount: 125.5,
+            salarySacrificeFrequency: "2w",
+            voluntarySuperAmount: 4000.25,
         };
+        employment.type = "part";
         await act(async () =>
             root.render(
                 <EmploymentForm
@@ -212,6 +336,11 @@ describe("Income composition", () => {
                 new Event("submit", { bubbles: true, cancelable: true }),
             ),
         );
+        expect(
+            [...document.querySelectorAll('[role="alert"]')].map(
+                (node) => node.textContent,
+            ),
+        ).toEqual([]);
         expect(hooks.save).toHaveBeenCalledWith({
             action: "employment.update",
             id: "employment_01ARZ3NDEKTSV4RRFFQ69G5FAV",
@@ -223,7 +352,7 @@ describe("Income composition", () => {
                     abn: "12345678901",
                     domain: "example.test",
                 },
-                type: "full",
+                type: "part",
                 status: "employed",
                 startDate: "2025-01-01",
                 resignDate: null,
@@ -242,6 +371,12 @@ describe("Income composition", () => {
                 superPercent: 12,
                 claimTaxFreeThreshold: true,
                 linkedAccountId: "account_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                proRataCasualHours: 38,
+                proRataCasualUnit: "hour",
+                proRataCasualPeriod: "fortnight",
+                salarySacrificeAmount: 125.5,
+                salarySacrificeFrequency: "2w",
+                voluntarySuperAmount: 4000.25,
             },
         });
     });
@@ -254,10 +389,10 @@ describe("Income composition", () => {
         expect(container.querySelectorAll("h1")).toHaveLength(1);
         await act(async () => button("Next").click());
         expect(hooks.config).toHaveBeenLastCalledWith(2, false);
-        await act(async () => button("Stripe").click());
+        await tabSection("Stripe");
         expect(hooks.config).toHaveBeenLastCalledWith(1, true);
         expect(container.textContent).toContain("Connect a Stripe account");
-        await act(async () => button("Rental income (60)").click());
+        await tabSection("Rental income");
         expect(hooks.config).toHaveBeenLastCalledWith(1, false);
     });
     it("keeps the heading and tabs available during initial failure and retries", async () => {

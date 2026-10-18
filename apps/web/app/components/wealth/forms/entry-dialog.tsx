@@ -17,19 +17,14 @@ import {
     createContext,
     type ReactElement,
     type ReactNode,
-    useCallback,
     useContext,
-    useEffect,
     useRef,
-    useState,
 } from "react";
-import { toast } from "sonner";
-import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
-import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
 import { Tabs } from "../shared/view-tabs";
 import { FormCurrency } from "./currency-context";
-import { formSnapshot, useDiscardFeedback } from "./discard-feedback";
 import motionStyles from "./form-motion.module.css";
+import { AppFormProvider, type FormValidation } from "./form-state";
+import { useEntrySession } from "./use-entry-session";
 
 const NestedDialog = createContext(false);
 
@@ -65,6 +60,7 @@ function EntryDialogBody({
 
             {/** biome-ignore lint/a11y/useValidAriaRole: fieldsets cannot be flex containers, so this is the next best thing available */}
             <div
+                inert={pending}
                 aria-disabled={pending ? "true" : "false"}
                 role="fieldset"
                 className={cn(
@@ -126,6 +122,7 @@ export function EntryDialog({
     tabsConfig,
     tabsList,
     dialogClassName,
+    validate,
 }: {
     title: string | ReactNode;
     description?: ReactNode;
@@ -152,76 +149,39 @@ export function EntryDialog({
     tabsConfig?: ComponentProps<typeof Tabs>;
     tabsList?: ReactNode;
     dialogClassName?: string;
+    validate?: FormValidation;
 } & EntryDialogControl) {
-    const [open, setOpen] = useState(false);
-    const [pending, setPending] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const requestId = useRef("");
-    const openedInitially = useRef(false);
-    const dismissed = useRef(false);
     const popup = useRef<HTMLDivElement>(null);
-    const form = useRef<HTMLFormElement | null>(null);
-    const initialSnapshot = useRef<string | null>(null);
-    const feedback = useDiscardFeedback();
     const nested = useContext(NestedDialog);
-    const isDirty = () =>
-        !dismissed.current &&
-        Boolean(
-            dirty ||
-                (trackFormChanges &&
-                    form.current &&
-                    initialSnapshot.current !== null &&
-                    formSnapshot(form.current) !== initialSnapshot.current),
-        );
-    const begin = useCallback(() => {
-        dismissed.current = false;
-        requestId.current = crypto.randomUUID();
-        setError(null);
-        onOpen?.();
-        setOpen(true);
-    }, [onOpen]);
-    useEffect(() => {
-        if (!initiallyOpen || openedInitially.current) return;
-        openedInitially.current = true;
-        begin();
-    }, [initiallyOpen, begin]);
-    useUnsavedChanges(isDirty, open);
-    const [currency, setCurrency] = useState("AUD");
-    const readCurrency = useCallback((form: HTMLFormElement | null) => {
-        if (!form) return;
-        const value = String(new FormData(form).get("currency") ?? "AUD");
-        if (/^[A-Z]{3}$/.test(value)) setCurrency(value);
-    }, []);
-    const attachForm = useCallback(
-        (node: HTMLFormElement | null) => {
-            form.current = node;
-            readCurrency(node);
-            if (node) {
-                initialSnapshot.current = formSnapshot(node);
-                queueMicrotask(() => {
-                    if (form.current === node)
-                        initialSnapshot.current = formSnapshot(node);
-                });
-            }
-        },
-        [readCurrency],
-    );
-    const closeDialog = () => {
-        feedback.stop();
-        dismissed.current = true;
-        setOpen(false);
-        onClose?.();
-    };
-    const route = useDialogUrl({
+    const {
+        appForm,
+        open,
+        pending,
+        error,
+        session,
+        currency,
+        feedback,
+        saving,
+        setOpen,
+        begin,
+        route,
+        requestClose,
+        attachForm,
+        readCurrency,
+        submit,
+    } = useEntrySession({
+        dirty,
+        trackFormChanges,
+        initiallyOpen,
+        onOpen,
+        onClose,
+        onSubmit,
+        submitDisabled,
+        successMessage,
+        validate,
         url: nested ? false : url,
         returnUrl,
-        onOpen: begin,
-        onClose: closeDialog,
     });
-    const close = () => {
-        closeDialog();
-        route.close();
-    };
 
     const dialogBody = (
         <EntryDialogBody
@@ -238,157 +198,141 @@ export function EntryDialog({
     );
 
     return (
-        <Dialog
-            handle={handle}
-            open={open}
-            onOpenChange={(next, details) => {
-                if (pending) return;
-                if (
-                    !next &&
-                    escapeDismissDisabled &&
-                    details.reason === "escape-key"
-                ) {
-                    details.cancel();
-                    details.allowPropagation();
-                    return;
-                }
-                if (next && !open) {
-                    route.open();
-                    begin();
-                    return;
-                }
-                if (!next && isDirty()) {
-                    details.cancel();
-                    feedback.signal();
-                    return;
-                }
-                if (!next) {
-                    close();
-                    return;
-                }
-                setOpen(next);
-            }}
-        >
-            {!handle && !initiallyOpen && (
-                <DialogTrigger
-                    render={
-                        trigger ?? (
-                            <Button
-                                variant="primary"
-                                icon={<IconPlus className="size-4" />}
-                            >
-                                {title}
-                            </Button>
-                        )
+        <AppFormProvider form={appForm}>
+            <Dialog
+                handle={handle}
+                open={open}
+                onOpenChange={(next, details) => {
+                    if (saving.current) {
+                        details.cancel();
+                        return;
                     }
-                />
-            )}
-            <DialogContent
-                ref={popup}
-                finalFocus={finalFocus}
-                initialFocus={(interaction) => {
-                    // Preserve Base UI's touch behaviour: do not open the virtual keyboard.
-                    if (interaction === "touch") return true;
-                    return (
-                        Array.from(
-                            popup.current?.querySelectorAll<HTMLElement>(
-                                'input:not([type="hidden"]):not([tabindex="-1"]):not(:disabled), textarea:not(:disabled), button[role="combobox"]:not(:disabled)',
-                            ) ?? [],
-                        ).find(
-                            (control) =>
-                                !control.closest(
-                                    "[hidden], [inert], [data-closed]",
-                                ) &&
-                                control.getAttribute("aria-hidden") !== "true",
-                        ) ?? true
-                    );
+                    if (
+                        !next &&
+                        escapeDismissDisabled &&
+                        details.reason === "escape-key"
+                    ) {
+                        details.cancel();
+                        details.allowPropagation();
+                        return;
+                    }
+                    if (next && !open) {
+                        route.open();
+                        begin();
+                        return;
+                    }
+                    if (!next) {
+                        details.cancel();
+                        requestClose();
+                        return;
+                    }
+                    setOpen(next);
                 }}
-                className={cn(
-                    "flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 motion-reduce:animate-none sm:max-w-2xl",
-                    dialogClassName,
-                )}
             >
-                <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
-                    <DialogTitle className="font-semibold text-[16px]">
-                        {title}
-                    </DialogTitle>
-
-                    {description && (
-                        <DialogDescription>{description}</DialogDescription>
-                    )}
-                </DialogHeader>
-
-                <form
-                    ref={attachForm}
-                    onChange={(event) => readCurrency(event.currentTarget)}
-                    aria-busy={pending}
-                    onSubmit={async (event) => {
-                        event.preventDefault();
-                        // React events cross portal boundaries; nested dialogs save independently.
-                        event.stopPropagation();
-                        if (pending || submitDisabled) return;
-                        const data = new FormData(event.currentTarget);
-                        setPending(true);
-                        setError(null);
-                        try {
-                            const result = await onSubmit(
-                                data,
-                                requestId.current,
-                            );
-                            if (result === false) return;
-                            close();
-                            toast.success(successMessage);
-                        } catch (failure) {
-                            setError(
-                                failure instanceof Error
-                                    ? failure.message
-                                    : "Unable to save. Please try again.",
-                            );
-                        } finally {
-                            setPending(false);
+                {!handle && !initiallyOpen && (
+                    <DialogTrigger
+                        render={
+                            trigger ?? (
+                                <Button
+                                    variant="primary"
+                                    icon={<IconPlus className="size-4" />}
+                                >
+                                    {title}
+                                </Button>
+                            )
                         }
+                    />
+                )}
+                <DialogContent
+                    ref={popup}
+                    finalFocus={finalFocus}
+                    initialFocus={(interaction) => {
+                        // Preserve Base UI's touch behaviour: do not open the virtual keyboard.
+                        if (interaction === "touch") return true;
+                        return (
+                            Array.from(
+                                popup.current?.querySelectorAll<HTMLElement>(
+                                    'input:not([type="hidden"]):not([tabindex="-1"]):not(:disabled), textarea:not(:disabled), button[role="combobox"]:not(:disabled)',
+                                ) ?? [],
+                            ).find(
+                                (control) =>
+                                    !control.closest(
+                                        "[hidden], [inert], [data-closed]",
+                                    ) &&
+                                    control.getAttribute("aria-hidden") !==
+                                        "true",
+                            ) ?? true
+                        );
                     }}
-                    className="flex min-h-0 flex-1 flex-col"
-                >
-                    {tabsConfig ? (
-                        <Tabs
-                            value={tabsConfig.value}
-                            onValueChange={tabsConfig.onValueChange}
-                            className="flex min-h-0 flex-1 flex-col overflow-clip"
-                        >
-                            {dialogBody}
-                        </Tabs>
-                    ) : (
-                        dialogBody
+                    className={cn(
+                        "flex max-h-[90dvh] flex-col gap-0 overflow-clip p-0 motion-reduce:animate-none sm:max-w-2xl",
+                        dialogClassName,
                     )}
+                >
+                    <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+                        <DialogTitle className="font-semibold text-[16px]">
+                            {title}
+                        </DialogTitle>
 
-                    <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
-                        <Button
-                            ref={feedback.button}
-                            type="button"
-                            variant="secondary"
-                            disabled={pending}
-                            onClick={close}
-                            className={cn(
-                                "min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]",
-                                feedback.className,
-                            )}
-                        >
-                            Cancel
-                        </Button>
+                        {description && (
+                            <DialogDescription>{description}</DialogDescription>
+                        )}
+                    </DialogHeader>
 
-                        <Button
-                            type="submit"
-                            variant={buttonStyle}
-                            loading={pending}
-                            disabled={submitDisabled}
-                            className="min-h-10 min-w-24 justify-center motion-safe:transition-transform motion-safe:active:scale-[0.96]"
-                        >
-                            {pending ? "Saving…" : submitLabel}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+                    <form
+                        key={session}
+                        ref={attachForm}
+                        noValidate
+                        onChange={(event) => readCurrency(event.currentTarget)}
+                        aria-busy={pending}
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            // React events cross portal boundaries; nested dialogs save independently.
+                            event.stopPropagation();
+                            void submit(event);
+                        }}
+                        className="flex min-h-0 flex-1 flex-col"
+                    >
+                        {tabsConfig ? (
+                            <Tabs
+                                value={tabsConfig.value}
+                                onValueChange={tabsConfig.onValueChange}
+                                className="flex min-h-0 flex-1 flex-col overflow-clip"
+                            >
+                                {dialogBody}
+                            </Tabs>
+                        ) : (
+                            dialogBody
+                        )}
+
+                        <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
+                            <Button
+                                ref={feedback.button}
+                                type="button"
+                                variant="secondary"
+                                disabled={pending}
+                                onClick={requestClose}
+                                className={cn(
+                                    "min-h-10 motion-safe:transition-transform motion-safe:active:scale-[0.96]",
+                                    feedback.className,
+                                )}
+                            >
+                                Cancel
+                            </Button>
+
+                            <Button
+                                type="submit"
+                                variant={buttonStyle}
+                                loading={pending}
+                                disabled={submitDisabled}
+                                className="min-h-10 min-w-24 justify-center motion-safe:transition-transform motion-safe:active:scale-[0.96]"
+                            >
+                                {pending ? "Saving…" : submitLabel}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </AppFormProvider>
     );
 }

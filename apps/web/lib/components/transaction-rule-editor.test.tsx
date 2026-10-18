@@ -51,6 +51,7 @@ beforeAll(() => {
     });
 });
 beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     save.mockReset().mockResolvedValue(undefined);
     container = document.createElement("div");
     document.body.append(container);
@@ -59,6 +60,7 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.restoreAllMocks();
 });
 function element<T extends HTMLElement>(selector: string): T {
     const found = document.querySelector<T>(selector);
@@ -216,7 +218,7 @@ it("rejects incomplete phrases instead of dropping them and broadening a rule", 
     await submit();
     expect(save).not.toHaveBeenCalled();
     expect(element('[role="alert"]').textContent).toContain(
-        "Each condition needs",
+        "Condition 2 is required",
     );
     expect(
         document.querySelectorAll("input[data-condition-input]"),

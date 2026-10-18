@@ -65,25 +65,13 @@ export function EmployerFields({
     );
     const [proRataCasualFigure, setProRataCasualFigure] = useState<
         number | null
-    >(
-        // TODO: Implement this in the database and API
-        // employment?.proRataCasualHours ?? 38
-        38,
-    );
+    >(employment?.proRataCasualHours ?? null);
     const [proRataCasualUnit, setProRataCasualUnit] = useState<
         "hour" | "day" | null
-    >(
-        // TODO: Implement this in the database and API
-        // employment?.proRataCasualUnit ?? 38
-        "hour",
-    );
+    >(employment?.proRataCasualUnit ?? "hour");
     const [proRataCasualPeriod, setProRataCasualPeriod] = useState<
         "week" | "fortnight" | "month" | null
-    >(
-        // TODO: Implement this in the database and API
-        // employment?.proRataCasualPeriod ?? "week"
-        "fortnight",
-    );
+    >(employment?.proRataCasualPeriod ?? "fortnight");
     const proRataShare =
         proRataCasualFigure && proRataCasualUnit && proRataCasualPeriod
             ? proRataPercent(
@@ -173,7 +161,7 @@ export function EmployerFields({
                     defaultValue={employment?.startDate ?? today()}
                 />
 
-                {["resigned", "ended", "other"].includes(
+                {["resigned", "terminated", "other"].includes(
                     employmentStatus ?? "",
                 ) && (
                     <Field
@@ -222,7 +210,11 @@ export function EmployerFields({
                             showLabel={false}
                             value={proRataCasualFigure ?? ""}
                             onValueChange={(value) =>
-                                setProRataCasualFigure(Number(value) ?? 0)
+                                setProRataCasualFigure(
+                                    value === ""
+                                        ? null
+                                        : Number(value.replaceAll(",", "")),
+                                )
                             }
                             required={["part"].includes(employmentType)}
                             rejectClassNames={true}

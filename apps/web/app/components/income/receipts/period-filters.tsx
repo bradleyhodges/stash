@@ -5,6 +5,7 @@ import type { ReceiptPeriod } from "@/lib/income/receipt-view";
 import { incomeReceiptQuerySchema } from "@/lib/income/schemas";
 import { Field } from "../../wealth/forms/field";
 import { SelectField } from "../../wealth/forms/select-field";
+import { ValidatedForm } from "../../wealth/forms/validated-form";
 import { fieldText } from "../../wealth/forms/values";
 
 interface PeriodFiltersProps {
@@ -69,13 +70,11 @@ export function PeriodFilters({
                 )}
             </div>
             {period === "custom" && (
-                <form
+                <ValidatedForm
                     key={`${dates.from}:${dates.to}`}
                     className="space-y-2"
                     onChange={() => setDateError(null)}
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const form = new FormData(event.currentTarget);
+                    onSubmit={(form) => {
                         const nextDates = {
                             from: fieldText(form, "from"),
                             to: fieldText(form, "to"),
@@ -121,7 +120,7 @@ export function PeriodFilters({
                             {dateError}
                         </p>
                     )}
-                </form>
+                </ValidatedForm>
             )}
         </>
     );

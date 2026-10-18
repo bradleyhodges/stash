@@ -104,6 +104,7 @@ export function ChannelPanel({
                         <div className="max-w-xl space-y-3">
                             <Field
                                 label="Private channel webhook"
+                                name="discordWebhook"
                                 type="password"
                                 value={webhook}
                                 autoComplete="off"
@@ -129,6 +130,7 @@ export function ChannelPanel({
                         <div className="max-w-sm">
                             <Field
                                 label="Mobile number"
+                                name="phone"
                                 type="tel"
                                 value={prefs.phone}
                                 onChange={(event) =>

@@ -1,147 +1,119 @@
 "use client";
 
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Separator } from "@repo/design-system/components/separator";
 import { useId, useState } from "react";
 import type { Employment, PayFrequency } from "@/lib/income/types";
+import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { FormGrid } from "../../wealth/forms/form-layout";
-import { NumberField } from "../../wealth/forms/number-field";
+import { MoneyField, NumberField } from "../../wealth/forms/number-field";
 import { ListSelectField } from "../../wealth/forms/select-field";
 import { payFrequencies } from "../shared/pay-frequency";
 
 export function TaxFields({ employment }: { employment?: Employment }) {
-    const tftCheckboxId = useId();
-    const sssCheckboxId = useId();
-    const vscCheckboxId = useId();
-    const [superSalarySacrafice, setSuperSalarySacrafice] =
-        useState<boolean>(false);
-    const [superSalarySacraficeAmount, setSuperSalarySacraficeAmount] =
-        useState<number | null>(null);
-    const [superSalarySacraficeUnit, setSuperSalarySacraficeUnit] =
-        useState<PayFrequency | null>("2w");
-    const [
-        additionalVoluntarySuperannuation,
-        setAdditionalVoluntarySuperannuation,
-    ] = useState<boolean>(false);
-    const [
-        additionalVoluntarySuperannuationAmount,
-        setAdditionalVoluntarySuperannuationAmount,
-    ] = useState<number | null>(null);
+    const id = useId();
+    const [salarySacrifice, setSalarySacrifice] = useState(
+        employment?.salarySacrificeAmount != null,
+    );
+    const [voluntarySuper, setVoluntarySuper] = useState(
+        employment?.voluntarySuperAmount != null,
+    );
+    const [frequency, setFrequency] = useState<PayFrequency>(
+        employment?.salarySacrificeFrequency ??
+            employment?.payFrequency ??
+            "2w",
+    );
 
     return (
         <>
             <label
-                htmlFor={`${tftCheckboxId}-1`}
+                htmlFor={`${id}-threshold`}
                 className="flex cursor-pointer items-center gap-2 text-sm"
             >
-                <Checkbox
-                    id={`${tftCheckboxId}-1`}
+                <FormCheckbox
+                    id={`${id}-threshold`}
                     name="claimTaxFreeThreshold"
+                    label="Claim the tax-free threshold"
                     defaultChecked={employment?.claimTaxFreeThreshold ?? true}
                 />
                 Claim the tax-free threshold with this employer
             </label>
-
             <label
-                htmlFor={`${sssCheckboxId}-1`}
+                htmlFor={`${id}-sacrifice`}
                 className="flex cursor-pointer items-center gap-2 text-sm"
             >
-                <Checkbox
-                    id={`${sssCheckboxId}-1`}
-                    name="superSalarySacrafice"
-                    checked={superSalarySacrafice}
-                    onCheckedChange={setSuperSalarySacrafice}
+                <FormCheckbox
+                    id={`${id}-sacrifice`}
+                    name="salarySacrificeEnabled"
+                    label="Salary sacrifice contributions"
+                    checked={salarySacrifice}
+                    onCheckedChange={setSalarySacrifice}
                 />
-                I make salary sacrafice superannuation contributions
+                I make salary sacrifice superannuation contributions
             </label>
-
             <label
-                htmlFor={`${vscCheckboxId}-1`}
+                htmlFor={`${id}-voluntary`}
                 className="flex cursor-pointer items-center gap-2 text-sm"
             >
-                <Checkbox
-                    id={`${vscCheckboxId}-1`}
-                    name="superSalarySacrafice"
-                    checked={additionalVoluntarySuperannuation}
-                    onCheckedChange={setAdditionalVoluntarySuperannuation}
+                <FormCheckbox
+                    id={`${id}-voluntary`}
+                    name="voluntarySuperEnabled"
+                    label="Voluntary super contributions"
+                    checked={voluntarySuper}
+                    onCheckedChange={setVoluntarySuper}
                 />
                 I make additional voluntary superannuation contributions through
                 this employer
             </label>
-
             <Separator />
-
             <NumberField
                 name="superPercent"
                 label="Employer super contributions"
                 suffix="%"
                 min="0"
                 max="100"
-                defaultValue={
-                    employment ? (employment.superPercent ?? "12.0") : "12.0"
-                }
+                defaultValue={employment?.superPercent ?? "12.0"}
                 forcedPrecision={1}
                 className="max-w-20 pr-8 normal-nums"
                 topLevelClassName="relative max-w-20"
             />
-
             <FormGrid>
-            {superSalarySacrafice && (
-                <>
-                    {/* TODO: Implement this in the database and API */}
-                    <NumberField
-                        name="superSalarySacrafice"
-                        label="Salary sacrafice super amount"
-                        value={superSalarySacraficeAmount ?? "0.00"}
-                        onValueChange={(value) =>
-                            setSuperSalarySacraficeAmount(Number(value) ?? 0)
-                        }
-                        required={superSalarySacrafice}
+                {salarySacrifice && (
+                    <MoneyField
+                        name="salarySacrificeAmount"
+                        label="Salary sacrifice super amount"
+                        defaultValue={employment?.salarySacrificeAmount ?? ""}
+                        min={0.01}
+                        required
                         forcedPrecision={2}
                         className="normal-nums"
-                        prefix="$"
                     >
                         <ListSelectField
-                            name="superSalarySacraficeUnit"
-                            label="Frequency"
+                            name="salarySacrificeFrequency"
+                            label="Contribution frequency"
                             showLabel={false}
-                            value={superSalarySacraficeUnit}
+                            value={frequency}
                             items={Object.entries(payFrequencies).map(
                                 ([value, label]) => ({ label, value }),
                             )}
                             onValueChange={(value) =>
-                                setSuperSalarySacraficeUnit(
-                                    value as PayFrequency,
-                                )
+                                setFrequency(value as PayFrequency)
                             }
-                            required={superSalarySacrafice}
+                            required
                             className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
                         />
-                    </NumberField>
-                </>
-            )}
-
-            {additionalVoluntarySuperannuation && (
-                <>
-                    {/* TODO: Implement this in the database and API */}
-                    <NumberField
-                        name="additionalVoluntarySuperannuationAmount"
+                    </MoneyField>
+                )}
+                {voluntarySuper && (
+                    <MoneyField
+                        name="voluntarySuperAmount"
                         label="Annual voluntary super contributions"
-                        value={
-                            additionalVoluntarySuperannuationAmount ?? "0.00"
-                        }
-                        onValueChange={(value) =>
-                            setAdditionalVoluntarySuperannuationAmount(
-                                Number(value) ?? 0,
-                            )
-                        }
-                        required={additionalVoluntarySuperannuation}
+                        defaultValue={employment?.voluntarySuperAmount ?? ""}
+                        min={0.01}
+                        required
                         forcedPrecision={2}
                         className="normal-nums"
-                        prefix="$"
                     />
-                </>
-            )}
+                )}
             </FormGrid>
         </>
     );

@@ -6,10 +6,17 @@ import {
     type Channel,
     channels,
     type EventType,
+    notificationCommand,
     preferencesSchema,
 } from "@repo/notifications/schemas";
 import type { UserNotificationState } from "@repo/notifications/store";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
+import {
+    AppFormProvider,
+    focusFormError,
+    useAppForm,
+} from "../../wealth/forms/form-state";
+import { schemaErrors } from "../../wealth/forms/schema-errors";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import { ViewTabsList } from "../../wealth/shared/view-tabs";
 import { channelDetails } from "../shared/channel-details";
@@ -44,8 +51,27 @@ export function PreferencesForm({
                 ? [...prefs[channel], event]
                 : prefs[channel].filter((item) => item !== event),
         });
-    async function save(event: FormEvent) {
-        event.preventDefault();
+    const command = () => ({
+        action: "preferences",
+        version: state.version,
+        preferences: prefs,
+        ...(clearWebhook
+            ? { discordWebhook: "" }
+            : webhook
+              ? { discordWebhook: webhook }
+              : {}),
+    });
+    const form = useAppForm(() =>
+        Object.fromEntries(
+            Object.entries(schemaErrors(notificationCommand, command())).map(
+                ([name, message]) => [
+                    name.replace(/^preferences\./, ""),
+                    message,
+                ],
+            ),
+        ),
+    );
+    async function save() {
         const parsed = preferencesSchema.safeParse(prefs);
         if (!parsed.success) {
             feedback.setError(
@@ -53,100 +79,105 @@ export function PreferencesForm({
             );
             return;
         }
-        await feedback.action(
-            {
-                action: "preferences",
-                version: state.version,
-                preferences: parsed.data,
-                ...(clearWebhook
-                    ? { discordWebhook: "" }
-                    : webhook
-                      ? { discordWebhook: webhook }
-                      : {}),
-            },
+        const saved = await feedback.action(
+            command(),
             "Notification preferences saved.",
         );
+        if (saved) form.methods.reset(form.methods.getValues());
     }
     return (
-        <div className="space-y-6">
-            {sections.digestPreview}
-            <form onSubmit={save} className="space-y-6">
-                <Tabs
-                    value={tab}
-                    onValueChange={setTab}
-                    className="min-w-0 gap-5"
+        <AppFormProvider form={form}>
+            <div className="space-y-6">
+                {sections.digestPreview}
+                <form
+                    noValidate
+                    onSubmit={form.methods.handleSubmit(save, () =>
+                        focusFormError(form),
+                    )}
+                    className="space-y-6"
                 >
-                    <ViewTabsList
-                        label="Notification channels"
-                        items={channels.map((channel) => {
-                            const Icon = channelDetails[channel].icon;
-                            return {
-                                value: channel,
-                                label: `${channelDetails[channel].title} (${prefs[channel].length})`,
-                                icon: (
-                                    <Icon
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                ),
-                            };
-                        })}
-                    />
-                    {channels.map((channel) => (
-                        <ChannelPanel
-                            key={channel}
-                            channel={channel}
-                            heading={sections.channels[channel]}
-                            state={state}
-                            prefs={prefs}
-                            onPhoneChange={(phone) =>
-                                setPrefs({ ...prefs, phone })
-                            }
-                            webhook={webhook}
-                            onWebhookChange={setWebhook}
-                            clearWebhook={clearWebhook}
-                            onClearWebhookChange={setClearWebhook}
-                            push={push}
-                            busy={busy}
-                            toggle={toggle}
-                            action={feedback.action}
-                            onInvalid={() => setTab(channel)}
+                    <Tabs
+                        value={tab}
+                        onValueChange={setTab}
+                        className="min-w-0 gap-5"
+                    >
+                        <ViewTabsList
+                            label="Notification channels"
+                            items={channels.map((channel) => {
+                                const Icon = channelDetails[channel].icon;
+                                return {
+                                    value: channel,
+                                    label: `${channelDetails[channel].title} (${prefs[channel].length})`,
+                                    icon: (
+                                        <Icon
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    ),
+                                };
+                            })}
                         />
-                    ))}
-                </Tabs>
+                        {channels.map((channel) => (
+                            <ChannelPanel
+                                key={channel}
+                                channel={channel}
+                                heading={sections.channels[channel]}
+                                state={state}
+                                prefs={prefs}
+                                onPhoneChange={(phone) =>
+                                    setPrefs({ ...prefs, phone })
+                                }
+                                webhook={webhook}
+                                onWebhookChange={setWebhook}
+                                clearWebhook={clearWebhook}
+                                onClearWebhookChange={setClearWebhook}
+                                push={push}
+                                busy={busy}
+                                toggle={toggle}
+                                action={feedback.action}
+                                onInvalid={() => setTab(channel)}
+                            />
+                        ))}
+                    </Tabs>
+                    <Section>
+                        {sections.timing}
+                        <SectionContent>
+                            <TimingFields
+                                preferences={prefs}
+                                onChange={(patch) =>
+                                    setPrefs({ ...prefs, ...patch })
+                                }
+                            />
+                        </SectionContent>
+                    </Section>
+                    {feedback.error && (
+                        <p role="alert" className="text-red-600 text-sm">
+                            {feedback.error}
+                        </p>
+                    )}
+                    {feedback.message && (
+                        <p role="status" className="text-primary text-sm">
+                            {feedback.message}
+                        </p>
+                    )}
+                    <div className="flex items-center justify-end gap-3 border-kumo-line border-t pt-4">
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={busy}
+                            loading={feedback.mutation.isPending}
+                        >
+                            Save preferences
+                        </Button>
+                    </div>
+                </form>
                 <Section>
-                    {sections.timing}
+                    {sections.history}
                     <SectionContent>
-                        <TimingFields
-                            preferences={prefs}
-                            onChange={(patch) =>
-                                setPrefs({ ...prefs, ...patch })
-                            }
-                        />
+                        <DeliveryHistory rows={state.history ?? []} />
                     </SectionContent>
                 </Section>
-                {feedback.error && (
-                    <p role="alert" className="text-red-600 text-sm">
-                        {feedback.error}
-                    </p>
-                )}
-                {feedback.message && (
-                    <p role="status" className="text-primary text-sm">
-                        {feedback.message}
-                    </p>
-                )}
-                <div className="flex items-center justify-end gap-3 border-kumo-line border-t pt-4">
-                    <Button type="submit" variant="primary" disabled={busy}>
-                        Save preferences
-                    </Button>
-                </div>
-            </form>
-            <Section>
-                {sections.history}
-                <SectionContent>
-                    <DeliveryHistory rows={state.history ?? []} />
-                </SectionContent>
-            </Section>
-        </div>
+            </div>
+        </AppFormProvider>
     );
 }

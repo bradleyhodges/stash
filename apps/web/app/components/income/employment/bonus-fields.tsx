@@ -1,12 +1,12 @@
 "use client";
 
-import { Checkbox } from "@repo/design-system/components/checkbox";
 import { SelectSeparator } from "@repo/design-system/components/select";
 import { Separator } from "@repo/design-system/components/separator";
 import { IconCurrencyDollar, IconPercentage } from "@tabler/icons-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useId, useState } from "react";
 import type { Employment } from "@/lib/income/types";
+import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
 import { SelectField } from "../../wealth/forms/select-field";
@@ -15,10 +15,13 @@ type BonusType = "amount" | "percent";
 
 export function BonusFields({ employment }: { employment?: Employment }) {
     const checkboxId = useId();
-    const [bonusType, setBonusType] = useState<BonusType>("amount");
+    const reducedMotion = useReducedMotion();
+    const [bonusType, setBonusType] = useState<BonusType>(
+        employment?.annualBonusPercent != null ? "percent" : "amount",
+    );
     const [paysBonuses, setPaysBonuses] = useState(
-        employment?.annualBonusAmount !== null ||
-            employment?.annualBonusPercent !== null,
+        employment?.annualBonusAmount != null ||
+            employment?.annualBonusPercent != null,
     );
     const [bonusAmount, setBonusAmount] = useState(
         employment?.annualBonusAmount ?? null,
@@ -49,7 +52,8 @@ export function BonusFields({ employment }: { employment?: Employment }) {
                 htmlFor={`${checkboxId}-1`}
                 className="flex cursor-pointer items-center gap-2 text-sm"
             >
-                <Checkbox
+                <FormCheckbox
+                    label="This employer pays bonuses"
                     id={`${checkboxId}-1`}
                     name="paysBonuses"
                     defaultChecked={paysBonuses}
@@ -63,10 +67,10 @@ export function BonusFields({ employment }: { employment?: Employment }) {
             <AnimatePresence initial={false}>
                 {paysBonuses && (
                     <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.1 }}
+                        initial={reducedMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.1 }}
                         className="space-y-4 overflow-hidden"
                     >
                         <Separator />
@@ -137,6 +141,7 @@ export function BonusFields({ employment }: { employment?: Employment }) {
                                 name="bonusFrequency"
                                 label="Bonus frequency"
                                 defaultValue={bonusFrequency ?? ""}
+                                required={paysBonuses}
                                 onValueChange={(value) =>
                                     setBonusFrequency(
                                         value as Employment["bonusFrequency"],

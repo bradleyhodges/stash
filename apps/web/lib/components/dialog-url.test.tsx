@@ -179,6 +179,7 @@ it("retains the dirty dialog when Back is declined with an existing clean page g
     expect(location.pathname + location.hash).toBe("/property/home#all");
     expect(document.querySelector('[role="dialog"][data-open]')).not.toBeNull();
     expect(input.value).toBe("Unsaved home");
+    confirm.mockReturnValueOnce(true);
     await act(async () => {
         const changed = new Promise((resolve) =>
             window.addEventListener("popstate", resolve, { once: true }),
@@ -186,6 +187,6 @@ it("retains the dirty dialog when Back is declined with an existing clean page g
         button("Cancel").click();
         await changed;
     });
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(2);
     expect(location.pathname).toBe("/property");
 });

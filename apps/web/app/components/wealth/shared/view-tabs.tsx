@@ -9,6 +9,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import type { motion } from "framer-motion";
 import type { ComponentProps, ReactNode } from "react";
+import { FormTabErrors, useOptionalAppForm } from "../forms/form-state";
 import styles from "./workspace-motion.module.css";
 
 /** Shared view navigation; Base UI owns focus, keyboard navigation and panel associations. */
@@ -38,10 +39,14 @@ export function ViewTabsList({
                     <TabsTrigger
                         key={item.value}
                         value={item.value}
-                        className={cn("h-9 transition-all", triggerClassName)}
+                        className={cn(
+                            "h-9 transition-colors",
+                            triggerClassName,
+                        )}
                     >
                         {item.icon}
                         {item.label}
+                        <FormTabErrors value={item.value} />
                     </TabsTrigger>
                 ))}
             </TabsList>
@@ -60,9 +65,12 @@ export function ViewTabsPanel({
     noWorkspaceStyles?: boolean;
     className?: string;
 }) {
+    const form = useOptionalAppForm();
     return (
         <TabsContent
             {...props}
+            keepMounted={props.keepMounted ?? Boolean(form)}
+            data-form-tab={String(props.value)}
             className={cn(!noWorkspaceStyles && styles.panel, className)}
         />
     );

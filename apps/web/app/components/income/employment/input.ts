@@ -1,3 +1,4 @@
+import { employmentInputSchema } from "@/lib/income/schemas";
 import type {
     Employment,
     EmploymentInput,
@@ -10,6 +11,13 @@ export function readEmployment(
     form: FormData,
     employer?: Employment["employer"],
 ): EmploymentInput {
+    const paysBonuses = form.get("paysBonuses") === "on";
+    const salarySacrifice = form.get("salarySacrificeEnabled") === "on";
+    const voluntarySuper = form.get("voluntarySuperEnabled") === "on";
+    const proRata =
+        fieldText(form, "type") !== "full" &&
+        optionalNumber(form, "proRataCasualHours") !== null;
+    const payFrequency = fieldText(form, "payFrequency") as PayFrequency;
     const input: EmploymentInput = {
         employer: {
             ...(employer ? { id: employer.id } : {}),
@@ -26,20 +34,76 @@ export function readEmployment(
         netPay: optionalNumber(form, "netPay"),
         nextPayDate: optionalText(form, "nextPayDate"),
         currency: fieldText(form, "currency"),
-        payFrequency: fieldText(form, "payFrequency") as PayFrequency,
+        payFrequency,
         payDayOfWeek: optionalNumber(form, "payDayOfWeek"),
-        payDayOfMonth: optionalNumber(form, "payDayOfMonth"),
-        secondPayDayOfMonth: optionalNumber(form, "secondPayDayOfMonth"),
-        annualBonusAmount: optionalNumber(form, "annualBonusAmount"),
-        annualBonusPercent: optionalNumber(form, "annualBonusPercent"),
-        bonusFrequency: optionalText(
-            form,
-            "bonusFrequency",
-        ) as EmploymentInput["bonusFrequency"],
+        payDayOfMonth: ["m", "x2m", "2m"].includes(payFrequency)
+            ? optionalNumber(form, "payDayOfMonth")
+            : null,
+        secondPayDayOfMonth:
+            payFrequency === "x2m"
+                ? optionalNumber(form, "secondPayDayOfMonth")
+                : null,
+        annualBonusAmount:
+            paysBonuses && fieldText(form, "bonusType") === "amount"
+                ? optionalNumber(form, "annualBonusAmount")
+                : null,
+        annualBonusPercent:
+            paysBonuses && fieldText(form, "bonusType") === "percent"
+                ? optionalNumber(form, "annualBonusPercent")
+                : null,
+        bonusFrequency: paysBonuses
+            ? (optionalText(
+                  form,
+                  "bonusFrequency",
+              ) as EmploymentInput["bonusFrequency"])
+            : null,
         superPercent: optionalNumber(form, "superPercent"),
         claimTaxFreeThreshold: form.get("claimTaxFreeThreshold") === "on",
         linkedAccountId: optionalText(form, "linkedAccountId"),
+        proRataCasualHours: proRata
+            ? optionalNumber(form, "proRataCasualHours")
+            : null,
+        proRataCasualUnit: proRata
+            ? (fieldText(
+                  form,
+                  "proRataCasualUnit",
+              ) as EmploymentInput["proRataCasualUnit"])
+            : null,
+        proRataCasualPeriod: proRata
+            ? (fieldText(
+                  form,
+                  "proRataCasualPeriod",
+              ) as EmploymentInput["proRataCasualPeriod"])
+            : null,
+        salarySacrificeAmount: salarySacrifice
+            ? optionalNumber(form, "salarySacrificeAmount")
+            : null,
+        salarySacrificeFrequency: salarySacrifice
+            ? (fieldText(form, "salarySacrificeFrequency") as PayFrequency)
+            : null,
+        voluntarySuperAmount: voluntarySuper
+            ? optionalNumber(form, "voluntarySuperAmount")
+            : null,
     };
 
     return input;
+}
+
+/** Use the server's schema before sending the request, preserving field-level paths. */
+export function validateEmployment(
+    form: FormData,
+    employer?: Employment["employer"],
+): Record<string, string> {
+    const parsed = employmentInputSchema.safeParse(
+        readEmployment(form, employer),
+    );
+    if (parsed.success) return {};
+    return Object.fromEntries(
+        parsed.error.issues.map((issue) => [
+            issue.path[0] === "employer"
+                ? String(issue.path[1])
+                : String(issue.path[0]),
+            issue.message,
+        ]),
+    );
 }

@@ -66,7 +66,13 @@ export function ABNField({ ...props }: Omit<FieldProps, "children" | "type">) {
         ],
     };
 
-    return <NumberField {...props} mask={abnMask} />;
+    return (
+        <NumberField
+            {...props}
+            mask={abnMask}
+            pattern="[0-9]{2} [0-9]{3} [0-9]{3} [0-9]{3}"
+        />
+    );
 }
 
 /** A masked amount can carry a related unit or schedule without losing either label. */
@@ -88,6 +94,7 @@ export function NumberField({
     min,
     max,
     onInput,
+    onValueChange,
     appearAsText = false,
     mask,
     required = false,
@@ -116,10 +123,10 @@ export function NumberField({
         (input: HTMLInputElement | null) => {
             maskedRef(input);
             input?.setCustomValidity(
-                numericValidity(input.value, label, min, max),
+                mask ? "" : numericValidity(input.value, label, min, max),
             );
         },
-        [maskedRef, label, min, max],
+        [maskedRef, label, min, max, mask],
     );
 
     return (
@@ -132,6 +139,10 @@ export function NumberField({
             icon={icon}
             id={props.id}
             required={required}
+            name={props.name}
+            value={value}
+            defaultValue={defaultValue}
+            disabled={props.disabled}
         >
             {(control) => (
                 <div
@@ -160,7 +171,15 @@ export function NumberField({
                                     "bg-gray-300/50! text-gray-500/70!",
                                 className,
                             )}
-                            ref={inputRef}
+                            ref={(node) => {
+                                inputRef(node);
+                                control.ref(node);
+                            }}
+                            required={required}
+                            onBlur={(event) => {
+                                control.onBlur(event);
+                                props.onBlur?.(event);
+                            }}
                             {...(value === undefined ? {} : { value })}
                             {...(defaultValue === undefined
                                 ? {}
@@ -168,14 +187,20 @@ export function NumberField({
                             onInput={(event) => {
                                 const input = event.currentTarget;
                                 input.setCustomValidity(
-                                    numericValidity(
-                                        input.value,
-                                        label,
-                                        min,
-                                        max,
-                                    ),
+                                    mask
+                                        ? ""
+                                        : numericValidity(
+                                              input.value,
+                                              label,
+                                              min,
+                                              max,
+                                          ),
                                 );
                                 onInput?.(event);
+                                onValueChange?.(
+                                    input.value.replaceAll(",", ""),
+                                );
+                                control.onInput(event);
                             }}
                         />
                         {prefix && (

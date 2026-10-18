@@ -2,7 +2,14 @@
 
 import { Delimiter, TagInput as EmblorTagInput, type Tag } from "emblor";
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+    type FocusEventHandler,
+    type InputEventHandler,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+} from "react";
 
 /** Keep persisted values independent of the tag widget's internal identifiers. */
 export function TagInput({
@@ -19,6 +26,10 @@ export function TagInput({
     inlineTags = true,
     placeholder = "Add a tag",
     "aria-describedby": describedBy,
+    "aria-invalid": invalid,
+    ref,
+    onInput,
+    onBlur,
 }: {
     id?: string;
     name: string;
@@ -33,6 +44,10 @@ export function TagInput({
     inlineTags?: boolean;
     placeholder?: string;
     "aria-describedby"?: string;
+    "aria-invalid"?: boolean;
+    ref?: (node: HTMLInputElement | null) => void;
+    onInput?: InputEventHandler<HTMLInputElement>;
+    onBlur?: FocusEventHandler<HTMLInputElement>;
 }) {
     const generatedId = useId();
     const id = providedId ?? generatedId;
@@ -63,7 +78,13 @@ export function TagInput({
     };
 
     return (
-        <div ref={container} className="space-y-1">
+        <div
+            ref={(node) => {
+                container.current = node;
+                ref?.(node?.querySelector("input") ?? null);
+            }}
+            className="space-y-1"
+        >
             <EmblorTagInput
                 id={id}
                 tags={tags}
@@ -143,6 +164,8 @@ export function TagInput({
                 )}
                 inputProps={{
                     name,
+                    onInput,
+                    ...(onBlur ? { onBlurCapture: onBlur } : {}),
                     required: required && value.length === 0,
                     minLength,
                     maxLength,
@@ -166,7 +189,7 @@ export function TagInput({
                         onPendingChange?.(
                             event.currentTarget.value.trim().length > 0,
                         ),
-                    "aria-invalid": error ? true : undefined,
+                    "aria-invalid": error ? true : invalid,
                     "aria-describedby":
                         [describedBy, error && `${id}-error`]
                             .filter(Boolean)

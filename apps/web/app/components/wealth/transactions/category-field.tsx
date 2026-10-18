@@ -45,7 +45,14 @@ export function TransactionCategoryField({
                 ? `Choose a shared category to replace “${previousValue}”.`
                 : undefined;
     return (
-        <Field label="Category" hint={hint}>
+        <Field
+            label="Category"
+            hint={hint}
+            name="category"
+            value={value}
+            required
+            disabled={!categories.length && !retained}
+        >
             {(control) => (
                 <Select<string>
                     name="category"

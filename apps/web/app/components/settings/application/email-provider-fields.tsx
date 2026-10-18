@@ -16,6 +16,7 @@ export function EmailProviderFields({
             <FormGrid>
                 <Field
                     label="Sender email"
+                    name="emailFrom"
                     type="email"
                     value={settings.emailFrom}
                     onChange={(event) =>
@@ -25,6 +26,7 @@ export function EmailProviderFields({
                 />
                 <Field
                     label="Resend API key"
+                    name="resendToken"
                     type="password"
                     autoComplete="off"
                     value={credentials.resend}

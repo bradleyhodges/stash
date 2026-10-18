@@ -114,6 +114,7 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    vi.restoreAllMocks();
 });
 function element<T extends HTMLElement>(
     scope: ParentNode,
@@ -358,9 +359,15 @@ it("requires a catalogue selection for a legacy category and disables saving whe
         category: "Old custom category",
     });
     expect(review.textContent).toContain("Choose a shared category");
-    expect(button(review, "Save").disabled).toBe(true);
+    expect(button(review, "Save").disabled).toBe(false);
+    await submit(review);
+    expect(save).not.toHaveBeenCalled();
+    expect(
+        review.querySelector('[role="combobox"]')?.getAttribute("aria-invalid"),
+    ).toBe("true");
     await choose(review, "Entertainment");
     expect(button(review, "Save").disabled).toBe(false);
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     await act(async () => {
         const changed = new Promise((resolve) =>
             window.addEventListener("popstate", resolve, { once: true }),

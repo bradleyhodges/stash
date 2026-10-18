@@ -186,6 +186,7 @@ export function MatchingConditionFields({
                                 <Field
                                     label="Match any of these names..."
                                     name="matchingMerchant"
+                                    value={merchantNames.join("\n")}
                                     required
                                     hint="Press Enter to add a merchant name."
                                     hintClassName="text-xs"

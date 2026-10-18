@@ -54,7 +54,7 @@ export function RuleDialog({
                 setConditions(ruleConditionRows(defaults));
                 setDragging(false);
             }}
-            submitDisabled={!category}
+            submitDisabled={!categories.length && !rule?.category}
             escapeDismissDisabled={dragging}
             description="Match phrases in the merchant name or bank description, then choose what happens to those payments."
             trigger={

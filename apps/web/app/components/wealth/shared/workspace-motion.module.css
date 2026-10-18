@@ -36,6 +36,7 @@
 .tabScroller {
     min-width: 0;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
     border-bottom: 1px solid var(--color-kumo-line);

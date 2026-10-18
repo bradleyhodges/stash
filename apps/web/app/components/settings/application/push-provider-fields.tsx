@@ -18,6 +18,7 @@ export function PushProviderFields({
         <FormGrid>
             <Field
                 label="Contact email (VAPID)"
+                name="vapidSubject"
                 value={settings.vapidSubject}
                 onChange={(event) =>
                     onChange({ vapidSubject: event.target.value })

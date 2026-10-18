@@ -7,7 +7,7 @@ import { useSettingsMutation } from "@/lib/notifications/client";
 export type SettingsAction = (
     command: unknown,
     success: string,
-) => Promise<void>;
+) => Promise<boolean>;
 
 /** Keep one mutation and feedback state for all actions in a settings draft. */
 export function useSettingsAction(admin = false) {
@@ -18,13 +18,23 @@ export function useSettingsAction(admin = false) {
         setError("");
         setMessage("");
         try {
-            await mutation.mutateAsync(command);
+            const promise = mutation.mutateAsync(command);
+            toast.promise(promise, {
+                loading: "Saving…",
+                success,
+                error: (failure: unknown) =>
+                    failure instanceof Error
+                        ? failure.message
+                        : "Please try again",
+            });
+            await promise;
             setMessage(success);
-            toast.success(success);
+            return true;
         } catch (failure) {
             setError(
                 failure instanceof Error ? failure.message : "Please try again",
             );
+            return false;
         }
     };
     return { mutation, error, setError, message, setMessage, action };

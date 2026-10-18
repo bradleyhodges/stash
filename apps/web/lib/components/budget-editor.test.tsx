@@ -190,6 +190,13 @@ async function editAmount(value: string, name = "Internet") {
     await act(async () =>
         button("Apply to budget", element('[role="dialog"]')).click(),
     );
+    expect(
+        [...document.querySelectorAll('[aria-invalid="true"]')].map(
+            (node) =>
+                document.querySelector(`label[for="${node.id}"]`)
+                    ?.textContent ?? node.getAttribute("name"),
+        ),
+    ).toEqual([]);
     await vi.waitFor(() =>
         expect(document.querySelector('[role="dialog"]')).toBeNull(),
     );
@@ -207,6 +214,7 @@ beforeAll(() => {
     });
 });
 beforeEach(async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     plan.editor = undefined;
     mocks.save.mockReset().mockResolvedValue({ success: true });
     mocks.chart.mockClear();

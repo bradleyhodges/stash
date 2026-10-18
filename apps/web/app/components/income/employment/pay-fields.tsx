@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { useIncomeChoices } from "@/lib/income/client";
 import type { Employment, PayFrequency } from "@/lib/income/types";
 import { Field } from "../../wealth/forms/field";
-import { FormGrid, FormSection } from "../../wealth/forms/form-layout";
+import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
 import { OptionalFields } from "../../wealth/forms/optional-fields";
 import { ListSelectField, SelectField } from "../../wealth/forms/select-field";
@@ -34,7 +34,7 @@ export function PayFields({
                     allowCents={false}
                     required
                     defaultValue={employment?.annualSalary ?? ""}
-                    help="Enter the annual base salary from your contract, before tax. Exclude employer superannuation and bonus payments, which have their own fields under Additional details."
+                    help="Enter the annual base salary from your contract, before tax. Exclude employer superannuation and bonus payments, which have their own tabs."
                     className="normal-nums"
                 />
                 <MoneyField
@@ -42,9 +42,9 @@ export function PayFields({
                     label="Take-home pay"
                     forcedPrecision={2}
                     allowCents={true}
-                    required
+                    required={false}
                     defaultValue={employment?.netPay ?? ""}
-                    help="Use the net amount on a normal payslip for the selected pay cycle. You can leave this blank if you are unsure and explore an estimate in Planning & tax."
+                    help="Use the net amount on a normal payslip for the selected pay cycle. Leave this blank if you are unsure."
                     className="normal-nums"
                 >
                     <ListSelectField
@@ -120,6 +120,7 @@ export function PayFields({
                             max="31"
                             decimals={0}
                             defaultValue={employment?.payDayOfMonth ?? ""}
+                            required={payFrequency === "x2m"}
                             disabled={["w", "2w", "4w"].includes(payFrequency)}
                         />
 
@@ -130,8 +131,9 @@ export function PayFields({
                             max="31"
                             decimals={0}
                             defaultValue={employment?.secondPayDayOfMonth ?? ""}
+                            required={payFrequency === "x2m"}
                             hint="For twice-monthly pay, such as the 15th and 30th."
-                            disabled={["w", "2w", "4w"].includes(payFrequency)}
+                            disabled={payFrequency !== "x2m"}
                         />
                     </FormGrid>
                 </OptionalFields>
