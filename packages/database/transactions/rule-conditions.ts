@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 export const MAX_RULE_CONDITIONS = 20;
-const phraseSchema = z.string().trim().min(2).max(160);
+// The database contract counts UTF-16 units, while Zod 4.6 string limits count code points.
+const phraseSchema = z
+    .string()
+    .trim()
+    .refine((phrase) => phrase.length >= 2 && phrase.length <= 160, {
+        message: "Use between 2 and 160 characters per phrase",
+    });
 
 /** Alternatives are OR groups; every literal phrase within a group must match. */
 export const ruleConditionsSchema = z
