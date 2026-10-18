@@ -10,6 +10,16 @@ export async function readTransactionCategories(
     client?: SupabaseClient,
     signal?: AbortSignal,
 ): Promise<TransactionCategory[]> {
+    return (await readTransactionCategoryCatalogue(user, client, signal))
+        .categories;
+}
+
+/** Reuse the owned catalogue for both picker choices and transaction appearance. */
+export async function readTransactionCategoryCatalogue(
+    user: string,
+    client?: SupabaseClient,
+    signal?: AbortSignal,
+) {
     const db = client ?? (await createSupabaseServiceClient());
     const timeout = queryTimeout(signal);
     const rows = await collectRows(
@@ -87,7 +97,7 @@ export async function readTransactionCategories(
             position: row.position ?? Number.MAX_SAFE_INTEGER,
         });
     }
-    return [...categories.values()]
+    const selectable = [...categories.values()]
         .sort(
             (a, b) =>
                 a.groupPosition - b.groupPosition ||
@@ -96,4 +106,5 @@ export async function readTransactionCategories(
                 a.category.name.localeCompare(b.category.name),
         )
         .map(({ category }) => category);
+    return { rows, categories: selectable };
 }

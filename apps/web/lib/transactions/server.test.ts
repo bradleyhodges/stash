@@ -35,7 +35,13 @@ const {
 
 type Row = Record<string, unknown>;
 type Filter = { column: string; operator: string; value: unknown };
-type Call = { table: string; filters: Filter[]; urlBytes: number };
+type Call = {
+    table: string;
+    filters: Filter[];
+    urlBytes: number;
+    columns: string;
+    counted: boolean;
+};
 
 function cacheFixture(
     feed: Row[],
@@ -94,11 +100,15 @@ function cacheFixture(
         let start = 0;
         let end = Infinity;
         let countRequested = false;
+        let columns = "*";
         const query = {
-            select: vi.fn((_columns: string, options?: { count?: string }) => {
-                countRequested = options?.count === "exact";
-                return query;
-            }),
+            select: vi.fn(
+                (projection: string, options?: { count?: string }) => {
+                    columns = projection;
+                    countRequested = options?.count === "exact";
+                    return query;
+                },
+            ),
             eq: vi.fn((column: string, value: unknown) => {
                 filters.push({ column, operator: "eq", value });
                 return query;
@@ -143,7 +153,13 @@ function cacheFixture(
                             : `${filter.operator}.${filter.value}`,
                     );
                 const urlBytes = params.toString().length + 200;
-                calls.push({ table, filters, urlBytes });
+                calls.push({
+                    table,
+                    filters,
+                    urlBytes,
+                    columns,
+                    counted: countRequested,
+                });
                 const lookup = [
                     "transaction_annotation",
                     "merchant",
@@ -831,6 +847,63 @@ describe("bounded transaction cache lookups", () => {
         ).rejects.toThrow();
     });
 
+    it("paginates date identities without counting or enriching the complete selection", async () => {
+        const fixture = cacheFixture(
+            Array.from({ length: 1000 }, (_, i) => transaction(i)),
+        );
+        const state = await readTransactions("owner", {
+            page: 2,
+            limit: 25,
+            from: "2026-10-01",
+            to: "2026-10-01",
+        });
+        expect(state.total).toBe(1000);
+        expect(state.transactions).toHaveLength(25);
+        expect(
+            fixture.calls.filter(
+                (call) => call.table === "redbark_transaction",
+            ),
+        ).toHaveLength(3);
+        expect(
+            fixture.calls
+                .filter((call) => call.table === "redbark_transaction")
+                .every((call) => !call.counted),
+        ).toBe(true);
+        const annotations = fixture.calls.filter(
+            (call) => call.table === "transaction_annotation",
+        );
+        expect(annotations).toHaveLength(1);
+        expect(
+            annotations[0].filters.find(
+                (filter) => filter.column === "transaction_id",
+            )?.value,
+        ).toEqual(state.transactions.map((row) => row.id));
+        expect(
+            fixture.calls.filter((call) => call.table === "redbark_category"),
+        ).toHaveLength(1);
+    });
+
+    it("rejects oversized or cancelled date selections before reading the feed", async () => {
+        const fixture = cacheFixture(
+            Array.from({ length: 10001 }, (_, i) => transaction(i)),
+            [],
+            [],
+        );
+        await expect(
+            readTransactions("owner", { page: 1, from: "2026-10-01" }),
+        ).rejects.toThrow("Too many records");
+        expect(fixture.rpc).not.toHaveBeenCalled();
+        const cancelled = cacheFixture([transaction(0)], [], []);
+        await expect(
+            readTransactions(
+                "owner",
+                { page: 1, from: "2026-10-01" },
+                AbortSignal.abort(),
+            ),
+        ).rejects.toThrow();
+        expect(cancelled.rpc).not.toHaveBeenCalled();
+    });
+
     it("uses the owner's live Redbark catalogue and excludes foreign, retired and group rows", async () => {
         const fixture = cacheFixture(
             [],
@@ -991,7 +1064,7 @@ describe("bounded transaction cache lookups", () => {
         }
     });
 
-    it("uses bounded local-ID lookups and retains annotation ownership with long remote IDs", async () => {
+    it("enriches only the visible date-filtered page and retains annotation ownership with long remote IDs", async () => {
         const feed: Row[] = Array.from({ length: 150 }, (_, index) => ({
             ...transaction(index),
             remote_id: `${index}-${"界".repeat(120)}`,
@@ -1026,7 +1099,24 @@ describe("bounded transaction cache lookups", () => {
         const lookups = fixture.calls.filter(
             (call) => call.table === "transaction_annotation",
         );
-        expect(lookups.length).toBeGreaterThan(1);
+        expect(lookups).toHaveLength(1);
+        expect(
+            lookups[0].filters.find(
+                (filter) => filter.column === "transaction_id",
+            )?.value,
+        ).toHaveLength(50);
+        expect(
+            fixture.calls.filter((call) => call.table === "redbark_category"),
+        ).toHaveLength(1);
+        const dateReads = fixture.calls.filter(
+            (call) => call.table === "redbark_transaction",
+        );
+        expect(dateReads).toHaveLength(1);
+        expect(dateReads[0].columns).toBe(
+            "id,user_redbark_id,account_id,date,search_merchant:merchant()",
+        );
+        expect(dateReads[0].counted).toBe(false);
+        expect(result.total).toBe(150);
         expect(
             lookups.every(
                 (call) =>

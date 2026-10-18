@@ -12,7 +12,7 @@ import {
 import { collectRows, DomainError, queryTimeout } from "@repo/database/query";
 import { recordHref, recordLink } from "@repo/database/records/links";
 import { transactionHref } from "@repo/database/records/transaction-links";
-import { readTransactionCategories } from "@repo/database/transactions/categories";
+import { readTransactionCategoryCatalogue } from "@repo/database/transactions/categories";
 import {
     readTransactionFeed,
     type TransactionFeedRow,
@@ -60,7 +60,7 @@ function checked<T>(
     return data;
 }
 async function context(db: Database, userId: string) {
-    const [connectionsResult, accountsResult, rulesResult, categories] =
+    const [connectionsResult, accountsResult, rulesResult, catalogue] =
         await Promise.all([
             db
                 .from("user_redbark")
@@ -87,7 +87,7 @@ async function context(db: Database, userId: string) {
                 .order("id")
                 .limit(201)
                 .abortSignal(timeout()),
-            readTransactionCategories(userId, db),
+            readTransactionCategoryCatalogue(userId, db),
         ]);
     const connections = checked(connectionsResult, "connections") ?? [];
     const accounts = checked(accountsResult, "accounts") ?? [];
@@ -127,7 +127,8 @@ async function context(db: Database, userId: string) {
                 institutionLogo: safeLogo(row.institution_logo),
             })),
         rules,
-        categories,
+        categories: catalogue.categories,
+        categoryRows: catalogue.rows,
         transferAccounts: accounts
             .filter((row) =>
                 connections.some((c) => c.id === row.user_redbark_id),
@@ -214,7 +215,16 @@ async function shape(
     if (!rows.length) return [];
     const annotations = new Map<
         string,
-        DatabaseSchema["public"]["Tables"]["transaction_annotation"]["Row"]
+        Pick<
+            DatabaseSchema["public"]["Tables"]["transaction_annotation"]["Row"],
+            | "transaction_id"
+            | "user_redbark_id"
+            | "account_id"
+            | "category"
+            | "note"
+            | "budget_id"
+            | "is_transfer"
+        >
     >();
     const categories = new Map<string, CategoryAppearance>();
     const categoriesByName = new Map<string, CategoryAppearance>();
@@ -239,7 +249,9 @@ async function shape(
             lookups.push(async () => {
                 const result = await db
                     .from("transaction_annotation")
-                    .select("*")
+                    .select(
+                        "transaction_id,user_redbark_id,account_id,category,note,budget_id,is_transfer",
+                    )
                     .eq("user", userId)
                     .eq("user_redbark_id", group.connection)
                     .eq("account_id", group.account)
@@ -258,34 +270,23 @@ async function shape(
             });
         }
     }
-    for (const ids of lookupBatches(ctx.connections)) {
-        lookups.push(async () => {
-            const result = await db
-                .from("redbark_category")
-                .select("id,user_redbark_id,name,color,icon")
-                .in("user_redbark_id", ids)
-                .is("deleted_at", null)
-                .limit(1000)
-                .abortSignal(timeout());
-            for (const row of checked(result, "categories") ?? []) {
-                const appearance = {
-                    name: row.name,
-                    colour: present(row.color),
-                    icon: present(row.icon),
-                };
-                categories.set(
-                    JSON.stringify([row.user_redbark_id, row.id]),
-                    appearance,
-                );
-                if (!row.name) continue;
-                const nameKey = JSON.stringify([
-                    row.user_redbark_id,
-                    row.name.toLocaleLowerCase("en-AU"),
-                ]);
-                if (!categoriesByName.has(nameKey))
-                    categoriesByName.set(nameKey, appearance);
-            }
-        });
+    for (const row of ctx.categoryRows) {
+        const appearance = {
+            name: row.name,
+            colour: present(row.color),
+            icon: present(row.icon),
+        };
+        categories.set(
+            JSON.stringify([row.user_redbark_id, row.id]),
+            appearance,
+        );
+        if (!row.name) continue;
+        const nameKey = JSON.stringify([
+            row.user_redbark_id,
+            row.name.toLocaleLowerCase("en-AU"),
+        ]);
+        if (!categoriesByName.has(nameKey))
+            categoriesByName.set(nameKey, appearance);
     }
     for (const ids of lookupBatches(
         rows.flatMap((row) => (row.merchant_id ? [row.merchant_id] : [])),
@@ -386,14 +387,15 @@ async function shape(
         };
     });
 }
-function feedQuery(
+function feedQuery<Projection extends string>(
     db: Database,
     ctx: Awaited<ReturnType<typeof context>>,
     filters: TransactionSelection,
+    projection: Projection,
 ) {
     let query = db
         .from("redbark_transaction")
-        .select(`${selection},search_merchant:merchant()`, { count: "exact" })
+        .select(projection)
         .in("user_redbark_id", ctx.connections)
         .in(
             "account_id",
@@ -431,7 +433,12 @@ async function matchingTransactions(
     filters: TransactionSelection,
     signal?: AbortSignal,
 ) {
-    const query = feedQuery(db, ctx, filters);
+    const query = feedQuery(
+        db,
+        ctx,
+        filters,
+        `${selection},search_merchant:merchant()`,
+    );
     const rows = await collectRows((from, to) =>
         query.range(from, to).abortSignal(queryTimeout(signal)),
     );
@@ -445,6 +452,32 @@ async function matchingTransactions(
     return transactions.filter((row) =>
         matchesTransactionCategory(row.category, filters),
     );
+}
+
+/** Date filtering needs identities, not presentation data for every matching transaction. */
+async function matchingDateIdentities(
+    db: Database,
+    ctx: Awaited<ReturnType<typeof context>>,
+    filters: TransactionSelection,
+    signal?: AbortSignal,
+) {
+    const query = feedQuery(
+        db,
+        ctx,
+        filters,
+        "id,user_redbark_id,account_id,date,search_merchant:merchant()",
+    );
+    const rows = await collectRows((from, to) =>
+        query.range(from, to).abortSignal(queryTimeout(signal)),
+    );
+    signal?.throwIfAborted();
+    return rows
+        .filter((row) => matchesTransactionDate(row.date, filters))
+        .map((row) => ({
+            id: row.id,
+            connectionId: row.user_redbark_id,
+            accountId: row.account_id,
+        }));
 }
 
 /** Export the whole owned selection, independent of pagination; never silently truncate. */
@@ -521,10 +554,11 @@ export async function readTransactions(
         totalEntries: 0,
     };
     if (!ctx.connections.length || !ctx.accounts.length) return empty;
-    const matching =
-        filters.categories?.length || filters.from || filters.to
-            ? await matchingTransactions(db, userId, ctx, filters, signal)
-            : undefined;
+    const matching = filters.categories?.length
+        ? await matchingTransactions(db, userId, ctx, filters, signal)
+        : filters.from || filters.to
+          ? await matchingDateIdentities(db, ctx, filters, signal)
+          : undefined;
     const result = await readTransactionFeed(
         db,
         userId,
