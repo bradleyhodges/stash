@@ -9,10 +9,8 @@
     "dependencies": {
         "dayjs": "^1.11.23",
         "lodash.merge": "^4.6.2",
-        "next-seo": "^7.3.0",
         "react": "^19.3.0",
-        "react-dom": "^19.3.0",
-        "schema-dts": "^2.1.0"
+        "react-dom": "^19.3.0"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",

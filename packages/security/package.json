@@ -8,7 +8,6 @@
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
-        "@arcjet/ip": "1.14.1",
         "@arcjet/next": "1.14.1",
         "@nosecone/next": "1.14.1",
         "@t3-oss/env-nextjs": "^0.13.11",

@@ -2,7 +2,7 @@
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "includeEntryExports": true,
     "ignoreIssues": {
-        "packages/{database,design-system,redbark,txn-merchant}/**": [
+        "packages/{database,design-system,redbark,txn-merchant,email}/**": [
             "exports",
             "nsExports",
             "types",
@@ -12,6 +12,14 @@
             "duplicates"
         ]
     },
+    "ignoreDependencies": [
+        "@heroui/styles",
+        "tw-animate-css",
+        "@tailwindcss/typography",
+        "sonner",
+        "typescript",
+        "tailwindcss"
+    ],
     "ignoreWorkspaces": ["apps/pro", "apps/docs!"],
     "workspaces": {
         ".": {

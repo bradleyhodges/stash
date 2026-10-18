@@ -32,6 +32,7 @@ allowBuilds:
   protobufjs: true
   sharp: true
   supabase: true
+  '@google/genai': true
 minimumReleaseAgeExclude:
   - next-safe-action@8.5.3
   - react-error-boundary@6.1.2
@@ -137,22 +138,6 @@ minimumReleaseAgeExclude:
   - shadcn@4.21.4
   - react-dom@19.3.1
   - react@19.3.1
-onlyBuiltDependencies:
-  - '@biomejs/biome'
-  - '@heroui/shared-utils'
-  - '@sentry-internal/node-cpu-profiler'
-  - '@sentry/cli'
-  - '@swc/core'
-  - '@tailwindcss/oxide'
-  - argon2
-  - bufferutil
-  - core-js
-  - core-js-pure
-  - es5-ext
-  - esbuild
-  - sharp
-  - supabase
-  - utf-8-validate
 trustPolicyExclude:
   - 'semver@6.3.1'
   - '@effect/platform-node-shared@4.0.0-beta.70'

@@ -4,15 +4,13 @@ import {
     type NotificationEmailProps,
 } from "./templates/notification";
 
-export type {
-    
-    NotificationEmailProps,
-} from "./templates/notification";
+export type { NotificationEmailProps } from "./templates/notification";
 
 export async function renderNotification(props: NotificationEmailProps) {
     const html = await render(<NotificationEmail {...props} />);
     return { html, text: toPlainText(html) };
 }
+
 /** Use the existing Resend provider with an abortable request and a durable delivery key. */
 export async function sendNotificationEmail(
     input: {

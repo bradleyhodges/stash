@@ -22,12 +22,12 @@ const compareVersions = (a: string, b: string) => {
     const [aMajor, aMinor, aPatch] = a.split(".").map(Number);
     const [bMajor, bMinor, bPatch] = b.split(".").map(Number);
     if (aMajor !== bMajor) {
-        return aMajor - bMajor;
+        return (aMajor ?? 0) - (bMajor ?? 0);
     }
     if (aMinor !== bMinor) {
-        return aMinor - bMinor;
+        return (aMinor ?? 0) - (bMinor ?? 0);
     }
-    return aPatch - bPatch;
+    return (aPatch ?? 0) - (bPatch ?? 0);
 };
 
 const createTemporaryDirectory = async (name: string) => {
