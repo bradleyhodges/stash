@@ -390,8 +390,10 @@ function EvilBrushContent({
     // Drive all moving brush UI from the same springed edge values.
     const leftTarget = useMotionValue(leftPct);
     const rightTarget = useMotionValue(rightPct);
-    if (leftTarget.get() !== leftPct) leftTarget.set(leftPct);
-    if (rightTarget.get() !== rightPct) rightTarget.set(rightPct);
+    React.useEffect(() => {
+        leftTarget.set(leftPct);
+        rightTarget.set(rightPct);
+    }, [leftPct, rightPct, leftTarget, rightTarget]);
 
     const leftSpring = useSpring(leftTarget, SPRING_CONFIG);
     const rightSpring = useSpring(rightTarget, SPRING_CONFIG);

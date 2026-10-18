@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export type TickingLabel = {
     /** Milliseconds until this label would change, or null once it never can again. */
@@ -40,7 +40,9 @@ export const useTickingLabel = <T extends TickingLabel>(
     enabled = true,
 ): T | null => {
     const computeRef = useRef(compute);
-    computeRef.current = compute;
+    useLayoutEffect(() => {
+        computeRef.current = compute;
+    }, [compute]);
 
     const [label, setLabel] = useState<T | null>(null);
 

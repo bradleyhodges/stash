@@ -17,6 +17,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@repo/design-system/components/ui/tooltip";
+import { useBrowserCapability } from "@repo/design-system/hooks/use-browser-capability";
 import {
     type ColorFormat,
     type ColorParts,
@@ -770,8 +771,9 @@ export function ColorPicker({
         commitRgb(parsed.rgb, parsed.alpha);
     };
     const cssColor = formatCssColor(format, parts, { includeAlpha: showAlpha });
-    const supportsEyeDropper =
-        typeof window !== "undefined" && window.EyeDropper !== undefined;
+    const supportsEyeDropper = useBrowserCapability(
+        () => window.EyeDropper !== undefined,
+    );
     const handleEyeDropper = () => {
         const eyeDropperCtor = window.EyeDropper;
         if (!eyeDropperCtor) return;

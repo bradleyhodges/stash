@@ -58,11 +58,10 @@ function EntryDialogBody({
         >
             {tabsList}
 
-            {/** biome-ignore lint/a11y/useValidAriaRole: fieldsets cannot be flex containers, so this is the next best thing available */}
             <div
                 inert={pending}
                 aria-disabled={pending ? "true" : "false"}
-                role="fieldset"
+                role="group"
                 className={cn(
                     !hasTabs
                         ? "space-y-6 disabled:opacity-70"

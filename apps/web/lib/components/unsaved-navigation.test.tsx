@@ -1,4 +1,4 @@
-import { act, StrictMode } from "react";
+import { act, StrictMode, Suspense, startTransition } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import {
@@ -141,6 +141,45 @@ afterEach(async () => {
 });
 
 describe("shared unsaved navigation", () => {
+    it("keeps protecting the committed draft while a new render is suspended", async () => {
+        const pending = new Promise<never>(() => {});
+        let suspended = false;
+        function Draft({
+            dirty,
+            suspend = false,
+        }: {
+            dirty: boolean;
+            suspend?: boolean;
+        }) {
+            useUnsavedChanges(() => dirty);
+            if (suspend) {
+                suspended = true;
+                throw pending;
+            }
+            return <span>Committed draft</span>;
+        }
+        await act(async () =>
+            root.render(
+                <Suspense>
+                    <Draft dirty />
+                </Suspense>,
+            ),
+        );
+        await act(async () => {
+            startTransition(() =>
+                root.render(
+                    <Suspense>
+                        <Draft dirty={false} suspend />
+                    </Suspense>,
+                ),
+            );
+        });
+
+        expect(suspended).toBe(true);
+        expect(container.textContent).toBe("Committed draft");
+        expect(unload().defaultPrevented).toBe(true);
+    });
+
     it("blocks tab switches, links, route changes and reloads during a save without offering discard", async () => {
         history.replaceState({}, "", "/budget#items");
         const discard = vi.fn();

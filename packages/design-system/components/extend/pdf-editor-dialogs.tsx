@@ -77,6 +77,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@repo/design-system/components/ui/select";
+import { useBrowserCapability } from "@repo/design-system/hooks/use-browser-capability";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLoader2 } from "@tabler/icons-react";
 import * as React from "react";
@@ -312,11 +313,9 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
     const close = () => setResult(null);
     const extension = result?.imageType.split("/")[1] ?? "png";
     const captureFileName = `${fileName.replace(/\.pdf$/i, "")}-page-${(result?.pageIndex ?? 0) + 1}.${extension}`;
-    const canCopy =
-        typeof navigator !== "undefined" &&
-        typeof window !== "undefined" &&
-        "ClipboardItem" in window &&
-        Boolean(navigator.clipboard?.write);
+    const canCopy = useBrowserCapability(
+        () => "ClipboardItem" in window && Boolean(navigator.clipboard?.write),
+    );
     return (
         <Dialog
             open={result !== null}

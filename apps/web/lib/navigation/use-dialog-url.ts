@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { getLocation, useLocation, writeLocation } from "./location";
 
 const owners = new Map<string, symbol>();
@@ -33,7 +33,9 @@ export function useDialogUrl({
     const owner = useRef(Symbol());
     const origin = useRef<string | null>(null);
     const callbacks = useRef({ onOpen, onClose });
-    callbacks.current = { onOpen, onClose };
+    useLayoutEffect(() => {
+        callbacks.current = { onOpen, onClose };
+    }, [onOpen, onClose]);
 
     useEffect(
         () => () => {

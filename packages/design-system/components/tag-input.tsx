@@ -7,6 +7,7 @@ import {
     type InputEventHandler,
     useEffect,
     useId,
+    useLayoutEffect,
     useRef,
     useState,
 } from "react";
@@ -63,7 +64,9 @@ export function TagInput({
     }, [value, maxTags]);
     const tags = value.map((text) => ({ id: text, text }));
     const latestTags = useRef<Tag[]>(tags);
-    latestTags.current = tags;
+    useLayoutEffect(() => {
+        latestTags.current = value.map((text) => ({ id: text, text }));
+    }, [value]);
     const validate = (text: string) => {
         if (!text.trim()) return false;
         const message =

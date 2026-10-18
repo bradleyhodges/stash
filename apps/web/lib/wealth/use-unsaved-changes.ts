@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import {
     beforeLocationChange,
     subscribeLocation,
@@ -258,11 +258,13 @@ export function useUnsavedChanges(
     blocker?: NavigationBlocker,
 ) {
     const check = useRef(isDirty);
-    check.current = isDirty;
     const guard = useRef(samePageGuard);
-    guard.current = samePageGuard;
     const blocking = useRef(blocker);
-    blocking.current = blocker;
+    useLayoutEffect(() => {
+        check.current = isDirty;
+        guard.current = samePageGuard;
+        blocking.current = blocker;
+    }, [isDirty, samePageGuard, blocker]);
     useEffect(() => {
         if (!active) return;
         const participant = () => check.current();

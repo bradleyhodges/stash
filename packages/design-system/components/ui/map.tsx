@@ -16,6 +16,7 @@ import {
     useEffect,
     useId,
     useImperativeHandle,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -267,7 +268,9 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
         viewport !== undefined && onViewportChange !== undefined;
 
     const onViewportChangeRef = useRef(onViewportChange);
-    onViewportChangeRef.current = onViewportChange;
+    useLayoutEffect(() => {
+        onViewportChangeRef.current = onViewportChange;
+    }, [onViewportChange]);
 
     const stableStyles = useStableValue(styles);
 
@@ -481,14 +484,16 @@ function MapMarker({
         onDrag,
         onDragEnd,
     });
-    callbacksRef.current = {
-        onClick,
-        onMouseEnter,
-        onMouseLeave,
-        onDragStart,
-        onDrag,
-        onDragEnd,
-    };
+    useLayoutEffect(() => {
+        callbacksRef.current = {
+            onClick,
+            onMouseEnter,
+            onMouseLeave,
+            onDragStart,
+            onDrag,
+            onDragEnd,
+        };
+    }, [onClick, onMouseEnter, onMouseLeave, onDragStart, onDrag, onDragEnd]);
 
     const marker = useMemo(() => {
         const markerInstance = new MapLibreGL.Marker({

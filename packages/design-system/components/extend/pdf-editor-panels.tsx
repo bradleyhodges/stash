@@ -733,10 +733,14 @@ export function PdfEditorPagesPanel({
         pageIndex: number,
         mode: "replace" | "toggle" | "range",
     ) => {
+        const anchor = anchorRef.current;
+        if (mode !== "range" || anchor === null) {
+            anchorRef.current = pageIndex;
+        }
         setSelected((previous) => {
-            if (mode === "range" && anchorRef.current !== null) {
-                const start = Math.min(anchorRef.current, pageIndex);
-                const end = Math.max(anchorRef.current, pageIndex);
+            if (mode === "range" && anchor !== null) {
+                const start = Math.min(anchor, pageIndex);
+                const end = Math.max(anchor, pageIndex);
                 const next = new Set<number>();
                 for (let index = start; index <= end; index += 1)
                     next.add(index);
@@ -746,10 +750,8 @@ export function PdfEditorPagesPanel({
                 const next = new Set(previous);
                 if (next.has(pageIndex)) next.delete(pageIndex);
                 else next.add(pageIndex);
-                anchorRef.current = pageIndex;
                 return next;
             }
-            anchorRef.current = pageIndex;
             return new Set([pageIndex]);
         });
     };
