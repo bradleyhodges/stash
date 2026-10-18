@@ -11,6 +11,7 @@
 		"mikestead.dotenv",
 		"ms-azuretools.vscode-containers",
 		"ms-azuretools.vscode-docker",
-		"steoates.autoimport"
+		"steoates.autoimport",
+		"webpro.vscode-knip"
 	]
 }
