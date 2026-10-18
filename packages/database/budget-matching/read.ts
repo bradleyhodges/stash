@@ -9,6 +9,7 @@ import {
 import { applyRules } from "../transactions/classification";
 import { readRuleConditions } from "../transactions/rule-conditions";
 import type { Transaction, TransactionRule } from "../transactions/types";
+import { currencyMinorUnitFactor } from "./currency";
 import { transactionIdentityInput } from "./inputs";
 import {
     compareBillTransactions,
@@ -130,25 +131,12 @@ type ChargeRow = {
     manual: boolean;
     is_transfer: boolean;
 };
-const currencies = new Set(Intl.supportedValuesOf("currency"));
 function majorUnits(amount: number | string | null, currency: string | null) {
-    const value = amount === null ? null : Number(amount),
-        code = currency?.toUpperCase();
-    if (
-        value === null ||
-        !Number.isSafeInteger(value) ||
-        !code ||
-        !currencies.has(code)
-    )
+    const value = amount === null ? null : Number(amount);
+    const factor = currencyMinorUnitFactor(currency);
+    if (value === null || !Number.isSafeInteger(value) || factor === undefined)
         return null;
-    return (
-        value /
-        10 **
-            (new Intl.NumberFormat("en", {
-                style: "currency",
-                currency: code,
-            }).resolvedOptions().maximumFractionDigits ?? 2)
-    );
+    return value / factor;
 }
 const CHARGE_PAGE_SIZE = 500;
 const shiftDay = (date: string, days: number) =>
@@ -203,13 +191,7 @@ async function readClassifiers(
 /** Coarse SQL predicates cannot exclude a true match; text normalisation remains in the shared matcher. */
 function candidatePredicate(sql: SqlTransaction, rules: BillMatchingRule[]) {
     const clauses = rules.map((rule) => {
-        const digits = currencies.has(rule.currency)
-            ? new Intl.NumberFormat("en", {
-                  style: "currency",
-                  currency: rule.currency,
-              }).resolvedOptions().maximumFractionDigits
-            : undefined;
-        const factor = 10 ** (digits ?? 2);
+        const factor = currencyMinorUnitFactor(rule.currency) ?? 100;
         const seeds = rule.seedTransactions.map(transactionIdentityInput);
         return sql`((upper(t.currency)=${rule.currency} ${rule.merchantId && !rule.merchantName && !rule.merchantNames?.length ? sql`and t.merchant_id::text=${rule.merchantId}` : sql``} ${rule.amount !== null ? sql`and -t.amount between ${Math.floor((rule.amount - rule.amountTolerance) * factor - 1e-6)} and ${Math.ceil((rule.amount + rule.amountTolerance) * factor + 1e-6)}` : sql``}) or (t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(seeds)}::jsonb)))`;
     });

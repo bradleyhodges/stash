@@ -219,6 +219,9 @@ export function suggestBillConditions(
         intervalDays <= 730 &&
         intervalToleranceDays < intervalDays &&
         intervalToleranceDays <= 60;
+    const otherDescriptions = rows
+        .slice(1)
+        .map((row) => new Set(words(row.description)));
     return {
         currency: first.currency.toUpperCase(),
         merchantId: commonId,
@@ -235,7 +238,9 @@ export function suggestBillConditions(
         intervalDays: validInterval ? intervalDays : null,
         intervalToleranceDays: validInterval ? intervalToleranceDays : 0,
         descriptionKeywords: words(first.description)
-            .filter((w) => rows.every((r) => words(r.description).includes(w)))
+            .filter((word) =>
+                otherDescriptions.every((tokens) => tokens.has(word)),
+            )
             .slice(0, 12),
     };
 }

@@ -327,3 +327,56 @@ assert.equal(
     null,
     "one unusual gap does not invent a repeating frequency",
 );
+
+const largeItems = Array.from({ length: 500 }, (_, index) => ({
+    ...item,
+    sourceKey: `budget:bulk-${index + 500}`,
+    category: `Category ${index + 10500}`,
+    budget: { ...item.budget, id: `bulk-${index + 500}` },
+}));
+const largeDraft = {
+    ...command,
+    items: largeItems,
+    itemOrder: Array.from(
+        { length: 1000 },
+        (_, index) => `budget:bulk-${index}`,
+    ),
+    categoryOrder: Array.from(
+        { length: 11000 },
+        (_, index) => `Category ${index}`,
+    ),
+};
+assert.equal(
+    budgetPlanCommandSchema.safeParse(largeDraft).success,
+    true,
+    "a bounded maximum-size draft retains all edited items and categories",
+);
+assert.equal(
+    budgetPlanCommandSchema.safeParse({
+        ...largeDraft,
+        itemOrder: largeDraft.itemOrder.slice(0, -1),
+    }).success,
+    false,
+    "the final edited item still needs a saved order entry",
+);
+assert.equal(
+    budgetPlanCommandSchema.safeParse({
+        ...largeDraft,
+        categoryOrder: largeDraft.categoryOrder.slice(0, -1),
+    }).success,
+    false,
+    "the final edited category still needs a saved order entry",
+);
+
+assert.deepEqual(
+    suggestBillConditions([
+        charge("words-one", "2026-01-01", {
+            description: "CAFÉ internet monthly service account alpha",
+        }),
+        charge("words-two", "2026-02-01", {
+            description: "café INTERNET monthly service account alphabet",
+        }),
+    ]).descriptionKeywords,
+    ["café", "internet", "monthly", "service", "account"],
+    "shared keywords retain Unicode normalization, first-description order and whole-token matching",
+);

@@ -148,11 +148,13 @@ export const budgetItemsSaveSchema = z
                 message:
                     "Remove deleted budgets and their references from the draft",
             });
+        const orderedItems = new Set(command.itemOrder);
+        const orderedCategories = new Set(command.categoryOrder);
         if (
             command.items.some(
                 (item) =>
-                    !command.itemOrder.includes(item.sourceKey) ||
-                    !command.categoryOrder.includes(item.category),
+                    !orderedItems.has(item.sourceKey) ||
+                    !orderedCategories.has(item.category),
             )
         )
             ctx.addIssue({
