@@ -1,9 +1,8 @@
 "use client";
 
-import {
-    BUDGET_COLUMNS,
-    type BudgetColumn,
-} from "@repo/database/budget/editor-types";
+import * as m from "framer-motion/m";
+
+import { BUDGET_COLUMNS } from "@repo/database/budget/editor-types";
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -18,24 +17,15 @@ import {
     IconPencil,
     IconPlus,
 } from "@tabler/icons-react";
-import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { AnimatePresence, domMax, LazyMotion } from "framer-motion";
+import { useMemo } from "react";
 import { changedBudgetItems } from "@/lib/wealth/budget-editor";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
 
-export const columnLabels: Record<BudgetColumn, string> = {
-    amount: "Amount",
-    percent: "Percent",
-    merchant: "Payee",
-    cadence: "Cadence",
-    monthly: "Monthly",
-    weekly: "Weekly",
-    yearly: "Yearly",
-    account: "Account",
-    priority: "Priority",
-    status: "Status",
-};
+export { columnLabels } from "./column-labels";
+
+import { columnLabels } from "./column-labels";
 
 export function BudgetEditToggle() {
     const editor = useBudgetEditor();
@@ -161,101 +151,104 @@ export function BudgetEditActions() {
 
 export const BudgetEditActionBar = () => {
     const editor = useBudgetEditor();
-    const [count, setCount] = useState<number>(0);
+    const count = useMemo(
+        () => (editor.draft ? changedBudgetItems(editor.draft).length : 0),
+        [editor.draft],
+    );
     const disabled = !count || editor.saving;
 
-    useMemo(() => {
-        setCount(editor.draft ? changedBudgetItems(editor.draft).length : 0);
-    }, [editor.draft, editor.dirty]);
-
     return (
-        <AnimatePresence>
-            {editor.editing && (
-                <motion.div
-                    layout
-                    className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 flex h-30 w-full max-w-100vw items-center justify-center"
-                    style={{
-                        paddingLeft: "var(--sidebar-width)",
-                    }}
-                >
-                    <motion.div
-                        className="pointer-events-auto m-0 flex h-14 w-full max-w-2xl flex-row items-center justify-between gap-6 rounded-xl bg-gray-900/90 p-3 text-white shadow-2xl backdrop-blur-sm dark:bg-white/90 dark:text-[#09090b]"
-                        initial={{
-                            opacity: 0,
-                            scale: 0.95,
-                            y: 30,
-                            filter: "blur(5px)",
+        <LazyMotion features={domMax}>
+            <AnimatePresence>
+                {editor.editing && (
+                    <m.div
+                        layout
+                        className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 flex h-30 w-full max-w-100vw items-center justify-center"
+                        style={{
+                            paddingLeft: "var(--sidebar-width)",
                         }}
-                        animate={{
-                            opacity: 1,
-                            scale: 1,
-                            y: 0,
-                            filter: "blur(0px)",
-                        }}
-                        exit={{
-                            opacity: 0,
-                            scale: 0.95,
-                            y: 30,
-                            filter: "blur(5px)",
-                        }}
-                        transition={{ duration: 0.2, ease: "easeInOut" }}
                     >
-                        <div>
-                            <BudgetItemDialog
-                                trigger={
+                        <m.div
+                            className="pointer-events-auto m-0 flex h-14 w-full max-w-2xl flex-row items-center justify-between gap-6 rounded-xl bg-gray-900/90 p-3 text-white shadow-2xl backdrop-blur-sm dark:bg-white/90 dark:text-[#09090b]"
+                            initial={{
+                                opacity: 0,
+                                scale: 0.95,
+                                y: 30,
+                                filter: "blur(5px)",
+                            }}
+                            animate={{
+                                opacity: 1,
+                                scale: 1,
+                                y: 0,
+                                filter: "blur(0px)",
+                            }}
+                            exit={{
+                                opacity: 0,
+                                scale: 0.95,
+                                y: 30,
+                                filter: "blur(5px)",
+                            }}
+                            transition={{ duration: 0.2, ease: "easeInOut" }}
+                        >
+                            <div>
+                                <BudgetItemDialog
+                                    trigger={
+                                        <Button
+                                            type="button"
+                                            variant="tertiary"
+                                            disabled={editor.saving}
+                                            icon={
+                                                <IconPlus className="size-4" />
+                                            }
+                                            className="ring-0!"
+                                        >
+                                            Add new item
+                                        </Button>
+                                    }
+                                />
+                            </div>
+
+                            <div className="flex flex-1 flex-row items-center justify-end gap-2">
+                                <p
+                                    role="status"
+                                    className={cn(
+                                        "mr-2 basis-full text-kumo-subtle text-sm sm:basis-auto",
+                                        count === 0 && "hidden",
+                                    )}
+                                >
+                                    {`${count} unsaved changes`}
+                                </p>
+
+                                <div className="flex flex-row items-center gap-2">
                                     <Button
                                         type="button"
-                                        variant="tertiary"
+                                        variant="secondary"
                                         disabled={editor.saving}
-                                        icon={<IconPlus className="size-4" />}
-                                        className="ring-0!"
+                                        onClick={editor.cancelEdit}
                                     >
-                                        Add new item
+                                        {editor.dirty
+                                            ? "Discard changes"
+                                            : "Cancel"}
                                     </Button>
-                                }
-                            />
-                        </div>
 
-                        <div className="flex flex-1 flex-row items-center justify-end gap-2">
-                            <p
-                                role="status"
-                                className={cn(
-                                    "mr-2 basis-full text-kumo-subtle text-sm sm:basis-auto",
-                                    count === 0 && "hidden",
-                                )}
-                            >
-                                {`${count} unsaved changes`}
-                            </p>
-
-                            <div className="flex flex-row items-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    disabled={editor.saving}
-                                    onClick={editor.cancelEdit}
-                                >
-                                    {editor.dirty
-                                        ? "Discard changes"
-                                        : "Cancel"}
-                                </Button>
-
-                                <Button
-                                    key="save-budget"
-                                    type="submit"
-                                    form="budget-items-form"
-                                    variant="primary"
-                                    className="min-w-24 items-center justify-center bg-blue-600 text-center text-white hover:bg-blue-700"
-                                    loading={editor.saving}
-                                    disabled={disabled}
-                                    icon={<IconCheck className="size-4" />}
-                                >
-                                    {editor.saving ? "Saving…" : "Save"}
-                                </Button>
+                                    <Button
+                                        key="save-budget"
+                                        type="submit"
+                                        form="budget-items-form"
+                                        variant="primary"
+                                        className="min-w-24 items-center justify-center bg-blue-600 text-center text-white hover:bg-blue-700"
+                                        loading={editor.saving}
+                                        disabled={disabled}
+                                        icon={<IconCheck className="size-4" />}
+                                    >
+                                        {editor.saving ? "Saving…" : "Save"}
+                                    </Button>
+                                </div>
                             </div>
-                        </div>
-                    </motion.div>
-                </motion.div>
-            )}
-        </AnimatePresence>
+                        </m.div>
+                    </m.div>
+                )}
+            </AnimatePresence>
+        </LazyMotion>
     );
 };

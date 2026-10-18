@@ -1,4 +1,5 @@
 "use client";
+
 import { recordHref } from "@repo/database/records/links";
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
@@ -141,6 +142,151 @@ export function AssetDialog({
                 });
             }}
         >
+            <AssetIdentityFields kind={kind} asset={asset} />
+            {kind === "other" ? (
+                <OtherAssetFields asset={asset} />
+            ) : (
+                <AssetValueFields
+                    kind={kind}
+                    asset={asset}
+                    checkboxId={checkboxId}
+                />
+            )}
+            <AssetFinanceFields
+                asset={asset}
+                kind={kind}
+                liabilities={liabilities}
+                financeMode={financeMode}
+                onModeChange={setFinanceMode}
+            />
+            {kind === "vehicle" && <VehicleCostFields value={asset?.vehicle} />}
+        </EntryDialog>
+    );
+}
+
+function AssetValueFields({
+    kind,
+    asset,
+    checkboxId,
+}: {
+    kind: AssetKind;
+    asset?: Asset;
+    checkboxId: string;
+}) {
+    return (
+        <FormSection title="Value">
+            <FormGrid>
+                <MoneyField
+                    name="purchaseValue"
+                    label="Purchase value"
+                    defaultValue={asset?.purchaseValue}
+                />
+                <MoneyField
+                    name="currentValue"
+                    label="Current value"
+                    help="Use a realistic estimate of what the asset is worth today. Record the date of that estimate below. Stash saves valuation history instead of treating this as a live market price."
+                    defaultValue={asset?.currentValue}
+                    readOnly={Boolean(asset)}
+                    hint={
+                        asset
+                            ? "Use Record value to add a dated valuation."
+                            : undefined
+                    }
+                />
+            </FormGrid>
+            <FormGrid>
+                <Field
+                    name="valuationDate"
+                    label="Valuation date"
+                    type="date"
+                    max={today()}
+                    defaultValue={asset?.valuationDate ?? today()}
+                    readOnly={Boolean(asset)}
+                    required
+                />
+                <CurrencyField value={asset?.currency} />
+            </FormGrid>
+            {kind === "property" && (
+                <label
+                    htmlFor={`${checkboxId}-1`}
+                    className="flex items-center gap-2 text-sm"
+                >
+                    <Checkbox
+                        id={`${checkboxId}-1`}
+                        name="primaryResidence"
+                        defaultChecked={asset?.isPrimaryResidence ?? true}
+                        className="size-4"
+                    />
+                    This is my primary residence
+                </label>
+            )}
+        </FormSection>
+    );
+}
+
+function AssetFinanceFields({
+    asset,
+    kind,
+    liabilities,
+    financeMode,
+    onModeChange,
+}: {
+    asset?: Asset;
+    kind: AssetKind;
+    liabilities: Liability[];
+    financeMode: FinanceInput["mode"];
+    onModeChange: (mode: FinanceInput["mode"]) => void;
+}) {
+    return (
+        <FormSection title="Finance">
+            <SelectField
+                label="How is it financed?"
+                help="A linked loan is counted once in your liabilities. Creating one here saves the asset and loan together. For split mortgages, you can link up to four existing loans."
+                value={financeMode}
+                onValueChange={(value) =>
+                    onModeChange(value as FinanceInput["mode"])
+                }
+            >
+                <option value="outright">Owned outright</option>
+                <option value="existing">Link an existing loan</option>
+                {!asset && <option value="new">Create a loan now</option>}
+            </SelectField>
+            {financeMode === "existing" && (
+                <div className={`${motionStyles.reveal} space-y-3`}>
+                    <AssetLoanLinks
+                        loans={liabilities}
+                        initialIds={asset?.liabilityIds ?? []}
+                        limit={kind === "property" ? 4 : 1}
+                    />
+                </div>
+            )}
+            {financeMode === "new" && (
+                <div className={motionStyles.reveal}>
+                    <AssetLoanFields
+                        type={
+                            kind === "property"
+                                ? "mortgage"
+                                : kind === "vehicle"
+                                  ? "vehicle"
+                                  : "other"
+                        }
+                    />
+                </div>
+            )}
+        </FormSection>
+    );
+}
+
+function AssetIdentityFields({
+    kind,
+    asset,
+}: {
+    kind: AssetKind;
+    asset?: Asset;
+}) {
+    return (
+        <>
+            {" "}
             <FormSection
                 title={
                     kind === "vehicle"
@@ -177,96 +323,6 @@ export function AssetDialog({
             {kind === "property" && (
                 <PropertyAdditionalFields value={asset?.property} />
             )}
-            {kind === "other" ? (
-                <OtherAssetFields asset={asset} />
-            ) : (
-                <FormSection title="Value">
-                    <FormGrid>
-                        <MoneyField
-                            name="purchaseValue"
-                            label="Purchase value"
-                            defaultValue={asset?.purchaseValue}
-                        />
-                        <MoneyField
-                            name="currentValue"
-                            label="Current value"
-                            help="Use a realistic estimate of what the asset is worth today. Record the date of that estimate below. Stash saves valuation history instead of treating this as a live market price."
-                            defaultValue={asset?.currentValue}
-                            readOnly={Boolean(asset)}
-                            hint={
-                                asset
-                                    ? "Use Record value to add a dated valuation."
-                                    : undefined
-                            }
-                        />
-                    </FormGrid>
-                    <FormGrid>
-                        <Field
-                            name="valuationDate"
-                            label="Valuation date"
-                            type="date"
-                            max={today()}
-                            defaultValue={asset?.valuationDate ?? today()}
-                            readOnly={Boolean(asset)}
-                            required
-                        />
-                        <CurrencyField value={asset?.currency} />
-                    </FormGrid>
-                    {kind === "property" && (
-                        <label
-                            htmlFor={`${checkboxId}-1`}
-                            className="flex items-center gap-2 text-sm"
-                        >
-                            <Checkbox
-                                id={`${checkboxId}-1`}
-                                name="primaryResidence"
-                                defaultChecked={
-                                    asset?.isPrimaryResidence ?? true
-                                }
-                                className="size-4"
-                            />
-                            This is my primary residence
-                        </label>
-                    )}
-                </FormSection>
-            )}
-            <FormSection title="Finance">
-                <SelectField
-                    label="How is it financed?"
-                    help="A linked loan is counted once in your liabilities. Creating one here saves the asset and loan together. For split mortgages, you can link up to four existing loans."
-                    value={financeMode}
-                    onValueChange={(value) =>
-                        setFinanceMode(value as FinanceInput["mode"])
-                    }
-                >
-                    <option value="outright">Owned outright</option>
-                    <option value="existing">Link an existing loan</option>
-                    {!asset && <option value="new">Create a loan now</option>}
-                </SelectField>
-                {financeMode === "existing" && (
-                    <div className={`${motionStyles.reveal} space-y-3`}>
-                        <AssetLoanLinks
-                            loans={liabilities}
-                            initialIds={asset?.liabilityIds ?? []}
-                            limit={kind === "property" ? 4 : 1}
-                        />
-                    </div>
-                )}
-                {financeMode === "new" && (
-                    <div className={motionStyles.reveal}>
-                        <AssetLoanFields
-                            type={
-                                kind === "property"
-                                    ? "mortgage"
-                                    : kind === "vehicle"
-                                      ? "vehicle"
-                                      : "other"
-                            }
-                        />
-                    </div>
-                )}
-            </FormSection>
-            {kind === "vehicle" && <VehicleCostFields value={asset?.vehicle} />}
-        </EntryDialog>
+        </>
     );
 }

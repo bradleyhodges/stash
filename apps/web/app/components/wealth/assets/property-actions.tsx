@@ -1,28 +1,8 @@
 "use client";
 
-import { createDialogHandle } from "@repo/design-system/components/dialog";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuGroup,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@repo/design-system/components/dropdown-menu";
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import {
-    IconArchive,
-    IconDots,
-    IconMoneybagEdit,
-    IconPencil,
-} from "@tabler/icons-react";
-import { useRef, useState } from "react";
 import type { Asset, Liability } from "@/lib/wealth/types";
-import { ArchiveAsset } from "./archive-asset";
-import { AssetDialog } from "./asset-dialog";
-import { ValueDialog } from "./value-dialog";
+import { OwnedAssetActions } from "./owned-asset-actions";
 
-/** Detached dialogs survive menu unmount and restore focus to the persistent action trigger. */
 export function PropertyActions({
     asset,
     loans,
@@ -30,88 +10,12 @@ export function PropertyActions({
     asset: Asset;
     loans: Liability[];
 }) {
-    const actionTrigger = useRef<HTMLButtonElement>(null);
-    const [valuationDialog] = useState(() => createDialogHandle());
-    const [editDialog] = useState(() => createDialogHandle());
-    const [archiveDialog] = useState(() => createDialogHandle());
     return (
-        <div className="flex items-center gap-1">
-            <DropdownMenu>
-                <DropdownMenuTrigger
-                    ref={actionTrigger}
-                    render={
-                        <Button
-                            variant="secondary"
-                            className="h-8! min-h-[unset]! w-auto!"
-                        />
-                    }
-                >
-                    <IconDots
-                        stroke={3}
-                        aria-hidden="true"
-                        className="size-5 shrink-0 grow-0 opacity-60"
-                    />
-                    <span className="sr-only">Actions</span>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    side="top"
-                    align="end"
-                    className="w-fit min-w-42"
-                >
-                    <DropdownMenuGroup>
-                        <DropdownMenuItem
-                            onClick={() => valuationDialog.open(null)}
-                        >
-                            <IconMoneybagEdit
-                                stroke={2}
-                                aria-hidden="true"
-                                className="size-4 text-[#898989]/80! transition-all"
-                            />
-                            <span>Update property value</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => editDialog.open(null)}>
-                            <IconPencil
-                                stroke={2}
-                                aria-hidden="true"
-                                className="size-4 text-[#898989]/80! transition-all"
-                            />
-                            <span>Modify</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => archiveDialog.open(null)}
-                        >
-                            <IconArchive
-                                stroke={2}
-                                aria-hidden="true"
-                                className="size-4 transition-all"
-                            />
-                            <span>Archive</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            <ValueDialog
-                asset={asset}
-                handle={valuationDialog}
-                finalFocus={actionTrigger}
-            />
-            <AssetDialog
-                kind="property"
-                asset={asset}
-                liabilities={loans}
-                handle={editDialog}
-                finalFocus={actionTrigger}
-            />
-            <ArchiveAsset
-                asset={asset}
-                handle={archiveDialog}
-                finalFocus={actionTrigger}
-            />
-        </div>
+        <OwnedAssetActions
+            asset={asset}
+            loans={loans}
+            kind="property"
+            valueLabel="Update property value"
+        />
     );
 }

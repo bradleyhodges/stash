@@ -1,17 +1,13 @@
 "use client";
+
 import type { ComponentProps } from "react";
 import type { Frequency } from "@/lib/wealth/types";
 import { MoneyField } from "./number-field";
 import { ListSelectField, SelectField } from "./select-field";
 
-export const FREQUENCIES: { value: Frequency; label: string }[] = [
-    { value: "week", label: "Weekly" },
-    { value: "fortnight", label: "Fortnightly" },
-    { value: "month", label: "Monthly" },
-    { value: "two-months", label: "Every two months" },
-    { value: "quarter", label: "Quarterly" },
-    { value: "year", label: "Yearly" },
-];
+export { FREQUENCIES } from "./frequencies";
+
+import { FREQUENCIES } from "./frequencies";
 
 export function FrequencyField({ value = "month" }: { value?: Frequency }) {
     return (

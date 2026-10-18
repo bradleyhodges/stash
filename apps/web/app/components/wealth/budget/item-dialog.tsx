@@ -90,20 +90,20 @@ export function BudgetItemDialog({
             (rule) => rule.sourceKey === item?.sourceKey,
         ) ??
         rules.data?.rules.find((rule) => rule.sourceKey === item?.sourceKey);
-    const dirty =
-        pendingTag ||
-        Boolean(item && JSON.stringify(item) !== initial) ||
-        Boolean(
-            localRule &&
-                JSON.stringify(billRuleInput(localRule)) !==
-                    JSON.stringify(existingRule && billRuleInput(existingRule)),
-        );
+    const dirty = budgetItemDraftChanged(
+        item,
+        initial,
+        pendingTag,
+        localRule,
+        existingRule,
+    );
     const setPreview = editor.setModalItem;
     const setModalDirty = editor.setModalDirty;
     useEffect(() => {
         if (!opened) return;
         setPreview(dirty ? item : null);
         setModalDirty(dirty);
+
         return () => {
             setPreview(null);
             setModalDirty(false);
@@ -130,6 +130,27 @@ export function BudgetItemDialog({
     const sourceAccount =
         entry?.source === "employment" || entry?.source === "rental";
 
+    const fields = {
+        item,
+        entry,
+        currency,
+        amountVersion,
+        initialAmount,
+        updateBudget,
+        update,
+        existingRule,
+        setLocalRule,
+        categories,
+        plan,
+        sourceAccount,
+        rules,
+        localRule,
+        setInitialAmount,
+        setAmountVersion,
+        editor,
+        eligibleForAcceleratedPayoff,
+        setPendingTag,
+    };
     return (
         <EntryDialog
             {...control}
@@ -205,26 +226,7 @@ export function BudgetItemDialog({
                 setPreview(null);
                 control.onClose?.();
             }}
-            trigger={
-                trigger ?? (
-                    <Button
-                        variant="ghost"
-                        shape="square"
-                        aria-label={
-                            entry
-                                ? `Edit ${entry.name}`
-                                : `Add item to ${category}`
-                        }
-                        icon={
-                            entry ? (
-                                <IconPencil className="size-4" />
-                            ) : (
-                                <IconPlus className="size-4" />
-                            )
-                        }
-                    />
-                )
-            }
+            trigger={trigger ?? defaultBudgetItemTrigger(entry, category)}
             onSubmit={async () => {
                 const parsed = budgetEditorItemSchema.safeParse(item);
                 if (!parsed.success)
@@ -273,439 +275,13 @@ export function BudgetItemDialog({
                         className="space-y-5"
                         noWorkspaceStyles
                     >
-                        {item.budget ? (
-                            <>
-                                <Field
-                                    name="name"
-                                    label="Item name"
-                                    placeholders={[
-                                        "eg. Rent",
-                                        "eg. Groceries",
-                                        "eg. Cat food",
-                                        "eg. McDonnell Douglas AV-8B Harrier II fighter jet",
-                                        "eg. Car insurance",
-                                        "eg. Phone bill",
-                                        "eg. Fuel",
-                                    ]}
-                                    maxLength={160}
-                                    required
-                                    value={item.budget.name}
-                                    onChange={(event) =>
-                                        updateBudget({
-                                            name: event.target.value,
-                                        })
-                                    }
-                                />
+                        <BudgetPaymentFields {...fields} item={item} />
 
-                                <FormGrid>
-                                    <MoneyField
-                                        key={amountVersion}
-                                        name="amount"
-                                        label="Budgeted amount"
-                                        currency={currency}
-                                        defaultValue={initialAmount}
-                                        max={1_000_000_000}
-                                        forcedPrecision={2}
-                                        onInput={(event) => {
-                                            const amount = Number(
-                                                event.currentTarget.value.replaceAll(
-                                                    ",",
-                                                    "",
-                                                ),
-                                            );
-                                            if (Number.isFinite(amount))
-                                                updateBudget({
-                                                    amount,
-                                                });
-                                        }}
-                                    />
+                        <BudgetOrganisationFields {...fields} item={item} />
 
-                                    <ListSelectField
-                                        name="frequency"
-                                        label="Cadence"
-                                        value={item.budget.frequency}
-                                        items={FREQUENCIES}
-                                        onValueChange={(value) =>
-                                            updateBudget({
-                                                frequency: value as Frequency,
-                                            })
-                                        }
-                                    />
-                                </FormGrid>
+                        <BudgetFundingFields {...fields} item={item} />
 
-                                <FormGrid>
-                                    <ListSelectField
-                                        name="direction"
-                                        label="Type"
-                                        value={item.budget.direction}
-                                        items={[
-                                            {
-                                                value: "expense",
-                                                label: "Expense",
-                                                icon: (
-                                                    <IconArrowNarrowLeftDashed
-                                                        className="text-amber-700"
-                                                        stroke={2}
-                                                    />
-                                                ),
-                                            },
-                                            {
-                                                value: "income",
-                                                label: "Other income",
-                                                disabled: Boolean(existingRule),
-                                                icon: (
-                                                    <IconArrowNarrowRightDashed
-                                                        className="text-emerald-700"
-                                                        stroke={2}
-                                                    />
-                                                ),
-                                            },
-                                        ]}
-                                        hint={
-                                            existingRule
-                                                ? "Remove bill matching in Transaction rules before changing this to income."
-                                                : undefined
-                                        }
-                                        onValueChange={(value) => {
-                                            if (value === "income") {
-                                                update({
-                                                    fundingSourceKey: null,
-                                                });
-                                                setLocalRule(null);
-                                            }
-                                            updateBudget({
-                                                direction:
-                                                    value === "income"
-                                                        ? "income"
-                                                        : "expense",
-                                            });
-                                        }}
-                                    />
-
-                                    <Field
-                                        name="nextDue"
-                                        label="Next due date"
-                                        type="date"
-                                        required
-                                        value={item.budget.nextDue}
-                                        onValueChange={(nextDue) =>
-                                            updateBudget({ nextDue })
-                                        }
-                                    />
-                                </FormGrid>
-                            </>
-                        ) : (
-                            <p className="text-kumo-subtle text-sm">
-                                The amount and cadence come from{" "}
-                                <TextLink href={entry?.href ?? "/budget"}>
-                                    {entry?.source === "liability"
-                                        ? "Liabilities"
-                                        : "Income"}
-                                </TextLink>
-                                .{" "}
-                                {entry?.loan
-                                    ? "Add an extra monthly payment in Accelerated payoff."
-                                    : "You can organise this item here."}
-                            </p>
-                        )}
-
-                        <FormGrid>
-                            <SelectField
-                                name="category"
-                                label="Category"
-                                value={item.category}
-                                onValueChange={(value) =>
-                                    update({
-                                        category: value ?? "Uncategorised",
-                                    })
-                                }
-                                className={cn(
-                                    item.category?.toLowerCase() ===
-                                        "uncategorised" &&
-                                        "[&>*[data-slot='select-value']]:text-muted-foreground!",
-                                )}
-                            >
-                                {categories.find(
-                                    (category) =>
-                                        category?.toLowerCase() ===
-                                        "uncategorised",
-                                ) && (
-                                    <>
-                                        <SelectGroup>
-                                            <SelectItem value="" disabled>
-                                                {item.category}
-                                            </SelectItem>
-                                        </SelectGroup>
-
-                                        <SelectSeparator />
-                                    </>
-                                )}
-
-                                <SelectGroup>
-                                    {categories
-                                        .filter(
-                                            (category) =>
-                                                category?.toLowerCase() !==
-                                                "uncategorised",
-                                        )
-                                        .map((category) => (
-                                            <SelectItem
-                                                key={category}
-                                                value={category}
-                                            >
-                                                {category}
-                                            </SelectItem>
-                                        ))}
-                                </SelectGroup>
-                            </SelectField>
-
-                            <ListSelectField
-                                name="priority"
-                                label="Priority"
-                                help={
-                                    <>
-                                        Priority helps Stash organise your
-                                        budget and bills by ensuring
-                                        high-priority items are paid every
-                                        month, providing suggestions when your
-                                        income doesn't cover all expenses, and
-                                        other helpful features.{" "}
-                                        <Link
-                                            href={`${env.NEXT_PUBLIC_DOCS_URL}/features/budgeting/priorities`}
-                                            target="_blank"
-                                            prefetch={false}
-                                        >
-                                            Learn more
-                                        </Link>
-                                    </>
-                                }
-                                value={item.priority}
-                                items={Object.entries(BUDGET_PRIORITIES).map(
-                                    ([value, label]) => ({
-                                        value,
-                                        label,
-                                        icon: (
-                                            <BudgetPriorityIcon
-                                                priority={
-                                                    value as BudgetPriority
-                                                }
-                                            />
-                                        ),
-                                    }),
-                                )}
-                                onValueChange={(value) =>
-                                    update({
-                                        priority:
-                                            value as BudgetEditorItem["priority"],
-                                    })
-                                }
-                            />
-                        </FormGrid>
-
-                        <Field
-                            label="Payee"
-                            help={`Enter the name of the person, business, or organisation that ${entry ? "you usually pay for this item" : "you'll be paying"}`}
-                        >
-                            {(field) => (
-                                <PayeeInput
-                                    {...field}
-                                    value={item.merchant}
-                                    payeeId={item.payeeId}
-                                    onChange={update}
-                                />
-                            )}
-                        </Field>
-
-                        <FormGrid>
-                            {sourceAccount ? (
-                                <p className="text-kumo-subtle text-sm">
-                                    Choose the receiving account in{" "}
-                                    <TextLink href={entry?.href ?? "/income"}>
-                                        Income
-                                    </TextLink>
-                                    .
-                                </p>
-                            ) : (
-                                <AccountSelectField
-                                    accounts={plan.accounts}
-                                    name="accountId"
-                                    label="Pay from account"
-                                    help={`This is the account that ${entry ? "you use to pay for this item" : "you'll be paying from"}. This includes any cards attached to the account. This is for planning only and no money will be transferred by Stash.`}
-                                    value={item.accountId}
-                                    items={[
-                                        {
-                                            value: null,
-                                            label: "Not assigned",
-                                        },
-                                        ...plan.accounts
-                                            .filter(
-                                                (account) =>
-                                                    account.currency ===
-                                                    currency,
-                                            )
-                                            .sort((a, b) =>
-                                                a.name.localeCompare(b.name),
-                                            )
-                                            .map((account) => ({
-                                                value: account.id,
-                                                label: account.name,
-                                            })),
-                                    ]}
-                                    onValueChange={(value) =>
-                                        update({ accountId: value || null })
-                                    }
-                                />
-                            )}
-
-                            {(item.budget?.direction ?? entry?.direction) ===
-                                "expense" && (
-                                <ListSelectField
-                                    name="fundingSourceKey"
-                                    label="Funded by"
-                                    value={item.fundingSourceKey}
-                                    items={[
-                                        {
-                                            value: null,
-                                            label: "Share across all income",
-                                        },
-                                        ...plan.entries
-                                            .filter(
-                                                (row) =>
-                                                    row.active &&
-                                                    row.direction ===
-                                                        "income" &&
-                                                    row.currency === currency,
-                                            )
-                                            .map((row) => ({
-                                                value: row.id,
-                                                label: row.name,
-                                            })),
-                                    ]}
-                                    onValueChange={(value) =>
-                                        update({ fundingSourceKey: value })
-                                    }
-                                />
-                            )}
-                        </FormGrid>
-
-                        {(item.budget?.direction ?? entry?.direction) ===
-                            "expense" && (
-                            <div className="space-y-2 border-kumo-line border-t pt-4">
-                                <p className="flex items-center gap-1 font-semibold text-[#32373d] text-sm">
-                                    Automatic bill matching{" "}
-                                    <InfoPopover title="Automatic bill matching">
-                                        Stash can automatically match future
-                                        transactions to this budget item to keep
-                                        track of your spending against this
-                                        budget item.{" "}
-                                        <Link
-                                            href={`${env.NEXT_PUBLIC_DOCS_URL}/features/budgeting/matching`}
-                                            target="_blank"
-                                            prefetch={false}
-                                        >
-                                            Learn more
-                                        </Link>
-                                    </InfoPopover>
-                                </p>
-
-                                <div className="flex flex-row items-center gap-2">
-                                    {rules.isPending ? (
-                                        <p className="flex flex-row items-center gap-2 text-kumo-subtle text-xs">
-                                            <Spinner className="size-4" />
-                                            Loading matching rules…
-                                        </p>
-                                    ) : rules.error ? (
-                                        <div>
-                                            <p
-                                                role="alert"
-                                                className="text-destructive text-sm"
-                                            >
-                                                Matching rules could not be
-                                                loaded.
-                                            </p>
-
-                                            <Button
-                                                variant="secondary"
-                                                onClick={() =>
-                                                    void rules.refetch()
-                                                }
-                                            >
-                                                Try again
-                                            </Button>
-                                        </div>
-                                    ) : (
-                                        <BillRuleDialog
-                                            rule={localRule ?? existingRule}
-                                            source={{
-                                                id: item.sourceKey,
-                                                name:
-                                                    item.budget?.name ||
-                                                    entry?.name ||
-                                                    "Budget item",
-                                                currency,
-                                                merchant: item.merchant,
-                                                amount:
-                                                    item.budget?.amount ??
-                                                    entry?.amount,
-                                                frequency:
-                                                    item.budget?.frequency,
-                                                nextDue: item.budget?.nextDue,
-                                            }}
-                                            onApply={(rule, prefill) => {
-                                                setLocalRule(rule);
-                                                if (!prefill) return;
-                                                if (prefill.merchant)
-                                                    update({
-                                                        merchant:
-                                                            prefill.merchant,
-                                                        payeeId: null,
-                                                    });
-                                                if (item.budget) {
-                                                    if (
-                                                        prefill.amount != null
-                                                    ) {
-                                                        setInitialAmount(
-                                                            prefill.amount,
-                                                        );
-                                                        setAmountVersion(
-                                                            (version) =>
-                                                                version + 1,
-                                                        );
-                                                    }
-                                                    updateBudget({
-                                                        ...(prefill.amount !=
-                                                        null
-                                                            ? {
-                                                                  amount: prefill.amount,
-                                                              }
-                                                            : {}),
-                                                        ...(prefill.frequency
-                                                            ? {
-                                                                  frequency:
-                                                                      prefill.frequency,
-                                                              }
-                                                            : {}),
-                                                        ...(prefill.nextDue
-                                                            ? {
-                                                                  nextDue:
-                                                                      prefill.nextDue,
-                                                              }
-                                                            : {}),
-                                                    });
-                                                }
-                                            }}
-                                        />
-                                    )}
-
-                                    {localRule && (
-                                        <p className="text-kumo-subtle text-xs">
-                                            This matching rule will be saved
-                                            with your budget.
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-                        )}
+                        <BudgetMatchingFields {...fields} item={item} />
                     </ViewTabsPanel>
 
                     <ViewTabsPanel
@@ -730,41 +306,7 @@ export function BudgetItemDialog({
                         />
                     </ViewTabsPanel>
 
-                    {eligibleForAcceleratedPayoff && (
-                        <ViewTabsPanel
-                            key="payoff"
-                            value="payoff"
-                            className="space-y-5"
-                            noWorkspaceStyles
-                        >
-                            {entry?.loan && entry.amount === null ? (
-                                <p className="text-kumo-subtle text-sm">
-                                    Set the scheduled repayment and cadence in{" "}
-                                    <TextLink href={entry.href}>
-                                        Liabilities
-                                    </TextLink>{" "}
-                                    before adding an extra payment.
-                                </p>
-                            ) : entry?.loan ? (
-                                <BudgetPayoffTab
-                                    loan={entry.loan}
-                                    asOf={plan.asOf}
-                                    currency={currency}
-                                    savedExtra={
-                                        editor.draft?.base.entries.find(
-                                            (row) => row.id === entry.id,
-                                        )?.extraMonthlyPayment ??
-                                        entry.extraMonthlyPayment ??
-                                        0
-                                    }
-                                    extra={item.extraMonthlyPayment ?? 0}
-                                    onChange={(extraMonthlyPayment) =>
-                                        update({ extraMonthlyPayment })
-                                    }
-                                />
-                            ) : undefined}
-                        </ViewTabsPanel>
-                    )}
+                    <BudgetPayoffPanel {...fields} item={item} />
 
                     <ViewTabsPanel
                         key="additional"
@@ -772,48 +314,669 @@ export function BudgetItemDialog({
                         className="space-y-5"
                         noWorkspaceStyles
                     >
-                        {item.budget && (
-                            <>
-                                <Field label="Description">
-                                    {(field) => (
-                                        <Textarea
-                                            {...field}
-                                            name="description"
-                                            maxLength={2000}
-                                            value={item.description ?? ""}
-                                            onChange={(event) =>
-                                                update({
-                                                    description:
-                                                        event.target.value,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                </Field>
-
-                                <Field
-                                    label="Tags"
-                                    hint="Press Enter to add a tag. Up to 20 tags, 40 characters each."
-                                >
-                                    {(field) => (
-                                        <TagInput
-                                            {...field}
-                                            name="tags"
-                                            value={item.tags ?? []}
-                                            onValueChange={(tags) =>
-                                                update({ tags })
-                                            }
-                                            onPendingChange={setPendingTag}
-                                            maxTags={20}
-                                            maxLength={40}
-                                        />
-                                    )}
-                                </Field>
-                            </>
-                        )}
+                        <BudgetAdditionalFields {...fields} item={item} />
                     </ViewTabsPanel>
                 </>
             )}
         </EntryDialog>
+    );
+}
+
+type BudgetItemFieldContext = {
+    item: BudgetEditorItem;
+    entry: RoutedEntry | undefined;
+    currency: string;
+    amountVersion: number;
+    initialAmount: number;
+    updateBudget: (
+        change: Partial<NonNullable<BudgetEditorItem["budget"]>>,
+    ) => void;
+    update: (change: Partial<BudgetEditorItem>) => void;
+    existingRule: BillMatchingRule | undefined;
+    setLocalRule: React.Dispatch<React.SetStateAction<BillMatchingRule | null>>;
+    categories: string[];
+    plan: NonNullable<ReturnType<typeof useBudgetPagePlan>["data"]>;
+    sourceAccount: boolean;
+    rules: ReturnType<typeof useBillMatchingRules>;
+    localRule: BillMatchingRule | null;
+    setInitialAmount: React.Dispatch<React.SetStateAction<number>>;
+    setAmountVersion: React.Dispatch<React.SetStateAction<number>>;
+    editor: ReturnType<typeof useBudgetEditor>;
+    eligibleForAcceleratedPayoff: boolean | null | undefined;
+    setPendingTag: React.Dispatch<React.SetStateAction<boolean>>;
+};
+
+function BudgetPaymentFields({
+    item,
+    entry,
+    currency,
+    amountVersion,
+    initialAmount,
+    updateBudget,
+    update,
+    existingRule,
+    setLocalRule,
+}: Pick<
+    BudgetItemFieldContext,
+    | "item"
+    | "entry"
+    | "currency"
+    | "amountVersion"
+    | "initialAmount"
+    | "updateBudget"
+    | "update"
+    | "existingRule"
+    | "setLocalRule"
+>) {
+    return (
+        <>
+            {" "}
+            {item.budget ? (
+                <>
+                    <Field
+                        name="name"
+                        label="Item name"
+                        placeholders={[
+                            "eg. Rent",
+                            "eg. Groceries",
+                            "eg. Cat food",
+                            "eg. McDonnell Douglas AV-8B Harrier II fighter jet",
+                            "eg. Car insurance",
+                            "eg. Phone bill",
+                            "eg. Fuel",
+                        ]}
+                        maxLength={160}
+                        required
+                        value={item.budget.name}
+                        onChange={(event) =>
+                            updateBudget({
+                                name: event.target.value,
+                            })
+                        }
+                    />
+
+                    <FormGrid>
+                        <MoneyField
+                            key={amountVersion}
+                            name="amount"
+                            label="Budgeted amount"
+                            currency={currency}
+                            defaultValue={initialAmount}
+                            max={1_000_000_000}
+                            forcedPrecision={2}
+                            onInput={(event) => {
+                                const amount = Number(
+                                    event.currentTarget.value.replaceAll(
+                                        ",",
+                                        "",
+                                    ),
+                                );
+                                if (Number.isFinite(amount))
+                                    updateBudget({
+                                        amount,
+                                    });
+                            }}
+                        />
+
+                        <ListSelectField
+                            name="frequency"
+                            label="Cadence"
+                            value={item.budget.frequency}
+                            items={FREQUENCIES}
+                            onValueChange={(value) =>
+                                updateBudget({
+                                    frequency: value as Frequency,
+                                })
+                            }
+                        />
+                    </FormGrid>
+
+                    <FormGrid>
+                        <ListSelectField
+                            name="direction"
+                            label="Type"
+                            value={item.budget.direction}
+                            items={[
+                                {
+                                    value: "expense",
+                                    label: "Expense",
+                                    icon: (
+                                        <IconArrowNarrowLeftDashed
+                                            className="text-amber-700"
+                                            stroke={2}
+                                        />
+                                    ),
+                                },
+                                {
+                                    value: "income",
+                                    label: "Other income",
+                                    disabled: Boolean(existingRule),
+                                    icon: (
+                                        <IconArrowNarrowRightDashed
+                                            className="text-emerald-700"
+                                            stroke={2}
+                                        />
+                                    ),
+                                },
+                            ]}
+                            hint={
+                                existingRule
+                                    ? "Remove bill matching in Transaction rules before changing this to income."
+                                    : undefined
+                            }
+                            onValueChange={(value) => {
+                                if (value === "income") {
+                                    update({
+                                        fundingSourceKey: null,
+                                    });
+                                    setLocalRule(null);
+                                }
+                                updateBudget({
+                                    direction:
+                                        value === "income"
+                                            ? "income"
+                                            : "expense",
+                                });
+                            }}
+                        />
+
+                        <Field
+                            name="nextDue"
+                            label="Next due date"
+                            type="date"
+                            required
+                            value={item.budget.nextDue}
+                            onValueChange={(nextDue) =>
+                                updateBudget({ nextDue })
+                            }
+                        />
+                    </FormGrid>
+                </>
+            ) : (
+                <p className="text-kumo-subtle text-sm">
+                    The amount and cadence come from{" "}
+                    <TextLink href={entry?.href ?? "/budget"}>
+                        {entry?.source === "liability"
+                            ? "Liabilities"
+                            : "Income"}
+                    </TextLink>
+                    .{" "}
+                    {entry?.loan
+                        ? "Add an extra monthly payment in Accelerated payoff."
+                        : "You can organise this item here."}
+                </p>
+            )}
+        </>
+    );
+}
+
+function BudgetOrganisationFields({
+    item,
+    entry,
+    categories,
+    update,
+}: Pick<BudgetItemFieldContext, "item" | "entry" | "categories" | "update">) {
+    return (
+        <>
+            {" "}
+            <FormGrid>
+                <SelectField
+                    name="category"
+                    label="Category"
+                    value={item.category}
+                    onValueChange={(value) =>
+                        update({
+                            category: value ?? "Uncategorised",
+                        })
+                    }
+                    className={cn(
+                        item.category?.toLowerCase() === "uncategorised" &&
+                            "[&>*[data-slot='select-value']]:text-muted-foreground!",
+                    )}
+                >
+                    {categories.find(
+                        (category) =>
+                            category?.toLowerCase() === "uncategorised",
+                    ) && (
+                        <>
+                            <SelectGroup>
+                                <SelectItem value="" disabled>
+                                    {item.category}
+                                </SelectItem>
+                            </SelectGroup>
+
+                            <SelectSeparator />
+                        </>
+                    )}
+
+                    <SelectGroup>
+                        {categories
+                            .filter(
+                                (category) =>
+                                    category?.toLowerCase() !== "uncategorised",
+                            )
+                            .map((category) => (
+                                <SelectItem key={category} value={category}>
+                                    {category}
+                                </SelectItem>
+                            ))}
+                    </SelectGroup>
+                </SelectField>
+
+                <ListSelectField
+                    name="priority"
+                    label="Priority"
+                    help={
+                        <>
+                            Priority helps Stash organise your budget and bills
+                            by ensuring high-priority items are paid every
+                            month, providing suggestions when your income
+                            doesn't cover all expenses, and other helpful
+                            features.{" "}
+                            <Link
+                                href={`${env.NEXT_PUBLIC_DOCS_URL}/features/budgeting/priorities`}
+                                target="_blank"
+                                prefetch={false}
+                            >
+                                Learn more
+                            </Link>
+                        </>
+                    }
+                    value={item.priority}
+                    items={Object.entries(BUDGET_PRIORITIES).map(
+                        ([value, label]) => ({
+                            value,
+                            label,
+                            icon: (
+                                <BudgetPriorityIcon
+                                    priority={value as BudgetPriority}
+                                />
+                            ),
+                        }),
+                    )}
+                    onValueChange={(value) =>
+                        update({
+                            priority: value as BudgetEditorItem["priority"],
+                        })
+                    }
+                />
+            </FormGrid>
+            <Field
+                label="Payee"
+                help={`Enter the name of the person, business, or organisation that ${entry ? "you usually pay for this item" : "you'll be paying"}`}
+            >
+                {(field) => (
+                    <PayeeInput
+                        {...field}
+                        value={item.merchant}
+                        payeeId={item.payeeId}
+                        onChange={update}
+                    />
+                )}
+            </Field>
+        </>
+    );
+}
+
+function BudgetFundingFields({
+    item,
+    entry,
+    plan,
+    currency,
+    sourceAccount,
+    update,
+}: Pick<
+    BudgetItemFieldContext,
+    "item" | "entry" | "plan" | "currency" | "sourceAccount" | "update"
+>) {
+    return (
+        <>
+            {" "}
+            <FormGrid>
+                {sourceAccount ? (
+                    <p className="text-kumo-subtle text-sm">
+                        Choose the receiving account in{" "}
+                        <TextLink href={entry?.href ?? "/income"}>
+                            Income
+                        </TextLink>
+                        .
+                    </p>
+                ) : (
+                    <AccountSelectField
+                        accounts={plan.accounts}
+                        name="accountId"
+                        label="Pay from account"
+                        help={`This is the account that ${entry ? "you use to pay for this item" : "you'll be paying from"}. This includes any cards attached to the account. This is for planning only and no money will be transferred by Stash.`}
+                        value={item.accountId}
+                        items={[
+                            {
+                                value: null,
+                                label: "Not assigned",
+                            },
+                            ...plan.accounts
+                                .filter(
+                                    (account) => account.currency === currency,
+                                )
+                                .sort((a, b) => a.name.localeCompare(b.name))
+                                .map((account) => ({
+                                    value: account.id,
+                                    label: account.name,
+                                })),
+                        ]}
+                        onValueChange={(value) =>
+                            update({ accountId: value || null })
+                        }
+                    />
+                )}
+
+                {(item.budget?.direction ?? entry?.direction) === "expense" && (
+                    <ListSelectField
+                        name="fundingSourceKey"
+                        label="Funded by"
+                        value={item.fundingSourceKey}
+                        items={[
+                            {
+                                value: null,
+                                label: "Share across all income",
+                            },
+                            ...plan.entries
+                                .filter(
+                                    (row) =>
+                                        row.active &&
+                                        row.direction === "income" &&
+                                        row.currency === currency,
+                                )
+                                .map((row) => ({
+                                    value: row.id,
+                                    label: row.name,
+                                })),
+                        ]}
+                        onValueChange={(value) =>
+                            update({ fundingSourceKey: value })
+                        }
+                    />
+                )}
+            </FormGrid>
+        </>
+    );
+}
+
+function BudgetMatchingFields({
+    item,
+    entry,
+    currency,
+    rules,
+    localRule,
+    existingRule,
+    setLocalRule,
+    setInitialAmount,
+    setAmountVersion,
+    update,
+    updateBudget,
+}: Pick<
+    BudgetItemFieldContext,
+    | "item"
+    | "entry"
+    | "currency"
+    | "rules"
+    | "localRule"
+    | "existingRule"
+    | "setLocalRule"
+    | "setInitialAmount"
+    | "setAmountVersion"
+    | "update"
+    | "updateBudget"
+>) {
+    return (
+        <>
+            {" "}
+            {(item.budget?.direction ?? entry?.direction) === "expense" && (
+                <div className="space-y-2 border-kumo-line border-t pt-4">
+                    <p className="flex items-center gap-1 font-semibold text-[#32373d] text-sm">
+                        Automatic bill matching{" "}
+                        <InfoPopover title="Automatic bill matching">
+                            Stash can automatically match future transactions to
+                            this budget item to keep track of your spending
+                            against this budget item.{" "}
+                            <Link
+                                href={`${env.NEXT_PUBLIC_DOCS_URL}/features/budgeting/matching`}
+                                target="_blank"
+                                prefetch={false}
+                            >
+                                Learn more
+                            </Link>
+                        </InfoPopover>
+                    </p>
+
+                    <div className="flex flex-row items-center gap-2">
+                        {rules.isPending ? (
+                            <p className="flex flex-row items-center gap-2 text-kumo-subtle text-xs">
+                                <Spinner className="size-4" />
+                                Loading matching rules…
+                            </p>
+                        ) : rules.error ? (
+                            <div>
+                                <p
+                                    role="alert"
+                                    className="text-destructive text-sm"
+                                >
+                                    Matching rules could not be loaded.
+                                </p>
+
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => void rules.refetch()}
+                                >
+                                    Try again
+                                </Button>
+                            </div>
+                        ) : (
+                            <BillRuleDialog
+                                rule={localRule ?? existingRule}
+                                source={{
+                                    id: item.sourceKey,
+                                    name:
+                                        item.budget?.name ||
+                                        entry?.name ||
+                                        "Budget item",
+                                    currency,
+                                    merchant: item.merchant,
+                                    amount:
+                                        item.budget?.amount ?? entry?.amount,
+                                    frequency: item.budget?.frequency,
+                                    nextDue: item.budget?.nextDue,
+                                }}
+                                onApply={(rule, prefill) => {
+                                    setLocalRule(rule);
+                                    if (!prefill) return;
+                                    if (prefill.merchant)
+                                        update({
+                                            merchant: prefill.merchant,
+                                            payeeId: null,
+                                        });
+                                    if (item.budget) {
+                                        if (prefill.amount != null) {
+                                            setInitialAmount(prefill.amount);
+                                            setAmountVersion(
+                                                (version) => version + 1,
+                                            );
+                                        }
+                                        updateBudget({
+                                            ...(prefill.amount != null
+                                                ? {
+                                                      amount: prefill.amount,
+                                                  }
+                                                : {}),
+                                            ...(prefill.frequency
+                                                ? {
+                                                      frequency:
+                                                          prefill.frequency,
+                                                  }
+                                                : {}),
+                                            ...(prefill.nextDue
+                                                ? {
+                                                      nextDue: prefill.nextDue,
+                                                  }
+                                                : {}),
+                                        });
+                                    }
+                                }}
+                            />
+                        )}
+
+                        {localRule && (
+                            <p className="text-kumo-subtle text-xs">
+                                This matching rule will be saved with your
+                                budget.
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
+
+function BudgetPayoffPanel({
+    item,
+    entry,
+    plan,
+    currency,
+    editor,
+    eligibleForAcceleratedPayoff,
+    update,
+}: Pick<
+    BudgetItemFieldContext,
+    | "item"
+    | "entry"
+    | "plan"
+    | "currency"
+    | "editor"
+    | "eligibleForAcceleratedPayoff"
+    | "update"
+>) {
+    return (
+        <>
+            {" "}
+            {eligibleForAcceleratedPayoff && (
+                <ViewTabsPanel
+                    key="payoff"
+                    value="payoff"
+                    className="space-y-5"
+                    noWorkspaceStyles
+                >
+                    {entry?.loan && entry.amount === null ? (
+                        <p className="text-kumo-subtle text-sm">
+                            Set the scheduled repayment and cadence in{" "}
+                            <TextLink href={entry.href}>Liabilities</TextLink>{" "}
+                            before adding an extra payment.
+                        </p>
+                    ) : entry?.loan ? (
+                        <BudgetPayoffTab
+                            loan={entry.loan}
+                            asOf={plan.asOf}
+                            currency={currency}
+                            savedExtra={
+                                editor.draft?.base.entries.find(
+                                    (row) => row.id === entry.id,
+                                )?.extraMonthlyPayment ??
+                                entry.extraMonthlyPayment ??
+                                0
+                            }
+                            extra={item.extraMonthlyPayment ?? 0}
+                            onChange={(extraMonthlyPayment) =>
+                                update({ extraMonthlyPayment })
+                            }
+                        />
+                    ) : undefined}
+                </ViewTabsPanel>
+            )}
+        </>
+    );
+}
+
+function BudgetAdditionalFields({
+    item,
+    update,
+    setPendingTag,
+}: Pick<BudgetItemFieldContext, "item" | "update" | "setPendingTag">) {
+    return (
+        <>
+            {" "}
+            {item.budget && (
+                <>
+                    <Field label="Description">
+                        {(field) => (
+                            <Textarea
+                                {...field}
+                                name="description"
+                                maxLength={2000}
+                                value={item.description ?? ""}
+                                onChange={(event) =>
+                                    update({
+                                        description: event.target.value,
+                                    })
+                                }
+                            />
+                        )}
+                    </Field>
+
+                    <Field
+                        label="Tags"
+                        hint="Press Enter to add a tag. Up to 20 tags, 40 characters each."
+                    >
+                        {(field) => (
+                            <TagInput
+                                {...field}
+                                name="tags"
+                                value={item.tags ?? []}
+                                onValueChange={(tags) => update({ tags })}
+                                onPendingChange={setPendingTag}
+                                maxTags={20}
+                                maxLength={40}
+                            />
+                        )}
+                    </Field>
+                </>
+            )}
+        </>
+    );
+}
+
+function budgetItemDraftChanged(
+    item: BudgetEditorItem | null,
+    initial: string,
+    pendingTag: boolean,
+    localRule: BillMatchingRule | null,
+    existingRule: BillMatchingRule | undefined,
+) {
+    return (pendingTag ||
+        Boolean(item && JSON.stringify(item) !== initial) ||
+        Boolean(
+            localRule &&
+                JSON.stringify(billRuleInput(localRule)) !==
+                    JSON.stringify(existingRule && billRuleInput(existingRule)),
+        ));
+}
+
+function defaultBudgetItemTrigger(
+    entry: RoutedEntry | undefined,
+    category: string | undefined,
+) {
+    return (
+        <Button
+            variant="ghost"
+            shape="square"
+            aria-label={
+                entry ? `Edit ${entry.name}` : `Add item to ${category}`
+            }
+            icon={
+                entry ? (
+                    <IconPencil className="size-4" />
+                ) : (
+                    <IconPlus className="size-4" />
+                )
+            }
+        />
     );
 }

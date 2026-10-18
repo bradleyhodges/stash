@@ -27,13 +27,15 @@ export function dateLabel(value: string | null | undefined) {
     const date = new Date(value.length === 10 ? `${value}T12:00:00` : value);
     return Number.isNaN(date.valueOf())
         ? "Not recorded"
-        : new Intl.DateTimeFormat("en-AU", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-          }).format(date);
+        : wealthDateFormatter.format(date);
 }
 
 export function percent(value: number, precision = 1) {
     return `${new Intl.NumberFormat("en-AU", { maximumFractionDigits: precision }).format(value)}%`;
 }
+
+const wealthDateFormatter = new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+});

@@ -9,7 +9,7 @@ import {
 } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
 import { MAX_RULE_CONDITIONS } from "@repo/database/transactions/rule-conditions";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import {
     conditionGroups,
     moveRuleCondition,
@@ -52,16 +52,16 @@ export function RuleConditionEditor({
 }) {
     const id = useId();
     const list = useRef<HTMLOListElement>(null);
-    const [focusId, setFocusId] = useState<string | null>(null);
+    const focusId = useRef<string | null>(null);
     useEffect(() => {
-        if (!focusId) return;
+        if (!focusId.current) return;
         list.current
             ?.querySelector<HTMLInputElement>(
-                `[data-condition-input="${focusId}"]`,
+                `[data-condition-input="${focusId.current}"]`,
             )
             ?.focus();
-        setFocusId(null);
-    }, [focusId]);
+        focusId.current = null;
+    }, [rows]);
     const groups = conditionGroups(rows);
     const update = (index: number, changes: Partial<RuleConditionRow>) => {
         onChange(
@@ -79,14 +79,14 @@ export function RuleConditionEditor({
         };
         const next = [...rows];
         next.splice(index + 1, 0, row);
+        focusId.current = row.id;
         onChange(next);
-        setFocusId(row.id);
     };
     const remove = (index: number) => {
         if (rows.length === 1) return;
         const next = removeRuleCondition(rows, index);
+        focusId.current = next[Math.min(index, next.length - 1)].id;
         onChange(next);
-        setFocusId(next[Math.min(index, next.length - 1)].id);
     };
     return (
         <fieldset

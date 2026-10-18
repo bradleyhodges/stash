@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getLocation, useLocation, writeLocation } from "./location";
 
 const owners = new Map<string, symbol>();
@@ -30,7 +30,7 @@ export function useDialogUrl({
 }) {
     const location = useLocation();
     const active = useRef(false);
-    const owner = useRef(Symbol());
+    const [owner] = useState(() => Symbol());
     const origin = useRef<string | null>(null);
     const callbacks = useRef({ onOpen, onClose });
     useLayoutEffect(() => {
@@ -39,9 +39,9 @@ export function useDialogUrl({
 
     useEffect(
         () => () => {
-            if (url && owners.get(url) === owner.current) owners.delete(url);
+            if (url && owners.get(url) === owner) owners.delete(url);
         },
-        [url],
+        [url, owner],
     );
 
     useEffect(() => {
@@ -49,19 +49,19 @@ export function useDialogUrl({
         const selected = matches(location, url);
         if (selected) {
             const claimed = owners.get(url);
-            if (claimed && claimed !== owner.current) return;
-            owners.set(url, owner.current);
+            if (claimed && claimed !== owner) return;
+            owners.set(url, owner);
         }
         if (selected === active.current) return;
         active.current = selected;
         if (selected) callbacks.current.onOpen();
         else callbacks.current.onClose();
-    }, [location, url]);
+    }, [location, url, owner]);
 
     return {
         open() {
             if (!url) return;
-            owners.set(url, owner.current);
+            owners.set(url, owner);
             active.current = true;
             if (matches(getLocation(), url)) return;
             origin.current = getLocation();

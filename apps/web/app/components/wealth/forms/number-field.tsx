@@ -35,10 +35,13 @@ export function MoneyField({
     }) {
     const formCurrency = useContext(FormCurrency);
     const currency = explicitCurrency ?? formCurrency;
-    const symbol =
-        new Intl.NumberFormat("en-AU", { style: "currency", currency })
-            .formatToParts(0)
-            .find((part) => part.type === "currency")?.value ?? currency;
+    const symbol = useMemo(
+        () =>
+            new Intl.NumberFormat("en-AU", { style: "currency", currency })
+                .formatToParts(0)
+                .find((part) => part.type === "currency")?.value ?? currency,
+        [currency],
+    );
 
     return (
         <NumberField

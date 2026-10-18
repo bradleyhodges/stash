@@ -175,33 +175,11 @@ export function IncomeContent({
                         />
                     ) : (
                         <>
-                            {section === "employment" && (
-                                <EmploymentSection state={state} />
-                            )}
-                            {section === "rental" && (
-                                <RentalSection
-                                    state={state}
-                                    heading={headings.rental}
-                                />
-                            )}
-                            {section === "receipts" && (
-                                <Receipts
-                                    state={state}
-                                    heading={headings.receipts}
-                                />
-                            )}
-                            {section === "rules" && (
-                                <RulesSection
-                                    state={state}
-                                    heading={headings.rules}
-                                />
-                            )}
-                            {section === "stripe" && (
-                                <StripeSection
-                                    state={state}
-                                    heading={headings.stripe}
-                                />
-                            )}
+                            <IncomeSectionContent
+                                section={section}
+                                state={state}
+                                headings={headings}
+                            />
                             {pageInfo && (
                                 <CollectionFooter
                                     page={pageInfo.page}
@@ -214,6 +192,35 @@ export function IncomeContent({
                     )}
                 </ViewTabsPanel>
             </Tabs>
+        </>
+    );
+}
+
+function IncomeSectionContent({
+    section,
+    state,
+    headings,
+}: {
+    section: IncomeSection;
+    state: NonNullable<ReturnType<typeof useIncome>["data"]>;
+    headings: Record<IncomeSection, ReactNode>;
+}) {
+    return (
+        <>
+            {" "}
+            {section === "employment" && <EmploymentSection state={state} />}
+            {section === "rental" && (
+                <RentalSection state={state} heading={headings.rental} />
+            )}
+            {section === "receipts" && (
+                <Receipts state={state} heading={headings.receipts} />
+            )}
+            {section === "rules" && (
+                <RulesSection state={state} heading={headings.rules} />
+            )}
+            {section === "stripe" && (
+                <StripeSection state={state} heading={headings.stripe} />
+            )}
         </>
     );
 }

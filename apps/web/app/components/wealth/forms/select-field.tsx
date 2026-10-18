@@ -244,33 +244,36 @@ export function TimezoneSelectField({
         disabled: props.disabled,
     });
 
-    const timezones = Intl.supportedValuesOf("timeZone");
-
-    const formattedTimezones = useMemo(() => {
-        return timezones
-            .map((timezone) => {
-                const formatter = new Intl.DateTimeFormat("en", {
+    const timezones = useMemo(
+        () =>
+            Intl.supportedValuesOf("timeZone").map((timezone) => ({
+                timezone,
+                formatter: new Intl.DateTimeFormat("en", {
                     timeZone: timezone,
                     timeZoneName: "shortOffset",
-                });
-                const parts = formatter.formatToParts(new Date());
-                const offset =
-                    parts.find((part) => part.type === "timeZoneName")?.value ||
-                    "";
-                const modifiedOffset = offset === "GMT" ? "GMT+0" : offset;
+                }),
+            })),
+        [],
+    );
+    const now = new Date();
+    const formattedTimezones = timezones
+        .map(({ timezone, formatter }) => {
+            const parts = formatter.formatToParts(now);
+            const offset =
+                parts.find((part) => part.type === "timeZoneName")?.value || "";
+            const modifiedOffset = offset === "GMT" ? "GMT+0" : offset;
 
-                return {
-                    label: timezone.replace(/_/g, " "),
-                    numericOffset: Number.parseInt(
-                        offset.replace("GMT", "").replace("+", "") || "0",
-                        10,
-                    ),
-                    offset: modifiedOffset,
-                    value: timezone,
-                };
-            })
-            .sort((a, b) => a.numericOffset - b.numericOffset);
-    }, [timezones]);
+            return {
+                label: timezone.replace(/_/g, " "),
+                numericOffset: Number.parseInt(
+                    offset.replace("GMT", "").replace("+", "") || "0",
+                    10,
+                ),
+                offset: modifiedOffset,
+                value: timezone,
+            };
+        })
+        .sort((a, b) => a.numericOffset - b.numericOffset);
 
     return (
         <div

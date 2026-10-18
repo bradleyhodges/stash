@@ -1,4 +1,5 @@
 "use client";
+
 import {
     filterDay,
     transactionDate,
@@ -39,7 +40,9 @@ export function TransactionDateFilter({
 }) {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(value);
-    const [month, setMonth] = useState(calendarDay(value.to) ?? new Date());
+    const [month, setMonth] = useState(
+        () => calendarDay(value.to) ?? new Date(),
+    );
     const valid =
         transactionDate.safeParse(draft.from).success &&
         transactionDate.safeParse(draft.to).success &&

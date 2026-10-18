@@ -90,17 +90,7 @@ export function LoanDialog({
             <LoanFields
                 loan={loan}
                 name={selectedAccount?.name}
-                type={
-                    selectedAccount?.type === "credit-card"
-                        ? "credit"
-                        : selectedAccount?.type === "loan" &&
-                            (selectedAccount.loanTerms?.loanPurpose ===
-                                "OWNER_OCCUPIED" ||
-                                selectedAccount.loanTerms?.loanPurpose ===
-                                    "INVESTMENT")
-                          ? "mortgage"
-                          : undefined
-                }
+                type={linkedAccountLoanType(selectedAccount)}
                 linkedAccountId={accountId || null}
                 bankTerms={
                     selectedAccount?.loanTerms ??
@@ -150,4 +140,15 @@ export function LoanDialog({
             </section>
         </EntryDialog>
     );
+}
+
+function linkedAccountLoanType(account: BankAccount | undefined) {
+    if (account?.type === "credit-card") return "credit";
+    if (
+        account?.type === "loan" &&
+        (account.loanTerms?.loanPurpose === "OWNER_OCCUPIED" ||
+            account.loanTerms?.loanPurpose === "INVESTMENT")
+    )
+        return "mortgage";
+    return undefined;
 }

@@ -23,35 +23,14 @@ const dateMask = {
     mask: [/\d/, /\d/, "/", /\d/, /\d/, "/", /\d/, /\d/, /\d/, /\d/],
 };
 
-/** Parse calendar dates without UTC conversions or rolling impossible dates forward. */
-export function calendarDate(value: string): Date | undefined {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(year, month - 1, day, 12);
-    if (
-        year < 1000 ||
-        date.getFullYear() !== year ||
-        date.getMonth() !== month - 1 ||
-        date.getDate() !== day
-    )
-        return;
-    return date;
-}
+import {
+    calendarDate,
+    dateFromDisplay,
+    displayDate,
+    isoDate,
+} from "./date-values";
 
-function isoDate(date: Date): string {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-export function dateFromDisplay(value: string): string {
-    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return "";
-    const [day, month, year] = value.split("/");
-    const iso = `${year}-${month}-${day}`;
-    return calendarDate(iso) ? iso : "";
-}
-
-function displayDate(value: string): string {
-    return calendarDate(value) ? value.split("-").reverse().join("/") : "";
-}
+export { calendarDate, dateFromDisplay } from "./date-values";
 
 function dateError(
     text: string,

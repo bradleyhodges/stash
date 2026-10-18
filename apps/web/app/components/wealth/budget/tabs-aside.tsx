@@ -1,5 +1,8 @@
 "use client";
 
+import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+import { budgetPlanReviewMessage } from "./balance-status";
+
 import { currentFlowMonth } from "@repo/database/transactions/cash-flow";
 import { Separator } from "@repo/design-system/components/separator";
 import {
@@ -44,14 +47,6 @@ export function BudgetTabsAside() {
             </div>
         );
     const allocationPlan = preview ?? plan;
-    const income = allocationPlan.monthlyIncome;
-    const surplus = allocationPlan.monthlyUnallocated;
-    const allocated =
-        allocationPlan.monthlyExpenses + allocationPlan.monthlySavings;
-    const overallocated = allocated > income;
-    const missing = plan.entries.filter(
-        (entry) => entry.active && entry.currency === "AUD" && entry.issue,
-    ).length;
     const spendingAssessment =
         !plan.incomplete &&
         currentSpending.data &&
@@ -87,65 +82,10 @@ export function BudgetTabsAside() {
                         {
                             label: "Allocated",
                             children: (
-                                <div className="flex flex-row items-center gap-6">
-                                    {(income > 0 || overallocated) &&
-                                    surplus !== null ? (
-                                        <>
-                                            <p
-                                                className={cn(
-                                                    "flex items-center gap-1.5 font-bold text-lg tabular-nums",
-                                                    font.figtree.className,
-                                                    overallocated &&
-                                                        "text-red-700 dark:text-red-400",
-                                                )}
-                                            >
-                                                {income > 0
-                                                    ? `${(
-                                                          (allocated / income) *
-                                                              100
-                                                      ).toFixed(0)}%`
-                                                    : "No income"}
-                                                {overallocated && (
-                                                    <IconAlertTriangle
-                                                        className="size-4"
-                                                        aria-label="Planned spending and savings exceed monthly income"
-                                                    />
-                                                )}
-                                            </p>
-
-                                            <ProgressTrack
-                                                value={
-                                                    income > 0
-                                                        ? (allocated / income) *
-                                                          100
-                                                        : 100
-                                                }
-                                                label="Planned income allocated"
-                                                tone={
-                                                    overallocated
-                                                        ? "red"
-                                                        : (surplus ?? 0) < 0
-                                                          ? "amber"
-                                                          : "optimism"
-                                                }
-                                                className="h-2.5 min-w-28 lg:min-w-38 xl:min-w-48"
-                                                trackColor="#e8ebf1"
-                                            />
-                                        </>
-                                    ) : (
-                                        <span className="text-kumo-subtle text-sm leading-5">
-                                            {missing
-                                                ? `${missing} linked ${missing === 1 ? "source needs" : "sources need"} an amount or status review. Known amounts are shown above; available money is hidden until these are resolved.`
-                                                : plan?.allocations.some(
-                                                        (a) =>
-                                                            a.enabled &&
-                                                            a.issue,
-                                                    )
-                                                  ? "Review the linked goals in your savings allocations. Available money is hidden until these are resolved."
-                                                  : "Configure take-home pay and rent in Income to compare them with your regular costs."}
-                                        </span>
-                                    )}
-                                </div>
+                                <BudgetAllocationIndicator
+                                    plan={plan}
+                                    allocationPlan={allocationPlan}
+                                />
                             ),
                             showLabel: true,
                         },
@@ -219,6 +159,64 @@ export function BudgetTabsAside() {
                         </Tooltip>
                     )}
             </div>
+        </div>
+    );
+}
+
+function BudgetAllocationIndicator({
+    plan,
+    allocationPlan,
+}: {
+    plan: AllocationPlan;
+    allocationPlan: AllocationPlan;
+}) {
+    const income = allocationPlan.monthlyIncome;
+    const surplus = allocationPlan.monthlyUnallocated;
+    const allocated =
+        allocationPlan.monthlyExpenses + allocationPlan.monthlySavings;
+    const overallocated = allocated > income;
+
+    return (
+        <div className="flex flex-row items-center gap-6">
+            {(income > 0 || overallocated) && surplus !== null ? (
+                <>
+                    <p
+                        className={cn(
+                            "flex items-center gap-1.5 font-bold text-lg tabular-nums",
+                            font.figtree.className,
+                            overallocated && "text-red-700 dark:text-red-400",
+                        )}
+                    >
+                        {income > 0
+                            ? `${((allocated / income) * 100).toFixed(0)}%`
+                            : "No income"}
+                        {overallocated && (
+                            <IconAlertTriangle
+                                className="size-4"
+                                aria-label="Planned spending and savings exceed monthly income"
+                            />
+                        )}
+                    </p>
+
+                    <ProgressTrack
+                        value={income > 0 ? (allocated / income) * 100 : 100}
+                        label="Planned income allocated"
+                        tone={
+                            overallocated
+                                ? "red"
+                                : (surplus ?? 0) < 0
+                                  ? "amber"
+                                  : "optimism"
+                        }
+                        className="h-2.5 min-w-28 lg:min-w-38 xl:min-w-48"
+                        trackColor="#e8ebf1"
+                    />
+                </>
+            ) : (
+                <span className="text-kumo-subtle text-sm leading-5">
+                    {budgetPlanReviewMessage(plan)}
+                </span>
+            )}
         </div>
     );
 }

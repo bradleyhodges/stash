@@ -1,4 +1,5 @@
 "use client";
+
 import {
     type AllocationPlan,
     SAVINGS_PRESETS,
@@ -75,28 +76,7 @@ export function AllocationDialog({
                 draftId.current =
                     allocation?.id ?? createPublicId("allocation");
             }}
-            trigger={
-                allocation ? (
-                    <Button
-                        variant="ghost"
-                        shape="square"
-                        aria-label={`Edit ${allocation.name} allocation`}
-                        icon={<IconPencil className="size-4" />}
-                    />
-                ) : (
-                    <Button
-                        variant={preset === "custom" ? "secondary" : "ghost"}
-                        size={compact ? "sm" : "base"}
-                        icon={<IconPlus className="size-4" />}
-                    >
-                        {goalId
-                            ? "Plan contributions"
-                            : preset === "custom"
-                              ? "Add allocation"
-                              : SAVINGS_PRESETS[preset]}
-                    </Button>
-                )
-            }
+            trigger={allocationTrigger(allocation, preset, goalId, compact)}
             onSubmit={(form, requestId) =>
                 save({
                     action: "allocation.save",
@@ -117,6 +97,39 @@ export function AllocationDialog({
                 })
             }
         >
+            <AllocationFields
+                allocation={allocation}
+                mode={mode}
+                setMode={setMode}
+                defaultName={defaultName}
+                accounts={accounts}
+                goals={goals}
+                allocatedGoal={allocatedGoal}
+            />
+        </EntryDialog>
+    );
+}
+
+function AllocationFields({
+    allocation,
+    mode,
+    setMode,
+    defaultName,
+    accounts,
+    goals,
+    allocatedGoal,
+}: {
+    allocation?: SavingsAllocation;
+    mode: SavingsAllocation["mode"];
+    setMode: (mode: SavingsAllocation["mode"]) => void;
+    defaultName: string;
+    accounts: AllocationPlan["accounts"];
+    goals: AllocationPlan["goals"];
+    allocatedGoal: string | null;
+}) {
+    return (
+        <>
+            {" "}
             <Field
                 name="name"
                 label="Allocation name"
@@ -228,6 +241,34 @@ export function AllocationDialog({
                 or change a goal’s recorded savings.{" "}
                 <TextLink href="/goals">Manage your goals</TextLink>.
             </p>
-        </EntryDialog>
+        </>
+    );
+}
+
+function allocationTrigger(
+    allocation: SavingsAllocation | undefined,
+    preset: SavingsAllocation["preset"],
+    goalId: string | undefined,
+    compact: boolean,
+) {
+    return allocation ? (
+        <Button
+            variant="ghost"
+            shape="square"
+            aria-label={`Edit ${allocation.name} allocation`}
+            icon={<IconPencil className="size-4" />}
+        />
+    ) : (
+        <Button
+            variant={preset === "custom" ? "secondary" : "ghost"}
+            size={compact ? "sm" : "base"}
+            icon={<IconPlus className="size-4" />}
+        >
+            {goalId
+                ? "Plan contributions"
+                : preset === "custom"
+                  ? "Add allocation"
+                  : SAVINGS_PRESETS[preset]}
+        </Button>
     );
 }

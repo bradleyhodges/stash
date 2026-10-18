@@ -57,7 +57,7 @@ export function EmploymentActions({
                             <IconPencil
                                 stroke={2}
                                 aria-hidden="true"
-                                className="size-4 text-[#898989]/80! transition-all"
+                                className="size-4 text-[#898989]/80! transition-colors"
                             />
                             <span>Modify</span>
                         </DropdownMenuItem>
@@ -73,7 +73,7 @@ export function EmploymentActions({
                             <IconArchive
                                 stroke={2}
                                 aria-hidden="true"
-                                className="size-4 transition-all"
+                                className="size-4 transition-colors"
                             />
                             <span>Archive</span>
                         </DropdownMenuItem>

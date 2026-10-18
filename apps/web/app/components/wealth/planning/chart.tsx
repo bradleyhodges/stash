@@ -66,12 +66,7 @@ export function PlanningChart({
                 <YAxis
                     width={64}
                     tickFormatter={(value: number) =>
-                        new Intl.NumberFormat("en-AU", {
-                            notation: "compact",
-                            style: "currency",
-                            currency: "AUD",
-                            maximumFractionDigits: 1,
-                        }).format(value)
+                        planningAmountFormatter.format(value)
                     }
                 />
                 <Area
@@ -167,3 +162,10 @@ export function PlanningChart({
         </figure>
     );
 }
+
+const planningAmountFormatter = new Intl.NumberFormat("en-AU", {
+    notation: "compact",
+    style: "currency",
+    currency: "AUD",
+    maximumFractionDigits: 1,
+});

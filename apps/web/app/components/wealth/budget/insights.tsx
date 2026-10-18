@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { money } from "@/lib/wealth/format";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { ProgressTrack, ToneBadge } from "../shared/visuals";
+import { budgetBalanceStatus, budgetPlanReviewMessage } from "./balance-status";
 import { BudgetBreakdown } from "./breakdown";
 
 export function BudgetInsights({
@@ -24,11 +25,8 @@ export function BudgetInsights({
         monthlyExpenses: spending,
         monthlyUnallocated: surplus,
     } = plan;
-    const hasPlan = income > 0 || spending > 0;
     const allocated = spending + plan.monthlySavings;
-    const missing = plan.entries.filter(
-        (entry) => entry.active && entry.currency === "AUD" && entry.issue,
-    ).length;
+    const status = budgetBalanceStatus(income, spending, surplus);
     return (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <Section>
@@ -83,30 +81,12 @@ export function BudgetInsights({
                                     : money(Math.abs(surplus))}
                             </p>
                         </div>
-                        <ToneBadge
-                            tone={
-                                surplus === null
-                                    ? "amber"
-                                    : !hasPlan
-                                      ? "blue"
-                                      : (surplus ?? 0) < 0
-                                        ? "amber"
-                                        : "green"
-                            }
-                        >
+                        <ToneBadge tone={status.tone}>
                             <IconScale
                                 className="size-3.5"
                                 aria-hidden="true"
                             />
-                            {surplus === null
-                                ? "Needs review"
-                                : !hasPlan
-                                  ? "Ready to plan"
-                                  : (surplus ?? 0) < 0
-                                    ? "Above planned income"
-                                    : (surplus ?? 0) > 0
-                                      ? "Room in your plan"
-                                      : "Balanced plan"}
+                            {status.label}
                         </ToneBadge>
                     </div>
                     {income > 0 && surplus !== null ? (
@@ -123,13 +103,7 @@ export function BudgetInsights({
                         </>
                     ) : (
                         <p className="text-kumo-subtle text-sm leading-5">
-                            {missing
-                                ? `${missing} linked ${missing === 1 ? "source needs" : "sources need"} an amount or status review. Known amounts are shown above; available money is hidden until these are resolved.`
-                                : plan.allocations.some(
-                                        (a) => a.enabled && a.issue,
-                                    )
-                                  ? "Review the linked goals in your savings allocations. Available money is hidden until these are resolved."
-                                  : "Configure take-home pay and rent in Income to compare them with your regular costs."}
+                            {budgetPlanReviewMessage(plan)}
                         </p>
                     )}
                     {!plan.entries.some(

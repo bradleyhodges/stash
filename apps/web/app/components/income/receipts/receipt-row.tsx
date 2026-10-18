@@ -1,4 +1,5 @@
 "use client";
+
 import { TableCell, TableRow } from "@repo/design-system/components/table";
 import { IconChevronDown } from "@tabler/icons-react";
 import { useId, useState } from "react";
@@ -62,29 +63,7 @@ export function ReceiptRow({
                     </button>
                 </TableCell>
                 <TableCell>
-                    <div>
-                        {row.targetName ??
-                            (row.classification === "transfer"
-                                ? "Internal transfer"
-                                : row.classification === "ignored"
-                                  ? "Excluded"
-                                  : "No income source")}
-                    </div>
-                    <div className="mt-1">
-                        <Status
-                            tone={
-                                row.classification === "ambiguous" ||
-                                row.classification === "unassigned"
-                                    ? "warning"
-                                    : row.classification === "automatic" ||
-                                        row.classification === "manual"
-                                      ? "good"
-                                      : "neutral"
-                            }
-                        >
-                            {labels[row.classification]}
-                        </Status>
-                    </div>
+                    <ReceiptAttribution row={row} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                     {row.amount === null
@@ -107,6 +86,37 @@ export function ReceiptRow({
                     </TableCell>
                 </TableRow>
             )}
+        </>
+    );
+}
+
+function ReceiptAttribution({ row }: { row: IncomeReceipt }) {
+    return (
+        <>
+            {" "}
+            <div>
+                {row.targetName ??
+                    (row.classification === "transfer"
+                        ? "Internal transfer"
+                        : row.classification === "ignored"
+                          ? "Excluded"
+                          : "No income source")}
+            </div>
+            <div className="mt-1">
+                <Status
+                    tone={
+                        row.classification === "ambiguous" ||
+                        row.classification === "unassigned"
+                            ? "warning"
+                            : row.classification === "automatic" ||
+                                row.classification === "manual"
+                              ? "good"
+                              : "neutral"
+                    }
+                >
+                    {labels[row.classification]}
+                </Status>
+            </div>
         </>
     );
 }

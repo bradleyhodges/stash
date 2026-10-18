@@ -136,6 +136,8 @@ export function rebaseBudgetDraft(
 ): BudgetDraft {
     let saved = createBudgetDraft(draft.base, draft.visibleColumns);
     const accepted = new Set(result.savedSourceKeys);
+    const deletedBudgetIds = new Set(result.deletedBudgetIds);
+    const savedRuleIds = new Set(result.savedRuleIds);
     for (const item of draft.items)
         if (accepted.has(item.sourceKey)) saved = setDraftItem(saved, item);
     const deleted = new Set(
@@ -168,10 +170,10 @@ export function rebaseBudgetDraft(
         base,
         original: baseline.original,
         deletedBudgetIds: draft.deletedBudgetIds.filter(
-            (id) => !result.deletedBudgetIds.includes(id),
+            (id) => !deletedBudgetIds.has(id),
         ),
         matchingRules: draft.matchingRules.filter(
-            (rule) => !result.savedRuleIds.includes(rule.id),
+            (rule) => !savedRuleIds.has(rule.id),
         ),
     };
 }

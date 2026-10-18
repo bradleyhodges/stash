@@ -36,37 +36,14 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
     return (
         <>
             <TableRow>
-                <TableCell className="whitespace-normal align-top">
-                    <p>{dateLabel(snapshot.date)}</p>
-                    <p className="mt-1 text-kumo-subtle text-xs">
-                        {monthly
-                            ? "Monthly snapshot"
-                            : snapshot.captureKind === "daily"
-                              ? "Daily total"
-                              : "Recorded total"}
-                    </p>
-                    {hasDetails && (
-                        <button
-                            type="button"
-                            aria-expanded={expanded}
-                            aria-controls={detailsId}
-                            aria-label={`${expanded ? "Hide" : "View"} monthly breakdown for ${dateLabel(snapshot.date)}`}
-                            onClick={() => setExpanded((value) => !value)}
-                            className="mt-1 flex min-h-10 items-center gap-1 rounded text-left font-medium text-kumo-link text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-                        >
-                            {expanded ? "Hide breakdown" : "View breakdown"}
-                            <IconChevronDown
-                                aria-hidden="true"
-                                className={`size-3.5 shrink-0 ${expanded ? "rotate-180" : ""}`}
-                            />
-                        </button>
-                    )}
-                    {monthly && !hasDetails && (
-                        <p className="mt-1 text-kumo-subtle text-xs">
-                            Breakdown not available
-                        </p>
-                    )}
-                </TableCell>
+                <SnapshotCaptureLabel
+                    snapshot={snapshot}
+                    monthly={monthly}
+                    hasDetails={hasDetails}
+                    expanded={expanded}
+                    detailsId={detailsId}
+                    onToggle={() => setExpanded((value) => !value)}
+                />
                 <TableCell className="whitespace-normal text-right align-top tabular-nums">
                     <p className="whitespace-nowrap font-medium">
                         {money(
@@ -152,5 +129,55 @@ export function SnapshotTable({ snapshots }: { snapshots: Snapshot[] }) {
                 ))}
             </TableBody>
         </Table>
+    );
+}
+
+function SnapshotCaptureLabel({
+    snapshot,
+    monthly,
+    hasDetails,
+    expanded,
+    detailsId,
+    onToggle,
+}: {
+    snapshot: Snapshot;
+    monthly: boolean;
+    hasDetails: boolean;
+    expanded: boolean;
+    detailsId: string;
+    onToggle: () => void;
+}) {
+    return (
+        <TableCell className="whitespace-normal align-top">
+            <p>{dateLabel(snapshot.date)}</p>
+            <p className="mt-1 text-kumo-subtle text-xs">
+                {monthly
+                    ? "Monthly snapshot"
+                    : snapshot.captureKind === "daily"
+                      ? "Daily total"
+                      : "Recorded total"}
+            </p>
+            {hasDetails && (
+                <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={detailsId}
+                    aria-label={`${expanded ? "Hide" : "View"} monthly breakdown for ${dateLabel(snapshot.date)}`}
+                    onClick={onToggle}
+                    className="mt-1 flex min-h-10 items-center gap-1 rounded text-left font-medium text-kumo-link text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                    {expanded ? "Hide breakdown" : "View breakdown"}
+                    <IconChevronDown
+                        aria-hidden="true"
+                        className={`size-3.5 shrink-0 ${expanded ? "rotate-180" : ""}`}
+                    />
+                </button>
+            )}
+            {monthly && !hasDetails && (
+                <p className="mt-1 text-kumo-subtle text-xs">
+                    Breakdown not available
+                </p>
+            )}
+        </TableCell>
     );
 }

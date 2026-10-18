@@ -1,4 +1,5 @@
 "use client";
+
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { paydayPlan } from "@repo/database/budget/allocations";
 import {
@@ -168,22 +169,7 @@ export function BudgetPayday({
                                 </div>
                             ))}
                         </div>
-                        <div className="flex flex-wrap justify-between gap-3 border-kumo-line border-t pt-4 text-sm">
-                            <span>
-                                {payday.unallocated === null
-                                    ? "Complete your funding setup"
-                                    : (payday.unallocated ?? 0) < 0
-                                      ? "More than this payment covers"
-                                      : "Still unallocated from this payment"}
-                            </span>
-                            <strong
-                                className={`tabular-nums ${(payday.unallocated ?? 0) < 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
-                            >
-                                {payday.unallocated === null
-                                    ? "Needs review"
-                                    : money(Math.abs(payday.unallocated))}
-                            </strong>
-                        </div>
+                        <PaydayRemaining unallocated={payday.unallocated} />
                         <p className="text-kumo-subtle text-sm leading-6">
                             Suggested transfers only. This does not send money
                             or assume a standing order exists. Weekly and
@@ -197,5 +183,26 @@ export function BudgetPayday({
                 )}
             </SectionContent>
         </Section>
+    );
+}
+
+function PaydayRemaining({ unallocated }: { unallocated: number | null }) {
+    return (
+        <div className="flex flex-wrap justify-between gap-3 border-kumo-line border-t pt-4 text-sm">
+            <span>
+                {unallocated === null
+                    ? "Complete your funding setup"
+                    : (unallocated ?? 0) < 0
+                      ? "More than this payment covers"
+                      : "Still unallocated from this payment"}
+            </span>
+            <strong
+                className={`tabular-nums ${(unallocated ?? 0) < 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
+            >
+                {unallocated === null
+                    ? "Needs review"
+                    : money(Math.abs(unallocated))}
+            </strong>
+        </div>
     );
 }

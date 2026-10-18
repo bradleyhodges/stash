@@ -114,7 +114,7 @@ export function BudgetProgressTiles({
                             Configure income{" "}
                             <IconArrowRight
                                 aria-hidden="true"
-                                className="size-3.5 scale-90 opacity-0 transition-all"
+                                className="size-3.5 scale-90 opacity-0 transition-[transform,translate,scale,opacity]"
                             />
                         </Link>
                     </div>

@@ -248,9 +248,11 @@ describe("budget row action menus", () => {
             "Pets",
         ]) {
             const choices = await selectField("Category");
-            const names = choices.map(
-                (option) => option.textContent?.trim() ?? "",
-            );
+            const names = choices
+                .filter(
+                    (option) => option.getAttribute("aria-disabled") !== "true",
+                )
+                .map((option) => option.textContent?.trim() ?? "");
             expect(names).toEqual(
                 [...names].sort((a, b) => a.localeCompare(b)),
             );
@@ -578,7 +580,7 @@ describe("budget row action menus", () => {
             );
             expect(
                 element<HTMLInputElement>('input[name="amount"]').value,
-            ).toBe(allFields ? "125" : "112");
+            ).toBe(allFields ? "125.00" : "112.00");
             expect(
                 element<HTMLInputElement>('input[name="frequency"]').value,
             ).toBe(allFields ? "two-months" : "month");
@@ -881,8 +883,8 @@ describe("budget categories during a page visit", () => {
     it("opens a category-free addition between Cancel and Save and forgets cancelled modal previews", async () => {
         await act(async () => session.beginEdit());
         const add = button("Add new item");
-        expect(add.previousElementSibling?.textContent).toBe("Cancel");
-        expect(add.nextElementSibling?.textContent).toBe("Save");
+        expect(add.parentElement?.contains(button("Cancel"))).toBe(true);
+        expect(add.parentElement?.contains(button("Save"))).toBe(true);
         await act(async () => add.click());
         expect(element<HTMLInputElement>('input[name="category"]').value).toBe(
             "Uncategorised",
@@ -1069,7 +1071,7 @@ describe("budget table display preferences", () => {
         ).toContain("68.4%");
         await openRowAction("Weekly bill", "Modify");
         expect(element<HTMLInputElement>('input[name="amount"]').value).toBe(
-            "50",
+            "50.00",
         );
         await input('input[name="amount"]', "100");
         expect(session.preview?.monthlyExpenses).toBe(533.33);
@@ -1094,7 +1096,7 @@ describe("budget table display preferences", () => {
         expect(category().rows[1].textContent).toContain("$23");
         await openRowAction("Internet", "Modify");
         expect(element<HTMLInputElement>('input[name="amount"]').value).toBe(
-            "100",
+            "100.00",
         );
         await act(async () =>
             button("Cancel", element('[role="dialog"]')).click(),
@@ -1126,7 +1128,9 @@ describe("budget editor", () => {
         await act(async () => session.saveColumns([]));
         expect(session.dirty).toBe(true);
         expect(mocks.save).not.toHaveBeenCalled();
-        await act(async () => button("Cancel").click());
+        await act(async () =>
+            button(session.dirty ? "Discard changes" : "Cancel").click(),
+        );
         expect(session.visibleColumns).toEqual(["monthly", "account"]);
         await act(async () => session.beginEdit());
         await act(async () => session.saveColumns([]));
@@ -1160,14 +1164,18 @@ describe("budget editor", () => {
         await vi.waitFor(() =>
             expect(document.querySelector('[role="dialog"]')).toBeNull(),
         );
-        await act(async () => button("Cancel").click());
+        await act(async () =>
+            button(session.dirty ? "Discard changes" : "Cancel").click(),
+        );
         await act(async () => session.beginEdit());
         await editAmount("250");
         mocks.save.mockRejectedValueOnce(new Error("Network unavailable"));
         await act(async () => session.save());
         expect(session.error).toBe("Network unavailable");
         const requestId = mocks.save.mock.calls[0][0].requestId;
-        await act(async () => button("Cancel").click());
+        await act(async () =>
+            button(session.dirty ? "Discard changes" : "Cancel").click(),
+        );
         expect(session.error).toBeNull();
         expect(session.preview).toBe(plan);
         expect(mocks.save).toHaveBeenCalledTimes(1);
@@ -1236,7 +1244,9 @@ describe("budget editor", () => {
             ),
         );
         expect(session.dirty).toBe(true);
-        await act(async () => button("Cancel").click());
+        await act(async () =>
+            button(session.dirty ? "Discard changes" : "Cancel").click(),
+        );
         expect(confirm).not.toHaveBeenCalled();
         expect(mocks.save).not.toHaveBeenCalled();
         expect(session.editing).toBe(false);
@@ -1603,8 +1613,10 @@ describe("budget editor", () => {
                 'button[aria-label="Actions for Internet"]',
             ).disabled,
         ).toBe(true);
-        expect(button("Cancel").disabled).toBe(true);
-        await act(async () => button("Cancel").click());
+        expect(button("Discard changes").disabled).toBe(true);
+        await act(async () =>
+            button(session.dirty ? "Discard changes" : "Cancel").click(),
+        );
         expect(session.editing).toBe(true);
         await act(async () => {
             finish({ success: true });

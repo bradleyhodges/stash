@@ -40,10 +40,7 @@ const sourceLabels: Record<PerformancePoint["source"], string> = {
     projected: "Projected balance",
 };
 export const compactAmount = (value: number) =>
-    new Intl.NumberFormat("en-AU", {
-        notation: "compact",
-        maximumFractionDigits: 1,
-    }).format(value);
+    liabilityAmountFormatter.format(value);
 
 /** A time axis preserves real spacing when observations fall between monthly anniversaries. */
 export function progressChartOptions(
@@ -362,3 +359,8 @@ export function loanBalanceSegments(loan: LoanPerformance) {
                 : Math.max(0, loan.estimatedLifetimePayments - principal),
     };
 }
+
+const liabilityAmountFormatter = new Intl.NumberFormat("en-AU", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+});

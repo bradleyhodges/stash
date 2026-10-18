@@ -31,6 +31,7 @@ import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
 import { requireWealthUser } from "@/lib/wealth/server";
 import { BudgetEditActionBar } from "./editor-actions";
+import { BudgetSavingsHeading } from "./savings-heading";
 
 export async function BudgetPage() {
     const categoryIcons = await readBudgetCategoryIcons(
@@ -145,42 +146,7 @@ export async function BudgetPage() {
                                         </HelpCallout>
                                     </div>
                                 }
-                                savingsHeading={
-                                    <div key="savings-heading">
-                                        <div className="flex items-center gap-1.5">
-                                            <SectionTitle>
-                                                Give your savings a job
-                                            </SectionTitle>
-                                            <HelpCallout>
-                                                <HelpCalloutTrigger aria-label="About Give your savings a job" />
-                                                <HelpCalloutContent>
-                                                    <HelpCalloutHeader>
-                                                        <HelpCalloutTitle>
-                                                            Give your savings a
-                                                            job
-                                                        </HelpCalloutTitle>
-                                                        <HelpCalloutClose />
-                                                    </HelpCalloutHeader>
-                                                    <HelpCalloutDescription>
-                                                        Savings allocations
-                                                        reduce left to allocate,
-                                                        but are not spending.
-                                                        They appear in your
-                                                        payday transfer plan.
-                                                        Multiple goals can use
-                                                        one account without each
-                                                        claiming its entire
-                                                        balance.
-                                                    </HelpCalloutDescription>
-                                                </HelpCalloutContent>
-                                            </HelpCallout>
-                                        </div>
-                                        <SectionDescription>
-                                            Reserve money for the things you’re
-                                            working towards.
-                                        </SectionDescription>
-                                    </div>
-                                }
+                                savingsHeading={<BudgetSavingsHeading />}
                                 paydayHeading={
                                     <div key="payday-heading">
                                         <div className="flex items-center gap-1.5">

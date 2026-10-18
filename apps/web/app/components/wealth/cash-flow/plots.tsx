@@ -22,19 +22,9 @@ import { spendingColours } from "@/lib/transactions/insight-colours";
 import { dateLabel, money } from "@/lib/wealth/format";
 import styles from "./cash-flow.module.css";
 
-const compact = (value: number) =>
-    new Intl.NumberFormat("en-AU", {
-        notation: "compact",
-        style: "currency",
-        currency: "AUD",
-        maximumFractionDigits: 1,
-    }).format(value);
+const compact = (value: number) => cashFlowAmountFormatter.format(value);
 const shortDate = (day: string) =>
-    new Intl.DateTimeFormat("en-AU", {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-    }).format(new Date(`${day}T00:00:00Z`));
+    cashFlowDateFormatter.format(new Date(`${day}T00:00:00Z`));
 
 export function CashFlowTrend({ flow }: { flow: CashFlow }) {
     return (
@@ -287,3 +277,16 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
         </div>
     );
 }
+
+const cashFlowAmountFormatter = new Intl.NumberFormat("en-AU", {
+    notation: "compact",
+    style: "currency",
+    currency: "AUD",
+    maximumFractionDigits: 1,
+});
+
+const cashFlowDateFormatter = new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+});

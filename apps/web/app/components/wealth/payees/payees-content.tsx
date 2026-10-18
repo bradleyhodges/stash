@@ -72,54 +72,11 @@ export function PayeesContent() {
                     <Section>
                         <SectionContent className="p-0!">
                             {query.data.payees.length ? (
-                                <ul className="divide-y divide-kumo-line">
-                                    {query.data.payees.map((payee) => (
-                                        <li
-                                            key={payee.id}
-                                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5"
-                                        >
-                                            <div className="min-w-0 flex-1 basis-48">
-                                                <p className="wrap-break-word font-medium">
-                                                    {payee.name}
-                                                </p>
-                                                <p className="mt-1 text-kumo-subtle text-sm">
-                                                    {payee.budgetItemCount}{" "}
-                                                    {payee.budgetItemCount === 1
-                                                        ? "budget item"
-                                                        : "budget items"}
-                                                    {payee.archivedAt
-                                                        ? " · Archived"
-                                                        : ""}
-                                                </p>
-                                            </div>
-                                            <div className="flex flex-wrap gap-2">
-                                                <PayeeDialog payee={payee} />
-                                                <PayeeStatusDialog
-                                                    payee={payee}
-                                                />
-                                                <DeletePayeeDialog
-                                                    payee={payee}
-                                                />
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
+                                <PayeeList payees={query.data.payees} />
                             ) : (
-                                <EmptyState
-                                    title={
-                                        search
-                                            ? "No matching payees"
-                                            : status === "archived"
-                                              ? "No archived payees"
-                                              : "No payees yet"
-                                    }
-                                    description={
-                                        search
-                                            ? "Try a different name or change the status filter."
-                                            : status === "archived"
-                                              ? "Payees you archive will appear here. Their existing budget links are kept."
-                                              : "Add a payee here, or enter a new name when editing your budget."
-                                    }
+                                <PayeeEmptyState
+                                    search={search}
+                                    status={status}
                                 />
                             )}
                             <CollectionFooter
@@ -132,5 +89,67 @@ export function PayeesContent() {
                 </>
             )}
         </div>
+    );
+}
+
+function PayeeList({
+    payees,
+}: {
+    payees: NonNullable<ReturnType<typeof usePayees>["data"]>["payees"];
+}) {
+    return (
+        <ul className="divide-y divide-kumo-line">
+            {payees.map((payee) => (
+                <li
+                    key={payee.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5"
+                >
+                    <div className="min-w-0 flex-1 basis-48">
+                        <p className="wrap-break-word font-medium">
+                            {payee.name}
+                        </p>
+                        <p className="mt-1 text-kumo-subtle text-sm">
+                            {payee.budgetItemCount}{" "}
+                            {payee.budgetItemCount === 1
+                                ? "budget item"
+                                : "budget items"}
+                            {payee.archivedAt ? " · Archived" : ""}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        <PayeeDialog payee={payee} />
+                        <PayeeStatusDialog payee={payee} />
+                        <DeletePayeeDialog payee={payee} />
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function PayeeEmptyState({
+    search,
+    status,
+}: {
+    search: string;
+    status: "active" | "archived" | "all";
+}) {
+    return (
+        <EmptyState
+            title={
+                search
+                    ? "No matching payees"
+                    : status === "archived"
+                      ? "No archived payees"
+                      : "No payees yet"
+            }
+            description={
+                search
+                    ? "Try a different name or change the status filter."
+                    : status === "archived"
+                      ? "Payees you archive will appear here. Their existing budget links are kept."
+                      : "Add a payee here, or enter a new name when editing your budget."
+            }
+        />
     );
 }

@@ -43,18 +43,26 @@ export function BudgetCategoryGroup({
     const editor = useBudgetEditor();
     const reduced = useReducedMotion();
     const [collapsed, setCollapsed] = useState(false);
+    const editingDisabled = !editor.editing || editor.saving;
+    const dragKind = income
+        ? {
+              group: "budget-income",
+              type: "budget-income",
+              accept: ["budget-income-item"],
+          }
+        : {
+              group: "budget-categories",
+              type: "budget-category",
+              accept: ["budget-category", "budget-item"],
+          };
     const { ref, handleRef, isDragging, isDropTarget } = useSortable({
         id,
         index,
-        group: income ? "budget-income" : "budget-categories",
-        type: income ? "budget-income" : "budget-category",
-        accept: income
-            ? ["budget-income-item"]
-            : ["budget-category", "budget-item"],
+        ...dragKind,
         collisionPriority: -1,
         disabled: {
-            draggable: income || !editor.editing || editor.saving,
-            droppable: !editor.editing || editor.saving,
+            draggable: income || editingDisabled,
+            droppable: editingDisabled,
         },
         transition: reduced ? null : { duration: 180 },
         data: { label: category },
@@ -100,43 +108,15 @@ export function BudgetCategoryGroup({
                     className="w-full px-3 text-left font-semibold"
                 >
                     <div className="flex items-center gap-1">
-                        {/* A mounted handle keeps dnd-kit accessibility attributes off the row group. */}
-                        <Button
-                            ref={handleRef}
-                            variant="ghost"
-                            shape="square"
-                            hidden={income || !editor.editing}
-                            disabled={
-                                income || !editor.editing || editor.saving
-                            }
-                            aria-label={`Move ${category} category`}
-                            className={cn(
-                                "min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing",
-                                (income || !editor.editing) && "hidden",
-                            )}
-                            icon={<IconGripVertical className="size-4" />}
+                        <BudgetCategoryLabel
+                            category={category}
+                            income={income}
+                            icon={icon}
+                            editor={editor}
+                            expanded={expanded}
+                            onToggle={() => setCollapsed(!collapsed)}
+                            handleRef={handleRef}
                         />
-
-                        <button
-                            type="button"
-                            className="flex min-h-11 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
-                            disabled={editor.editing}
-                            aria-expanded={expanded}
-                            onClick={() => setCollapsed(!collapsed)}
-                        >
-                            {!editor.editing && (
-                                <IconChevronDown
-                                    aria-hidden="true"
-                                    className={cn(
-                                        "size-4 transition-transform motion-reduce:transition-none",
-                                        !expanded && "-rotate-90",
-                                    )}
-                                />
-                            )}
-
-                            {icon}
-                            {category}
-                        </button>
                     </div>
                 </th>
 
@@ -185,54 +165,130 @@ export function BudgetCategoryGroup({
                     ))}
 
                     {editor.editing && !isDragging && (
-                        <tr className="mb-4 h-0 peer-hover/row:**:data-[slot='add-item']:h-13 peer-hover/row:**:data-[slot='add-item']:px-3 peer-hover/row:**:data-[slot='add-item']:py-2 hover:**:data-[slot='add-item']:h-13 hover:**:data-[slot='add-item']:px-3 hover:**:data-[slot='add-item']:py-2">
-                            <td
-                                colSpan={
-                                    columns.length + (editor.editing ? 3 : 2)
-                                }
-                                className={editor.editing && "w-32!"}
-                            >
-                                <div
-                                    className={cn(
-                                        "h-0 overflow-hidden transition-all will-change-auto",
-                                        entries.length > 0
-                                            ? "ml-8 w-[calc(100%-32px)]"
-                                            : "ml-16 w-[calc(100%-64px)]",
-                                    )}
-                                    data-slot="add-item"
-                                >
-                                    <BudgetItemDialog
-                                        category={income ? undefined : category}
-                                        direction={
-                                            income ? "income" : "expense"
-                                        }
-                                        trigger={
-                                            <Button
-                                                variant="ghost"
-                                                disabled={editor.saving}
-                                                className={cn(
-                                                    "min-h-10 w-full justify-start border border-kumo-line border-dashed px-3 text-kumo-subtle text-sm hover:border-primary/50 hover:text-primary",
-                                                    isDropTarget &&
-                                                        "border-primary/50 text-primary",
-                                                )}
-                                                icon={
-                                                    <IconPlus className="size-4" />
-                                                }
-                                            >
-                                                Add item
-                                                <span className="sr-only">
-                                                    {" "}
-                                                    to {category}
-                                                </span>
-                                            </Button>
-                                        }
-                                    />
-                                </div>
-                            </td>
-                        </tr>
+                        <CategoryAddItemRow
+                            category={category}
+                            income={income}
+                            columns={columns}
+                            editor={editor}
+                            isDropTarget={isDropTarget}
+                            entries={entries}
+                        />
                     )}
                 </>
             )}
         </tbody>
+    );
+}
+
+function BudgetCategoryLabel({
+    category,
+    income,
+    icon,
+    editor,
+    expanded,
+    onToggle,
+    handleRef,
+}: {
+    category: string;
+    income: boolean;
+    icon?: ReactNode;
+    editor: ReturnType<typeof useBudgetEditor>;
+    expanded: boolean;
+    onToggle: () => void;
+    handleRef: ReturnType<typeof useSortable>["handleRef"];
+}) {
+    return (
+        <>
+            {" "}
+            {/* A mounted handle keeps dnd-kit accessibility attributes off the row group. */}
+            <Button
+                ref={handleRef}
+                variant="ghost"
+                shape="square"
+                hidden={income || !editor.editing}
+                disabled={income || !editor.editing || editor.saving}
+                aria-label={`Move ${category} category`}
+                className={cn(
+                    "min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing",
+                    (income || !editor.editing) && "hidden",
+                )}
+                icon={<IconGripVertical className="size-4" />}
+            />
+            <button
+                type="button"
+                className="flex min-h-11 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
+                disabled={editor.editing}
+                aria-expanded={expanded}
+                onClick={onToggle}
+            >
+                {!editor.editing && (
+                    <IconChevronDown
+                        aria-hidden="true"
+                        className={cn(
+                            "size-4 transition-transform motion-reduce:transition-none",
+                            !expanded && "-rotate-90",
+                        )}
+                    />
+                )}
+
+                {icon}
+                {category}
+            </button>
+        </>
+    );
+}
+
+function CategoryAddItemRow({
+    category,
+    income,
+    columns,
+    editor,
+    isDropTarget,
+    entries,
+}: {
+    category: string;
+    income: boolean;
+    columns: BudgetColumn[];
+    editor: ReturnType<typeof useBudgetEditor>;
+    isDropTarget: boolean;
+    entries: RoutedEntry[];
+}) {
+    return (
+        <tr className="mb-4 h-0 peer-hover/row:**:data-[slot='add-item']:h-13 peer-hover/row:**:data-[slot='add-item']:px-3 peer-hover/row:**:data-[slot='add-item']:py-2 hover:**:data-[slot='add-item']:h-13 hover:**:data-[slot='add-item']:px-3 hover:**:data-[slot='add-item']:py-2">
+            <td
+                colSpan={columns.length + (editor.editing ? 3 : 2)}
+                className={editor.editing ? "w-32!" : undefined}
+            >
+                <div
+                    className={cn(
+                        "h-0 overflow-hidden transition-all will-change-auto",
+                        entries.length > 0
+                            ? "ml-8 w-[calc(100%-32px)]"
+                            : "ml-16 w-[calc(100%-64px)]",
+                    )}
+                    data-slot="add-item"
+                >
+                    <BudgetItemDialog
+                        category={income ? undefined : category}
+                        direction={income ? "income" : "expense"}
+                        trigger={
+                            <Button
+                                variant="ghost"
+                                disabled={editor.saving}
+                                className={cn(
+                                    "min-h-10 w-full justify-start border border-kumo-line border-dashed px-3 text-kumo-subtle text-sm hover:border-primary/50 hover:text-primary",
+                                    isDropTarget &&
+                                        "border-primary/50 text-primary",
+                                )}
+                                icon={<IconPlus className="size-4" />}
+                            >
+                                Add item
+                                <span className="sr-only"> to {category}</span>
+                            </Button>
+                        }
+                    />
+                </div>
+            </td>
+        </tr>
     );
 }

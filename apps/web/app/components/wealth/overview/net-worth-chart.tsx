@@ -21,13 +21,7 @@ import type { Snapshot } from "@/lib/wealth/types";
 import { Section, SectionContent } from "../shared/section";
 import { ToneBadge } from "../shared/visuals";
 
-const compactMoney = (value: number) =>
-    new Intl.NumberFormat("en-AU", {
-        style: "currency",
-        currency: "AUD",
-        notation: "compact",
-        maximumFractionDigits: 1,
-    }).format(value);
+const compactMoney = (value: number) => netWorthAmountFormatter.format(value);
 
 export function NetWorthChart({
     snapshots,
@@ -123,11 +117,7 @@ export function NetWorthChart({
                                     domain={["dataMin", "dataMax"]}
                                     minTickGap={40}
                                     tickFormatter={(value: number) =>
-                                        new Intl.DateTimeFormat("en-AU", {
-                                            month: "short",
-                                            day: "numeric",
-                                            timeZone: "UTC",
-                                        }).format(value)
+                                        netWorthDateFormatter.format(value)
                                     }
                                 />
                                 <YAxis
@@ -161,31 +151,12 @@ export function NetWorthChart({
                                     <Dot />
                                 </Area>
                             </EvilAreaChart>
-                            <div className="flex flex-wrap items-center gap-2 border-kumo-line border-t pt-4 text-sm">
-                                <ToneBadge
-                                    tone={(change ?? 0) < 0 ? "amber" : "green"}
-                                >
-                                    {(change ?? 0) < 0 ? (
-                                        <IconTrendingDown
-                                            className="size-3.5"
-                                            aria-hidden="true"
-                                        />
-                                    ) : (
-                                        <IconTrendingUp
-                                            className="size-3.5"
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                    {change === 0
-                                        ? "No change"
-                                        : `${(change ?? 0) > 0 ? "+" : ""}${money(change)}`}
-                                </ToneBadge>
-                                <span className="text-kumo-subtle">
-                                    Across {history.length} snapshots ·{" "}
-                                    {dateLabel(first?.date)} to{" "}
-                                    {dateLabel(last?.date)}
-                                </span>
-                            </div>
+                            <NetWorthChange
+                                change={change}
+                                count={history.length}
+                                firstDate={first?.date}
+                                lastDate={last?.date}
+                            />
                         </>
                     ) : (
                         <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-kumo-line border-dashed bg-kumo-tint/20 px-6 text-center">
@@ -218,5 +189,49 @@ export function NetWorthChart({
                 )}
             </SectionContent>
         </Section>
+    );
+}
+
+const netWorthAmountFormatter = new Intl.NumberFormat("en-AU", {
+    style: "currency",
+    currency: "AUD",
+    notation: "compact",
+    maximumFractionDigits: 1,
+});
+
+const netWorthDateFormatter = new Intl.DateTimeFormat("en-AU", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+});
+
+function NetWorthChange({
+    change,
+    count,
+    firstDate,
+    lastDate,
+}: {
+    change: number | null;
+    count: number;
+    firstDate?: string;
+    lastDate?: string;
+}) {
+    return (
+        <div className="flex flex-wrap items-center gap-2 border-kumo-line border-t pt-4 text-sm">
+            <ToneBadge tone={(change ?? 0) < 0 ? "amber" : "green"}>
+                {(change ?? 0) < 0 ? (
+                    <IconTrendingDown className="size-3.5" aria-hidden="true" />
+                ) : (
+                    <IconTrendingUp className="size-3.5" aria-hidden="true" />
+                )}
+                {change === 0
+                    ? "No change"
+                    : `${(change ?? 0) > 0 ? "+" : ""}${money(change)}`}
+            </ToneBadge>
+            <span className="text-kumo-subtle">
+                Across {count} snapshots · {dateLabel(firstDate)} to{" "}
+                {dateLabel(lastDate)}
+            </span>
+        </div>
     );
 }

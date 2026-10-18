@@ -1,4 +1,5 @@
 "use client";
+
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { type ReactNode, useState } from "react";
 import { useIncomeReceipts } from "@/lib/income/client";
@@ -119,29 +120,10 @@ export function Receipts({
                         {rows.length ? (
                             <ReceiptsTable rows={rows} state={state} />
                         ) : (
-                            <EmptyState
-                                title={
-                                    query.data.receipts.length
-                                        ? "No receipts match these review filters"
-                                        : "No receipts in this period"
-                                }
-                                description={
-                                    query.data.receipts.length
-                                        ? "Clear the page filters or move to another page. Period totals above are unchanged."
-                                        : provider === "stripe"
-                                          ? "Choose another period or check the import status in the Stripe tab."
-                                          : "Settled bank deposits appear here after synchronisation. Try another period."
-                                }
-                                action={
-                                    query.data.receipts.length ? (
-                                        <Button
-                                            variant="secondary"
-                                            onClick={resetReview}
-                                        >
-                                            Clear review filters
-                                        </Button>
-                                    ) : undefined
-                                }
+                            <ReceiptEmptyState
+                                hasReceipts={query.data.receipts.length > 0}
+                                provider={provider}
+                                onReset={resetReview}
                             />
                         )}
                         <CollectionFooter
@@ -155,5 +137,39 @@ export function Receipts({
                 )}
             </SectionContent>
         </Section>
+    );
+}
+
+function ReceiptEmptyState({
+    hasReceipts,
+    provider,
+    onReset,
+}: {
+    hasReceipts: boolean;
+    provider: "bank" | "stripe";
+    onReset: () => void;
+}) {
+    return (
+        <EmptyState
+            title={
+                hasReceipts
+                    ? "No receipts match these review filters"
+                    : "No receipts in this period"
+            }
+            description={
+                hasReceipts
+                    ? "Clear the page filters or move to another page. Period totals above are unchanged."
+                    : provider === "stripe"
+                      ? "Choose another period or check the import status in the Stripe tab."
+                      : "Settled bank deposits appear here after synchronisation. Try another period."
+            }
+            action={
+                hasReceipts ? (
+                    <Button variant="secondary" onClick={onReset}>
+                        Clear review filters
+                    </Button>
+                ) : undefined
+            }
+        />
     );
 }

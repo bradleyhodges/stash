@@ -1,4 +1,5 @@
 "use client";
+
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { FieldLegend, FieldSet } from "@repo/design-system/components/field";
 import { Button } from "@repo/design-system/components/kumo/components/button";
@@ -35,6 +36,7 @@ export function TransactionSelectionFilter({
     const [draft, setDraft] = useState(value);
     const [search, setSearch] = useState("");
     const id = useId();
+    const selectedValues = new Set(draft);
     const filtered = options.filter((option) =>
         `${option.label} ${option.group ?? ""}`
             .toLocaleLowerCase()
@@ -90,7 +92,9 @@ export function TransactionSelectionFilter({
                                 >
                                     <Checkbox
                                         id={`${id}-${option.value}`}
-                                        checked={draft.includes(option.value)}
+                                        checked={selectedValues.has(
+                                            option.value,
+                                        )}
                                         onCheckedChange={(checked) =>
                                             setDraft((previous) =>
                                                 checked

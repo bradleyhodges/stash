@@ -1,9 +1,16 @@
 "use client";
 
+import * as m from "framer-motion/m";
+
 import { SelectSeparator } from "@repo/design-system/components/select";
 import { Separator } from "@repo/design-system/components/separator";
 import { IconCurrencyDollar, IconPercentage } from "@tabler/icons-react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+    AnimatePresence,
+    domAnimation,
+    LazyMotion,
+    useReducedMotion,
+} from "framer-motion";
 import { useId, useState } from "react";
 import type { Employment } from "@/lib/income/types";
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
@@ -47,7 +54,7 @@ export function BonusFields({ employment }: { employment?: Employment }) {
     };
 
     return (
-        <>
+        <LazyMotion features={domAnimation}>
             <label
                 htmlFor={`${checkboxId}-1`}
                 className="flex cursor-pointer items-center gap-2 text-sm"
@@ -66,7 +73,7 @@ export function BonusFields({ employment }: { employment?: Employment }) {
 
             <AnimatePresence initial={false}>
                 {paysBonuses && (
-                    <motion.div
+                    <m.div
                         initial={reducedMotion ? false : { opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -166,9 +173,9 @@ export function BonusFields({ employment }: { employment?: Employment }) {
                                 ))}
                             </SelectField>
                         </FormGrid>
-                    </motion.div>
+                    </m.div>
                 )}
             </AnimatePresence>
-        </>
+        </LazyMotion>
     );
 }

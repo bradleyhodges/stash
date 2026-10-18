@@ -1,4 +1,5 @@
 "use client";
+
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useId, useState } from "react";
@@ -30,27 +31,16 @@ export function IncomeRuleForm({
     const checkboxId = useId();
     const choices = useIncomeChoices(initialState);
     const state = choices.state;
-    const [provider, setProvider] = useState<"bank" | "stripe">(
-        rule?.provider ?? receipt?.source.provider ?? "bank",
-    );
+    const defaults = incomeRuleDefaults(rule, receipt);
+    const [provider, setProvider] = useState(defaults.provider);
     const [field, setField] = useState<IncomeRuleInput["field"]>(
-        rule?.field ?? (receipt?.customerId ? "customerId" : "description"),
+        defaults.field,
     );
     const save = useIncomeCommand();
     const [selectedConnection, setSelectedConnection] = useState(
-        (rule?.provider === provider ? rule.connectionId : null) ??
-            (receipt?.source.provider === provider
-                ? receipt.source.connectionId
-                : null),
+        defaults.connection,
     );
-    const [selectedAccount, setSelectedAccount] = useState(
-        provider === "bank"
-            ? ((rule?.provider === "bank" ? rule.accountId : null) ??
-                  (receipt?.source.provider === "bank"
-                      ? receipt.source.accountId
-                      : null))
-            : null,
-    );
+    const [selectedAccount, setSelectedAccount] = useState(defaults.account);
     return (
         <EntryDialog
             title={rule ? "Edit income rule" : "Add income rule"}
@@ -177,4 +167,26 @@ export function IncomeRuleForm({
             </label>
         </EntryDialog>
     );
+}
+
+function incomeRuleDefaults(
+    rule: IncomeRule | undefined,
+    receipt: IncomeReceipt | undefined,
+) {
+    const provider = rule?.provider ?? receipt?.source.provider ?? "bank";
+    const field =
+        rule?.field ?? (receipt?.customerId ? "customerId" : "description");
+    const connection =
+        (rule?.provider === provider ? rule.connectionId : null) ??
+        (receipt?.source.provider === provider
+            ? receipt.source.connectionId
+            : null);
+    const account =
+        provider === "bank"
+            ? ((rule?.provider === "bank" ? rule.accountId : null) ??
+              (receipt?.source.provider === "bank"
+                  ? receipt.source.accountId
+                  : null))
+            : null;
+    return { provider, field, connection, account };
 }
