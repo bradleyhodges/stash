@@ -17,7 +17,6 @@ allowBuilds:
   '@biomejs/biome': true
   '@heroui/shared-utils': true
   '@nestjs/core': true
-  '@prisma/client': set this to true or false
   '@prisma/engines': true
   '@sentry-internal/node-cpu-profiler': true
   '@sentry/cli': true

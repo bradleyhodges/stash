@@ -1,6 +1,6 @@
 import type { Budget, Frequency, Goal, Snapshot } from "./types";
 
-export const ANNUAL_PERIODS: Record<Frequency, number> = {
+const ANNUAL_PERIODS: Record<Frequency, number> = {
     week: 52,
     fortnight: 26,
     month: 12,
@@ -8,7 +8,7 @@ export const ANNUAL_PERIODS: Record<Frequency, number> = {
     quarter: 4,
     year: 1,
 };
-export const FREQUENCY_LABELS: Record<Frequency, string> = {
+const FREQUENCY_LABELS: Record<Frequency, string> = {
     week: "Weekly",
     fortnight: "Fortnightly",
     month: "Monthly",

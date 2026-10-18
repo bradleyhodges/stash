@@ -1,4 +1,4 @@
-export const routes: Record<string, Route> = {
+const routes: Record<string, Route> = {
     transactions: {
         path: "/transactions",
         name: "Transactions",

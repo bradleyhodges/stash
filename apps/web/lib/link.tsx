@@ -14,7 +14,7 @@ type LinkProps = React.ComponentProps<typeof NextLink> & {
     naked?: boolean;
 };
 
-export const Link = ({
+const Link = ({
     children,
     hideArrow = false,
     hideUnderline = false,

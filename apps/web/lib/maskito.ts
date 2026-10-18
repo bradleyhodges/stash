@@ -15,12 +15,12 @@ const withInitialCalibration = (params: MaskitoNumberParams) => {
     };
 };
 
-export const maskMoneyNoDecimal = withInitialCalibration({
+const maskMoneyNoDecimal = withInitialCalibration({
     ...moneyNumberParams,
     maximumFractionDigits: 0,
 });
 
-export const maskMoney = withInitialCalibration({
+const maskMoney = withInitialCalibration({
     ...moneyNumberParams,
     maximumFractionDigits: 2,
 });

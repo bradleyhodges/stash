@@ -9,7 +9,7 @@ export interface LoanScenario {
     monthlyFee?: number;
     maxMonths?: number;
 }
-export interface LoanMonth {
+interface LoanMonth {
     month: number;
     openingBalance: number;
     interest: number;

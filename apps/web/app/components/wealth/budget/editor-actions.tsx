@@ -27,7 +27,7 @@ export { columnLabels } from "./column-labels";
 
 import { columnLabels } from "./column-labels";
 
-export function BudgetEditToggle() {
+function BudgetEditToggle() {
     const editor = useBudgetEditor();
     const { data } = useBudgetPagePlan();
     return (

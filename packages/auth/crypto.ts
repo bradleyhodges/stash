@@ -6,7 +6,7 @@ import crypto from "node:crypto";
  * @param {string} password - The plain text password
  * @returns {Promise<string>} A single string containing the salt and the hash combined
  */
-export const hashPassword = async (password: string) => {
+const hashPassword = async (password: string) => {
     return new Promise((resolve, reject) => {
         // 1. Generate a secure, random 16-byte salt
         const salt = crypto.randomBytes(16).toString("hex");

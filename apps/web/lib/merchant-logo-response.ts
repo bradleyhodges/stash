@@ -1,4 +1,4 @@
-export interface PrivateLogo {
+interface PrivateLogo {
     content: string;
     content_type: string;
     sha256: string;

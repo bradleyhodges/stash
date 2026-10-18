@@ -66,7 +66,7 @@ export interface LoanPerformance {
         | "unavailable";
     issues: string[];
 }
-export interface LoanScenario {
+interface LoanScenario {
     annualRateAfterYear: number;
     payoffDate: string | null;
     totalFuturePayments: number | null;
@@ -97,7 +97,7 @@ const validDate = (date: string | null | undefined): date is string =>
     );
 
 /** Month anniversaries clamp to month-end instead of rolling into the following month. */
-export function loanMonthDate(date: string, months: number): string {
+function loanMonthDate(date: string, months: number): string {
     const source = new Date(timestamp(date));
     const year = source.getUTCFullYear(),
         month = source.getUTCMonth() + months;

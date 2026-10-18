@@ -5,7 +5,7 @@ import type { Budget, Frequency } from "../wealth/types";
 import type { Transaction } from "./types";
 
 const DAY = 86_400_000;
-export const annualPeriods: Record<Frequency, number> = {
+const annualPeriods: Record<Frequency, number> = {
     week: 52,
     fortnight: 26,
     month: 12,

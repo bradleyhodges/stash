@@ -136,7 +136,7 @@ export function BudgetDialog({
     );
 }
 
-export function ArchiveBudget({ budget }: { budget: Budget }) {
+function ArchiveBudget({ budget }: { budget: Budget }) {
     const save = useWealthCommand();
     return (
         <EntryDialog

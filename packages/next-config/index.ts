@@ -51,5 +51,5 @@ export const config: NextConfig = {
     productionBrowserSourceMaps: false,
 };
 
-export const withAnalyzer = (sourceConfig: NextConfig): NextConfig =>
+const withAnalyzer = (sourceConfig: NextConfig): NextConfig =>
     withBundleAnalyzer()(sourceConfig);

@@ -132,7 +132,7 @@ function useLoanFieldSession({
     };
 }
 
-export function LoanAccountSelectField({
+function LoanAccountSelectField({
     loan,
     accounts,
     accountId,

@@ -10,7 +10,7 @@ import {
 } from "../packages/database/wealth/rate-history.ts";
 
 /** Download and validate before atomically replacing the last known complete data. */
-export async function updateRateHistory({
+async function updateRateHistory({
     destination = new URL(
         "../packages/database/wealth/rate-history-data.json",
         import.meta.url,

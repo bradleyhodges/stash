@@ -14,7 +14,7 @@ import {
     Text,
 } from "@react-email/components";
 
-export interface DigestEmail {
+interface DigestEmail {
     month: string;
     wealth: string;
     wealthCaption: string;

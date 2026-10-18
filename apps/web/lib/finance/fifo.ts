@@ -11,7 +11,7 @@ export interface FifoTrade {
     fees: number;
     date: string;
 }
-export interface FifoLot {
+interface FifoLot {
     acquisitionId: string;
     acquired: string;
     units: number;
@@ -21,7 +21,7 @@ export interface FifoLot {
     /** Holding period only; other CGT eligibility conditions are not inferred. */
     heldOverTwelveMonths: boolean;
 }
-export interface FifoSale {
+interface FifoSale {
     tradeId: string;
     holdingId: string;
     currency: string;
@@ -31,7 +31,7 @@ export interface FifoSale {
     gain: number;
     lots: FifoLot[];
 }
-export interface FifoSummary {
+interface FifoSummary {
     currency: string;
     netProceeds: number;
     costBase: number;

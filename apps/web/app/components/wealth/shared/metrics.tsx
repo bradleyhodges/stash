@@ -130,7 +130,7 @@ export const MetricsItemValue = ({
     );
 };
 
-export const MetricsItemDetail = ({
+const MetricsItemDetail = ({
     detail,
     children,
     className,

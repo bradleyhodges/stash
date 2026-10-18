@@ -10,7 +10,7 @@ export const eventLabels: Record<EventType, string> = {
     bill_due: "Upcoming bills",
     large_purchase: "Large purchases",
 };
-export const timezone = z
+const timezone = z
     .string()
     .max(100)
     .refine((value) => {

@@ -7,7 +7,7 @@ function vapidBytes(value: string): Uint8Array<ArrayBuffer> {
     );
     return Uint8Array.from(bytes, (c) => c.charCodeAt(0));
 }
-export function pushSupported() {
+function pushSupported() {
     return (
         typeof window !== "undefined" &&
         window.isSecureContext &&

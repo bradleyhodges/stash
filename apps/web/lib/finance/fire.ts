@@ -15,7 +15,7 @@ export interface FireScenario {
     annualSuperContribution?: number;
     maxYears?: number;
 }
-export interface FireYear {
+interface FireYear {
     year: number;
     age: number;
     accessible: number;

@@ -30,7 +30,7 @@ import {
     isoDate,
 } from "./date-values";
 
-export { calendarDate, dateFromDisplay } from "./date-values";
+;
 
 function dateError(
     text: string,

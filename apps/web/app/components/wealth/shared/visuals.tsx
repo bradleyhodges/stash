@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { VisualTone } from "./visual-tones";
 
 export type { VisualTone } from "./visual-tones";
-export { toneStyles } from "./visual-tones";
+;
 
 import { toneStyles } from "./visual-tones";
 

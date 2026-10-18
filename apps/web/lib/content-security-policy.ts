@@ -1,6 +1,6 @@
 import type { NextResponse } from "next/server";
 
-export const PORTAL_CSP_REPORT_ONLY_HEADER =
+const PORTAL_CSP_REPORT_ONLY_HEADER =
     "Content-Security-Policy-Report-Only";
 
 const DIRECTIVES: ReadonlyArray<[string, ReadonlyArray<string>]> = [
@@ -77,7 +77,7 @@ const DIRECTIVES: ReadonlyArray<[string, ReadonlyArray<string>]> = [
     ["upgrade-insecure-requests", []],
 ];
 
-export const createPortalContentSecurityPolicy = () =>
+const createPortalContentSecurityPolicy = () =>
     DIRECTIVES.map(([directive, sources]) =>
         sources.length > 0 ? `${directive} ${sources.join(" ")}` : directive,
     ).join("; ");

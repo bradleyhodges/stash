@@ -9,7 +9,7 @@ import { keys } from "./keys";
 
 const arcjetKey = keys().SECRET_ARCJET_APIKEY;
 
-export const arcjet = arcjetKey
+const arcjet = arcjetKey
     ? _arcjet({
           // Get your site key from https://app.arcjet.com
           key: arcjetKey,
@@ -27,7 +27,7 @@ export const arcjet = arcjetKey
     : null;
 export * from "@arcjet/next";
 
-export const secure = async (
+const secure = async (
     allow: (ArcjetWellKnownBot | ArcjetBotCategory)[],
     sourceRequest?: Request,
 ) => {

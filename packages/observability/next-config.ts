@@ -5,7 +5,7 @@ type ConfigWithTranspilePackages = object & {
     transpilePackages?: string[];
 };
 
-export const sentryConfig: Parameters<typeof withSentryConfig>[1] = {
+const sentryConfig: Parameters<typeof withSentryConfig>[1] = {
     org: keys().SENTRY_ORG,
     project: keys().SENTRY_PROJECT,
 

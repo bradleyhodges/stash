@@ -18,7 +18,7 @@ export interface Job {
     reconcile: boolean;
     priority: number;
 }
-export interface TaskState {
+interface TaskState {
     page?: string;
     visited?: string[];
     windows?: Window[];
@@ -32,7 +32,7 @@ export interface Task {
     attempts: number;
     pages: number;
 }
-export interface CacheRecord {
+interface CacheRecord {
     id: string;
     payload: ObjectValue;
 }

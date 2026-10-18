@@ -5,7 +5,7 @@ import {
 } from "./templates/notification";
 
 export type {
-    DigestEmail,
+    
     NotificationEmailProps,
 } from "./templates/notification";
 

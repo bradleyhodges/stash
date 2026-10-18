@@ -29,7 +29,7 @@ export const TAX_SOURCES = [
     },
 ] as const;
 
-export const TAX_YEAR_RULES: Record<
+const TAX_YEAR_RULES: Record<
     TaxYear,
     {
         firstRate: number;
@@ -123,7 +123,7 @@ export interface SalaryScenario {
     /** Appropriate hospital cover for all of the year; required because MLS is outside this model. */
     hospitalCoverFullYear: boolean;
 }
-export interface SalaryEstimate {
+interface SalaryEstimate {
     status: "estimated";
     year: TaxYear;
     version: string;

@@ -9,7 +9,7 @@ export { FREQUENCIES } from "./frequencies";
 
 import { FREQUENCIES } from "./frequencies";
 
-export function FrequencyField({ value = "month" }: { value?: Frequency }) {
+function FrequencyField({ value = "month" }: { value?: Frequency }) {
     return (
         <SelectField name="frequency" label="Frequency" defaultValue={value}>
             {FREQUENCIES.map((item) => (

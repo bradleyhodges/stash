@@ -4,7 +4,7 @@ export const exportFormats = ["csv", "json", "txt"] as const;
 export type TransactionExportFormat = (typeof exportFormats)[number];
 
 /** Stable export fields use major currency units and the effective reviewed/rule category. */
-export function exportRecord(row: Transaction) {
+function exportRecord(row: Transaction) {
     return {
         transaction_id: row.id,
         connection_id: row.connectionId,

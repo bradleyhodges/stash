@@ -6,7 +6,7 @@ import {
     IconWallet,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-export const planSources: Record<
+const planSources: Record<
     PlanSource,
     { label: string; icon: ReactNode }
 > = {
