@@ -1,7 +1,7 @@
 import { Select as SelectBase } from "@base-ui/react/select";
 import { CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react";
 import type { ReactNode, Ref } from "react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { cn } from "../../utils/cn";
 import {
     type PortalContainer,
@@ -87,6 +87,7 @@ function renderOptionsFromItems<T>(
     items:
         | Record<string, SelectItemValue>
         | ReadonlyArray<{ label: ReactNode; value: T }>,
+    getKey: (value: unknown) => string,
 ): ReactNode {
     const normalizedItems = normalizeItems(items);
 
@@ -106,9 +107,8 @@ function renderOptionsFromItems<T>(
     // Filter out null values and render options
     return normalizedItems
         .filter((item) => item.value !== null)
-        .map((item, index) => {
-            const key =
-                typeof item.value === "string" ? item.value : `option-${index}`;
+        .map((item) => {
+            const key = getKey(item.value);
             // When items is an object-map, value is always a string key from
             // Object.entries. When items is an array, disabledLookup is empty.
             const meta =
@@ -122,6 +122,32 @@ function renderOptionsFromItems<T>(
                 </Option>
             );
         });
+}
+
+function createOptionKey() {
+    const objects = new WeakMap<object, string>();
+    const symbols = new Map<symbol, string>();
+    let next = 0;
+    return (value: unknown): string => {
+        if (
+            (typeof value === "object" && value !== null) ||
+            typeof value === "function"
+        ) {
+            const existing = objects.get(value);
+            if (existing) return existing;
+            const key = `object:${next++}`;
+            objects.set(value, key);
+            return key;
+        }
+        if (typeof value === "symbol") {
+            const existing = symbols.get(value);
+            if (existing) return existing;
+            const key = `symbol:${next++}`;
+            symbols.set(value, key);
+            return key;
+        }
+        return `${typeof value}:${String(value)}`;
+    };
 }
 
 type SelectPropsGeneric<T, Multiple extends boolean | undefined = false> = Omit<
@@ -267,6 +293,25 @@ export interface SelectOptionProps {
     className?: string;
 }
 
+function selectLabelAttributes(
+    label: ReactNode,
+    hideLabel: boolean | undefined,
+    placeholder: string | undefined,
+    labelId: string,
+    props: Record<string, unknown>,
+) {
+    const ariaLabel = props["aria-label"] as string | undefined;
+    const ariaLabelledby = props["aria-labelledby"] as string | undefined;
+    const fallbackLabel = typeof label === "string" ? label : placeholder;
+    const useFieldWrapper = Boolean(label && hideLabel !== true);
+    const triggerLabelledBy = useFieldWrapper
+        ? undefined
+        : (ariaLabelledby ?? (label ? labelId : undefined));
+    const triggerAriaLabel =
+        ariaLabel ?? (!triggerLabelledBy ? fallbackLabel : undefined);
+    return { useFieldWrapper, triggerLabelledBy, triggerAriaLabel };
+}
+
 /**
  * Dropdown for selecting a value from a list of options.
  * Wraps Base UI Select with Kumo styling and optional Field integration.
@@ -296,13 +341,17 @@ export function Select<T, Multiple extends boolean | undefined = false>({
     ...props
 }: SelectPropsGeneric<T, Multiple> & { required?: boolean }) {
     const labelId = useId();
+    const [getOptionKey] = useState(createOptionKey);
     const contextContainer = usePortalContainer();
     const container = containerProp ?? contextContainer ?? undefined;
-    const propLookup = props as Record<string, unknown>;
-    const ariaLabel = propLookup["aria-label"] as string | undefined;
-    const ariaLabelledby = propLookup["aria-labelledby"] as string | undefined;
-    // For aria-label, use string label or placeholder (ReactNode labels can't be used for aria-label)
-    const fallbackLabel = typeof label === "string" ? label : placeholder;
+    const { useFieldWrapper, triggerLabelledBy, triggerAriaLabel } =
+        selectLabelAttributes(
+            label,
+            hideLabel,
+            placeholder,
+            labelId,
+            props as Record<string, unknown>,
+        );
 
     // Deprecation warning for hideLabel
     if (process.env.NODE_ENV !== "production" && hideLabel !== undefined) {
@@ -314,15 +363,6 @@ export function Select<T, Multiple extends boolean | undefined = false>({
         );
     }
 
-    // New behavior: label presence determines Field wrapper visibility (like Input)
-    // hideLabel is only respected for backward compatibility when explicitly set to true
-    const useFieldWrapper = label && hideLabel !== true;
-    const triggerLabelledBy = useFieldWrapper
-        ? undefined
-        : (ariaLabelledby ?? (label ? labelId : undefined));
-    const triggerAriaLabel =
-        ariaLabel ?? (!triggerLabelledBy ? fallbackLabel : undefined);
-
     // Normalize items to array format for Base UI compatibility
     // This fixes placeholder not showing with object map items
     const normalizedItems = props.items
@@ -333,7 +373,7 @@ export function Select<T, Multiple extends boolean | undefined = false>({
     const renderedChildren = children
         ? children
         : props.items
-          ? renderOptionsFromItems(props.items)
+          ? renderOptionsFromItems(props.items, getOptionKey)
           : null;
 
     // Wrap renderValue to handle null values properly:
@@ -437,6 +477,40 @@ export function Select<T, Multiple extends boolean | undefined = false>({
         </SelectBase.Root>
     );
 
+    return (
+        <SelectFrame
+            useFieldWrapper={useFieldWrapper}
+            label={label}
+            required={required}
+            labelTooltip={labelTooltip}
+            description={description}
+            error={error}
+            labelId={labelId}
+        >
+            {selectControl}
+        </SelectFrame>
+    );
+}
+
+function SelectFrame({
+    children,
+    useFieldWrapper,
+    label,
+    required,
+    labelTooltip,
+    description,
+    error,
+    labelId,
+}: {
+    children: ReactNode;
+    useFieldWrapper: boolean;
+    label: ReactNode;
+    required?: boolean;
+    labelTooltip?: ReactNode;
+    description?: ReactNode;
+    error?: string | { message: ReactNode; match: FieldErrorMatch };
+    labelId: string;
+}) {
     // Use Field wrapper when label is provided and not hidden
     if (useFieldWrapper) {
         return (
@@ -454,7 +528,7 @@ export function Select<T, Multiple extends boolean | undefined = false>({
                 }
                 hideLabel
             >
-                {selectControl}
+                {children}
             </Field>
         );
     }
@@ -474,7 +548,7 @@ export function Select<T, Multiple extends boolean | undefined = false>({
                     {label}
                 </span>
             )}
-            {selectControl}
+            {children}
             {normalizedError ? (
                 <span className="text-kumo-danger text-sm">
                     {normalizedError.message}

@@ -159,40 +159,21 @@ export function Tabs({
                 activateOnFocus={activateOnFocus}
                 data-overflowing={isOverflowing ? "" : undefined}
                 {...bindDrag()}
-                className={cn(
-                    "relative flex min-w-0 shrink items-stretch",
-                    isSegmented &&
-                        "kumo-tabs-list overflow-x-auto rounded-lg bg-kumo-recessed px-0.5 ring ring-kumo-hairline/70 [--scroll-fade-width:3rem]",
-                    isSegmented && (isSm ? "h-6.5 rounded-md" : "h-9"),
-                    isOverflowing && "cursor-grab active:cursor-grabbing",
-                    isUnderline && "gap-4 border-kumo-hairline border-b pb-2",
-                    isUnderline && (isSm ? "h-6.5" : "h-7.5"),
+                className={tabListClassName(
+                    variant,
+                    size,
+                    isOverflowing,
                     listClassName,
                 )}
             >
                 {items.map((tab) => (
-                    <TabsPrimitive.Tab
+                    <TabTrigger
                         key={tab.value}
-                        value={tab.value}
-                        render={tab.render}
-                        className={cn(
-                            "relative z-2 flex items-center whitespace-nowrap rounded bg-transparent focus:outline-none focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand",
-                            isOverflowing
-                                ? "cursor-grab active:cursor-grabbing"
-                                : "cursor-pointer",
-                            isSm ? "text-xs" : "text-base",
-                            isSegmented &&
-                                "my-0.5 rounded-md text-kumo-subtle hover:text-kumo-default focus-visible:ring-inset aria-selected:text-kumo-default",
-                            isSegmented && (isSm ? "px-2" : "px-2.5"),
-                            isUnderline &&
-                                "text-kumo-subtle hover:bg-kumo-tint hover:text-kumo-default aria-selected:font-medium aria-selected:text-kumo-default aria-selected:hover:bg-kumo-tint",
-                            isUnderline &&
-                                (isSm ? "px-1.5 py-2.5" : "px-2 py-3"),
-                            tab.className,
-                        )}
-                    >
-                        {tab.label}
-                    </TabsPrimitive.Tab>
+                        tab={tab}
+                        variant={variant}
+                        size={size}
+                        isOverflowing={isOverflowing}
+                    />
                 ))}
                 <TabsPrimitive.Indicator
                     render={({ ref, ...props }) => {
@@ -238,6 +219,66 @@ export function Tabs({
                 />
             </TabsPrimitive.List>
         </TabsPrimitive.Root>
+    );
+}
+
+function tabListClassName(
+    variant: KumoTabsVariant,
+    size: KumoTabsSize,
+    isOverflowing: boolean,
+    className?: string,
+) {
+    const isSegmented = variant === "segmented";
+    const isUnderline = variant === "underline";
+    const isSm = size === "sm";
+    return cn(
+        "relative flex min-w-0 shrink items-stretch",
+        isSegmented &&
+            "kumo-tabs-list overflow-x-auto rounded-lg bg-kumo-recessed px-0.5 ring ring-kumo-hairline/70 [--scroll-fade-width:3rem]",
+        isSegmented && (isSm ? "h-6.5 rounded-md" : "h-9"),
+        isOverflowing && "cursor-grab active:cursor-grabbing",
+        isUnderline && "gap-4 border-kumo-hairline border-b pb-2",
+        isUnderline && (isSm ? "h-6.5" : "h-7.5"),
+        className,
+    );
+}
+
+/** Keep tab-trigger presentation separate from selection and overflow ownership. */
+function TabTrigger({
+    tab,
+    variant,
+    size,
+    isOverflowing,
+}: {
+    tab: TabsItem;
+    variant: KumoTabsVariant;
+    size: KumoTabsSize;
+    isOverflowing: boolean;
+}) {
+    const isSegmented = variant === "segmented";
+    const isUnderline = variant === "underline";
+    const isSm = size === "sm";
+    return (
+        <TabsPrimitive.Tab
+            value={tab.value}
+            render={tab.render}
+            className={cn(
+                "relative z-2 flex items-center whitespace-nowrap rounded bg-transparent focus:outline-none focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand",
+                isOverflowing
+                    ? "cursor-grab active:cursor-grabbing"
+                    : "cursor-pointer",
+                isSm ? "text-xs" : "text-base",
+                isSegmented &&
+                    "my-0.5 rounded-md text-kumo-subtle hover:text-kumo-default focus-visible:ring-inset aria-selected:text-kumo-default",
+                isSegmented && (isSm ? "px-2" : "px-2.5"),
+                isUnderline &&
+                    "text-kumo-subtle hover:bg-kumo-tint hover:text-kumo-default aria-selected:font-medium aria-selected:text-kumo-default aria-selected:hover:bg-kumo-tint",
+                isUnderline && (isSm ? "px-1.5 py-2.5" : "px-2 py-3"),
+                tab.className,
+            )}
+        >
+            {tab.label}
+        </TabsPrimitive.Tab>
     );
 }
 

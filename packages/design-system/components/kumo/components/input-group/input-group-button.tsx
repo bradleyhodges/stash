@@ -43,6 +43,83 @@ export type InputGroupButtonProps = ButtonProps & {
     tooltipSide?: KumoTooltipSide;
 };
 
+type ButtonContext = ReturnType<typeof useInputGroupContext>;
+
+function resolveButtonOptions(
+    context: ButtonContext,
+    input: {
+        disabled: ButtonProps["disabled"];
+        variant: ButtonProps["variant"];
+        size: ButtonProps["size"];
+        tooltip: ReactNode;
+        ariaLabel: string | undefined;
+    },
+) {
+    const isIndividual =
+        context?.focusMode === "individual" || context?.focusMode === "hybrid";
+    return {
+        isIndividual,
+        disabled: input.disabled ?? context?.disabled,
+        variant: input.variant ?? "ghost",
+        size:
+            input.size ??
+            (isIndividual
+                ? (context?.size ?? "sm")
+                : (COMPACT_BUTTON_SIZE[context?.size ?? "base"] ?? "sm")),
+        ariaLabel:
+            typeof input.tooltip === "string" && !input.ariaLabel
+                ? input.tooltip
+                : undefined,
+        iconSize: context
+            ? INPUT_GROUP_SIZE[context.size ?? "base"].iconSize
+            : undefined,
+    };
+}
+
+function sizeButtonIcon(
+    icon: ButtonProps["icon"],
+    contextIconSize: number | undefined,
+) {
+    return icon &&
+        contextIconSize &&
+        (typeof icon === "function" ||
+            (typeof icon === "object" &&
+                icon !== null &&
+                !React.isValidElement(icon)))
+        ? React.createElement(icon as React.ComponentType<{ size?: number }>, {
+              size: contextIconSize,
+          })
+        : icon;
+}
+
+function warnButtonUsage(
+    context: ButtonContext,
+    effectiveVariant: ButtonProps["variant"],
+    size: ButtonProps["size"],
+    isInsideAddon: boolean,
+) {
+    if (
+        process.env.NODE_ENV !== "production" &&
+        context &&
+        effectiveVariant === "ghost" &&
+        !isInsideAddon
+    ) {
+        console.warn(
+            "InputGroup.Button: Ghost buttons should be wrapped in <InputGroup.Addon> for correct spacing.",
+        );
+    }
+
+    if (
+        process.env.NODE_ENV !== "production" &&
+        context &&
+        size !== undefined
+    ) {
+        console.warn(
+            "InputGroup.Button: Set `size` on <InputGroup> instead of <InputGroup.Button>.",
+        );
+    }
+}
+
 /**
  * Button for secondary actions rendered inside `InputGroup.Addon`
  * (toggle, copy, help).
@@ -70,86 +147,32 @@ export const Button = Object.assign(
     }) {
         const context = useInputGroupContext("Button");
         const isInsideAddon = use(InputGroupAddonContext);
-        const isDisabled = disabled ?? context?.disabled;
-        const isIndividual =
-            context?.focusMode === "individual" ||
-            context?.focusMode === "hybrid";
-        const effectiveVariant = variant ?? "ghost";
-
-        if (
-            process.env.NODE_ENV !== "production" &&
-            context &&
-            effectiveVariant === "ghost" &&
-            !isInsideAddon
-        ) {
-            console.warn(
-                "InputGroup.Button: Ghost buttons should be wrapped in <InputGroup.Addon> for correct spacing.",
-            );
-        }
-
-        if (
-            process.env.NODE_ENV !== "production" &&
-            context &&
-            size !== undefined
-        ) {
-            console.warn(
-                "InputGroup.Button: Set `size` on <InputGroup> instead of <InputGroup.Button>.",
-            );
-        }
-
-        // Derive aria-label from tooltip string when the button has no explicit label.
-        // Icon-only buttons require an aria-label for a11y.
-        const tooltipAriaLabel =
-            typeof tooltip === "string" && !props["aria-label"]
-                ? tooltip
-                : undefined;
-
-        // Pre-render the icon with the context-derived size so it matches the
-        // Addon icon sizing (e.g. 18px at "base"). Without this, Button's
-        // internal renderIconNode renders `<Icon />` with no size prop,
-        // falling back to CSS font-size (~14px).
-        const contextIconSize = context
-            ? INPUT_GROUP_SIZE[context.size ?? "base"].iconSize
-            : undefined;
-
-        const sizedIcon =
-            icon &&
-            contextIconSize &&
-            (typeof icon === "function" ||
-                (typeof icon === "object" &&
-                    icon !== null &&
-                    !React.isValidElement(icon)))
-                ? React.createElement(
-                      icon as React.ComponentType<{ size?: number }>,
-                      {
-                          size: contextIconSize,
-                      },
-                  )
-                : icon;
-
+        const options = resolveButtonOptions(context, {
+            disabled,
+            variant,
+            size,
+            tooltip,
+            ariaLabel: props["aria-label"],
+        });
+        warnButtonUsage(context, options.variant, size, isInsideAddon);
+        const sizedIcon = sizeButtonIcon(icon, options.iconSize);
         const btn = (
             <ButtonExternal
                 ref={ref}
                 type="button"
-                disabled={isDisabled}
-                aria-label={tooltipAriaLabel}
+                disabled={options.disabled}
+                aria-label={options.ariaLabel}
                 {...props}
                 icon={sizedIcon}
-                variant={variant ?? "ghost"}
+                variant={options.variant}
                 // Individual: use the group's size directly so buttons match the input height.
                 // Container: render one size down so the button stays subordinate to the input.
-                size={
-                    size ??
-                    (isIndividual
-                        ? (context?.size ?? "sm")
-                        : (COMPACT_BUTTON_SIZE[context?.size ?? "base"] ??
-                          "sm"))
-                }
+                size={options.size}
                 className={cn(
                     // Ensure clicks register even when parent has pointer-events-none (e.g. disabled overlay)
                     "pointer-events-auto",
                     // Individual mode: each button owns its own border and focus indicator
-                    isIndividual && [
+                    options.isIndividual && [
                         // Own border replaces the container's shared ring; force full height
                         "relative h-full! rounded-none border border-kumo-line ring-0",
                         // Inherit border-radius only on outer edges; inner edges are flat
