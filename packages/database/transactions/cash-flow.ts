@@ -8,12 +8,11 @@ import {
 } from "./filters";
 
 export const cashFlowFilters = z
-    .object({
+    .strictObject({
         from: transactionDate,
         to: transactionDate,
         ...selectionFields,
     })
-    .strict()
     .refine(
         (q) =>
             validFilterRange(q) &&

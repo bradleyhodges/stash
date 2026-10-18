@@ -13,18 +13,16 @@ export class EnrichmentError extends Error {
 }
 
 const optionalText = z.string().trim().min(1).max(256).nullable();
-const resultSchema = z
-    .object({
-        result: z.enum(["OK", "FAIL_IDENT_LOW_CONFIDENCE"]),
-        confidence: z.number().min(0).max(1),
-        entity: optionalText,
-        brand: optionalText,
-        domain: optionalText,
-        location: optionalText,
-        abn: optionalText,
-        phone: optionalText,
-    })
-    .strict();
+const resultSchema = z.strictObject({
+    result: z.enum(["OK", "FAIL_IDENT_LOW_CONFIDENCE"]),
+    confidence: z.number().min(0).max(1),
+    entity: optionalText,
+    brand: optionalText,
+    domain: optionalText,
+    location: optionalText,
+    abn: optionalText,
+    phone: optionalText,
+});
 
 export interface Identity {
     entity: string | null;

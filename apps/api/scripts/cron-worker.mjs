@@ -32,6 +32,10 @@ function localOrigin() {
     const origin =
         process.env.CRON_ORIGIN ??
         `http://127.0.0.1:${process.env.PORT ?? "3000"}`;
+    if (!URL.canParse(origin))
+        throw new Error(
+            "CRON_ORIGIN must be a valid absolute URL; check CRON_ORIGIN and PORT",
+        );
     const url = new URL(origin);
     if (
         !["http:", "https:"].includes(url.protocol) ||

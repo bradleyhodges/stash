@@ -40,32 +40,27 @@ export const transactionCommand = z.discriminatedUnion("action", [
         isTransfer: z.boolean(),
         budgetItemId: ulidSchema.nullable().optional(),
     }),
-    z
-        .object({
-            action: z.literal("rule.save"),
-            rule: z
-                .object({
-                    id: ulidSchema,
-                    name: z.string().trim().min(1).max(120),
-                    pattern: z.string().trim().min(2).max(160),
-                    conditions: ruleConditionsSchema.nullish(),
-                    category,
-                    direction: z.enum(["any", "income", "expense"]),
-                    isTransfer: z.boolean(),
-                    enabled: z.boolean(),
-                })
-                .strict()
-                .transform((rule) => {
-                    const conditions = rule.conditions ?? [[rule.pattern]];
-                    return { ...rule, conditions, pattern: conditions[0][0] };
-                }),
-        })
-        .strict(),
-    z.object({ action: z.literal("rule.delete"), id: ulidSchema }).strict(),
-    z
-        .object({
-            action: z.enum(["recurring.accept", "recurring.dismiss"]),
-            key: z.string().regex(/^[a-f0-9]{64}$/),
-        })
-        .strict(),
+    z.strictObject({
+        action: z.literal("rule.save"),
+        rule: z
+            .strictObject({
+                id: ulidSchema,
+                name: z.string().trim().min(1).max(120),
+                pattern: z.string().trim().min(2).max(160),
+                conditions: ruleConditionsSchema.nullish(),
+                category,
+                direction: z.enum(["any", "income", "expense"]),
+                isTransfer: z.boolean(),
+                enabled: z.boolean(),
+            })
+            .transform((rule) => {
+                const conditions = rule.conditions ?? [[rule.pattern]];
+                return { ...rule, conditions, pattern: conditions[0][0] };
+            }),
+    }),
+    z.strictObject({ action: z.literal("rule.delete"), id: ulidSchema }),
+    z.strictObject({
+        action: z.enum(["recurring.accept", "recurring.dismiss"]),
+        key: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
 ]);
