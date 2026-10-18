@@ -228,6 +228,59 @@ async function main() {
             );
             await run({ action: "delete", id: newlyNamed.payeeId });
             await run({ action: "delete", id: newlyNamed.payeeId });
+            const destination = await run({
+                action: "create",
+                name: "Acme consolidated",
+            });
+            const merge = (targetId: string, expectedItemCount = 1) =>
+                run({
+                    action: "merge",
+                    id: first.id,
+                    targetId,
+                    expectedItemCount,
+                });
+            await assert.rejects(() => merge(first.id), /different payee/);
+            await assert.rejects(() => merge(foreign.id), /active payee/);
+            await run({ action: "archive", id: destination.id });
+            await assert.rejects(() => merge(destination.id), /active payee/);
+            await run({ action: "restore", id: destination.id });
+            await assert.rejects(
+                () => merge(destination.id, 0),
+                /linked budget items have changed/,
+            );
+            const unused = await readPayeesInTransaction(sql, user, {
+                search: "",
+                status: "unused",
+                page: 1,
+                limit: 10,
+            });
+            assert.deepEqual(
+                unused.payees.map((item) => item.id),
+                [destination.id],
+            );
+            const [revisionBeforeMerge] = await sql<{ revision: string }[]>`
+                select revision from public.budget_editor_state where "user"=${user}`;
+            assert.equal((await merge(destination.id)).id, destination.id);
+            const [merged] = await sql<
+                { payee_id: string; merchant: string; revision: string }[]
+            >`
+                select a.payee_id,a.merchant,e.revision from public.budget_assignment a
+                join public.budget_editor_state e on e."user"=a."user"
+                where a."user"=${user} and a.source_key=${`budget:${bill}`}`;
+            assert.equal(merged.payee_id, destination.id);
+            assert.equal(merged.merchant, "Acme consolidated");
+            assert.notEqual(merged.revision, revisionBeforeMerge.revision);
+            const [source] = await sql<{ archived: boolean }[]>`
+                select archived_at is not null as archived from public.payee where "user"=${user} and id=${first.id}`;
+            assert.equal(source.archived, true);
+            await assert.rejects(
+                () => merge(destination.id),
+                /linked budget items have changed/,
+            );
+            await run({ action: "restore", id: first.id });
+            const [retainedLink] = await sql<{ payee_id: string }[]>`
+                select payee_id from public.budget_assignment where "user"=${user} and source_key=${`budget:${bill}`}`;
+            assert.equal(retainedLink.payee_id, destination.id);
             const [security] = await sql<
                 {
                     rls: boolean;

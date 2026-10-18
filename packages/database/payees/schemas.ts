@@ -14,7 +14,7 @@ export const payeeNameSchema = z
 
 export const payeeListSchema = z.object({
     search: z.string().trim().max(160).default(""),
-    status: z.enum(["active", "archived", "all"]).default("active"),
+    status: z.enum(["active", "archived", "unused", "all"]).default("active"),
     page: z.coerce.number().int().min(1).max(10000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -30,5 +30,11 @@ export const payeeCommandSchema = z.discriminatedUnion("action", [
     z.strictObject({ action: z.literal("archive"), id: ulidSchema }),
     z.strictObject({ action: z.literal("restore"), id: ulidSchema }),
     z.strictObject({ action: z.literal("delete"), id: ulidSchema }),
+    z.strictObject({
+        action: z.literal("merge"),
+        id: ulidSchema,
+        targetId: ulidSchema,
+        expectedItemCount: z.number().int().nonnegative().max(1_000_000),
+    }),
 ]);
 export type PayeeCommand = z.infer<typeof payeeCommandSchema>;

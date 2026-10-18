@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { payeeNameSchema } from "../payees/schemas";
+import { payeeCommandSchema, payeeNameSchema } from "../payees/schemas";
+import { privatePayeeCommand, publicPayeeCommandSchema } from "../payees/wire";
+import { toPublicId } from "../records/identifiers";
 
 for (const [name, whitespace] of [
     ["em space", "\u2003"],
@@ -26,4 +28,36 @@ test("checks payee length after Unicode whitespace normalization", () => {
         160,
     );
     assert.equal(payeeNameSchema.safeParse("A".repeat(161)).success, false);
+});
+
+test("merge commands validate and decode both owner-scoped references", () => {
+    const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    const targetId = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
+    const command = {
+        action: "merge" as const,
+        id,
+        targetId,
+        expectedItemCount: 2,
+    };
+    const publicCommand = {
+        ...command,
+        id: toPublicId("payee", id),
+        targetId: toPublicId("payee", targetId),
+    };
+    assert.deepEqual(
+        privatePayeeCommand(publicPayeeCommandSchema.parse(publicCommand)),
+        command,
+    );
+    assert.equal(
+        payeeCommandSchema.safeParse({ ...command, expectedItemCount: -1 })
+            .success,
+        false,
+    );
+    assert.equal(
+        publicPayeeCommandSchema.safeParse({
+            ...publicCommand,
+            targetId: toPublicId("budget", targetId),
+        }).success,
+        false,
+    );
 });

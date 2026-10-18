@@ -23,7 +23,9 @@ export async function readPayeesInTransaction(
 ): Promise<PayeeList> {
     const { search, status, page, limit } = payeeListSchema.parse(input);
     const condition = sql`p."user"=${user}
-            and (${status}='all' or (${status}='active' and p.archived_at is null) or (${status}='archived' and p.archived_at is not null))
+            and (${status}='all' or (${status}='active' and p.archived_at is null) or (${status}='archived' and p.archived_at is not null)
+                or (${status}='unused' and p.archived_at is null and not exists (
+                    select 1 from public.budget_assignment a where a."user"=${user} and a.payee_id=p.id)))
             and strpos(p.normalized_name,lower(btrim(regexp_replace(${search}, '[[:space:]]+', ' ', 'g'))))>0`;
     const rows = await sql<
         {

@@ -8,6 +8,12 @@ import { type PayeeCommand, payeeNameSchema } from "./schemas";
 import type { PayeeList } from "./types";
 
 export const publicPayeeCommandSchema = z.discriminatedUnion("action", [
+    z.strictObject({
+        action: z.literal("merge"),
+        id: publicIdSchema("payee"),
+        targetId: publicIdSchema("payee"),
+        expectedItemCount: z.number().int().nonnegative().max(1_000_000),
+    }),
     z.strictObject({ action: z.literal("create"), name: payeeNameSchema }),
     z.strictObject({
         action: z.literal("rename"),
@@ -28,6 +34,12 @@ export const publicPayeeCommandSchema = z.discriminatedUnion("action", [
     }),
 ]);
 export function privatePayeeCommand(command: PayeeCommand): PayeeCommand {
+    if (command.action === "merge")
+        return {
+            ...command,
+            id: fromPublicId("payee", command.id),
+            targetId: fromPublicId("payee", command.targetId),
+        };
     return command.action === "create"
         ? command
         : { ...command, id: fromPublicId("payee", command.id) };

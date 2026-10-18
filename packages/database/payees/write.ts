@@ -37,6 +37,29 @@ export async function writePayeeInTransaction(
         if (command.action === "delete") return { id: command.id };
         throw new DomainError("This payee is no longer available", 404);
     }
+    if (command.action === "merge") {
+        if (command.id === command.targetId)
+            throw new DomainError("Choose a different payee to keep", 400);
+        const [target] = await sql<{ id: string; name: string }[]>`
+            select id,name from public.payee
+            where "user"=${user} and id=${command.targetId} and archived_at is null`;
+        if (!target)
+            throw new DomainError("Choose an active payee from your list", 404);
+        const [links] = await sql<{ count: number }[]>`
+            select count(*)::int as count from public.budget_assignment
+            where "user"=${user} and payee_id=${command.id}`;
+        if (links.count !== command.expectedItemCount)
+            throw new DomainError(
+                "The linked budget items have changed. Refresh Payees and review the merge again.",
+                409,
+            );
+        await sql`update public.budget_assignment
+            set payee_id=${target.id},merchant=${target.name},updated_at=now()
+            where "user"=${user} and payee_id=${command.id}`;
+        await sql`update public.payee set archived_at=coalesce(archived_at,now()),updated_at=now()
+            where "user"=${user} and id=${command.id}`;
+        return { id: target.id };
+    }
     if (command.action === "rename") {
         const duplicates =
             await sql`select id from public.payee where "user"=${user}

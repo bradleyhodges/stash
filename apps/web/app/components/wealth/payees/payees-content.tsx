@@ -1,5 +1,6 @@
 "use client";
 
+import type { PayeeListInput } from "@repo/database/payees/schemas";
 import { useState } from "react";
 import { usePayeeSearch, usePayees } from "@/lib/wealth/payees";
 import { Field } from "../forms/field";
@@ -8,6 +9,7 @@ import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { LoadState } from "../shared/load-state";
 import { Section, SectionContent } from "../shared/section";
+import { MergePayeeDialog } from "./merge-payee-dialog";
 import {
     DeletePayeeDialog,
     PayeeDialog,
@@ -16,9 +18,7 @@ import {
 
 export function PayeesContent() {
     const [search, setSearch] = useState("");
-    const [status, setStatus] = useState<"active" | "archived" | "all">(
-        "active",
-    );
+    const [status, setStatus] = useState<PayeeListInput["status"]>("active");
     const [page, setPage] = useState(1);
     const query = usePayees({ search: usePayeeSearch(search), status, page });
     return (
@@ -42,6 +42,7 @@ export function PayeesContent() {
                         if (
                             value === "active" ||
                             value === "archived" ||
+                            value === "unused" ||
                             value === "all"
                         ) {
                             setStatus(value);
@@ -51,6 +52,7 @@ export function PayeesContent() {
                     items={[
                         { value: "active", label: "Active payees" },
                         { value: "archived", label: "Archived payees" },
+                        { value: "unused", label: "Unused payees" },
                         { value: "all", label: "All payees" },
                     ]}
                     containerClassName="w-48"
@@ -118,6 +120,7 @@ function PayeeList({
                     </div>
                     <div className="flex flex-wrap gap-2">
                         <PayeeDialog payee={payee} />
+                        <MergePayeeDialog payee={payee} />
                         <PayeeStatusDialog payee={payee} />
                         <DeletePayeeDialog payee={payee} />
                     </div>
@@ -132,7 +135,7 @@ function PayeeEmptyState({
     status,
 }: {
     search: string;
-    status: "active" | "archived" | "all";
+    status: PayeeListInput["status"];
 }) {
     return (
         <EmptyState
@@ -141,14 +144,18 @@ function PayeeEmptyState({
                     ? "No matching payees"
                     : status === "archived"
                       ? "No archived payees"
-                      : "No payees yet"
+                      : status === "unused"
+                        ? "No unused payees"
+                        : "No payees yet"
             }
             description={
                 search
                     ? "Try a different name or change the status filter."
                     : status === "archived"
                       ? "Payees you archive will appear here. Their existing budget links are kept."
-                      : "Add a payee here, or enter a new name when editing your budget."
+                      : status === "unused"
+                        ? "Every active payee is linked to a budget item."
+                        : "Add a payee here, or enter a new name when editing your budget."
             }
         />
     );
