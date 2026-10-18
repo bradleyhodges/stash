@@ -8,20 +8,19 @@ import { EmploymentActions } from "./employment-actions";
 import { EmploymentStatusBadge } from "./employment-status";
 
 export function EmploymentRow({
-    key,
     employment,
     employer,
     state,
+    ...props
 }: {
-    key: string;
     employment: IncomeState["employments"][number];
     employer?: IncomeState["employers"][number] | undefined;
     state: IncomeState;
-}) {
+} & React.HTMLAttributes<HTMLDivElement>) {
     return (
         <div
             className="relative border-b border-b-kumo-line/60 last:border-0"
-            key={key}
+            {...props}
         >
             <div
                 className={cn(

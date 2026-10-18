@@ -60,10 +60,12 @@ type SelectFieldProps = Omit<
         items?: Choice[];
         className?: string;
         containerClassName?: string;
+        triggerContainerClassName?: string;
         renderItem?: (item: Choice) => ReactNode;
         value?: string | number | null;
         defaultValue?: string | number | null;
         onValueChange?: (value: string) => void;
+        rejectClassNames?: boolean;
     };
 
 type OptionProps = {
@@ -408,9 +410,11 @@ export function ListSelectField({
     groupLabel,
     containerClassName,
     className,
+    triggerContainerClassName,
     renderItem,
     menu,
     onValueChange,
+    rejectClassNames = false,
     ...props
 }: Omit<SelectRootProps<string | null>, "items"> & {
     label: string;
@@ -422,8 +426,10 @@ export function ListSelectField({
     items: Choice[];
     containerClassName?: string;
     className?: string;
+    triggerContainerClassName?: string;
     renderItem?: (item: Choice) => ReactNode;
     menu?: ReactNode;
+    rejectClassNames?: boolean;
 }) {
     const id = useId();
 
@@ -438,7 +444,7 @@ export function ListSelectField({
             <div
                 className={cn(
                     "flex items-center gap-1",
-                    showLabel ? "min-h-5" : "h-0!",
+                    showLabel ? "min-h-5" : "sr-only! h-0!",
                 )}
             >
                 <label
@@ -474,9 +480,11 @@ export function ListSelectField({
                     id={id}
                     aria-describedby={hint ? `${id}-hint` : undefined}
                     className={cn(
-                        "w-full min-w-0 bg-white font-medium text-base data-placeholder:text-muted-foreground",
+                        !rejectClassNames &&
+                            "w-full min-w-0 bg-white font-medium text-base data-placeholder:text-muted-foreground",
                         className,
                     )}
+                    containerClassName={triggerContainerClassName}
                 >
                     {icon && icon}
                     <SelectValue>
