@@ -9,9 +9,9 @@
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
         "@svgr/webpack": "^8.1.0",
-        "next": "16.2.12"
+        "next": "16.4.0"
     },
     "dependencies": {
-        "@next/bundle-analyzer": "16.2.12"
+        "@next/bundle-analyzer": "16.4.0"
     }
 }
