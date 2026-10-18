@@ -16,7 +16,7 @@ export type BreadcrumbItem = {
     loading?: boolean;
 };
 
-type BreadcrumbMode = "append" | "replace";
+export type BreadcrumbMode = "append" | "replace";
 
 type BreadcrumbOptions = {
     mode?: BreadcrumbMode;

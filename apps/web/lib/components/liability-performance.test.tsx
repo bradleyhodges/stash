@@ -8,7 +8,10 @@ import { buildLiabilityPerformance } from "../wealth/liability-performance";
 import type { BankLoanTerms } from "../wealth/types";
 
 vi.mock("@repo/design-system/fonts", () => ({
-    font: { inter: { className: "font-inter" } },
+    font: {
+        inter: { className: "font-inter" },
+        figtree: { className: "font-figtree" },
+    },
 }));
 vi.mock("@/lib/wealth/use-liability-performance", () => ({
     useLiabilityPerformance: () => query,
@@ -64,6 +67,14 @@ const terms: BankLoanTerms = {
     endDate: "2028-10-13",
     observedAt: null,
 };
+const accountControls = {
+    accounts: [],
+    reset: vi.fn(),
+    accountId: "account",
+    setAccountId: vi.fn(),
+    setBalanceSource: vi.fn(),
+    selectedAccount: null,
+};
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -91,6 +102,7 @@ it("submits all locked loan terms and requires the establishment date", async ()
         root.render(
             <form>
                 <LoanFields
+                    {...accountControls}
                     linkedAccountId="account"
                     bankTerms={terms}
                     bankBalance={-6000}
@@ -138,7 +150,12 @@ it("displays the bank balance without rewriting the stored manual balance", asyn
     await act(async () =>
         root.render(
             <form>
-                <LoanFields loan={loan} bankBalance={-5000} bankTracking />
+                <LoanFields
+                    {...accountControls}
+                    loan={loan}
+                    bankBalance={-5000}
+                    bankTracking
+                />
             </form>,
         ),
     );
@@ -153,7 +170,11 @@ it("unlocks the current value, allows manual edits and resumes sync on relink", 
     await act(async () =>
         root.render(
             <form>
-                <LoanFields linkedAccountId="account" bankTerms={terms} />
+                <LoanFields
+                    {...accountControls}
+                    linkedAccountId="account"
+                    bankTerms={terms}
+                />
             </form>,
         ),
     );
@@ -185,7 +206,11 @@ it("does not lose manual text while changing the linked account", async () => {
     await act(async () =>
         root.render(
             <form>
-                <LoanFields linkedAccountId="account" bankTerms={terms} />
+                <LoanFields
+                    {...accountControls}
+                    linkedAccountId="account"
+                    bankTerms={terms}
+                />
             </form>,
         ),
     );
@@ -201,6 +226,7 @@ it("does not lose manual text while changing the linked account", async () => {
         root.render(
             <form>
                 <LoanFields
+                    {...accountControls}
                     linkedAccountId="another"
                     bankTerms={{ ...terms, interestRate: 7 }}
                 />

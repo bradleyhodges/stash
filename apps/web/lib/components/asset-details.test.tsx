@@ -29,6 +29,7 @@ vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
 const vehicle: VehicleDetails = {
+    image: null,
     make: "Kia",
     model: "Cerato GT",
     modelYear: 2024,
@@ -116,12 +117,12 @@ describe("asset detail forms", () => {
                 ?.getAttribute("aria-expanded"),
         ).toBe("false");
         expect(readAssetDetails(new FormData(form()), "vehicle")).toEqual({
-            vehicle,
+            vehicle: { ...vehicle, image: undefined },
         });
         const model = element<HTMLInputElement>('[name="model"]');
         expect(
             document.querySelector(`label[for="${model.id}"]`)?.textContent,
-        ).toBe("Model / variant");
+        ).toBe("Model / variantOptional");
         model.value = "Cerato Sport";
         element<HTMLInputElement>('[name="vin"]').value = "";
         const result = readAssetDetails(
