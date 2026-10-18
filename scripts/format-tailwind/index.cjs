@@ -75,7 +75,7 @@ console.log("✨ ", "All packages were formatted successfully.");
 
 console.log("🧹 ", "Running biome format script...");
 try {
-    execSync("pnpm biome check . --write --skip-parse-errors", {
+    execSync("pnpm biome check --write --unsafe --skip-parse-errors", {
         cwd: repoRoot,
         stdio: "inherit",
     });
