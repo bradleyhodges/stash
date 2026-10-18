@@ -554,6 +554,9 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
     const inputRef = React.useRef<HTMLInputElement | null>(null);
     const gridRef = React.useRef<DataEditorRef | null>(null);
     const isDark = useIsDarkTheme();
+    const [gridLoadError, setGridLoadError] = React.useState<string | null>(
+        null,
+    );
     const [glide, setGlide] = React.useState<GlideDataGridModule | null>(null);
     const [zoom, setZoom] = React.useState<(typeof ZOOM_OPTIONS)[number]>(1);
     const [gridSelection, setGridSelection] =
@@ -603,11 +606,16 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
     }
     React.useEffect(() => {
         let mounted = true;
-        void import("@glideapps/glide-data-grid").then((module) => {
-            if (mounted) {
-                setGlide(module);
-            }
-        });
+        void import("@glideapps/glide-data-grid")
+            .then((module) => {
+                if (mounted) setGlide(module);
+            })
+            .catch(() => {
+                if (mounted)
+                    setGridLoadError(
+                        "The CSV preview could not be loaded. Reload to try again.",
+                    );
+            });
         return () => {
             mounted = false;
         };
@@ -856,6 +864,13 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
                                 Upload CSV
                             </InlineLoadingButton>
                         </div>
+                    </div>
+                ) : gridLoadError ? (
+                    <div
+                        role="alert"
+                        className="grid h-full place-items-center bg-background p-4 text-destructive text-sm"
+                    >
+                        {gridLoadError}
                     </div>
                 ) : !glide ? (
                     <div className="grid h-full place-items-center bg-background">

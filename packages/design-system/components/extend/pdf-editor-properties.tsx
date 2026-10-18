@@ -1909,23 +1909,21 @@ export function PdfEditorPropertiesPanel({
             ) : null}
 
             {single && !isWidget ? (
-                <PdfEditorSection title="Note">
-                    <NoteEditor
-                        key={single.object.id}
-                        value={contents}
-                        disabled={!canEdit}
-                        onChange={(next) =>
-                            annotation?.updateAnnotation(
-                                single.object.pageIndex,
-                                single.object.id,
-                                {
-                                    contents: next,
-                                    modified: new Date(),
-                                },
-                            )
-                        }
-                    />
-                </PdfEditorSection>
+                <NoteEditor
+                    key={single.object.id}
+                    value={contents}
+                    disabled={!canEdit}
+                    onChange={(next) =>
+                        annotation?.updateAnnotation(
+                            single.object.pageIndex,
+                            single.object.id,
+                            {
+                                contents: next,
+                                modified: new Date(),
+                            },
+                        )
+                    }
+                />
             ) : null}
 
             {isEditing ? (
@@ -2013,6 +2011,7 @@ function NoteEditor({
     disabled?: boolean;
     onChange: (value: string) => void;
 }) {
+    const inputId = React.useId();
     const [draft, setDraft] = React.useState(value);
     const [previousValue, setPreviousValue] = React.useState(value);
     if (!Object.is(previousValue, value)) {
@@ -2020,18 +2019,21 @@ function NoteEditor({
         setDraft(value);
     }
     return (
-        <textarea
-            value={draft}
-            disabled={disabled}
-            rows={3}
-            placeholder="Add a note…"
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={() => {
-                if (draft !== value) onChange(draft);
-            }}
-            className={cn(
-                "w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-            )}
-        />
+        <PdfEditorSection title={<label htmlFor={inputId}>Note</label>}>
+            <textarea
+                id={inputId}
+                value={draft}
+                disabled={disabled}
+                rows={3}
+                placeholder="Add a note…"
+                onChange={(event) => setDraft(event.target.value)}
+                onBlur={() => {
+                    if (draft !== value) onChange(draft);
+                }}
+                className={cn(
+                    "w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                )}
+            />
+        </PdfEditorSection>
     );
 }

@@ -1836,6 +1836,7 @@ function PdfEditorDocumentStatus({
                         <>
                             <input
                                 ref={inputRef}
+                                aria-label="Open PDF"
                                 type="file"
                                 accept="application/pdf,.pdf"
                                 className="sr-only"
@@ -2038,6 +2039,7 @@ function PdfEditorInner({
     const { provides: formCapability } = useFormCapability();
     const { provides: selectionCapability } = useSelectionCapability();
     const [mode, setModeState] = React.useState<PdfEditorMode>(defaultMode);
+    const modeRef = React.useRef(mode);
     const [rightPanel, setRightPanel] =
         React.useState<PdfEditorRightPanel | null>(null);
     const [dialog, setDialog] = React.useState<PdfEditorDialogRequest | null>(
@@ -2158,11 +2160,11 @@ function PdfEditorInner({
     );
     const setMode = React.useCallback(
         (nextMode: PdfEditorMode) => {
-            setModeState((previous) => {
-                if (previous === nextMode) return previous;
+            if (modeRef.current !== nextMode) {
+                modeRef.current = nextMode;
+                setModeState(nextMode);
                 onModeChange?.(nextMode);
-                return nextMode;
-            });
+            }
             const defaultPanel: Record<
                 PdfEditorMode,
                 PdfEditorRightPanel | null
@@ -3352,6 +3354,7 @@ function PdfEditorInner({
                     >
                         <input
                             ref={uploadInputRef}
+                            aria-label="Open PDF"
                             type="file"
                             accept="application/pdf,.pdf"
                             className="sr-only"
@@ -3364,6 +3367,7 @@ function PdfEditorInner({
                         />
                         <input
                             ref={annotationImportInputRef}
+                            aria-label="Import annotations"
                             type="file"
                             accept="application/json,.json"
                             className="sr-only"

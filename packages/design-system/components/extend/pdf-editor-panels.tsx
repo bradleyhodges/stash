@@ -569,6 +569,7 @@ export function PdfEditorAttachmentsPanel({
             <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
                 <input
                     ref={inputRef}
+                    aria-label="Add attachment"
                     type="file"
                     className="sr-only"
                     tabIndex={-1}
@@ -967,6 +968,7 @@ export function PdfEditorPagesPanel({
                 </PdfEditorToolButton>
                 <input
                     ref={appendInputRef}
+                    aria-label="Append PDF pages"
                     type="file"
                     accept="application/pdf,.pdf"
                     className="sr-only"
@@ -1176,7 +1178,11 @@ function CommentCard({
             tabIndex={0}
             onClick={onSelect}
             onKeyDown={(event) => {
-                if (event.key === "Enter") onSelect();
+                if (event.target !== event.currentTarget) return;
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onSelect();
+                }
             }}
             className={cn(
                 "rounded-lg border bg-background p-3 text-left shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
@@ -1570,8 +1576,17 @@ export function PdfEditorRedactionsPanel({
                                     tabIndex={0}
                                     onClick={() => selectItem(item)}
                                     onKeyDown={(event) => {
-                                        if (event.key === "Enter")
+                                        if (
+                                            event.target !== event.currentTarget
+                                        )
+                                            return;
+                                        if (
+                                            event.key === "Enter" ||
+                                            event.key === " "
+                                        ) {
+                                            event.preventDefault();
                                             selectItem(item);
+                                        }
                                     }}
                                     className={cn(
                                         "flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -1880,6 +1895,7 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                 </Button>
                 <input
                     ref={importInputRef}
+                    aria-label="Import stamp library"
                     type="file"
                     accept="application/pdf,.pdf"
                     className="sr-only"
@@ -2302,6 +2318,7 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
                 </div>
                 <input
                     ref={importInputRef}
+                    aria-label="Import form values"
                     type="file"
                     accept="application/json,.json"
                     className="sr-only"

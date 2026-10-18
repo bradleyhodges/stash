@@ -14,6 +14,7 @@ import {
     useCallback,
     useContext,
     useEffect,
+    useEffectEvent,
     useId,
     useImperativeHandle,
     useLayoutEffect,
@@ -1072,7 +1073,9 @@ function MapPopup({
 }: MapPopupProps) {
     const { map } = useMap();
     const onCloseRef = useRef(onClose);
-    onCloseRef.current = onClose;
+    useLayoutEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
     const container = useMemo(() => document.createElement("div"), []);
     const { offset, maxWidth } = popupOptions;
 
@@ -1240,20 +1243,24 @@ function MapRoute({
         map.setPaintProperty(layerId, "line-dasharray", dashArray);
     }, [isLoaded, map, layerId, color, width, opacity, dashArray]);
 
+    const onRouteClick = useEffectEvent(() => onClick?.());
+    const onRouteMouseEnter = useEffectEvent(() => onMouseEnter?.());
+    const onRouteMouseLeave = useEffectEvent(() => onMouseLeave?.());
+
     // Handle click and hover events
     useEffect(() => {
         if (!isLoaded || !map || !interactive) return;
 
         const handleClick = () => {
-            onClick?.();
+            onRouteClick();
         };
         const handleMouseEnter = () => {
             map.getCanvas().style.cursor = "pointer";
-            onMouseEnter?.();
+            onRouteMouseEnter();
         };
         const handleMouseLeave = () => {
             map.getCanvas().style.cursor = "";
-            onMouseLeave?.();
+            onRouteMouseLeave();
         };
 
         map.on("click", layerId, handleClick);
@@ -1265,15 +1272,7 @@ function MapRoute({
             map.off("mouseenter", layerId, handleMouseEnter);
             map.off("mouseleave", layerId, handleMouseLeave);
         };
-    }, [
-        isLoaded,
-        map,
-        layerId,
-        onClick,
-        onMouseEnter,
-        onMouseLeave,
-        interactive,
-    ]);
+    }, [isLoaded, map, layerId, interactive]);
 
     return null;
 }
@@ -1406,7 +1405,9 @@ function MapGeoJSON<
         [defaults.line, linePaint],
     );
     const latestRef = useRef({ onClick, onHover });
-    latestRef.current = { onClick, onHover };
+    useLayoutEffect(() => {
+        latestRef.current = { onClick, onHover };
+    }, [onClick, onHover]);
 
     // Add source on mount.
     useEffect(() => {
@@ -1765,7 +1766,9 @@ function MapArc<T extends MapArcDatum = MapArcDatum>({
     );
 
     const latestRef = useRef({ data, onClick, onHover });
-    latestRef.current = { data, onClick, onHover };
+    useLayoutEffect(() => {
+        latestRef.current = { data, onClick, onHover };
+    }, [data, onClick, onHover]);
 
     // Add source and layers on mount.
     useEffect(() => {
@@ -2159,6 +2162,27 @@ function MapClusterLayer<
         pointColor,
     ]);
 
+    const onClusterSelected = useEffectEvent(
+        (
+            clusterId: number,
+            coordinates: [number, number],
+            pointCount: number,
+        ) => {
+            if (!onClusterClick) return false;
+            onClusterClick(clusterId, coordinates, pointCount);
+            return true;
+        },
+    );
+    const onPointSelected = useEffectEvent(
+        (
+            feature: GeoJSON.Feature<GeoJSON.Point, P>,
+            coordinates: [number, number],
+        ) => {
+            onPointClick?.(feature, coordinates);
+        },
+    );
+    const hasPointClickHandler = useEffectEvent(() => Boolean(onPointClick));
+
     // Handle click events
     useEffect(() => {
         if (!isLoaded || !map) return;
@@ -2180,9 +2204,7 @@ function MapClusterLayer<
             const coordinates = (feature.geometry as GeoJSON.Point)
                 .coordinates as [number, number];
 
-            if (onClusterClick) {
-                onClusterClick(clusterId, coordinates, pointCount);
-            } else {
+            if (!onClusterSelected(clusterId, coordinates, pointCount)) {
                 // Default behavior: zoom to cluster expansion zoom
                 const source = map.getSource(
                     sourceId,
@@ -2201,7 +2223,7 @@ function MapClusterLayer<
                 features?: MapLibreGL.MapGeoJSONFeature[];
             },
         ) => {
-            if (!onPointClick || !e.features?.length) return;
+            if (!hasPointClickHandler() || !e.features?.length) return;
 
             const feature = e.features[0];
             const coordinates = (
@@ -2213,7 +2235,7 @@ function MapClusterLayer<
                 coordinates[0] += e.lngLat.lng > coordinates[0] ? 360 : -360;
             }
 
-            onPointClick(
+            onPointSelected(
                 feature as unknown as GeoJSON.Feature<GeoJSON.Point, P>,
                 coordinates,
             );
@@ -2227,7 +2249,7 @@ function MapClusterLayer<
             map.getCanvas().style.cursor = "";
         };
         const handleMouseEnterPoint = () => {
-            if (onPointClick) {
+            if (hasPointClickHandler()) {
                 map.getCanvas().style.cursor = "pointer";
             }
         };
@@ -2250,15 +2272,7 @@ function MapClusterLayer<
             map.off("mouseenter", unclusteredLayerId, handleMouseEnterPoint);
             map.off("mouseleave", unclusteredLayerId, handleMouseLeavePoint);
         };
-    }, [
-        isLoaded,
-        map,
-        clusterLayerId,
-        unclusteredLayerId,
-        sourceId,
-        onClusterClick,
-        onPointClick,
-    ]);
+    }, [isLoaded, map, clusterLayerId, unclusteredLayerId, sourceId]);
 
     return null;
 }

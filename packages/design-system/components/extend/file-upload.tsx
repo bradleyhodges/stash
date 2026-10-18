@@ -164,6 +164,7 @@ export function FileUpload({
     onFilesAccepted,
     onFilesChange,
 }: FileUploadProps) {
+    const ownedFilesRef = React.useRef<FileUploadItem[]>([]);
     const dragDepthRef = React.useRef(0);
     const inputRef = React.useRef<HTMLInputElement>(null);
     const [isDragging, setIsDragging] = React.useState(false);
@@ -183,19 +184,21 @@ export function FileUpload({
             setRejectionMessage(null);
             onFilesAccepted?.(acceptedFiles);
             const items = toUploadItems(acceptedFiles);
-            setFiles((previousFiles) => {
-                previousFiles.forEach((file) => URL.revokeObjectURL(file.url));
-                return items;
-            });
+            for (const file of ownedFilesRef.current)
+                URL.revokeObjectURL(file.url);
+            ownedFilesRef.current = items;
+            setFiles(items);
             onFilesChange?.(items);
         },
         [accept, multiple, onFilesAccepted, onFilesChange],
     );
     React.useEffect(() => {
         return () => {
-            files.forEach((file) => URL.revokeObjectURL(file.url));
+            for (const file of ownedFilesRef.current)
+                URL.revokeObjectURL(file.url);
+            ownedFilesRef.current = [];
         };
-    }, [files]);
+    }, []);
     const openFileDialog = React.useCallback(() => {
         inputRef.current?.click();
     }, []);

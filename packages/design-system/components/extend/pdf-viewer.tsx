@@ -607,6 +607,7 @@ function PDFViewerFileActionsMenu({
             {showUpload && onUploadFile ? (
                 <input
                     ref={inputRef}
+                    aria-label="Open PDF"
                     type="file"
                     accept="application/pdf,.pdf"
                     className="sr-only"

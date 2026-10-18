@@ -285,6 +285,11 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
     const { provides: capture } = useCapture(documentId);
     const { fileName, notify, onCapture } = usePdfEditor();
     const [result, setResult] = React.useState<CaptureResult | null>(null);
+    const resultUrlRef = React.useRef<string | null>(null);
+    const releaseResult = React.useCallback(() => {
+        if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
+        resultUrlRef.current = null;
+    }, []);
     const onCaptureRef = React.useRef(onCapture);
     React.useEffect(() => {
         onCaptureRef.current = onCapture;
@@ -293,24 +298,22 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
         if (!capture) return;
         return capture.onCaptureArea((event) => {
             onCaptureRef.current?.(event);
-            setResult((previous) => {
-                if (previous) URL.revokeObjectURL(previous.url);
-                return {
-                    pageIndex: event.pageIndex,
-                    blob: event.blob,
-                    imageType: event.imageType,
-                    url: URL.createObjectURL(event.blob),
-                };
+            releaseResult();
+            const url = URL.createObjectURL(event.blob);
+            resultUrlRef.current = url;
+            setResult({
+                pageIndex: event.pageIndex,
+                blob: event.blob,
+                imageType: event.imageType,
+                url,
             });
         });
-    }, [capture]);
-    React.useEffect(
-        () => () => {
-            if (result) URL.revokeObjectURL(result.url);
-        },
-        [result],
-    );
-    const close = () => setResult(null);
+    }, [capture, releaseResult]);
+    React.useEffect(() => releaseResult, [releaseResult]);
+    const close = () => {
+        releaseResult();
+        setResult(null);
+    };
     const extension = result?.imageType.split("/")[1] ?? "png";
     const captureFileName = `${fileName.replace(/\.pdf$/i, "")}-page-${(result?.pageIndex ?? 0) + 1}.${extension}`;
     const canCopy = useBrowserCapability(
@@ -1146,6 +1149,7 @@ function SignatureUploadZone({
         <>
             <input
                 ref={inputRef}
+                aria-label="Upload signature image"
                 type="file"
                 accept={accept}
                 className="sr-only"

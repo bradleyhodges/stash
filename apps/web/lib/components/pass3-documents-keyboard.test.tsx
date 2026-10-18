@@ -1,0 +1,162 @@
+import { act, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+    PdfEditorRedactionsPanel,
+    PdfEditorCommentsPanel,
+} from "@repo/design-system/components/extend/pdf-editor-panels";
+
+const sdk = vi.hoisted(() => ({
+    select: vi.fn(),
+    scroll: vi.fn(),
+    selectComment: vi.fn(),
+    scrollComment: vi.fn(),
+}));
+vi.mock(
+    "../../../../packages/design-system/node_modules/@embedpdf/plugin-redaction/dist/react/index.js",
+    () => ({
+        useRedaction: () => ({
+            state: {
+                pending: {
+                    0: [
+                        {
+                            id: "mark",
+                            page: 0,
+                            kind: "text",
+                            text: "Sensitive text",
+                            markColor: "#000000",
+                            rect: { origin: { x: 1, y: 2 } },
+                        },
+                    ],
+                },
+            },
+            provides: { selectPending: sdk.select },
+        }),
+    }),
+);
+vi.mock(
+    "../../../../packages/design-system/node_modules/@embedpdf/plugin-scroll/dist/react/index.js",
+    () => ({
+        useScrollCapability: () => ({
+            provides: { forDocument: () => ({ scrollToPage: sdk.scroll }) },
+        }),
+    }),
+);
+vi.mock(
+    "../../../../packages/design-system/node_modules/@embedpdf/plugin-annotation/dist/react/index.js",
+    async (importOriginal) => {
+        const original = await importOriginal<Record<string, unknown>>();
+        return {
+            ...original,
+            useAnnotation: () => ({
+                provides: { selectAnnotation: sdk.selectComment },
+                state: {},
+            }),
+            getSelectedAnnotations: () => [],
+            getSidebarAnnotationsWithRepliesGroupedByPage: () => ({
+                0: [
+                    {
+                        annotation: {
+                            object: {
+                                id: "comment",
+                                type: 1,
+                                pageIndex: 0,
+                                contents: "My note",
+                                author: "Alex",
+                                rect: { origin: { x: 0, y: 0 } },
+                            },
+                        },
+                        replies: [],
+                    },
+                ],
+            }),
+        };
+    },
+);
+vi.mock(
+    "@repo/design-system/components/extend/pdf-editor-shared",
+    async (importOriginal) => {
+        const original = await importOriginal<Record<string, unknown>>();
+        return {
+            ...original,
+            usePdfEditor: () => ({
+                permissions: {
+                    canModifyContents: true,
+                    canModifyAnnotations: true,
+                },
+                scrollToAnnotation: sdk.scrollComment,
+                notify: vi.fn(),
+                openDialog: vi.fn(),
+            }),
+            PdfEditorScrollArea: ({ children }: { children: ReactNode }) => (
+                <div>{children}</div>
+            ),
+            PdfEditorToolButton: ({
+                label,
+                children,
+                ...props
+            }: ButtonHTMLAttributes<HTMLButtonElement> & {
+                label: string;
+                size?: string;
+            }) => (
+                <button {...props} aria-label={label}>
+                    {children}
+                </button>
+            ),
+        };
+    },
+);
+let root: Root;
+let container: HTMLDivElement;
+beforeEach(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    sdk.select.mockReset();
+    sdk.scroll.mockReset();
+    sdk.selectComment.mockReset();
+    sdk.scrollComment.mockReset();
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+});
+afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+});
+for (const kind of ["redaction", "comment"] as const) {
+    it(`activates ${kind} cards with Enter and Space without taking keys from nested controls`, async () => {
+        await act(async () =>
+            root.render(
+                kind === "redaction" ? (
+                    <PdfEditorRedactionsPanel documentId="doc" />
+                ) : (
+                    <PdfEditorCommentsPanel documentId="doc" />
+                ),
+            ),
+        );
+        const card = container.querySelector('[role="button"]');
+        if (!card) throw new Error("Missing card");
+        const select = kind === "redaction" ? sdk.select : sdk.selectComment;
+        for (const key of ["Enter", " "]) {
+            const event = new KeyboardEvent("keydown", {
+                key,
+                bubbles: true,
+                cancelable: true,
+            });
+            await act(async () => card.dispatchEvent(event));
+            expect(event.defaultPrevented).toBe(true);
+        }
+        expect(select).toHaveBeenCalledTimes(2);
+        const nested = card.querySelector("button");
+        if (!nested) throw new Error("Missing nested action");
+        await act(async () =>
+            nested.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: " ",
+                    bubbles: true,
+                    cancelable: true,
+                }),
+            ),
+        );
+        expect(select).toHaveBeenCalledTimes(2);
+    });
+}

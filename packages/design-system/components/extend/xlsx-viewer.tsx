@@ -1095,20 +1095,20 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
         };
     }, [clearCloseTimeout, clearOpenTimeout]);
     React.useEffect(() => {
-        thumbnails.forEach((thumbnail) => {
-            setThumbnailUrls((current) => {
-                if (current[thumbnail.sheetIndex]) return current;
-                const canvas = document.createElement("canvas");
-                canvas.width = thumbnail.width;
-                canvas.height = thumbnail.height;
-                if (!thumbnail.paint(canvas)) return current;
-                return {
-                    ...current,
-                    [thumbnail.sheetIndex]: canvas.toDataURL("image/png"),
-                };
-            });
-        });
-    }, [thumbnails]);
+        const rendered: Record<number, string> = {};
+        for (const thumbnail of thumbnails) {
+            if (thumbnailUrls[thumbnail.sheetIndex]) continue;
+            const canvas = document.createElement("canvas");
+            canvas.width = thumbnail.width;
+            canvas.height = thumbnail.height;
+            if (thumbnail.paint(canvas)) {
+                rendered[thumbnail.sheetIndex] = canvas.toDataURL("image/png");
+            }
+        }
+        if (Object.keys(rendered).length > 0) {
+            setThumbnailUrls((current) => ({ ...current, ...rendered }));
+        }
+    }, [thumbnails, thumbnailUrls]);
     React.useEffect(() => {
         if (visiblePreviewIndex === null) return;
         const handleReposition = () =>

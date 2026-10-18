@@ -1287,7 +1287,6 @@ function DocxViewerContent({
                 if (!docxFile) return;
                 await importDocxFile(docxFile);
                 if (isCurrent) {
-                    setIsLoadingDocument(false);
                     setActivePage(1);
                     viewportRef.current?.scrollTo({ top: 0, left: 0 });
                 }
@@ -1298,8 +1297,9 @@ function DocxViewerContent({
                             ? error.message
                             : "Unknown DOCX load error",
                     );
-                    setIsLoadingDocument(false);
                 }
+            } finally {
+                if (isCurrent) setIsLoadingDocument(false);
             }
         }
         importQueueRef.current = importQueueRef.current.then(load);
