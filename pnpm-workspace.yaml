@@ -33,6 +33,7 @@ allowBuilds:
   sharp: true
   supabase: true
   '@google/genai': true
+  core-js-pure: true
 minimumReleaseAgeExclude:
   - next-safe-action@8.5.3
   - react-error-boundary@6.1.2

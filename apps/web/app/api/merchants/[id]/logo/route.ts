@@ -1,5 +1,6 @@
 import { getSession } from "@repo/auth";
 import { createSupabaseServiceClient } from "@repo/database";
+import { readMerchantLogo } from "@repo/database/merchants/logo-cache";
 import {
     fromPublicId,
     IdentifierError,
@@ -37,18 +38,7 @@ export async function GET(
                     if (error) throw new Error("merchant_access_failed");
                     return Boolean(data?.length);
                 },
-                async load(merchantId) {
-                    const db = await createSupabaseServiceClient();
-                    const { data, error } = await db
-                        .from("merchant_logo")
-                        .select("content,content_type,sha256")
-                        .eq("merchant_id", merchantId)
-                        .gt("expires_at", new Date().toISOString())
-                        .abortSignal(AbortSignal.timeout(10_000))
-                        .maybeSingle();
-                    if (error) throw new Error("merchant_logo_failed");
-                    return data;
-                },
+                load: readMerchantLogo,
             },
         );
     } catch (error) {
