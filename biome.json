@@ -115,6 +115,7 @@
         "ignoreUnknown": true,
         "includes": [
             "**",
+            "!!**/docs/biome",
             "!**/node_modules",
             "!!**/dist",
             "!!**/build",

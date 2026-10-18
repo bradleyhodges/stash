@@ -24,6 +24,20 @@
 - Install dependencies with `pnpm install`.
 - Run formatting with `pnpm format`.
 
+## Working through Biome findings
+
+- Run `pnpm lint:biome` to collect a fresh report, then `pnpm lint:biome summary`
+  to choose a coherent batch by rule or file.
+- Use `pnpm lint:biome list --severity error --limit 20`, `--rule <name>`, or
+  `--file <path>` to retrieve only the relevant findings. Continue with the
+  returned `nextOffset`; avoid loading the entire report into context.
+- Read the source, fix the batch, and validate with
+  `pnpm lint:biome --check <paths...>`. Refresh the full report after the batch;
+  a scoped scan replaces the saved snapshot rather than merging with it.
+- Report generation succeeds even with findings. `--check` exits with 1 for
+  reported errors; exit 2 means the tool failed. Queries use the saved snapshot.
+- See `scripts/biome-check/README.md` for the reporting contract and query options.
+
 ## Repository-specific rules
 
 - Use existing UI components before creating new ones. Avoid using the packages/design-system/components/ui/legacy components - we are moving away from the legacy components. All others are acceptable.
