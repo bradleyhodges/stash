@@ -78,11 +78,15 @@ const optimizerPolicy = {
 };
 
 sharp.concurrency(Math.max(1, Math.min(4, availableParallelism())));
+// Release source handles before replacing images on Windows.
+sharp.cache({ files: 0 });
 
 const usage = `Usage: pnpm images:optimize [options]
 
 Options:
   --scope <path>   Limit optimization to a repo path. Can be repeated.
+  --only <path>    Alias for --scope; replaces the default scopes.
+  --apple-icon     Fit icons into 180x180 and strip metadata, even without a size saving.
   --check          Fail when any image would be optimized. Does not write files.
   --dry-run        Report what would change without writing files.
   --force          Ignore the manifest and re-check every candidate image.
@@ -90,7 +94,7 @@ Options:
   --quiet          Suppress per-file change output.
 `;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
     const options = {
         check: false,
         dryRun: false,
@@ -98,6 +102,7 @@ function parseArgs(argv) {
         json: false,
         quiet: false,
         scopes: [],
+        appleIcon: false,
     };
 
     for (let index = 0; index < argv.length; index += 1) {
@@ -137,7 +142,12 @@ function parseArgs(argv) {
             continue;
         }
 
-        if (arg === "--scope") {
+        if (arg === "--apple-icon") {
+            options.appleIcon = true;
+            continue;
+        }
+
+        if (arg === "--scope" || arg === "--only") {
             const scope = argv[index + 1];
             if (!scope) {
                 throw new Error("--scope requires a path");
@@ -147,14 +157,16 @@ function parseArgs(argv) {
             continue;
         }
 
-        if (arg.startsWith("--scope=")) {
-            options.scopes.push(normalizePath(arg.slice("--scope=".length)));
+        if (arg.startsWith("--scope=") || arg.startsWith("--only=")) {
+            options.scopes.push(normalizePath(arg.slice(arg.indexOf("=") + 1)));
             continue;
         }
 
         throw new Error(`Unknown option: ${arg}`);
     }
 
+    if (options.appleIcon && !options.scopes.length)
+        throw new Error("--apple-icon requires --only or --scope");
     return options;
 }
 
@@ -168,7 +180,7 @@ function isWithinScope(filePath, scopes) {
     );
 }
 
-function isCandidate(filePath, scopes) {
+export function isCandidate(filePath, scopes) {
     const normalized = normalizePath(filePath);
     const extension = extname(normalized).toLowerCase();
 
@@ -189,19 +201,24 @@ function isCandidate(filePath, scopes) {
 
 async function gitTrackedFiles() {
     try {
-        const { stdout } = await execFileAsync("git", ["ls-files", "-z"], {
-            cwd: repoRoot,
-            encoding: "buffer",
-            maxBuffer: 30 * 1024 * 1024,
-        });
+        const { stdout } = await execFileAsync(
+            "git",
+            ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            {
+                cwd: repoRoot,
+                encoding: "buffer",
+                maxBuffer: 30 * 1024 * 1024,
+            },
+        );
 
         return stdout
             .toString("utf8")
             .split("\0")
             .filter(Boolean)
-            .map(normalizePath);
-    } catch {
-        return [];
+            .map(normalizePath)
+            .filter((path, index, paths) => paths.indexOf(path) === index);
+    } catch (error) {
+        throw new Error("Unable to list repository images", { cause: error });
     }
 }
 
@@ -373,12 +390,21 @@ function shouldUsePngPalette(relativeFilePath, size) {
     );
 }
 
-function buildPipeline(filePath, relativeFilePath, metadata, size) {
+function buildPipeline(filePath, relativeFilePath, metadata, size, appleIcon) {
     const extension = extname(relativeFilePath).toLowerCase();
-    let pipeline = sharp(filePath, { failOn: "none" }).rotate();
+    let pipeline = sharp(filePath, { failOn: "warning" }).rotate();
     const transforms = [];
 
-    if (shouldResize(metadata)) {
+    if (appleIcon) {
+        transforms.push("apple-icon-180x180", "strip-metadata");
+        pipeline = pipeline.resize(180, 180, {
+            fit: "contain",
+            background:
+                metadata.format === "jpeg"
+                    ? "#ffffff"
+                    : { r: 0, g: 0, b: 0, alpha: 0 },
+        });
+    } else if (shouldResize(metadata)) {
         transforms.push(`resize<=${optimizerPolicy.resize.maxDimension}px`);
         pipeline = pipeline.resize({
             width: optimizerPolicy.resize.maxDimension,
@@ -440,16 +466,18 @@ function hasMeaningfulSaving(beforeSize, afterSize) {
     );
 }
 
-async function optimizeFile(relativeFilePath, manifest, options) {
+export async function optimizeFile(relativeFilePath, manifest, options) {
     const filePath = resolve(repoRoot, relativeFilePath);
     const beforeStats = await stat(filePath);
     const beforeHash = await hashFile(filePath);
     const cached = manifest.files[relativeFilePath];
+    const profile = options.appleIcon ? "apple-icon" : "default";
 
     if (
         !options.force &&
         cached?.hash === beforeHash &&
-        cached?.policyVersion === policyVersion
+        cached?.policyVersion === policyVersion &&
+        (cached.profile ?? "default") === profile
     ) {
         return {
             status: "cached",
@@ -461,10 +489,22 @@ async function optimizeFile(relativeFilePath, manifest, options) {
     }
 
     const metadata = await sharp(filePath, { failOn: "none" }).metadata();
+    if (options.appleIcon && (metadata.pages ?? 1) !== 1)
+        throw new Error("Merchant icons must be a single still image");
+    const needsIconNormalization =
+        options.appleIcon &&
+        (metadata.width !== 180 ||
+            metadata.height !== 180 ||
+            metadata.exif ||
+            metadata.icc ||
+            metadata.iptc ||
+            metadata.xmp ||
+            metadata.orientation);
 
     if (
         (metadata.format === "webp" || metadata.format === "avif") &&
-        !shouldResize(metadata)
+        !shouldResize(metadata) &&
+        !options.appleIcon
     ) {
         if (!options.check && !options.dryRun) {
             manifest.files[relativeFilePath] = {
@@ -492,6 +532,7 @@ async function optimizeFile(relativeFilePath, manifest, options) {
         relativeFilePath,
         metadata,
         beforeStats.size,
+        options.appleIcon,
     );
 
     if (!pipelineConfig) {
@@ -514,10 +555,9 @@ async function optimizeFile(relativeFilePath, manifest, options) {
     try {
         await pipelineConfig.pipeline.toFile(tempPath);
         const afterStats = await stat(tempPath);
-        const shouldReplace = hasMeaningfulSaving(
-            beforeStats.size,
-            afterStats.size,
-        );
+        const shouldReplace =
+            needsIconNormalization ||
+            hasMeaningfulSaving(beforeStats.size, afterStats.size);
 
         if (!shouldReplace) {
             await rm(tempPath, { force: true });
@@ -530,6 +570,7 @@ async function optimizeFile(relativeFilePath, manifest, options) {
                     width: metadata.width ?? null,
                     height: metadata.height ?? null,
                     strategy: "already-optimal",
+                    profile,
                     checkedAt: new Date().toISOString(),
                 };
             }
@@ -568,6 +609,7 @@ async function optimizeFile(relativeFilePath, manifest, options) {
             width: afterMetadata.width ?? null,
             height: afterMetadata.height ?? null,
             strategy: pipelineConfig.strategy,
+            profile,
             optimizedAt: new Date().toISOString(),
         };
 
@@ -763,7 +805,12 @@ async function main() {
     }
 }
 
-main().catch((error) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-});
+if (
+    process.argv[1] &&
+    resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+    main().catch((error) => {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+    });
+}

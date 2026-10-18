@@ -11,7 +11,8 @@
         "./icons": "./generated/icons.ts"
     },
     "scripts": {
-        "build": "pnpm catalogue && pnpm generate",
+        "build": "pnpm icons:optimize && pnpm catalogue && pnpm generate",
+        "icons:optimize": "node ../../scripts/optimize-images/index.mjs --only packages/txn-merchant/icons --apple-icon",
         "catalogue": "node scripts/catalogue.mjs",
         "generate": "node scripts/generate.mjs",
         "check": "node scripts/generate.mjs --check",

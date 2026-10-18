@@ -77,12 +77,23 @@ identity:
    static raster image, at most 2048 by 2048 and 256 KiB. No SVG or remote icon URLs.
    Only contribute artwork you are permitted to redistribute; document its source
    and permission in the PR. Do not submit private transaction screenshots.
-3. Run `pnpm --filter @repo/txn-merchant generate`, `test`, `typecheck`, and `check`.
+3. Run `pnpm --filter @repo/txn-merchant build`, `test`, `typecheck`, and `check`.
    Commit the source and generated changes together. PR checks reject malformed
    YAML, invalid rules and regexes, orphan icons, invalid images and stale output.
 
 A valid YAML rule and an optional icon are the only contribution inputs. No
 separate examples file is required.
+
+The build first runs the shared image optimizer against `packages/txn-merchant/icons`
+only. It fits each icon into a 180x180 canvas without cropping, removes metadata,
+and optimizes the original format before generating the catalogue. Transparent
+formats retain transparency; JPEG padding is white. New, untracked icons are included.
+Resize and metadata removal are mandatory even when the result is larger.
+
+Run `pnpm --filter @repo/txn-merchant icons:optimize` independently, or use
+`pnpm images:optimize --only <repo-relative-folder>` to optimize another folder
+without processing the default scopes. Add `--apple-icon` for 180x180 output,
+`--dry-run` to preview, or `--check` to verify without writing images.
 
 Catalogue releases ship with the application. `catalogueVersion` is a content hash
 covering rules, icon hashes and package version; it drives transaction rematching.

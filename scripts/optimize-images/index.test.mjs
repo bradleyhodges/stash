@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { relative, resolve } from "node:path";
+import { test } from "node:test";
+import sharp from "sharp";
+import { isCandidate, optimizeFile, parseArgs } from "./index.mjs";
+
+test("--only replaces default scopes and icon mode requires a scope", () => {
+    const options = parseArgs([
+        "--only",
+        "packages/txn-merchant/icons",
+        "--apple-icon",
+    ]);
+    assert.equal(options.appleIcon, true);
+    assert.equal(
+        isCandidate("packages/txn-merchant/icons/new.png", options.scopes),
+        true,
+    );
+    assert.equal(
+        isCandidate("apps/www/public/logo.png", options.scopes),
+        false,
+    );
+    assert.throws(() => parseArgs(["--apple-icon"]), /requires/);
+});
+
+test("icons are resized and stripped even if tiny; check is read-only and repeated runs are stable", async () => {
+    const root = resolve(import.meta.dirname, "../..");
+    const directory = await mkdtemp(resolve(import.meta.dirname, "fixture-"));
+    try {
+        for (const format of ["png", "jpeg", "webp"]) {
+            const file = resolve(directory, `icon.${format}`);
+            await sharp({
+                create: {
+                    width: 20,
+                    height: 10,
+                    channels: 4,
+                    background: "#ff000080",
+                },
+            })
+                .withMetadata()
+                .toFormat(format)
+                .toFile(file);
+            const path = relative(root, file).replaceAll("\\", "/");
+            const original = await readFile(file);
+            const manifest = { files: {} };
+            const options = parseArgs([
+                "--only",
+                relative(root, directory),
+                "--apple-icon",
+            ]);
+            assert.equal(
+                (
+                    await optimizeFile(path, manifest, {
+                        ...options,
+                        check: true,
+                    })
+                ).status,
+                "would-optimize",
+            );
+            assert.deepEqual(await readFile(file), original);
+            assert.equal(
+                (await optimizeFile(path, manifest, options)).status,
+                "optimized",
+            );
+            const metadata = await sharp(file).metadata();
+            assert.equal(metadata.width, 180);
+            assert.equal(metadata.height, 180);
+            for (const key of ["exif", "icc", "iptc", "xmp", "orientation"])
+                assert.equal(metadata[key], undefined);
+            if (format !== "jpeg") assert.equal(metadata.hasAlpha, true);
+            const optimized = await readFile(file);
+            assert.equal(
+                (await optimizeFile(path, manifest, options)).status,
+                "cached",
+            );
+            assert.deepEqual(await readFile(file), optimized);
+        }
+    } finally {
+        await rm(directory, { recursive: true, force: true });
+    }
+});
