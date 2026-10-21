@@ -14,6 +14,10 @@ vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
 vi.mock("@/lib/wealth/bill-matching", () => ({
     useBillMatchingRules: () => ({ data: { rules: [] }, isPending: false }),
 }));
+vi.mock("@/lib/wealth/payees", () => ({
+    usePayeeSearch: (value: string) => value,
+    usePayees: () => ({ data: { payees: [], pagination: { hasMore: false } } }),
+}));
 vi.mock("../../app/components/wealth/matching/rule-dialog", () => ({
     BillRuleDialog: () => null,
 }));

@@ -254,8 +254,10 @@ describe("budget allocation workflow", () => {
         );
         expect(container.textContent).toContain("Keep here");
         expect(container.textContent).toContain("Transfer");
-        expect(container.textContent).toContain("$3,250.00");
-        expect(container.textContent).toContain("$250.00");
+        expect(container.textContent).toContain("All sources, each fortnight");
+        expect(container.textContent).toContain("$1,500.00");
+        expect(container.textContent).toContain("Emergency fund $115.38");
+        expect(container.textContent).toContain("$250.00 planned each month");
         expect(container.textContent).toContain("Savings account");
         expect(container.textContent).toContain("Suggested transfers only");
     });

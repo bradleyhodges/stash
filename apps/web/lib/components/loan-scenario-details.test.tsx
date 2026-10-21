@@ -89,14 +89,17 @@ async function render(loans: LoanPerformance[] = [loan]) {
     );
 }
 
-it("shows the current-rate baseline and scenario payoff range before disclosure", async () => {
+it("keeps the current-rate baseline and scenario payoff dates in the assumptions disclosure", async () => {
     await render();
-    const summary = container.firstElementChild?.firstElementChild?.textContent;
-    expect(summary).toContain("current rates");
-    expect(summary).toContain("1 Jan 2040");
-    expect(summary).toContain("1 Jan 2038");
-    expect(summary).toContain("1 Jan 2043");
-    expect(summary).toContain("Shading shows historical rate scenarios");
+    expect(container.querySelector("details")?.open).toBe(false);
+    expect(container.querySelector("dl")?.textContent).toContain(
+        "Payoff at current rate1 Jan 2040",
+    );
+    expect(
+        [...container.querySelectorAll("tbody tr")].map(
+            (row) => row.children[2]?.textContent,
+        ),
+    ).toEqual(["1 Jan 2038", "1 Jan 2040", "1 Jan 2043"]);
     expect(container.querySelector("summary")?.textContent).toBe(
         "Loan estimates and assumptions",
     );
@@ -175,12 +178,11 @@ it("keeps missing scenario payoffs and savings unavailable without inventing a r
     expect(container.querySelector("table")?.textContent).toContain(
         "Not available",
     );
+    const higher = container.querySelector("tbody tr:last-child");
     expect(
-        container.firstElementChild?.firstElementChild?.textContent,
-    ).toContain("does not clear all loans within 50 years");
-    expect(container.textContent).toContain(
-        "Shading is limited to the next 12 months",
-    );
+        [...(higher?.children ?? [])].map((cell) => cell.textContent),
+    ).toEqual(["Higher rate", "8.00%", "Not repaying", "Not available"]);
+    expect(container.textContent).not.toContain("1 Jan 2043");
     expect(container.textContent).toContain(
         "Without the extra, no payoff is projected within 50 years",
     );
@@ -204,7 +206,7 @@ it("omits historical cases for an ineligible loan and keeps recorded-history lim
     expect(container.querySelector("a")).toBeNull();
     expect(container.textContent).toContain("held constant");
     expect(container.textContent).toContain(
-        "Earlier balances include estimates",
+        "Missing history is reconstructed between recorded balances",
     );
     expect(container.textContent).toContain(
         "Future fees, offsets, redraws, refinancing and fixed-rate expiry",
@@ -218,7 +220,7 @@ it("omits historical cases for an ineligible loan and keeps recorded-history lim
     expect(container.textContent).toContain("not a lender quote");
 });
 
-it("keeps other loans in the portfolio payoff range at their current rate", async () => {
+it("keeps each loan's payoff at its own current rate without inventing historical scenarios", async () => {
     await render([
         loan,
         {
@@ -231,9 +233,12 @@ it("keeps other loans in the portfolio payoff range at their current rate", asyn
             acceleration: null,
         },
     ]);
-    const summary = container.firstElementChild?.firstElementChild?.textContent;
-    expect(summary).toContain("same final payoff date: 1 Jan 2045");
-    expect(summary).not.toContain("between");
+    const other = container.querySelector('[aria-label="Other loan estimate"]');
+    expect(other?.querySelector("dl")?.textContent).toContain(
+        "Payoff at current rate1 Jan 2045",
+    );
+    expect(other?.querySelector("table")).toBeNull();
+    expect(container.querySelectorAll("table")).toHaveLength(1);
 });
 
 it("does not claim a portfolio payoff when another loan cannot be estimated", async () => {
@@ -250,7 +255,13 @@ it("does not claim a portfolio payoff when another loan cannot be estimated", as
             acceleration: null,
         },
     ]);
-    const summary = container.firstElementChild?.firstElementChild?.textContent;
-    expect(summary).toContain("Some loans need more details");
-    expect(summary).not.toContain("give a final payoff");
+    const other = container.querySelector('[aria-label="Other loan estimate"]');
+    expect(other?.querySelector("dl")?.textContent).toContain(
+        "Payoff at current rateNot available",
+    );
+    expect(other?.querySelector("table")).toBeNull();
+    expect(
+        container.querySelector('[aria-label="Home loan estimate"] dl')
+            ?.textContent,
+    ).toContain("Payoff at current rate1 Jan 2040");
 });

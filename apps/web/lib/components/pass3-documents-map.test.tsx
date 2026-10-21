@@ -106,13 +106,19 @@ class FakePopup {
     }
     remove() {}
 }
+function constructMap() {
+    return new FakeMap();
+}
+function constructPopup() {
+    return new FakePopup();
+}
 vi.mock(
     "../../../../packages/design-system/node_modules/maplibre-gl/dist/maplibre-gl.mjs",
     () => ({
         getVersion: () => "test",
         setWorkerUrl: vi.fn(),
-        Map: vi.fn(() => new FakeMap()),
-        Popup: vi.fn(() => new FakePopup()),
+        Map: vi.fn(constructMap),
+        Popup: vi.fn(constructPopup),
     }),
 );
 let container: HTMLDivElement;

@@ -24,9 +24,12 @@ const { api, listeners } = vi.hoisted(() => {
     return { api, listeners };
 });
 
-vi.mock("embla-carousel-react", () => ({
-    default: () => [() => {}, api],
-}));
+vi.mock(
+    "../../../../packages/design-system/node_modules/embla-carousel-react/esm/embla-carousel-react.esm.js",
+    () => ({
+        default: () => [() => {}, api],
+    }),
+);
 
 it("releases every carousel subscription after StrictMode remount and unmount", async () => {
     const container = document.createElement("div");

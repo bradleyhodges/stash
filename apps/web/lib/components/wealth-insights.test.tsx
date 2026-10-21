@@ -1,6 +1,6 @@
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
-import { act } from "react";
+import { act, useId } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
     afterEach,
@@ -45,6 +45,22 @@ vi.mock("@/lib/wealth/budget-category-icons", () => ({
 vi.mock("../wealth/bill-matching", () => ({
     useBillMatchingRules: () => ({ data: { rules: [] }, isPending: false }),
 }));
+vi.mock("@/lib/wealth/payees", () => ({
+    usePayeeSearch: (value: string) => value,
+    usePayees: () => ({ data: { payees: [], pagination: { hasMore: false } } }),
+}));
+vi.mock(
+    "@repo/design-system/components/evilcharts/charts/echarts-bar-chart",
+    () => ({
+        EChartsBarChart: () => null,
+    }),
+);
+vi.mock(
+    "@repo/design-system/components/evilcharts/charts/echarts-pie-chart",
+    () => ({
+        EChartsPieChart: () => null,
+    }),
+);
 const budgetItems: Budget[] = [
     {
         id: "budget_01M4QMYT73B7FANB0FQAXJ2601",
@@ -115,7 +131,7 @@ vi.mock("@/lib/wealth/client", () => ({
 vi.mock("@/lib/wealth/budget-plan", () => ({
     useBudgetPlanCommand: () => vi.fn(),
     useBudgetPlan: () => {
-        planState.observe();
+        planState.observe(useId());
         return {
             error: planState.error,
             refetch: planState.refetch,
@@ -213,7 +229,9 @@ function button(text: string) {
 describe("wealth insight interactions", () => {
     it("filters budget details without changing the monthly plan totals and can recover from no matches", async () => {
         await act(async () => root.render(await BudgetPage()));
-        expect(planState.observe).toHaveBeenCalledOnce();
+        expect(
+            new Set(planState.observe.mock.calls.map(([owner]) => owner)).size,
+        ).toBe(1);
         expect(container.querySelectorAll("h1")).toHaveLength(1);
         expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
         expect(container.textContent).not.toContain("Not on track");
@@ -240,7 +258,9 @@ describe("wealth insight interactions", () => {
         expect(container.querySelector('a[href="/income"]')).not.toBeNull();
         await act(async () => button("Overview").click());
         expect(container.textContent).toContain("$2,790.00");
-        expect(planState.observe).toHaveBeenCalledOnce();
+        expect(
+            new Set(planState.observe.mock.calls.map(([owner]) => owner)).size,
+        ).toBe(1);
     });
     it("updates the budget status from the current spending pace", async () => {
         await act(async () => root.render(await BudgetPage()));
