@@ -1,0 +1,12 @@
+{
+    "name": "@repo/dayjs",
+    "version": "0.0.0",
+    "private": true,
+    "main": "./index.ts",
+    "dependencies": {
+        "dayjs": "1.11.2"
+    },
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*"
+    }
+}

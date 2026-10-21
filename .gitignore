@@ -283,3 +283,9 @@ source/php
 
 apps/pro/
 workers/
+
+# Unnecessary deployment artefacts
+*.md
+!README.md
+docker-compose*.yml
+compose*.yaml

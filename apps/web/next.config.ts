@@ -1,15 +1,14 @@
 import path from "node:path";
 import { config } from "@repo/next-config";
-import { withLogging, withSentry } from "@repo/observability/next-config";
+import { withLogging } from "@repo/observability/next-config";
 import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-let nextConfig: NextConfig = withLogging({
+const nextConfig: NextConfig = withLogging({
     ...config,
     distDir: process.env.STASH_NEXT_DIST_DIR || ".next",
     typescript: { ignoreBuildErrors: false },
-    outputFileTracingRoot: path.resolve(__dirname, "../.."),
     serverExternalPackages: [
         "@react-pdf/renderer",
         "@sentry/profiling-node",
@@ -48,10 +47,12 @@ let nextConfig: NextConfig = withLogging({
             },
         ],
     },
+    output: "standalone",
+    // The build command must execute from apps/web.
+    // Include shared monorepo packages in output tracing.
+    outputFileTracingRoot: path.resolve(__dirname, "../.."),
+    poweredByHeader: false,
+    compress: true,
 });
-
-if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
-    nextConfig = withSentry(nextConfig);
-}
 
 export default nextConfig;

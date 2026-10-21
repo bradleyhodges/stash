@@ -1,11 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { config } from "@repo/next-config";
-import { withLogging, withSentry } from "@repo/observability/next-config";
+import { withLogging } from "@repo/observability/next-config";
 import type { NextConfig } from "next";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
-let nextConfig: NextConfig = withLogging({
+const nextConfig: NextConfig = withLogging({
     ...config,
     distDir: process.env.STASH_NEXT_DIST_DIR || ".next",
     typescript: { ignoreBuildErrors: false },
@@ -19,10 +19,9 @@ let nextConfig: NextConfig = withLogging({
         ...(config.turbopack ?? {}),
         root: repoRoot,
     },
+    output: "standalone",
+    poweredByHeader: false,
+    compress: true,
 });
-
-if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
-    nextConfig = withSentry(nextConfig);
-}
 
 export default nextConfig;
