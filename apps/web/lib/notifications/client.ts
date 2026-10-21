@@ -5,13 +5,11 @@ import type {
 } from "@repo/notifications/store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
+import { settingsResponse } from "./settings-response";
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(url, { signal, cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok)
-        throw new Error(data.error ?? "Settings could not be loaded");
-    return data as T;
+    return settingsResponse<T>(response, "Settings could not be loaded");
 }
 export function useNotificationSettings() {
     return useQuery({
@@ -56,9 +54,7 @@ export function useSettingsMutation(admin = false) {
                     body: JSON.stringify(command),
                 },
             );
-            const data = await response.json();
-            if (!response.ok)
-                throw new Error(data.error ?? "Settings could not be saved");
+            await settingsResponse(response, "Settings could not be saved");
         },
         onSuccess: async () => {
             await Promise.all([

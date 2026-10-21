@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { settingsAccessDenied, settingsResponse } from "./settings-response";
+
+describe("settings response failures", () => {
+    it.each([401, 403])(
+        "retains access denial %s even for an HTML proxy response",
+        async (status) => {
+            const error = await settingsResponse(
+                new Response("<html>Denied</html>", { status }),
+                "Unavailable",
+            ).catch((error: unknown) => error);
+            expect(settingsAccessDenied(error)).toBe(true);
+            expect(error).toMatchObject({ message: "Unavailable", status });
+        },
+    );
+    it("distinguishes transient JSON failures and retains safe API messages", async () => {
+        const error = await settingsResponse(
+            Response.json(
+                { error: "Temporarily unavailable" },
+                { status: 503 },
+            ),
+            "Unavailable",
+        ).catch((error: unknown) => error);
+        expect(settingsAccessDenied(error)).toBe(false);
+        expect(error).toMatchObject({
+            message: "Temporarily unavailable",
+            status: 503,
+        });
+    });
+    it("rejects invalid successful responses and returns valid settings", async () => {
+        await expect(
+            settingsResponse(new Response("not json"), "Unavailable"),
+        ).rejects.toThrow("Unavailable");
+        await expect(
+            settingsResponse(Response.json({ version: 1 }), "Unavailable"),
+        ).resolves.toEqual({ version: 1 });
+    });
+});

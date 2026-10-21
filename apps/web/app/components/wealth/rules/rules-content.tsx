@@ -1,7 +1,7 @@
 "use client";
 
 import { EmptyState } from "../shared/empty-state";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import { RuleDialog } from "./rule-dialog";
 import { useRules } from "./rules-provider";
 import { RulesTable } from "./rules-table";
@@ -14,12 +14,11 @@ export function RulesContent() {
         );
     return (
         <>
-            {query.error && (
-                <LoadState
-                    error={query.error}
-                    retry={() => void query.refetch()}
-                />
-            )}
+            <RefreshNotice
+                error={query.error}
+                isFetching={query.isFetching}
+                retry={() => void query.refetch()}
+            />
             {query.data.rules.length ? (
                 <RulesTable
                     rules={query.data.rules}

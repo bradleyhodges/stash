@@ -17,6 +17,7 @@ import {
 import { ApplicationPage } from "../../app/components/settings/application/application-page";
 import { DigestPreview } from "../../app/components/settings/digest/digest-preview";
 import { NotificationsPage } from "../../app/components/settings/notifications/notifications-page";
+import { SettingsRequestError } from "../notifications/settings-response";
 
 const api = vi.hoisted(() => ({
     user: vi.fn(),
@@ -276,33 +277,33 @@ describe("notification preferences", () => {
         ).toContain("Settings changed");
         expect(field("Delivery time zone").value).toBe("Europe/London");
     });
-    it.each([
-        true,
-        false,
-    ])("only undoes newly created push subscriptions after save failure (created=%s)", async (created) => {
-        const unsubscribe = vi.fn().mockResolvedValue(true);
-        api.registerPush.mockResolvedValue({
-            created,
-            subscription: {
-                endpoint: "https://push.example.test/subscription",
-                toJSON: () => ({ keys: { auth: "auth", p256dh: "key" } }),
-                unsubscribe,
-            },
-        });
-        api.mutate.mockRejectedValueOnce(
-            new Error("Subscription could not be saved"),
-        );
-        await render(<NotificationsPage />);
-        await click("Web push (0)");
-        await click("Enable on this browser");
-        expect(api.registerPush).toHaveBeenCalledWith("public-key");
-        expect(api.mutate.mock.lastCall?.[0].action).toBe("subscribe");
-        expect(unsubscribe).toHaveBeenCalledTimes(created ? 1 : 0);
-        expect(
-            container.querySelector('[role="alert"]')?.textContent,
-        ).toContain("Subscription could not be saved");
-        expect(button("Save preferences").disabled).toBe(false);
-    });
+    it.each([true, false])(
+        "only undoes newly created push subscriptions after save failure (created=%s)",
+        async (created) => {
+            const unsubscribe = vi.fn().mockResolvedValue(true);
+            api.registerPush.mockResolvedValue({
+                created,
+                subscription: {
+                    endpoint: "https://push.example.test/subscription",
+                    toJSON: () => ({ keys: { auth: "auth", p256dh: "key" } }),
+                    unsubscribe,
+                },
+            });
+            api.mutate.mockRejectedValueOnce(
+                new Error("Subscription could not be saved"),
+            );
+            await render(<NotificationsPage />);
+            await click("Web push (0)");
+            await click("Enable on this browser");
+            expect(api.registerPush).toHaveBeenCalledWith("public-key");
+            expect(api.mutate.mock.lastCall?.[0].action).toBe("subscribe");
+            expect(unsubscribe).toHaveBeenCalledTimes(created ? 1 : 0);
+            expect(
+                container.querySelector('[role="alert"]')?.textContent,
+            ).toContain("Subscription could not be saved");
+            expect(button("Save preferences").disabled).toBe(false);
+        },
+    );
     it("unsubscribes the current browser before removing the server record and stops if local cleanup fails", async () => {
         api.currentPushHash.mockResolvedValue("current-device");
         user.devices = [
@@ -445,6 +446,81 @@ describe("application settings", () => {
         });
     });
 });
+
+describe.each(["notifications", "application"] as const)(
+    "%s refresh failures",
+    (kind) => {
+        it("preserves the draft through a failed background refresh and recovery", async () => {
+            const page = () =>
+                kind === "notifications" ? (
+                    <NotificationsPage />
+                ) : (
+                    <ApplicationPage />
+                );
+            const label =
+                kind === "notifications"
+                    ? "Delivery time zone"
+                    : "Application name";
+            const draft =
+                kind === "notifications" ? "Europe/London" : "Draft title";
+            const query = kind === "notifications" ? api.user : api.admin;
+            await render(page());
+            await input(label, draft);
+            query.mockReturnValue({
+                data: kind === "notifications" ? user : admin,
+                isPending: false,
+                isError: true,
+                isFetching: false,
+                error: new Error("Offline"),
+                refetch: api.refetch,
+            });
+            await render(page());
+            expect(field(label).value).toBe(draft);
+            expect(
+                container.querySelector('[role="alert"]')?.textContent,
+            ).toContain("last loaded information");
+            await click("Retry update");
+            expect(api.refetch).toHaveBeenCalledTimes(1);
+            query.mockReturnValue({
+                data: kind === "notifications" ? user : admin,
+                isPending: false,
+                isError: false,
+                isFetching: false,
+                error: null,
+                refetch: api.refetch,
+            });
+            await render(page());
+            expect(field(label).value).toBe(draft);
+            expect(container.querySelector('[role="alert"]')).toBeNull();
+        });
+
+        it.each([401, 403])(
+            "removes cached settings and drafts on access failure %s",
+            async (status) => {
+                const page = () =>
+                    kind === "notifications" ? (
+                        <NotificationsPage />
+                    ) : (
+                        <ApplicationPage />
+                    );
+                const query = kind === "notifications" ? api.user : api.admin;
+                await render(page());
+                expect(container.querySelector("form")).not.toBeNull();
+                query.mockReturnValue({
+                    data: kind === "notifications" ? user : admin,
+                    isPending: false,
+                    isError: true,
+                    isFetching: false,
+                    error: new SettingsRequestError("Access denied", status),
+                    refetch: api.refetch,
+                });
+                await render(page());
+                expect(container.querySelector("form")).toBeNull();
+                expect(container.textContent).toContain("Access denied");
+            },
+        );
+    },
+);
 
 describe("digest preview", () => {
     it("changes the sandboxed iframe month and clamps a future selection to the latest completed month", async () => {
