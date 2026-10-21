@@ -2788,6 +2788,8 @@ export type Database = {
                     linked_account: string | null;
                     name: string;
                     next_due: string;
+                    payment_provider: string | null;
+                    payment_start_date: string | null;
                     property_id: string;
                     start_date: string;
                     user: string;
@@ -2803,6 +2805,8 @@ export type Database = {
                     linked_account?: string | null;
                     name: string;
                     next_due: string;
+                    payment_provider?: string | null;
+                    payment_start_date?: string | null;
                     property_id: string;
                     start_date: string;
                     user: string;
@@ -2818,6 +2822,8 @@ export type Database = {
                     linked_account?: string | null;
                     name?: string;
                     next_due?: string;
+                    payment_provider?: string | null;
+                    payment_start_date?: string | null;
                     property_id?: string;
                     start_date?: string;
                     user?: string;
@@ -3005,6 +3011,7 @@ export type Database = {
                     observed_at: string;
                     remote_id: string;
                     reporting_category: string;
+                    related_source_id: string | null;
                     source_id: string | null;
                     status: string;
                     type: string;
@@ -3024,6 +3031,7 @@ export type Database = {
                     observed_at?: string;
                     remote_id: string;
                     reporting_category: string;
+                    related_source_id?: string | null;
                     source_id?: string | null;
                     status: string;
                     type: string;
@@ -3043,6 +3051,7 @@ export type Database = {
                     observed_at?: string;
                     remote_id?: string;
                     reporting_category?: string;
+                    related_source_id?: string | null;
                     source_id?: string | null;
                     status?: string;
                     type?: string;

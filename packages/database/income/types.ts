@@ -95,6 +95,10 @@ export interface RentalInput {
     endDate: string | null;
     nextDue: string;
     linkedAccountId: string | null;
+    /** One source prevents counting a Stripe payment and its bank payout twice. */
+    paymentProvider?: "bank" | "stripe";
+    /** Includes advance rent without moving the first scheduled due date. */
+    paymentStartDate?: string;
 }
 export interface RentalIncome extends RentalInput {
     links?: { account: RecordLink | null; property: RecordLink };
@@ -144,6 +148,10 @@ export type IncomeClassification =
     | "ignored"
     | "transfer";
 export interface IncomeReceipt {
+    /** Original charge date for a linked Stripe refund or dispute. */
+    relatedPaymentDate?: string;
+    /** Refunds and restorations retain this marker even when their signed amount is positive. */
+    isReversal?: boolean;
     links?: {
         account: RecordLink | null;
         stripe: RecordLink | null;

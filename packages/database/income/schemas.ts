@@ -182,8 +182,17 @@ export const rentalInputSchema = z
         endDate: date.nullable(),
         nextDue: date,
         linkedAccountId: id.nullable(),
+        paymentProvider: z.enum(["bank", "stripe"]).optional(),
+        paymentStartDate: date.optional(),
     })
     .superRefine((v, c) => {
+        if (v.paymentStartDate && v.paymentStartDate > v.nextDue)
+            c.addIssue({
+                code: "custom",
+                path: ["paymentStartDate"],
+                message:
+                    "Include payments from on or before the first tracked due date",
+            });
         if (v.endDate && v.endDate < v.startDate)
             c.addIssue({
                 code: "custom",
@@ -326,6 +335,7 @@ export const incomeReceiptQuerySchema = z
         currency: currency.optional(),
         provider: z.enum(["bank", "stripe"]).default("bank"),
         mode: z.enum(["live", "test"]).default("live"),
+        bankView: z.enum(["receipts", "debits"]).default("receipts"),
         page: z.coerce.number().int().min(1).max(100000).default(1),
         limit: z.coerce.number().int().min(1).max(200).default(100),
     })
@@ -484,6 +494,8 @@ export const incomeReceiptsSchema = z.object({
             net: numeric.nullable(),
             kind: z.enum(["income", "refund", "fee"]),
             observedAt: z.string(),
+            relatedPaymentDate: date.optional(),
+            isReversal: z.boolean().optional(),
             classification: z.enum([
                 "manual",
                 "automatic",

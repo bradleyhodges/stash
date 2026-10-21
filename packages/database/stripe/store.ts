@@ -19,6 +19,7 @@ const cacheRow = z
         type: z.string().min(1).max(100),
         reporting_category: z.string().max(100),
         source_id: identifier.nullable(),
+        related_source_id: identifier.nullable().default(null),
         customer_id: identifier.nullable(),
         description: z.string().max(4000),
         metadata: z
@@ -62,7 +63,7 @@ export async function cacheStripeRows(
             connection_id: connection,
             user: owner,
         }));
-        await sql`insert into public.stripe_transaction ${sql(values)} on conflict(connection_id,remote_id) do update set date=excluded.date,amount=excluded.amount,fee=excluded.fee,net=excluded.net,currency=excluded.currency,status=excluded.status,type=excluded.type,reporting_category=excluded.reporting_category,source_id=excluded.source_id,customer_id=excluded.customer_id,description=excluded.description,metadata=excluded.metadata,observed_at=now() where not ${pendingOnly} or stripe_transaction.status='pending'`;
+        await sql`insert into public.stripe_transaction ${sql(values)} on conflict(connection_id,remote_id) do update set date=excluded.date,amount=excluded.amount,fee=excluded.fee,net=excluded.net,currency=excluded.currency,status=excluded.status,type=excluded.type,reporting_category=excluded.reporting_category,source_id=excluded.source_id,related_source_id=excluded.related_source_id,customer_id=excluded.customer_id,description=excluded.description,metadata=excluded.metadata,observed_at=now() where not ${pendingOnly} or stripe_transaction.status='pending' or stripe_transaction.related_source_id is null`;
     }
 }
 export async function checkpointStripe(
@@ -122,7 +123,9 @@ export async function createStripeSyncStore(
                         .select("remote_id")
                         .eq("connection_id", connection)
                         .eq("user", owner)
-                        .eq("status", "pending")
+                        .or(
+                            "status.eq.pending,and(related_source_id.is.null,source_id.like.re_*),and(related_source_id.is.null,source_id.like.dp_*)",
+                        )
                         .order("observed_at")
                         .limit(1)
                         .abortSignal(signal),

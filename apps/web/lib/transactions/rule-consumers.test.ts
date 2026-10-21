@@ -39,6 +39,7 @@ function fixture(amount: number, nickname: string | null = null) {
         deleted_at: null,
         observed_at: "2026-10-01T00:00:00Z",
         redbark_account: {
+            is_livemode: true,
             user: "owner",
             name: "Everyday",
             nickname,
@@ -110,6 +111,15 @@ function fixture(amount: number, nickname: string | null = null) {
                     );
                     return query;
                 },
+                or: (expression: string) => {
+                    if (expression !== "amount.neq.0,amount.is.null")
+                        throw new Error("Unexpected OR filter");
+                    filters.push(
+                        (row) =>
+                            row.amount === null || Number(row.amount) !== 0,
+                    );
+                    return query;
+                },
                 lt: (column: string, expected: string | number) => {
                     filters.push((row) =>
                         typeof expected === "number"
@@ -145,33 +155,35 @@ function fixture(amount: number, nickname: string | null = null) {
 
 describe("transaction rule consumers", () => {
     beforeEach(() => vi.clearAllMocks());
-    it.each([
-        null,
-        "Credit Card",
-    ])("uses the account nickname %s in classified income receipts", async (nickname) => {
-        const calls = fixture(1000, nickname);
-        const result = await readIncomeReceipts("owner", {
-            from: "2026-10-01",
-            to: "2026-10-01",
-            provider: "bank",
-            mode: "live",
-            page: 1,
-            limit: 100,
-        });
-        expect(
-            result.receipts.map((row) => row.source.transactionId).sort(),
-        ).toEqual(["0", "3"]);
-        expect(result.receipts.map((row) => row.accountName)).toEqual([
-            nickname ?? "Everyday",
-            nickname ?? "Everyday",
-        ]);
-        expect(
-            calls.find((call) => call.table === "redbark_transaction")?.columns,
-        ).toContain("nickname");
-        expect(
-            calls.find((call) => call.table === "transaction_rule")?.columns,
-        ).toContain("conditions");
-    });
+    it.each([null, "Credit Card"])(
+        "uses the account nickname %s in classified income receipts",
+        async (nickname) => {
+            const calls = fixture(1000, nickname);
+            const result = await readIncomeReceipts("owner", {
+                from: "2026-10-01",
+                to: "2026-10-01",
+                provider: "bank",
+                mode: "live",
+                page: 1,
+                limit: 100,
+            });
+            expect(
+                result.receipts.map((row) => row.source.transactionId).sort(),
+            ).toEqual(["0", "3"]);
+            expect(result.receipts.map((row) => row.accountName)).toEqual([
+                nickname ?? "Everyday",
+                nickname ?? "Everyday",
+            ]);
+            expect(
+                calls.find((call) => call.table === "redbark_transaction")
+                    ?.columns,
+            ).toContain("nickname");
+            expect(
+                calls.find((call) => call.table === "transaction_rule")
+                    ?.columns,
+            ).toContain("conditions");
+        },
+    );
     it("uses AND/OR groups in notification spending and large-purchase totals", async () => {
         const calls = fixture(-1000);
         expect(

@@ -37,10 +37,18 @@ export function Receipts({
     const [dates, setDates] = useState(() => receiptPeriod("month", current));
     const [provider, setProvider] = useState<"bank" | "stripe">("bank");
     const [mode, setMode] = useState<"live" | "test">("live");
+    const [bankView, setBankView] = useState<"receipts" | "debits">("receipts");
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [review, setReview] = useState<ReceiptReview>("all");
-    const query = useIncomeReceipts(dates.from, dates.to, provider, page, mode);
+    const query = useIncomeReceipts(
+        dates.from,
+        dates.to,
+        provider,
+        page,
+        mode,
+        bankView,
+    );
     const rows = filterReceipts(query.data?.receipts ?? [], search, review);
     const resetReview = () => {
         setSearch("");
@@ -66,6 +74,12 @@ export function Receipts({
                     dates={dates}
                     provider={provider}
                     mode={mode}
+                    bankView={bankView}
+                    onBankViewChange={(value) => {
+                        setBankView(value);
+                        setPage(1);
+                        resetReview();
+                    }}
                     onProviderChange={(value) => {
                         setProvider(value);
                         setMode("live");
@@ -93,7 +107,9 @@ export function Receipts({
                 <p className="text-kumo-subtle text-sm">
                     {dateLabel(dates.from)} – {dateLabel(dates.to)} ·{" "}
                     {provider === "bank"
-                        ? "Settled bank deposits"
+                        ? bankView === "debits"
+                            ? "Posted bank debits — assign only reversals of income payments"
+                            : "Settled bank deposits and matched reversals"
                         : mode === "live"
                           ? "Live Stripe receipts"
                           : "Simulated Stripe receipts"}
@@ -105,7 +121,9 @@ export function Receipts({
                     />
                 ) : (
                     <>
-                        <ReceiptTotals totals={query.data.totals} />
+                        {(provider === "stripe" || bankView === "receipts") && (
+                            <ReceiptTotals totals={query.data.totals} />
+                        )}
                         {query.data.receipts.length > 0 && (
                             <ReviewFilters
                                 search={search}

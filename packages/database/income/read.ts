@@ -17,7 +17,11 @@ export {
 } from "./dto";
 
 /** Matching retains archived destinations, but needs no editor choices or financial schedules. */
-export async function incomeContext(db: SupabaseClient, user: string) {
+export async function incomeContext(
+    db: SupabaseClient,
+    user: string,
+    signal?: AbortSignal,
+) {
     const [employments, rentals, rules] = await Promise.all([
         collectRows((from, to) =>
             db
@@ -26,19 +30,19 @@ export async function incomeContext(db: SupabaseClient, user: string) {
                 .eq("user", user)
                 .order("id")
                 .range(from, to)
-                .abortSignal(queryTimeout()),
+                .abortSignal(queryTimeout(signal)),
         ),
         collectRows((from, to) =>
             db
                 .from("rental_income")
                 .select(
-                    "id,name,currency,linked_account,property_id,property!rental_income_property_id_fkey!inner(name)",
+                    "id,name,currency,linked_account,property_id,start_date,end_date,payment_start_date,property!rental_income_property_id_fkey!inner(name)",
                 )
                 .eq("user", user)
                 .eq("property.user", user)
                 .order("id")
                 .range(from, to)
-                .abortSignal(queryTimeout()),
+                .abortSignal(queryTimeout(signal)),
         ),
         collectRows(
             (from, to) =>
@@ -49,7 +53,7 @@ export async function incomeContext(db: SupabaseClient, user: string) {
                     .is("deleted_at", null)
                     .order("id")
                     .range(from, to)
-                    .abortSignal(queryTimeout()),
+                    .abortSignal(queryTimeout(signal)),
             200,
         ),
     ]);
@@ -58,6 +62,7 @@ export async function incomeContext(db: SupabaseClient, user: string) {
             db,
             user,
             employments.map((row) => row.employer),
+            signal,
         ),
         incomeReferences(
             rules
@@ -69,7 +74,7 @@ export async function incomeContext(db: SupabaseClient, user: string) {
                     .select("id")
                     .eq("user", user)
                     .in("id", ids)
-                    .abortSignal(queryTimeout()),
+                    .abortSignal(queryTimeout(signal)),
         ),
     ]);
     const companies = new Map(
@@ -97,6 +102,10 @@ export async function incomeContext(db: SupabaseClient, user: string) {
             propertyName: row.property.name ?? "Property",
             currency: row.currency,
             linkedAccountId: row.linked_account,
+            ...(row.start_date
+                ? { matchFrom: row.payment_start_date ?? row.start_date }
+                : {}),
+            ...(row.end_date ? { matchThrough: row.end_date } : {}),
         })),
     };
 }

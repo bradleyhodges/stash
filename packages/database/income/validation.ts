@@ -92,7 +92,7 @@ export async function checkReceipt(
         source.provider === "bank"
             ? await sql<
                   { currency: string | null }[]
-              >`select upper(t.currency) as currency from public.redbark_transaction t join public.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id join public.user_redbark u on u.id=a.user_redbark_id and u."user"=a."user" where a."user"=${user} and t.user_redbark_id=${source.connectionId} and t.account_id=${source.accountId} and t.id=${source.transactionId} and a.deleted_at is null and t.deleted_at is null and t.status='posted' and t.amount>0`
+              >`select upper(t.currency) as currency from public.redbark_transaction t join public.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id join public.user_redbark u on u.id=a.user_redbark_id and u."user"=a."user" where a."user"=${user} and t.user_redbark_id=${source.connectionId} and t.account_id=${source.accountId} and t.id=${source.transactionId} and a.deleted_at is null and t.deleted_at is null and t.status='posted' and t.amount<>0`
             : await sql<
                   { currency: string | null }[]
               >`select currency from public.stripe_transaction where "user"=${user} and connection_id::text=${source.connectionId} and id=${source.transactionId} and status='available'`;

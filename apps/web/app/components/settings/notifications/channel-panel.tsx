@@ -61,6 +61,8 @@ export function ChannelPanel({
             "A daily reminder when planned bills fall within your chosen lead time. This does not confirm whether a bill has been paid.",
         large_purchase:
             "A daily heads-up for yesterday’s posted bank expenses above your chosen amount. Transfers are excluded.",
+        rent_overdue:
+            "A daily alert when matched, settled rent is short after its due date. Checks start from each agreement’s saved next due date and include matched refunds and reversals. Delayed feeds can change the result.",
     };
     return (
         <TabsContent value={channel} keepMounted onInvalidCapture={onInvalid}>

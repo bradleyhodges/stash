@@ -5,6 +5,7 @@ import {
 } from "@repo/database";
 import { readBudgetPlan } from "@repo/database/budget/read";
 import { planOccurrences } from "@repo/database/budget/schedule";
+import { readRentalPaymentStatuses } from "@repo/database/income/rental-payment-read";
 import { z } from "zod/v4";
 import { calendarParts, priorMonth } from "./digest";
 import { type Payload, payloadSchema } from "./message";
@@ -33,6 +34,17 @@ import {
     timeout,
 } from "./store";
 import { type DeliveryResult, deliver } from "./transport";
+
+async function hasOverdueRent(
+    user: string,
+    options: Parameters<typeof readRentalPaymentStatuses>[1],
+) {
+    const rentals = await readRentalPaymentStatuses(user, options);
+    if (rentals.some((rental) => rental.status === "overdue")) return true;
+    if (rentals.some((rental) => rental.status === "review"))
+        throw new Error("rent_requires_review");
+    return false;
+}
 
 /** Recheck opt-in at delivery time; calendar visibility does not control reminders. */
 async function hasUpcomingPayments(
@@ -200,6 +212,28 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
                     signal,
                 );
         }
+        const rentalChannels = selected("rent_overdue");
+        if (rentalChannels.length) {
+            const rentals = await readRentalPaymentStatuses(row.user, {
+                db,
+                now,
+                timezone: prefs.timezone,
+                signal,
+            });
+            if (rentals.some((rental) => rental.status === "overdue"))
+                await enqueue(
+                    row.user,
+                    "rent_overdue",
+                    `rent:${local.date}`,
+                    {
+                        title: "Rent payments to review",
+                        body: "Scheduled rent is not fully covered by matched, settled payments. Review the due dates, receipts and any reversals in Stash.",
+                        path: "/income?section=rental",
+                    },
+                    rentalChannels,
+                    signal,
+                );
+        }
         return true;
     } catch (error) {
         check(
@@ -232,6 +266,23 @@ async function deliverOne(signal: AbortSignal, now: Date) {
                 !prefs.config[channel].includes(row.event as EventType))
         ) {
             result = { status: "cancelled", code: "notifications_disabled" };
+        } else if (
+            row.event === "rent_overdue" &&
+            /^rent:(\d{4}-\d{2}-\d{2})(?::|$)/.exec(row.dedupe_key)?.[1] !==
+                calendarParts(now, prefs.config.timezone).date
+        ) {
+            // Today's scan owns today's reminder; old queued days must not arrive in a burst.
+            result = { status: "cancelled", code: "rent_reminder_expired" };
+        } else if (
+            row.event === "rent_overdue" &&
+            !(await hasOverdueRent(row.user, {
+                db,
+                now,
+                timezone: prefs.config.timezone,
+                signal,
+            }))
+        ) {
+            result = { status: "cancelled", code: "rent_no_longer_overdue" };
         } else if (
             row.event === "bill_due" &&
             !(await hasUpcomingPayments(
@@ -302,7 +353,13 @@ async function deliverOne(signal: AbortSignal, now: Date) {
     } catch {
         result = signal.aborted
             ? { status: "pending", code: "delivery_deferred", retrySeconds: 60 }
-            : { status: "failed", code: "delivery_configuration_invalid" };
+            : row.event === "rent_overdue"
+              ? {
+                    status: "pending",
+                    code: "rent_status_unavailable",
+                    retrySeconds: 300,
+                }
+              : { status: "failed", code: "delivery_configuration_invalid" };
     }
     if (!row.lease_token) throw new Error("notification_lease_missing");
     await finishDelivery({

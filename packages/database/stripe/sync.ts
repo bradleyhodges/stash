@@ -81,7 +81,7 @@ export async function syncStripe(
                 cursor = page.cursor;
                 if (i === (options.maxPages ?? 2) - 1) remaining = true;
             }
-            // New-page progress is durable before one bounded old-pending refresh.
+            // Refresh one pending entry or historical refund missing its charge link per run.
             // A slow or broken historical entry must never starve incoming receipts.
             const pending = await store.pending(claim.id);
             for (const id of pending.slice(0, 1)) {

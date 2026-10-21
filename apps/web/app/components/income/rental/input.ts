@@ -15,7 +15,13 @@ export function readRental(form: FormData): RentalInput {
         startDate: fieldText(form, "startDate"),
         endDate: optionalText(form, "endDate"),
         nextDue: fieldText(form, "nextDue"),
+        paymentStartDate:
+            fieldText(form, "paymentStartDate") || fieldText(form, "nextDue"),
         linkedAccountId: optionalText(form, "linkedAccountId"),
+        paymentProvider: fieldText(
+            form,
+            "paymentProvider",
+        ) as RentalInput["paymentProvider"],
     };
 }
 

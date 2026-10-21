@@ -13,6 +13,8 @@ interface PeriodFiltersProps {
     dates: { from: string; to: string };
     provider: "bank" | "stripe";
     mode: "live" | "test";
+    bankView: "receipts" | "debits";
+    onBankViewChange: (value: "receipts" | "debits") => void;
     onPeriodChange: (value: ReceiptPeriod) => void;
     onProviderChange: (value: "bank" | "stripe") => void;
     onModeChange: (value: "live" | "test") => void;
@@ -23,6 +25,8 @@ export function PeriodFilters({
     dates,
     provider,
     mode,
+    bankView,
+    onBankViewChange,
     onPeriodChange,
     onProviderChange,
     onModeChange,
@@ -66,6 +70,22 @@ export function PeriodFilters({
                     >
                         <option value="live">Live payments</option>
                         <option value="test">Test payments</option>
+                    </SelectField>
+                )}
+                {provider === "bank" && (
+                    <SelectField
+                        label="Bank transactions"
+                        value={bankView}
+                        onValueChange={(value) =>
+                            onBankViewChange(value as typeof bankView)
+                        }
+                    >
+                        <option value="receipts">
+                            Deposits and matched reversals
+                        </option>
+                        <option value="debits">
+                            Debits to review for reversals
+                        </option>
                     </SelectField>
                 )}
             </div>

@@ -3,12 +3,18 @@ import { z } from "zod/v4";
 
 export const channels = ["email", "push", "discord", "sms"] as const;
 export type Channel = (typeof channels)[number];
-export const events = ["monthly_digest", "bill_due", "large_purchase"] as const;
+export const events = [
+    "monthly_digest",
+    "bill_due",
+    "large_purchase",
+    "rent_overdue",
+] as const;
 export type EventType = (typeof events)[number];
 export const eventLabels: Record<EventType, string> = {
     monthly_digest: "Monthly digest",
     bill_due: "Upcoming bills",
     large_purchase: "Large purchases",
+    rent_overdue: "Missed rent",
 };
 const timezone = z
     .string()
@@ -108,7 +114,7 @@ export const settingsSchema = z.strictObject({
 export type ApplicationSettings = z.infer<typeof settingsSchema>;
 const selection = z
     .array(z.enum(events))
-    .max(3)
+    .max(events.length)
     .refine((value) => new Set(value).size === value.length)
     .default([]);
 export const preferencesSchema = z

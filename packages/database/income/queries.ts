@@ -118,6 +118,7 @@ export function employerReferences(
     db: SupabaseClient,
     user: string,
     ids: (string | null)[],
+    signal?: AbortSignal,
 ) {
     return incomeReferences(ids, (batch) =>
         db
@@ -125,6 +126,6 @@ export function employerReferences(
             .select(EMPLOYER_COLUMNS)
             .or(ownerOrShared(user))
             .in("id", batch)
-            .abortSignal(queryTimeout()),
+            .abortSignal(queryTimeout(signal)),
     );
 }

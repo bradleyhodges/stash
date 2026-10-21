@@ -155,6 +155,18 @@ export function RentalForm({
                 className="space-y-5"
             >
                 <FormSection title="Rent schedule">
+                    {rental?.paymentProvider && (
+                        <p className="text-kumo-subtle text-xs">
+                            Once the first tracked due date arrives, past rent
+                            terms stay fixed. For a rent change, end this
+                            agreement after its last due cycle and add a new
+                            agreement. Unpaid rent on an ended agreement is
+                            still tracked. Rules follow agreement dates; assign
+                            late payments to the ended agreement they cover.
+                            Overlapping advance payment windows need manual
+                            attribution.
+                        </p>
+                    )}
                     <RecurringAmount
                         name="amount"
                         label="Rent"
@@ -165,10 +177,11 @@ export function RentalForm({
                     <FormGrid>
                         <Field
                             name="nextDue"
-                            label="Next rent due"
+                            label="First tracked rent due"
                             type="date"
                             required
                             defaultValue={rental?.nextDue ?? today()}
+                            hint="Rent is due from this date, then repeats at the saved frequency. Start with the first cycle you want checked."
                         />
                         <CurrencyField value={rental?.currency} />
                     </FormGrid>
@@ -177,6 +190,28 @@ export function RentalForm({
                     title="Receiving account"
                     description="Link the account that receives rent to help match incoming payments."
                 >
+                    <SelectField
+                        name="paymentProvider"
+                        label="Track payments from"
+                        defaultValue={
+                            rental ? (rental.paymentProvider ?? "") : "bank"
+                        }
+                        required
+                        help="Choose one source so a Stripe payment and its bank payout are counted once. Use matching rules or assign received payments to this agreement."
+                    >
+                        <option value="" disabled>
+                            Choose a payment source
+                        </option>
+                        <option value="bank">Bank transactions</option>
+                        <option value="stripe">Stripe payments</option>
+                    </SelectField>
+                    <Field
+                        name="paymentStartDate"
+                        label="Include payments received from"
+                        type="date"
+                        defaultValue={rental?.paymentStartDate ?? ""}
+                        hint="Leave blank to start on the first tracked due date. Set an earlier date to include rent paid in advance. Only include payments that cover the tracked rent cycles."
+                    />
                     <AccountField
                         state={state}
                         value={rental?.linkedAccountId}

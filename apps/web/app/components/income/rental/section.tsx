@@ -11,6 +11,11 @@ import {
     RecordListValue,
 } from "../../wealth/shared/record-list";
 import { TextLink } from "../../wealth/shared/text-link";
+import {
+    RentalPaymentDetails,
+    RentalPaymentLoadState,
+    useRentalPayments,
+} from "./payment-status";
 import { RentalActions } from "./rental-actions";
 import { RentalForm } from "./rental-form";
 
@@ -30,12 +35,30 @@ export function RentalSection({
     state: IncomeState;
     heading: ReactNode;
 }) {
+    const payments = useRentalPayments(
+        state.rentals.map((rental) => rental.id),
+    );
     return (
         <section className="space-y-6">
             <header className="flex flex-wrap items-center justify-between gap-3 [&_h2]:font-bold [&_h2]:text-lg">
                 {heading}
                 <RentalForm state={state} />
             </header>
+            {state.rentals.length > 0 && (!payments.data || payments.error) && (
+                <RentalPaymentLoadState
+                    error={payments.error}
+                    retry={() => void payments.refetch()}
+                />
+            )}
+            {state.rentals.length > 0 && (
+                <p className="text-kumo-subtle text-sm">
+                    Track matched rent below.{" "}
+                    <TextLink href="/settings/notifications">
+                        Choose missed rent alerts
+                    </TextLink>
+                    .
+                </p>
+            )}
             {state.rentals.length ? (
                 <RecordList
                     label="Rental agreements"
@@ -62,6 +85,21 @@ export function RentalSection({
                                     {rental.endDate &&
                                         ` to ${dateLabel(rental.endDate)}`}
                                 </p>
+                                {!payments.error &&
+                                    payments.data?.statuses
+                                        .filter(
+                                            (status) =>
+                                                status.rentalId === rental.id,
+                                        )
+                                        .map((status) => (
+                                            <RentalPaymentDetails
+                                                key={status.rentalId}
+                                                status={status}
+                                                timezone={
+                                                    payments.data.timezone
+                                                }
+                                            />
+                                        ))}
                             </div>
                             <RecordListDetails>
                                 <RecordListValue label="Property">

@@ -112,12 +112,22 @@ export function useIncomeReceipts(
     provider: "bank" | "stripe",
     page = 1,
     mode: "live" | "test" = "live",
+    bankView: "receipts" | "debits" = "receipts",
 ) {
     return useQuery({
-        queryKey: ["income", "receipts", from, to, provider, page, mode],
+        queryKey: [
+            "income",
+            "receipts",
+            from,
+            to,
+            provider,
+            page,
+            mode,
+            bankView,
+        ],
         queryFn: ({ signal }) =>
             read<IncomeReceipts>(
-                `/api/income?view=receipts&from=${from}&to=${to}&provider=${provider}&mode=${mode}&page=${page}&limit=50`,
+                `/api/income?view=receipts&from=${from}&to=${to}&provider=${provider}&mode=${mode}&bankView=${bankView}&page=${page}&limit=50`,
                 signal,
             ),
         staleTime: 30_000,

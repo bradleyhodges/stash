@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
     configuration: vi.fn(),
     preference: vi.fn(),
     readBudgetPlan: vi.fn(),
+    readRentalPaymentStatuses: vi.fn(),
     claimSchedule: vi.fn(),
     claimDelivery: vi.fn(),
     enqueueNotification: vi.fn(),
@@ -19,6 +20,9 @@ vi.mock("@repo/database", () => ({
 }));
 vi.mock("@repo/database/budget/read", () => ({
     readBudgetPlan: mocks.readBudgetPlan,
+}));
+vi.mock("@repo/database/income/rental-payment-read", () => ({
+    readRentalPaymentStatuses: mocks.readRentalPaymentStatuses,
 }));
 vi.mock("@repo/notifications/repository/delivery", () => ({
     claimSchedule: mocks.claimSchedule,
@@ -42,6 +46,156 @@ import {
     settingsSchema,
 } from "@repo/notifications/schemas";
 import { runNotifications } from "@repo/notifications/worker";
+
+describe("missed rent notifications", () => {
+    function queuedRent(key = "rent:2026-10-14") {
+        mocks.claimDelivery.mockResolvedValueOnce({
+            id: "delivery",
+            user: "owner",
+            channel: "email",
+            event: "rent_overdue",
+            dedupe_key: key,
+            payload: {
+                title: "Rent payments to review",
+                body: "Review rent",
+                path: "/income?section=rental",
+            },
+            device_id: null,
+            lease_token: "lease",
+            attempts: 1,
+        });
+    }
+    it("requires an explicit channel opt-in", async () => {
+        schedule({ email: [] });
+        mocks.readRentalPaymentStatuses.mockResolvedValue([
+            { status: "overdue" },
+        ]);
+        await runNotifications(signal(), now);
+        expect(mocks.readRentalPaymentStatuses).not.toHaveBeenCalled();
+        expect(mocks.enqueueNotification).not.toHaveBeenCalled();
+    });
+    it("uses one daily key and catches older outstanding rent", async () => {
+        schedule({ email: ["rent_overdue"] });
+        mocks.readRentalPaymentStatuses.mockResolvedValue([
+            { status: "overdue", oldestUnpaidDue: "2024-01-01" },
+        ]);
+        await runNotifications(signal(), now);
+        expect(mocks.enqueueNotification).toHaveBeenCalledWith(
+            expect.objectContaining({
+                user: "owner",
+                event: "rent_overdue",
+                key: "rent:2026-10-14",
+                channel: "email",
+                payload: expect.objectContaining({
+                    path: "/income?section=rental",
+                }),
+            }),
+        );
+        expect(mocks.readRentalPaymentStatuses).toHaveBeenCalledWith(
+            "owner",
+            expect.objectContaining({
+                now,
+                timezone: "Australia/Perth",
+                signal: expect.any(AbortSignal),
+            }),
+        );
+    });
+    it.each(["current", "setup_required", "review"])(
+        "does not send while reconciliation is %s",
+        async (status) => {
+            schedule({ email: ["rent_overdue"] });
+            mocks.readRentalPaymentStatuses.mockResolvedValue([{ status }]);
+            await runNotifications(signal(), now);
+            expect(mocks.enqueueNotification).not.toHaveBeenCalled();
+        },
+    );
+    it("cancels a queued reminder after rent is paid or tracking is removed", async () => {
+        settings({ email: ["rent_overdue"] });
+        queuedRent();
+        await runNotifications(signal(), now);
+        expect(mocks.deliver).not.toHaveBeenCalled();
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({
+                status: "cancelled",
+                code: "rent_no_longer_overdue",
+            }),
+        );
+    });
+    it("rechecks current personal timezone before sending an overdue reminder", async () => {
+        settings({ email: ["rent_overdue"], timezone: "Pacific/Honolulu" });
+        queuedRent("rent:2026-10-13");
+        mocks.readRentalPaymentStatuses.mockResolvedValue([
+            { status: "overdue" },
+        ]);
+        expect((await runNotifications(signal(), now)).accepted).toBe(1);
+        expect(mocks.readRentalPaymentStatuses).toHaveBeenCalledWith(
+            "owner",
+            expect.objectContaining({ timezone: "Pacific/Honolulu" }),
+        );
+    });
+    it.each([
+        "rent:2026-10-13",
+        "rent:2026-10-13:device",
+        "rent:2026-10-15",
+        "invalid",
+    ])("cancels reminders outside the current local day (%s)", async (key) => {
+        settings({ email: ["rent_overdue"] });
+        queuedRent(key);
+        mocks.readRentalPaymentStatuses.mockResolvedValue([
+            { status: "overdue" },
+        ]);
+        await runNotifications(signal(), now);
+        expect(mocks.deliver).not.toHaveBeenCalled();
+        expect(mocks.readRentalPaymentStatuses).not.toHaveBeenCalled();
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({
+                status: "cancelled",
+                code: "rent_reminder_expired",
+            }),
+        );
+    });
+    it("defers delivery on a failed rent read and does not send stale claims", async () => {
+        settings({ email: ["rent_overdue"] });
+        queuedRent();
+        mocks.readRentalPaymentStatuses.mockRejectedValue(
+            new Error("database_unavailable"),
+        );
+        await runNotifications(signal(), now);
+        expect(mocks.deliver).not.toHaveBeenCalled();
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({
+                status: "pending",
+                code: "rent_status_unavailable",
+                retrySeconds: 300,
+            }),
+        );
+    });
+    it("defers an already queued reminder while a source sync or reversal needs review", async () => {
+        settings({ email: ["rent_overdue"] });
+        queuedRent();
+        mocks.readRentalPaymentStatuses.mockResolvedValue([
+            { status: "review", overdue: 500 },
+        ]);
+        await runNotifications(signal(), now);
+        expect(mocks.deliver).not.toHaveBeenCalled();
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({
+                status: "pending",
+                code: "rent_status_unavailable",
+                retrySeconds: 300,
+            }),
+        );
+    });
+    it("keeps scheduler failures visible and queues nothing after a failed read", async () => {
+        schedule({ email: ["rent_overdue"] });
+        mocks.readRentalPaymentStatuses.mockRejectedValue(
+            new Error("database_unavailable"),
+        );
+        const result = await runNotifications(signal(), now);
+        expect(result.failed).toBe(1);
+        expect(mocks.enqueueNotification).not.toHaveBeenCalled();
+    });
+});
 
 const now = new Date("2026-10-14T02:00:00Z");
 const signal = () => new AbortController().signal;
@@ -121,6 +275,7 @@ beforeEach(() => {
     mocks.claimSchedule.mockResolvedValue(null);
     mocks.claimDelivery.mockResolvedValue(null);
     mocks.readBudgetPlan.mockResolvedValue({ entries: [entry()] });
+    mocks.readRentalPaymentStatuses.mockResolvedValue([]);
     mocks.deliver.mockResolvedValue({ status: "accepted", provider: "test" });
     mocks.from.mockImplementation((table: string) => {
         const query = {
@@ -150,19 +305,19 @@ beforeEach(() => {
 });
 
 describe("upcoming payment scheduling", () => {
-    it.each([
-        undefined,
-        false,
-    ])("requires explicit opt-in, including legacy items (%s)", async (notifyUpcomingPayments) => {
-        schedule();
-        mocks.readBudgetPlan.mockResolvedValue({
-            entries: [entry({ notifyUpcomingPayments })],
-        });
+    it.each([undefined, false])(
+        "requires explicit opt-in, including legacy items (%s)",
+        async (notifyUpcomingPayments) => {
+            schedule();
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [entry({ notifyUpcomingPayments })],
+            });
 
-        await runNotifications(signal(), now);
+            await runNotifications(signal(), now);
 
-        expect(mocks.enqueueNotification).not.toHaveBeenCalled();
-    });
+            expect(mocks.enqueueNotification).not.toHaveBeenCalled();
+        },
+    );
 
     it("can remind for an opted-in expense hidden from the bills calendar", async () => {
         schedule();
@@ -256,35 +411,35 @@ describe("upcoming payment scheduling", () => {
         { day: 14, expected: 1 },
         { day: 16, expected: 1 },
         { day: 17, expected: 0 },
-    ])("uses the inclusive local-date lead window for day $day", async ({
-        day,
-        expected,
-    }) => {
-        schedule({ billLeadDays: 2, timezone: "Pacific/Honolulu" });
-        mocks.readBudgetPlan.mockResolvedValue({
-            entries: [
-                entry({
-                    notifyUpcomingPayments: true,
-                    schedule: {
-                        kind: "monthly",
-                        anchor: `2026-10-${day}`,
-                        months: 1,
-                        days: [day],
-                    },
-                }),
-            ],
-        });
+    ])(
+        "uses the inclusive local-date lead window for day $day",
+        async ({ day, expected }) => {
+            schedule({ billLeadDays: 2, timezone: "Pacific/Honolulu" });
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [
+                    entry({
+                        notifyUpcomingPayments: true,
+                        schedule: {
+                            kind: "monthly",
+                            anchor: `2026-10-${day}`,
+                            months: 1,
+                            days: [day],
+                        },
+                    }),
+                ],
+            });
 
-        await runNotifications(signal(), new Date("2026-10-15T08:00:00Z"));
+            await runNotifications(signal(), new Date("2026-10-15T08:00:00Z"));
 
-        expect(mocks.readBudgetPlan).toHaveBeenCalledWith(
-            "owner",
-            "2026-10-14",
-            expect.anything(),
-            expect.any(AbortSignal),
-        );
-        expect(mocks.enqueueNotification).toHaveBeenCalledTimes(expected);
-    });
+            expect(mocks.readBudgetPlan).toHaveBeenCalledWith(
+                "owner",
+                "2026-10-14",
+                expect.anything(),
+                expect.any(AbortSignal),
+            );
+            expect(mocks.enqueueNotification).toHaveBeenCalledTimes(expected);
+        },
+    );
 
     it("honours a same-day reminder preference", async () => {
         schedule({ billLeadDays: 0 });
@@ -315,30 +470,30 @@ describe("queued upcoming payment reminders", () => {
         expect(result).toMatchObject({ processed: 1, accepted: 0, failed: 1 });
     });
 
-    it.each([
-        undefined,
-        false,
-    ])("cancels a queued reminder after its item opts out (%s)", async (notifyUpcomingPayments) => {
-        queuedBill();
-        mocks.readBudgetPlan.mockResolvedValue({
-            entries: [entry({ notifyUpcomingPayments })],
-        });
+    it.each([undefined, false])(
+        "cancels a queued reminder after its item opts out (%s)",
+        async (notifyUpcomingPayments) => {
+            queuedBill();
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [entry({ notifyUpcomingPayments })],
+            });
 
-        const result = await runNotifications(signal(), now);
+            const result = await runNotifications(signal(), now);
 
-        expect(mocks.deliver).not.toHaveBeenCalled();
-        expect(mocks.finishDelivery).toHaveBeenCalledWith(
-            expect.objectContaining({
-                status: "cancelled",
-                code: "bill_reminders_disabled",
-            }),
-        );
-        expect(result).toMatchObject({
-            processed: 1,
-            accepted: 0,
-            failed: 0,
-        });
-    });
+            expect(mocks.deliver).not.toHaveBeenCalled();
+            expect(mocks.finishDelivery).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    status: "cancelled",
+                    code: "bill_reminders_disabled",
+                }),
+            );
+            expect(result).toMatchObject({
+                processed: 1,
+                accepted: 0,
+                failed: 0,
+            });
+        },
+    );
 
     it("rechecks the current reminder window before delivery", async () => {
         queuedBill();
@@ -382,28 +537,28 @@ describe("queued upcoming payment reminders", () => {
         expect(result.accepted).toBe(1);
     });
 
-    it.each([
-        "personal",
-        "application",
-    ])("cancels queued reminders when %s channel settings are disabled", async (setting) => {
-        queuedBill();
-        settings(
-            setting === "personal" ? { email: [] } : {},
-            setting === "application" ? { emailEnabled: false } : {},
-        );
-        mocks.readBudgetPlan.mockResolvedValue({
-            entries: [entry({ notifyUpcomingPayments: true })],
-        });
+    it.each(["personal", "application"])(
+        "cancels queued reminders when %s channel settings are disabled",
+        async (setting) => {
+            queuedBill();
+            settings(
+                setting === "personal" ? { email: [] } : {},
+                setting === "application" ? { emailEnabled: false } : {},
+            );
+            mocks.readBudgetPlan.mockResolvedValue({
+                entries: [entry({ notifyUpcomingPayments: true })],
+            });
 
-        await runNotifications(signal(), now);
+            await runNotifications(signal(), now);
 
-        expect(mocks.deliver).not.toHaveBeenCalled();
-        expect(mocks.readBudgetPlan).not.toHaveBeenCalled();
-        expect(mocks.finishDelivery).toHaveBeenCalledWith(
-            expect.objectContaining({
-                status: "cancelled",
-                code: "notifications_disabled",
-            }),
-        );
-    });
+            expect(mocks.deliver).not.toHaveBeenCalled();
+            expect(mocks.readBudgetPlan).not.toHaveBeenCalled();
+            expect(mocks.finishDelivery).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    status: "cancelled",
+                    code: "notifications_disabled",
+                }),
+            );
+        },
+    );
 });

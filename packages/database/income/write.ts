@@ -1,11 +1,14 @@
 import "server-only";
 import { DomainError } from "../query";
+import type { SqlRow } from "../transaction";
 import {
     inTransaction,
     lockOwner,
     requireRow,
     type Transaction,
 } from "../transaction";
+import { rentalDto } from "./dto";
+import { assertRentalScheduleUpdate } from "./rental-schedule";
 import { incomeCommandSchema } from "./schemas";
 import type { EmployerInput, IncomeCommand } from "./types";
 import {
@@ -144,6 +147,24 @@ async function dispatch(
         case "rental.create":
         case "rental.update": {
             const r = c.rental;
+            if (c.action === "rental.update") {
+                const previous = requireRow(
+                    await sql<(SqlRow<"rental_income"> & { today: string })[]>`
+                    select r.*,(current_timestamp at time zone coalesce(
+                        (select config->>'timezone' from public.notification_preference where "user"=${user}),
+                        'Australia/Perth'))::date::text as today
+                    from public.rental_income r where r.id=${c.id} and r."user"=${user} and r.deleted_at is null for update`,
+                    "Income record is unavailable",
+                );
+                assertRentalScheduleUpdate(
+                    rentalDto(
+                        { ...previous, amount: Number(previous.amount) },
+                        "Property",
+                    ),
+                    r,
+                    previous.today,
+                );
+            }
             requireRow(
                 await sql`select id from public.property where id=${r.propertyId} and "user"=${user} and deleted_at is null and currency=${r.currency}`,
                 "Property is unavailable or uses another currency",
@@ -158,7 +179,13 @@ async function dispatch(
                 start_date: r.startDate,
                 end_date: r.endDate,
                 next_due: r.nextDue,
+                ...(r.paymentStartDate === undefined
+                    ? {}
+                    : { payment_start_date: r.paymentStartDate }),
                 linked_account: r.linkedAccountId,
+                ...(r.paymentProvider === undefined
+                    ? {}
+                    : { payment_provider: r.paymentProvider }),
             };
             return requireRow(
                 c.action === "rental.create"

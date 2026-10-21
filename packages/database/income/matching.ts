@@ -11,11 +11,13 @@ import type {
 export type ReceiptCandidate = Omit<
     IncomeReceipt,
     "classification" | "target" | "targetName" | "matchingRuleIds"
-> & { providerAccount: string };
+> & { providerAccount: string; relatedSource?: IncomeSource };
 export interface TargetDetails {
     currency: string;
     account: string | null;
     name: string | null;
+    matchFrom?: string;
+    matchThrough?: string;
 }
 export const targetKey = (type: string, id: string) =>
     JSON.stringify([type, id]);
@@ -66,6 +68,19 @@ export function matchesRule(rule: IncomeRule, receipt: ReceiptCandidate) {
             : (rule.field === "description" ? value.trim() : value) === pattern)
     );
 }
+/** Automatic agreement matching follows dated terms; manual assignments still support late arrears payments. */
+function acceptsRuleDate(
+    target: IncomeTarget,
+    receipt: ReceiptCandidate,
+    targets: Map<string, TargetDetails>,
+) {
+    if (target.type !== "rental") return true;
+    const details = targets.get(targetKey(target.type, target.id));
+    return (
+        (!details?.matchFrom || receipt.date >= details.matchFrom) &&
+        (!details?.matchThrough || receipt.date <= details.matchThrough)
+    );
+}
 /** Multiple matching rules remain ambiguous, even when they select the same destination. */
 export function classifyReceipt(
     candidate: ReceiptCandidate,
@@ -77,6 +92,7 @@ export function classifyReceipt(
         .filter(
             (r) =>
                 acceptsTarget(r.target, candidate, targets) &&
+                acceptsRuleDate(r.target, candidate, targets) &&
                 matchesRule(r, candidate),
         )
         .sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -86,7 +102,7 @@ export function classifyReceipt(
             ? assigned
             : null;
     const target = manual ?? (matches.length === 1 ? matches[0].target : null);
-    const { providerAccount, ...receipt } = candidate;
+    const { providerAccount, relatedSource, ...receipt } = candidate;
     return {
         ...receipt,
         target,
@@ -167,7 +183,10 @@ export function receiptTotals(
         }));
 }
 /** Provider dates are calendar dates or explicitly zoned timestamps; local timestamps are rejected. */
-export function receiptDate(value: string | null): string | null {
+export function receiptDate(
+    value: string | null,
+    timezone = "Australia/Perth",
+): string | null {
     if (!value) return null;
     if (z.iso.date().safeParse(value).success) return value;
     if (
@@ -178,5 +197,12 @@ export function receiptDate(value: string | null): string | null {
         !Number.isFinite(Date.parse(value))
     )
         return null;
-    return new Date(Date.parse(value) + 8 * 3600000).toISOString().slice(0, 10);
+    const parts = new Intl.DateTimeFormat("en", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(new Date(value));
+    const part = (type: string) => parts.find((p) => p.type === type)?.value;
+    return `${part("year")}-${part("month")}-${part("day")}`;
 }

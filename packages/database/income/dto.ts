@@ -92,7 +92,12 @@ export function rentalDto(r: RentalRow, propertyName: string): RentalIncome {
         startDate: r.start_date,
         endDate: r.end_date,
         nextDue: r.next_due,
+        paymentStartDate: r.payment_start_date ?? undefined,
         linkedAccountId: r.linked_account,
+        paymentProvider:
+            r.payment_provider === "stripe" || r.payment_provider === "bank"
+                ? r.payment_provider
+                : undefined,
     };
 }
 export function ruleDto(

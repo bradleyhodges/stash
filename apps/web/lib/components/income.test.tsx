@@ -1,3 +1,4 @@
+import { reconcileRentalPayments } from "@repo/database/income/rental-payments";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -11,6 +12,7 @@ import {
 } from "vitest";
 import { EmploymentForm } from "../../app/components/income/employment/employment-form";
 import { IncomePage } from "../../app/components/income/income-page";
+import { RentalPaymentDetails } from "../../app/components/income/rental/payment-status";
 import { RentalForm } from "../../app/components/income/rental/rental-form";
 import { AccountField } from "../../app/components/income/shared/account-field";
 import { TargetField } from "../../app/components/income/shared/target-field";
@@ -30,9 +32,19 @@ vi.mock("@repo/design-system/branding/stripe/logo@black.svg", () => ({
 const hooks = vi.hoisted(() => ({
     config: vi.fn(),
     receipts: vi.fn(),
+    rentalPayments: vi.fn(),
     save: vi.fn(),
     refetch: vi.fn(),
 }));
+vi.mock(
+    "../../app/components/income/rental/payment-status",
+    async (importOriginal) => ({
+        ...(await importOriginal<
+            typeof import("../../app/components/income/rental/payment-status")
+        >()),
+        useRentalPayments: hooks.rentalPayments,
+    }),
+);
 vi.mock("@/lib/income/client", () => ({
     useIncome: hooks.config,
     useIncomeReceipts: hooks.receipts,
@@ -138,6 +150,11 @@ beforeEach(() => {
     }));
     hooks.receipts.mockReturnValue({
         data: receipts,
+        error: null,
+        refetch: hooks.refetch,
+    });
+    hooks.rentalPayments.mockReturnValue({
+        data: { timezone: "Australia/Perth", statuses: [] },
         error: null,
         refetch: hooks.refetch,
     });
@@ -444,6 +461,7 @@ describe("Income composition", () => {
             "bank",
             1,
             "live",
+            "receipts",
         );
         expect(container.textContent).toContain("Incomplete");
         expect(container.textContent).not.toContain("$200.00");
@@ -455,6 +473,7 @@ describe("Income composition", () => {
             "stripe",
             1,
             "test",
+            "receipts",
         );
         await choose("Payment source", "Bank feeds");
         expect(hooks.receipts).toHaveBeenLastCalledWith(
@@ -463,6 +482,7 @@ describe("Income composition", () => {
             "bank",
             1,
             "live",
+            "receipts",
         );
         expect(select("Payment source").textContent).toContain("Bank feeds");
     });
@@ -506,6 +526,7 @@ describe("rental agreement tabs", () => {
         endDate: null,
         nextDue: "2026-10-20",
         linkedAccountId: null,
+        paymentProvider: "bank",
     };
 
     it("reports required fields on the unvisited payments tab", async () => {
@@ -527,12 +548,60 @@ describe("rental agreement tabs", () => {
         expect(payments?.textContent).toContain("1");
     });
 
+    it("requires existing agreements to explicitly choose a tracking source", async () => {
+        await act(async () =>
+            root.render(
+                <RentalForm
+                    state={incomeState()}
+                    rental={{ ...rental, paymentProvider: undefined }}
+                    initiallyOpen
+                    url={false}
+                />,
+            ),
+        );
+        await submitEmployment();
+        expect(hooks.save).not.toHaveBeenCalled();
+        await tabSection("Rent & payments");
+        expect(select("Track payments from").getAttribute("aria-invalid")).toBe(
+            "true",
+        );
+        await choose("Track payments from", "Stripe payments");
+        await submitEmployment();
+        expect(hooks.save).toHaveBeenCalledWith(
+            expect.objectContaining({
+                rental: expect.objectContaining({ paymentProvider: "stripe" }),
+            }),
+        );
+    });
+
+    it("explains overdue amounts and tracking dates in an expandable native control", async () => {
+        const status = reconcileRentalPayments(rental, [], "2026-10-21");
+        await act(async () =>
+            root.render(
+                <RentalPaymentDetails
+                    status={status}
+                    timezone="Australia/Perth"
+                />,
+            ),
+        );
+        expect(container.querySelector("summary")?.textContent).toContain(
+            "$550.00 overdue",
+        );
+        expect(container.textContent).toContain("Tracking from");
+        expect(container.textContent).toContain(
+            "No settled payments have been matched",
+        );
+        expect(
+            container.querySelector('a[href="/income?section=receipts"]'),
+        ).not.toBeNull();
+    });
+
     it("preserves hidden payment edits, confirms discard and submits both tabs", async () => {
         await act(async () =>
             root.render(
                 <RentalForm
                     state={incomeState()}
-                    rental={rental}
+                    rental={{ ...rental, paymentStartDate: "2026-10-15" }}
                     initiallyOpen
                     url={false}
                 />,
@@ -556,8 +625,37 @@ describe("rental agreement tabs", () => {
                     name: rental.name,
                     propertyId: rental.propertyId,
                     nextDue: rental.nextDue,
+                    paymentStartDate: "2026-10-15",
                 }),
             }),
+        );
+    });
+    it("explains advance payments and paused notifications when the cached source needs review", async () => {
+        const status = reconcileRentalPayments(
+            { ...rental, paymentStartDate: "2026-10-15" },
+            [],
+            "2026-10-21",
+        );
+        await act(async () =>
+            root.render(
+                <RentalPaymentDetails
+                    status={{
+                        ...status,
+                        status: "review",
+                        reviewReason:
+                            "The rent source needs a complete sync today.",
+                    }}
+                    timezone="Australia/Perth"
+                />,
+            ),
+        );
+        expect(container.querySelector("summary")?.textContent).toContain(
+            "need review",
+        );
+        expect(container.textContent).toContain("received from 15 Oct 2026");
+        expect(container.textContent).toContain("rent paid in advance");
+        expect(container.textContent).toContain(
+            "Missed-rent notifications are paused",
         );
     });
 

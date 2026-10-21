@@ -5,6 +5,7 @@ const identifier = z.string().min(1).max(255);
 const integer = z.number().int().safe();
 const source = z.object({
     id: identifier,
+    charge: z.union([identifier, z.object({ id: identifier })]).nullish(),
     customer: z.union([identifier, z.object({ id: identifier })]).nullish(),
     metadata: z
         .record(z.string().max(40), z.string().max(500))
@@ -43,6 +44,7 @@ export interface StripeCacheRow {
     reporting_category: string;
     description: string;
     source_id: string | null;
+    related_source_id?: string | null;
     customer_id: string | null;
     metadata: Record<string, string>;
 }
@@ -80,6 +82,10 @@ function shape(row: z.infer<typeof transaction>): StripeCacheRow {
         source_id:
             expanded?.id ??
             (typeof row.source === "string" ? row.source : null),
+        related_source_id:
+            typeof expanded?.charge === "string"
+                ? expanded.charge
+                : (expanded?.charge?.id ?? null),
         customer_id:
             typeof expanded?.customer === "string"
                 ? expanded.customer

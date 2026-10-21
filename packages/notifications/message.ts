@@ -12,6 +12,7 @@ export const payloadSchema = z.object({
         "/bills",
         "/budget",
         "/dashboard",
+        "/income?section=rental",
     ]),
     digest: digestSchema.optional(),
 });
