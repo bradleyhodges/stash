@@ -3,6 +3,7 @@ export class SettingsRequestError extends Error {
     constructor(
         message: string,
         readonly status: number,
+        readonly code?: "csrf_invalid",
     ) {
         super(message);
         this.name = "SettingsRequestError";
@@ -12,7 +13,8 @@ export class SettingsRequestError extends Error {
 export function settingsAccessDenied(error: unknown) {
     return (
         error instanceof SettingsRequestError &&
-        (error.status === 401 || error.status === 403)
+        (error.status === 401 ||
+            (error.status === 403 && error.code !== "csrf_invalid"))
     );
 }
 
@@ -30,7 +32,14 @@ export async function settingsResponse<T>(
             typeof data.error === "string"
                 ? data.error
                 : fallback;
-        throw new SettingsRequestError(message, response.status);
+        const code =
+            data &&
+            typeof data === "object" &&
+            "code" in data &&
+            data.code === "csrf_invalid"
+                ? "csrf_invalid"
+                : undefined;
+        throw new SettingsRequestError(message, response.status, code);
     }
     if (data === undefined)
         throw new SettingsRequestError(fallback, response.status);

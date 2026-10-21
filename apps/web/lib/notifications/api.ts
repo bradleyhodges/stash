@@ -73,9 +73,12 @@ export function notificationRoute(admin: boolean) {
                         request.headers.get(PORTAL_CSRF_HEADER),
                     )
                 )
-                    throw new NotificationError(
-                        "Reload this page and try again",
-                        403,
+                    return NextResponse.json(
+                        {
+                            error: "Reload this page and try again",
+                            code: "csrf_invalid",
+                        },
+                        { status: 403, headers: privateHeaders },
                     );
                 const body = await readWealthJson(request);
                 if (admin) {

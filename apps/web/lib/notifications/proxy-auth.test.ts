@@ -1,0 +1,75 @@
+import { type NextFetchEvent, NextRequest, NextResponse } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { proxy } from "../../proxy";
+
+const auth = vi.hoisted(() => vi.fn());
+vi.mock("@repo/auth", () => ({ middleware: auth }));
+vi.mock("@repo/security/middleware", () => ({
+    noseconeOptions: {},
+    noseconeMiddleware: () => () =>
+        new Response(null, {
+            headers: { "X-Content-Type-Options": "nosniff" },
+        }),
+}));
+
+const event = {} as NextFetchEvent;
+beforeEach(() => auth.mockReset());
+
+describe("proxy authentication responses", () => {
+    it.each(["/api/admin/settings", "/api/notifications", "/api/income"])(
+        "returns a private JSON denial for %s instead of sign-in HTML",
+        async (path) => {
+            auth.mockResolvedValue(
+                NextResponse.redirect(
+                    "https://stash.test/auth?callbackUrl=test",
+                ),
+            );
+            const response = await proxy(
+                new NextRequest(`https://stash.test${path}`),
+                event,
+            );
+            expect(response).toBeInstanceOf(Response);
+            if (!(response instanceof Response))
+                throw new Error("Missing response");
+            expect(response.status).toBe(401);
+            expect(response.headers.get("location")).toBeNull();
+            expect(response.headers.get("cache-control")).toContain("no-store");
+            expect(response.headers.get("x-content-type-options")).toBe(
+                "nosniff",
+            );
+            expect(await response.json()).toEqual({
+                error: "Sign in to continue",
+            });
+        },
+    );
+    it("preserves page sign-in redirects and other auth redirects", async () => {
+        for (const [path, destination] of [
+            ["/settings/application", "/auth"],
+            ["/api/auth/callback/credentials", "/dashboard"],
+            ["/api/admin/settings", "/api/auth/error?error=Configuration"],
+        ]) {
+            auth.mockResolvedValue(
+                NextResponse.redirect(`https://stash.test${destination}`),
+            );
+            const response = await proxy(
+                new NextRequest(`https://stash.test${path}`),
+                event,
+            );
+            expect(response?.status).toBe(307);
+            expect(response?.headers.get("location")).toBe(
+                `https://stash.test${destination}`,
+            );
+        }
+    });
+    it("allows authorized API requests and public auth endpoints through", async () => {
+        auth.mockResolvedValue(undefined);
+        for (const path of ["/api/admin/settings", "/api/auth/session"]) {
+            const response = await proxy(
+                new NextRequest(`https://stash.test${path}`),
+                event,
+            );
+            expect(response?.status).toBe(200);
+            expect(response?.headers.get("x-middleware-next")).toBe("1");
+        }
+    });
+});

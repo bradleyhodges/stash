@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { settingsAccessDenied, settingsResponse } from "./settings-response";
 
 describe("settings response failures", () => {
+    it("keeps explicit CSRF failures separate from lost access", async () => {
+        const error = await settingsResponse(
+            Response.json(
+                { error: "Reload", code: "csrf_invalid" },
+                { status: 403 },
+            ),
+            "Unavailable",
+        ).catch((error: unknown) => error);
+        expect(settingsAccessDenied(error)).toBe(false);
+        expect(error).toMatchObject({ status: 403, code: "csrf_invalid" });
+    });
     it.each([401, 403])(
         "retains access denial %s even for an HTML proxy response",
         async (status) => {

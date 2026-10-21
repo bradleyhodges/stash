@@ -5,7 +5,11 @@ import type {
 } from "@repo/notifications/store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
-import { settingsResponse } from "./settings-response";
+import {
+    SettingsRequestError,
+    settingsAccessDenied,
+    settingsResponse,
+} from "./settings-response";
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(url, { signal, cache: "no-store" });
@@ -63,6 +67,20 @@ export function useSettingsMutation(admin = false) {
                     queryKey: ["application-settings"],
                 }),
             ]);
+        },
+        onError: async (error) => {
+            if (!settingsAccessDenied(error)) return;
+            const keys =
+                error instanceof SettingsRequestError && error.status === 401
+                    ? ["notifications", "application-settings"]
+                    : [admin ? "application-settings" : "notifications"];
+            // Reset clears protected drafts before rechecking access, including
+            // inactive pages. A failed recheck must not restore revoked data.
+            await Promise.all(
+                keys.map((key) =>
+                    queryClient.resetQueries({ queryKey: [key] }),
+                ),
+            );
         },
     });
 }

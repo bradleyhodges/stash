@@ -70,8 +70,33 @@ const applyPortalCsrfCookie = (
 const resolveResponse = (
     authResult: ProxyResult,
     securityResponse: Response,
+    request: NextRequest,
 ) => {
     if (authResult instanceof Response) {
+        const pathname = request.nextUrl.pathname;
+        const location = authResult.headers.get("location");
+        if (
+            pathname.startsWith("/api/") &&
+            !pathname.startsWith("/api/auth/") &&
+            authResult.status >= 300 &&
+            authResult.status < 400 &&
+            location
+        ) {
+            const redirect = new URL(location, request.url);
+            if (
+                redirect.origin === request.nextUrl.origin &&
+                redirect.pathname === "/auth"
+            ) {
+                // Fetch follows sign-in redirects to HTML, hiding the loss of access
+                // from clients that retain cached data after transient failures.
+                const response = NextResponse.json(
+                    { error: "Sign in to continue" },
+                    { status: 401 },
+                );
+                applyMissingHeaders(response, securityResponse);
+                return response;
+            }
+        }
         applyMissingHeaders(authResult, securityResponse);
         return authResult;
     }
@@ -129,7 +154,7 @@ export const proxy: NextProxy = async (request, event) => {
     }
 
     const response = await Promise.resolve(
-        resolveResponse(authResult, securityResponse),
+        resolveResponse(authResult, securityResponse, request),
     ).then(async (response) => {
         if (shouldApplyPrivateNoStore(request.nextUrl.pathname)) {
             applyPrivateNoStoreHeaders(response as NextResponse);
