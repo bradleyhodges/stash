@@ -16,6 +16,11 @@ const levels = {
     debug: "Debug",
 } as const;
 
+const timestampFormat = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "short",
+    timeStyle: "medium",
+});
+
 export function LogsPanel() {
     const logs = useApplicationLogs();
     return (
@@ -107,9 +112,9 @@ export function LogsPanel() {
                                             dateTime={entry.timestamp}
                                             className="text-kumo-subtle tabular-nums"
                                         >
-                                            {new Date(
-                                                entry.timestamp,
-                                            ).toLocaleString()}
+                                            {timestampFormat.format(
+                                                new Date(entry.timestamp),
+                                            )}
                                         </time>
                                     </div>
                                     <p className="break-words text-kumo-subtle">
