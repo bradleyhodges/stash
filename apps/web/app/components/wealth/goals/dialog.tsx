@@ -77,7 +77,7 @@ export function GoalDialog({
             <FormGrid>
                 <Field
                     name="targetDate"
-                    label="Target date (optional)"
+                    label="Target date"
                     type="date"
                     defaultValue={goal?.targetDate ?? ""}
                 />
