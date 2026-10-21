@@ -9,6 +9,7 @@ import { scenarioResult } from "../scenario-result";
 import { useFamilyBenefits } from "./use-family-benefits";
 
 export function useTaxScenario() {
+    const [resetRevision, setResetRevision] = useState(0);
     const [input, setInput] = useState<TaxPlanningInput>(
         INITIAL_TAX_PLANNING_INPUT,
     );
@@ -76,7 +77,9 @@ export function useTaxScenario() {
         estimate,
         rows,
         family,
+        resetRevision,
         reset: () => {
+            setResetRevision((current) => current + 1);
             setInput(INITIAL_TAX_PLANNING_INPUT);
             family.reset();
         },
