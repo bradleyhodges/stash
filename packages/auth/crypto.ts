@@ -13,7 +13,7 @@ const _hashPassword = async (password: string) => {
 
         // 2. Hash the password with the salt (Key length: 64 bytes)
         crypto.scrypt(password, salt, 64, (err, derivedKey) => {
-            if (err) reject(err);
+            if (err) return reject(err);
 
             // 3. Combine salt and hash into one string to store in the database
             resolve(`${salt}:${derivedKey.toString("hex")}`);
@@ -28,21 +28,26 @@ const _hashPassword = async (password: string) => {
  * @param {string} storedHash - The salt:hash string from the database
  * @returns {Promise<boolean>} True if valid, false otherwise
  */
-export const verifyPassword = async (password: string, storedHash: string) => {
-    return new Promise((resolve, reject) => {
-        // Split the stored string to extract the original salt and hash
-        const [salt, originalHash] = storedHash.split(":");
-
-        // Hash the incoming password using the exact same salt
+export const verifyPassword = async (
+    password: string,
+    storedHash: string,
+): Promise<boolean> => {
+    const [salt, originalHash, extra] = storedHash.split(":", 3);
+    // Reject missing or corrupt records before decoding hex, which otherwise truncates invalid input.
+    if (
+        !salt ||
+        originalHash?.length !== 128 ||
+        extra !== undefined ||
+        !/^[\da-f]+$/i.test(originalHash)
+    ) {
+        return false;
+    }
+    const expectedKey = Buffer.from(originalHash, "hex");
+    const derivedKey = await new Promise<Buffer>((resolve, reject) => {
         crypto.scrypt(password, salt, 64, (err, derivedKey) => {
-            if (err) reject(err);
-
-            // Use timingSafeEqual to protect against timing attacks
-            const match = crypto.timingSafeEqual(
-                Buffer.from(originalHash, "hex"),
-                derivedKey,
-            );
-            resolve(match);
+            if (err) return reject(err);
+            resolve(derivedKey);
         });
     });
+    return crypto.timingSafeEqual(expectedKey, derivedKey);
 };

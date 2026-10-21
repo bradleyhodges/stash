@@ -12,14 +12,24 @@ const AUTH_COOKIE_NAMES = [
     "next-auth.csrf-token",
     "__Host-next-auth.csrf-token",
 ];
+const SESSION_COOKIE_CHUNK = /^(?:__Secure-)?next-auth\.session-token\.\d+$/;
 
 export async function GET(request: NextRequest) {
     const response = NextResponse.redirect(
         new URL(SIGNOUT_REDIRECT_PATH, request.url),
     );
 
-    for (const cookieName of AUTH_COOKIE_NAMES) {
-        response.cookies.delete(cookieName);
+    const cookieNames = new Set(AUTH_COOKIE_NAMES);
+    for (const { name } of request.cookies.getAll()) {
+        if (SESSION_COOKIE_CHUNK.test(name)) cookieNames.add(name);
+    }
+    for (const name of cookieNames) {
+        // Prefixed cookies require Secure even when expiring them.
+        response.cookies.delete({
+            name,
+            path: "/",
+            secure: name.startsWith("__Secure-") || name.startsWith("__Host-"),
+        });
     }
 
     return response;
