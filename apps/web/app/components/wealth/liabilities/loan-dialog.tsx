@@ -34,6 +34,8 @@ export function LoanDialog({
     const selectedAccount = accounts.find(
         (account) => account.id === accountId,
     );
+    const loanCurrency =
+        loan?.currency ?? selectedAccount?.currency ?? currency ?? "AUD";
     const reset = () => {
         setAccountId(loan?.linkedAccountId ?? "");
         setBalanceSource(loan?.balanceSource ?? "manual");
@@ -71,7 +73,7 @@ export function LoanDialog({
             onSubmit={(form, requestId) => {
                 const liability = readLoan(
                     form,
-                    "AUD", // fieldText(form, "currency") ?? currency,
+                    loanCurrency,
                     fieldText(form, "linkedAccountId") || null,
                 );
                 return save(
@@ -101,7 +103,7 @@ export function LoanDialog({
                 bankBalance={selectedAccount?.balance}
                 bankTracking={balanceSource === "bank"}
                 accounts={accounts}
-                currency={currency}
+                currency={loanCurrency}
                 reset={reset}
                 accountId={accountId}
                 setAccountId={setAccountId}

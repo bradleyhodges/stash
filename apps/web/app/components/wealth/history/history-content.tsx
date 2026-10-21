@@ -5,7 +5,7 @@ import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Section, SectionContent } from "../shared/section";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { HistoryTable } from "./history-table";
@@ -66,6 +66,11 @@ export function HistoryContent({
                     <Section>
                         {headers[view]}
                         <SectionContent>
+                            <RefreshNotice
+                                error={query.error}
+                                isFetching={query.isFetching}
+                                retry={() => void query.refetch()}
+                            />
                             {data[view].length ? (
                                 <>
                                     <HistoryTable data={data} view={view} />

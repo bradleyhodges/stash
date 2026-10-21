@@ -6,7 +6,7 @@ import {
 } from "./property-cover";
 import { WealthAccessError } from "./security";
 
-/** Bound the stream even if Content-Length is missing or forged. */
+/** Bound bytes and elapsed read time, including stalled uploads and disconnected clients. */
 export async function readPropertyPhoto(request: Request) {
     const type = request.headers
         .get("content-type")
@@ -23,13 +23,30 @@ export async function readPropertyPhoto(request: Request) {
     if (!reader) throw new WealthAccessError("Choose a photo");
     const chunks: Uint8Array[] = [];
     let size = 0;
+    let interruption: WealthAccessError | null = null;
+    const interrupt = (message: string) => {
+        if (interruption) return;
+        interruption = new WealthAccessError(message, 408);
+        // Cancellation closes pending reads before the underlying source finishes cleanup.
+        void reader.cancel(interruption).catch(() => undefined);
+    };
+    const onAbort = () =>
+        interrupt("The upload was interrupted. Please try again.");
+    const deadline = setTimeout(
+        () => interrupt("The upload timed out. Please try again."),
+        30_000,
+    );
+    request.signal.addEventListener("abort", onAbort, { once: true });
+    if (request.signal.aborted) onAbort();
     try {
         while (true) {
             const chunk = await reader.read();
+            if (interruption) throw interruption;
             if (chunk.done) break;
             size += chunk.value.byteLength;
             if (size > PROPERTY_PHOTO_MAX_BYTES) {
-                await reader.cancel();
+                // A disconnected source may never finish its cleanup; reject the request now.
+                void reader.cancel().catch(() => undefined);
                 throw new WealthAccessError(
                     "Choose a photo smaller than 4 MB",
                     413,
@@ -38,6 +55,8 @@ export async function readPropertyPhoto(request: Request) {
             chunks.push(chunk.value);
         }
     } finally {
+        clearTimeout(deadline);
+        request.signal.removeEventListener("abort", onAbort);
         reader.releaseLock();
     }
     return normalizePropertyPhoto(Buffer.concat(chunks));

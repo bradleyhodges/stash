@@ -58,7 +58,9 @@ export function AssetValueSummary({ asset }: { asset: Asset }) {
                     <span>
                         {change === 0
                             ? "No change"
-                            : percent((change / asset.purchaseValue) * 100, 2)}
+                            : asset.purchaseValue > 0
+                              ? percent((change / asset.purchaseValue) * 100, 2)
+                              : "No purchase value"}
                     </span>
                 </div>
 

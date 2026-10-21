@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
 import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
-import { formSnapshot, useDiscardFeedback } from "./discard-feedback";
+import {
+    createFormChangeTracker,
+    formSnapshot,
+    useDiscardFeedback,
+} from "./discard-feedback";
 import { type FormValidation, focusFormError, useAppForm } from "./form-state";
 
 /** Own one editing session, including retries, navigation protection, and draft reset. */
@@ -46,7 +50,9 @@ export function useEntrySession({
     const openedInitially = useRef(false);
     const dismissed = useRef(false);
     const form = useRef<HTMLFormElement | null>(null);
-    const initialSnapshot = useRef<string | null>(null);
+    const formChanged = useRef<ReturnType<
+        typeof createFormChangeTracker
+    > | null>(null);
     const feedback = useDiscardFeedback();
     const isDirty = () =>
         !dismissed.current &&
@@ -57,9 +63,7 @@ export function useEntrySession({
                         (name) => appForm.methods.getFieldState(name).isDirty,
                     ) ||
                         (form.current &&
-                            initialSnapshot.current !== null &&
-                            formSnapshot(form.current) !==
-                                initialSnapshot.current))),
+                            formChanged.current?.(appForm.fields)))),
         );
     const begin = useCallback(() => {
         dismissed.current = false;
@@ -92,10 +96,10 @@ export function useEntrySession({
             form.current = node;
             readCurrency(node);
             if (!node) return;
-            initialSnapshot.current = formSnapshot(node);
+            formChanged.current = createFormChangeTracker(node);
             queueMicrotask(() => {
                 if (form.current === node)
-                    initialSnapshot.current = formSnapshot(node);
+                    formChanged.current = createFormChangeTracker(node);
             });
         },
         [readCurrency],

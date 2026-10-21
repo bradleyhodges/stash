@@ -1,12 +1,13 @@
 "use client";
 
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import { type ReactNode, useState } from "react";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealth } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
 import { today } from "../forms/values";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { GoalsList } from "./list";
@@ -36,6 +37,11 @@ export function GoalsController({
     const partial = data.pagination.goals.total > goals.length;
     return (
         <>
+            <RefreshNotice
+                error={query.error}
+                isFetching={query.isFetching}
+                retry={() => void query.refetch()}
+            />
             <Section>
                 <SectionHeader>{savingsHeading}</SectionHeader>
                 <SectionContent>
@@ -48,8 +54,22 @@ export function GoalsController({
                                 ? "Complete your budget"
                                 : `${money(plan.data.monthlyUnallocated)} / month`}
                     </p>
+                    {plan.error && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={plan.isFetching}
+                            onClick={() => void plan.refetch()}
+                        >
+                            {plan.isFetching
+                                ? "Updating budget plan…"
+                                : "Retry budget plan"}
+                        </Button>
+                    )}
                     <p className="text-kumo-subtle text-sm leading-6">
-                        {plan.data?.monthlyUnallocated !== null &&
+                        {!plan.error &&
+                        plan.data?.monthlyUnallocated !== null &&
                         (plan.data?.monthlyUnallocated ?? 0) < 0
                             ? "Your planned commitments currently exceed your income. Review the shortfall before setting new saving targets."
                             : "Income left after configured repayments, budget items and planned savings allocations. Include everyday spending first, then decide how to share this amount across your goals. This is not a separate allowance for each goal."}
@@ -80,7 +100,7 @@ export function GoalsController({
             )}
             <GoalsList
                 goals={goals}
-                plan={plan.data}
+                plan={plan.error ? undefined : plan.data}
                 asOf={asOf}
                 pagination={data.pagination.goals}
                 onPage={setPage}

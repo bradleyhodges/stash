@@ -13,7 +13,7 @@ import {
     IconHome,
     IconUser,
 } from "@tabler/icons-react";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useContext, useState } from "react";
 import {
     createLoanForm,
     linkLoanForm,
@@ -27,9 +27,9 @@ import type {
     Liability,
     LiabilityInput,
     LoanSyncedField,
-    WealthState,
 } from "@/lib/wealth/types";
 import { AccountSelectField } from "../forms/account-select-field";
+import { FormCurrency } from "./currency-context";
 import { Field } from "./field";
 import { FormGrid } from "./form-layout";
 import { MoneyField, NumberField } from "./number-field";
@@ -49,7 +49,7 @@ function useLoanFieldSession({
         ? loan.balanceSource === "bank"
         : Boolean(linkedAccountId),
     accounts,
-    currency = "AUD",
+    currency,
     reset,
     accountId,
     setAccountId,
@@ -64,13 +64,14 @@ function useLoanFieldSession({
     bankBalance?: number | null;
     bankTracking?: boolean;
     accounts: BankAccount[];
-    currency?: WealthState["reportingCurrency"];
+    currency?: string;
     reset: () => void;
     accountId: string;
     setAccountId: (value: string) => void;
     setBalanceSource: (value: string) => void;
     selectedAccount: BankAccount | null;
 }) {
+    const formCurrency = useContext(FormCurrency);
     const [state, setState] = useState(() =>
         createLoanForm(loan, { loanName: name, loanType: type }),
     );
@@ -87,9 +88,11 @@ function useLoanFieldSession({
     const values = loanFormValues(state);
     const available = availableLoanFields(bankTerms);
     const linkedBalance =
-        bankBalance === null || bankBalance === undefined
+        bankBalance === undefined
             ? (loan?.effectiveBalance ?? "")
-            : Math.max(0, -bankBalance);
+            : bankBalance === null
+              ? ""
+              : Math.max(0, -bankBalance);
     const change = (field: keyof typeof values, value: string) =>
         setState((current) => updateLoanField(current, field, value));
     const synced = (
@@ -123,7 +126,7 @@ function useLoanFieldSession({
         bankTracking,
         linkedBalance,
         accounts,
-        currency,
+        currency: currency ?? loan?.currency ?? formCurrency,
         reset,
         accountId,
         setAccountId,
@@ -143,7 +146,7 @@ function LoanAccountSelectField({
 }: {
     loan?: Liability;
     accounts: BankAccount[];
-    currency: WealthState["reportingCurrency"];
+    currency: string;
     reset: () => void;
     accountId: string;
     setAccountId: (value: string) => void;
@@ -154,14 +157,12 @@ function LoanAccountSelectField({
     // Get the unique institution names for the categories
     const groups = Array.from(
         new Set(accounts.map((account) => account.institution)),
-    )
-        // Remove duplicates
-        .filter((group) => group !== null);
+    );
 
     // Add the accounts for each institution into the institution group as child arrays with the institution name as the group label
     const groupedAccounts = groups.map((group) => ({
-        id: group,
-        name: group,
+        id: group ?? "",
+        name: group ?? "Other accounts",
         accounts: accounts
             .filter((account) => account.institution === group)
             // Sort the accounts by name
@@ -207,8 +208,8 @@ function LoanAccountSelectField({
             {groupedAccounts
                 ?.sort((a, b) => a.name.localeCompare(b.name))
                 ?.map((group, index) => (
-                    <>
-                        <SelectGroup key={group.id}>
+                    <Fragment key={group.id}>
+                        <SelectGroup>
                             <SelectLabel>{group.name}</SelectLabel>
 
                             {group.accounts.map((account) => (
@@ -221,7 +222,7 @@ function LoanAccountSelectField({
                                 <SelectSeparator />
                             )}
                         </SelectGroup>
-                    </>
+                    </Fragment>
                 ))}
         </AccountSelectField>
     );
@@ -372,6 +373,7 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
         setManualBalance,
         bankTracking,
         linkedBalance,
+        currency,
     } = form;
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
@@ -390,6 +392,7 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
                             : "Original amount borrowed",
                         { startBalance: values.startBalance },
                         <MoneyField
+                            currency={currency}
                             name="startBalance"
                             label={
                                 values.loanType === "credit"
@@ -408,6 +411,7 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
                     )}
 
                     <MoneyField
+                        currency={currency}
                         name={bankTracking ? "bankBalance" : "balance"}
                         label="Current balance owing"
                         help={
@@ -460,7 +464,6 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
                             <SelectField
                                 name="rateType"
                                 label="Rate type"
-                                required
                                 value={values.rateType}
                                 onValueChange={(value) =>
                                     change("rateType", value)
@@ -499,7 +502,7 @@ function LoanBalanceDetails({ form }: { form: LoanFieldSession }) {
 }
 
 function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
-    const { values, synced, change } = form;
+    const { values, synced, change, currency } = form;
     return (
         <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
             <h3 className="font-[650] text-[15px]">Repayments</h3>
@@ -530,6 +533,7 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                                     help="Percentage of the balance owing to repay each month."
                                 />
                                 <MoneyField
+                                    currency={currency}
                                     name="creditMinimumFloor"
                                     label="Baseline floor"
                                     required={false}
@@ -562,6 +566,7 @@ function LoanRepaymentDetails({ form }: { form: LoanFieldSession }) {
                                 frequency: values.frequency,
                             },
                             <RecurringAmount
+                                currency={currency}
                                 name="payment"
                                 label="Minimum payment"
                                 help="Enter the minimum repayment amount your lender requires you to pay each period. This is different to the amount you actually pay each period."

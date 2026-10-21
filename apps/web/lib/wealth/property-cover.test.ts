@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PROPERTY_PHOTO_MAX_BYTES, propertyPhotoError } from "./property-cover";
 
 vi.mock("server-only", () => ({}));
@@ -64,8 +64,49 @@ function fixture(path: string | null = oldPath) {
     return { query, storage };
 }
 beforeEach(() => vi.clearAllMocks());
+afterEach(() => vi.useRealTimers());
 
 describe("photo validation", () => {
+    it("stops stalled uploads at the read deadline and releases the stream", async () => {
+        vi.useFakeTimers();
+        const cancel = vi.fn();
+        const stream = new ReadableStream<Uint8Array>({ cancel });
+        const init: RequestInit & { duplex: string } = {
+            method: "PUT",
+            headers: { "content-type": "image/png" },
+            body: stream,
+            duplex: "half",
+        };
+        const pending = expect(
+            readPropertyPhoto(new Request("https://stash.test", init)),
+        ).rejects.toMatchObject({ status: 408 });
+        await vi.advanceTimersByTimeAsync(30_000);
+        await pending;
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(stream.locked).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+    it("cancels a pending body read when its client disconnects", async () => {
+        vi.useFakeTimers();
+        const abort = new AbortController();
+        const cancel = vi.fn();
+        const stream = new ReadableStream<Uint8Array>({ cancel });
+        const init: RequestInit & { duplex: string } = {
+            method: "PUT",
+            headers: { "content-type": "image/png" },
+            body: stream,
+            duplex: "half",
+            signal: abort.signal,
+        };
+        const pending = expect(
+            readPropertyPhoto(new Request("https://stash.test", init)),
+        ).rejects.toMatchObject({ status: 408 });
+        abort.abort();
+        await pending;
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(stream.locked).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+    });
     it("bounds types and size in the picker", () => {
         expect(
             propertyPhotoError({ type: "image/svg+xml", size: 50 }),
@@ -132,6 +173,36 @@ describe("photo validation", () => {
                 }),
             ),
         ).rejects.toMatchObject({ status: 415 });
+    });
+    it("rejects oversized streams without waiting for source cleanup", async () => {
+        vi.useFakeTimers();
+        const cancel = vi.fn(() => new Promise<void>(() => undefined));
+        const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.enqueue(
+                    new Uint8Array(PROPERTY_PHOTO_MAX_BYTES + 1),
+                );
+            },
+            cancel,
+        });
+        const init: RequestInit & { duplex: string } = {
+            method: "PUT",
+            headers: { "content-type": "image/png" },
+            body: stream,
+            duplex: "half",
+        };
+        let failure: unknown;
+        const result = readPropertyPhoto(
+            new Request("https://stash.test", init),
+        ).catch((error: unknown) => {
+            failure = error;
+        });
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(failure).toMatchObject({ status: 413 });
+        await result;
+        expect(cancel).toHaveBeenCalledOnce();
+        expect(stream.locked).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
 

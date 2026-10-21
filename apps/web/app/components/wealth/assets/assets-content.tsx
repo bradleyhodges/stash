@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { money } from "@/lib/wealth/format";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";
 import { useAssets } from "./assets-provider";
@@ -40,6 +40,11 @@ export function AssetsContent({ sectionHeader }: { sectionHeader: ReactNode }) {
                 />
             ) : (
                 <>
+                    <RefreshNotice
+                        error={query.error}
+                        isFetching={query.isFetching}
+                        retry={() => void query.refetch()}
+                    />
                     <Metrics
                         items={[
                             {

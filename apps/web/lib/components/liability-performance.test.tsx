@@ -130,6 +130,23 @@ it("submits all locked loan terms and requires the establishment date", async ()
         ) ?? container.querySelector("input[required]"),
     ).toBeTruthy();
 });
+it("keeps cached loan forecasts visible when their independent refresh fails", async () => {
+    query.error = new Error("Forecast refresh failed");
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(
+        container.querySelector('[aria-label="Loan performance"]'),
+    ).not.toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        "Showing your last loaded information",
+    );
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    const retry = [
+        ...container.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((item) => item.textContent?.trim() === "Retry update");
+    if (!retry) throw new Error("Missing forecast retry");
+    await act(async () => retry.click());
+    expect(query.refetch).toHaveBeenCalledOnce();
+});
 it("displays the bank balance without rewriting the stored manual balance", async () => {
     const loan = {
         ...performance.loans[0],
@@ -201,6 +218,41 @@ it("unlocks the current value, allows manual edits and resumes sync on relink", 
     expect(
         new FormData(element<HTMLFormElement>("form")).get("interestRate"),
     ).toBe("6.25");
+});
+it("keeps an explicitly unavailable bank balance empty instead of using the previous balance", async () => {
+    await act(async () =>
+        root.render(
+            <form>
+                <LoanFields
+                    {...accountControls}
+                    loan={{
+                        id: "loan",
+                        name: "Home loan",
+                        currency: "AUD",
+                        type: "mortgage",
+                        startBalance: 12000,
+                        effectiveBalance: 5000,
+                        currentBalance: 6000,
+                        interestRate: 0,
+                        minimumPayment: 500,
+                        frequency: "month",
+                        balanceSource: "bank",
+                        linkedAccountId: "account",
+                        bankObservedAt: null,
+                        bankFreshness: null,
+                    }}
+                    bankBalance={null}
+                    bankTracking
+                />
+            </form>,
+        ),
+    );
+    expect(element<HTMLInputElement>('input[name="bankBalance"]').value).toBe(
+        "",
+    );
+    expect(new FormData(element<HTMLFormElement>("form")).get("balance")).toBe(
+        "6000",
+    );
 });
 it("does not lose manual text while changing the linked account", async () => {
     await act(async () =>
@@ -282,4 +334,41 @@ it("includes increased balances when calculating portfolio progress", async () =
     await act(async () => root.render(<LiabilityMetrics />));
     expect(container.textContent).toContain("23.5%");
     expect(container.textContent).toContain("$4,000");
+});
+
+it("makes forecasts in every recorded currency reachable without combining them", async () => {
+    query.data = {
+        ...performance,
+        currencies: ["AUD", "USD"],
+        loans: [
+            ...performance.loans,
+            {
+                ...performance.loans[0],
+                id: "foreign",
+                name: "Foreign loan",
+                currency: "USD",
+                originalBalance: 10000,
+                currentBalance: 4000,
+            },
+        ],
+    };
+    await act(async () => root.render(<LiabilityMetrics />));
+    expect(container.textContent).toContain("$6,000");
+    expect(container.textContent).not.toContain("Foreign loan");
+    const label = [...container.querySelectorAll("label")].find(
+        (item) => item.textContent === "Chart currency",
+    );
+    const trigger = label?.htmlFor
+        ? document.getElementById(label.htmlFor)
+        : null;
+    if (!trigger) throw new Error("Missing chart currency selector");
+    await act(async () => trigger.click());
+    const option = [
+        ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find((item) => item.textContent === "USD");
+    if (!option) throw new Error("Missing USD forecasts");
+    await act(async () => option.click());
+    expect(container.textContent).toContain("Foreign loan");
+    expect(container.textContent).toMatch(/(?:US\$|USD\s*)4,000/);
+    expect(container.textContent).not.toContain("Home loan");
 });

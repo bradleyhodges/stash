@@ -3,7 +3,7 @@ import { Tabs } from "@repo/design-system/components/tabs";
 import type { ReactNode } from "react";
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { DistributionsTable } from "./distributions-table";
 import { HoldingsTable } from "./holdings-table";
@@ -33,6 +33,11 @@ export function InvestmentsContent({
                 />
             ) : (
                 <>
+                    <RefreshNotice
+                        error={query.error}
+                        isFetching={query.isFetching}
+                        retry={() => void query.refetch()}
+                    />
                     <InvestmentMetrics data={data} />
                     <Tabs
                         value={view}

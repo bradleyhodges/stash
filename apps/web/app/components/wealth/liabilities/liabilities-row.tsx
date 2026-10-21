@@ -5,6 +5,7 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLink } from "@tabler/icons-react";
+import Link from "@/lib/link";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import { FREQUENCY_LABELS_SINGULAR } from "@/lib/wealth/presentation";
 import type { Liability, WealthState } from "@/lib/wealth/types";
@@ -23,6 +24,15 @@ export function LiabilitiesRow({
     accounts: WealthState["accounts"];
     currency: WealthState["reportingCurrency"];
 }) {
+    const accountName =
+        accounts.find((account) => account.id === loan.linkedAccountId)?.name ??
+        "Linked account";
+    const balanceStatus =
+        loan.effectiveBalance === null
+            ? "Linked bank balance is unavailable."
+            : loan.bankObservedAt
+              ? `Bank balance last updated ${dateLabel(loan.bankObservedAt)}.${loan.bankFreshness === "stale" || loan.bankFreshness === "unavailable" ? " The bank feed may be out of date." : ""}`
+              : "Linked bank balance. The last update time is not recorded.";
     return (
         <div className="relative border-b border-b-kumo-line/60 last:border-0">
             <div
@@ -35,6 +45,9 @@ export function LiabilitiesRow({
                     <span className="wrap-break-word font-medium">
                         {loan.name}
                     </span>
+                    <span className="text-kumo-subtle text-sm xl:hidden">
+                        {money(loan.effectiveBalance, loan.currency)}
+                    </span>
                 </span>
 
                 <span className="hidden flex-row items-center gap-1 xl:flex">
@@ -44,23 +57,21 @@ export function LiabilitiesRow({
                         <Tooltip>
                             <TooltipTrigger
                                 render={
-                                    <span className="-my-2 inline-flex size-6 shrink-0 grow-0 cursor-help items-center justify-center rounded-full text-green-600 transition-colors hover:bg-green-500/20 hover:text-green-700">
+                                    <button
+                                        type="button"
+                                        aria-label={balanceStatus}
+                                        className="-my-2 inline-flex size-6 shrink-0 grow-0 cursor-help items-center justify-center rounded-full text-kumo-subtle transition-colors hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2"
+                                    >
                                         <IconLink
                                             stroke={2.5}
                                             className="size-4"
                                         />
-                                    </span>
+                                    </button>
                                 }
                             />
 
                             <TooltipContent className="max-w-50 text-center">
-                                <p>
-                                    Balance was updated from your linked account
-                                    on{" "}
-                                    <span className="font-semibold">
-                                        {dateLabel(loan.bankObservedAt)}
-                                    </span>
-                                </p>
+                                <p>{balanceStatus}</p>
                             </TooltipContent>
                         </Tooltip>
                     )}
@@ -82,7 +93,13 @@ export function LiabilitiesRow({
 
                 <span className="hidden font-medium xl:block">
                     {loan.linkedAccountId ? (
-                        <div className="flex max-w-fit grow-0 items-center gap-2">
+                        <Link
+                            naked
+                            href={`/transactions?account=${encodeURIComponent(loan.linkedAccountId)}`}
+                            prefetch={false}
+                            aria-label={`View transactions for ${accountName}`}
+                            className="flex max-w-fit grow-0 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
                             <div className="relative size-7 shrink-0 grow-0">
                                 <BankLogo
                                     src={loan.bankLogo}
@@ -103,12 +120,9 @@ export function LiabilitiesRow({
                             </div>
 
                             <span className="truncate text-ellipsis">
-                                {accounts.find(
-                                    (account) =>
-                                        account.id === loan.linkedAccountId,
-                                )?.name ?? "Linked account"}
+                                {accountName}
                             </span>
-                        </div>
+                        </Link>
                     ) : (
                         <span className="inline-flex items-center gap-1 text-ellipsis whitespace-nowrap text-kumo-subtle text-xstruncate">
                             No linked account

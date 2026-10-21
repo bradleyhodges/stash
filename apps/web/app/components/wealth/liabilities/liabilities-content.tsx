@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { LoadState } from "../shared/load-state";
+import { LoadState, RefreshNotice } from "../shared/load-state";
 import { LiabilityMetrics } from "./liabilities-metrics";
 import { useLiabilities } from "./liabilities-provider";
 import { LiabilitiesTable } from "./liabilities-table";
@@ -27,6 +27,11 @@ export function LiabilitiesContent({
                 />
             ) : (
                 <>
+                    <RefreshNotice
+                        error={query.error}
+                        isFetching={query.isFetching}
+                        retry={() => void query.refetch()}
+                    />
                     <LiabilitiesTable
                         rows={data.liabilities}
                         pagination={data.pagination.liabilities}

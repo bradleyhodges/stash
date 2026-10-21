@@ -81,13 +81,17 @@ function formData() {
     return new FormData(form);
 }
 async function chooseAccount(label: string) {
-    const trigger =
-        container.querySelector<HTMLButtonElement>("[role=combobox]");
+    const labelElement = [...container.querySelectorAll("label")].find(
+        (element) => element.textContent === "Linked loan account",
+    );
+    const trigger = labelElement?.htmlFor
+        ? document.getElementById(labelElement.htmlFor)
+        : null;
     if (!trigger) throw new Error("Missing account selector");
     await act(async () => trigger.click());
     const option = [
         ...document.querySelectorAll<HTMLElement>("[role=option]"),
-    ].find((item) => item.textContent === `${label} (AUD)`);
+    ].find((item) => item.textContent === label);
     if (!option) throw new Error(`Missing account option: ${label}`);
     await act(async () => option.click());
 }
@@ -104,17 +108,18 @@ it("fills available card details through the real account selector, leaving unkn
         linkedAccountId: "card",
         balanceSource: "bank",
         syncedFields: '["interestRate"]',
-        currency: "AUD",
+        creditMinimumPercentage: "3",
+        creditMinimumFloor: "40",
     });
-    for (const field of [
-        "startBalance",
-        "startDate",
-        "payment",
-        "nextPaymentDate",
-    ])
+    for (const field of ["startBalance", "startDate", "nextPaymentDate"])
         expect(data.get(field)).toBe("");
     expect(() => readLoan(data, "AUD", card.id)).toThrow(
         "Enter a valid start balance.",
+    );
+    expect(data.has("payment")).toBe(false);
+    data.set("creditMinimumPercentage", "");
+    expect(() => readLoan(data, "AUD", card.id)).toThrow(
+        "Enter a valid credit minimum percentage.",
     );
 });
 
@@ -126,6 +131,7 @@ it("fills the complete lender schedule and clears it when switching to an accoun
     expect(readLoan(formData(), "AUD", mortgage.id)).toMatchObject({
         name: "Home loan",
         type: "mortgage",
+        currency: "AUD",
         currentBalance: 180000,
         startBalance: 201660.98,
         interestRate: 6.29,
@@ -144,12 +150,14 @@ it("fills the complete lender schedule and clears it when switching to an accoun
         "startBalance",
         "startDate",
         "endDate",
-        "payment",
         "nextPaymentDate",
         "rateType",
         "repaymentType",
     ])
         expect(formData().get(field)).toBe("");
+    expect(formData().has("payment")).toBe(false);
+    expect(formData().get("creditMinimumPercentage")).toBe("3");
+    expect(formData().get("creditMinimumFloor")).toBe("40");
 });
 
 it("fills cached details arriving after selection without replacing a manually entered rate", async () => {

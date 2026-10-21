@@ -5,6 +5,8 @@ import { Progress } from "@repo/design-system/components/progress";
 import { useMemo, useState } from "react";
 import { money, percent } from "@/lib/wealth/format";
 import { useLiabilityPerformance } from "@/lib/wealth/use-liability-performance";
+import { SelectField } from "../forms/select-field";
+import { RefreshNotice } from "../shared/load-state";
 import {
     Metrics,
     MetricsItem,
@@ -19,25 +21,14 @@ import { LiabilityPerformanceDetails } from "./liability-performance-details";
 
 export function LiabilityMetrics() {
     const query = useLiabilityPerformance();
-    const [selectedCurrency, _setCurrency] = useState("AUD");
-    const [selectedLoan, _setLoan] = useState("");
+    const [selectedCurrency, setCurrency] = useState("AUD");
     const data = query.data;
     const currency = data?.currencies.includes(selectedCurrency)
         ? selectedCurrency
         : (data?.currencies[0] ?? "AUD");
-    const currencyLoans = useMemo(
+    const loans = useMemo(
         () => data?.loans.filter((loan) => loan.currency === currency) ?? [],
         [data, currency],
-    );
-    const selection = currencyLoans.some((loan) => loan.id === selectedLoan)
-        ? selectedLoan
-        : "";
-    const loans = useMemo(
-        () =>
-            selection
-                ? currencyLoans.filter((loan) => loan.id === selection)
-                : currencyLoans,
-        [currencyLoans, selection],
     );
     if (!data)
         return (
@@ -62,10 +53,17 @@ export function LiabilityMetrics() {
         );
     if (!data.loans.length)
         return (
-            <div className="rounded-lg border border-kumo-line p-5 text-kumo-subtle text-sm">
-                Add your first liability to see balances, repayment history and
-                a payoff estimate.
-            </div>
+            <>
+                <RefreshNotice
+                    error={query.error}
+                    isFetching={query.isFetching}
+                    retry={() => void query.refetch()}
+                />
+                <div className="rounded-lg border border-kumo-line p-5 text-kumo-subtle text-sm">
+                    Add your first liability to see balances, repayment history
+                    and a payoff estimate.
+                </div>
+            </>
         );
     const complete = loans.every((loan) => loan.currentBalance !== null);
     const original = loans.reduce((sum, loan) => sum + loan.originalBalance, 0);
@@ -80,56 +78,28 @@ export function LiabilityMetrics() {
             : Math.min(100, (principal / original) * 100);
     return (
         <section aria-label="Loan performance" className="space-y-3">
-            {/* <div className="flex flex-wrap items-end justify-between gap-3">
-                <p className="text-kumo-subtle text-xs">
-                    {loans.length} {loans.length === 1 ? "loan" : "loans"} ·{" "}
-                    {currency} · Estimated monthly repayments
-                </p>
-
-                <div className="flex max-w-full flex-wrap gap-3">
-                    {data.currencies.length > 1 && (
-                        <SelectField
-                            label="Chart currency"
-                            value={currency}
-                            onValueChange={(value) => {
-                                setCurrency(value);
-                                setLoan("");
-                            }}
-                            items={data.currencies.map((code) => ({
-                                label: code,
-                                value: code,
-                            }))}
-                        />
-                    )}
-                    {currencyLoans.length > 1 && (
-                        <SelectField
-                            label="Loans shown"
-                            value={selection}
-                            onValueChange={setLoan}
-                            items={[
-                                { label: "All loans", value: null },
-                                ...currencyLoans.map((loan) => ({
-                                    label: loan.name,
-                                    value: loan.id,
-                                })),
-                            ]}
-                        />
-                    )}
+            <RefreshNotice
+                error={query.error}
+                isFetching={query.isFetching}
+                retry={() => void query.refetch()}
+            />
+            {data.currencies.length > 1 && (
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <p className="text-kumo-subtle text-xs">
+                        {loans.length} {loans.length === 1 ? "loan" : "loans"}
+                        {" · "}
+                        {currency} · Currencies are shown separately
+                    </p>
+                    <SelectField
+                        label="Chart currency"
+                        value={currency}
+                        onValueChange={setCurrency}
+                        items={data.currencies.map((code) => ({
+                            label: code,
+                            value: code,
+                        }))}
+                    />
                 </div>
-            </div> */}
-
-            {query.error && (
-                <p role="alert" className="text-sm">
-                    The latest refresh failed. Showing the last loaded
-                    estimates.{" "}
-                    <button
-                        type="button"
-                        className="underline"
-                        onClick={() => void query.refetch()}
-                    >
-                        Retry
-                    </button>
-                </p>
             )}
 
             <Metrics className="grid grid-cols-1 items-stretch lg:grid lg:grid-cols-3">

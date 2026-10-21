@@ -343,6 +343,140 @@ describe("guided wealth forms", () => {
         date.value = "12/";
         expect(formSnapshot(form)).not.toBe(before);
     });
+    it.each(["none", "name", "budget"])(
+        "loads optional defaults without inventing edits and preserves existing dirty state (%s)",
+        async (edited) => {
+            const renderForm = (loaded: boolean) =>
+                root.render(
+                    <EntryDialog
+                        title="Vehicle budgets"
+                        initiallyOpen
+                        onSubmit={vi.fn()}
+                    >
+                        <Field name="name" label="Name" defaultValue="Car" />
+                        <OptionalFields title="Running-cost budgets">
+                            {loaded && (
+                                <SelectField
+                                    name="registrationBudgetId"
+                                    label="Registration budget"
+                                    defaultValue="registration"
+                                >
+                                    <option value="">No linked budget</option>
+                                    <option value="registration">
+                                        Registration
+                                    </option>
+                                </SelectField>
+                            )}
+                        </OptionalFields>
+                    </EntryDialog>,
+                );
+            await act(async () => renderForm(false));
+            if (edited === "name") {
+                await act(async () => {
+                    const input =
+                        element<HTMLInputElement>('input[name="name"]');
+                    input.value = "Updated car";
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                });
+            }
+            await act(async () => renderForm(true));
+            await act(async () =>
+                element<HTMLButtonElement>(
+                    '[data-slot="collapsible-trigger"]',
+                ).click(),
+            );
+            const selectBudget = async (label: string) => {
+                await act(async () =>
+                    element<HTMLButtonElement>('[role="combobox"]').click(),
+                );
+                const option = [
+                    ...document.querySelectorAll<HTMLElement>(
+                        '[role="option"]',
+                    ),
+                ].find((node) => node.textContent === label);
+                expect(option).toBeDefined();
+                await act(async () => option?.click());
+            };
+            if (edited === "budget") await selectBudget("No linked budget");
+            await act(async () =>
+                element<HTMLButtonElement>(
+                    '[data-slot="dialog-close"]',
+                ).click(),
+            );
+            expect(window.confirm).toHaveBeenCalledTimes(
+                edited !== "none" ? 1 : 0,
+            );
+            expect(
+                Boolean(document.querySelector('[role="dialog"][data-open]')),
+            ).toBe(edited !== "none");
+            if (edited !== "none") {
+                if (edited === "budget") await selectBudget("Registration");
+                await act(async () => {
+                    const input =
+                        element<HTMLInputElement>('input[name="name"]');
+                    input.value = "Car";
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                    element<HTMLButtonElement>(
+                        '[data-slot="dialog-close"]',
+                    ).click();
+                });
+                expect(window.confirm).toHaveBeenCalledTimes(1);
+                expect(
+                    document.querySelector('[role="dialog"][data-open]'),
+                ).toBeNull();
+            }
+        },
+    );
+    it.each([false, true])(
+        "compares named controls across removal and remount without losing edits (%s)",
+        async (edited) => {
+            const renderForm = (
+                generation: number,
+                show: boolean,
+                value: string,
+            ) =>
+                root.render(
+                    <EntryDialog
+                        title="Remounted fields"
+                        initiallyOpen
+                        onSubmit={vi.fn()}
+                    >
+                        {show && (
+                            <SelectField
+                                key={generation}
+                                name="currency"
+                                label="Currency"
+                                defaultValue={value}
+                            >
+                                <option value="AUD">Australian dollars</option>
+                                <option value="USD">US dollars</option>
+                            </SelectField>
+                        )}
+                    </EntryDialog>,
+                );
+            await act(async () => renderForm(0, true, "AUD"));
+            await act(async () => renderForm(0, false, "AUD"));
+            await act(async () => renderForm(1, true, edited ? "USD" : "AUD"));
+            await act(async () =>
+                element<HTMLButtonElement>(
+                    '[data-slot="dialog-close"]',
+                ).click(),
+            );
+            expect(window.confirm).toHaveBeenCalledTimes(edited ? 1 : 0);
+            if (edited) {
+                await act(async () => renderForm(2, true, "AUD"));
+                await act(async () =>
+                    element<HTMLButtonElement>(
+                        '[data-slot="dialog-close"]',
+                    ).click(),
+                );
+                expect(window.confirm).toHaveBeenCalledTimes(1);
+            }
+            expect(
+                document.querySelector('[role="dialog"][data-open]'),
+            ).toBeNull();
+        },
+    );
     it("confirms changed fields and permits dismissal after reverting", async () => {
         await act(async () =>
             root.render(

@@ -27,7 +27,7 @@ export function ArchiveLoan({ loan }: { loan: Liability }) {
             }
         >
             <p className="text-sm">
-                Remaining balance: {money(loan.currentBalance, loan.currency)}
+                Remaining balance: {money(loan.effectiveBalance, loan.currency)}
             </p>
         </EntryDialog>
     );

@@ -70,6 +70,48 @@ export function useDiscardFeedback() {
 
 /** Include unnamed selectors as well as submitted fields; ignore submit controls. */
 export function formSnapshot(form: HTMLFormElement) {
+    return serializeSnapshot(captureSnapshot(form));
+}
+
+/** Registered controls mounted later have their own default-value tracking. */
+export function createFormChangeTracker(form: HTMLFormElement) {
+    const initial = captureSnapshot(form);
+    const initialNames = new Set(initial.submitted.map(([name]) => name));
+    const initialNodes = new Set([
+        ...initial.unnamed.map(({ node }) => node),
+        ...initial.comboboxes.map(({ node }) => node),
+    ]);
+    const baseline = serializeSnapshot(initial);
+    return (
+        registeredFields: ReadonlyMap<string, { node: Element | null }>,
+    ) => {
+        const registeredNodes = new Set<Element>();
+        const originalFieldNodes = new Set<Element>();
+        for (const [name, { node }] of registeredFields) {
+            if (!node) continue;
+            registeredNodes.add(node);
+            if (initialNames.has(name)) originalFieldNodes.add(node);
+        }
+        const includeControl = ({ node }: { node: Element }) =>
+            initialNodes.has(node) ||
+            originalFieldNodes.has(node) ||
+            !registeredNodes.has(node);
+        const current = captureSnapshot(form);
+        return (
+            baseline !==
+            serializeSnapshot({
+                submitted: current.submitted.filter(
+                    ([name]) =>
+                        initialNames.has(name) || !registeredFields.has(name),
+                ),
+                unnamed: current.unnamed.filter(includeControl),
+                comboboxes: current.comboboxes.filter(includeControl),
+            })
+        );
+    };
+}
+
+function captureSnapshot(form: HTMLFormElement) {
     const submitted = Array.from(new FormData(form), ([name, value]) => [
         name,
         typeof value === "string" ? value : `${value.name}:${value.size}`,
@@ -78,17 +120,25 @@ export function formSnapshot(form: HTMLFormElement) {
         ([nameA, valueA], [nameB, valueB]) =>
             nameA.localeCompare(nameB) || valueA.localeCompare(valueB),
     );
-    return JSON.stringify([
+    return {
         submitted,
-        Array.from(
+        unnamed: Array.from(
             form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
                 'input:not([name]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea:not([name])',
             ),
-            (node) => node.value,
+            (node) => ({ node, value: node.value }),
         ),
-        Array.from(
+        comboboxes: Array.from(
             form.querySelectorAll('[role="combobox"]'),
-            (node) => node.textContent,
+            (node) => ({ node, value: node.textContent }),
         ),
+    };
+}
+
+function serializeSnapshot(snapshot: ReturnType<typeof captureSnapshot>) {
+    return JSON.stringify([
+        snapshot.submitted,
+        snapshot.unnamed.map(({ value }) => value),
+        snapshot.comboboxes.map(({ value }) => value),
     ]);
 }
