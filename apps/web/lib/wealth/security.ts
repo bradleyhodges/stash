@@ -48,12 +48,11 @@ export async function readWealthJson(
     maximumBytes = 16_384,
 ): Promise<unknown> {
     if (
-        !request.headers
+        request.headers
             .get("content-type")
             ?.split(";")[0]
             ?.trim()
-            .toLowerCase()
-            .endsWith("application/json")
+            .toLowerCase() !== "application/json"
     ) {
         throw new WealthAccessError("Send JSON data", 415);
     }
@@ -61,18 +60,34 @@ export async function readWealthJson(
     if (!reader) throw new WealthAccessError("Request body is required");
     const chunks: Uint8Array[] = [];
     let size = 0;
+    let interruption: WealthAccessError | null = null;
+    const interrupt = () => {
+        if (interruption) return;
+        interruption = new WealthAccessError(
+            "Request body was interrupted or timed out",
+            408,
+        );
+        void reader.cancel(interruption).catch(() => undefined);
+    };
+    const deadline = setTimeout(interrupt, 15_000);
+    request.signal.addEventListener("abort", interrupt, { once: true });
+    if (request.signal.aborted) interrupt();
     try {
         while (true) {
             const chunk = await reader.read();
+            if (interruption) throw interruption;
             if (chunk.done) break;
             size += chunk.value.byteLength;
             if (size > maximumBytes) {
-                await reader.cancel();
+                // Reject promptly even if a disconnected source never completes cancellation.
+                void reader.cancel().catch(() => undefined);
                 throw new WealthAccessError("Request is too large", 413);
             }
             chunks.push(chunk.value);
         }
     } finally {
+        clearTimeout(deadline);
+        request.signal.removeEventListener("abort", interrupt);
         reader.releaseLock();
     }
     try {

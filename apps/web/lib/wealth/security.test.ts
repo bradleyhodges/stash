@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
     PORTAL_CSRF_HEADER,
     PORTAL_CSRF_RENDER_HEADER,
@@ -113,4 +113,55 @@ describe("wealth request boundary", () => {
             status: 413,
         });
     });
+
+    it("does not accept a media type that merely ends in application/json", async () => {
+        await expect(
+            readWealthJson(
+                new Request("https://stash.test", {
+                    method: "POST",
+                    headers: { "Content-Type": "text/application/json" },
+                    body: "{}",
+                }),
+            ),
+        ).rejects.toMatchObject({ status: 415 });
+    });
+
+    it.each(["deadline", "disconnect", "oversize"] as const)(
+        "terminates %s even when stream cleanup stalls",
+        async (cause) => {
+            vi.useFakeTimers();
+            const abort = new AbortController();
+            const cancel = vi.fn(() => new Promise<void>(() => {}));
+            const stream = new ReadableStream<Uint8Array>({
+                start(controller) {
+                    if (cause === "oversize")
+                        controller.enqueue(new Uint8Array(17_000));
+                },
+                cancel,
+            });
+            const request = new Request("https://stash.test", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: stream,
+                signal: abort.signal,
+                duplex: "half",
+            } as RequestInit);
+            try {
+                const result = expect(
+                    readWealthJson(request),
+                ).rejects.toMatchObject({
+                    status: cause === "oversize" ? 413 : 408,
+                });
+                if (cause === "disconnect") abort.abort();
+                if (cause === "deadline")
+                    await vi.advanceTimersByTimeAsync(15_000);
+                await result;
+                expect(cancel).toHaveBeenCalledTimes(1);
+                expect(stream.locked).toBe(false);
+                expect(vi.getTimerCount()).toBe(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 });
