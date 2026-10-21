@@ -1,7 +1,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { TaxAssumptions } from "../../app/components/wealth/planning/tax/assumptions";
 import { TaxFamilyBenefits } from "../../app/components/wealth/planning/tax/family-benefits";
+import { TaxResults } from "../../app/components/wealth/planning/tax/results";
 import { useTaxScenario } from "../../app/components/wealth/planning/tax/use-scenario";
 
 let root: Root;
@@ -19,6 +21,20 @@ function Harness() {
             <button type="button" onClick={state.reset}>
                 Reset
             </button>
+            <button
+                type="button"
+                onClick={() => state.update("exemptForeignIncome", 30_000)}
+            >
+                Exempt foreign employment
+            </button>
+            <button
+                type="button"
+                onClick={() => state.update("exemptForeignIncome", 0)}
+            >
+                Clear exempt foreign employment
+            </button>
+            <TaxAssumptions state={state} heading="Assumptions" notice={null} />
+            <TaxResults state={state} heading="Tax estimate" />
             <TaxFamilyBenefits state={state.family} />
         </>
     );
@@ -96,4 +112,28 @@ it("removes the result when a child amount is incomplete and reports missing chi
     );
     await click("Remove case 1");
     expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("removes tax exports and family benefits when foreign employment makes the scenario unsupported", async () => {
+    await click("Include a Family Tax Benefit estimate");
+    await click("Add child");
+    await click(
+        "Our family meets residence, waiting-period, care and child health requirements",
+    );
+    expect(amount("Part A · annual")).toBe("$6,139.30");
+    expect(container.textContent).toContain("Copy estimate");
+
+    await click("Exempt foreign employment");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+        "exempt foreign employment income needs a separate assessment",
+    );
+    expect(amount("Part A · annual")).toBeUndefined();
+    expect(container.textContent).not.toContain("Copy estimate");
+    expect(container.textContent).not.toContain("Download CSV");
+    expect(container.textContent).not.toContain("Print estimate");
+    expect(container.textContent).not.toContain("Annual cash after tax");
+
+    await click("Clear exempt foreign employment");
+    expect(amount("Part A · annual")).toBe("$6,139.30");
+    expect(container.textContent).toContain("Copy estimate");
 });

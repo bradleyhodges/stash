@@ -109,7 +109,7 @@ export function TaxIncomeAdjustments({ state }: { state: TaxScenarioState }) {
                         state={state}
                         field="exemptForeignIncome"
                         label="Exempt foreign employment income (AUD/year)"
-                        help="For HELP, MLS and adjusted-income tests only; not included in this scenario’s cash income."
+                        help="A non-zero amount pauses this estimate: exempt foreign employment can change the tax rate on other income and needs a separate assessment."
                     />
                 </FormGrid>
             </TaxDetails>

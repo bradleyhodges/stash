@@ -182,7 +182,7 @@ export const INITIAL_TAX_PLANNING_INPUT: TaxPlanningInput = {
     annualTaxPaid: 0,
 };
 
-export const TAX_PLANNING_VERSION = "AU-income-planning-2026-10-18.1";
+export const TAX_PLANNING_VERSION = "AU-income-planning-2026-10-21.1";
 export const TAX_PLANNING_RULES = {
     "2025-26": {
         concessionalCap: 30_000,
@@ -642,6 +642,10 @@ export function estimateTaxPlanning(
         employerSuper + salarySacrifice + input.personalDeductibleSuper;
     const concessionalCap = rules.concessionalCap + input.carryForwardCap;
     const reasons: string[] = [];
+    if (input.exemptForeignIncome > 0)
+        reasons.push(
+            "A scenario with exempt foreign employment income needs a separate assessment. That income can change the tax rate on your other income and the Medicare calculation; this estimate does not yet calculate those adjustments.",
+        );
     if (
         salarySacrifice + preTaxPackaging >
         cashSalary + cashBonus + overtime + input.allowances
@@ -887,7 +891,11 @@ export function estimateTaxPlanning(
     );
     const coContribution =
         input.coContributionEligible && coContributionAmount > 0
-            ? Math.max(20, coContributionAmount)
+            ? Math.max(
+                  20,
+                  // ATO payments round up to 5 cents; ignore floating-point noise at exact boundaries.
+                  Math.ceil(coContributionAmount * 20 - 1e-9) / 20,
+              )
             : 0;
     const refundableOffsets =
         input.frankingCredits + input.otherRefundableOffsets;

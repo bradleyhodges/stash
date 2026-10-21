@@ -101,6 +101,40 @@ describe("income periods and earnings", () => {
 });
 
 describe("residency and ordinary annual tax", () => {
+    it.each(["2025-26", "2026-27"] as const)(
+        "does not present a complete %s estimate without the exempt foreign employment rate calculation",
+        (year) => {
+            for (const exemptForeignIncome of [0.01, 30_000]) {
+                const result = estimateTaxPlanning({
+                    ...initial,
+                    year,
+                    salary: 60_000,
+                    exemptForeignIncome,
+                });
+                expect(result).toMatchObject({
+                    status: "unsupported",
+                    reasons: [
+                        expect.stringContaining("exempt foreign employment"),
+                    ],
+                });
+                expect(result).not.toHaveProperty("annualTaxLiability");
+                expect(result).not.toHaveProperty("annualTakeHome");
+            }
+        },
+    );
+    it("continues to include ordinary taxable foreign cash income", () => {
+        expect(
+            estimate({
+                year: "2025-26",
+                salary: 60_000,
+                otherTaxableIncome: 30_000,
+            }),
+        ).toMatchObject({
+            taxableIncome: 90_000,
+            cashIncome: 90_000,
+            annualTaxLiability: 19_588,
+        });
+    });
     it.each([
         [0, 0, 0],
         [45_000, 13_500, 6750],
@@ -272,6 +306,37 @@ describe("super contribution and package accounting", () => {
             }).coContribution,
         ).toBe(0);
     });
+    it.each([
+        ["2025-26", 47_489, 1000, 500],
+        ["2026-27", 49_294, 1000, 500],
+        ["2026-27", 52_294, 1000, 400],
+        ["2026-27", 30_000, 800.01, 400.05],
+        ["2026-27", 30_000, 800.1, 400.05],
+        ["2026-27", 30_000, 40.01, 20.05],
+        ["2026-27", 30_000, 40, 20],
+        ["2026-27", 30_000, 39.99, 20],
+        ["2026-27", 30_000, 0, 0],
+        ["2026-27", 64_292.99, 1000, 20],
+        ["2026-27", 64_293, 1000, 0],
+    ] as const)(
+        "rounds %s co-contributions up to 5 cents at income %s and contribution %s",
+        (year, salary, afterTaxSuper, expected) => {
+            const result = estimate({
+                year,
+                salary,
+                afterTaxSuper,
+                coContributionEligible: true,
+            });
+            expect(result.coContribution).toBe(expected);
+            expect(result.netSuper).toBeCloseTo(
+                result.employerSuper +
+                    afterTaxSuper -
+                    result.superContributionsTax +
+                    expected,
+                2,
+            );
+        },
+    );
     it("reduces the spouse contribution offset above the income threshold", () => {
         const spouse = {
             hasSpouse: true,
