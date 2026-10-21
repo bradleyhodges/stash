@@ -13,10 +13,12 @@ import type { ApplicationSections } from "./sections";
 
 export function GeneralFields({
     settings,
+    encryptionReady,
     onChange,
     sections,
 }: {
     settings: ApplicationSettings;
+    encryptionReady: boolean;
     onChange: (patch: Partial<ApplicationSettings>) => void;
     sections: Pick<
         ApplicationSections,
@@ -58,62 +60,28 @@ export function GeneralFields({
                 <SectionHeader>
                     <SectionHeading
                         label="Encryption keys"
-                        explanation="Stash uses encryption keys to protect sensitive data, including session data and personal information."
+                        explanation="The notification encryption key protects saved provider credentials. Key values are never shown here."
                     >
                         Encryption keys
                     </SectionHeading>
                 </SectionHeader>
 
                 <SectionContent>
-                    <FormGrid>
-                        <TimezoneSelectField
-                            label="Default delivery time zone"
-                            name="timezone"
-                            value={settings.timezone}
-                            onValueChange={(value) =>
-                                onChange({ timezone: value })
-                            }
-                        />
-
-                        <NumberField
-                            decimals={0}
-                            label="Day of the month"
-                            name="digestDay"
-                            min={1}
-                            max={28}
-                            value={settings.digestDay}
-                            onInput={(event) =>
-                                onChange({
-                                    digestDay: Number(
-                                        event.currentTarget.value.replaceAll(
-                                            ",",
-                                            "",
-                                        ),
-                                    ),
-                                })
-                            }
-                            help="Day 2 leaves time for month-end bank transactions to settle. Late data may still change totals. The job catches up later in the same month if the selected day is missed."
-                        />
-                        <NumberField
-                            decimals={0}
-                            label="Delivery hour (0–23)"
-                            name="digestHour"
-                            min={0}
-                            max={23}
-                            value={settings.digestHour}
-                            onInput={(event) =>
-                                onChange({
-                                    digestHour: Number(
-                                        event.currentTarget.value.replaceAll(
-                                            ",",
-                                            "",
-                                        ),
-                                    ),
-                                })
-                            }
-                            hint="In each person’s delivery time zone; also used for daily bill and purchase alerts."
-                        />
-                    </FormGrid>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1">
+                            <p className="font-medium text-sm">
+                                Provider credential encryption
+                            </p>
+                            <p className="text-kumo-subtle text-sm">
+                                {encryptionReady
+                                    ? "The notification encryption key is configured."
+                                    : "Configure the notification encryption key on the server before saving provider credentials."}
+                            </p>
+                        </div>
+                        <span className="rounded-md border border-kumo-line bg-background px-2 py-1 text-sm">
+                            {encryptionReady ? "Ready" : "Setup required"}
+                        </span>
+                    </div>
                 </SectionContent>
             </Section>
 

@@ -138,6 +138,7 @@ export function SettingsForm({
 
                             <GeneralFields
                                 settings={settings}
+                                encryptionReady={state.encryptionReady}
                                 onChange={(patch) =>
                                     setSettings({ ...settings, ...patch })
                                 }
