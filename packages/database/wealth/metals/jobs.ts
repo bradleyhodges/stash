@@ -35,7 +35,7 @@ export async function syncMetalPrices({
             updated++;
         } catch {
             await inTransaction(async (sql) => {
-                await sql`update public.precious_metal_request set status='failed',completed_at=now(),error_code='price_sync_failed' where id=${request.id} and status='pending'`;
+                await sql`update stash.precious_metal_request set status='failed',completed_at=now(),error_code='price_sync_failed' where id=${request.id} and status='pending'`;
             });
             failed++;
         }

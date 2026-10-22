@@ -82,7 +82,7 @@ async function main() {
             const user = `test-planning-${randomUUID()}`;
             const other = `test-planning-${randomUUID()}`;
             for (const id of [user, other])
-                await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
             const command = {
                 action: "employment.create" as const,
                 requestId: randomUUID(),
@@ -97,7 +97,7 @@ async function main() {
             async function read() {
                 const [record] = await sql<
                     { row: Tables<"employment"> }[]
-                >`select to_jsonb(e) as row from public.employment e where id=${result.id}`;
+                >`select to_jsonb(e) as row from stash.employment e where id=${result.id}`;
                 return employmentDto(record.row, []);
             }
             const saved = await read();
@@ -137,7 +137,7 @@ async function main() {
                 () =>
                     sql.savepoint(
                         (tx) =>
-                            tx`update public.employment set au_salary_sacrifice_frequency=null where id=${result.id}`,
+                            tx`update stash.employment set au_salary_sacrifice_frequency=null where id=${result.id}`,
                     ),
                 /employment_salary_sacrifice_plan/,
             );
@@ -145,7 +145,7 @@ async function main() {
                 () =>
                     sql.savepoint(
                         (tx) =>
-                            tx`update public.employment set pro_rata_casual_unit=null where id=${result.id}`,
+                            tx`update stash.employment set pro_rata_casual_unit=null where id=${result.id}`,
                     ),
                 /employment_pro_rata_plan/,
             );
@@ -153,7 +153,7 @@ async function main() {
                 () =>
                     sql.savepoint(
                         (tx) =>
-                            tx`update public.employment set au_voluntary_super_amount=-1 where id=${result.id}`,
+                            tx`update stash.employment set au_voluntary_super_amount=-1 where id=${result.id}`,
                     ),
                 /employment_voluntary_super_plan/,
             );

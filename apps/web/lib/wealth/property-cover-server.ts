@@ -1,15 +1,16 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import {
-    createSupabaseServiceClient,
-    type SupabaseClient,
-} from "@repo/database";
+    type DatabaseClient,
+    getDatabase,
+} from "@repo/database/drizzle/client";
+import { queryOne, sql } from "@repo/database/drizzle/query";
 import { toPublicId } from "@repo/database/records/identifiers";
+import { propertyStorage } from "@repo/database/storage/property-covers";
 import { readPropertyPhoto } from "./property-cover-image";
 import { WealthAccessError } from "./security";
 import { reportWealthFailure } from "./server";
 
-const bucket = "property-covers";
 const scope = (user: string, id: string) =>
     createHash("sha256")
         .update(JSON.stringify([user, id]))
@@ -19,33 +20,18 @@ const photoUrl = (id: string, path: string | null) =>
         ? `/api/properties/${toPublicId("property", id)}/cover?v=${encodeURIComponent(path.split("/").pop() ?? "")}`
         : null;
 
-async function database() {
-    // Storage methods do not all expose AbortSignal; bound every underlying request.
-    return createSupabaseServiceClient({
-        fetch: (input, init) =>
-            fetch(input, {
-                ...init,
-                signal: init?.signal
-                    ? AbortSignal.any([
-                          init.signal,
-                          AbortSignal.timeout(15_000),
-                      ])
-                    : AbortSignal.timeout(15_000),
-            }),
-    });
-}
-
-async function ownedProperty(db: SupabaseClient, user: string, id: string) {
+async function ownedProperty(db: DatabaseClient, user: string, id: string) {
     if (!id || id.length > 128)
         throw new WealthAccessError("Property is unavailable", 404);
-    const { data, error } = await db
-        .from("property")
-        .select("id,cover_photo_path")
-        .eq("id", id)
-        .eq("user", user)
-        .is("deleted_at", null)
-        .maybeSingle();
-    if (error) throw new Error("property_cover_access_failed");
+    const data = await queryOne<{
+        id: string;
+        cover_photo_path: string | null;
+    }>(
+        db,
+        sql`select id, cover_photo_path from stash.property
+            where id=${id} and "user"=${user} and deleted_at is null`,
+        AbortSignal.timeout(10_000),
+    );
     if (!data) throw new WealthAccessError("Property is unavailable", 404);
     if (
         data.cover_photo_path &&
@@ -57,11 +43,10 @@ async function ownedProperty(db: SupabaseClient, user: string, id: string) {
     return data;
 }
 
-async function cleanup(db: SupabaseClient, path: string | null) {
+async function cleanup(path: string | null) {
     if (!path) return;
     try {
-        const { error } = await db.storage.from(bucket).remove([path]);
-        if (error) reportWealthFailure("property_cover_cleanup");
+        await propertyStorage().remove(path);
     } catch {
         reportWealthFailure("property_cover_cleanup");
     }
@@ -69,54 +54,50 @@ async function cleanup(db: SupabaseClient, path: string | null) {
 
 /** Ownership is checked before downloading bytes; storage never has a public URL. */
 export async function readPropertyCover(user: string, id: string) {
-    const db = await database();
+    const db = getDatabase();
     const property = await ownedProperty(db, user, id);
     if (!property.cover_photo_path)
         throw new WealthAccessError("No cover photo", 404);
-    const { data, error } = await db.storage
-        .from(bucket)
-        .download(property.cover_photo_path);
-    if (error || !data) throw new Error("property_cover_download_failed");
-    return data;
+    const bytes = await propertyStorage().read(property.cover_photo_path);
+    return new Blob([new Uint8Array(bytes)], { type: "image/webp" });
 }
 
 /** Compare-and-swap prevents overlapping editors from discarding another upload. */
 async function replace(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     id: string,
     previous: string | null,
     next: string | null,
 ) {
-    let update = db
-        .from("property")
-        .update({ cover_photo_path: next })
-        .eq("id", id)
-        .eq("user", user)
-        .is("deleted_at", null);
-    update =
-        previous === null
-            ? update.is("cover_photo_path", null)
-            : update.eq("cover_photo_path", previous);
-    const { data, error } = await update.select("id").maybeSingle();
-    if (error) {
+    let data: { id: string } | null;
+    try {
+        data = await queryOne<{ id: string }>(
+            db,
+            sql`update stash.property set cover_photo_path=${next}
+                where id=${id} and "user"=${user} and deleted_at is null
+                  and cover_photo_path is not distinct from ${previous}
+                returning id`,
+            AbortSignal.timeout(10_000),
+        );
+    } catch {
         // An interrupted response may follow a successful commit. Verify before deleting any bytes.
         const current = await ownedProperty(db, user, id);
         if (current.cover_photo_path === next) {
-            await cleanup(db, previous);
+            await cleanup(previous);
             return;
         }
-        await cleanup(db, next);
+        await cleanup(next);
         throw new Error("property_cover_update_failed");
     }
     if (!data) {
-        await cleanup(db, next);
+        await cleanup(next);
         throw new WealthAccessError(
             "This property changed while saving. Refresh the page and try again.",
             409,
         );
     }
-    await cleanup(db, previous);
+    await cleanup(previous);
 }
 
 export async function savePropertyCover(
@@ -124,18 +105,14 @@ export async function savePropertyCover(
     id: string,
     request: Request,
 ) {
-    const db = await database();
+    const db = getDatabase();
     const property = await ownedProperty(db, user, id);
     const bytes = await readPropertyPhoto(request);
     const owner = scope(user, id);
     const path = `${owner}/${randomUUID()}.webp`;
-    const { error } = await db.storage.from(bucket).upload(path, bytes, {
-        contentType: "image/webp",
-        cacheControl: "0",
-        upsert: false,
-    });
-    if (error) {
-        await cleanup(db, path);
+    try {
+        await propertyStorage().write(path, bytes);
+    } catch {
         throw new Error("property_cover_upload_failed");
     }
     await replace(db, user, id, property.cover_photo_path, path);
@@ -143,7 +120,7 @@ export async function savePropertyCover(
 }
 
 export async function removePropertyCover(user: string, id: string) {
-    const db = await database();
+    const db = getDatabase();
     const property = await ownedProperty(db, user, id);
     if (property.cover_photo_path)
         await replace(db, user, id, property.cover_photo_path, null);

@@ -1,6 +1,6 @@
 import "server-only";
 import { collectRows, queryTimeout } from "../query";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import { rentalDto } from "./dto";
 import { receiptDate } from "./matching";
 import { incomeRentalsQuery } from "./queries";
@@ -24,11 +24,11 @@ export async function readRentalPaymentStatuses(
         now?: Date;
         timezone?: string;
         rentalIds?: string[];
-        db?: SupabaseClient;
+        db?: DatabaseClient;
         signal?: AbortSignal;
     } = {},
 ) {
-    const db = options.db ?? (await createSupabaseServiceClient());
+    const db = options.db ?? (await createDatabaseClient());
     const signal = queryTimeout(options.signal);
     const timezone = options.timezone ?? "Australia/Perth";
     const today = receiptDate(
@@ -36,16 +36,18 @@ export async function readRentalPaymentStatuses(
         timezone,
     );
     if (!today) throw new Error("rental_check_date_invalid");
-    const rows = await collectRows((from, to) => {
-        let query = incomeRentalsQuery(db, user)
-            .is("deleted_at", null)
-            .is("property.deleted_at", null)
-            .order("id")
-            .range(from, to)
-            .abortSignal(signal);
-        if (options.rentalIds) query = query.in("id", options.rentalIds);
-        return query;
-    }, 1000);
+    const rows = await collectRows(
+        (from, to) =>
+            incomeRentalsQuery(db, user, {
+                from,
+                to,
+                active: true,
+                activeProperty: true,
+                ids: options.rentalIds,
+                signal,
+            }),
+        1000,
+    );
     const rentals = rows.map((row) =>
         rentalDto(row, row.property.name ?? "Property"),
     );

@@ -1,4 +1,6 @@
 import "server-only";
+import { getDatabase } from "../drizzle/client";
+import { queryDtoPage, sql } from "../drizzle/query";
 import {
     type ReceiptCandidate,
     receiptDate,
@@ -8,7 +10,7 @@ import { assignmentsByIds, classifyIncomeCandidates } from "../income/receipts";
 import { fromMinorUnits } from "../money";
 import { collectRows, queryTimeout } from "../query";
 import { recordLink } from "../records/links";
-import { createSupabaseServiceClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { accountDisplayName } from "../wealth/account-name";
 import {
     addFlowDays,
@@ -44,50 +46,88 @@ export async function readCashFlow(
     signal?: AbortSignal,
 ): Promise<CashFlow> {
     const q = cashFlowFilters.parse(filters);
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
+    type FlowRow = Pick<
+        Tables<"redbark_transaction">,
+        | "id"
+        | "user_redbark_id"
+        | "account_id"
+        | "date"
+        | "description"
+        | "merchant_name"
+        | "merchant_id"
+        | "amount"
+        | "currency"
+        | "status"
+        | "observed_at"
+    > & {
+        redbark_account: Pick<Tables<"redbark_account">, "name" | "nickname">;
+        redbark_category: Pick<
+            Tables<"redbark_category">,
+            "name" | "deleted_at"
+        > | null;
+        merchant: Pick<Tables<"merchant">, "merchant_name" | "identity"> | null;
+    };
+    const accounts = selectedAccounts(q);
+    const pattern = q.search ? transactionSearch(q.search).pattern : null;
     const [rows, rules] = await Promise.all([
-        collectRows((from, to) => {
-            let query = db
-                .from("redbark_transaction")
-                .select(
-                    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,nickname,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name,identity),search_merchant:merchant()",
-                )
-                .eq("redbark_account.user", user)
-                .eq("user_redbark.user", user)
-                .is("redbark_account.deleted_at", null)
-                .is("deleted_at", null)
-                .eq("status", "posted")
-                // The provider stores both calendar dates and timestamps. Filter precisely after Perth normalisation.
-                .gte("date", addFlowDays(filterDay(q.from), -1))
-                .lt("date", addFlowDays(filterDay(q.to), 2))
-                .order("date")
-                .order("user_redbark_id")
-                .order("account_id")
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal));
-            const accounts = selectedAccounts(q);
-            if (accounts.length) query = query.in("account_id", accounts);
-            if (q.search) {
-                const { pattern, filter } = transactionSearch(q.search);
-                query = query
-                    .ilike("search_merchant.identity->>brand", pattern)
-                    .or(filter);
-            }
-            return query;
-        }),
+        collectRows((from, to) =>
+            queryDtoPage<FlowRow>(
+                db,
+                sql`
+            select t.id,t.user_redbark_id,t.account_id,t.date,t.description,t.merchant_name,t.merchant_id,t.amount,t.currency,t.status,t.observed_at,
+                json_build_object('name',a.name,'nickname',a.nickname) as redbark_account,
+                case when c.id is null then null else json_build_object('name',c.name,'deleted_at',c.deleted_at) end as redbark_category,
+                case when m.id is null then null else json_build_object('merchant_name',m.merchant_name,'identity',m.identity) end as merchant
+            from stash.redbark_transaction t
+            join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id
+            join stash.user_redbark u on u.id=t.user_redbark_id
+            left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id
+            left join stash.merchant m on m.id=t.merchant_id
+            where a."user"=${user} and u."user"=${user} and a.deleted_at is null and t.deleted_at is null and t.status='posted'
+                and t.date>=${addFlowDays(filterDay(q.from), -1)} and t.date<${addFlowDays(filterDay(q.to), 2)}
+                ${
+                    accounts.length
+                        ? sql`and t.account_id in (${sql.join(
+                              accounts.map((id) => sql`${id}`),
+                              sql`,`,
+                          )})`
+                        : sql``
+                }
+                ${pattern ? sql`and (t.description ilike ${pattern} or t.merchant_name ilike ${pattern} or t.reference ilike ${pattern} or m.identity->>'brand' ilike ${pattern})` : sql``}
+            order by t.date,t.user_redbark_id,t.account_id,t.id`,
+                {
+                    offset: from,
+                    limit: to - from + 1,
+                    signal: queryTimeout(signal),
+                },
+            ),
+        ),
         collectRows(
             (from, to) =>
-                db
-                    .from("transaction_rule")
-                    .select(
-                        "id,name,pattern,conditions,category,direction,is_transfer,enabled",
-                    )
-                    .eq("user", user)
-                    .order("created_at")
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
+                queryDtoPage<
+                    Pick<
+                        Tables<"transaction_rule">,
+                        | "id"
+                        | "name"
+                        | "pattern"
+                        | "conditions"
+                        | "category"
+                        | "direction"
+                        | "is_transfer"
+                        | "enabled"
+                    >
+                >(
+                    db,
+                    sql`
+            select id,name,pattern,conditions,category,direction,is_transfer,enabled from stash.transaction_rule
+            where "user"=${user} order by created_at,id`,
+                    {
+                        offset: from,
+                        limit: to - from + 1,
+                        signal: queryTimeout(signal),
+                    },
+                ),
             200,
         ),
     ]);

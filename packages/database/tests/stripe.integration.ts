@@ -15,7 +15,7 @@ async function main() {
         try {
             await inTransaction(async (sql) => {
                 const user = `test-stripe-${randomUUID()}`;
-                await sql`insert into public."User"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
+                await sql`insert into stash."user"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
                 const connection = await connectStripeInTransaction(sql, user, {
                     accountId: "acct_fixture",
                     name: "Fixture",
@@ -23,7 +23,7 @@ async function main() {
                     encryptedKey: "stash:v1:fixture",
                 });
                 const lease = randomUUID();
-                await sql`update public.stripe_connection set lease_token=${lease},lease_until=now()+interval '2 minutes',sync_until=1791500000 where id=${connection}`;
+                await sql`update stash.stripe_connection set lease_token=${lease},lease_until=now()+interval '2 minutes',sync_until=1791500000 where id=${connection}`;
                 const row: StripeCacheRow = {
                     id: "txn_fixture",
                     date: "2026-10-01T00:00:00Z",
@@ -49,11 +49,11 @@ async function main() {
                 );
                 const [first] = await sql<
                     { count: number; cursor: string }[]
-                >`select (select count(*)::int from public.stripe_transaction where connection_id=${connection}) as count,sync_cursor as cursor from public.stripe_connection where id=${connection}`;
+                >`select (select count(*)::int from stash.stripe_transaction where connection_id=${connection}) as count,sync_cursor as cursor from stash.stripe_connection where id=${connection}`;
                 assert.deepEqual(first, { count: 1, cursor: "txn_fixture" });
                 const [identity] = await sql<
                     { id: string }[]
-                >`select id from public.stripe_transaction where connection_id=${connection} and remote_id=${row.id}`;
+                >`select id from stash.stripe_transaction where connection_id=${connection} and remote_id=${row.id}`;
                 assert.match(connection, /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
                 assert.match(identity.id, /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
                 await assert.rejects(
@@ -88,12 +88,31 @@ async function main() {
                         status: string;
                         metadata: Record<string, string>;
                     }[]
-                >`select id,description,status,metadata from public.stripe_transaction where connection_id=${connection} and remote_id=${row.id}`;
+                >`select id,description,status,metadata from stash.stripe_transaction where connection_id=${connection} and remote_id=${row.id}`;
                 assert.deepEqual(saved, {
                     id: identity.id,
                     description: "Fixture rental",
                     status: "available",
                     metadata: { property: "Fixture" },
+                });
+                await cacheStripeRows(
+                    sql,
+                    connection,
+                    lease,
+                    [
+                        {
+                            ...row,
+                            status: "available",
+                            related_source_id: "ch_original",
+                        },
+                    ],
+                    true,
+                );
+                const [enriched] =
+                    await sql`select status,related_source_id from stash.stripe_transaction where connection_id=${connection} and remote_id=${row.id}`;
+                assert.deepEqual(enriched, {
+                    status: "available",
+                    related_source_id: "ch_original",
                 });
                 await assert.rejects(
                     () =>
@@ -112,7 +131,7 @@ async function main() {
                 );
                 const [rolledBack] = await sql<
                     { count: number; cursor: string }[]
-                >`select (select count(*)::int from public.stripe_transaction where connection_id=${connection}) as count,sync_cursor as cursor from public.stripe_connection where id=${connection}`;
+                >`select (select count(*)::int from stash.stripe_transaction where connection_id=${connection}) as count,sync_cursor as cursor from stash.stripe_connection where id=${connection}`;
                 assert.deepEqual(
                     rolledBack,
                     first,
@@ -125,13 +144,13 @@ async function main() {
                         until: string | null;
                         from: string;
                     }[]
-                >`select sync_cursor as cursor,sync_until as until,sync_from as "from" from public.stripe_connection where id=${connection}`;
+                >`select sync_cursor as cursor,sync_until as until,sync_from as "from" from stash.stripe_connection where id=${connection}`;
                 assert.deepEqual(complete, {
                     cursor: null,
                     until: null,
                     from: String(1791500000 - 604800),
                 });
-                await sql`update public.stripe_connection set disabled_at=now() where id=${connection}`;
+                await sql`update stash.stripe_connection set disabled_at=now() where id=${connection}`;
                 await assert.rejects(
                     () => cacheStripeRows(sql, connection, lease, [row]),
                     /lease is unavailable/,
@@ -145,7 +164,7 @@ async function main() {
         assert.ok(verified);
         const [{ count }] = await db<
             { count: number }[]
-        >`select count(*)::int as count from public."User" where id like 'test-stripe-%'`;
+        >`select count(*)::int as count from stash."user" where id like 'test-stripe-%'`;
         assert.equal(count, 0);
         console.log(
             "Verified Stripe lease fencing, exact amounts, metadata, pending transitions, atomic cursor updates and disconnect rejection; fixtures rolled back.",

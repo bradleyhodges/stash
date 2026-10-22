@@ -1,5 +1,3 @@
-import type { PostgrestError } from "@supabase/supabase-js";
-
 /** Safe, actionable domain errors may cross an API boundary; database errors may not. */
 export class DomainError extends Error {
     constructor(
@@ -15,7 +13,7 @@ export const queryTimeout = (signal?: AbortSignal) =>
         : AbortSignal.timeout(15_000);
 export function queryData<T>(result: {
     data: T;
-    error: Pick<PostgrestError, "code"> | null;
+    error: { code: string } | null;
 }): T {
     if (result.error) throw new Error(`database_${result.error.code}`);
     return result.data;
@@ -27,7 +25,7 @@ export async function collectRows<T>(
         to: number,
     ) => PromiseLike<{
         data: T[] | null;
-        error: Pick<PostgrestError, "code"> | null;
+        error: { code: string } | null;
     }>,
     maximum = 10000,
 ): Promise<T[]> {

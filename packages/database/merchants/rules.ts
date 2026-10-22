@@ -50,8 +50,8 @@ export async function merchantRulesReady(
     version = catalogueVersion,
 ) {
     const [row] = await sql<{ ready: boolean }[]>`select
-        exists(select 1 from public.redbark_transaction where merchant_id=${id} and deleted_at is null)
-        and not exists(select 1 from public.redbark_transaction where merchant_id=${id} and deleted_at is null and merchant_rule_version is distinct from ${version}) as ready`;
+        exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null)
+        and not exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null and merchant_rule_version is distinct from ${version}) as ready`;
     return row?.ready === true;
 }
 
@@ -65,7 +65,7 @@ export async function applyMerchantRules(
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
         throw new Error("invalid_rule_batch_limit");
     const scoped = scope
-        ? sql`and t.user_redbark_id in (select id from public.user_redbark where remote_id=${scope.sourceAccountId}) and exists(select 1 from public.redbark_account a where a.id=t.account_id and a.user_redbark_id=t.user_redbark_id and a.remote_id=${scope.accountId}) and t.remote_id in ${sql(scope.ids)}`
+        ? sql`and t.user_redbark_id in (select id from stash.user_redbark where remote_id=${scope.sourceAccountId}) and exists(select 1 from stash.redbark_account a where a.id=t.account_id and a.user_redbark_id=t.user_redbark_id and a.remote_id=${scope.accountId}) and t.remote_id in ${sql(scope.ids)}`
         : sql``;
     if (scope && !scope.ids.length)
         return {
@@ -78,7 +78,7 @@ export async function applyMerchantRules(
     const rows = await sql<
         RuleRow[]
     >`select t.user_redbark_id,t.account_id,t.id,t.description,t.amount::text,t.currency,t.merchant_id,t.merchant_rule_id
-        from public.redbark_transaction t where t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogue.version} ${scoped}
+        from stash.redbark_transaction t where t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogue.version} ${scoped}
         order by t.merchant_rule_version nulls first,t.user_redbark_id,t.account_id,t.id limit ${limit} for update of t skip locked`;
     const result: RulePassResult = {
         processed: rows.length,
@@ -110,7 +110,7 @@ export async function applyMerchantRules(
                   RuleRow,
                   "user_redbark_id" | "account_id" | "id" | "merchant_id"
               >[]
-          >`update public.redbark_transaction t set payload=t.payload
+          >`update stash.redbark_transaction t set payload=t.payload
         from jsonb_to_recordset(${sql.json(restores)}) as v(user_redbark_id text,account_id text,id text)
         where t.user_redbark_id=v.user_redbark_id and t.account_id=v.account_id and t.id=v.id returning t.user_redbark_id,t.account_id,t.id,t.merchant_id`
         : [];
@@ -148,12 +148,12 @@ export async function applyMerchantRules(
         };
     });
     if (updates.length)
-        await sql`update public.redbark_transaction t set merchant_id=v.merchant_id,merchant_rule_id=v.rule_id,merchant_rule_version=${catalogue.version}
+        await sql`update stash.redbark_transaction t set merchant_id=v.merchant_id,merchant_rule_id=v.rule_id,merchant_rule_version=${catalogue.version}
         from jsonb_to_recordset(${sql.json(updates)}) as v(user_redbark_id text,account_id text,id text,merchant_id text,rule_id text)
         where t.user_redbark_id=v.user_redbark_id and t.account_id=v.account_id and t.id=v.id`;
     const [pending] = await sql<
         { remaining: boolean }[]
-    >`select exists(select 1 from public.redbark_transaction t where t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogue.version} ${scoped}) as remaining`;
+    >`select exists(select 1 from stash.redbark_transaction t where t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogue.version} ${scoped}) as remaining`;
     result.remaining = pending?.remaining === true;
     return result;
 }

@@ -1,5 +1,7 @@
 import type { Database } from "@repo/database";
-import { createSupabaseServiceClient } from "@repo/database";
+import { getDatabase } from "@repo/database/drizzle/client";
+import { queryOne, sql } from "@repo/database/drizzle/query";
+import { userInStash } from "@repo/database/drizzle/schema";
 import type {
     GetServerSidePropsContext,
     NextApiRequest,
@@ -154,28 +156,17 @@ export const config = {
 } satisfies NextAuthOptions;
 
 const getUserFromDb = async (username: string) => {
-    // Create a Supabase service client
-    const supabase = await createSupabaseServiceClient();
-
-    // Fetch the user from the database using their username
-    const { data, error } = await supabase
-        .from("User")
-        .select("*")
-        .eq("username", username)
-        .single();
-
-    // Check if we received an error
-    if (error && error.code !== "PGRST116") {
-        throw new Error(`Failed to fetch user from database: ${error.message}`);
+    try {
+        const result = await queryOne<{
+            profile: Database["public"]["Tables"]["User"]["Row"];
+        }>(
+            getDatabase(),
+            sql`select row_to_json(profile) as profile from ${userInStash} profile where username = ${username} limit 1`,
+        );
+        return result?.profile ?? null;
+    } catch {
+        throw new Error("User authentication is temporarily unavailable");
     }
-
-    // Check if we received any data
-    if (!data) {
-        return null;
-    }
-
-    // Return the user data
-    return data;
 };
 
 /**

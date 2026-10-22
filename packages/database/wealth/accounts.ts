@@ -1,8 +1,10 @@
+import { queryDtoPage, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { fromMinorUnits } from "../money";
 import { collectRows, DomainError, queryTimeout } from "../query";
 import { recordHref } from "../records/links";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Json } from "../types/supabase";
 import { accountDisplayName } from "./account-name";
 import { parseBankLoanTerms } from "./loan-terms";
@@ -26,7 +28,7 @@ interface BankAccountContext {
 /** Project bank terms once for account display and calculations that need the provider's loan fields. */
 export async function readBankAccountContext(
     userId: string,
-    db?: SupabaseClient,
+    db?: DatabaseClient,
     accountIds?: string | readonly string[],
     signal?: AbortSignal,
 ): Promise<BankAccountContext> {
@@ -35,7 +37,7 @@ export async function readBankAccountContext(
         detailsByAccount: new Map(),
     };
     if (Array.isArray(accountIds) && !accountIds.length) return context;
-    const client = db ?? (await createSupabaseServiceClient());
+    const client = db ?? (await createDatabaseClient());
     const ids =
         typeof accountIds === "string" || accountIds === undefined
             ? accountIds
@@ -48,23 +50,48 @@ export async function readBankAccountContext(
     }
     for (const batch of batches) {
         const accounts = await collectRows((from, to) => {
-            const query = client
-                .from("redbark_account")
-                .select(
-                    "id,name,nickname,type,currency,institution_name,account_number,institution_logo,user_redbark_id,user_redbark!redbark_account_owner_fkey!inner(user),redbark_balance!redbark_balance_user_redbark_id_account_id_fkey(current_amount,currency,freshness,observed_at,deleted_at),redbark_account_details!redbark_account_details_user_redbark_id_account_id_fkey(loan_details:payload->loan_details,lending_rate:payload->lending_rate,lending_rates:payload->lending_rates,observed_at,deleted_at)",
-                )
-                .eq("user", userId)
-                .eq("user_redbark.user", userId)
-                .is("deleted_at", null)
-                .order("id", { ascending: false })
-                .range(from, to);
-            const filtered =
-                typeof batch === "string"
-                    ? query.eq("id", batch)
-                    : batch === undefined
-                      ? query
-                      : query.in("id", batch);
-            return filtered.abortSignal(queryTimeout(signal));
+            return queryDtoPage<
+                Pick<
+                    Tables<"redbark_account">,
+                    | "id"
+                    | "name"
+                    | "nickname"
+                    | "type"
+                    | "currency"
+                    | "institution_name"
+                    | "account_number"
+                    | "institution_logo"
+                    | "user_redbark_id"
+                > & {
+                    user_redbark: Pick<Tables<"user_redbark">, "user">;
+                    redbark_balance: Pick<
+                        Tables<"redbark_balance">,
+                        | "current_amount"
+                        | "currency"
+                        | "freshness"
+                        | "observed_at"
+                        | "deleted_at"
+                    > | null;
+                    redbark_account_details:
+                        | (Pick<
+                              Tables<"redbark_account_details">,
+                              "observed_at" | "deleted_at"
+                          > & {
+                              loan_details: Tables<"redbark_account_details">["payload"];
+                              lending_rate: Tables<"redbark_account_details">["payload"];
+                              lending_rates: Tables<"redbark_account_details">["payload"];
+                          })
+                        | null;
+                }
+            >(
+                client,
+                sql`select t."id", t."name", t."nickname", t."type", t."currency", t."institution_name", t."account_number", t."institution_logo", t."user_redbark_id", case when "user_redbark".id is null then null else (select row_to_json(j) from (select "user_redbark"."user") j) end as "user_redbark", case when "redbark_balance".id is null then null else (select row_to_json(j) from (select "redbark_balance"."current_amount", "redbark_balance"."currency", "redbark_balance"."freshness", "redbark_balance"."observed_at", "redbark_balance"."deleted_at") j) end as "redbark_balance", case when "redbark_account_details".id is null then null else (select row_to_json(j) from (select "redbark_account_details"."payload" -> 'loan_details' as "loan_details", "redbark_account_details"."payload" -> 'lending_rate' as "lending_rate", "redbark_account_details"."payload" -> 'lending_rates' as "lending_rates", "redbark_account_details"."observed_at", "redbark_account_details"."deleted_at") j) end as "redbark_account_details" from stash.redbark_account t join stash."user_redbark" "user_redbark" on t.user_redbark_id = user_redbark.id left join stash."redbark_balance" "redbark_balance" on t.id = redbark_balance.account_id and t.user_redbark_id = redbark_balance.user_redbark_id left join stash."redbark_account_details" "redbark_account_details" on t.id = redbark_account_details.account_id and t.user_redbark_id = redbark_account_details.user_redbark_id where t."user"=${userId} and user_redbark."user"=${userId} and t.deleted_at is null ${typeof batch === "string" ? sql`and t.id=${batch}` : batch === undefined ? sql`` : sql`and t.id=any(${sql.param(batch)})`} order by t.id desc`,
+                {
+                    offset: from,
+                    limit: to - from + 1,
+                    signal: queryTimeout(signal),
+                },
+            );
         });
         for (const row of accounts) {
             const balance = row.redbark_balance?.deleted_at
@@ -126,7 +153,7 @@ export async function readBankAccountContext(
 /** Read every active selector choice, one account, or only accounts referenced by the requested records. */
 export async function readBankAccounts(
     userId: string,
-    db?: SupabaseClient,
+    db?: DatabaseClient,
     accountIds?: string | readonly string[],
     signal?: AbortSignal,
 ): Promise<BankAccount[]> {

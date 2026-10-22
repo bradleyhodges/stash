@@ -1,4 +1,6 @@
-import { createSupabaseServiceClient } from "@repo/database";
+import { getDatabase } from "@repo/database/drizzle/client";
+import { queryOne, sql } from "@repo/database/drizzle/query";
+import { user_preferencesInStash } from "@repo/database/drizzle/schema";
 import { DomainError } from "@repo/database/query";
 import {
     fromPublicId,
@@ -66,7 +68,7 @@ export async function POST(request: NextRequest) {
                 "Use a restricted Stripe key and a valid connection",
                 400,
             );
-        const db = await createSupabaseServiceClient();
+        const db = getDatabase();
         const command = parsed.data;
         if (command.action === "connect") {
             if (!stripeEncryptionReady())
@@ -77,18 +79,20 @@ export async function POST(request: NextRequest) {
             await authorizeStripeAttempt(user);
             let key = command.key;
             if (!key) {
-                const stored = await db
-                    .from("user_preferences")
-                    .select("stripe_api_key")
-                    .eq("user", user)
-                    .abortSignal(AbortSignal.timeout(10_000))
-                    .maybeSingle();
-                if (stored.error)
+                let stored: { stripe_api_key: string | null } | null;
+                try {
+                    stored = await queryOne<{ stripe_api_key: string | null }>(
+                        db,
+                        sql`select stripe_api_key from ${user_preferencesInStash} where "user" = ${user} limit 1`,
+                        AbortSignal.timeout(10_000),
+                    );
+                } catch {
                     throw new WealthAccessError(
                         "Your saved key could not be loaded",
                         503,
                     );
-                const value = stored.data?.stripe_api_key;
+                }
+                const value = stored?.stripe_api_key;
                 if (!value)
                     throw new WealthAccessError(
                         "Enter your restricted Stripe key",

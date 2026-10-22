@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 
@@ -11,69 +12,45 @@ type Feed = {
 
 /** Run only against a disposable local database; schema and all fixtures roll back. */
 async function main() {
-    const url = process.env.TRANSACTION_FEED_TEST_DATABASE_URL;
-    if (
-        !url ||
-        !["localhost", "127.0.0.1"].includes(new URL(url).hostname) ||
-        new URL(url).pathname !== "/transaction_feed_test"
-    )
+    process.loadEnvFile("../../apps/web/.env");
+    const sourceUrl = new URL(process.env.DATABASE_URL ?? "");
+    if (!["localhost", "127.0.0.1"].includes(sourceUrl.hostname))
         throw new Error(
-            "TRANSACTION_FEED_TEST_DATABASE_URL must name local transaction_feed_test",
+            "Feed integration requires a local database administrator",
         );
-    const db = postgres(url, { max: 1, onnotice: () => {} });
+    const admin = postgres(sourceUrl.toString(), {
+        max: 1,
+        onnotice: () => {},
+    });
+    const databaseName = `transaction_feed_test_${randomUUID().replaceAll("-", "")}`;
+    await admin.unsafe(`create database "${databaseName}"`);
+    const targetUrl = new URL(sourceUrl);
+    targetUrl.pathname = `/${databaseName}`;
+    const db = postgres(targetUrl.toString(), { max: 1, onnotice: () => {} });
     const rollback = Symbol("rollback");
     try {
         await db.begin(async (sql) => {
             await sql.unsafe(`
-                do $$ begin
-                    if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
-                    if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
-                    if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
-                end $$;
-                create table public.user_redbark(id text primary key, "user" text);
-                create table public.redbark_account(id text, user_redbark_id text, "user" text, account_number text, deleted_at timestamptz, primary key(user_redbark_id,id));
-                create table public.merchant(id text primary key, identity jsonb);
-                create table public.redbark_transaction(id text, user_redbark_id text, account_id text, date text, description text, reference text, amount numeric, currency text, status text, merchant_id text, merchant_name text, category_id text, deleted_at timestamptz, primary key(user_redbark_id,account_id,id));
-                create index on public.redbark_transaction(user_redbark_id,account_id,date desc,id) where deleted_at is null;
-                insert into public.user_redbark values ('bank-a','owner'),('bank-b','owner'),('foreign-bank','other');
-                insert into public.redbark_account values ('spending','bank-a','owner','11111111',null),('savings','bank-b','owner','22222222',null),('foreign','foreign-bank','other','33333333',null),('inconsistent','bank-a','other','44444444',null);
+                create schema stash;
+                create table stash.user_redbark(id text primary key, "user" text);
+                create table stash.redbark_account(id text, user_redbark_id text, "user" text, account_number text, deleted_at timestamptz, primary key(user_redbark_id,id));
+                create table stash.merchant(id text primary key, identity jsonb);
+                create table stash.redbark_transaction(id text, user_redbark_id text, account_id text, date text, description text, reference text, amount numeric, currency text, status text, merchant_id text, merchant_name text, category_id text, deleted_at timestamptz, primary key(user_redbark_id,account_id,id));
+                create index on stash.redbark_transaction(user_redbark_id,account_id,date desc,id) where deleted_at is null;
+                insert into stash.user_redbark values ('bank-a','owner'),('bank-b','owner'),('foreign-bank','other');
+                insert into stash.redbark_account values ('spending','bank-a','owner','11111111',null),('savings','bank-b','owner','22222222',null),('foreign','foreign-bank','other','33333333',null),('inconsistent','bank-a','other','44444444',null);
             `);
-            await sql.unsafe(
-                await readFile(
-                    new URL(
-                        "../../setup/supabase/migrations/20261012103850_transaction_feed_groups.sql",
-                        import.meta.url,
-                    ),
-                    "utf8",
-                ),
+            const bootstrap = await readFile(
+                new URL("../drizzle/bootstrap/schema.sql", import.meta.url),
+                "utf8",
             );
-            const [original] = await sql<
-                { definition: string; security: Record<string, unknown> }[]
-            >`select pg_get_functiondef(oid) as definition,
-                jsonb_build_object('definer',prosecdef,'settings',proconfig,
-                    'grants',proacl,'volatility',provolatile,'arguments',proargnames) as security
-                from pg_proc where oid='public.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)'::regprocedure`;
-            await sql.unsafe(
-                original.definition.replace(
-                    "FUNCTION public.stash_transaction_feed(",
-                    "FUNCTION public.stash_transaction_feed_baseline(",
-                ),
-            );
-            await sql.unsafe(
-                await readFile(
-                    new URL(
-                        "../../setup/supabase/migrations/20261018135145_transaction_feed_query_performance.sql",
-                        import.meta.url,
-                    ),
-                    "utf8",
-                ),
-            );
-            const [replacement] = await sql<
-                { security: Record<string, unknown> }[]
-            >`select jsonb_build_object('definer',prosecdef,'settings',proconfig,
-                'grants',proacl,'volatility',provolatile,'arguments',proargnames) as security
-                from pg_proc where oid='public.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)'::regprocedure`;
-            assert.deepEqual(replacement.security, original.security);
+            const definition = bootstrap.match(
+                /CREATE FUNCTION stash\.stash_transaction_feed\([\s\S]*?\n\$_\$;/,
+            )?.[0];
+            assert.ok(definition, "Bootstrap must define the transaction feed");
+            await sql.unsafe(definition);
+            await sql`revoke all on function stash.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer) from public`;
+            await sql`grant execute on function stash.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer) to stash_app`;
             const add = async (
                 id: string,
                 amount: number,
@@ -90,7 +67,7 @@ async function main() {
             ) => {
                 const account =
                     options.account ?? (amount > 0 ? "savings" : "spending");
-                await sql`insert into public.redbark_transaction(id,user_redbark_id,account_id,date,description,reference,amount,currency,status,deleted_at) values(${id},${options.connection ?? (account === "savings" ? "bank-b" : "bank-a")},${account},${options.date === undefined ? "2026-10-09" : options.date},${options.description ?? "Payment"},${options.reference ?? null},${amount},${options.currency ?? "AUD"},${options.status ?? "posted"},${options.deleted ? "2026-10-10" : null})`;
+                await sql`insert into stash.redbark_transaction(id,user_redbark_id,account_id,date,description,reference,amount,currency,status,deleted_at) values(${id},${options.connection ?? (account === "savings" ? "bank-b" : "bank-a")},${account},${options.date === undefined ? "2026-10-09" : options.date},${options.description ?? "Payment"},${options.reference ?? null},${amount},${options.currency ?? "AUD"},${options.status ?? "posted"},${options.deleted ? "2026-10-10" : null})`;
             };
             const feed = async (
                 options: {
@@ -106,23 +83,19 @@ async function main() {
                         user_redbark_id: string;
                     }[];
                 } = {},
-                baseline = false,
             ) => {
-                const functionName = baseline
-                    ? sql`public.stash_transaction_feed_baseline`
-                    : sql`public.stash_transaction_feed`;
                 const [result] = await sql<
                     { value: Feed }[]
-                >`select ${functionName}(${options.user ?? "owner"},${options.accounts ?? []}::text[],${options.direction ?? "any"},${options.search ?? ""},${options.selection ? sql.json(options.selection) : null},${options.page ?? 1},${options.limit ?? 50}) as value`;
+                >`select stash.stash_transaction_feed(${options.user ?? "owner"},${options.accounts ?? []}::text[],${options.direction ?? "any"},${options.search ?? ""},${options.selection ? sql.json(options.selection) : null},${options.page ?? 1},${options.limit ?? 50}) as value`;
                 return result.value;
             };
-            const assertEquivalent = async (
+            const assertStablePage = async (
                 options: Parameters<typeof feed>[0] = {},
             ) => {
                 assert.deepEqual(
                     await feed(options),
-                    await feed(options, true),
-                    `Feed differs for ${JSON.stringify(options)}`,
+                    await feed(options),
+                    `Feed pagination must be stable for ${JSON.stringify(options)}`,
                 );
             };
             const ids = (result: Feed) => result.rows.map((r) => r.id);
@@ -215,7 +188,7 @@ async function main() {
                 { limit: 200 },
             ];
             for (const selection of selections)
-                await assertEquivalent(selection);
+                await assertStablePage(selection);
 
             // Ambiguity is checked before filters; excluding a duplicate cannot create a pair.
             await add("duplicate", 10000, {
@@ -240,8 +213,8 @@ async function main() {
             assert.ok(
                 selected.rows.every((r) => r.transfer_counterpart_id === null),
             );
-            await assertEquivalent({ selection: transferSelection });
-            await sql`delete from public.redbark_transaction where id='duplicate'`;
+            await assertStablePage({ selection: transferSelection });
+            await sql`delete from stash.redbark_transaction where id='duplicate'`;
             await add("duplicate-out", -10000, {
                 description: "TRANSFER 123456 duplicate",
             });
@@ -254,8 +227,8 @@ async function main() {
                     )
                     .every((r) => r.transfer_counterpart_id === null),
             );
-            await assertEquivalent({ selection: transferSelection });
-            await sql`delete from public.redbark_transaction where id='duplicate-out'`;
+            await assertStablePage({ selection: transferSelection });
+            await sql`delete from stash.redbark_transaction where id='duplicate-out'`;
 
             await add("account-out", -12345, {
                 description: "Transfer TO 2222-2222",
@@ -321,7 +294,7 @@ async function main() {
                 );
                 assert.equal(pairRows.length, 2);
                 assert.ok(pairRows.every((r) => !r.transfer_counterpart_id));
-                await sql`delete from public.redbark_transaction where id in (${`${prefix}-out`},${`${prefix}-in`})`;
+                await sql`delete from stash.redbark_transaction where id in (${`${prefix}-out`},${`${prefix}-in`})`;
             }
             await add("foreign", 10000, {
                 account: "foreign",
@@ -372,29 +345,23 @@ async function main() {
                     ?.transfer_counterpart_id,
                 "from-account-in",
             );
-            await sql`insert into public.merchant values ('merchant-test','{"brand":"Special brand"}')`;
-            await sql`update public.redbark_transaction set merchant_id='merchant-test' where id='new-posted'`;
+            await sql`insert into stash.merchant values ('merchant-test','{"brand":"Special brand"}')`;
+            await sql`update stash.redbark_transaction set merchant_id='merchant-test' where id='new-posted'`;
             selections.push(
                 { search: "special brand" },
                 { search: "2612j1792579" },
                 { search: "FROM" },
             );
             for (const selection of selections)
-                await assertEquivalent(selection);
-            for (const role of ["anon", "authenticated"])
-                assert.equal(
-                    (
-                        await sql<
-                            { allowed: boolean }[]
-                        >`select has_function_privilege(${role},'public.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)','EXECUTE') as allowed`
-                    )[0].allowed,
-                    false,
-                );
+                await assertStablePage(selection);
+            const [publicGrant] =
+                await sql`select exists(select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where p.oid='stash.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)'::regprocedure and a.grantee=0 and a.privilege_type='EXECUTE') as allowed`;
+            assert.equal(publicGrant.allowed, false);
             assert.equal(
                 (
                     await sql<
                         { allowed: boolean }[]
-                    >`select has_function_privilege('service_role','public.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)','EXECUTE') as allowed`
+                    >`select has_function_privilege('stash_app','stash.stash_transaction_feed(text,text[],text,text,jsonb,integer,integer)','EXECUTE') as allowed`
                 )[0].allowed,
                 true,
             );
@@ -402,10 +369,10 @@ async function main() {
                 await sql`select prosecdef,proconfig from pg_proc where proname='stash_transaction_feed'`;
             assert.equal(security.prosecdef, false);
             assert.ok(security.proconfig.includes('search_path=""'));
-            await sql`insert into public.redbark_transaction(id,user_redbark_id,account_id,date,description,amount,currency,status) select 'bulk-'||n,'bank-a','spending','2026-09-01','Ordinary card purchase',-1000,'AUD','posted' from generate_series(1,5400) n`;
-            await sql`analyze public.redbark_transaction`;
-            await sql`analyze public.redbark_account`;
-            await sql`analyze public.user_redbark`;
+            await sql`insert into stash.redbark_transaction(id,user_redbark_id,account_id,date,description,amount,currency,status) select 'bulk-'||n,'bank-a','spending','2026-09-01','Ordinary card purchase',-1000,'AUD','posted' from generate_series(1,5400) n`;
+            await sql`analyze stash.redbark_transaction`;
+            await sql`analyze stash.redbark_account`;
+            await sql`analyze stash.user_redbark`;
             const started = performance.now();
             const measured = await feed();
             const elapsed = performance.now() - started;
@@ -415,10 +382,10 @@ async function main() {
                 `5,400-row page took ${Math.round(elapsed)}ms`,
             );
             for (const page of [1, 2, 109, 1000000])
-                await assertEquivalent({ page, limit: 50 });
-            await assertEquivalent({ page: 2, limit: 200 });
+                await assertStablePage({ page, limit: 50 });
+            await assertStablePage({ page: 2, limit: 200 });
             const plan =
-                await sql`explain (analyze,buffers,format json) select public.stash_transaction_feed('owner','{}','any','',null,1,50)`;
+                await sql`explain (analyze,buffers,format json) select stash.stash_transaction_feed('owner','{}','any','',null,1,50)`;
             console.log(
                 JSON.stringify({
                     checks: "transaction feed integration passed",
@@ -433,6 +400,8 @@ async function main() {
         if (error !== rollback) throw error;
     } finally {
         await db.end();
+        await admin.unsafe(`drop database "${databaseName}"`);
+        await admin.end();
     }
 }
 

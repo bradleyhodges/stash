@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
-import type { SupabaseClient } from "@repo/database/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    closeNativeFixtures,
+    nativeTableFixture,
+} from "@repo/database/tests/native-table-fixture";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: vi.fn(),
+    createDatabaseClient: vi.fn(),
 }));
 const testId = (seed: string) =>
     `0${createHash("sha256").update(seed).digest("hex").slice(0, 25).toUpperCase()}`;
@@ -28,90 +31,9 @@ vi.mock("@repo/database/budget-matching/read", () => ({
 const { readBudgetPlan } = await import("@repo/database/budget/read");
 
 type Row = Record<string, unknown>;
-const field = (row: Row, column: string): unknown =>
-    column in row
-        ? row[column]
-        : column
-              .split(".")
-              .reduce<unknown>(
-                  (value, key) =>
-                      value && typeof value === "object"
-                          ? (value as Row)[key]
-                          : undefined,
-                  row,
-              );
-/** Test-only PostgREST adapter: filters and pagination are executed against mixed-ownership fixtures. */
-function client(tables: Record<string, Row[]>, fail?: string) {
-    const ranges: [string, number][] = [];
-    const db = {
-        from(table: string) {
-            let rows = tables[table] ?? [];
-            let from = 0,
-                to = Number.POSITIVE_INFINITY;
-            const response = () => ({
-                data: rows.slice(from, to + 1),
-                error: table === fail ? { code: "fixture_failure" } : null,
-            });
-            const query = {
-                select(columns: string) {
-                    if (
-                        table === "rental_income" &&
-                        columns.includes(
-                            "property!rental_income_property_id_fkey!inner",
-                        )
-                    )
-                        rows = rows.flatMap((row) => {
-                            const property = tables.property?.find(
-                                (candidate) =>
-                                    candidate.id === row.property_id &&
-                                    candidate.user === row.user,
-                            );
-                            return property ? [{ ...row, property }] : [];
-                        });
-                    return query;
-                },
-                eq(column: string, value: unknown) {
-                    rows = rows.filter((r) => field(r, column) === value);
-                    return query;
-                },
-                is(column: string, value: unknown) {
-                    rows = rows.filter((r) => field(r, column) === value);
-                    return query;
-                },
-                in(column: string, values: unknown[]) {
-                    rows = rows.filter((r) => values.includes(r[column]));
-                    return query;
-                },
-                order() {
-                    return query;
-                },
-                range(a: number, b: number) {
-                    from = a;
-                    to = b;
-                    ranges.push([table, from]);
-                    return query;
-                },
-                abortSignal() {
-                    return query;
-                },
-                maybeSingle() {
-                    return Promise.resolve({
-                        ...response(),
-                        data: rows[0] ?? null,
-                    });
-                },
-                // biome-ignore lint/suspicious/noThenProperty: PostgREST builders are intentionally awaitable.
-                then(
-                    resolve: (value: ReturnType<typeof response>) => void,
-                    reject: (reason: unknown) => void,
-                ) {
-                    return Promise.resolve(response()).then(resolve, reject);
-                },
-            };
-            return query;
-        },
-    };
-    return { db: db as unknown as SupabaseClient, ranges };
+async function client(tables: Record<string, Row[]>, fail?: string) {
+    const fixture = await nativeTableFixture(tables, fail);
+    return fixture;
 }
 
 describe("connected plan service queries", () => {
@@ -120,7 +42,7 @@ describe("connected plan service queries", () => {
         matching.mockClear();
     });
     it("defaults budget display preferences for users without saved editor state", async () => {
-        const { db } = client({});
+        const { db } = await client({});
         const plan = await readBudgetPlan("owner", "2026-10-09", db);
         expect(plan.editor).toMatchObject({
             showCategoryTotals: false,
@@ -130,7 +52,7 @@ describe("connected plan service queries", () => {
     it("includes live owner-scoped categories even when the budget has no items", async () => {
         const row = {
             user_redbark_id: testId("connection"),
-            "user_redbark.user": "owner",
+            user_redbark: { user: "owner" },
             deleted_at: null,
             archived: false,
             parent_id: null,
@@ -140,7 +62,7 @@ describe("connected plan service queries", () => {
             icon: null,
             changed_at: "2026-10-12",
         };
-        const { db } = client({
+        const { db } = await client({
             redbark_category: [
                 {
                     ...row,
@@ -152,7 +74,7 @@ describe("connected plan service queries", () => {
                     ...row,
                     id: testId("other"),
                     name: "Private",
-                    "user_redbark.user": "other",
+                    user_redbark: { user: "other" },
                 },
                 { ...row, id: testId("old"), name: "Archived", archived: true },
             ],
@@ -184,7 +106,11 @@ describe("connected plan service queries", () => {
             ],
             detailsByAccount: new Map(),
         });
-        const plan = await readBudgetPlan("owner", "2026-10-09", client({}).db);
+        const plan = await readBudgetPlan(
+            "owner",
+            "2026-10-09",
+            (await client({})).db,
+        );
         expect(plan.accounts[0].name).toBe("Savings");
         expect(plan.accounts[0]).not.toHaveProperty("number");
         expect(plan.accounts[0]).not.toHaveProperty("balance");
@@ -212,7 +138,7 @@ describe("connected plan service queries", () => {
             next_due: "2026-10-01",
             linked_account: null,
         };
-        const { db, ranges } = client({
+        const { db, calls } = await client({
             budget: [
                 ...Array.from({ length: 1201 }, (_, i) => ({
                     ...manual,
@@ -281,16 +207,16 @@ describe("connected plan service queries", () => {
         ).toEqual([testId("valid")]);
         expect(plan.monthlyExpenses).toBe(1201);
         expect(
-            ranges
-                .filter(([table]) => table === "budget")
-                .map(([, offset]) => offset),
+            calls
+                .filter((call) => call.table === "budget")
+                .map((call) => call.params.at(-1)),
         ).toEqual([0, 500, 1000]);
         expect(bank).toHaveBeenCalledWith("owner", db, undefined, undefined);
     });
     it("fails visibly rather than returning partial totals if a source query fails", async () => {
-        const { db } = client({}, "liability");
+        const { db } = await client({}, "liability");
         await expect(readBudgetPlan("owner", "2026-10-09", db)).rejects.toThrow(
-            "database_fixture_failure",
+            "database_XX000",
         );
     });
     it("scopes saved account assignments, allocations and goals to the owner", async () => {
@@ -316,7 +242,7 @@ describe("connected plan service queries", () => {
             saved_amount: 0,
             target_date: null,
         };
-        const { db } = client({
+        const { db } = await client({
             budget: [
                 {
                     id: testId("bill"),
@@ -393,3 +319,5 @@ describe("connected plan service queries", () => {
         );
     });
 });
+
+afterEach(closeNativeFixtures);

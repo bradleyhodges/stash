@@ -18,14 +18,14 @@ async function main() {
             const user = randomUUID(),
                 other = randomUUID();
             for (const owner of [user, other])
-                await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
             const bill = fromPublicId("budget", createPublicId("budget"));
             const second = fromPublicId("budget", createPublicId("budget"));
             const third = fromPublicId("budget", createPublicId("budget"));
-            await sql`insert into public.budget_assignment("user",source_key,category,merchant) values(${user},${`budget:${bill}`},'Bills','  Acme   Water  ')`;
+            await sql`insert into stash.budget_assignment("user",source_key,category,merchant) values(${user},${`budget:${bill}`},'Bills','  Acme   Water  ')`;
             const [schema] = await sql<
                 { exists: boolean }[]
-            >`select to_regclass('public.payee') is not null as exists`;
+            >`select to_regclass('stash.payee') is not null as exists`;
             if (!schema.exists) {
                 const migration = readFileSync(
                     new URL(
@@ -37,7 +37,7 @@ async function main() {
                 await sql.unsafe(migration);
                 const [backfill] = await sql<
                     { merchant: string; name: string }[]
-                >`select a.merchant,p.name from public.budget_assignment a join public.payee p on p.id=a.payee_id where a."user"=${user} and a.source_key=${`budget:${bill}`}`;
+                >`select a.merchant,p.name from stash.budget_assignment a join stash.payee p on p.id=a.payee_id where a."user"=${user} and a.source_key=${`budget:${bill}`}`;
                 assert.equal(backfill.name, "Acme Water");
                 assert.equal(backfill.merchant, "Acme Water");
             }
@@ -77,7 +77,7 @@ async function main() {
                 );
                 const [legacy] = await sql<
                     { id: string }[]
-                >`insert into public.payee("user",name) values(${user},${`Existing${whitespace}Provider`}) returning id`;
+                >`insert into stash.payee("user",name) values(${user},${`Existing${whitespace}Provider`}) returning id`;
                 const matches = await readPayeesInTransaction(sql, user, {
                     search: "Existing Provider",
                     status: "active",
@@ -125,7 +125,7 @@ async function main() {
             ).get(`budget:${bill}`);
             assert.equal(resolved?.payeeId, first.id);
             assert.equal(resolved?.merchant, "Acme Water");
-            await sql`update public.budget_assignment set payee_id=${first.id},merchant='Acme Water' where "user"=${user} and source_key=${`budget:${bill}`}`;
+            await sql`update stash.budget_assignment set payee_id=${first.id},merchant='Acme Water' where "user"=${user} and source_key=${`budget:${bill}`}`;
             await assert.rejects(
                 () => resolve(`budget:${second}`, "Acme Water", foreign.id),
                 /available payee/,
@@ -134,7 +134,7 @@ async function main() {
                 () =>
                     sql.savepoint(
                         (save) =>
-                            save`update public.budget_assignment set payee_id=${foreign.id} where "user"=${user} and source_key=${`budget:${bill}`}`,
+                            save`update stash.budget_assignment set payee_id=${foreign.id} where "user"=${user} and source_key=${`budget:${bill}`}`,
                     ),
                 /budget_assignment_payee_owner/,
             );
@@ -149,7 +149,7 @@ async function main() {
             );
             const [before] = await sql<
                 { revision: string }[]
-            >`select revision from public.budget_editor_state where "user"=${user}`;
+            >`select revision from stash.budget_editor_state where "user"=${user}`;
             await run({
                 action: "rename",
                 id: first.id,
@@ -157,7 +157,7 @@ async function main() {
             });
             const [after] = await sql<
                 { revision: string; merchant: string }[]
-            >`select e.revision,a.merchant from public.budget_editor_state e join public.budget_assignment a on a."user"=e."user" where e."user"=${user} and a.source_key=${`budget:${bill}`}`;
+            >`select e.revision,a.merchant from stash.budget_editor_state e join stash.budget_assignment a on a."user"=e."user" where e."user"=${user} and a.source_key=${`budget:${bill}`}`;
             assert.equal(after.merchant, "Acme Utilities");
             assert.notEqual(after.revision, before.revision);
             await run({ action: "archive", id: first.id });
@@ -259,19 +259,19 @@ async function main() {
                 [destination.id],
             );
             const [revisionBeforeMerge] = await sql<{ revision: string }[]>`
-                select revision from public.budget_editor_state where "user"=${user}`;
+                select revision from stash.budget_editor_state where "user"=${user}`;
             assert.equal((await merge(destination.id)).id, destination.id);
             const [merged] = await sql<
                 { payee_id: string; merchant: string; revision: string }[]
             >`
-                select a.payee_id,a.merchant,e.revision from public.budget_assignment a
-                join public.budget_editor_state e on e."user"=a."user"
+                select a.payee_id,a.merchant,e.revision from stash.budget_assignment a
+                join stash.budget_editor_state e on e."user"=a."user"
                 where a."user"=${user} and a.source_key=${`budget:${bill}`}`;
             assert.equal(merged.payee_id, destination.id);
             assert.equal(merged.merchant, "Acme consolidated");
             assert.notEqual(merged.revision, revisionBeforeMerge.revision);
             const [source] = await sql<{ archived: boolean }[]>`
-                select archived_at is not null as archived from public.payee where "user"=${user} and id=${first.id}`;
+                select archived_at is not null as archived from stash.payee where "user"=${user} and id=${first.id}`;
             assert.equal(source.archived, true);
             await assert.rejects(
                 () => merge(destination.id),
@@ -279,7 +279,7 @@ async function main() {
             );
             await run({ action: "restore", id: first.id });
             const [retainedLink] = await sql<{ payee_id: string }[]>`
-                select payee_id from public.budget_assignment where "user"=${user} and source_key=${`budget:${bill}`}`;
+                select payee_id from stash.budget_assignment where "user"=${user} and source_key=${`budget:${bill}`}`;
             assert.equal(retainedLink.payee_id, destination.id);
             const [security] = await sql<
                 {
@@ -289,10 +289,10 @@ async function main() {
                     service_select: boolean;
                 }[]
             >`
-                select relrowsecurity as rls,has_table_privilege('anon','public.payee','select') as anon_select,
-                    has_table_privilege('authenticated','public.payee','select') as authenticated_select,
-                    has_table_privilege('service_role','public.payee','select') as service_select
-                from pg_class where oid='public.payee'::regclass`;
+                select relrowsecurity as rls,has_table_privilege('anon','stash.payee','select') as anon_select,
+                    has_table_privilege('authenticated','stash.payee','select') as authenticated_select,
+                    has_table_privilege('service_role','stash.payee','select') as service_select
+                from pg_class where oid='stash.payee'::regclass`;
             assert.deepEqual(security, {
                 rls: true,
                 anon_select: false,

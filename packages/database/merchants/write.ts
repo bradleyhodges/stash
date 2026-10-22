@@ -35,10 +35,10 @@ export async function merchantInTransaction(
     // Ingestion locks merchant before job; keep the same order.
     const [merchant] = await sql<
         { identity: { source?: string; icon_source?: string } | null }[]
-    >`select identity from public.merchant where id=${c.id} for update`;
+    >`select identity from stash.merchant where id=${c.id} for update`;
     const [job] = await sql<
         MerchantJob[]
-    >`select stage,attempts,research_attempt from public.merchant_enrichment_job where merchant_id=${c.id} and state='processing' and owner=${owner} and lease_until>clock_timestamp() for update`;
+    >`select stage,attempts,research_attempt from stash.merchant_enrichment_job where merchant_id=${c.id} and state='processing' and owner=${owner} and lease_until>clock_timestamp() for update`;
     if (!job) throw new DomainError("lease_lost", 409);
     if (c.action === "reserve") {
         if (merchant?.identity?.source === "txn_merchant")
@@ -50,16 +50,16 @@ export async function merchantInTransaction(
             throw new DomainError("catalogue_identity_is_authoritative", 409);
         if (!["identify", "fallback"].includes(job.stage))
             throw new DomainError("invalid_identity");
-        await sql`delete from public.merchant_logo l using public.merchant x where l.merchant_id=${c.id} and x.id=${c.id} and x.identity->>'domain' is distinct from ${c.identity.domain}`;
-        await sql`update public.merchant set identity=${sql.json(c.identity)},identified_at=now(),refresh_after=now()+interval '1 year' where id=${c.id}`;
-        await sql`update public.merchant_enrichment_job set stage='logo',state='pending',attempts=0,owner=null,lease_until=null,available_at=now(),last_error=null,updated_at=now() where merchant_id=${c.id}`;
+        await sql`delete from stash.merchant_logo l using stash.merchant x where l.merchant_id=${c.id} and x.id=${c.id} and x.identity->>'domain' is distinct from ${c.identity.domain}`;
+        await sql`update stash.merchant set identity=${sql.json(c.identity)},identified_at=now(),refresh_after=now()+interval '1 year' where id=${c.id}`;
+        await sql`update stash.merchant_enrichment_job set stage='logo',state='pending',attempts=0,owner=null,lease_until=null,available_at=now(),last_error=null,updated_at=now() where merchant_id=${c.id}`;
     } else if (c.action === "research") {
         if (job.stage !== "identify" || job.research_attempt !== 0)
             throw new DomainError("invalid_research_pass");
-        await sql`update public.merchant_enrichment_job set research_attempt=1,state='pending',owner=null,lease_until=null,available_at=now(),updated_at=now() where merchant_id=${c.id}`;
+        await sql`update stash.merchant_enrichment_job set research_attempt=1,state='pending',owner=null,lease_until=null,available_at=now(),updated_at=now() where merchant_id=${c.id}`;
     } else if (c.action === "fallback") {
         if (job.stage !== "identify") throw new DomainError("invalid_stage");
-        await sql`update public.merchant_enrichment_job set stage='fallback',state='pending',attempts=0,owner=null,lease_until=null,available_at=now(),updated_at=now() where merchant_id=${c.id}`;
+        await sql`update stash.merchant_enrichment_job set stage='fallback',state='pending',attempts=0,owner=null,lease_until=null,available_at=now(),updated_at=now() where merchant_id=${c.id}`;
     } else if (c.action === "logo") {
         if (merchant?.identity?.icon_source === "catalogue")
             throw new DomainError("catalogue_icon_is_authoritative", 409);
@@ -71,15 +71,15 @@ export async function merchantInTransaction(
             createHash("sha256").update(bytes).digest("hex") !== c.sha256
         )
             throw new DomainError("invalid_logo");
-        await sql`insert into public.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at) values(${c.id},${bytes},${c.content_type},${c.sha256},${c.domain},now()+interval '30 days') on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
-        await sql`update public.merchant_enrichment_job set state='idle',last_completed_at=now(),available_at=now()+interval '29 days',owner=null,lease_until=null,last_error=null,updated_at=now() where merchant_id=${c.id}`;
+        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at) values(${c.id},${bytes},${c.content_type},${c.sha256},${c.domain},now()+interval '30 days') on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
+        await sql`update stash.merchant_enrichment_job set state='idle',last_completed_at=now(),available_at=now()+interval '29 days',owner=null,lease_until=null,last_error=null,updated_at=now() where merchant_id=${c.id}`;
     } else {
         if (
             c.action === "complete" &&
             job.stage === "logo" &&
             c.logo_url?.startsWith("https://cdn.brandfetch.io/domain/")
         )
-            await sql`update public.merchant set identity=jsonb_set(identity,'{logo_url}',${sql.json(c.logo_url)}) where id=${c.id} and identity is not null`;
+            await sql`update stash.merchant set identity=jsonb_set(identity,'{logo_url}',${sql.json(c.logo_url)}) where id=${c.id} and identity is not null`;
         const idle =
             c.action === "negative" ||
             c.action === "complete" ||
@@ -91,7 +91,7 @@ export async function merchantInTransaction(
                     : 86400
                 : Math.min(3600, 60 * 2 ** job.attempts);
         const next = idle ? nextMerchantRetry(new Date()) : null;
-        await sql`update public.merchant_enrichment_job set state=${idle ? "idle" : "pending"},available_at=coalesce(${next}::timestamptz,now()+make_interval(secs=>${delay})),attempts=attempts+${c.action === "retry" ? 1 : 0},last_completed_at=case when ${idle} then now() else last_completed_at end,last_error=${c.code ?? null},owner=null,lease_until=null,updated_at=now() where merchant_id=${c.id}`;
+        await sql`update stash.merchant_enrichment_job set state=${idle ? "idle" : "pending"},available_at=coalesce(${next}::timestamptz,now()+make_interval(secs=>${delay})),attempts=attempts+${c.action === "retry" ? 1 : 0},last_completed_at=case when ${idle} then now() else last_completed_at end,last_error=${c.code ?? null},owner=null,lease_until=null,updated_at=now() where merchant_id=${c.id}`;
     }
     return true;
 }
@@ -117,17 +117,17 @@ async function reserve(
     if (!openai) {
         if (
             !(
-                await sql`select id from public.merchant where id=${c.id} and country_code is not null and identity is null`
+                await sql`select id from stash.merchant where id=${c.id} and country_code is not null and identity is null`
             ).length
         )
             return false;
-        await sql`insert into public.merchant_provider_usage(provider,period,used) values('brandfetch_transaction_day',(now() at time zone 'UTC')::date,0) on conflict do nothing`;
-        await sql`select used from public.merchant_provider_usage where provider='brandfetch_transaction_day' and period=(now() at time zone 'UTC')::date for update`;
+        await sql`insert into stash.merchant_provider_usage(provider,period,used) values('brandfetch_transaction_day',(now() at time zone 'UTC')::date,0) on conflict do nothing`;
+        await sql`select used from stash.merchant_provider_usage where provider='brandfetch_transaction_day' and period=(now() at time zone 'UTC')::date for update`;
     }
     const rows =
-        await sql`insert into public.merchant_provider_usage(provider,period,used) values(${c.provider},case when ${openai} then (now() at time zone 'UTC')::date else date_trunc('month',now() at time zone 'UTC')::date end,1) on conflict(provider,period) do update set used=merchant_provider_usage.used+1 where merchant_provider_usage.used<${openai ? c.daily_cap : 100} returning used`;
+        await sql`insert into stash.merchant_provider_usage(provider,period,used) values(${c.provider},case when ${openai} then (now() at time zone 'UTC')::date else date_trunc('month',now() at time zone 'UTC')::date end,1) on conflict(provider,period) do update set used=merchant_provider_usage.used+1 where merchant_provider_usage.used<${openai ? c.daily_cap : 100} returning used`;
     if (rows.length && !openai)
-        await sql`update public.merchant_provider_usage set used=used+1 where provider='brandfetch_transaction_day' and period=(now() at time zone 'UTC')::date`;
+        await sql`update stash.merchant_provider_usage set used=used+1 where provider='brandfetch_transaction_day' and period=(now() at time zone 'UTC')::date`;
     return rows.length > 0;
 }
 export function merchantCommand(

@@ -35,7 +35,7 @@ export async function commitPage(
     if (new Set(rows.map((r) => r.resource_id)).size !== rows.length)
         throw new DomainError("Duplicate Redbark page identity");
     if (rows.length)
-        await sql`insert into public.redbark_resource ${sql(rows)} on conflict(source_account_id,kind,scope_id,resource_id) do update set payload=excluded.payload,seen_cycle=excluded.seen_cycle,observed_at=now(),deleted_at=null,changed_at=case when redbark_resource.payload is distinct from excluded.payload then now() else redbark_resource.changed_at end`;
+        await sql`insert into stash.redbark_resource ${sql(rows)} on conflict(source_account_id,kind,scope_id,resource_id) do update set payload=excluded.payload,seen_cycle=excluded.seen_cycle,observed_at=now(),deleted_at=null,changed_at=case when redbark_resource.payload is distinct from excluded.payload then now() else redbark_resource.changed_at end`;
     if (task.kind === "transaction" && rows.length)
         await applyMerchantRules(sql, 1000, {
             sourceAccountId: cycle.source_account_id,
@@ -43,7 +43,7 @@ export async function commitPage(
             ids: rows.map((row) => row.resource_id),
         });
     await insertJobs(sql, cycle.id, c.children);
-    await sql`update public.redbark_consumer_task set state=${sql.json(c.state)},revision=revision+1,pages=pages+1,rows_seen=rows_seen+${rows.length},attempts=0,error_code=null,request_id=null,updated_at=now(),status=${c.complete ? "completed" : "pending"} where id=${task.id}`;
+    await sql`update stash.redbark_consumer_task set state=${sql.json(c.state)},revision=revision+1,pages=pages+1,rows_seen=rows_seen+${rows.length},attempts=0,error_code=null,request_id=null,updated_at=now(),status=${c.complete ? "completed" : "pending"} where id=${task.id}`;
     return {};
 }
 export async function failTask(
@@ -62,13 +62,13 @@ export async function failTask(
             String(spec?.operation),
         )
     ) {
-        await sql`update public.redbark_resource set deleted_at=now() where source_account_id=${cycle.source_account_id} and kind=${task.kind} and resource_id=${sql.json(task.spec)}#>>'{input,path,id}' and deleted_at is null`;
+        await sql`update stash.redbark_resource set deleted_at=now() where source_account_id=${cycle.source_account_id} and kind=${task.kind} and resource_id=${sql.json(task.spec)}#>>'{input,path,id}' and deleted_at is null`;
     }
     const status = c.skip
         ? "skipped"
         : c.retry && task.attempts < 4
           ? "pending"
           : "failed";
-    await sql`update public.redbark_consumer_task set status=${status},attempts=attempts+1,revision=revision+1,updated_at=now(),available_at=now()+make_interval(secs=>${c.delay_seconds}),error_code=${c.code},request_id=${c.request_id ?? null} where id=${task.id}`;
+    await sql`update stash.redbark_consumer_task set status=${status},attempts=attempts+1,revision=revision+1,updated_at=now(),available_at=now()+make_interval(secs=>${c.delay_seconds}),error_code=${c.code},request_id=${c.request_id ?? null} where id=${task.id}`;
     return { status };
 }

@@ -12,12 +12,19 @@ const mocks = vi.hoisted(() => ({
     finishDelivery: vi.fn(),
     pruneNotifications: vi.fn(),
     deliver: vi.fn(),
-    from: vi.fn(),
+    queryRows: vi.fn(),
+    queryOne: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@repo/database", () => ({
-    createSupabaseServiceClient: async () => ({ from: mocks.from }),
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: () => ({}) }));
+vi.mock("@repo/database/drizzle/query", async (original) => ({
+    ...(await original<typeof import("@repo/database/drizzle/query")>()),
+    queryRows: mocks.queryRows,
+    queryOne: mocks.queryOne,
 }));
+
+import { PgDialect } from "@repo/database/drizzle/query";
+
 vi.mock("@repo/database/budget/read", () => ({
     readBudgetPlan: mocks.readBudgetPlan,
 }));
@@ -37,6 +44,11 @@ vi.mock("@repo/notifications/store", async (importOriginal) => ({
     preference: mocks.preference,
 }));
 vi.mock("@repo/notifications/transport", () => ({ deliver: mocks.deliver }));
+
+vi.mock("@repo/notifications/secrets", async (original) => ({
+    ...(await original<typeof import("@repo/notifications/secrets")>()),
+    unseal: (value: string) => value,
+}));
 
 import { payloadSchema } from "@repo/notifications/message";
 import {
@@ -277,29 +289,12 @@ beforeEach(() => {
     mocks.readBudgetPlan.mockResolvedValue({ entries: [entry()] });
     mocks.readRentalPaymentStatuses.mockResolvedValue([]);
     mocks.deliver.mockResolvedValue({ status: "accepted", provider: "test" });
-    mocks.from.mockImplementation((table: string) => {
-        const query = {
-            update: () => query,
-            select: () => query,
-            eq: () => query,
-            limit: () => query,
-            abortSignal: () =>
-                table === "User"
-                    ? {
-                          single: async () => ({
-                              data: { email: "owner@example.test" },
-                              error: null,
-                          }),
-                      }
-                    : Promise.resolve({
-                          data:
-                              table === "push_subscription"
-                                  ? [{ id: "device" }]
-                                  : null,
-                          error: null,
-                      }),
-        };
-        return query;
+    mocks.queryOne.mockResolvedValue({ email: "owner@example.test" });
+    mocks.queryRows.mockImplementation(async (_db, statement) => {
+        const query = new PgDialect().sqlToQuery(statement);
+        return query.sql.includes("select id from stash.push_subscription")
+            ? [{ id: "device" }]
+            : [];
     });
     settings();
 });
@@ -561,4 +556,76 @@ describe("queued upcoming payment reminders", () => {
             );
         },
     );
+});
+
+describe("push subscription ownership and failure handling", () => {
+    function queuedPush() {
+        settings({}, { pushEnabled: true });
+        mocks.claimDelivery.mockResolvedValueOnce({
+            id: "delivery",
+            user: "owner",
+            channel: "push",
+            event: "test",
+            dedupe_key: "test:key",
+            payload: {
+                title: "Test",
+                body: "Test",
+                path: "/settings/notifications",
+            },
+            device_id: "device",
+            lease_token: "lease",
+            attempts: 1,
+        });
+        mocks.queryOne.mockResolvedValue({
+            subscription: "private-subscription",
+        });
+    }
+    it("scopes both the device lookup and expiry cleanup to the delivery owner", async () => {
+        queuedPush();
+        mocks.deliver.mockResolvedValue({
+            status: "failed",
+            code: "push_expired",
+            expiredDevice: true,
+        });
+        await runNotifications(signal(), now);
+        const read = new PgDialect().sqlToQuery(
+            mocks.queryOne.mock.calls[0][1],
+        );
+        expect(read.sql).toContain('where "user"=$1 and id=$2');
+        expect(read.params).toEqual(["owner", "device"]);
+        const cleanup = mocks.queryRows.mock.calls
+            .map(([, statement]) => new PgDialect().sqlToQuery(statement))
+            .find((query) =>
+                query.sql.startsWith("delete from stash.push_subscription"),
+            );
+        expect(cleanup?.sql).toContain('where id=$1 and "user"=$2');
+        expect(cleanup?.params).toEqual(["device", "owner"]);
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: "delivery",
+                lease: "lease",
+                status: "failed",
+            }),
+        );
+    });
+    it("surfaces cleanup failures after persisting the provider outcome", async () => {
+        queuedPush();
+        mocks.deliver.mockResolvedValue({
+            status: "failed",
+            expiredDevice: true,
+        });
+        mocks.queryRows.mockImplementation(async (_db, statement) => {
+            if (
+                new PgDialect()
+                    .sqlToQuery(statement)
+                    .sql.startsWith("delete from stash.push_subscription")
+            )
+                throw new Error("cleanup unavailable");
+            return [];
+        });
+        await expect(runNotifications(signal(), now)).rejects.toThrow(
+            "cleanup unavailable",
+        );
+        expect(mocks.finishDelivery).toHaveBeenCalledOnce();
+    });
 });

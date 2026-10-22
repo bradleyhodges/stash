@@ -1,6 +1,8 @@
+import { queryResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { collectRows, queryTimeout } from "../query";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import { readBankAccounts } from "./accounts";
 import { liabilityDto } from "./read";
 import { wealthToday } from "./snapshots";
@@ -34,61 +36,70 @@ export interface LiabilityPerformanceInputs {
 /** Complete owner-scoped inputs, independent of the liabilities page's pagination. */
 export async function readLiabilityPerformanceInputs(
     userId: string,
-    client?: SupabaseClient,
+    client?: DatabaseClient,
 ): Promise<LiabilityPerformanceInputs> {
-    const db = client ?? (await createSupabaseServiceClient());
+    const db = client ?? (await createDatabaseClient());
     const asOf = wealthToday();
     const [loans, accounts, observations, payments, assignments] =
         await Promise.all([
             collectRows((from, to) =>
-                db
-                    .from("liability")
-                    .select("*")
-                    .eq("user", userId)
-                    .is("deleted_at", null)
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                queryResult<Tables<"liability">>(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t.* from stash."liability" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    queryTimeout(),
+                ),
             ),
             readBankAccounts(userId, db),
             collectRows(
                 (from, to) =>
-                    db
-                        .from("liability_observation")
-                        .select(
-                            "id,liability_id,currency,date,observed_at,balance,interest_rate",
-                        )
-                        .eq("user", userId)
-                        .lte("date", asOf)
-                        .order("date")
-                        .order("observed_at")
-                        .order("id")
-                        .range(from, to)
-                        .abortSignal(queryTimeout()),
+                    queryResult<
+                        Pick<
+                            Tables<"liability_observation">,
+                            | "id"
+                            | "liability_id"
+                            | "currency"
+                            | "date"
+                            | "observed_at"
+                            | "balance"
+                            | "interest_rate"
+                        >
+                    >(
+                        db,
+                        sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."liability_id", t."currency", t."date", t."observed_at", t."balance", t."interest_rate" from stash."liability_observation" t  where t."user" = ${userId} and t."date" <= ${asOf} order by t."date" asc, t."observed_at" asc, t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                        queryTimeout(),
+                    ),
                 50000,
             ),
             collectRows(
                 (from, to) =>
-                    db
-                        .from("liability_payment")
-                        .select("id,liability_id,date,principal,interest,fees")
-                        .eq("user", userId)
-                        .lte("date", asOf)
-                        .order("date")
-                        .order("id")
-                        .range(from, to)
-                        .abortSignal(queryTimeout()),
+                    queryResult<
+                        Pick<
+                            Tables<"liability_payment">,
+                            | "id"
+                            | "liability_id"
+                            | "date"
+                            | "principal"
+                            | "interest"
+                            | "fees"
+                        >
+                    >(
+                        db,
+                        sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."liability_id", t."date", t."principal", t."interest", t."fees" from stash."liability_payment" t  where t."user" = ${userId} and t."date" <= ${asOf} order by t."date" asc, t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                        queryTimeout(),
+                    ),
                 50000,
             ),
             collectRows((from, to) =>
-                db
-                    .from("budget_assignment")
-                    .select("source_key,extra_monthly_payment")
-                    .eq("user", userId)
-                    .like("source_key", "liability:%")
-                    .order("source_key")
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"budget_assignment">,
+                        "source_key" | "extra_monthly_payment"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."source_key", t."extra_monthly_payment" from stash."budget_assignment" t  where t."user" = ${userId} and t."source_key" like ${"liability:%"} order by t."source_key" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    queryTimeout(),
+                ),
             ),
         ]);
     const active = new Set(loans.map((loan) => loan.id));

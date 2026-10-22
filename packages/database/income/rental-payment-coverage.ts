@@ -1,12 +1,14 @@
+import { queryResult, sql } from "../drizzle/query";
 import { collectRows, queryData } from "../query";
-import type { SupabaseClient } from "../server";
+import type { DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import { receiptDate } from "./matching";
 import type { RuleRow } from "./projections";
 import type { IncomeReceipt, RentalInput } from "./types";
 
 /** Sync completion, rather than an individual transaction timestamp, establishes cache freshness. */
 export async function readRentalCoverageSources(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     providers: Set<string>,
     signal: AbortSignal,
@@ -15,41 +17,60 @@ export async function readRentalCoverageSources(
         providers.has("bank")
             ? collectRows(
                   (from, to) =>
-                      db
-                          .from("redbark_account")
-                          .select(
-                              "id,user_redbark_id,is_livemode,deleted_at,user_redbark!redbark_account_owner_fkey!inner(user,last_synced_at)",
-                          )
-                          .eq("user", user)
-                          .eq("user_redbark.user", user)
-                          .order("id")
-                          .range(from, to)
-                          .abortSignal(signal),
+                      queryResult<
+                          Pick<
+                              Tables<"redbark_account">,
+                              | "id"
+                              | "user_redbark_id"
+                              | "is_livemode"
+                              | "deleted_at"
+                          > & {
+                              user_redbark: Pick<
+                                  Tables<"user_redbark">,
+                                  "user" | "last_synced_at"
+                              >;
+                          }
+                      >(
+                          db,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."user_redbark_id", t."is_livemode", t."deleted_at", case when "user_redbark".id is null then null else (select row_to_json(j) from (select "user_redbark"."user", "user_redbark"."last_synced_at") j) end as "user_redbark" from stash."redbark_account" t join stash."user_redbark" "user_redbark" on t.user_redbark_id = user_redbark.id where t."user" = ${user} and "user_redbark"."user" = ${user} order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                          signal,
+                      ),
                   1000,
               )
             : [],
         providers.has("stripe")
             ? collectRows(
                   (from, to) =>
-                      db
-                          .from("stripe_connection")
-                          .select(
-                              "id,livemode,disabled_at,last_success_at,last_error_code,sync_cursor,sync_until",
-                          )
-                          .eq("user", user)
-                          .order("id")
-                          .range(from, to)
-                          .abortSignal(signal),
+                      queryResult<
+                          Pick<
+                              Tables<"stripe_connection">,
+                              | "id"
+                              | "livemode"
+                              | "disabled_at"
+                              | "last_success_at"
+                              | "last_error_code"
+                              | "sync_cursor"
+                              | "sync_until"
+                          >
+                      >(
+                          db,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."sync_cursor", t."sync_until" from stash."stripe_connection" t  where t."user" = ${user} order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                          signal,
+                      ),
                   1000,
               )
             : [],
         providers.has("stripe")
-            ? db
-                  .from("user_preferences")
-                  .select("is_stripe_integration_enabled")
-                  .eq("user", user)
-                  .limit(1)
-                  .abortSignal(signal)
+            ? queryResult<
+                  Pick<
+                      Tables<"user_preferences">,
+                      "is_stripe_integration_enabled"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."is_stripe_integration_enabled" from stash."user_preferences" t  where t."user" = ${user} limit ${1} offset ${0}) q`,
+                  signal,
+              )
             : { data: [], error: null },
     ]);
     return {

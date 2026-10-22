@@ -88,7 +88,7 @@ export async function writeWealthInTransaction(
     const body = sql.json(JSON.parse(JSON.stringify(command)));
     const [existing] = await sql<
         { matches: boolean; result: { success: true; id: string } }[]
-    >`select command=${body} as matches,result from public.wealth_request where "user"=${user} and request_id=${command.requestId}`;
+    >`select command=${body} as matches,result from stash.wealth_request where "user"=${user} and request_id=${command.requestId}`;
     if (existing) {
         if (!existing.matches)
             throw new DomainError(
@@ -98,7 +98,7 @@ export async function writeWealthInTransaction(
     }
     const [{ count }] = await sql<
         { count: number }[]
-    >`select count(*)::int as count from public.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
+    >`select count(*)::int as count from stash.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
     if (count >= 60)
         throw new DomainError(
             "Too many updates; wait a minute and try again",
@@ -108,7 +108,7 @@ export async function writeWealthInTransaction(
         success: true as const,
         id: await dispatch(sql, user, command),
     };
-    await sql`insert into public.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+    await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
     return result;
 }
 export async function writeWealth(user: string, command: WealthCommand) {

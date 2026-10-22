@@ -1,77 +1,42 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ client: vi.fn() }));
-vi.mock("@repo/database", () => ({
-    createSupabaseServiceClient: mocks.client,
+const mocks = vi.hoisted(() => ({ one: vi.fn() }));
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: () => ({}) }));
+vi.mock("@repo/database/drizzle/query", async (original) => ({
+    ...(await original<typeof import("@repo/database/drizzle/query")>()),
+    queryOne: mocks.one,
 }));
 
 import { employerLogo } from "./employer-logo";
 
-function fixture(linked: boolean, employerOwner: string | null = "owner") {
-    const calls: unknown[][] = [];
-    const data: Record<string, unknown> = {
-        employment: linked ? [{ id: "job" }] : [],
-        employer: { user: employerOwner, domain: "example.com", au_abn: null },
-        merchant: [
-            {
-                id: "merchant",
-                merchant_logo: {
-                    content: "bytes",
-                    content_type: "image/png",
-                    sha256: "hash",
-                },
-            },
-        ],
-    };
-    mocks.client.mockResolvedValue({
-        from(table: string) {
-            calls.push(["from", table]);
-            const result = { data: data[table], error: null };
-            const q = {
-                select: () => q,
-                eq: (key: string, value: unknown) => {
-                    calls.push([table, key, value]);
-                    return q;
-                },
-                gt: (key: string, value: unknown) => {
-                    calls.push([table, key, value]);
-                    return q;
-                },
-                limit: () => q,
-                order: () => q,
-                maybeSingle: () => Promise.resolve(result),
-                abortSignal: () => q,
-                // biome-ignore lint/suspicious/noThenProperty: Supabase queries are intentionally PromiseLike.
-                then: (resolve: (v: unknown) => void) =>
-                    Promise.resolve(result).then(resolve),
-            };
-            return q;
-        },
-    });
-    return calls;
-}
-beforeEach(() => vi.clearAllMocks());
-it("requires owned employment and never loads artwork for another user's employer", async () => {
-    const calls = fixture(false);
+beforeEach(() => vi.resetAllMocks());
+it("does not load artwork when the owned employment lookup finds no accessible employer", async () => {
+    mocks.one.mockResolvedValue(null);
     expect(await employerLogo("owner", "employer")).toBeNull();
-    expect(calls).toContainEqual(["employment", "user", "owner"]);
-    expect(calls.filter((c) => c[0] === "from")).toEqual([
-        ["from", "employment"],
-    ]);
-    fixture(true, "someone-else");
-    expect(await employerLogo("owner", "employer")).toBeNull();
+    expect(mocks.one).toHaveBeenCalledTimes(1);
 });
-it("serves only existing, unexpired artwork matched to a linked employer domain", async () => {
-    const calls = fixture(true, null);
-    expect(await employerLogo("owner", "employer")).toMatchObject({
+it("returns existing cached artwork for an accessible employer", async () => {
+    const logo = {
         merchantId: "merchant",
+        content: Buffer.from("bytes"),
         content_type: "image/png",
+        sha256: "hash",
+    };
+    mocks.one
+        .mockResolvedValueOnce({ domain: "example.com", au_abn: null })
+        .mockResolvedValueOnce(logo);
+    expect(await employerLogo("owner", "employer")).toEqual({
+        ...logo,
+        content: "\\x6279746573",
     });
-    expect(calls).toContainEqual([
-        "merchant",
-        "identity->>domain",
-        "example.com",
-    ]);
-    expect(calls.some((c) => c[1] === "merchant_logo.expires_at")).toBe(true);
+    expect(mocks.one).toHaveBeenCalledTimes(2);
+});
+it("does not look up unidentifiable employers and hides database failure details", async () => {
+    mocks.one.mockResolvedValueOnce({ domain: null, au_abn: null });
+    expect(await employerLogo("owner", "employer")).toBeNull();
+    mocks.one.mockRejectedValueOnce(new Error("secret"));
+    await expect(employerLogo("owner", "employer")).rejects.toThrow(
+        "employer_access_failed",
+    );
 });

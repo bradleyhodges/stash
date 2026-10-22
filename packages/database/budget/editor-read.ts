@@ -1,6 +1,8 @@
+import { queryRecordResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { queryData, queryTimeout } from "../query";
-import type { SupabaseClient } from "../server";
+import type { DatabaseClient } from "../server";
 import {
     BUDGET_COLUMNS,
     type BudgetEditorState,
@@ -9,19 +11,27 @@ import {
 import { DEFAULT_PAYDAY_SOURCE } from "./payday-options";
 
 export async function readBudgetEditor(
-    client: SupabaseClient,
+    client: DatabaseClient,
     user: string,
     signal?: AbortSignal,
 ): Promise<BudgetEditorState> {
     const row = queryData(
-        await client
-            .from("budget_editor_state")
-            .select(
-                "revision,category_order,item_order,show_category_totals,show_cents,payday_source,visible_columns",
-            )
-            .eq("user", user)
-            .abortSignal(queryTimeout(signal))
-            .maybeSingle(),
+        await queryRecordResult<
+            Pick<
+                Tables<"budget_editor_state">,
+                | "revision"
+                | "category_order"
+                | "item_order"
+                | "show_category_totals"
+                | "show_cents"
+                | "payday_source"
+                | "visible_columns"
+            >
+        >(
+            client,
+            sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."revision", t."category_order", t."item_order", t."show_category_totals", t."show_cents", t."payday_source", t."visible_columns" from stash."budget_editor_state" t  where t."user" = ${user} limit ${2} offset ${0}) q`,
+            queryTimeout(signal),
+        ),
     );
     return {
         revision: row?.revision ?? "initial",
@@ -38,17 +48,18 @@ export async function readBudgetEditor(
 
 /** Check a composed plan's revision without loading the editor's order arrays again. */
 export async function readBudgetRevision(
-    client: SupabaseClient,
+    client: DatabaseClient,
     user: string,
     signal?: AbortSignal,
 ): Promise<string> {
     const row = queryData(
-        await client
-            .from("budget_editor_state")
-            .select("revision")
-            .eq("user", user)
-            .abortSignal(queryTimeout(signal))
-            .maybeSingle(),
+        await queryRecordResult<
+            Pick<Tables<"budget_editor_state">, "revision">
+        >(
+            client,
+            sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."revision" from stash."budget_editor_state" t  where t."user" = ${user} limit ${2} offset ${0}) q`,
+            queryTimeout(signal),
+        ),
     );
     return row?.revision ?? "initial";
 }

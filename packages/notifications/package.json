@@ -8,6 +8,7 @@
     "dependencies": {
         "@repo/database": "workspace:*",
         "@repo/email": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.4",
         "server-only": "^0.0.1",
         "web-push": "3.6.7",
         "zod": "^4.6.5"

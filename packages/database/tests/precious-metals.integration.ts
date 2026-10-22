@@ -102,13 +102,13 @@ async function main() {
     const requestIds: string[] = [];
     let verified = false;
     const [{ currency: originalCurrency }] = await db<{ currency: string }[]>`
-        select currency from public.instance_settings where singleton`;
+        select currency from stash.instance_settings where singleton`;
     try {
         try {
             await inTransaction(async (sql) => {
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
-                await sql`update public.instance_settings set currency='NZD' where singleton`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                await sql`update stash.instance_settings set currency='NZD' where singleton`;
                 const run = (input: object, owner = user) =>
                     writeWealthInTransaction(
                         sql,
@@ -141,7 +141,7 @@ async function main() {
                                 valuation_date: string | null;
                             }[]
                         >`select name,current_value,quantity_grams,asset_type,metal_price_id,valuation_date
-                    from public.other_asset where id=${id}`
+                    from stash.other_asset where id=${id}`
                     )[0];
                 const history = async (id: string) => [
                     ...(await sql<
@@ -152,7 +152,7 @@ async function main() {
                             quantity_grams: string | null;
                             metal_price_id: string | null;
                         }[]
-                    >`select id,date,value,quantity_grams,metal_price_id from public.asset_valuation
+                    >`select id,date,value,quantity_grams,metal_price_id from stash.asset_valuation
                     where asset_id=${id} order by date,id`),
                 ];
                 const reserve = async (metal: MetalSymbol, date: string) => {
@@ -190,7 +190,7 @@ async function main() {
                         "Only one request per metal per day",
                     );
                 }
-                await sql`update public.precious_metal_request set status='failed',completed_at=now()
+                await sql`update stash.precious_metal_request set status='failed',completed_at=now()
                     where id=${requestIds[0]}`;
                 assert.equal(
                     await claimMetalRequest(sql, "XAU", daily),
@@ -198,7 +198,7 @@ async function main() {
                     "Failed requests must not retry the same day",
                 );
                 const seeded = await sql<{ id: string }[]>`
-                    insert into public.precious_metal_request(price_date,metal,currency,started_at,status,completed_at)
+                    insert into stash.precious_metal_request(price_date,metal,currency,started_at,status,completed_at)
                     select '2038-01-01'::date+i,'XAU','NZD','2040-06-01T00:00:00Z'::timestamptz,
                         case when i%2=0 then 'failed' else 'complete' end,now()
                     from generate_series(0,95) as i returning id`;
@@ -231,7 +231,7 @@ async function main() {
                 requestIds.push(nextMonth.id);
 
                 const [{ count: cached }] = await sql<{ count: number }[]>`
-                    select count(*)::int as count from public.precious_metal_price where currency='NZD'`;
+                    select count(*)::int as count from stash.precious_metal_price where currency='NZD'`;
                 assert.equal(
                     cached,
                     0,
@@ -294,7 +294,7 @@ async function main() {
                     /instance currency/,
                 );
                 const [{ id: foreign }] = await sql<{ id: string }[]>`
-                    insert into public.other_asset("user",name,currency,purchase_value,current_value,asset_type,quantity_grams)
+                    insert into stash.other_asset("user",name,currency,purchase_value,current_value,asset_type,quantity_grams)
                     values(${user},'Foreign fixture','USD',75,90,'gold',4) returning id`;
 
                 const goldRequest = await reserve("XAU", "2001-01-02");
@@ -322,7 +322,7 @@ async function main() {
                 const [storedQuote] = await sql<
                     { row: Record<string, unknown> }[]
                 >`
-                    select to_jsonb(p) as row from public.precious_metal_price p where id=${quoteId}`;
+                    select to_jsonb(p) as row from stash.precious_metal_price p where id=${quoteId}`;
                 const stored = storedQuote.row;
                 for (const [column, expected] of Object.entries({
                     request_id: goldRequest,
@@ -364,7 +364,7 @@ async function main() {
                 const [completed] = await sql<
                     { status: string; completed_at: string | null }[]
                 >`
-                    select status,completed_at from public.precious_metal_request where id=${goldRequest}`;
+                    select status,completed_at from stash.precious_metal_request where id=${goldRequest}`;
                 assert.equal(completed.status, "complete");
                 assert.ok(completed.completed_at);
                 await assert.rejects(
@@ -613,13 +613,13 @@ async function main() {
         }
         assert.ok(verified);
         const [{ count: users }] = await db<{ count: number }[]>`
-            select count(*)::int as count from public."User" where id in (${user},${other})`;
+            select count(*)::int as count from stash."user" where id in (${user},${other})`;
         assert.equal(users, 0);
         const [{ count: requests }] = await db<{ count: number }[]>`
-            select count(*)::int as count from public.precious_metal_request where id in ${db(requestIds)}`;
+            select count(*)::int as count from stash.precious_metal_request where id in ${db(requestIds)}`;
         assert.equal(requests, 0);
         const [{ currency }] = await db<{ currency: string }[]>`
-            select currency from public.instance_settings where singleton`;
+            select currency from stash.instance_settings where singleton`;
         assert.equal(currency, originalCurrency);
         console.log(
             "Metal schemas, daily/monthly quota, request identity, complete quote persistence, shared holding values, quantity history, stale quotes, archive/currency exclusions, ownership and manual asset compatibility passed. All fixtures rolled back.",

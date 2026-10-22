@@ -1,12 +1,15 @@
-import type { SupabaseClient } from "@repo/database/server";
+import {
+    closeNativeFixtures,
+    nativeTableFixture,
+} from "@repo/database/tests/native-table-fixture";
 import { wealthStateSchema } from "@repo/database/wealth/schemas";
 import { DEFAULT_PLANNING_SETTINGS } from "@repo/database/wealth/types";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ client: vi.fn() }));
 vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: mocks.client,
+    createDatabaseClient: mocks.client,
 }));
 const { readWealth } = await import("@repo/database/wealth/read");
 const id = (value: number) => value.toString().padStart(26, "0");
@@ -32,7 +35,7 @@ const additionalTables = [
     "wealth_planning",
 ];
 
-function fixture(failedTable?: string) {
+async function fixture(failedTable?: string) {
     const tables: Record<string, object[]> = {
         vehicle: [
             {
@@ -163,86 +166,31 @@ function fixture(failedTable?: string) {
             },
         ],
     };
-    const calls: Array<{
-        table: string;
-        filters: Array<[string, string, unknown]>;
-        range?: [number, number];
-        counted: boolean;
-        columns: string;
-    }> = [];
-    const db = {
-        from(table: string) {
-            const call: (typeof calls)[number] = {
+    const { db, calls } = await nativeTableFixture(
+        Object.fromEntries(
+            Object.entries(tables).map(([table, rows]) => [
                 table,
-                filters: [],
-                counted: false,
-                columns: "*",
-            };
-            calls.push(call);
-            const result = () => ({
-                data: (tables[table] ?? [])
-                    .slice(
-                        call.range?.[0] ?? 0,
-                        call.range ? call.range[1] + 1 : undefined,
-                    )
-                    .map((row) =>
-                        Object.fromEntries(
-                            Object.entries(row).filter(([key]) =>
-                                call.columns.split(",").includes(key),
-                            ),
-                        ),
-                    ),
-                count: tables[table]?.length ?? 0,
-                error: failedTable === table ? { code: "XX000" } : null,
-            });
-            const query = {
-                select: (columns: string, options?: { count: string }) => {
-                    call.columns = columns;
-                    call.counted = options?.count === "exact";
-                    return query;
-                },
-                eq: (field: string, value: unknown) => {
-                    call.filters.push(["eq", field, value]);
-                    return query;
-                },
-                is: (field: string, value: unknown) => {
-                    call.filters.push(["is", field, value]);
-                    return query;
-                },
-                order: () => query,
-                range: (from: number, to: number) => {
-                    call.range = [from, to];
-                    return query;
-                },
-                abortSignal: (signal: AbortSignal) => {
-                    expect(signal).toBeInstanceOf(AbortSignal);
-                    return query;
-                },
-                maybeSingle: () =>
-                    Promise.resolve({
-                        ...result(),
-                        data: tables[table]?.[0] ?? null,
-                    }),
-                // biome-ignore lint/suspicious/noThenProperty: Match the database client's query contract.
-                then: (
-                    resolve: (value: ReturnType<typeof result>) => unknown,
-                ) => Promise.resolve(result()).then(resolve),
-            };
-            return query;
-        },
-    } as unknown as SupabaseClient;
+                rows.map((row) => ({
+                    user: "owner",
+                    deleted_at: null,
+                    ...row,
+                })),
+            ]),
+        ),
+        failedTable,
+    );
     mocks.client.mockResolvedValue(db);
     return calls;
 }
 
 describe("wealth read scopes", () => {
     it("keeps the complete default response and all sixteen source reads", async () => {
-        const calls = fixture();
+        const calls = await fixture();
         const state = wealthStateSchema.parse(await readWealth("owner"));
         expect(calls.map((call) => call.table).sort()).toEqual(
             [...portfolioTables, ...additionalTables].sort(),
         );
-        expect(calls.every((call) => !call.columns.includes("*"))).toBe(true);
+        expect(calls.every((call) => !/[a-z]\.\*/.test(call.sql))).toBe(true);
         expect(state.budgets).toHaveLength(1);
         expect(state.goals).toHaveLength(1);
         expect(state.trades[0].holdingName).toBe("Holding 1");
@@ -250,7 +198,7 @@ describe("wealth read scopes", () => {
         expect(state.superContributions[0].accountName).toBe("Super");
         expect(state.snapshots).toHaveLength(1);
         expect(state.planning.annualIncome).toBe(80000);
-        fixture();
+        await fixture();
         expect(await readWealth("owner", 1, 100, "all")).toEqual(state);
     });
 
@@ -269,9 +217,9 @@ describe("wealth read scopes", () => {
     ] as const)(
         "reads only %s inputs without changing portfolio totals or response shape",
         async (scope, included) => {
-            fixture();
+            await fixture();
             const all = await readWealth("owner", 1, 1);
-            const calls = fixture();
+            const calls = await fixture();
             const scoped = wealthStateSchema.parse(
                 await readWealth("owner", 1, 1, scope),
             );
@@ -298,21 +246,15 @@ describe("wealth read scopes", () => {
                 scope === "planning" ? all.planning : DEFAULT_PLANNING_SETTINGS,
             );
             for (const call of calls) {
-                expect(call.filters).toContainEqual(["eq", "user", "owner"]);
+                expect(call.params).toContain("owner");
                 if (call.table === "redbark_account") {
-                    expect(call.filters).toContainEqual([
-                        "eq",
-                        "user_redbark.user",
-                        "owner",
-                    ]);
-                    expect(call.filters).toContainEqual([
-                        "is",
-                        "deleted_at",
-                        null,
-                    ]);
+                    expect(
+                        call.params.filter((value) => value === "owner"),
+                    ).toHaveLength(2);
+                    expect(call.sql).toMatch(/"?deleted_at"? is null/);
                 }
                 if (call.table === "vehicle") {
-                    expect(call.columns.split(",").includes("image")).toBe(
+                    expect(call.sql.includes('"image"')).toBe(
                         scope === "vehicles",
                     );
                 }
@@ -349,7 +291,7 @@ describe("wealth read scopes", () => {
     );
 
     it("preserves independent activity pagination and active goal ownership filters", async () => {
-        const calls = fixture();
+        const calls = await fixture();
         const state = await readWealth("owner", 2, 1, "goals");
         expect(state.goals).toEqual([]);
         expect(state.pagination.goals).toEqual({
@@ -358,31 +300,29 @@ describe("wealth read scopes", () => {
             total: 1,
             hasMore: false,
         });
-        expect(
-            calls.find((call) => call.table === "wealth_goal"),
-        ).toMatchObject({
-            counted: true,
-            range: [1, 1],
-            filters: [
-                ["eq", "user", "owner"],
-                ["is", "deleted_at", null],
-            ],
-        });
+        const goalCall = calls.find((call) => call.table === "wealth_goal");
+        expect(goalCall).toBeDefined();
+        if (!goalCall) throw new Error("Expected goal query");
+        expect(goalCall.params).toEqual(expect.arrayContaining(["owner", 1]));
+        expect(goalCall.sql).toContain('"deleted_at" is null');
+        expect(goalCall.sql).toContain("count(*)");
         expect(state.summary.netWorth).toBe(130);
     });
 
     it("ignores failures in excluded sources but still fails required reads", async () => {
-        fixture("budget");
+        await fixture("budget");
         await expect(
             readWealth("owner", 1, 100, "portfolio"),
         ).resolves.toMatchObject({ budgets: [] });
-        fixture("wealth_snapshot");
+        await fixture("wealth_snapshot");
         await expect(readWealth("owner", 1, 100, "overview")).rejects.toThrow(
             "database_XX000",
         );
-        fixture("holding");
+        await fixture("holding");
         await expect(readWealth("owner", 1, 100, "portfolio")).rejects.toThrow(
             "database_XX000",
         );
     });
 });
+
+afterEach(closeNativeFixtures);

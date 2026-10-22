@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import type { SupabaseClient } from "../server";
+import { afterEach, test } from "node:test";
+import {
+    closeNativeFixtures,
+    nativeTableFixture,
+} from "./native-table-fixture";
+
+afterEach(closeNativeFixtures);
+
 import { readLiabilityPerformanceInputs } from "../wealth/liability-performance-read";
 
 test("performance reads complete pages, scopes every source to the owner and takes the latest observed field per day", async () => {
-    const queries: Array<{
-        table: string;
-        filters: Array<[string, string, unknown]>;
-        ranges: Array<[number, number]>;
-    }> = [];
     const loan = {
         id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
         user: "owner",
@@ -88,55 +89,17 @@ test("performance reads complete pages, scopes every source to the owner and tak
             { source_key: "liability:archived", extra_monthly_payment: 999 },
         ],
     };
-    const db = {
-        from(table: string) {
-            const query = {
+    const { db, calls: queries } = await nativeTableFixture(
+        Object.fromEntries(
+            Object.entries(data).map(([table, rows]) => [
                 table,
-                filters: [] as Array<[string, string, unknown]>,
-                ranges: [] as Array<[number, number]>,
-            };
-            queries.push(query);
-            let start = 0,
-                end = 499;
-            const builder = {
-                select() {
-                    return builder;
-                },
-                eq(key: string, value: unknown) {
-                    query.filters.push(["eq", key, value]);
-                    return builder;
-                },
-                is(key: string, value: unknown) {
-                    query.filters.push(["is", key, value]);
-                    return builder;
-                },
-                lte(key: string, value: unknown) {
-                    query.filters.push(["lte", key, value]);
-                    return builder;
-                },
-                like(key: string, value: unknown) {
-                    query.filters.push(["like", key, value]);
-                    return builder;
-                },
-                order() {
-                    return builder;
-                },
-                range(from: number, to: number) {
-                    start = from;
-                    end = to;
-                    query.ranges.push([from, to]);
-                    return builder;
-                },
-                abortSignal() {
-                    return Promise.resolve({
-                        data: (data[table] ?? []).slice(start, end + 1),
-                        error: null,
-                    });
-                },
-            };
-            return builder;
-        },
-    } as unknown as SupabaseClient;
+                rows.map((row) => ({
+                    user: "owner",
+                    ...(row as Record<string, unknown>),
+                })),
+            ]),
+        ),
+    );
     const result = await readLiabilityPerformanceInputs("owner", db);
     assert.equal(result.loans[0].configuredInterestRate, 6);
     assert.equal(result.loans[0].paymentFrequencyKnown, true);
@@ -161,11 +124,5 @@ test("performance reads complete pages, scopes every source to the owner and tak
         2,
     );
     for (const query of queries)
-        assert.ok(
-            query.filters.some(
-                ([operator, key, value]) =>
-                    operator === "eq" && key === "user" && value === "owner",
-            ),
-            query.table,
-        );
+        assert.ok(query.params.includes("owner"), query.table);
 });

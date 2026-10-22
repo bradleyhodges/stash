@@ -54,9 +54,9 @@ export async function readBillRulesInTransaction(
           then 'This expense uses a different currency. Remove this rule and create it again in the current currency.'
         else null
       end as source_issue
-      from public.budget_matching_rule r
-      left join public.budget b on r.source_key='budget:'||b.id and b."user"=${user}
-      left join public.liability l on r.source_key='liability:'||l.id and l."user"=${user}
+      from stash.budget_matching_rule r
+      left join stash.budget b on r.source_key='budget:'||b.id and b."user"=${user}
+      left join stash.liability l on r.source_key='liability:'||l.id and l."user"=${user}
       where r."user"=${user} order by r.id limit 201`;
     if (rows.length > 200)
         throw new DomainError("Reduce the number of bill matching rules", 422);
@@ -171,7 +171,7 @@ async function readClassifiers(
             is_transfer: boolean;
             enabled: boolean;
         }[]
-    >`select id,name,pattern,conditions,category,direction,is_transfer,enabled from public.transaction_rule where "user"=${user} order by created_at,id limit 201`;
+    >`select id,name,pattern,conditions,category,direction,is_transfer,enabled from stash.transaction_rule where "user"=${user} order by created_at,id limit 201`;
     if (rules.length > 200)
         throw new DomainError(
             "Too many transaction rules to evaluate bill matches safely",
@@ -212,7 +212,7 @@ async function readChargePage(
             : sql`t.date>=${shiftDay(selection.from, -2)} and t.date<${shiftDay(selection.to, 2)} and (${candidatePredicate(sql, selection.rules)})`;
     return sql<
         ChargeRow[]
-    >`select t.id,t.user_redbark_id,t.account_id,t.date,t.description,coalesce(nullif(m.identity->>'brand',''),t.merchant_name) as merchant_name,t.merchant_id,t.amount,t.currency,t.status,coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,n.transaction_id is not null as manual,coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer from public.redbark_transaction t join public.user_redbark u on u.id=t.user_redbark_id and u."user"=${user} join public.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id and a."user"=${user} and a.deleted_at is null left join public.transaction_annotation n on n."user"=${user} and n.user_redbark_id=t.user_redbark_id and n.account_id=t.account_id and n.transaction_id=t.id left join public.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id and c.deleted_at is null left join public.merchant m on m.id=t.merchant_id where t.deleted_at is null and t.amount<0 and lower(t.status) in ('posted','booked') and ${predicate} ${after ? sql`and (t.date,t.user_redbark_id,t.account_id,t.id)>(${after.date},${after.connectionId},${after.accountId},${after.id})` : sql``} order by t.date,t.user_redbark_id,t.account_id,t.id limit ${CHARGE_PAGE_SIZE}`;
+    >`select t.id,t.user_redbark_id,t.account_id,t.date,t.description,coalesce(nullif(m.identity->>'brand',''),t.merchant_name) as merchant_name,t.merchant_id,t.amount,t.currency,t.status,coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,n.transaction_id is not null as manual,coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer from stash.redbark_transaction t join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=${user} join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id and a."user"=${user} and a.deleted_at is null left join stash.transaction_annotation n on n."user"=${user} and n.user_redbark_id=t.user_redbark_id and n.account_id=t.account_id and n.transaction_id=t.id left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id and c.deleted_at is null left join stash.merchant m on m.id=t.merchant_id where t.deleted_at is null and t.amount<0 and lower(t.status) in ('posted','booked') and ${predicate} ${after ? sql`and (t.date,t.user_redbark_id,t.account_id,t.id)>(${after.date},${after.connectionId},${after.accountId},${after.id})` : sql``} order by t.date,t.user_redbark_id,t.account_id,t.id limit ${CHARGE_PAGE_SIZE}`;
 }
 function shapeCharge(
     row: ChargeRow,
@@ -430,9 +430,9 @@ async function readBudgetAttributions(
         }[]
     >`
         select n.user_redbark_id as "connectionId",n.account_id as "accountId",n.transaction_id as "transactionId",b.id as "budgetId",b.name
-        from public.transaction_annotation n
-        join public.budget b on b.id=n.budget_id and b."user"=${user} and b.deleted_at is null and b.direction='expense'
-        join public.redbark_transaction t on t.user_redbark_id=n.user_redbark_id and t.account_id=n.account_id and t.id=n.transaction_id and t.deleted_at is null and upper(t.currency)=upper(b.currency)
+        from stash.transaction_annotation n
+        join stash.budget b on b.id=n.budget_id and b."user"=${user} and b.deleted_at is null and b.direction='expense'
+        join stash.redbark_transaction t on t.user_redbark_id=n.user_redbark_id and t.account_id=n.account_id and t.id=n.transaction_id and t.deleted_at is null and upper(t.currency)=upper(b.currency)
         where n."user"=${user} and t.date>=${shiftDay(from, -2)} and t.date<${shiftDay(to, 2)}
         order by n.user_redbark_id,n.account_id,n.transaction_id limit 10001`;
     if (rows.length > 10000)

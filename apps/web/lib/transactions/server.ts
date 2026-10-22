@@ -1,15 +1,31 @@
 import { runTransactionLookups } from "./lookup-batches";
 import "server-only";
 import { createHash } from "node:crypto";
+import type { Database as DatabaseSchema } from "@repo/database";
 import {
-    createSupabaseServiceClient,
-    type Database as DatabaseSchema,
-} from "@repo/database";
+    type DatabaseClient,
+    getDatabase,
+} from "@repo/database/drizzle/client";
+import {
+    queryOne,
+    queryRows,
+    type SQL,
+    sql,
+} from "@repo/database/drizzle/query";
+import {
+    merchantInStash,
+    recurring_decisionInStash,
+    redbark_accountInStash,
+    redbark_transactionInStash,
+    transaction_annotationInStash,
+    transaction_ruleInStash,
+    user_redbarkInStash,
+} from "@repo/database/drizzle/schema";
 import {
     type MerchantDetails,
     merchantDetails,
 } from "@repo/database/merchants/identity";
-import { collectRows, DomainError, queryTimeout } from "@repo/database/query";
+import { DomainError, queryTimeout } from "@repo/database/query";
 import { recordHref, recordLink } from "@repo/database/records/links";
 import { transactionHref } from "@repo/database/records/transaction-links";
 import { readTransactionCategoryCatalogue } from "@repo/database/transactions/categories";
@@ -44,68 +60,72 @@ import type {
     TransactionState,
 } from "./types";
 
-type Database = Awaited<ReturnType<typeof createSupabaseServiceClient>>;
+type Database = DatabaseClient;
+type TableRow<Name extends keyof DatabaseSchema["public"]["Tables"]> =
+    DatabaseSchema["public"]["Tables"][Name]["Row"];
 const timeout = () => AbortSignal.timeout(15_000);
-function checked<T>(
-    { data, error }: { data: T; error: { code?: string } | null },
-    operation: string,
-): T {
-    if (error) {
-        reportWealthFailure(`transactions_${operation}`, error.code);
+async function checked<T>(query: Promise<T>, operation: string): Promise<T> {
+    try {
+        return await query;
+    } catch {
+        reportWealthFailure(`transactions_${operation}`);
         throw new WealthAccessError(
             "Your transaction information could not be updated or loaded. Please try again",
             503,
         );
     }
-    return data;
 }
 async function context(db: Database, userId: string) {
-    const [connectionsResult, accountsResult, rulesResult, catalogue] =
-        await Promise.all([
-            db
-                .from("user_redbark")
-                .select("id")
-                .eq("user", userId)
-                .limit(100)
-                .abortSignal(timeout()),
-            db
-                .from("redbark_account")
-                .select(
-                    "id,name,nickname,user_redbark_id,account_number,institution_logo",
-                )
-                .eq("user", userId)
-                .is("deleted_at", null)
-                .limit(1000)
-                .abortSignal(timeout()),
-            db
-                .from("transaction_rule")
-                .select(
-                    "id,name,pattern,conditions,category,direction,is_transfer,enabled",
-                )
-                .eq("user", userId)
-                .order("created_at")
-                .order("id")
-                .limit(201)
-                .abortSignal(timeout()),
-            readTransactionCategoryCatalogue(userId, db),
-        ]);
-    const connections = checked(connectionsResult, "connections") ?? [];
-    const accounts = checked(accountsResult, "accounts") ?? [];
-    const rules: TransactionRule[] = (checked(rulesResult, "rules") ?? []).map(
-        (row) => ({
-            id: row.id,
-            name: row.name,
-            pattern: row.pattern,
-            conditions:
-                row.conditions == null
-                    ? undefined
-                    : readRuleConditions(row.conditions, row.pattern),
-            category: row.category,
-            direction: row.direction as TransactionRule["direction"],
-            isTransfer: row.is_transfer,
-            enabled: row.enabled,
-        }),
-    );
+    const [connections, accounts, ruleRows, catalogue] = await Promise.all([
+        checked(
+            queryRows<Pick<TableRow<"user_redbark">, "id">>(
+                db,
+                sql`select id from ${user_redbarkInStash} where "user" = ${userId} limit 100`,
+                timeout(),
+            ),
+            "connections",
+        ),
+        checked(
+            queryRows<
+                Pick<
+                    TableRow<"redbark_account">,
+                    | "id"
+                    | "name"
+                    | "nickname"
+                    | "user_redbark_id"
+                    | "account_number"
+                    | "institution_logo"
+                >
+            >(
+                db,
+                sql`select id, name, nickname, user_redbark_id, account_number, institution_logo from ${redbark_accountInStash} where "user" = ${userId} and deleted_at is null limit 1000`,
+                timeout(),
+            ),
+            "accounts",
+        ),
+        checked(
+            queryRows<TableRow<"transaction_rule">>(
+                db,
+                sql`select * from ${transaction_ruleInStash} where "user" = ${userId} order by created_at, id limit 201`,
+                timeout(),
+            ),
+            "rules",
+        ),
+        readTransactionCategoryCatalogue(userId, db),
+    ]);
+    const rules: TransactionRule[] = ruleRows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        pattern: row.pattern,
+        conditions:
+            row.conditions == null
+                ? undefined
+                : readRuleConditions(row.conditions, row.pattern),
+        category: row.category,
+        direction: row.direction as TransactionRule["direction"],
+        isTransfer: row.is_transfer,
+        enabled: row.enabled,
+    }));
     if (rules.length > 200)
         throw new WealthAccessError(
             "Reduce the number of transaction rules before continuing",
@@ -142,8 +162,6 @@ async function context(db: Database, userId: string) {
             })),
     };
 }
-const selection =
-    "id,user_redbark_id,account_id,date,description,merchant_name,merchant_id,amount,currency,status,category_id" as const;
 type FeedRow = {
     id: string;
     user_redbark_id: string;
@@ -172,7 +190,7 @@ function present(value: string | null) {
 const LOOKUP_IDS = 50;
 const LOOKUP_BYTES = 6000;
 
-/** PostgREST filters are URL-encoded; bound both count and bytes before the gateway. */
+/** Bound lookup batches to keep query parameters and enrichment work predictable. */
 function lookupBatches(values: string[]): string[][] {
     const batches: string[][] = [];
     let batch: string[] = [];
@@ -247,18 +265,34 @@ async function shape(
     for (const group of annotationGroups.values()) {
         for (const ids of lookupBatches(group.ids)) {
             lookups.push(async () => {
-                const result = await db
-                    .from("transaction_annotation")
-                    .select(
-                        "transaction_id,user_redbark_id,account_id,category,note,budget_id,is_transfer",
-                    )
-                    .eq("user", userId)
-                    .eq("user_redbark_id", group.connection)
-                    .eq("account_id", group.account)
-                    .in("transaction_id", ids)
-                    .limit(ids.length)
-                    .abortSignal(timeout());
-                for (const row of checked(result, "annotations") ?? [])
+                const result = await checked(
+                    queryRows<
+                        Pick<
+                            TableRow<"transaction_annotation">,
+                            | "transaction_id"
+                            | "user_redbark_id"
+                            | "account_id"
+                            | "category"
+                            | "note"
+                            | "budget_id"
+                            | "is_transfer"
+                        >
+                    >(
+                        db,
+                        sql`
+                    select transaction_id, user_redbark_id, account_id, category, note, budget_id, is_transfer
+                    from ${transaction_annotationInStash} where "user" = ${userId}
+                    and user_redbark_id = ${group.connection} and account_id = ${group.account}
+                    and transaction_id in (${sql.join(
+                        ids.map((id) => sql`${id}`),
+                        sql`, `,
+                    )}) limit ${ids.length}
+                `,
+                        timeout(),
+                    ),
+                    "annotations",
+                );
+                for (const row of result)
                     annotations.set(
                         JSON.stringify([
                             row.user_redbark_id,
@@ -292,13 +326,21 @@ async function shape(
         rows.flatMap((row) => (row.merchant_id ? [row.merchant_id] : [])),
     )) {
         lookups.push(async () => {
-            const result = await db
-                .from("merchant")
-                .select("id,identity")
-                .in("id", ids)
-                .limit(ids.length)
-                .abortSignal(timeout());
-            for (const row of checked(result, "merchants") ?? []) {
+            const result = await checked(
+                queryRows<Pick<TableRow<"merchant">, "id" | "identity">>(
+                    db,
+                    sql`
+                select id, identity from ${merchantInStash}
+                where id in (${sql.join(
+                    ids.map((id) => sql`${id}`),
+                    sql`, `,
+                )}) limit ${ids.length}
+            `,
+                    timeout(),
+                ),
+                "merchants",
+            );
+            for (const row of result) {
                 const details = merchantDetails(row.identity);
                 if (details) merchants.set(row.id, details);
             }
@@ -387,42 +429,82 @@ async function shape(
         };
     });
 }
-function feedQuery<Projection extends string>(
+function feedQuery(
+    ctx: Awaited<ReturnType<typeof context>>,
+    filters: TransactionSelection,
+) {
+    const conditions = [
+        sql`t.user_redbark_id in (${sql.join(
+            ctx.connections.map((id) => sql`${id}`),
+            sql`, `,
+        )})`,
+        // Match the complete owned account identity, not independently selected connection/account IDs.
+        sql`(${sql.join(
+            ctx.transferAccounts.map(
+                (account) =>
+                    sql`(t.user_redbark_id = ${account.connectionId} and t.account_id = ${account.id})`,
+            ),
+            sql` or `,
+        )})`,
+        sql`t.deleted_at is null`,
+    ];
+    const accounts = selectedAccounts(filters);
+    if (filters.direction === "income") conditions.push(sql`t.amount > 0`);
+    if (filters.direction === "expense") conditions.push(sql`t.amount < 0`);
+    if (accounts.length)
+        conditions.push(
+            sql`t.account_id in (${sql.join(
+                accounts.map((id) => sql`${id}`),
+                sql`, `,
+            )})`,
+        );
+    if (filters.from)
+        conditions.push(
+            sql`t.date >= ${shiftFilterDay(filterDay(filters.from), -1)}`,
+        );
+    if (filters.to)
+        conditions.push(
+            sql`t.date < ${shiftFilterDay(filterDay(filters.to), 2)}`,
+        );
+    if (filters.search) {
+        const { pattern } = transactionSearch(filters.search);
+        conditions.push(sql`(t.description ilike ${pattern} or t.merchant_name ilike ${pattern} or t.reference ilike ${pattern}
+            or exists (select 1 from ${merchantInStash} m where m.id = t.merchant_id and m.identity->>'brand' ilike ${pattern}))`);
+    }
+    return sql`from ${redbark_transactionInStash} t where ${sql.join(conditions, sql` and `)}`;
+}
+
+/** Keep large scans bounded while retaining explicit numeric DTO conversion. */
+const feedProjection = sql`t.id, t.user_redbark_id, t.account_id, t.date, t.description, t.merchant_name,
+    t.merchant_id, t.amount::double precision as amount, t.currency, t.status, t.category_id`;
+async function scanRows<T extends Record<string, unknown>>(
     db: Database,
     ctx: Awaited<ReturnType<typeof context>>,
     filters: TransactionSelection,
-    projection: Projection,
+    projection: SQL,
+    signal?: AbortSignal,
 ) {
-    let query = db
-        .from("redbark_transaction")
-        .select(projection)
-        .in("user_redbark_id", ctx.connections)
-        .in(
-            "account_id",
-            ctx.accounts.map((row) => row.id),
-        )
-        .is("deleted_at", null);
-    const accounts = selectedAccounts(filters);
-    if (filters.direction === "income") query = query.gt("amount", 0);
-    if (filters.direction === "expense") query = query.lt("amount", 0);
-    if (accounts.length) query = query.in("account_id", accounts);
-    // Widen the text query for zoned provider timestamps, then compare precisely below.
-    if (filters.from)
-        query = query.gte("date", shiftFilterDay(filterDay(filters.from), -1));
-    if (filters.to)
-        query = query.lt("date", shiftFilterDay(filterDay(filters.to), 2));
-    if (filters.search) {
-        const { pattern, filter } = transactionSearch(filters.search);
-        query = query
-            .ilike("search_merchant.identity->>brand", pattern)
-            .or(filter);
+    const rows: T[] = [];
+    for (let offset = 0; offset <= 10000; offset += 500) {
+        const page = await queryRows<T>(
+            db,
+            sql`
+            select ${projection}
+            ${feedQuery(ctx, filters)}
+            order by t.date desc nulls last, t.user_redbark_id, t.account_id, t.id
+            limit 500 offset ${offset}
+        `,
+            queryTimeout(signal),
+        );
+        rows.push(...page);
+        if (rows.length > 10000)
+            throw new DomainError(
+                "Too many records for this view. Narrow the date range or archive old records",
+                422,
+            );
+        if (page.length < 500) return rows;
     }
-    query = query
-        .order("date", { ascending: false, nullsFirst: false })
-        .order("user_redbark_id")
-        .order("account_id")
-        .order("id");
-    return query;
+    return rows;
 }
 
 /** Complete bounded scans are needed for effective categories and precise mixed-format dates. */
@@ -433,14 +515,12 @@ async function matchingTransactions(
     filters: TransactionSelection,
     signal?: AbortSignal,
 ) {
-    const query = feedQuery(
+    const rows = await scanRows<FeedRow>(
         db,
         ctx,
         filters,
-        `${selection},search_merchant:merchant()`,
-    );
-    const rows = await collectRows((from, to) =>
-        query.range(from, to).abortSignal(queryTimeout(signal)),
+        feedProjection,
+        signal,
     );
     signal?.throwIfAborted();
     const transactions = await shape(
@@ -461,14 +541,14 @@ async function matchingDateIdentities(
     filters: TransactionSelection,
     signal?: AbortSignal,
 ) {
-    const query = feedQuery(
+    const rows = await scanRows<
+        Pick<FeedRow, "id" | "user_redbark_id" | "account_id" | "date">
+    >(
         db,
         ctx,
         filters,
-        "id,user_redbark_id,account_id,date,search_merchant:merchant()",
-    );
-    const rows = await collectRows((from, to) =>
-        query.range(from, to).abortSignal(queryTimeout(signal)),
+        sql`t.id, t.user_redbark_id, t.account_id, t.date`,
+        signal,
     );
     signal?.throwIfAborted();
     return rows
@@ -486,7 +566,7 @@ export async function exportTransactions(
     filters: TransactionSelection,
     signal?: AbortSignal,
 ): Promise<Transaction[]> {
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const ctx = await context(db, user);
     if (!ctx.connections.length || !ctx.accounts.length) return [];
     return matchingTransactions(db, user, ctx, filters, signal);
@@ -540,7 +620,7 @@ export async function readTransactions(
     filters: TransactionSelection & { page: number; limit?: number },
     signal?: AbortSignal,
 ): Promise<TransactionState> {
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const ctx = await context(db, userId);
     const limit = filters.limit ?? 50;
     const empty = {
@@ -592,7 +672,7 @@ export async function readTransaction(
         )
     )
         unavailable();
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const ctx = await context(db, userId);
     if (
         !ctx.transferAccounts.some(
@@ -630,28 +710,26 @@ async function readRecurringCandidates(userId: string): Promise<
         suggestions: RecurringSuggestionWithEvidence[];
     }
 > {
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const ctx = await context(db, userId);
     if (!ctx.connections.length || !ctx.accounts.length)
         return { suggestions: [], sampleSize: 0, limited: false };
     const transactions: Transaction[] = [];
     let limited = false;
     for (let page = 0; page < 10; page++) {
-        const result = await db
-            .from("redbark_transaction")
-            .select(selection)
-            .in("user_redbark_id", ctx.connections)
-            .in(
-                "account_id",
-                ctx.accounts.map((row) => row.id),
-            )
-            .is("deleted_at", null)
-            .eq("status", "posted")
-            .order("date", { ascending: false })
-            .order("id")
-            .range(page * 500, page * 500 + 499)
-            .abortSignal(timeout());
-        const rows = checked(result, "recurring") ?? [];
+        const rows = await checked(
+            queryRows<FeedRow>(
+                db,
+                sql`
+            select t.id, t.user_redbark_id, t.account_id, t.date, t.description, t.merchant_name,
+                t.merchant_id, t.amount::double precision as amount, t.currency, t.status, t.category_id
+            ${feedQuery(ctx, {})} and t.status = 'posted'
+            order by t.date desc, t.id limit 500 offset ${page * 500}
+        `,
+                timeout(),
+            ),
+            "recurring",
+        );
         transactions.push(...(await shape(db, userId, rows, ctx)));
         if (rows.length < 500) break;
         if (page === 9) limited = true;
@@ -671,16 +749,20 @@ async function readRecurringCandidates(userId: string): Promise<
             .slice(offset, offset + 100)
             .map((row) => row.key);
         decisionLookups.push(async () => {
-            const rows =
-                checked(
-                    await db
-                        .from("recurring_decision")
-                        .select("group_key")
-                        .eq("user", userId)
-                        .in("group_key", keys)
-                        .abortSignal(timeout()),
-                    "decisions",
-                ) ?? [];
+            const rows = await checked(
+                queryRows<{ group_key: string }>(
+                    db,
+                    sql`
+                select group_key from ${recurring_decisionInStash} where "user" = ${userId}
+                and group_key in (${sql.join(
+                    keys.map((key) => sql`${key}`),
+                    sql`, `,
+                )})
+            `,
+                    timeout(),
+                ),
+                "decisions",
+            );
             for (const row of rows) decided.add(row.group_key);
         });
     }
@@ -698,15 +780,15 @@ export async function updateTransactions(
             command.action === "recurring.accept" ||
             command.action === "recurring.dismiss"
         ) {
-            const db = await createSupabaseServiceClient();
-            const existing = checked(
-                await db
-                    .from("recurring_decision")
-                    .select("decision")
-                    .eq("user", userId)
-                    .eq("group_key", command.key)
-                    .abortSignal(timeout())
-                    .maybeSingle(),
+            const db = getDatabase();
+            const existing = await checked(
+                queryOne<{ decision: string }>(
+                    db,
+                    sql`
+                select decision from ${recurring_decisionInStash} where "user" = ${userId} and group_key = ${command.key} limit 1
+            `,
+                    timeout(),
+                ),
                 "decision_check",
             );
             if (existing) return { success: true };

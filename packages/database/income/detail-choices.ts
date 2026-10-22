@@ -1,6 +1,6 @@
 import "server-only";
 import { queryTimeout } from "../query";
-import type { SupabaseClient } from "../server";
+import type { DatabaseClient } from "../server";
 import { accountDto, propertyDto } from "./dto";
 import {
     incomeAccountsQuery,
@@ -12,7 +12,7 @@ import type { IncomeState } from "./types";
 
 /** Detail forms need account choices, plus property choices for rent; other income sections stay unloaded. */
 export async function readIncomeDetailChoices(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     kind: "employment" | "rental",
     accountId: string | null,
@@ -23,22 +23,24 @@ export async function readIncomeDetailChoices(
     const [accounts, properties] = await Promise.all([
         incomePage(
             (from, to) =>
-                incomeAccountsQuery(db, user)
-                    .is("deleted_at", null)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                incomeAccountsQuery(db, user, {
+                    from,
+                    to,
+                    active: true,
+                    signal: queryTimeout(),
+                }),
             page,
             limit,
         ),
         kind === "rental"
             ? incomePage(
                   (from, to) =>
-                      incomePropertiesQuery(db, user)
-                          .is("deleted_at", null)
-                          .order("id", { ascending: false })
-                          .range(from, to)
-                          .abortSignal(queryTimeout()),
+                      incomePropertiesQuery(db, user, {
+                          from,
+                          to,
+                          active: true,
+                          signal: queryTimeout(),
+                      }),
                   page,
                   limit,
               )
@@ -47,9 +49,10 @@ export async function readIncomeDetailChoices(
     const selectedAccount =
         accountId && !accounts.rows.some((row) => row.id === accountId)
             ? await incomeReferences([accountId], (ids) =>
-                  incomeAccountsQuery(db, user)
-                      .in("id", ids)
-                      .abortSignal(queryTimeout()),
+                  incomeAccountsQuery(db, user, {
+                      ids,
+                      signal: queryTimeout(),
+                  }),
               )
             : accounts.rows.filter((row) => row.id === accountId);
     return {

@@ -1,9 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ client: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    client: vi.fn(),
+    rows: vi.fn(),
+    page: vi.fn(),
+}));
 vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: mocks.client,
+    createDatabaseClient: mocks.client,
+}));
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: () => ({}) }));
+vi.mock("@repo/database/drizzle/query", async (original) => ({
+    ...(await original<Record<string, unknown>>()),
+    queryRows: mocks.rows,
+    queryDtoPage: mocks.page,
 }));
 vi.mock("@repo/database/income/read", () => ({
     incomeContext: async () => ({
@@ -76,80 +86,27 @@ function fixture(amount: number, nickname: string | null = null) {
         income_assignment: [],
     };
     const selections: { table: string; columns: string }[] = [];
-    mocks.client.mockResolvedValue({
-        from(table: string) {
-            const filters: ((row: Row) => boolean)[] = [];
-            let first = 0,
-                last = 499;
-            const value = (row: Row, column: string) =>
-                column
-                    .split(".")
-                    .reduce<unknown>(
-                        (current, key) => (current as Row)?.[key],
-                        row,
-                    );
-            const query = {
-                select: (columns: string) => {
-                    selections.push({ table, columns });
-                    return query;
-                },
-                eq: (column: string, expected: unknown) => {
-                    filters.push((row) => value(row, column) === expected);
-                    return query;
-                },
-                is: (column: string, expected: unknown) =>
-                    query.eq(column, expected),
-                in: (column: string, expected: unknown[]) => {
-                    filters.push((row) =>
-                        expected.includes(value(row, column)),
-                    );
-                    return query;
-                },
-                gt: (column: string, expected: number) => {
-                    filters.push(
-                        (row) => Number(value(row, column)) > expected,
-                    );
-                    return query;
-                },
-                or: (expression: string) => {
-                    if (expression !== "amount.neq.0,amount.is.null")
-                        throw new Error("Unexpected OR filter");
-                    filters.push(
-                        (row) =>
-                            row.amount === null || Number(row.amount) !== 0,
-                    );
-                    return query;
-                },
-                lt: (column: string, expected: string | number) => {
-                    filters.push((row) =>
-                        typeof expected === "number"
-                            ? Number(value(row, column)) < expected
-                            : String(value(row, column)) < expected,
-                    );
-                    return query;
-                },
-                gte: (column: string, expected: string) => {
-                    filters.push(
-                        (row) => String(value(row, column)) >= expected,
-                    );
-                    return query;
-                },
-                order: () => query,
-                range: (from: number, to: number) => {
-                    first = from;
-                    last = to;
-                    return query;
-                },
-                abortSignal: async () => ({
-                    data: (tables[table] ?? [])
-                        .filter((row) => filters.every((filter) => filter(row)))
-                        .slice(first, last + 1),
-                    error: null,
-                }),
-            };
-            return query;
-        },
-    });
+    mocks.client.mockResolvedValue({});
+    const resolve = (
+        _db: unknown,
+        statement: { toQuery(config: object): { sql: string } },
+    ) => {
+        const compiled = statement.toQuery({
+            escapeName: (name: string) => `"${name}"`,
+            escapeParam: (i: number) => `$${i + 1}`,
+            escapeString: (value: string) => `'${value}'`,
+        });
+        const table = /from\s+stash\.(\w+)/i.exec(compiled.sql)?.[1];
+        if (!table) throw new Error("Unexpected query");
+        selections.push({ table, columns: compiled.sql });
+        return tables[table] ?? [];
+    };
+    mocks.rows.mockImplementation(async (...args) => resolve(args[0], args[1]));
+    mocks.page.mockImplementation(async (...args) => ({
+        data: resolve(args[0], args[1]),
+        count: null,
+        error: null,
+    }));
     return selections;
 }
 

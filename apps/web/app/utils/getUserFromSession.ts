@@ -1,22 +1,35 @@
 import "server-only";
 import type { Session } from "@repo/auth";
-import { createSupabaseServiceClient } from "@repo/database";
+import type { Database } from "@repo/database";
+import { getDatabase } from "@repo/database/drizzle/client";
+import { queryOne, sql } from "@repo/database/drizzle/query";
+import { userInStash } from "@repo/database/drizzle/schema";
 import { roleFor } from "@repo/notifications/store";
 
 export const getUserFromSession = async (session: Session) => {
     if (!session?.user?.id) return null;
 
-    const supabase = await createSupabaseServiceClient();
-
-    // Only public profile fields cross the server/client layout boundary.
-    const { data, error } = await supabase
-        .from("User")
-        .select("id,username,name,email,image,currency,year_of_birth")
-        .eq("id", session.user.id)
-        .abortSignal(AbortSignal.timeout(10_000))
-        .single();
-
-    if (error && error.code !== "PGRST116") {
+    type Profile = Pick<
+        Database["public"]["Tables"]["User"]["Row"],
+        | "id"
+        | "username"
+        | "name"
+        | "email"
+        | "image"
+        | "currency"
+        | "year_of_birth"
+    >;
+    let data: Profile | null;
+    try {
+        data = await queryOne<Profile>(
+            getDatabase(),
+            sql`
+            select id, username, name, email, image, currency, year_of_birth
+            from ${userInStash} where id = ${session.user.id} limit 1
+        `,
+            AbortSignal.timeout(10_000),
+        );
+    } catch {
         throw new Error("User profile is temporarily unavailable");
     }
 

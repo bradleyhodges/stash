@@ -25,24 +25,24 @@ async function main() {
                 const user = `test-transactions-${randomUUID()}`,
                     other = `test-transactions-${randomUUID()}`;
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
                 const [connection] =
-                    await sql`insert into public.user_redbark("user",remote_id) values(${user},${`fixture-${user}`}) returning id`;
+                    await sql`insert into stash.user_redbark("user",remote_id) values(${user},${`fixture-${user}`}) returning id`;
                 const [account] = await sql<
                     { id: string }[]
-                >`insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency) values(${`fixture-${user}`},${user},${connection.id},'Fixture account','AUD') returning id`;
+                >`insert into stash.redbark_account(remote_id,"user",user_redbark_id,name,currency) values(${`fixture-${user}`},${user},${connection.id},'Fixture account','AUD') returning id`;
                 const seedTransactions: TransactionIdentity[] = [];
                 for (const date of ["2026-08-01", "2026-09-01", "2026-10-01"]) {
                     const [payment] = await sql<
                         { id: string }[]
-                    >`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at) values(${connection.id},${account.id},${`fixture-${date}`},${sql.json({ date, amount: { amount: -1999, currency: "AUD" }, status: "posted", description: "Fixture subscription payment", merchant_name: "Fixture subscription" })},now(),now()) returning id`;
+                    >`insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at) values(${connection.id},${account.id},${`fixture-${date}`},${sql.json({ date, amount: { amount: -1999, currency: "AUD" }, status: "posted", description: "Fixture subscription payment", merchant_name: "Fixture subscription" })},now(),now()) returning id`;
                     seedTransactions.push({
                         connectionId: connection.id,
                         accountId: account.id,
                         transactionId: payment.id,
                     });
                 }
-                await sql`insert into public.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values(${connection.id},'groceries','{"name":"Groceries"}',now(),now())`;
+                await sql`insert into stash.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values(${connection.id},'groceries','{"name":"Groceries"}',now(),now())`;
                 const rule = {
                     id: fromPublicId("rule", createPublicId("rule")),
                     name: "Fixture rule",
@@ -70,7 +70,7 @@ async function main() {
                 });
                 const [saved] = await sql<
                     { name: string }[]
-                >`select name from public.transaction_rule where id=${rule.id}`;
+                >`select name from stash.transaction_rule where id=${rule.id}`;
                 assert.equal(saved.name, rule.name);
                 await assert.rejects(
                     () =>
@@ -128,7 +128,7 @@ async function main() {
                 );
                 const [{ count: rolledBack }] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.budget where "user"=${user}`;
+                >`select count(*)::int as count from stash.budget where "user"=${user}`;
                 assert.equal(rolledBack, 0);
                 await writeTransactionInTransaction(
                     sql,
@@ -139,7 +139,7 @@ async function main() {
                 await writeTransactionInTransaction(sql, user, command);
                 const [{ count }] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.budget where "user"=${user}`;
+                >`select count(*)::int as count from stash.budget where "user"=${user}`;
                 assert.equal(
                     count,
                     1,
@@ -147,7 +147,7 @@ async function main() {
                 );
                 const [decision] = await sql<
                     { amount: string }[]
-                >`select b.amount from public.recurring_decision d join public.budget b on b.id=d.budget_id where d."user"=${user}`;
+                >`select b.amount from stash.recurring_decision d join stash.budget b on b.id=d.budget_id where d."user"=${user}`;
                 assert.equal(decision.amount, "19.99");
                 const matching = await readBillRulesInTransaction(sql, user);
                 assert.equal(
@@ -168,7 +168,7 @@ async function main() {
                 assert.equal(matching[0].rule.amount, 19.99);
                 const [assignment] = await sql<
                     { account_id: string; name: string }[]
-                >`select a.account_id,p.name from public.budget_assignment a join public.payee p on p.id=a.payee_id and p."user"=a."user" where a."user"=${user}`;
+                >`select a.account_id,p.name from stash.budget_assignment a join stash.payee p on p.id=a.payee_id and p."user"=a."user" where a."user"=${user}`;
                 assert.deepEqual(assignment, {
                     account_id: account.id,
                     name: "Fixture subscription",
@@ -188,7 +188,7 @@ async function main() {
                 );
                 const [{ id: nextId }] = await sql<
                     { id: string }[]
-                >`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at) values(${connection.id},${account.id},'fixture-next',${sql.json({ date: "2026-11-01", amount: { amount: -1999, currency: "AUD" }, status: "posted", description: "Fixture subscription payment", merchant_name: "Fixture subscription" })},now(),now()) returning id`;
+                >`insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,changed_at,observed_at) values(${connection.id},${account.id},'fixture-next',${sql.json({ date: "2026-11-01", amount: { amount: -1999, currency: "AUD" }, status: "posted", description: "Fixture subscription payment", merchant_name: "Fixture subscription" })},now(),now()) returning id`;
                 const next = await readBillMatchingProjectionInTransaction(
                     sql,
                     user,
@@ -231,10 +231,10 @@ async function main() {
                         rules: number;
                     }[]
                 >`select
-                    (select count(*)::int from public.budget where "user"=${user}) as budgets,
-                    (select count(*)::int from public.recurring_decision where "user"=${user}) as decisions,
-                    (select count(*)::int from public.payee where "user"=${user}) as payees,
-                    (select count(*)::int from public.budget_matching_rule where "user"=${user}) as rules`;
+                    (select count(*)::int from stash.budget where "user"=${user}) as budgets,
+                    (select count(*)::int from stash.recurring_decision where "user"=${user}) as decisions,
+                    (select count(*)::int from stash.payee where "user"=${user}) as payees,
+                    (select count(*)::int from stash.budget_matching_rule where "user"=${user}) as rules`;
                 assert.deepEqual(
                     { budgets, decisions, payees, rules },
                     { budgets: 1, decisions: 1, payees: 1, rules: 1 },
@@ -259,7 +259,7 @@ async function main() {
                 );
                 const [{ dismissedBudgets }] = await sql<
                     { dismissedBudgets: number }[]
-                >`select count(*)::int as "dismissedBudgets" from public.budget where "user"=${user}`;
+                >`select count(*)::int as "dismissedBudgets" from stash.budget where "user"=${user}`;
                 assert.equal(
                     dismissedBudgets,
                     1,
@@ -285,10 +285,10 @@ async function main() {
                 );
                 const [budget] = await sql<
                     { id: string }[]
-                >`insert into public.budget("user",name,direction,amount,currency,frequency,next_due) values(${user},'One-off groceries','expense',100,'AUD','month','2026-10-01') returning id`;
+                >`insert into stash.budget("user",name,direction,amount,currency,frequency,next_due) values(${user},'One-off groceries','expense',100,'AUD','month','2026-10-01') returning id`;
                 const [foreignBudget] = await sql<
                     { id: string }[]
-                >`insert into public.budget("user",name,direction,amount,currency,frequency,next_due) values(${other},'Other owner','expense',100,'AUD','month','2026-10-01') returning id`;
+                >`insert into stash.budget("user",name,direction,amount,currency,frequency,next_due) values(${other},'Other owner','expense',100,'AUD','month','2026-10-01') returning id`;
                 const annotation = {
                     action: "annotate" as const,
                     ...seedTransactions[2],
@@ -317,12 +317,12 @@ async function main() {
                         }),
                     /not a transfer/,
                 );
-                await sql`update public.budget set currency='USD' where id=${budget.id}`;
+                await sql`update stash.budget set currency='USD' where id=${budget.id}`;
                 await assert.rejects(
                     () => writeTransactionInTransaction(sql, user, annotation),
                     /currency/,
                 );
-                await sql`update public.budget set currency='AUD' where id=${budget.id}`;
+                await sql`update stash.budget set currency='AUD' where id=${budget.id}`;
                 await writeTransactionInTransaction(sql, user, annotation);
                 await writeTransactionInTransaction(sql, user, annotation);
                 const attributed =

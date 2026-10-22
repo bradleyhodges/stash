@@ -29,9 +29,9 @@ async function hasAssetLinks(
     activeOnly: boolean,
 ) {
     const [row] = await sql<{ linked: boolean }[]>`select
-        exists(select 1 from public.property where "user"=${user} and ${id}=any(array[loan1_linked_liability,loan2_linked_liability,loan3_linked_liability,loan4_linked_liability]) and (not ${activeOnly} or deleted_at is null))
-        or exists(select 1 from public.vehicle where "user"=${user} and loan_linked_liability=${id} and (not ${activeOnly} or deleted_at is null))
-        or exists(select 1 from public.other_asset where "user"=${user} and linked_liability=${id} and (not ${activeOnly} or deleted_at is null)) as linked`;
+        exists(select 1 from stash.property where "user"=${user} and ${id}=any(array[loan1_linked_liability,loan2_linked_liability,loan3_linked_liability,loan4_linked_liability]) and (not ${activeOnly} or deleted_at is null))
+        or exists(select 1 from stash.vehicle where "user"=${user} and loan_linked_liability=${id} and (not ${activeOnly} or deleted_at is null))
+        or exists(select 1 from stash.other_asset where "user"=${user} and linked_liability=${id} and (not ${activeOnly} or deleted_at is null)) as linked`;
     return row?.linked === true;
 }
 
@@ -46,7 +46,7 @@ export async function saveLiability(
         ? requireRow(
               await sql<
                   SqlRow<"liability">[]
-              >`select * from public.liability where id=${id} and "user"=${user} and deleted_at is null for update`,
+              >`select * from stash.liability where id=${id} and "user"=${user} and deleted_at is null for update`,
           )
         : undefined;
     if (data.balanceSource === "bank" && !data.linkedAccountId)
@@ -63,9 +63,9 @@ export async function saveLiability(
                 observed_at: string | null;
             }[]
         >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency,a.institution_name,d.payload,d.observed_at
-            from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user}
-            left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
-            left join public.redbark_account_details d on d.account_id=a.id and d.user_redbark_id=u.id and d.deleted_at is null
+            from stash.redbark_account a join stash.user_redbark u on u.id=a.user_redbark_id and u."user"=${user}
+            left join stash.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
+            left join stash.redbark_account_details d on d.account_id=a.id and d.user_redbark_id=u.id and d.deleted_at is null
             where a.id=${data.linkedAccountId} and a."user"=${user} and a.deleted_at is null`;
         if (!account[0] || account[0].currency !== data.currency)
             throw new DomainError(
@@ -77,7 +77,7 @@ export async function saveLiability(
             account[0].observed_at,
         );
         const duplicate =
-            await sql`select id from public.liability where "user"=${user} and deleted_at is null and linked_account=${data.linkedAccountId} and id is distinct from ${id ?? null} limit 1`;
+            await sql`select id from stash.liability where "user"=${user} and deleted_at is null and linked_account=${data.linkedAccountId} and id is distinct from ${id ?? null} limit 1`;
         if (duplicate.length)
             throw new DomainError(
                 "This bank account is already linked to a liability",
@@ -155,7 +155,7 @@ export async function saveLiability(
         throw new DomainError("Loan end date cannot precede its start date");
     if (id && old) {
         const payments =
-            await sql`select id from public.liability_payment where "user"=${user} and liability_id=${id} limit 1`;
+            await sql`select id from stash.liability_payment where "user"=${user} and liability_id=${id} limit 1`;
         if (
             payments.length &&
             (data.currency !== old.currency ||
@@ -210,12 +210,12 @@ export async function saveLiability(
         ? requireRow(
               await sql<
                   { id: string }[]
-              >`update public.liability set ${sql(values)},modified_at=now() where id=${id} and "user"=${user} returning id`,
+              >`update stash.liability set ${sql(values)},modified_at=now() where id=${id} and "user"=${user} returning id`,
           ).id
         : requireRow(
               await sql<
                   { id: string }[]
-              >`insert into public.liability ${sql({ ...values, user, start_balance: data.startBalance, type })} returning id`,
+              >`insert into stash.liability ${sql({ ...values, user, start_balance: data.startBalance, type })} returning id`,
           ).id;
     if (
         !old ||
@@ -232,7 +232,7 @@ export async function saveLiability(
             ? null
             : data.interestRate;
         if (manualBalance !== null || manualRate !== null)
-            await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) values(${user},${savedId},${data.currency},(now() at time zone 'Australia/Perth')::date,now(),${manualBalance},${manualRate},'manual') on conflict (liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
+            await sql`insert into stash.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) values(${user},${savedId},${data.currency},(now() at time zone 'Australia/Perth')::date,now(),${manualBalance},${manualRate},'manual') on conflict (liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
     }
     if (
         data.linkedAccountId &&
@@ -241,9 +241,9 @@ export async function saveLiability(
             old.balance_source !== data.balanceSource ||
             JSON.stringify(old.synced_fields) !== JSON.stringify(syncedFields))
     )
-        await sql`select public.capture_liability_bank_observations(${savedId})`;
+        await sql`select stash.capture_liability_bank_observations(${savedId})`;
     if (lender)
-        await sql`insert into public.budget_assignment("user",source_key,category,merchant)
+        await sql`insert into stash.budget_assignment("user",source_key,category,merchant)
             values(${user},${`liability:${savedId}`},${defaultBudgetCategory("liability")},${lender})
             on conflict("user",source_key) do update set merchant=excluded.merchant,updated_at=now()
             where btrim(budget_assignment.merchant)=''`;
@@ -262,7 +262,7 @@ export async function archiveLiability(
     return requireRow(
         await sql<
             { id: string }[]
-        >`update public.liability set deleted_at=now() where id=${id} and "user"=${user} and deleted_at is null returning id`,
+        >`update stash.liability set deleted_at=now() where id=${id} and "user"=${user} and deleted_at is null returning id`,
     ).id;
 }
 
@@ -274,7 +274,7 @@ export async function recordLiabilityPayment(
     const debt = requireRow(
         await sql<
             SqlRow<"liability">[]
-        >`select * from public.liability where id=${command.id} and "user"=${user} and deleted_at is null for update`,
+        >`select * from stash.liability where id=${command.id} and "user"=${user} and deleted_at is null for update`,
     );
     if (debt.balance_source === "bank")
         throw new DomainError(
@@ -287,18 +287,18 @@ export async function recordLiabilityPayment(
         throw new DomainError("Principal exceeds the remaining balance");
     const [latest] = await sql<
         { date: string | null }[]
-    >`select max(date) as date from public.liability_payment where "user"=${user} and liability_id=${command.id}`;
+    >`select max(date) as date from stash.liability_payment where "user"=${user} and liability_id=${command.id}`;
     if (latest?.date && command.date < latest.date)
         throw new DomainError("Payment date precedes a recorded payment");
     const row = requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.liability_payment ${sql({ user, liability_id: command.id, principal: command.principal, interest: command.interest, fees: command.fees, date: command.date })} returning id`,
+        >`insert into stash.liability_payment ${sql({ user, liability_id: command.id, principal: command.principal, interest: command.interest, fees: command.fees, date: command.date })} returning id`,
     );
-    await sql`update public.liability set current_balance=coalesce(current_balance,start_balance::numeric)-${command.principal}::numeric,modified_at=now() where id=${command.id} and "user"=${user}`;
+    await sql`update stash.liability set current_balance=coalesce(current_balance,start_balance::numeric)-${command.principal}::numeric,modified_at=now() where id=${command.id} and "user"=${user}`;
     // The recorded payment confirms its resulting balance, not the rate that applied on a past date.
-    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,${command.date}::date,now(),current_balance,null,'payment' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
+    await sql`insert into stash.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,${command.date}::date,now(),current_balance,null,'payment' from stash.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
     // Recording a backdated payment also changes the balance known now.
-    await sql`insert into public.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,(now() at time zone 'Australia/Perth')::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'manual' from public.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
+    await sql`insert into stash.liability_observation("user",liability_id,currency,date,observed_at,balance,interest_rate,source) select "user",id,currency,(now() at time zone 'Australia/Perth')::date,now(),current_balance,coalesce(wealth_interest_rate,interest_rate_annum),'manual' from stash.liability where id=${command.id} and "user"=${user} on conflict(liability_id,source,currency,date) do update set balance=excluded.balance,interest_rate=excluded.interest_rate,observed_at=excluded.observed_at where excluded.observed_at >= liability_observation.observed_at`;
     return row.id;
 }

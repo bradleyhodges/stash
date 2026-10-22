@@ -31,7 +31,6 @@ allowBuilds:
   prisma: true
   protobufjs: true
   sharp: true
-  supabase: true
   '@google/genai': true
   core-js-pure: true
 minimumReleaseAgeExclude:
@@ -148,4 +147,5 @@ trustPolicyExclude:
   - 'react-redux@9.2.0'
   - 'jose@4.15.9'
 patchedDependencies:
+  postgres@3.4.9: pnpm-patches/postgres.patch
   '@mintlify/link-rot': pnpm-patches/@mintlify__link-rot.patch

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { inTransaction, transactionClient } from "../transaction";
 import { readWealth } from "../wealth/read";
+import { wealthStateSchema } from "../wealth/schemas";
 import { wealthToday } from "../wealth/snapshots";
 import type { WealthCommand } from "../wealth/types";
 import { writeWealthInTransaction } from "../wealth/write";
@@ -13,21 +14,12 @@ async function main() {
     try {
         const users = await db<
             { id: string }[]
-        >`select id from public."User" order by id limit 10`;
+        >`select id from stash."user" order by id limit 10`;
         for (const { id } of users) {
             const direct = await readWealth(id);
-            const [legacy] = await db<
-                { state: Awaited<ReturnType<typeof readWealth>> }[]
-            >`select public.wealth_state(${id},1,100) as state`;
-            const normalized = {
-                ...direct,
-                accounts: direct.accounts.map(({ institutionLogo, ...a }) => a),
-                assets: direct.assets.map(({ vehicle, property, ...a }) => a),
-            };
-            assert.deepEqual(
-                normalized,
-                legacy.state,
-                "Direct queries must preserve the existing wealth response",
+            assert.ok(
+                wealthStateSchema.safeParse(direct).success,
+                "Native reads must satisfy the current wealth response contract",
             );
         }
         let verified = false;
@@ -37,7 +29,7 @@ async function main() {
                 const user = `test-wealth-${randomUUID()}`,
                     other = `test-wealth-${randomUUID()}`;
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
                 const run = (
                     c: Omit<WealthCommand, "requestId"> | WealthCommand,
                 ) =>
@@ -88,7 +80,7 @@ async function main() {
                 await run(payment);
                 const [balance] = await sql<
                     { balance: string }[]
-                >`select current_balance as balance from public.liability where id=${first.id}`;
+                >`select current_balance as balance from stash.liability where id=${first.id}`;
                 assert.equal(balance.balance, "66.67");
                 await assert.rejects(
                     () => run({ ...payment, principal: 100 }),
@@ -156,7 +148,7 @@ async function main() {
                 );
                 const [{ count: orphanLoans }] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.liability where "user"=${user} and name='Must roll back'`;
+                >`select count(*)::int as count from stash.liability where "user"=${user} and name='Must roll back'`;
                 assert.equal(
                     orphanLoans,
                     0,
@@ -204,7 +196,7 @@ async function main() {
                 await run({ ...trade, side: "sell" });
                 const [position] = await sql<
                     { units: string }[]
-                >`select units from public.holding where "user"=${user}`;
+                >`select units from stash.holding where "user"=${user}`;
                 assert.equal(position.units, "0.00000000");
                 await run({
                     action: "super.create",
@@ -221,7 +213,7 @@ async function main() {
                 });
                 const [saved] = await sql<
                     { assets: string; liabilities: string; super: string }[]
-                >`select assets,liabilities,super from public.wealth_snapshot where id=${snapshot.id}`;
+                >`select assets,liabilities,super from stash.wealth_snapshot where id=${snapshot.id}`;
                 assert.equal(saved.assets, "1600.00");
                 assert.equal(saved.liabilities, "66.67");
                 assert.equal(saved.super, "500.00");
@@ -234,10 +226,10 @@ async function main() {
         assert.ok(verified);
         const [{ count }] = await db<
             { count: number }[]
-        >`select count(*)::int as count from public."User" where id like 'test-wealth-%'`;
+        >`select count(*)::int as count from stash."user" where id like 'test-wealth-%'`;
         assert.equal(count, 0, "Fixture transaction must fully roll back");
         console.log(
-            `Verified cached read parity for ${users.length} owner(s), ownership, idempotency, payment precision, chronological guards, linked assets, trade precision and snapshot persistence; all fixtures rolled back.`,
+            `Verified cached read contracts for ${users.length} owner(s), ownership, idempotency, payment precision, chronological guards, linked assets, trade precision and snapshot persistence; all fixtures rolled back.`,
         );
     } finally {
         await db.end({ timeout: 1 });

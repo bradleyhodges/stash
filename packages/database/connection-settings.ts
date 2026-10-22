@@ -1,0 +1,110 @@
+import type postgres from "postgres";
+
+type Environment = Readonly<Record<string, string | undefined>>;
+
+function boundedInteger(
+    env: Environment,
+    key: string,
+    fallback: number,
+    maximum: number,
+): number {
+    const raw = env[key];
+    if (raw === undefined) return fallback;
+    if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > maximum) {
+        throw new Error(`${key} must be an integer from 1 to ${maximum}`);
+    }
+    return Number(raw);
+}
+
+/** Validate database configuration without including connection credentials in errors. */
+export function connectionSettings(env: Environment = process.env) {
+    const url = env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is required");
+    let parsed: URL;
+    try {
+        parsed = new URL(url);
+    } catch {
+        throw new Error("DATABASE_URL must be a PostgreSQL URL");
+    }
+    if (
+        !["postgres:", "postgresql:"].includes(parsed.protocol) ||
+        !parsed.hostname
+    ) {
+        throw new Error("DATABASE_URL must be a PostgreSQL URL");
+    }
+    // URL options can override postgres-js TLS settings. Keep TLS policy in one place.
+    if (
+        [...parsed.searchParams.keys()].some((key) =>
+            key.toLowerCase().startsWith("ssl"),
+        )
+    ) {
+        throw new Error(
+            "Configure TLS using DATABASE_SSL and DATABASE_SSL_CA instead of URL parameters",
+        );
+    }
+    if (
+        env.DATABASE_SSL !== undefined &&
+        !["true", "false"].includes(env.DATABASE_SSL)
+    ) {
+        throw new Error("DATABASE_SSL must be true or false");
+    }
+    const statementTimeout = boundedInteger(
+        env,
+        "DATABASE_STATEMENT_TIMEOUT_MS",
+        15000,
+        300000,
+    );
+    const lockTimeout = boundedInteger(
+        env,
+        "DATABASE_LOCK_TIMEOUT_MS",
+        5000,
+        60000,
+    );
+    const transactionTimeout = boundedInteger(
+        env,
+        "DATABASE_TRANSACTION_TIMEOUT_MS",
+        20000,
+        300000,
+    );
+    const options: postgres.Options<Record<string, postgres.PostgresType>> = {
+        prepare: false,
+        max: boundedInteger(env, "DATABASE_POOL_MAX", 5, 100),
+        idle_timeout: boundedInteger(
+            env,
+            "DATABASE_IDLE_TIMEOUT_SECONDS",
+            20,
+            3600,
+        ),
+        connect_timeout: boundedInteger(
+            env,
+            "DATABASE_CONNECT_TIMEOUT_SECONDS",
+            10,
+            120,
+        ),
+        max_lifetime: 1800,
+        ssl:
+            env.DATABASE_SSL === "true"
+                ? {
+                      rejectUnauthorized: true,
+                      ...(env.DATABASE_SSL_CA
+                          ? { ca: env.DATABASE_SSL_CA.replace(/\\n/g, "\n") }
+                          : {}),
+                  }
+                : false,
+        connection: {
+            application_name: "stash",
+            statement_timeout: statementTimeout,
+            lock_timeout: lockTimeout,
+            idle_in_transaction_session_timeout: transactionTimeout,
+        },
+        types: {
+            dateText: {
+                to: 1082,
+                from: [1082, 1114, 1184],
+                serialize: (value: unknown) => String(value),
+                parse: (value: string) => value,
+            },
+        },
+    };
+    return { url, options, statementTimeout, lockTimeout, transactionTimeout };
+}

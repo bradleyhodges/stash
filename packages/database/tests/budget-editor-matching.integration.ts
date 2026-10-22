@@ -23,7 +23,7 @@ async function main() {
             await inTransaction(async (sql) => {
                 const [installed] = await sql<
                     { table: string | null }[]
-                >`select to_regclass('public.budget_editor_state')::text as table`;
+                >`select to_regclass('stash.budget_editor_state')::text as table`;
                 if (!installed.table)
                     await sql.unsafe(
                         await readFile(
@@ -58,16 +58,16 @@ async function main() {
                         createPublicId("account"),
                     );
                 const createConnection = async (owner: string, acc: string) => {
-                    await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                    await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                     const [created] = await sql<
                         { id: string }[]
-                    >`insert into public.user_redbark("user",remote_id) values(${owner},${`fixture-${owner}`}) returning id`;
+                    >`insert into stash.user_redbark("user",remote_id) values(${owner},${`fixture-${owner}`}) returning id`;
                     assert.match(
                         created.id,
                         /^[0-9A-HJKMNP-TV-Z]{26}$/,
                         "fixtures use the database's real connection ULID default",
                     );
-                    await sql`insert into public.redbark_account(id,remote_id,"user",user_redbark_id,name,currency) values(${acc},${`fixture-account-${owner}`},${owner},${created.id},'Fixture account','aud')`;
+                    await sql`insert into stash.redbark_account(id,remote_id,"user",user_redbark_id,name,currency) values(${acc},${`fixture-account-${owner}`},${owner},${created.id},'Fixture account','aud')`;
                     return created.id;
                 };
                 const connection = await createConnection(user, account),
@@ -75,11 +75,11 @@ async function main() {
                         other,
                         foreignAccount,
                     );
-                await sql`insert into public.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values (${connection},'fixture-bills','{"name":"Bills","archived":false}',now(),now())`;
+                await sql`insert into stash.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values (${connection},'fixture-bills','{"name":"Bills","archived":false}',now(),now())`;
                 const revision = async () => {
                     const [r] = await sql<
                         { revision: string }[]
-                    >`select revision::text from public.budget_editor_state where "user"=${user}`;
+                    >`select revision::text from stash.budget_editor_state where "user"=${user}`;
                     return r?.revision ?? "initial";
                 };
                 const run = (command: object) =>
@@ -138,7 +138,7 @@ async function main() {
                 );
                 const [{ count }] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.budget where id=${budgetId}`;
+                >`select count(*)::int as count from stash.budget where id=${budgetId}`;
                 assert.equal(count, 1);
                 const originalRevision = await revision();
                 await run({
@@ -199,12 +199,12 @@ async function main() {
                 assert.deepEqual(invalidItemResult.savedSourceKeys, []);
                 assert.equal(
                     (
-                        await sql`select id from public.budget where id=${missingId}`
+                        await sql`select id from stash.budget where id=${missingId}`
                     ).length,
                     0,
                     "all failed draft rows roll back",
                 );
-                await sql`update public.budget set amount=101 where id=${budgetId}`;
+                await sql`update stash.budget set amount=101 where id=${budgetId}`;
                 assert.notEqual(
                     await revision(),
                     originalRevision,
@@ -224,7 +224,7 @@ async function main() {
                     ],
                 ]) {
                     const remoteId = `fixture-transaction-${date}`;
-                    await sql`insert into public.redbark_transaction(id,remote_id,user_redbark_id,account_id,payload,changed_at,observed_at) values(${id},${remoteId},${conn},${acc},${sql.json({ id: remoteId, account: `fixture-account-${acc === account ? user : other}`, date, description: "ACME INTERNET PAYMENT", merchant_name: "Acme", amount: { amount: -10000, currency: "aud" }, status: "posted" })},now(),now())`;
+                    await sql`insert into stash.redbark_transaction(id,remote_id,user_redbark_id,account_id,payload,changed_at,observed_at) values(${id},${remoteId},${conn},${acc},${sql.json({ id: remoteId, account: `fixture-account-${acc === account ? user : other}`, date, description: "ACME INTERNET PAYMENT", merchant_name: "Acme", amount: { amount: -10000, currency: "aud" }, status: "posted" })},now(),now())`;
                 }
                 const identity = {
                     connectionId: connection,
@@ -282,7 +282,7 @@ async function main() {
                 );
                 const [reopened] = await readBillRulesInTransaction(sql, user);
                 const requestsBefore =
-                    await sql`select count(*) from public.wealth_request where "user"=${user}`;
+                    await sql`select count(*) from stash.wealth_request where "user"=${user}`;
                 const restored = await writeBillMatchingInTransaction(
                     sql,
                     user,
@@ -330,7 +330,7 @@ async function main() {
                     "Fixture account",
                 );
                 assert.deepEqual(
-                    await sql`select count(*) from public.wealth_request where "user"=${user}`,
+                    await sql`select count(*) from stash.wealth_request where "user"=${user}`,
                     requestsBefore,
                     "reading selected payments does not create mutation ledger entries",
                 );
@@ -379,7 +379,7 @@ async function main() {
                     projection.statuses.get(item.sourceKey)?.transactionCount,
                     1,
                 );
-                await sql`update public.redbark_transaction set payload=jsonb_set(payload,'{description}',to_jsonb('DEBIT CARD PURCHASE DEPARTMENT OF TRANSPOR PERTH AUS'::text)) where id=${seedId} and user_redbark_id=${connection} and account_id=${account}`;
+                await sql`update stash.redbark_transaction set payload=jsonb_set(payload,'{description}',to_jsonb('DEBIT CARD PURCHASE DEPARTMENT OF TRANSPOR PERTH AUS'::text)) where id=${seedId} and user_redbark_id=${connection} and account_id=${account}`;
                 await match({
                     action: "rule.save",
                     rule: {
@@ -418,7 +418,7 @@ async function main() {
                     ["Department of Transport"],
                     "merchant aliases persist alongside legacy names",
                 );
-                await sql`update public.redbark_transaction set payload=jsonb_set(payload,'{description}',to_jsonb('ACME INTERNET PAYMENT'::text)) where id=${seedId} and user_redbark_id=${connection} and account_id=${account}`;
+                await sql`update stash.redbark_transaction set payload=jsonb_set(payload,'{description}',to_jsonb('ACME INTERNET PAYMENT'::text)) where id=${seedId} and user_redbark_id=${connection} and account_id=${account}`;
                 await match({ action: "rule.save", rule });
                 const batchBudget = fromPublicId(
                         "budget",
@@ -469,7 +469,7 @@ async function main() {
                 );
                 assert.equal(
                     (
-                        await sql`select id from public.budget_matching_rule where id=${batchRule}`
+                        await sql`select id from stash.budget_matching_rule where id=${batchRule}`
                     ).length,
                     1,
                     "new bill and its rule save in the same draft",
@@ -529,7 +529,7 @@ async function main() {
                 ]);
                 assert.equal(
                     (
-                        await sql`select id from public.budget where id=${invalidId}`
+                        await sql`select id from stash.budget where id=${invalidId}`
                     ).length,
                     1,
                     "a rejected rule preserves its independently valid budget",
@@ -537,9 +537,9 @@ async function main() {
                 await match({ action: "rule.delete", id: batchRule });
                 const [category] = await sql<
                     { name: string }[]
-                >`select name from public.redbark_category where user_redbark_id=${connection} and public.stash_transaction_category_available(${user},name) order by name limit 1`;
+                >`select name from stash.redbark_category where user_redbark_id=${connection} and stash.stash_transaction_category_available(${user},name) order by name limit 1`;
                 assert.ok(category);
-                await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,note,is_transfer) values(${user},${connection},${account},${nextId},${category.name},'',true)`;
+                await sql`insert into stash.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,note,is_transfer) values(${user},${connection},${account},${nextId},${category.name},'',true)`;
                 projection = await readBillMatchingProjectionInTransaction(
                     sql,
                     user,
@@ -553,11 +553,11 @@ async function main() {
                 );
                 // More than 10,000 eligible daily charges exercise real keyset pages and interval carryover.
                 // Empty descriptors avoid unrelated merchant enrichment jobs in this rollback fixture.
-                await sql`insert into public.redbark_transaction(remote_id,user_redbark_id,account_id,payload,changed_at,observed_at)
+                await sql`insert into stash.redbark_transaction(remote_id,user_redbark_id,account_id,payload,changed_at,observed_at)
                     select 'history-'||i,${connection},${account},jsonb_build_object('id','history-'||i,'account',${`fixture-account-${user}`}::text,'date',case when i=499 then ('1990-01-01'::date+i+1)::text||'T00:00:00+14:00' when i=501 then ('1990-01-01'::date+i-1)::text||'T23:00:00-12:00' else ('1990-01-01'::date+i)::text end,'amount',jsonb_build_object('amount',-100,'currency','AUD'),'status','posted'),now(),now() from generate_series(0,10049) i`;
                 const [historySeed] = await sql<
                     { id: string }[]
-                >`select id from public.redbark_transaction where user_redbark_id=${connection} and account_id=${account} and remote_id='history-0'`;
+                >`select id from stash.redbark_transaction where user_redbark_id=${connection} and account_id=${account} and remote_id='history-0'`;
                 await match({
                     action: "rule.save",
                     rule: {
@@ -605,7 +605,7 @@ async function main() {
                     1,
                     "history links are discarded outside the requested window",
                 );
-                await sql`update public.budget set currency='USD' where id=${budgetId}`;
+                await sql`update stash.budget set currency='USD' where id=${budgetId}`;
                 let managed = await readBillRulesInTransaction(sql, user);
                 assert.equal(
                     managed.length,
@@ -653,7 +653,7 @@ async function main() {
                     null,
                     "removal permits a replacement in the source's current currency",
                 );
-                await sql`update public.budget set deleted_at=now() where id=${budgetId}`;
+                await sql`update stash.budget set deleted_at=now() where id=${budgetId}`;
                 managed = await readBillRulesInTransaction(sql, user);
                 assert.equal(
                     managed.length,

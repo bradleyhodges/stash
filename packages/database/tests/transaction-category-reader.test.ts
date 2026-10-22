@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { createClient } from "@supabase/supabase-js";
+import { afterEach, test } from "node:test";
+import {
+    closeNativeFixtures,
+    nativeTableFixture,
+} from "./native-table-fixture";
+
+afterEach(closeNativeFixtures);
+
 import { budgetItemsSaveSchema } from "../budget/editor-schemas";
 import { readTransactionCategories } from "../transactions/categories";
 import {
@@ -40,63 +46,15 @@ const row = (id: string, name: string, extra: Partial<Row> = {}): Row => ({
     user_redbark: { user: "owner" },
     ...extra,
 });
-function client(rows: Row[], error = false) {
-    const calls: URL[] = [];
-    const db = createClient<Database>("https://example.invalid", "test-key", {
-        global: {
-            fetch: async (input, init) => {
-                const url = new URL(String(input));
-                calls.push(url);
-                assert.match(
-                    url.searchParams.get("select") ?? "",
-                    /!inner\(user\)/,
-                );
-                assert.equal(url.searchParams.get("deleted_at"), "is.null");
-                assert.equal(
-                    url.searchParams.get("order"),
-                    "changed_at.desc,user_redbark_id.asc,id.asc",
-                );
-                assert.ok(init?.signal);
-                if (error)
-                    return new Response(
-                        JSON.stringify({
-                            code: "XX000",
-                            message: "Fixture error",
-                        }),
-                        { status: 400 },
-                    );
-                const owner = url.searchParams
-                    .get("user_redbark.user")
-                    ?.slice(3);
-                const selected = rows
-                    .filter(
-                        (r) => r.user_redbark.user === owner && !r.deleted_at,
-                    )
-                    .sort(
-                        (a, b) =>
-                            b.changed_at.localeCompare(a.changed_at) ||
-                            a.user_redbark_id.localeCompare(
-                                b.user_redbark_id,
-                            ) ||
-                            a.id.localeCompare(b.id),
-                    );
-                const start = Number(url.searchParams.get("offset"));
-                const size = Number(url.searchParams.get("limit"));
-                return new Response(
-                    JSON.stringify(selected.slice(start, start + size)),
-                    {
-                        status: 200,
-                        headers: { "Content-Type": "application/json" },
-                    },
-                );
-            },
-        },
-    });
-    return { db, calls };
+async function client(rows: Row[], error = false) {
+    return nativeTableFixture(
+        { redbark_category: rows },
+        error ? "redbark_category" : undefined,
+    );
 }
 
 test("reads every page before resolving parents and keeps exact labels without inherited Tabler icons", async () => {
-    const fixture = client([
+    const fixture = await client([
         row("group", "Food", {
             changed_at: "2020-01-01T00:00:00Z",
             tabler_icon: "IconBowl",
@@ -126,7 +84,7 @@ test("reads every page before resolving parents and keeps exact labels without i
 });
 
 test("excludes foreign, archived, deleted and malformed trees and deduplicates newest exact names", async () => {
-    const fixture = client([
+    const fixture = await client([
         row("root", "Old group", { user_redbark_id: "old", position: 2 }),
         row("leaf", "Duplicate", {
             user_redbark_id: "old",
@@ -171,11 +129,12 @@ test("excludes foreign, archived, deleted and malformed trees and deduplicates n
 
 test("returns an empty live catalogue and surfaces failures without a static fallback", async () => {
     assert.deepEqual(
-        await readTransactionCategories("owner", client([]).db),
+        await readTransactionCategories("owner", await (await client([])).db),
         [],
     );
     await assert.rejects(
-        () => readTransactionCategories("owner", client([], true).db),
+        async () =>
+            readTransactionCategories("owner", (await client([], true)).db),
         /database_XX000/,
     );
 });

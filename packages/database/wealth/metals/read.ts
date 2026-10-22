@@ -15,7 +15,7 @@ export async function readMetalPrices(): Promise<MetalPrices> {
                 observed_at: string;
             }[]
         >`
-            select distinct on(metal) metal,price_per_gram,price_date,observed_at from public.precious_metal_price
+            select distinct on(metal) metal,price_per_gram,price_date,observed_at from stash.precious_metal_price
             where currency=${currency} order by metal,observed_at desc,price_date desc`;
         return {
             currency,

@@ -56,7 +56,7 @@ export function consumerRoute(request: Request, enqueue: boolean) {
             });
         },
         report(error) {
-            // Never send API payloads, Supabase error details or request headers to telemetry.
+            // Never send API payloads, database error details or request headers to telemetry.
             const code =
                 error instanceof ConsumerError ? error.code : "consumer_failed";
             captureSentryException(new Error(`Redbark consumer: ${code}`), {

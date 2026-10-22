@@ -21,14 +21,14 @@ async function main() {
                     retained = fromPublicId("budget", createPublicId("budget")),
                     foreign = fromPublicId("budget", createPublicId("budget"));
                 for (const owner of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                    await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                 for (const id of [income, bill, retained, foreign])
-                    await sql`insert into public.budget(id,"user",name,direction,amount,currency,frequency,next_due) values(${id},${id === foreign ? other : user},'Bulk fixture',${id === income ? "income" : "expense"},100,'AUD','month','2026-10-01')`;
-                await sql`insert into public.budget_assignment("user",source_key,category,merchant,funding_source_key) values(${user},${`budget:${bill}`},'Bills','',${`budget:${income}`}),(${user},${`budget:${retained}`},'Bills','',${`budget:${income}`})`;
+                    await sql`insert into stash.budget(id,"user",name,direction,amount,currency,frequency,next_due) values(${id},${id === foreign ? other : user},'Bulk fixture',${id === income ? "income" : "expense"},100,'AUD','month','2026-10-01')`;
+                await sql`insert into stash.budget_assignment("user",source_key,category,merchant,funding_source_key) values(${user},${`budget:${bill}`},'Bills','',${`budget:${income}`}),(${user},${`budget:${retained}`},'Bills','',${`budget:${income}`})`;
                 const revision = async () => {
                     const [row] = await sql<
                         { revision: string }[]
-                    >`select revision from public.budget_editor_state where "user"=${user}`;
+                    >`select revision from stash.budget_editor_state where "user"=${user}`;
                     return row?.revision ?? "initial";
                 };
                 const initialRevision = await revision();
@@ -128,7 +128,7 @@ async function main() {
                     "test savepoints restore revision after inspecting partial results",
                 );
                 const stillActive =
-                    await sql`select id from public.budget where id in ${sql([income, bill, retained, foreign])} and deleted_at is null`;
+                    await sql`select id from stash.budget where id in ${sql([income, bill, retained, foreign])} and deleted_at is null`;
                 assert.equal(
                     stillActive.length,
                     4,
@@ -145,10 +145,10 @@ async function main() {
                     "retries reuse the ledger after deletion",
                 );
                 const archived =
-                    await sql`select id from public.budget where id in ${sql([income, bill])} and deleted_at is not null`;
+                    await sql`select id from stash.budget where id in ${sql([income, bill])} and deleted_at is not null`;
                 assert.equal(archived.length, 2);
                 const active =
-                    await sql`select id from public.budget where id in ${sql([retained, foreign])} and deleted_at is null`;
+                    await sql`select id from stash.budget where id in ${sql([retained, foreign])} and deleted_at is null`;
                 assert.equal(
                     active.length,
                     2,
@@ -156,7 +156,7 @@ async function main() {
                 );
                 const routes = await sql<
                     { source_key: string; funding_source_key: string | null }[]
-                >`select source_key,funding_source_key from public.budget_assignment where "user"=${user}`;
+                >`select source_key,funding_source_key from stash.budget_assignment where "user"=${user}`;
                 assert.deepEqual(Array.from(routes), [
                     {
                         source_key: `budget:${retained}`,

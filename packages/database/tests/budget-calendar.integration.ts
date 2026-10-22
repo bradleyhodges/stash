@@ -28,10 +28,10 @@ async function main() {
                 const user = randomUUID(),
                     other = randomUUID();
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
                 const [bill] = await sql<
                     { id: string }[]
-                >`insert into public.budget("user",name,direction,amount,currency,frequency,next_due) values(${user},'Fixture bill','expense',23,'AUD','month','2026-11-01') returning id`;
+                >`insert into stash.budget("user",name,direction,amount,currency,frequency,next_due) values(${user},'Fixture bill','expense',23,'AUD','month','2026-11-01') returning id`;
                 const sourceKey = `budget:${bill.id}`;
                 const command = budgetPlanCommandSchema.parse({
                     action: "calendar.save",
@@ -61,7 +61,7 @@ async function main() {
                                 category: string;
                                 merchant: string;
                             }[]
-                        >`select show_in_bills_calendar,notify_upcoming_payments,category,merchant from public.budget_assignment where "user"=${user} and source_key=${sourceKey}`
+                        >`select show_in_bills_calendar,notify_upcoming_payments,category,merchant from stash.budget_assignment where "user"=${user} and source_key=${sourceKey}`
                     )[0];
                 assert.deepEqual(await preferences(), {
                     show_in_bills_calendar: false,
@@ -81,7 +81,7 @@ async function main() {
                 );
                 const [{ revision }] = await sql<
                     { revision: string }[]
-                >`select revision from public.budget_editor_state where "user"=${user}`;
+                >`select revision from stash.budget_editor_state where "user"=${user}`;
                 await writeBudgetPlanInTransaction(
                     sql,
                     user,
@@ -126,7 +126,7 @@ async function main() {
                 });
                 const [after] = await sql<
                     { amount: string; revision: string }[]
-                >`select b.amount,s.revision from public.budget b join public.budget_editor_state s on s."user"=b."user" where b.id=${bill.id}`;
+                >`select b.amount,s.revision from stash.budget b join stash.budget_editor_state s on s."user"=b."user" where b.id=${bill.id}`;
                 assert.equal(after.amount, "23.00");
                 assert.notEqual(after.revision, revision);
                 const explicit = await writeBudgetPlanInTransaction(
@@ -181,7 +181,7 @@ async function main() {
                     }),
                 );
                 const [createdPreferences] =
-                    await sql`select show_in_bills_calendar,notify_upcoming_payments from public.budget_assignment where "user"=${user} and source_key=${`budget:${created.id}`}`;
+                    await sql`select show_in_bills_calendar,notify_upcoming_payments from stash.budget_assignment where "user"=${user} and source_key=${`budget:${created.id}`}`;
                 assert.deepEqual(createdPreferences, {
                     show_in_bills_calendar: false,
                     notify_upcoming_payments: true,
@@ -201,12 +201,12 @@ async function main() {
                     }),
                 );
                 const [updatedPreferences] =
-                    await sql`select show_in_bills_calendar,notify_upcoming_payments from public.budget_assignment where "user"=${user} and source_key=${`budget:${created.id}`}`;
+                    await sql`select show_in_bills_calendar,notify_upcoming_payments from stash.budget_assignment where "user"=${user} and source_key=${`budget:${created.id}`}`;
                 assert.deepEqual(updatedPreferences, {
                     show_in_bills_calendar: true,
                     notify_upcoming_payments: false,
                 });
-                await sql`update public.budget set deleted_at=now() where id=${bill.id}`;
+                await sql`update stash.budget set deleted_at=now() where id=${bill.id}`;
                 await assert.rejects(
                     () =>
                         sql.savepoint((tx) =>

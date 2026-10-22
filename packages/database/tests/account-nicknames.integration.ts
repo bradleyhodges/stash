@@ -64,10 +64,10 @@ async function main() {
                 const sources = new Map<string, string>();
                 const remoteAccounts = new Map<string, string>();
                 for (const owner of [user, other]) {
-                    await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                    await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                     const source = randomUUID();
                     const [connection] = await sql<{ id: string }[]>`
-                        insert into public.user_redbark("user",remote_id) values(${owner},${source}) returning id`;
+                        insert into stash.user_redbark("user",remote_id) values(${owner},${source}) returning id`;
                     assert.ok(connection);
                     connections.set(owner, connection.id);
                     sources.set(owner, source);
@@ -78,7 +78,7 @@ async function main() {
                     assert.ok(connection);
                     const [row] = await sql<
                         { id: string }[]
-                    >`insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency,deleted_at,observed_at,changed_at)
+                    >`insert into stash.redbark_account(remote_id,"user",user_redbark_id,name,currency,deleted_at,observed_at,changed_at)
                         values(${remoteId},${owner},${connection},'Everyday account','AUD',${deleted ? "2026-10-01" : null},'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z') returning id`;
                     assert.ok(row);
                     remoteAccounts.set(row.id, remoteId);
@@ -93,7 +93,7 @@ async function main() {
                             observed_at: string;
                             changed_at: string;
                         }[]
-                    >`select name,nickname,observed_at,changed_at from public.redbark_account where id=${accountId}`;
+                    >`select name,nickname,observed_at,changed_at from stash.redbark_account where id=${accountId}`;
                     assert.ok(row);
                     return row;
                 };
@@ -122,7 +122,7 @@ async function main() {
                     /Request key was already used/,
                 );
                 const [{ count: requests }] = await sql<{ count: number }[]>`
-                    select count(*)::int as count from public.wealth_request where "user"=${user} and request_id=${rename.requestId}`;
+                    select count(*)::int as count from stash.wealth_request where "user"=${user} and request_id=${rename.requestId}`;
                 assert.equal(requests, 1);
 
                 for (const unavailable of [
@@ -164,7 +164,7 @@ async function main() {
                     await assert.rejects(
                         () =>
                             sql.savepoint(async (tx) => {
-                                await tx`update public.redbark_account set nickname=${nickname} where id=${accountId}`;
+                                await tx`update stash.redbark_account set nickname=${nickname} where id=${accountId}`;
                             }),
                         /redbark_account_nickname_check/,
                     );
@@ -177,13 +177,13 @@ async function main() {
                 const remoteTransactionId = randomUUID();
                 const [transaction] = await sql<
                     { id: string }[]
-                >`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at)
+                >`insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at)
                     values(${connection},${accountId},${remoteTransactionId},${sql.json({ id: remoteTransactionId, amount: { amount: 1000, currency: "AUD" }, description: "Salary", status: "posted", date: "2026-10-01" })},now(),now()) returning id`;
                 assert.ok(transaction);
                 const transactionId = transaction.id;
                 const assertLabels = async (expected: string) => {
                     const [receipt] = await sql<{ account_name: string }[]>`
-                        select account_name from public.income_candidates(${user},'2026-10-01','2026-10-01','bank','AUD','live') where transaction_id=${transactionId}`;
+                        select account_name from stash.income_candidates(${user},'2026-10-01','2026-10-01','bank','AUD','live') where transaction_id=${transactionId}`;
                     assert.equal(receipt?.account_name, expected);
                     const [wealth] = await sql<
                         {
@@ -194,7 +194,7 @@ async function main() {
                             };
                         }[]
                     >`
-                        select data from public.bank_account_dto where id=${accountId}`;
+                        select data from stash.bank_account_dto where id=${accountId}`;
                     assert.equal(wealth?.data.name, expected);
                     assert.equal(
                         wealth?.data.nickname,
@@ -202,7 +202,7 @@ async function main() {
                     );
                     assert.equal(wealth?.data.bankName, (await read()).name);
                     const [income] = await sql<{ name: string }[]>`
-                        select data->>'name' as name from public.income_account_dto where id=${accountId}`;
+                        select data->>'name' as name from stash.income_account_dto where id=${accountId}`;
                     assert.equal(income?.name, expected);
                 };
                 await assertLabels("Holiday fund");
@@ -210,7 +210,7 @@ async function main() {
                 // Execute the actual account sync projection, including the provider's new raw name.
                 const remoteAccountId = remoteAccounts.get(accountId);
                 assert.ok(remoteAccountId);
-                await sql`select public.redbark_project_resource(jsonb_populate_record(null::public.redbark_resource,${sql.json(
+                await sql`select stash.redbark_project_resource(jsonb_populate_record(null::stash.redbark_resource,${sql.json(
                     {
                         source_account_id: source,
                         kind: "account_item",
@@ -250,9 +250,9 @@ async function main() {
                     });
                     await assertLabels("Updated bank product");
                 }
-                await sql`update public.redbark_account set name=null where id=${accountId}`;
+                await sql`update stash.redbark_account set name=null where id=${accountId}`;
                 const [fallback] = await sql<{ account_name: string }[]>`
-                    select account_name from public.income_candidates(${user},'2026-10-01','2026-10-01','bank','AUD','live') where transaction_id=${transactionId}`;
+                    select account_name from stash.income_candidates(${user},'2026-10-01','2026-10-01','bank','AUD','live') where transaction_id=${transactionId}`;
                 assert.equal(fallback?.account_name, "Bank account");
                 verified = true;
                 throw rollback;
@@ -262,7 +262,7 @@ async function main() {
         }
         assert.ok(verified);
         const [{ count }] = await db<{ count: number }[]>`
-            select count(*)::int as count from public."User" where id in (${user},${other})`;
+            select count(*)::int as count from stash."user" where id in (${user},${other})`;
         assert.equal(count, 0, "Nickname fixtures must fully roll back");
         console.log(
             "Nickname validation, ownership, idempotency, provider refresh preservation and SQL display labels passed. Fixtures rolled back.",

@@ -1,6 +1,8 @@
+import { queryRecordResult, queryResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { queryData, queryTimeout } from "../query";
-import type { SupabaseClient } from "../server";
+import type { DatabaseClient } from "../server";
 import {
     accountDto,
     employerDto,
@@ -10,11 +12,6 @@ import {
     ruleDto,
     stripeDto,
 } from "./dto";
-import {
-    EMPLOYMENT_COLUMNS,
-    RULE_COLUMNS,
-    STRIPE_COLUMNS,
-} from "./projections";
 import {
     byId,
     employerReferences,
@@ -30,7 +27,7 @@ import type { IncomeState } from "./types";
 
 /** Page configuration in PostgreSQL and fetch only selected destinations outside those pages. */
 export async function readIncomePage(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     page: number,
     limit: number,
@@ -48,98 +45,155 @@ export async function readIncomePage(
     ] = await Promise.all([
         incomePage(
             (from, to) =>
-                db
-                    .from("employment")
-                    .select(EMPLOYMENT_COLUMNS, { count: "exact" })
-                    .eq("user", user)
-                    .is("deleted_at", null)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"employment">,
+                        | "id"
+                        | "employer"
+                        | "type"
+                        | "status"
+                        | "start_date"
+                        | "resign_date"
+                        | "end_date"
+                        | "annual_salary"
+                        | "net_pay"
+                        | "next_pay_date"
+                        | "pay_currency"
+                        | "pay_frequency"
+                        | "pay_day_of_week"
+                        | "pay_day_of_month"
+                        | "pay_day_of_month_2"
+                        | "annual_bonus_amount"
+                        | "annual_bonus_percent"
+                        | "annual_bonus_pay_frequency"
+                        | "au_super_percent"
+                        | "au_tax_no_taxfree_threshold"
+                        | "linked_pay_account"
+                        | "pro_rata_casual_hours"
+                        | "pro_rata_casual_unit"
+                        | "pro_rata_casual_period"
+                        | "au_salary_sacrifice_amount"
+                        | "au_salary_sacrifice_frequency"
+                        | "au_voluntary_super_amount"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."employment" t  where t."user" = ${user} and t."deleted_at" is null) as count from (select t."id", t."employer", t."type", t."status", t."start_date", t."resign_date", t."end_date", t."annual_salary", t."net_pay", t."next_pay_date", t."pay_currency", t."pay_frequency", t."pay_day_of_week", t."pay_day_of_month", t."pay_day_of_month_2", t."annual_bonus_amount", t."annual_bonus_percent", t."annual_bonus_pay_frequency", t."au_super_percent", t."au_tax_no_taxfree_threshold", t."linked_pay_account", t."pro_rata_casual_hours", t."pro_rata_casual_unit", t."pro_rata_casual_period", t."au_salary_sacrifice_amount", t."au_salary_sacrifice_frequency", t."au_voluntary_super_amount" from stash."employment" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    queryTimeout(),
+                ),
             page,
             limit,
         ),
         incomePage(
             (from, to) =>
-                incomeEmployersQuery(db, user)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                incomeEmployersQuery(db, user, {
+                    from,
+                    to,
+                    active: false,
+                    signal: queryTimeout(),
+                }),
             page,
             limit,
         ),
         incomePage(
             (from, to) =>
-                incomeRentalsQuery(db, user)
-                    .is("deleted_at", null)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                incomeRentalsQuery(db, user, {
+                    from,
+                    to,
+                    active: true,
+                    signal: queryTimeout(),
+                }),
             page,
             limit,
         ),
         incomePage(
             (from, to) =>
-                db
-                    .from("income_rule")
-                    .select(RULE_COLUMNS, { count: "exact" })
-                    .eq("user", user)
-                    .is("deleted_at", null)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"income_rule">,
+                        | "id"
+                        | "name"
+                        | "provider"
+                        | "field"
+                        | "metadata_key"
+                        | "match"
+                        | "pattern"
+                        | "connection_id"
+                        | "account_id"
+                        | "target_type"
+                        | "target_id"
+                        | "enabled"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null) as count from (select t."id", t."name", t."provider", t."field", t."metadata_key", t."match", t."pattern", t."connection_id", t."account_id", t."target_type", t."target_id", t."enabled" from stash."income_rule" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    queryTimeout(),
+                ),
             page,
             limit,
             200,
         ),
         incomePage(
             (from, to) =>
-                incomeAccountsQuery(db, user)
-                    .is("deleted_at", null)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                incomeAccountsQuery(db, user, {
+                    from,
+                    to,
+                    active: true,
+                    signal: queryTimeout(),
+                }),
             page,
             limit,
         ),
         incomePage(
             (from, to) =>
-                incomePropertiesQuery(db, user)
-                    .is("deleted_at", null)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                incomePropertiesQuery(db, user, {
+                    from,
+                    to,
+                    active: true,
+                    signal: queryTimeout(),
+                }),
             page,
             limit,
         ),
         incomePage(
             (from, to) =>
-                db
-                    .from("stripe_connection")
-                    .select(STRIPE_COLUMNS, { count: "exact" })
-                    .eq("user", user)
-                    .order("id", { ascending: false })
-                    .range(from, to)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"stripe_connection">,
+                        | "id"
+                        | "remote_id"
+                        | "name"
+                        | "livemode"
+                        | "disabled_at"
+                        | "last_success_at"
+                        | "last_error_code"
+                        | "failure_count"
+                        | "next_sync_at"
+                        | "lease_until"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."stripe_connection" t  where t."user" = ${user}) as count from (select t."id", t."remote_id", t."name", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."failure_count", t."next_sync_at", t."lease_until" from stash."stripe_connection" t  where t."user" = ${user} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                    queryTimeout(),
+                ),
             page,
             limit,
         ),
-        db
-            .from("user_preferences")
-            .select("start_of_week,is_stripe_integration_enabled")
-            .eq("user", user)
-            .abortSignal(queryTimeout())
-            .maybeSingle()
-            .then(queryData),
-        db
-            .from("user_preferences")
-            .select("user")
-            .eq("user", user)
-            .not("stripe_api_key", "is", null)
-            .neq("stripe_api_key", "")
-            .limit(1)
-            .abortSignal(queryTimeout())
-            .then(queryData),
+        queryRecordResult<
+            Pick<
+                Tables<"user_preferences">,
+                "start_of_week" | "is_stripe_integration_enabled"
+            >
+        >(
+            db,
+            sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."start_of_week", t."is_stripe_integration_enabled" from stash."user_preferences" t  where t."user" = ${user} limit ${2} offset ${0}) q`,
+            queryTimeout(),
+        ).then(queryData),
+        queryResult<Pick<Tables<"user_preferences">, "user">>(
+            db,
+            sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."user" from stash."user_preferences" t  where t."user" = ${user} and t."stripe_api_key" is not null and t."stripe_api_key" <> ${""} limit ${1} offset ${0}) q`,
+            queryTimeout(),
+        ).then(queryData),
     ]);
     const jobIds = rules.rows
         .filter((r) => r.target_type === "employment")
@@ -151,21 +205,49 @@ export async function readIncomePage(
         incomeReferences(
             jobIds.filter((id) => !jobs.rows.some((row) => row.id === id)),
             (ids) =>
-                db
-                    .from("employment")
-                    .select(EMPLOYMENT_COLUMNS)
-                    .eq("user", user)
-                    .in("id", ids)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"employment">,
+                        | "id"
+                        | "employer"
+                        | "type"
+                        | "status"
+                        | "start_date"
+                        | "resign_date"
+                        | "end_date"
+                        | "annual_salary"
+                        | "net_pay"
+                        | "next_pay_date"
+                        | "pay_currency"
+                        | "pay_frequency"
+                        | "pay_day_of_week"
+                        | "pay_day_of_month"
+                        | "pay_day_of_month_2"
+                        | "annual_bonus_amount"
+                        | "annual_bonus_percent"
+                        | "annual_bonus_pay_frequency"
+                        | "au_super_percent"
+                        | "au_tax_no_taxfree_threshold"
+                        | "linked_pay_account"
+                        | "pro_rata_casual_hours"
+                        | "pro_rata_casual_unit"
+                        | "pro_rata_casual_period"
+                        | "au_salary_sacrifice_amount"
+                        | "au_salary_sacrifice_frequency"
+                        | "au_voluntary_super_amount"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."employer", t."type", t."status", t."start_date", t."resign_date", t."end_date", t."annual_salary", t."net_pay", t."next_pay_date", t."pay_currency", t."pay_frequency", t."pay_day_of_week", t."pay_day_of_month", t."pay_day_of_month_2", t."annual_bonus_amount", t."annual_bonus_percent", t."annual_bonus_pay_frequency", t."au_super_percent", t."au_tax_no_taxfree_threshold", t."linked_pay_account", t."pro_rata_casual_hours", t."pro_rata_casual_unit", t."pro_rata_casual_period", t."au_salary_sacrifice_amount", t."au_salary_sacrifice_frequency", t."au_voluntary_super_amount" from stash."employment" t  where t."user" = ${user} and t."id" = any(${sql.param(ids)}) limit ${10001} offset ${0}) q`,
+                    queryTimeout(),
+                ),
         ),
         incomeReferences(
             rentalIds.filter(
                 (id) => !rentals.rows.some((row) => row.id === id),
             ),
             (ids) =>
-                incomeRentalsQuery(db, user)
-                    .in("id", ids)
-                    .abortSignal(queryTimeout()),
+                incomeRentalsQuery(db, user, { ids, signal: queryTimeout() }),
         ),
         incomeReferences(
             rules.rows
@@ -173,12 +255,25 @@ export async function readIncomePage(
                 .flatMap((r) => [r.connection_id, r.account_id])
                 .filter((id) => !stripe.rows.some((row) => row.id === id)),
             (ids) =>
-                db
-                    .from("stripe_connection")
-                    .select(STRIPE_COLUMNS)
-                    .eq("user", user)
-                    .in("id", ids)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"stripe_connection">,
+                        | "id"
+                        | "remote_id"
+                        | "name"
+                        | "livemode"
+                        | "disabled_at"
+                        | "last_success_at"
+                        | "last_error_code"
+                        | "failure_count"
+                        | "next_sync_at"
+                        | "lease_until"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."remote_id", t."name", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."failure_count", t."next_sync_at", t."lease_until" from stash."stripe_connection" t  where t."user" = ${user} and t."id" = any(${sql.param(ids)}) limit ${10001} offset ${0}) q`,
+                    queryTimeout(),
+                ),
         ),
     ]);
     const selectedJobs = unique([...jobs.rows, ...extraJobs]);
@@ -204,9 +299,7 @@ export async function readIncomePage(
                 (id) => !accounts.rows.some((row) => row.id === id),
             ),
             (ids) =>
-                incomeAccountsQuery(db, user)
-                    .in("id", ids)
-                    .abortSignal(queryTimeout()),
+                incomeAccountsQuery(db, user, { ids, signal: queryTimeout() }),
         ),
     ]);
     const employerDtos = unique([...companies.rows, ...extraCompanies]).map(

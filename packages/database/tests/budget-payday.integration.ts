@@ -28,13 +28,13 @@ async function main() {
             const user = randomUUID(),
                 other = randomUUID();
             for (const id of [user, other])
-                await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
             const [income] = await sql<
                 { id: string }[]
-            >`insert into public.budget("user",name,direction,amount,frequency,next_due,currency) values(${user},'Fixture income','income',1000,'month','2026-10-01','AUD') returning id`;
+            >`insert into stash.budget("user",name,direction,amount,frequency,next_due,currency) values(${user},'Fixture income','income',1000,'month','2026-10-01','AUD') returning id`;
             const [expense] = await sql<
                 { id: string }[]
-            >`insert into public.budget("user",name,direction,amount,frequency,next_due,currency) values(${user},'Fixture bill','expense',100,'month','2026-10-01','AUD') returning id`;
+            >`insert into stash.budget("user",name,direction,amount,frequency,next_due,currency) values(${user},'Fixture bill','expense',100,'month','2026-10-01','AUD') returning id`;
             const save = (
                 tx: Transaction,
                 fields: Record<string, unknown>,
@@ -59,7 +59,7 @@ async function main() {
                             show_cents: boolean;
                             revision: string;
                         }[]
-                    >`select payday_source,show_cents,revision from public.budget_editor_state where "user"=${user}`
+                    >`select payday_source,show_cents,revision from stash.budget_editor_state where "user"=${user}`
                 )[0];
             const before = await read();
             assert.equal(before.payday_source, "all:fortnight");
@@ -99,7 +99,7 @@ async function main() {
                     ),
                 /AUD income source/,
             );
-            await sql`update public.budget set currency='USD' where id=${income.id}`;
+            await sql`update stash.budget set currency='USD' where id=${income.id}`;
             await assert.rejects(
                 () =>
                     sql.savepoint((tx) =>
@@ -107,7 +107,7 @@ async function main() {
                     ),
                 /AUD income source/,
             );
-            await sql`update public.budget set deleted_at=now() where id=${income.id}`;
+            await sql`update stash.budget set deleted_at=now() where id=${income.id}`;
             await assert.rejects(
                 () =>
                     sql.savepoint((tx) =>
@@ -119,7 +119,7 @@ async function main() {
                 () =>
                     sql.savepoint(
                         (tx) =>
-                            tx`update public.budget_editor_state set payday_source='all:week' where "user"=${user}`,
+                            tx`update stash.budget_editor_state set payday_source='all:week' where "user"=${user}`,
                     ),
                 /budget_editor_payday_source_check/,
             );

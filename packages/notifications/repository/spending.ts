@@ -1,11 +1,17 @@
 import "server-only";
 import { decimalUnits } from "@repo/database/decimal";
+import { getDatabase } from "@repo/database/drizzle/client";
+import { queryOne, queryRows, sql } from "@repo/database/drizzle/query";
+import type {
+    merchantInStash,
+    redbark_transactionInStash,
+    transaction_ruleInStash,
+} from "@repo/database/drizzle/schema";
 import { receiptDate } from "@repo/database/income/matching";
 import { assignmentsByIds } from "@repo/database/income/receipts";
 import { merchantDetails } from "@repo/database/merchants/identity";
 import { fromMinorUnits } from "@repo/database/money";
-import { collectRows, queryData, queryTimeout } from "@repo/database/query";
-import { createSupabaseServiceClient } from "@repo/database/server";
+import { DomainError } from "@repo/database/query";
 import {
     matchesRuleConditions,
     readRuleConditions,
@@ -29,48 +35,68 @@ export async function spending(
     to: string,
     signal?: AbortSignal,
 ): Promise<Spend[]> {
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
+    type SpendRow = Pick<
+        typeof redbark_transactionInStash.$inferSelect,
+        | "id"
+        | "user_redbark_id"
+        | "account_id"
+        | "date"
+        | "description"
+        | "merchant_name"
+        | "amount"
+        | "currency"
+        | "observed_at"
+    > & {
+        redbark_category: {
+            name: string | null;
+            deleted_at: string | null;
+        } | null;
+        merchant: Pick<
+            typeof merchantInStash.$inferSelect,
+            "merchant_name" | "identity"
+        > | null;
+    };
     const [rows, rules] = await Promise.all([
-        collectRows(
-            (start, end) =>
-                db
-                    .from("redbark_transaction")
-                    .select(
-                        "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name,identity)",
-                    )
-                    .eq("redbark_account.user", user)
-                    .eq("user_redbark.user", user)
-                    .is("redbark_account.deleted_at", null)
-                    .is("deleted_at", null)
-                    .eq("status", "posted")
-                    .lt("amount", 0)
-                    .gte("date", addDays(from, -1))
-                    .lt("date", addDays(to, 2))
-                    .order("date")
-                    .order("user_redbark_id")
-                    .order("account_id")
-                    .order("id")
-                    .range(start, end)
-                    .abortSignal(queryTimeout(signal)),
-            50000,
+        queryRows<SpendRow>(
+            db,
+            sql`
+            select t.id,t.user_redbark_id,t.account_id,t.date,t.description,t.merchant_name,t.amount,t.currency,t.observed_at,
+                case when c.id is null then null else json_build_object('name',c.name,'deleted_at',c.deleted_at) end as redbark_category,
+                case when m.id is null then null else json_build_object('merchant_name',m.merchant_name,'identity',m.identity) end as merchant
+            from stash.redbark_transaction t
+            join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id
+            join stash.user_redbark u on u.id=t.user_redbark_id
+            left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id
+            left join stash.merchant m on m.id=t.merchant_id
+            where a."user"=${user} and u."user"=${user} and a.deleted_at is null and t.deleted_at is null
+                and t.status='posted' and t.amount<0 and t.date>=${addDays(from, -1)} and t.date<${addDays(to, 2)}
+            order by t.date,t.user_redbark_id,t.account_id,t.id limit 50001`,
+            signal,
         ),
-        collectRows(
-            (start, end) =>
-                db
-                    .from("transaction_rule")
-                    .select(
-                        "id,pattern,conditions,category,is_transfer,created_at",
-                    )
-                    .eq("user", user)
-                    .eq("enabled", true)
-                    .in("direction", ["any", "expense"])
-                    .order("created_at")
-                    .order("id")
-                    .range(start, end)
-                    .abortSignal(queryTimeout(signal)),
-            200,
+        queryRows<
+            Pick<
+                typeof transaction_ruleInStash.$inferSelect,
+                | "id"
+                | "pattern"
+                | "conditions"
+                | "category"
+                | "is_transfer"
+                | "created_at"
+            >
+        >(
+            db,
+            sql`
+            select id,pattern,conditions,category,is_transfer,created_at from stash.transaction_rule
+            where "user"=${user} and enabled=true and direction in ('any','expense') order by created_at,id limit 201`,
+            signal,
         ),
     ]);
+    if (rows.length > 50000 || rules.length > 200)
+        throw new DomainError(
+            "Too many records for this view. Narrow the date range or archive old records",
+            422,
+        );
     const annotations = await assignmentsByIds(
         db,
         user,
@@ -111,7 +137,10 @@ export async function spending(
             /transfer/i.test(category ?? "")
         )
             return [];
-        const minor = fromMinorUnits(r.amount, r.currency);
+        const minor = fromMinorUnits(
+            r.amount === null ? null : Number(r.amount),
+            r.currency,
+        );
         return [
             {
                 day,
@@ -136,19 +165,16 @@ export async function spending(
     });
 }
 export async function accountCount(user: string, signal?: AbortSignal) {
-    const db = await createSupabaseServiceClient();
-    const result = await db
-        .from("redbark_account")
-        .select("id,user_redbark!redbark_account_owner_fkey!inner(user)", {
-            count: "exact",
-            head: true,
-        })
-        .eq("user", user)
-        .eq("user_redbark.user", user)
-        .is("deleted_at", null)
-        .abortSignal(queryTimeout(signal));
-    queryData(result);
-    return result.count ?? 0;
+    const db = getDatabase();
+    const result = await queryOne<{ count: number | string }>(
+        db,
+        sql`
+        select count(*) as count from stash.redbark_account a
+        join stash.user_redbark u on u.id=a.user_redbark_id
+        where a."user"=${user} and u."user"=${user} and a.deleted_at is null`,
+        signal,
+    );
+    return Number(result?.count ?? 0);
 }
 export const sumSpend = (rows: Spend[]) =>
     Number(

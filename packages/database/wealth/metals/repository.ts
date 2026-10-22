@@ -14,7 +14,7 @@ export async function instanceCurrency(sql: Transaction): Promise<string> {
     return requireRow(
         await sql<
             { currency: string }[]
-        >`select currency from public.instance_settings where singleton`,
+        >`select currency from stash.instance_settings where singleton`,
     ).currency;
 }
 
@@ -30,13 +30,13 @@ export async function claimMetalRequest(
     const month = `${now.toISOString().slice(0, 7)}-01`;
     const [{ count }] = await sql<
         { count: number }[]
-    >`select count(*)::int as count from public.precious_metal_request
+    >`select count(*)::int as count from stash.precious_metal_request
         where started_at>=${month}::date::timestamp at time zone 'UTC'
         and started_at<(${month}::date+interval '1 month')::timestamp at time zone 'UTC'`;
     if (count >= 100) return null;
     const [request] = await sql<
         { id: string; currency: string; price_date: string }[]
-    >`insert into public.precious_metal_request(price_date,metal,currency,started_at)
+    >`insert into stash.precious_metal_request(price_date,metal,currency,started_at)
         values(${date},${metal},${currency},${now.toISOString()}) on conflict(price_date,metal) do nothing returning id,currency,price_date`;
     return request ?? null;
 }
@@ -56,7 +56,7 @@ export async function recordMetalPrice(
                 price_date: string;
                 status: string;
             }[]
-        >`select metal,currency,price_date,status from public.precious_metal_request where id=${requestId} for update`,
+        >`select metal,currency,price_date,status from stash.precious_metal_request where id=${requestId} for update`,
     );
     if (
         request.status !== "pending" ||
@@ -68,7 +68,7 @@ export async function recordMetalPrice(
         sql.json(JSON.parse(JSON.stringify(value)));
     const [row] = await sql<
         { id: string }[]
-    >`insert into public.precious_metal_price ${sql({
+    >`insert into stash.precious_metal_price ${sql({
         request_id: requestId,
         metal: quote.metal,
         currency: quote.currency,
@@ -96,20 +96,20 @@ export async function recordMetalPrice(
     })} returning id`;
     const [latest] = await sql<
         { id: string }[]
-    >`select id from public.precious_metal_price where metal=${quote.metal} and currency=${quote.currency} order by observed_at desc,price_date desc limit 1`;
+    >`select id from stash.precious_metal_price where metal=${quote.metal} and currency=${quote.currency} order by observed_at desc,price_date desc limit 1`;
     // PostgreSQL numeric multiplication rounds only the final asset value, never the per-gram price.
     await sql`with valued as (
-        update public.other_asset a set current_value=round(a.quantity_grams*p.price_per_gram,2),
+        update stash.other_asset a set current_value=round(a.quantity_grams*p.price_per_gram,2),
             valuation_date=(p.observed_at at time zone 'Australia/Perth')::date,metal_price_id=p.id
-        from public.precious_metal_price p
+        from stash.precious_metal_price p
         where p.id=${latest.id} and a.deleted_at is null and a.currency=p.currency
             and a.asset_type=case p.metal when 'XAU' then 'gold' when 'XAG' then 'silver' else 'platinum' end
-            and not exists(select 1 from public.asset_valuation later where later.asset_id=a.id and later.kind='other' and later.date>${request.price_date}::date)
+            and not exists(select 1 from stash.asset_valuation later where later.asset_id=a.id and later.kind='other' and later.date>${request.price_date}::date)
         returning a.id,a."user",a.current_value,a.quantity_grams,a.metal_price_id
-    ) insert into public.asset_valuation("user",asset_id,kind,value,date,metal_price_id,quantity_grams)
+    ) insert into stash.asset_valuation("user",asset_id,kind,value,date,metal_price_id,quantity_grams)
         select "user",id,'other',current_value,${request.price_date}::date,metal_price_id,quantity_grams from valued
         on conflict(asset_id,date) where metal_price_id is not null do update
         set value=excluded.value,metal_price_id=excluded.metal_price_id,quantity_grams=excluded.quantity_grams`;
-    await sql`update public.precious_metal_request set status='complete',completed_at=now() where id=${requestId}`;
+    await sql`update stash.precious_metal_request set status='complete',completed_at=now() where id=${requestId}`;
     return row.id;
 }

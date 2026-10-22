@@ -22,7 +22,7 @@ export async function saveEditorItems(
 ): Promise<BudgetItemsSaveResult> {
     const [state] = await sql<
         { revision: string }[]
-    >`select revision from public.budget_editor_state where "user"=${user}`;
+    >`select revision from stash.budget_editor_state where "user"=${user}`;
     if ((state?.revision ?? "initial") !== command.expectedRevision)
         throw new DomainError(
             "Your budget changed while you were editing. Reload it before saving.",
@@ -62,10 +62,10 @@ export async function saveEditorItems(
     ];
     const sources = keys.length
         ? await sql<Source[]>`
-        select 'budget:'||id as key,upper(currency) as currency,direction,'budget' as kind from public.budget where "user"=${user} and deleted_at is null and 'budget:'||id in ${sql(keys)}
-        union all select 'employment:'||id,upper(pay_currency),'income','employment' from public.employment where "user"=${user} and deleted_at is null and 'employment:'||id in ${sql(keys)}
-        union all select 'rental:'||r.id,upper(r.currency),'income','rental' from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null and 'rental:'||r.id in ${sql(keys)}
-        union all select 'liability:'||id,upper(currency),'expense','liability' from public.liability where "user"=${user} and deleted_at is null and 'liability:'||id in ${sql(keys)}`
+        select 'budget:'||id as key,upper(currency) as currency,direction,'budget' as kind from stash.budget where "user"=${user} and deleted_at is null and 'budget:'||id in ${sql(keys)}
+        union all select 'employment:'||id,upper(pay_currency),'income','employment' from stash.employment where "user"=${user} and deleted_at is null and 'employment:'||id in ${sql(keys)}
+        union all select 'rental:'||r.id,upper(r.currency),'income','rental' from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null and 'rental:'||r.id in ${sql(keys)}
+        union all select 'liability:'||id,upper(currency),'expense','liability' from stash.liability where "user"=${user} and deleted_at is null and 'liability:'||id in ${sql(keys)}`
         : [];
     const byKey = new Map(sources.map((source) => [source.key, source]));
     const manuals = command.items.flatMap((item) =>
@@ -73,7 +73,7 @@ export async function saveEditorItems(
     );
     const existing = manuals.length
         ? await sql<{ id: string; user: string; deleted_at: string | null }[]>`
-        select id,"user",deleted_at from public.budget where id in ${sql(manuals.map((budget) => budget.id))}`
+        select id,"user",deleted_at from stash.budget where id in ${sql(manuals.map((budget) => budget.id))}`
         : [];
     const existingById = new Map(existing.map((budget) => [budget.id, budget]));
     const categories = await availableBudgetCategories(sql, user, [
@@ -89,7 +89,7 @@ export async function saveEditorItems(
     ];
     const accounts = accountIds.length
         ? await sql<{ id: string; currency: string }[]>`
-        select a.id,upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a."user"=${user} and a.deleted_at is null and a.id in ${sql(accountIds)}`
+        select a.id,upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from stash.redbark_account a join stash.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join stash.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a."user"=${user} and a.deleted_at is null and a.id in ${sql(accountIds)}`
         : [];
     const byAccount = new Map(
         accounts.map((account) => [account.id, account.currency]),
@@ -159,14 +159,14 @@ export async function saveEditorItems(
                             original.currency !== budget.currency)
                     ) {
                         const funded =
-                            await save`select source_key from public.budget_assignment where "user"=${user} and funding_source_key=${item.sourceKey} limit 1`;
+                            await save`select source_key from stash.budget_assignment where "user"=${user} and funding_source_key=${item.sourceKey} limit 1`;
                         if (funded.length)
                             throw new DomainError(
                                 "Remove this income from funded expenses before changing its type or currency",
                             );
                     }
                     const rows =
-                        await save`insert into public.budget ${save({ id: budget.id, user, name: budget.name, direction: budget.direction, amount: budget.amount, currency: budget.currency, frequency: budget.frequency, next_due: budget.nextDue })}
+                        await save`insert into stash.budget ${save({ id: budget.id, user, name: budget.name, direction: budget.direction, amount: budget.amount, currency: budget.currency, frequency: budget.frequency, next_due: budget.nextDue })}
                     on conflict(id) do update set name=excluded.name,direction=excluded.direction,amount=excluded.amount,currency=excluded.currency,frequency=excluded.frequency,next_due=excluded.next_due where budget."user"=${user} and budget.deleted_at is null returning id`;
                     if (!rows.length)
                         throw new DomainError(
@@ -178,7 +178,7 @@ export async function saveEditorItems(
                 ]);
                 const payee = payees.get(item.sourceKey);
                 if (!payee) throw new DomainError("Choose an available payee");
-                await save`insert into public.budget_assignment ${save({ user, source_key: item.sourceKey, category: item.category, merchant: payee.merchant, payee_id: payee.payeeId, description: item.description ?? "", tags: item.tags ?? [], show_in_bills_calendar: item.showInBillsCalendar ?? true, notify_upcoming_payments: item.notifyUpcomingPayments ?? false, account_id: item.accountId, funding_source_key: item.fundingSourceKey, priority: item.priority, extra_monthly_payment: item.extraMonthlyPayment ?? 0 })}
+                await save`insert into stash.budget_assignment ${save({ user, source_key: item.sourceKey, category: item.category, merchant: payee.merchant, payee_id: payee.payeeId, description: item.description ?? "", tags: item.tags ?? [], show_in_bills_calendar: item.showInBillsCalendar ?? true, notify_upcoming_payments: item.notifyUpcomingPayments ?? false, account_id: item.accountId, funding_source_key: item.fundingSourceKey, priority: item.priority, extra_monthly_payment: item.extraMonthlyPayment ?? 0 })}
                 on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,payee_id=excluded.payee_id,description=coalesce(${item.description ?? null},budget_assignment.description),tags=coalesce(${item.tags ?? null}::text[],budget_assignment.tags),show_in_bills_calendar=coalesce(${item.showInBillsCalendar ?? null},budget_assignment.show_in_bills_calendar),notify_upcoming_payments=coalesce(${item.notifyUpcomingPayments ?? null},budget_assignment.notify_upcoming_payments),account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,priority=excluded.priority,extra_monthly_payment=coalesce(${item.extraMonthlyPayment ?? null},budget_assignment.extra_monthly_payment),updated_at=now()`;
                 byKey.set(item.sourceKey, source);
             },
@@ -191,13 +191,13 @@ export async function saveEditorItems(
             { kind: "delete", sourceKey },
             async (save) => {
                 const rows =
-                    await save`update public.budget set deleted_at=now() where id=${id} and "user"=${user} and deleted_at is null returning id`;
+                    await save`update stash.budget set deleted_at=now() where id=${id} and "user"=${user} and deleted_at is null returning id`;
                 if (!rows.length)
                     throw new DomainError(
                         "A budget selected for deletion is no longer available",
                     );
-                await save`delete from public.budget_assignment where "user"=${user} and source_key=${sourceKey}`;
-                await save`update public.budget_assignment set funding_source_key=null,updated_at=now() where "user"=${user} and funding_source_key=${sourceKey}`;
+                await save`delete from stash.budget_assignment where "user"=${user} and source_key=${sourceKey}`;
+                await save`update stash.budget_assignment set funding_source_key=null,updated_at=now() where "user"=${user} and funding_source_key=${sourceKey}`;
             },
         );
         if (saved) {
@@ -219,10 +219,10 @@ export async function saveEditorItems(
     );
     const itemOrder = command.itemOrder.filter((key) => byKey.has(key));
     const [savedState] = await sql<{ revision: string }[]>`
-        insert into public.budget_editor_state("user",category_order,item_order,revision) values(${user},${categoryOrder},${itemOrder},gen_random_uuid()::text)
+        insert into stash.budget_editor_state("user",category_order,item_order,revision) values(${user},${categoryOrder},${itemOrder},gen_random_uuid()::text)
         on conflict("user") do update set category_order=excluded.category_order,item_order=excluded.item_order,revision=excluded.revision,updated_at=now() returning revision`;
     if (command.visibleColumns)
-        await sql`update public.budget_editor_state set visible_columns=${command.visibleColumns} where "user"=${user}`;
+        await sql`update stash.budget_editor_state set visible_columns=${command.visibleColumns} where "user"=${user}`;
     result.revision = savedState.revision;
     return result;
 }

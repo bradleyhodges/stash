@@ -1,6 +1,6 @@
 # Database and financial API code
 
-Application behaviour belongs in TypeScript in this repository. Supabase service-client queries read cached tables; PostgreSQL transactions keep related writes atomic. Both clients are server-only and bypass RLS, so every query must use the authenticated owner passed by the API, never an owner supplied in a request body.
+Application behaviour belongs in TypeScript in this repository. Parameterized Drizzle queries read cached PostgreSQL tables; transactions keep related writes atomic. The shared pool is server-only. The restricted server role can access application records through server policies, so every query must use the authenticated owner passed by the API, never an owner supplied in a request body.
 
 ## Finding wealth behaviour
 
@@ -30,7 +30,11 @@ Run `pnpm exec tsx tests/asset-details.integration.ts` from this package with `N
 
 ## Transactions
 
-Set server-only `DATABASE_URL` in both web and API environments to the Supabase transaction pooler connection string. Never prefix it with `NEXT_PUBLIC_`. Prepared statements are disabled for transaction pooling and each process has a small connection pool. TLS verifies the server hostname and the bundled public Supabase root certificate. Other database deployments can supply a PEM root certificate in `DATABASE_SSL_CA` (literal newlines or escaped `\n`). No password or private key belongs in source control.
+Set server-only `DATABASE_URL` in both applications. Never prefix it with `NEXT_PUBLIC_`. Each process shares a bounded pool (five connections by default), with connection, idle, statement and lock timeouts. See `connection-settings.ts` for validated limits. Set `DATABASE_SSL=true` to verify TLS; `DATABASE_SSL_CA` optionally supplies a PEM trust root. TLS options in connection URLs are rejected to prevent conflicting policies.
+
+`drizzle/schema.ts` maps the imported `stash` schema. `drizzle/client.ts` shares the transaction pool; `drizzle/query.ts` binds values and preserves numeric/date JSON contracts. Queries are cancellable and paginated; financial responses remain private/no-store. Cached bank/provider data is read locally without triggering provider requests.
+
+Run `db:migrate` with a database administrator connection before startup. `drizzle/bootstrap/schema.sql` is the schema-only fresh-install baseline; numbered files under `drizzle/bootstrap` are checksum-verified upgrades. The runner serializes concurrent deployment attempts and rolls back the entire batch on failure. Do not use schema push against an existing installation.
 
 `inTransaction` uses transaction-local statement, lock and idle timeouts, because poolers do not accept these as startup parameters. `lockOwner` serializes writes for one owner. Existing advisory locks are retained during rolling upgrades. Request IDs and the original result are stored in the same transaction as ledger changes. Retry the same body with the same request ID after an uncertain response. Snapshot transactions use repeatable-read isolation so a provider refresh cannot split the captured portfolio across different observations.
 
@@ -54,7 +58,7 @@ Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, 
 
 Notification settings, roles, delivery leases and cached digest calculations live in `packages/notifications/repository`. See [notification setup](../../docs/notifications.md).
 
-Migrations remain in `packages/setup/supabase/migrations` for reproducible schema history. Existing projection and integrity triggers maintain cache relationships. Historical RPCs remain available for older deployments during rollout; current application routes use repository code.
+Historical Supabase migrations remain under `packages/setup/supabase/migrations` for reference only. Current migrations live under `drizzle/bootstrap`. Projection and integrity triggers maintain cache relationships; current application routes use repository code.
 
 ## Verification
 

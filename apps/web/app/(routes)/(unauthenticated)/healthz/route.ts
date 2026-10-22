@@ -1,36 +1,18 @@
-import { captureSentryException } from "@repo/observability/error";
-import type { NextRequest } from "next/server";
+import { databaseReady, healthAuthorized } from "@repo/database/health";
 import { env } from "@/env";
 
-const captureHealthcheckError = (error: unknown, operation: string) =>
-    captureSentryException(error, {
-        level: "warning",
-        tags: {
-            feature: "portal.healthcheck",
-            operation,
-        },
-    });
+export const dynamic = "force-dynamic";
 
-export const GET = async (request: NextRequest) => {
+export async function GET(request: Request): Promise<Response> {
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!env.SECRET_HEALTHCHECK_AUTH_KEY)
+        return new Response("Service Unavailable", { status: 503, headers });
+    if (!healthAuthorized(request, env.SECRET_HEALTHCHECK_AUTH_KEY))
+        return new Response("Unauthorized", { status: 401, headers });
     try {
-        // Check that the authentication key is given in the url
-        const authKey = request.nextUrl.searchParams.get("authKey");
-        const healthcheckAuthKey = env.SECRET_HEALTHCHECK_AUTH_KEY;
-        if (!healthcheckAuthKey)
-            return new Response("Service Unavailable", { status: 503 });
-
-        if (!authKey || authKey !== healthcheckAuthKey)
-            return new Response("Unauthorized", { status: 401 });
-
-        // if (error) {
-        //     captureHealthcheckError(error, "database_probe");
-        //     return new Response("Internal Server Error", { status: 500 });
-        // }
-    } catch (error) {
-        captureHealthcheckError(error, "request");
-        return new Response("Internal Server Error", { status: 500 });
+        await databaseReady();
+        return new Response("OK", { headers });
+    } catch {
+        return new Response("Service Unavailable", { status: 503, headers });
     }
-
-    // Return the health status
-    return new Response("OK", { status: 200 });
-};
+}

@@ -12,7 +12,7 @@ async function main() {
     try {
         await inTransaction(async (sql) => {
             const [installed] =
-                await sql`select to_regclass('public.payee') as payee,exists(select 1 from information_schema.columns where table_schema='public' and table_name='budget_assignment' and column_name='description') as notes`;
+                await sql`select to_regclass('stash.payee') as payee,exists(select 1 from information_schema.columns where table_schema='public' and table_name='budget_assignment' and column_name='description') as notes`;
             if (!installed.payee)
                 await sql.unsafe(
                     await readFile(
@@ -30,12 +30,12 @@ async function main() {
             const user = randomUUID(),
                 other = randomUUID();
             for (const owner of [user, other])
-                await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
             const good = fromPublicId("budget", createPublicId("budget"));
             const bad = fromPublicId("budget", createPublicId("budget"));
             const foreign = fromPublicId("budget", createPublicId("budget"));
             for (const id of [good, bad, foreign])
-                await sql`insert into public.budget(id,"user",name,direction,amount,currency,frequency,next_due) values(${id},${id === foreign ? other : user},'Partial fixture','expense',100,'AUD','month','2026-10-01')`;
+                await sql`insert into stash.budget(id,"user",name,direction,amount,currency,frequency,next_due) values(${id},${id === foreign ? other : user},'Partial fixture','expense',100,'AUD','month','2026-10-01')`;
             const item = (id: string, accountId: string | null = null) => ({
                 sourceKey: `budget:${id}`,
                 category: "Uncategorised",
@@ -56,7 +56,7 @@ async function main() {
                 },
             });
             const [state] =
-                await sql`select revision from public.budget_editor_state where "user"=${user}`;
+                await sql`select revision from stash.budget_editor_state where "user"=${user}`;
             const command = budgetPlanCommandSchema.parse({
                 action: "items.save",
                 requestId: randomUUID(),
@@ -124,7 +124,7 @@ async function main() {
             );
             const rows = await sql<
                 { id: string; amount: string; deleted_at: string | null }[]
-            >`select id,amount,deleted_at from public.budget where id in ${sql([good, bad, foreign])}`;
+            >`select id,amount,deleted_at from stash.budget where id in ${sql([good, bad, foreign])}`;
             assert.equal(Number(rows.find((r) => r.id === good)?.amount), 200);
             assert.equal(
                 Number(rows.find((r) => r.id === bad)?.amount),
@@ -137,7 +137,7 @@ async function main() {
                 "foreign data is unchanged",
             );
             const [assignment] =
-                await sql`select a.description,a.tags,p.name from public.budget_assignment a join public.payee p on p.id=a.payee_id and p."user"=a."user" where a."user"=${user} and a.source_key=${`budget:${good}`}`;
+                await sql`select a.description,a.tags,p.name from stash.budget_assignment a join stash.payee p on p.id=a.payee_id and p."user"=a."user" where a."user"=${user} and a.source_key=${`budget:${good}`}`;
             assert.deepEqual(assignment.tags, ["household", "insurance"]);
             assert.equal(assignment.description, "Annual policy");
             assert.equal(assignment.name, "Test provider");
@@ -163,10 +163,10 @@ async function main() {
                 retry,
             );
             assert.ok("failures" in retried && retried.failures.length === 0);
-            await sql`update public.budget set direction='income' where id=${good}`;
-            await sql`update public.budget_assignment set funding_source_key=${`budget:${good}`} where "user"=${user} and source_key=${`budget:${bad}`}`;
+            await sql`update stash.budget set direction='income' where id=${good}`;
+            await sql`update stash.budget_assignment set funding_source_key=${`budget:${good}`} where "user"=${user} and source_key=${`budget:${bad}`}`;
             const [fundedState] =
-                await sql`select revision from public.budget_editor_state where "user"=${user}`;
+                await sql`select revision from stash.budget_editor_state where "user"=${user}`;
             const graph = await writeBudgetPlanInTransaction(
                 sql,
                 user,
@@ -181,7 +181,7 @@ async function main() {
                 }),
             );
             const [funding] =
-                await sql`select direction from public.budget where id=${good}`;
+                await sql`select direction from stash.budget where id=${good}`;
             assert.equal(
                 funding.direction,
                 "income",

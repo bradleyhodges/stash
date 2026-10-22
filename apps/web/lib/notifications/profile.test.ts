@@ -2,24 +2,18 @@ import type { Session } from "@repo/auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-    select: vi.fn(),
-    eq: vi.fn(),
-    single: vi.fn(),
+    queryOne: vi.fn(),
     role: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@repo/notifications/store", () => ({ roleFor: mocks.role }));
-vi.mock("@repo/database", () => ({
-    createSupabaseServiceClient: async () => ({
-        from: () => ({
-            select: mocks.select.mockImplementation(() => ({
-                eq: mocks.eq.mockImplementation(() => ({
-                    abortSignal: () => ({ single: mocks.single }),
-                })),
-            })),
-        }),
-    }),
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: () => ({}) }));
+vi.mock("@repo/database/drizzle/query", async (original) => ({
+    ...(await original<typeof import("@repo/database/drizzle/query")>()),
+    queryOne: mocks.queryOne,
 }));
+
+import { PgDialect } from "@repo/database/drizzle/query";
 
 import { getUserFromSession } from "@/app/utils/getUserFromSession";
 
@@ -44,25 +38,26 @@ describe("client profile boundary", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.role.mockResolvedValue("user");
-        mocks.single.mockResolvedValue({
-            data: {
-                id: "subject ",
-                username: "person",
-                name: "Person",
-                email: "person@example.test",
-                image: null,
-                currency: "AUD",
-                year_of_birth: null,
-                password: "private-password-hash",
-                redbark_api_key: "private-key",
-            },
-            error: null,
+        mocks.queryOne.mockResolvedValue({
+            id: "subject ",
+            username: "person",
+            name: "Person",
+            email: "person@example.test",
+            image: null,
+            currency: "AUD",
+            year_of_birth: null,
+            password: "private-password-hash",
+            redbark_api_key: "private-key",
         });
     });
     it("uses the exact verified subject and excludes credential fields", async () => {
         const profile = await getUserFromSession(session);
-        expect(mocks.eq).toHaveBeenCalledWith("id", "subject ");
-        expect(mocks.select).not.toHaveBeenCalledWith("*");
+        const query = new PgDialect().sqlToQuery(
+            mocks.queryOne.mock.calls[0][1],
+        );
+        expect(query.params).toEqual(["subject "]);
+        expect(query.sql).not.toContain("password");
+        expect(query.sql).not.toContain("redbark_api_key");
         expect(mocks.role).toHaveBeenCalledWith("subject ");
         expect(profile).toMatchObject({ id: "subject ", role: "user" });
         expect(profile).not.toHaveProperty("password");
@@ -75,11 +70,8 @@ describe("client profile boundary", () => {
                 expires: "2030-01-01",
             }),
         ).toBeNull();
-        expect(mocks.eq).not.toHaveBeenCalled();
-        mocks.single.mockResolvedValue({
-            data: null,
-            error: { code: "failed", message: "private database context" },
-        });
+        expect(mocks.queryOne).not.toHaveBeenCalled();
+        mocks.queryOne.mockRejectedValue(new Error("private database context"));
         await expect(getUserFromSession(session)).rejects.toThrow(
             "User profile is temporarily unavailable",
         );

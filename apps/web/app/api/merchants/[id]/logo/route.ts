@@ -1,5 +1,6 @@
 import { getSession } from "@repo/auth";
-import { createSupabaseServiceClient } from "@repo/database";
+import { getDatabase } from "@repo/database/drizzle/client";
+import { queryOne, sql } from "@repo/database/drizzle/query";
 import { readMerchantLogo } from "@repo/database/merchants/logo-cache";
 import {
     fromPublicId,
@@ -26,17 +27,17 @@ export async function GET(
                     return (await getSession())?.user?.id ?? null;
                 },
                 async ownsMerchant(userId, merchantId) {
-                    const db = await createSupabaseServiceClient();
-                    const { data, error } = await db
-                        .from("redbark_transaction")
-                        .select("id,user_redbark!inner(user)")
-                        .eq("merchant_id", merchantId)
-                        .eq("user_redbark.user", userId)
-                        .is("deleted_at", null)
-                        .limit(1)
-                        .abortSignal(AbortSignal.timeout(10_000));
-                    if (error) throw new Error("merchant_access_failed");
-                    return Boolean(data?.length);
+                    const row = await queryOne<{ id: string }>(
+                        getDatabase(),
+                        sql`
+                        select t.id from stash.redbark_transaction t
+                        join stash.user_redbark c on c.id=t.user_redbark_id
+                        join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id
+                        where t.merchant_id=${merchantId} and c."user"=${userId} and a."user"=${userId}
+                          and t.deleted_at is null and a.deleted_at is null limit 1`,
+                        AbortSignal.timeout(10_000),
+                    );
+                    return row !== null;
                 },
                 load: readMerchantLogo,
             },

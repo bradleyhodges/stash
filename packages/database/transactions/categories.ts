@@ -1,13 +1,15 @@
+import { queryResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { collectRows, queryTimeout } from "../query";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import { MAX_TRANSACTION_CATEGORY_ROWS } from "./category-limits";
 import type { TransactionCategory } from "./types";
 
 /** Read selectable categories from the owner's current Redbark connections. */
 export async function readTransactionCategories(
     user: string,
-    client?: SupabaseClient,
+    client?: DatabaseClient,
     signal?: AbortSignal,
 ): Promise<TransactionCategory[]> {
     return (await readTransactionCategoryCatalogue(user, client, signal))
@@ -17,25 +19,33 @@ export async function readTransactionCategories(
 /** Reuse the owned catalogue for both picker choices and transaction appearance. */
 export async function readTransactionCategoryCatalogue(
     user: string,
-    client?: SupabaseClient,
+    client?: DatabaseClient,
     signal?: AbortSignal,
 ) {
-    const db = client ?? (await createSupabaseServiceClient());
+    const db = client ?? (await createDatabaseClient());
     const timeout = queryTimeout(signal);
     const rows = await collectRows(
         (from, to) =>
-            db
-                .from("redbark_category")
-                .select(
-                    "id,user_redbark_id,name,parent_id,source_parent_id,position,color,icon,tabler_icon,archived,changed_at,user_redbark!redbark_category_user_redbark_id_fkey!inner(user)",
-                )
-                .eq("user_redbark.user", user)
-                .is("deleted_at", null)
-                .order("changed_at", { ascending: false })
-                .order("user_redbark_id")
-                .order("id")
-                .range(from, to)
-                .abortSignal(timeout),
+            queryResult<
+                Pick<
+                    Tables<"redbark_category">,
+                    | "id"
+                    | "user_redbark_id"
+                    | "name"
+                    | "parent_id"
+                    | "source_parent_id"
+                    | "position"
+                    | "color"
+                    | "icon"
+                    | "tabler_icon"
+                    | "archived"
+                    | "changed_at"
+                > & { user_redbark: Pick<Tables<"user_redbark">, "user"> }
+            >(
+                db,
+                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."user_redbark_id", t."name", t."parent_id", t."source_parent_id", t."position", t."color", t."icon", t."tabler_icon", t."archived", t."changed_at", case when "user_redbark".id is null then null else (select row_to_json(j) from (select "user_redbark"."user") j) end as "user_redbark" from stash."redbark_category" t join stash."user_redbark" "user_redbark" on t.user_redbark_id = user_redbark.id where "user_redbark"."user" = ${user} and t."deleted_at" is null order by t."changed_at" desc, t."user_redbark_id" asc, t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                timeout,
+            ),
         MAX_TRANSACTION_CATEGORY_ROWS,
     );
     const key = (connection: string, id: string) =>

@@ -102,7 +102,7 @@ async function main() {
                 ];
             const outcomes = await sql<
                 { matches: boolean }[]
-            >`select public.transaction_rule_matches(x.text,x.pattern,x.conditions) as matches from jsonb_to_recordset(${sql.json(cases)}) as x(text text,pattern text,conditions jsonb)`;
+            >`select stash.transaction_rule_matches(x.text,x.pattern,x.conditions) as matches from jsonb_to_recordset(${sql.json(cases)}) as x(text text,pattern text,conditions jsonb)`;
             outcomes.forEach((outcome, index) => {
                 const test = cases[index];
                 assert.equal(
@@ -121,20 +121,20 @@ async function main() {
                 );
             });
             for (const owner of [user, other])
-                await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
             const [connection] =
-                await sql`insert into public.user_redbark("user",remote_id) values(${user},${user}) returning id`;
+                await sql`insert into stash.user_redbark("user",remote_id) values(${user},${user}) returning id`;
             const [foreignConnection] =
-                await sql`insert into public.user_redbark("user",remote_id) values(${other},${other}) returning id`;
+                await sql`insert into stash.user_redbark("user",remote_id) values(${other},${other}) returning id`;
             const account = fromPublicId("account", createPublicId("account"));
             const foreignAccount = fromPublicId(
                 "account",
                 createPublicId("account"),
             );
-            await sql`insert into public.redbark_account(id,remote_id,"user",user_redbark_id,name,type,currency) values(${account},'fixture-account',${user},${connection.id},'Fixture','transaction','aud'),(${foreignAccount},'foreign-account',${other},${foreignConnection.id},'Foreign','transaction','aud')`;
+            await sql`insert into stash.redbark_account(id,remote_id,"user",user_redbark_id,name,type,currency) values(${account},'fixture-account',${user},${connection.id},'Fixture','transaction','aud'),(${foreignAccount},'foreign-account',${other},${foreignConnection.id},'Foreign','transaction','aud')`;
             for (const link of [connection.id, foreignConnection.id])
                 for (const name of ["Transfers", "Groceries", "Utilities"])
-                    await sql`insert into public.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values(${link},${name},${sql.json({ name })},now(),now())`;
+                    await sql`insert into stash.redbark_category(user_redbark_id,remote_id,payload,observed_at,changed_at) values(${link},${name},${sql.json({ name })},now(),now())`;
             const rule = {
                 id: fromPublicId("rule", createPublicId("rule")),
                 name: "Condition fixture",
@@ -159,7 +159,7 @@ async function main() {
                 },
             });
             const [saved] =
-                await sql`select pattern,conditions from public.transaction_rule where id=${rule.id}`;
+                await sql`select pattern,conditions from stash.transaction_rule where id=${rule.id}`;
             assert.equal(saved.pattern, "telco");
             assert.deepEqual(saved.conditions, rule.conditions);
             await assert.rejects(
@@ -176,7 +176,7 @@ async function main() {
             });
             assert.equal(
                 (
-                    await sql`select id from public.transaction_rule where id=${rule.id}`
+                    await sql`select id from stash.transaction_rule where id=${rule.id}`
                 ).length,
                 1,
             );
@@ -191,14 +191,14 @@ async function main() {
             await assert.rejects(
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`update public.transaction_rule set conditions='[["telco"],[]]'::jsonb where id=${rule.id}`;
+                        await tx`update stash.transaction_rule set conditions='[["telco"],[]]'::jsonb where id=${rule.id}`;
                     }),
                 /transaction_rule_conditions_check/,
             );
             await assert.rejects(
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`update public.transaction_rule set pattern='different' where id=${rule.id}`;
+                        await tx`update stash.transaction_rule set pattern='different' where id=${rule.id}`;
                     }),
                 /transaction_rule_conditions_check/,
             );
@@ -209,7 +209,7 @@ async function main() {
             });
             assert.deepEqual(
                 (
-                    await sql`select conditions from public.transaction_rule where id=${rule.id}`
+                    await sql`select conditions from stash.transaction_rule where id=${rule.id}`
                 )[0].conditions,
                 [["legacy"]],
             );
@@ -217,17 +217,17 @@ async function main() {
                 action: "rule.save",
                 rule,
             });
-            await sql`select public.stash_save_rule(${user},${rule.id},'Legacy RPC','legacy','Transfers','any',true,true)`;
+            await sql`select stash.stash_save_rule(${user},${rule.id},'Legacy RPC','legacy','Transfers','any',true,true)`;
             assert.deepEqual(
                 (
-                    await sql`select pattern,conditions from public.transaction_rule where id=${rule.id}`
+                    await sql`select pattern,conditions from stash.transaction_rule where id=${rule.id}`
                 )[0],
                 { pattern: "legacy", conditions: null },
             );
             await assert.rejects(
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`select public.stash_save_rule(${other},${rule.id},'Foreign','foreign','Transfers','any',true,true)`;
+                        await tx`select stash.stash_save_rule(${other},${rule.id},'Foreign','foreign','Transfers','any',true,true)`;
                     }),
                 /Rule not found/,
             );
@@ -235,7 +235,7 @@ async function main() {
                 action: "rule.save",
                 rule,
             });
-            await sql`update public.transaction_rule set created_at='2000-01-01' where id=${rule.id}`;
+            await sql`update stash.transaction_rule set created_at='2000-01-01' where id=${rule.id}`;
             const transactions = [
                 { id: "partial", amount: -1000, description: "Telco mobile" },
                 { id: "and", amount: -2000, description: "Telco broadband" },
@@ -277,12 +277,12 @@ async function main() {
                 observed_at: "2026-09-01T00:00:00Z",
                 changed_at: "2026-09-01T00:00:00Z",
             }));
-            await sql`insert into public.redbark_transaction ${sql(transactions)}`;
-            await sql`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at) values(${foreignConnection.id},${foreignAccount},'foreign','{"id":"foreign","account":"foreign-account","amount":{"amount":-90000,"currency":"aud"},"description":"Telco mobile","status":"posted","date":"2026-09-01"}',now(),now())`;
+            await sql`insert into stash.redbark_transaction ${sql(transactions)}`;
+            await sql`insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at) values(${foreignConnection.id},${foreignAccount},'foreign','{"id":"foreign","account":"foreign-account","amount":{"amount":-90000,"currency":"aud"},"description":"Telco mobile","status":"posted","date":"2026-09-01"}',now(),now())`;
             for (const transaction of transactions.filter((row) =>
                 ["manual", "income-manual"].includes(row.remote_id),
             ))
-                await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,is_transfer) values(${user},${connection.id},${account},${transaction.id},'Groceries',false)`;
+                await sql`insert into stash.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category,is_transfer) values(${user},${connection.id},${account},${transaction.id},'Groceries',false)`;
             await writeTransactionInTransaction(sql, other, {
                 action: "rule.save",
                 rule: {
@@ -303,7 +303,7 @@ async function main() {
                 },
             });
             const spending =
-                await sql`select category,amount from public.notification_spending(${user},'2026-09-01','2026-09-01') order by amount`;
+                await sql`select category,amount from stash.notification_spending(${user},'2026-09-01','2026-09-01') order by amount`;
             assert.deepEqual(
                 spending.map((row) => [row.category, Number(row.amount)]),
                 [
@@ -312,34 +312,34 @@ async function main() {
                 ],
             );
             const income =
-                await sql`select t.remote_id as transaction_id from public.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live') c join public.redbark_transaction t on t.id=c.transaction_id order by t.remote_id`;
+                await sql`select t.remote_id as transaction_id from stash.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live') c join stash.redbark_transaction t on t.id=c.transaction_id order by t.remote_id`;
             assert.deepEqual(
                 income.map((row) => row.transaction_id),
                 ["income-manual", "income-partial"],
             );
-            await sql`update public.transaction_rule set direction='expense' where id=${rule.id}`;
+            await sql`update stash.transaction_rule set direction='expense' where id=${rule.id}`;
             assert.equal(
                 (
-                    await sql`select * from public.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live')`
+                    await sql`select * from stash.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live')`
                 ).length,
                 4,
             );
-            await sql`update public.transaction_rule set direction='income' where id=${rule.id}`;
+            await sql`update stash.transaction_rule set direction='income' where id=${rule.id}`;
             assert.equal(
                 (
-                    await sql`select * from public.notification_spending(${user},'2026-09-01','2026-09-01')`
+                    await sql`select * from stash.notification_spending(${user},'2026-09-01','2026-09-01')`
                 ).length,
                 4,
             );
-            await sql`update public.transaction_rule set direction='any',enabled=false where id=${rule.id}`;
+            await sql`update stash.transaction_rule set direction='any',enabled=false where id=${rule.id}`;
             assert.equal(
                 (
-                    await sql`select * from public.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live')`
+                    await sql`select * from stash.income_candidates(${user},'2026-09-01','2026-09-01','bank','AUD','live')`
                 ).length,
                 4,
             );
             const permissions =
-                await sql`select role,has_function_privilege(role,'public.transaction_rule_matches(text,text,jsonb)','execute') as allowed from (values('anon'),('authenticated'),('service_role')) r(role)`;
+                await sql`select role,has_function_privilege(role,'stash.transaction_rule_matches(text,text,jsonb)','execute') as allowed from (values('anon'),('authenticated'),('service_role')) r(role)`;
             assert.deepEqual(
                 permissions.map((row) => [row.role, row.allowed]),
                 [
@@ -364,7 +364,7 @@ async function main() {
             );
             assert.equal(
                 (
-                    await db`select id from public."User" where id in (${user},${other})`
+                    await db`select id from stash."user" where id in (${user},${other})`
                 ).length,
                 0,
                 "Test owners must roll back",

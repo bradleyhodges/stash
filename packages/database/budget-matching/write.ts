@@ -52,7 +52,7 @@ export async function writeBillMatchingInTransaction(
     const body = sql.json(JSON.parse(JSON.stringify(command)));
     const [previous] = await sql<
         { matches: boolean; result: { success: true; id: string } }[]
-    >`select command=${body} as matches,result from public.wealth_request where "user"=${user} and request_id=${command.requestId}`;
+    >`select command=${body} as matches,result from stash.wealth_request where "user"=${user} and request_id=${command.requestId}`;
     if (previous) {
         if (!previous.matches)
             throw new DomainError(
@@ -62,7 +62,7 @@ export async function writeBillMatchingInTransaction(
     }
     const [{ count }] = await sql<
         { count: number }[]
-    >`select count(*)::int as count from public.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
+    >`select count(*)::int as count from stash.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
     if (count >= 60)
         throw new DomainError("Too many updates; try again in a minute", 429);
     let id: string;
@@ -70,14 +70,14 @@ export async function writeBillMatchingInTransaction(
         id = requireRow(
             await sql<
                 { id: string }[]
-            >`delete from public.budget_matching_rule where id=${command.id} and "user"=${user} returning id`,
+            >`delete from stash.budget_matching_rule where id=${command.id} and "user"=${user} returning id`,
             "Rule is unavailable",
         ).id;
     } else {
         id = await saveBillRuleInTransaction(sql, user, command.rule);
     }
     const result = { success: true as const, id };
-    await sql`insert into public.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+    await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
     return result;
 }
 export async function writeBillMatching(user: string, input: unknown) {
@@ -117,21 +117,21 @@ export async function saveBillRuleInTransaction(
         kind === "budget"
             ? await sql<
                   { currency: string }[]
-              >`select currency from public.budget where id=${sourceId} and "user"=${user} and direction='expense' and deleted_at is null`
+              >`select currency from stash.budget where id=${sourceId} and "user"=${user} and direction='expense' and deleted_at is null`
             : await sql<
                   { currency: string }[]
-              >`select currency from public.liability where id=${sourceId} and "user"=${user} and deleted_at is null`;
+              >`select currency from stash.liability where id=${sourceId} and "user"=${user} and deleted_at is null`;
     if (!source || source.currency.toUpperCase() !== rule.currency)
         throw new DomainError(
             "Choose an available expense in the same currency",
         );
     const [existing] = await sql<
         { user: string }[]
-    >`select "user" from public.budget_matching_rule where id=${rule.id}`;
+    >`select "user" from stash.budget_matching_rule where id=${rule.id}`;
     if (existing && existing.user !== user)
         throw new DomainError("Rule is unavailable");
     const conflicts =
-        await sql`select id from public.budget_matching_rule where "user"=${user} and source_key=${rule.sourceKey} and id<>${rule.id}`;
+        await sql`select id from stash.budget_matching_rule where "user"=${user} and source_key=${rule.sourceKey} and id<>${rule.id}`;
     if (conflicts.length)
         throw new DomainError(
             "This item already has a matching rule. Reload it to edit the existing rule.",
@@ -139,7 +139,7 @@ export async function saveBillRuleInTransaction(
     if (!existing) {
         const [{ count }] = await sql<
             { count: number }[]
-        >`select count(*)::int as count from public.budget_matching_rule where "user"=${user}`;
+        >`select count(*)::int as count from stash.budget_matching_rule where "user"=${user}`;
         if (count >= 200)
             throw new DomainError(
                 "Remove a matching rule before adding another",
@@ -181,7 +181,7 @@ export async function saveBillRuleInTransaction(
     return requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.budget_matching_rule ${sql({ id: rule.id, user, source_key: rule.sourceKey, name: rule.name, enabled: rule.enabled, currency: rule.currency, conditions, seed_transactions: sql.json(rule.seedTransactions.map(transactionIdentityInput)) })} on conflict(id) do update set source_key=excluded.source_key,name=excluded.name,enabled=excluded.enabled,currency=excluded.currency,conditions=excluded.conditions,seed_transactions=excluded.seed_transactions,updated_at=now() where budget_matching_rule."user"=${user} returning id`,
+        >`insert into stash.budget_matching_rule ${sql({ id: rule.id, user, source_key: rule.sourceKey, name: rule.name, enabled: rule.enabled, currency: rule.currency, conditions, seed_transactions: sql.json(rule.seedTransactions.map(transactionIdentityInput)) })} on conflict(id) do update set source_key=excluded.source_key,name=excluded.name,enabled=excluded.enabled,currency=excluded.currency,conditions=excluded.conditions,seed_transactions=excluded.seed_transactions,updated_at=now() where budget_matching_rule."user"=${user} returning id`,
         "Rule is unavailable",
     ).id;
 }

@@ -1,12 +1,10 @@
 import { vi } from "vitest";
 
 // Use reserved test values even when the shell has production credentials.
-vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://component-tests.invalid");
 vi.stubEnv(
-    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-    "sb_publishable_component_test",
+    "DATABASE_URL",
+    "postgresql://test:test@localhost:1/component_tests",
 );
-vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_component_test");
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 // Next's font loaders run at build time and cannot execute in jsdom.

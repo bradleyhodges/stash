@@ -18,7 +18,7 @@ async function main() {
         try {
             await inTransaction(async (sql) => {
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
                 const run = (input: object, owner = user) =>
                     writeWealthInTransaction(
                         sql,
@@ -38,7 +38,7 @@ async function main() {
                 ] as const) {
                     const [b] = await sql<
                         { id: string }[]
-                    >`insert into public.budget("user",name,direction,currency,amount,frequency,next_due,deleted_at) values(${owner},'Fixture budget',${direction},${currency},100,'month','2026-10-09',${archived ? "2026-10-01" : null}) returning id`;
+                    >`insert into stash.budget("user",name,direction,currency,amount,frequency,next_due,deleted_at) values(${owner},'Fixture budget',${direction},${currency},100,'month','2026-10-09',${archived ? "2026-10-01" : null}) returning id`;
                     budgets.push(b.id);
                 }
                 const vehicle = {
@@ -77,7 +77,7 @@ async function main() {
                 const readVehicle = async () => {
                     const [record] = await sql<
                         { row: Tables<"vehicle"> }[]
-                    >`select to_jsonb(v) as row from public.vehicle v where id=${created.id}`;
+                    >`select to_jsonb(v) as row from stash.vehicle v where id=${created.id}`;
                     return record.row;
                 };
                 assert.deepEqual(
@@ -167,7 +167,7 @@ async function main() {
                 });
                 const [record] = await sql<
                     { row: Tables<"property"> }[]
-                >`select to_jsonb(p) as row from public.property p where id=${saved.id}`;
+                >`select to_jsonb(p) as row from stash.property p where id=${saved.id}`;
                 assert.deepEqual(propertyAsset(record.row).property, property);
                 await assert.rejects(
                     () =>
@@ -196,7 +196,7 @@ async function main() {
                 });
                 const [changed] = await sql<
                     { row: Tables<"property"> }[]
-                >`select to_jsonb(p) as row from public.property p where id=${saved.id}`;
+                >`select to_jsonb(p) as row from stash.property p where id=${saved.id}`;
                 assert.deepEqual(propertyAsset(changed.row).property, {
                     ...property,
                     addressLine2: null,
@@ -204,7 +204,7 @@ async function main() {
                 });
                 const [{ count }] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.asset_valuation where "user"=${user}`;
+                >`select count(*)::int as count from stash.asset_valuation where "user"=${user}`;
                 assert.equal(
                     count,
                     2,
@@ -219,7 +219,7 @@ async function main() {
         assert.ok(verified);
         const [{ count }] = await db<
             { count: number }[]
-        >`select count(*)::int as count from public."User" where id in (${user},${other})`;
+        >`select count(*)::int as count from stash."user" where id in (${user},${other})`;
         assert.equal(count, 0);
         console.log(
             "Vehicle/property create, update, DTO round trips, omitted/null/zero semantics, budget ownership/currency/status, occupancy dates and valuation preservation passed. Fixtures rolled back.",

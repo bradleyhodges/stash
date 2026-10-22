@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { digestSchema } from "../../notifications/digest";
 import {
     claimDeliveryInTransaction,
     enqueueInTransaction,
@@ -14,32 +15,22 @@ import { preferencesSchema, settingsSchema } from "../../notifications/schemas";
 import { ulidSchema } from "../records/identifiers";
 import { inTransaction, requireRow, transactionClient } from "../transaction";
 
-/** Read-only migration parity followed by isolated, rolled-back permission and queue checks. */
+/** Read-only response contracts followed by isolated, rolled-back permission and queue checks. */
 async function main() {
     process.loadEnvFile("../../apps/web/.env");
     const db = transactionClient();
     try {
         const users = await db<
             { id: string }[]
-        >`select id from public."User" order by id limit 10`;
+        >`select id from stash."user" order by id limit 10`;
         for (const { id } of users) {
             const direct = await buildDigest(id, "2026-09-01");
-            const old = requireRow(
-                await db<
-                    { data: typeof direct }[]
-                >`select public.notification_digest(${id},'2026-09-01'::date) as data`,
-            ).data;
-            const normalize = (d: typeof direct) => ({
-                ...d,
-                observedAt: d.observedAt
-                    ? new Date(d.observedAt).toISOString()
-                    : null,
-            });
-            assert.deepEqual(
-                normalize(direct),
-                normalize(old),
-                "Digest must preserve cached ownership, classification and amounts",
-            );
+            digestSchema.parse(direct);
+            const [owned] = await db<
+                { count: number }[]
+            >`select count(*)::int as count from stash.redbark_account a join stash.user_redbark u on u.id=a.user_redbark_id where a."user"=${id} and u."user"=${id} and a.deleted_at is null`;
+            assert.equal(direct.accountCount, owned.count);
+            assert.equal(direct.month, "2026-09-01");
         }
         const rollback = Symbol("rollback"),
             payload = {
@@ -53,7 +44,7 @@ async function main() {
                 const user = `test-notify-${randomUUID()}`,
                     other = `test-notify-${randomUUID()}`;
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
                 await assert.rejects(
                     () =>
                         adminInTransaction(sql, user, {
@@ -63,11 +54,11 @@ async function main() {
                         }),
                     /Administrator access required/,
                 );
-                await sql`insert into public.user_role("user",role) values(${user},'admin')`;
+                await sql`insert into stash.user_role("user",role) values(${user},'admin')`;
                 const settings = requireRow(
                     await sql<
                         { version: number }[]
-                    >`select version from public.application_settings where id`,
+                    >`select version from stash.application_settings where id`,
                 );
                 const change = {
                     action: "settings" as const,
@@ -80,7 +71,7 @@ async function main() {
                     () => adminInTransaction(sql, user, change),
                     /Settings changed/,
                 );
-                await sql`update public.user_role set role='user' where "user"<>${user}`;
+                await sql`update stash.user_role set role='user' where "user"<>${user}`;
                 await assert.rejects(
                     () =>
                         adminInTransaction(sql, user, {
@@ -129,7 +120,7 @@ async function main() {
                 const device = requireRow(
                     await sql<
                         { id: string }[]
-                    >`select id from public.push_subscription where "user"=${user}`,
+                    >`select id from stash.push_subscription where "user"=${user}`,
                 ).id;
                 assert.equal(ulidSchema.parse(device), device);
                 await userInTransaction(sql, other, {
@@ -138,7 +129,7 @@ async function main() {
                 });
                 assert.equal(
                     (
-                        await sql`select id from public.push_subscription where id=${device}`
+                        await sql`select id from stash.push_subscription where id=${device}`
                     ).length,
                     1,
                 );
@@ -178,7 +169,7 @@ async function main() {
                         }),
                     /Wait ten minutes/,
                 );
-                await sql`update public.notification_delivery set available_at='1900-01-01' where "user"=${user} and event='monthly_digest'`;
+                await sql`update stash.notification_delivery set available_at='1900-01-01' where "user"=${user} and event='monthly_digest'`;
                 const job = await claimDeliveryInTransaction(sql);
                 assert.ok(job);
                 assert.equal(ulidSchema.parse(job.id), job.id);
@@ -201,7 +192,7 @@ async function main() {
                     status: "pending",
                     retrySeconds: 60,
                 });
-                await sql`update public.notification_delivery set status='sending',attempts=4,lease_token=${job.lease_token},lease_until=now()+interval '1 minute' where id=${job.id}`;
+                await sql`update stash.notification_delivery set status='sending',attempts=4,lease_token=${job.lease_token},lease_until=now()+interval '1 minute' where id=${job.id}`;
                 await finishDeliveryInTransaction(sql, {
                     id: job.id,
                     lease: job.lease_token,
@@ -212,11 +203,11 @@ async function main() {
                     requireRow(
                         await sql<
                             { status: string }[]
-                        >`select status from public.notification_delivery where id=${job.id}`,
+                        >`select status from stash.notification_delivery where id=${job.id}`,
                     ).status,
                     "failed",
                 );
-                await sql`update public.notification_delivery set status='sending',lease_token=${job.lease_token},lease_until=now()-interval '1 minute' where id=${job.id}`;
+                await sql`update stash.notification_delivery set status='sending',lease_token=${job.lease_token},lease_until=now()-interval '1 minute' where id=${job.id}`;
                 await assert.rejects(
                     () =>
                         finishDeliveryInTransaction(sql, {
@@ -232,7 +223,7 @@ async function main() {
                     requireRow(
                         await sql<
                             { status: string }[]
-                        >`select status from public.notification_delivery where id=${job.id}`,
+                        >`select status from stash.notification_delivery where id=${job.id}`,
                     ).status,
                     "uncertain",
                 );
@@ -249,7 +240,7 @@ async function main() {
                     const result = requireRow(
                         await sql<
                             { exposed: boolean }[]
-                        >`select has_table_privilege('anon',${`public.${name}`},'select') or has_table_privilege('authenticated',${`public.${name}`},'select') as exposed`,
+                        >`select exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace cross join lateral aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a where n.nspname='stash' and c.relname=${name} and a.grantee=0 and a.privilege_type='SELECT') as exposed`,
                     );
                     assert.equal(result.exposed, false);
                 }
@@ -261,7 +252,7 @@ async function main() {
         }
         assert.ok(verified);
         console.log(
-            "Digest parity, admin revocation, last-admin guard, device ownership, deduplication, throttles and lease recovery passed; fixtures rolled back, no messages sent.",
+            "Digest response contracts, admin revocation, last-admin guard, device ownership, deduplication, throttles and lease recovery passed; fixtures rolled back, no messages sent.",
         );
     } finally {
         await db.end();

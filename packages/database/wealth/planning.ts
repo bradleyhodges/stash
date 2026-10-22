@@ -12,7 +12,7 @@ export async function writeBudget(
         return requireRow(
             await sql<
                 { id: string }[]
-            >`update public.budget set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+            >`update stash.budget set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
         ).id;
     const b = command.budget,
         values = {
@@ -27,10 +27,10 @@ export async function writeBudget(
         command.action === "budget.create"
             ? await sql<
                   { id: string }[]
-              >`insert into public.budget ${sql({ ...values, user })} returning id`
+              >`insert into stash.budget ${sql({ ...values, user })} returning id`
             : await sql<
                   { id: string }[]
-              >`update public.budget set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+              >`update stash.budget set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
     ).id;
     if (
         b.showInBillsCalendar !== undefined ||
@@ -49,7 +49,7 @@ export async function writeGoal(
         return requireRow(
             await sql<
                 { id: string }[]
-            >`update public.wealth_goal set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+            >`update stash.wealth_goal set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
         ).id;
     const g = command.goal,
         values = {
@@ -63,10 +63,10 @@ export async function writeGoal(
         command.action === "goal.create"
             ? await sql<
                   { id: string }[]
-              >`insert into public.wealth_goal ${sql({ ...values, user })} returning id`
+              >`insert into stash.wealth_goal ${sql({ ...values, user })} returning id`
             : await sql<
                   { id: string }[]
-              >`update public.wealth_goal set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+              >`update stash.wealth_goal set ${sql(values)} where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
     ).id;
 }
 
@@ -86,6 +86,6 @@ export async function savePlanning(
             withdrawal_rate: p.withdrawalRate,
             include_super: p.includeSuper,
         };
-    await sql`insert into public.wealth_planning ${sql({ ...values, user })} on conflict("user") do update set ${sql(values)},updated_at=now()`;
+    await sql`insert into stash.wealth_planning ${sql({ ...values, user })} on conflict("user") do update set ${sql(values)},updated_at=now()`;
     return user;
 }

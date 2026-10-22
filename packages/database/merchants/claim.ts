@@ -10,9 +10,9 @@ export async function claimMerchant(
     owner: string,
     c: Extract<MerchantCommand, { action: "claim" }>,
 ) {
-    await sql`update public.merchant_enrichment_job set state='pending',stage='identify',research_attempt=0,attempts=0,owner=null,lease_until=null,updated_at=now() where merchant_id in (select q.merchant_id from public.merchant_enrichment_job q join public.merchant x on x.id=q.merchant_id where x.identity is null and q.state='idle' and q.available_at<=now() order by q.available_at limit 500 for update of q skip locked)`;
-    await sql`delete from public.merchant_logo where merchant_id in (select merchant_id from public.merchant_logo where expires_at<=now() limit 500)`;
-    await sql`update public.merchant_enrichment_job set stage='logo',state='pending',attempts=0,available_at=now() where merchant_id in (select q.merchant_id from public.merchant_enrichment_job q join public.merchant x on x.id=q.merchant_id where x.identity is not null and q.state='idle' and q.available_at<=now() and not exists(select 1 from public.merchant_logo l where l.merchant_id=x.id and l.expires_at>now()) order by q.available_at limit 500 for update of q skip locked)`;
+    await sql`update stash.merchant_enrichment_job set state='pending',stage='identify',research_attempt=0,attempts=0,owner=null,lease_until=null,updated_at=now() where merchant_id in (select q.merchant_id from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where x.identity is null and q.state='idle' and q.available_at<=now() order by q.available_at limit 500 for update of q skip locked)`;
+    await sql`delete from stash.merchant_logo where merchant_id in (select merchant_id from stash.merchant_logo where expires_at<=now() limit 500)`;
+    await sql`update stash.merchant_enrichment_job set stage='logo',state='pending',attempts=0,available_at=now() where merchant_id in (select q.merchant_id from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where x.identity is not null and q.state='idle' and q.available_at<=now() and not exists(select 1 from stash.merchant_logo l where l.merchant_id=x.id and l.expires_at>now()) order by q.available_at limit 500 for update of q skip locked)`;
     const [job] = await sql<
         {
             merchant_id: string;
@@ -20,14 +20,14 @@ export async function claimMerchant(
             attempts: number;
             research_attempt: number;
         }[]
-    >`select q.merchant_id,q.stage,q.attempts,q.research_attempt from public.merchant_enrichment_job q join public.merchant x on x.id=q.merchant_id where (q.state='pending' or (q.state='processing' and q.lease_until<now())) and q.available_at<=now() and (not ${c.skip_logos} or q.stage<>'logo') and (not ${c.only_logos} or q.stage='logo') and (not ${c.only_named} or x.merchant_name is not null)
-        and not exists(select 1 from public.merchant_enrichment_job paused where paused.stage=q.stage and paused.last_error='provider_insufficient_quota' and paused.available_at>now())
-        and exists(select 1 from public.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null)
-        and not exists(select 1 from public.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogueVersion})
+    >`select q.merchant_id,q.stage,q.attempts,q.research_attempt from stash.merchant_enrichment_job q join stash.merchant x on x.id=q.merchant_id where (q.state='pending' or (q.state='processing' and q.lease_until<now())) and q.available_at<=now() and (not ${c.skip_logos} or q.stage<>'logo') and (not ${c.only_logos} or q.stage='logo') and (not ${c.only_named} or x.merchant_name is not null)
+        and not exists(select 1 from stash.merchant_enrichment_job paused where paused.stage=q.stage and paused.last_error='provider_insufficient_quota' and paused.available_at>now())
+        and exists(select 1 from stash.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null)
+        and not exists(select 1 from stash.redbark_transaction t where t.merchant_id=x.id and t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogueVersion})
         and (x.identity->>'source' is distinct from 'txn_merchant' or (q.stage='logo' and x.identity->>'domain' is not null))
         order by case q.stage when 'logo' then 0 when 'fallback' then 1 else 2 end,(x.merchant_name is null),q.available_at,q.merchant_id for update of q skip locked limit 1`;
     if (!job) return null;
-    await sql`update public.merchant_enrichment_job set state='processing',owner=${owner},lease_until=now()+interval '4 minutes',last_attempted_at=now(),updated_at=now() where merchant_id=${job.merchant_id}`;
+    await sql`update stash.merchant_enrichment_job set state='processing',owner=${owner},lease_until=now()+interval '4 minutes',last_attempted_at=now(),updated_at=now() where merchant_id=${job.merchant_id}`;
     const [m] = await sql<
         {
             id: string;
@@ -37,8 +37,8 @@ export async function claimMerchant(
             identity: Json;
         }[]
     >`select m.id,m.merchant_name as name,
-        coalesce((select nullif(public.merchant_safe_label(t.description),'') from public.redbark_transaction t where t.merchant_id=m.id and t.deleted_at is null order by t.user_redbark_id,t.account_id,t.id limit 1),m.descriptor) as descriptor,
-        m.country_code as country,m.identity from public.merchant m where m.id=${job.merchant_id}`;
+        coalesce((select nullif(stash.merchant_safe_label(t.description),'') from stash.redbark_transaction t where t.merchant_id=m.id and t.deleted_at is null order by t.user_redbark_id,t.account_id,t.id limit 1),m.descriptor) as descriptor,
+        m.country_code as country,m.identity from stash.merchant m where m.id=${job.merchant_id}`;
     return {
         ...m,
         stage: job.stage,
@@ -47,6 +47,6 @@ export async function claimMerchant(
     };
 }
 export async function prepareBackfill(sql: Transaction) {
-    await sql`update public.merchant_enrichment_job q set state='pending',stage=case when x.identity is null then 'identify' else 'logo' end,available_at=now(),attempts=0,research_attempt=0,last_error=null from public.merchant x where x.id=q.merchant_id and q.state<>'processing' and (x.identity is null or not exists(select 1 from public.merchant_logo l where l.merchant_id=x.id and l.expires_at>now()))`;
+    await sql`update stash.merchant_enrichment_job q set state='pending',stage=case when x.identity is null then 'identify' else 'logo' end,available_at=now(),attempts=0,research_attempt=0,last_error=null from stash.merchant x where x.id=q.merchant_id and q.state<>'processing' and (x.identity is null or not exists(select 1 from stash.merchant_logo l where l.merchant_id=x.id and l.expires_at>now()))`;
     return true;
 }

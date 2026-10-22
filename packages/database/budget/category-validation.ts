@@ -16,12 +16,12 @@ export async function availableBudgetCategories(
         { category: string | null; source: PlanSource }[]
     >`
         with sources as (
-            select 'budget:'||id as key,'budget' as source from public.budget where "user"=${user} and deleted_at is null
-            union all select 'employment:'||id,'employment' from public.employment where "user"=${user} and deleted_at is null
-            union all select 'liability:'||id,'liability' from public.liability where "user"=${user} and deleted_at is null
-            union all select 'rental:'||r.id,'rental' from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null
+            select 'budget:'||id as key,'budget' as source from stash.budget where "user"=${user} and deleted_at is null
+            union all select 'employment:'||id,'employment' from stash.employment where "user"=${user} and deleted_at is null
+            union all select 'liability:'||id,'liability' from stash.liability where "user"=${user} and deleted_at is null
+            union all select 'rental:'||r.id,'rental' from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r."user"=${user} and r.deleted_at is null
         )
-        select a.category,s.source from sources s left join public.budget_assignment a on a."user"=${user} and a.source_key=s.key`;
+        select a.category,s.source from sources s left join stash.budget_assignment a on a."user"=${user} and a.source_key=s.key`;
     const allowed = new Set([
         defaultBudgetCategory("budget"),
         ...BUDGET_CATEGORIES.map((category) => category.name),
@@ -34,7 +34,7 @@ export async function availableBudgetCategories(
     if (!choices.length) return allowed;
     const live = await sql<
         { name: string }[]
-    >`select name from public.stash_transaction_category_names(${user}) as category(name) where name=any(${sql.array(choices)}::text[])`;
+    >`select name from stash.stash_transaction_category_names(${user}) as category(name) where name=any(${sql.array(choices)}::text[])`;
     for (const { name } of live) allowed.add(name);
     return allowed;
 }

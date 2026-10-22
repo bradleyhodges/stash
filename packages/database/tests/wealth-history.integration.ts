@@ -27,7 +27,7 @@ async function main() {
                 const user = randomUUID(),
                     other = randomUUID();
                 for (const owner of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                    await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                 const run = (command: Record<string, unknown>) =>
                     writeWealthInTransaction(
                         sql,
@@ -86,12 +86,12 @@ async function main() {
                 });
                 const [connection] = await sql<
                     { id: string }[]
-                >`insert into public.user_redbark("user",remote_id) values(${user},${randomUUID()}) returning id`;
+                >`insert into stash.user_redbark("user",remote_id) values(${user},${randomUUID()}) returning id`;
                 const [account] = await sql<
                     { id: string }[]
-                >`insert into public.redbark_account("user",user_redbark_id,remote_id,name,currency,account_number) values(${user},${connection.id},${randomUUID()},'Fixture loan account','AUD','PRIVATE') returning id`;
-                await sql`insert into public.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at) values(${connection.id},${account.id},${sql.json({ currency: "AUD", current: { amount: -20000000 } })},'2026-10-31T18:00:00Z','2026-10-31T18:00:00Z')`;
-                await sql`insert into public.redbark_account_details(user_redbark_id,account_id,payload,observed_at,changed_at) values(${connection.id},${account.id},${sql.json({ lending_rate: "0.0575", loan_details: { minimum_instalment_amount: "1600", original_start_date: "2020-01-01", loan_end_date: "2050-01-01" } })},'2026-10-31T18:00:00Z','2026-10-31T18:00:00Z')`;
+                >`insert into stash.redbark_account("user",user_redbark_id,remote_id,name,currency,account_number) values(${user},${connection.id},${randomUUID()},'Fixture loan account','AUD','PRIVATE') returning id`;
+                await sql`insert into stash.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at) values(${connection.id},${account.id},${sql.json({ currency: "AUD", current: { amount: -20000000 } })},'2026-10-31T18:00:00Z','2026-10-31T18:00:00Z')`;
+                await sql`insert into stash.redbark_account_details(user_redbark_id,account_id,payload,observed_at,changed_at) values(${connection.id},${account.id},${sql.json({ lending_rate: "0.0575", loan_details: { minimum_instalment_amount: "1600", original_start_date: "2020-01-01", loan_end_date: "2050-01-01" } })},'2026-10-31T18:00:00Z','2026-10-31T18:00:00Z')`;
                 await run({
                     action: "liability.create",
                     liability: {
@@ -125,7 +125,7 @@ async function main() {
                                 capture_kind: string;
                                 details: unknown;
                             }[]
-                        >`select assets,liabilities,super,net_worth,capture_kind,details from public.wealth_snapshot where id=${first} and "user"=${user}`
+                        >`select assets,liabilities,super,net_worth,capture_kind,details from stash.wealth_snapshot where id=${first} and "user"=${user}`
                     )[0];
                 const saved = await get();
                 assert.equal(saved.assets, "621000.00");
@@ -142,7 +142,7 @@ async function main() {
                 assert.equal(details.liabilities[0].endDate, "2050-01-01");
                 assert.equal(details.accounts[0].includedInTotals, false);
                 assert.ok(!JSON.stringify(details).includes("PRIVATE"));
-                await sql`update public.property set wealth_current_value=800000,name='Renamed property',deleted_at=now() where id=${asset.id}`;
+                await sql`update stash.property set wealth_current_value=800000,name='Renamed property',deleted_at=now() where id=${asset.id}`;
                 assert.equal(
                     await captureSnapshot(sql, user, date, {
                         automatic: true,
@@ -160,7 +160,7 @@ async function main() {
                     now: new Date("2026-11-01T16:15:00Z"),
                 });
                 const [daily] =
-                    await sql`select assets,net_worth,capture_kind,details from public.wealth_snapshot where id=${next}`;
+                    await sql`select assets,net_worth,capture_kind,details from stash.wealth_snapshot where id=${next}`;
                 assert.equal(daily.assets, "21000.00");
                 assert.equal(daily.net_worth, "-89000.00");
                 assert.equal(daily.capture_kind, "daily");
@@ -179,7 +179,7 @@ async function main() {
                     now,
                 });
                 const [promotion] =
-                    await sql`select capture_kind,details,net_worth from public.wealth_snapshot where id=${promoted}`;
+                    await sql`select capture_kind,details,net_worth from stash.wealth_snapshot where id=${promoted}`;
                 assert.equal(promotion.capture_kind, "monthly");
                 assert.equal(promotion.net_worth, "0.00");
                 assert.equal(
@@ -188,7 +188,7 @@ async function main() {
                     0,
                 );
                 const [privateTable] =
-                    await sql`select has_table_privilege('anon','public.wealth_snapshot','select') as anon,has_table_privilege('authenticated','public.wealth_snapshot','select') as authenticated`;
+                    await sql`select has_table_privilege('anon','stash.wealth_snapshot','select') as anon,has_table_privilege('authenticated','stash.wealth_snapshot','select') as authenticated`;
                 assert.deepEqual(privateTable, {
                     anon: false,
                     authenticated: false,
@@ -197,7 +197,7 @@ async function main() {
                     () =>
                         sql.savepoint(
                             (tx) =>
-                                tx`update public.wealth_snapshot set capture_kind='monthly',details='{}'::jsonb where id=${next}`,
+                                tx`update stash.wealth_snapshot set capture_kind='monthly',details='{}'::jsonb where id=${next}`,
                         ),
                     /wealth_snapshot_monthly_details/,
                 );

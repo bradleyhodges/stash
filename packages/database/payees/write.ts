@@ -18,7 +18,7 @@ export async function writePayeeInTransaction(
         const [existing] = await sql<
             { id: string; archived_at: string | null }[]
         >`
-            select id,archived_at from public.payee where "user"=${user}
+            select id,archived_at from stash.payee where "user"=${user}
                 and normalized_name=lower(btrim(regexp_replace(${command.name}, '[[:space:]]+', ' ', 'g')))`;
         if (existing?.archived_at)
             throw new DomainError(
@@ -27,12 +27,12 @@ export async function writePayeeInTransaction(
         if (existing) return { id: existing.id };
         const [created] = await sql<
             { id: string }[]
-        >`insert into public.payee("user",name) values(${user},${command.name}) returning id`;
+        >`insert into stash.payee("user",name) values(${user},${command.name}) returning id`;
         return { id: created.id };
     }
     const [payee] = await sql<
         { id: string }[]
-    >`select id from public.payee where "user"=${user} and id=${command.id}`;
+    >`select id from stash.payee where "user"=${user} and id=${command.id}`;
     if (!payee) {
         if (command.action === "delete") return { id: command.id };
         throw new DomainError("This payee is no longer available", 404);
@@ -41,45 +41,45 @@ export async function writePayeeInTransaction(
         if (command.id === command.targetId)
             throw new DomainError("Choose a different payee to keep", 400);
         const [target] = await sql<{ id: string; name: string }[]>`
-            select id,name from public.payee
+            select id,name from stash.payee
             where "user"=${user} and id=${command.targetId} and archived_at is null`;
         if (!target)
             throw new DomainError("Choose an active payee from your list", 404);
         const [links] = await sql<{ count: number }[]>`
-            select count(*)::int as count from public.budget_assignment
+            select count(*)::int as count from stash.budget_assignment
             where "user"=${user} and payee_id=${command.id}`;
         if (links.count !== command.expectedItemCount)
             throw new DomainError(
                 "The linked budget items have changed. Refresh Payees and review the merge again.",
                 409,
             );
-        await sql`update public.budget_assignment
+        await sql`update stash.budget_assignment
             set payee_id=${target.id},merchant=${target.name},updated_at=now()
             where "user"=${user} and payee_id=${command.id}`;
-        await sql`update public.payee set archived_at=coalesce(archived_at,now()),updated_at=now()
+        await sql`update stash.payee set archived_at=coalesce(archived_at,now()),updated_at=now()
             where "user"=${user} and id=${command.id}`;
         return { id: target.id };
     }
     if (command.action === "rename") {
         const duplicates =
-            await sql`select id from public.payee where "user"=${user}
+            await sql`select id from stash.payee where "user"=${user}
                 and normalized_name=lower(btrim(regexp_replace(${command.name}, '[[:space:]]+', ' ', 'g')))
                 and id<>${command.id}`;
         if (duplicates.length)
             throw new DomainError(
                 "You already have a payee with this name. Choose a different name.",
             );
-        await sql`update public.payee set name=${command.name},updated_at=now() where "user"=${user} and id=${command.id}`;
+        await sql`update stash.payee set name=${command.name},updated_at=now() where "user"=${user} and id=${command.id}`;
     } else if (command.action === "delete") {
         const linked =
-            await sql`select 1 from public.budget_assignment where "user"=${user} and payee_id=${command.id} limit 1`;
+            await sql`select 1 from stash.budget_assignment where "user"=${user} and payee_id=${command.id} limit 1`;
         if (linked.length)
             throw new DomainError(
                 "This payee is used by budget items. Archive it to keep those links.",
             );
-        await sql`delete from public.payee where "user"=${user} and id=${command.id}`;
+        await sql`delete from stash.payee where "user"=${user} and id=${command.id}`;
     } else {
-        await sql`update public.payee set archived_at=${command.action === "archive" ? sql`coalesce(archived_at,now())` : null},updated_at=now() where "user"=${user} and id=${command.id}`;
+        await sql`update stash.payee set archived_at=${command.action === "archive" ? sql`coalesce(archived_at,now())` : null},updated_at=now() where "user"=${user} and id=${command.id}`;
     }
     return { id: command.id };
 }

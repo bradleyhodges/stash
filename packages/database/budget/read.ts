@@ -3,7 +3,7 @@ import { readBillMatchingProjection } from "../budget-matching/read";
 import { employmentDto, rentalDto } from "../income/read";
 import { readPayeeNames } from "../payees/read";
 import { DomainError } from "../query";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import { liabilityDto } from "../wealth/read";
 import type { Budget } from "../wealth/types";
 import type { SavingsAllocation } from "./allocation-types";
@@ -19,10 +19,10 @@ import { readBudgetPlanInputs } from "./plan-inputs";
 export async function readBudgetPlan(
     user: string,
     asOf: string,
-    db?: SupabaseClient,
+    db?: DatabaseClient,
     signal?: AbortSignal,
 ) {
-    const client = db ?? (await createSupabaseServiceClient());
+    const client = db ?? (await createDatabaseClient());
     const editor = await readBudgetEditor(client, user, signal);
     const {
         budgets,

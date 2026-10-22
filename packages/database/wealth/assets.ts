@@ -66,9 +66,9 @@ export async function writeAsset(
     const kind = "asset" in command ? command.asset.kind : command.kind;
     if (kind === "other") await lockMetalValuations(sql);
     const table = {
-        property: "public.property",
-        vehicle: "public.vehicle",
-        other: "public.other_asset",
+        property: "stash.property",
+        vehicle: "stash.vehicle",
+        other: "stash.other_asset",
     }[kind];
     let old:
         | { currency: string; value: string; valuation_date: string | null }
@@ -92,7 +92,7 @@ export async function writeAsset(
     if (command.action === "asset.value") {
         if (kind === "other") {
             const [tracked] =
-                await sql`select id from public.other_asset where id=${command.id} and "user"=${user} and metal_price_id is not null`;
+                await sql`select id from stash.other_asset where id=${command.id} and "user"=${user} and metal_price_id is not null`;
             if (tracked)
                 throw new DomainError(
                     "This metal's value is tracked automatically; edit the quantity instead",
@@ -105,7 +105,7 @@ export async function writeAsset(
         const row = requireRow(
             await sql<
                 { id: string }[]
-            >`insert into public.asset_valuation ${sql({ user, asset_id: command.id, kind, value: command.value, date: command.date })} returning id`,
+            >`insert into stash.asset_valuation ${sql({ user, asset_id: command.id, kind, value: command.value, date: command.date })} returning id`,
         );
         await sql`update ${sql(table)} set ${sql(kind === "other" ? "current_value" : "wealth_current_value")}=${command.value},valuation_date=${command.date} where id=${command.id} and "user"=${user}`;
         return row.id;
@@ -132,7 +132,7 @@ export async function writeAsset(
         ];
         if (ids.length) {
             const budgets =
-                await sql`select id from public.budget where "user"=${user} and id in ${sql(ids)} and deleted_at is null and direction='expense' and currency=${data.currency}`;
+                await sql`select id from stash.budget where "user"=${user} and id in ${sql(ids)} and deleted_at is null and direction='expense' and currency=${data.currency}`;
             if (budgets.length !== ids.length)
                 throw new DomainError(
                     "Choose an active expense budget in the vehicle’s currency",
@@ -148,7 +148,7 @@ export async function writeAsset(
                               move_in_date: string | null;
                               move_out_date: string | null;
                           }[]
-                      >`select move_in_date,move_out_date from public.property where id=${command.id} and "user"=${user}`,
+                      >`select move_in_date,move_out_date from stash.property where id=${command.id} and "user"=${user}`,
                   )
                 : null;
         const moveIn =
@@ -167,7 +167,7 @@ export async function writeAsset(
     let links: string[] = [];
     if (command.action === "asset.update") {
         const history =
-            await sql`select id from public.asset_valuation where "user"=${user} and kind=${kind} and asset_id=${command.id} limit 1`;
+            await sql`select id from stash.asset_valuation where "user"=${user} and kind=${kind} and asset_id=${command.id} limit 1`;
         if (
             old &&
             history.length &&
@@ -193,7 +193,7 @@ export async function writeAsset(
     if (links.length) {
         const valid = await sql<
             { id: string }[]
-        >`select id from public.liability where "user"=${user} and id in ${sql(links)} and deleted_at is null and currency=${data.currency}`;
+        >`select id from stash.liability where "user"=${user} and id in ${sql(links)} and deleted_at is null and currency=${data.currency}`;
         if (valid.length !== links.length)
             throw new DomainError(
                 "Linked record is unavailable or uses another currency",
@@ -248,6 +248,6 @@ export async function writeAsset(
     );
     if (other?.automatic) await recordMetalAssetValue(sql, user, row.id, other);
     else if (data.valuationDate)
-        await sql`insert into public.asset_valuation ${sql({ user, asset_id: row.id, kind, value: data.currentValue, date: data.valuationDate })}`;
+        await sql`insert into stash.asset_valuation ${sql({ user, asset_id: row.id, kind, value: data.currentValue, date: data.valuationDate })}`;
     return row.id;
 }

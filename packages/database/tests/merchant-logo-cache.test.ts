@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { createClient } from "@supabase/supabase-js";
+import { drizzle } from "drizzle-orm/postgres-js";
+import type postgres from "postgres";
 import { createMerchantLogoReader } from "../merchants/logo-cache";
-import type { Database } from "../types/supabase";
 
 const logo = (expiresAt = Date.now() + 120_000) => ({
     content: `\\x${"ab".repeat(24)}`,
@@ -15,32 +15,20 @@ function fixture() {
     let calls = 0;
     let value: ReturnType<typeof logo> | null = logo();
     let failed = false;
-    const db = createClient<Database>("https://example.invalid", "test-key", {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: {
-            fetch: async (input) => {
-                const url = new URL(String(input));
-                assert.equal(url.pathname, "/rest/v1/merchant_logo");
-                assert.ok(
-                    url.searchParams.get("merchant_id")?.startsWith("eq."),
-                );
-                assert.equal(url.searchParams.has("expires_at"), false);
-                calls++;
-                await Promise.resolve();
-                return new Response(
-                    JSON.stringify(
-                        failed
-                            ? { code: "XX000", message: "private detail" }
-                            : value,
-                    ),
-                    {
-                        status: failed ? 500 : 200,
-                        headers: { "Content-Type": "application/json" },
-                    },
-                );
-            },
+    const client = {
+        options: { parsers: {}, serializers: {} },
+        unsafe(statement: string, parameters: unknown[]) {
+            assert.match(statement, /from stash.merchant_logo/);
+            assert.equal(typeof parameters[0], "string");
+            calls++;
+            const result = Promise.resolve().then(() => {
+                if (failed) throw new Error("private detail");
+                return value ? [{ data: value }] : [];
+            });
+            return Object.assign(result, { cancel() {} });
         },
-    });
+    } as unknown as postgres.Sql;
+    const db = drizzle({ client });
     return {
         read: createMerchantLogoReader(db),
         calls: () => calls,

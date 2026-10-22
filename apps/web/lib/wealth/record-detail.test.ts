@@ -1,10 +1,14 @@
 import type { IncomeState } from "@repo/database/income/types";
-import type { SupabaseClient } from "@repo/database/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    closeNativeFixtures,
+    type NativeCall,
+    nativeTableFixture,
+} from "@repo/database/tests/native-table-fixture";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: vi.fn(),
+    createDatabaseClient: vi.fn(),
 }));
 vi.mock("@repo/database/wealth/asset-options", () => ({
     readAssetLoanOptions: vi.fn(async () => []),
@@ -16,117 +20,31 @@ vi.mock("@repo/database/income/read", async (original) => ({
 }));
 const { readIncomeState } = await import("@repo/database/income/read");
 const { readRecord } = await import("@repo/database/records/read");
-const { createSupabaseServiceClient } = await import("@repo/database/server");
 
 type Row = Record<string, unknown>;
 let rows: Record<string, Row[]>;
-let calls: { table: string; column: string; value: unknown }[];
+let calls: NativeCall[];
 let databaseError: string | null;
 const testId = (value: number) => value.toString().padStart(26, "0");
 
-function client() {
-    return {
-        from(table: string) {
-            const filters: ((row: Row) => boolean)[] = [];
-            const embedded = new Map<string, unknown>();
-            let from = 0,
-                to = Number.POSITIVE_INFINITY;
-            const value = (row: Row, column: string) =>
-                column
-                    .split(".")
-                    .reduce<unknown>(
-                        (result, key) =>
-                            result && typeof result === "object"
-                                ? (result as Row)[key]
-                                : undefined,
-                        row,
-                    );
-            const result = () => ({
-                data: (rows[table] ?? [])
-                    .filter((row) => filters.every((filter) => filter(row)))
-                    .slice(from, to + 1),
-                error: databaseError ? { code: databaseError } : null,
-                count: (rows[table] ?? []).filter((row) =>
-                    filters.every((filter) => filter(row)),
-                ).length,
-            });
-            const query = {
-                select: () => query,
-                eq(column: string, expected: unknown) {
-                    calls.push({ table, column, value: expected });
-                    if (column.startsWith("employment.")) {
-                        embedded.set(column, expected);
-                        return query;
-                    }
-                    filters.push((row) => value(row, column) === expected);
-                    return query;
-                },
-                is(column: string, expected: unknown) {
-                    if (column.startsWith("employment.")) {
-                        embedded.set(column, expected);
-                        return query;
-                    }
-                    filters.push((row) => value(row, column) === expected);
-                    return query;
-                },
-                or(condition: string) {
-                    const owner = JSON.parse(
-                        condition.slice("user.eq.".length).split(",")[0],
-                    ) as string;
-                    filters.push(
-                        (row) =>
-                            row.user === owner ||
-                            (row.user === null &&
-                                (!condition.includes(
-                                    "employment.not.is.null",
-                                ) ||
-                                    (rows.employment ?? []).some(
-                                        (job) =>
-                                            job.employer === row.id &&
-                                            job.user ===
-                                                embedded.get(
-                                                    "employment.user",
-                                                ) &&
-                                            job.deleted_at ===
-                                                embedded.get(
-                                                    "employment.deleted_at",
-                                                ),
-                                    ))),
-                    );
-                    return query;
-                },
-                order: () => query,
-                limit(limit: number) {
-                    to = limit - 1;
-                    return query;
-                },
-                range(start: number, end: number) {
-                    from = start;
-                    to = end;
-                    return query;
-                },
-                abortSignal: () => query,
-                async maybeSingle() {
-                    const r = result();
-                    return { ...r, data: r.data[0] ?? null };
-                },
-                // biome-ignore lint/suspicious/noThenProperty: Supabase query builders are awaitable.
-                then(
-                    resolve: (response: ReturnType<typeof result>) => unknown,
-                ) {
-                    return Promise.resolve(result()).then(resolve);
-                },
-            };
-            return query;
-        },
-    } as unknown as SupabaseClient;
+async function client() {
+    const fixture = await nativeTableFixture(rows);
+    calls = fixture.calls;
+    if (databaseError) {
+        const error = Object.assign(new Error(`database_${databaseError}`), {
+            code: databaseError,
+        });
+        vi.spyOn(fixture.db.$client, "unsafe").mockImplementation(() => {
+            throw error;
+        });
+    }
+    return fixture.db;
 }
 
 beforeEach(() => {
     rows = {};
     calls = [];
     databaseError = null;
-    vi.mocked(createSupabaseServiceClient).mockResolvedValue(client());
 });
 
 describe("direct financial record lookup", () => {
@@ -174,7 +92,12 @@ describe("direct financial record lookup", () => {
                 ]),
             ) as IncomeState["pagination"],
         });
-        const detail = await readRecord("owner", "rental", testId(1), client());
+        const detail = await readRecord(
+            "owner",
+            "rental",
+            testId(1),
+            await client(),
+        );
         expect(detail).toMatchObject({
             kind: "rental",
             record: {
@@ -185,7 +108,7 @@ describe("direct financial record lookup", () => {
         });
         rows.property[0].user = "someone-else";
         await expect(
-            readRecord("owner", "rental", testId(1), client()),
+            readRecord("owner", "rental", testId(1), await client()),
         ).rejects.toMatchObject({ status: 404 });
     });
     it("finds an owned property beyond a collection's first page by its actual ID", async () => {
@@ -204,22 +127,18 @@ describe("direct financial record lookup", () => {
             "owner",
             "property",
             testId(249),
-            client(),
+            await client(),
         );
         expect(detail).toMatchObject({
             kind: "property",
             record: { id: testId(249), name: "Property 249" },
         });
-        expect(calls).toContainEqual({
-            table: "property",
-            column: "id",
-            value: testId(249),
-        });
-        expect(calls).toContainEqual({
-            table: "property",
-            column: "user",
-            value: "owner",
-        });
+        expect(
+            calls.find((call) => call.table === "property")?.params,
+        ).toContain(testId(249));
+        expect(
+            calls.find((call) => call.table === "property")?.params,
+        ).toContain("owner");
     });
 
     it.each([
@@ -245,10 +164,10 @@ describe("direct financial record lookup", () => {
             },
         ];
         await expect(
-            readRecord("owner", kind, testId(300), client()),
+            readRecord("owner", kind, testId(300), await client()),
         ).rejects.toMatchObject({ status: 404 });
         await expect(
-            readRecord("owner", kind, testId(301), client()),
+            readRecord("owner", kind, testId(301), await client()),
         ).rejects.toMatchObject({ status: 404 });
     });
 
@@ -267,7 +186,7 @@ describe("direct financial record lookup", () => {
             { id: testId(302), user: "owner", deleted_at: "2026-10-01" },
         ];
         await expect(
-            readRecord("owner", kind, testId(302), client()),
+            readRecord("owner", kind, testId(302), await client()),
         ).rejects.toMatchObject({ status: 404 });
     });
 
@@ -281,7 +200,7 @@ describe("direct financial record lookup", () => {
             },
         ];
         await expect(
-            readRecord("owner", "employer", testId(303), client()),
+            readRecord("owner", "employer", testId(303), await client()),
         ).rejects.toMatchObject({ status: 404 });
         rows.employment = [
             {
@@ -292,7 +211,7 @@ describe("direct financial record lookup", () => {
             },
         ];
         await expect(
-            readRecord("owner", "employer", testId(303), client()),
+            readRecord("owner", "employer", testId(303), await client()),
         ).resolves.toMatchObject({
             record: { id: testId(303), legalName: "Employer" },
         });
@@ -312,24 +231,22 @@ describe("direct financial record lookup", () => {
             },
         ];
         await expect(
-            readRecord("owner", "account", testId(305), client()),
+            readRecord("owner", "account", testId(305), await client()),
         ).resolves.toMatchObject({
             record: { id: testId(305), name: "Credit Card" },
         });
-        expect(calls).toContainEqual({
-            table: "redbark_account",
-            column: "id",
-            value: testId(305),
-        });
+        expect(
+            calls.find((call) => call.table === "redbark_account")?.params,
+        ).toContain(testId(305));
         await expect(
-            readRecord("other", "account", testId(305), client()),
+            readRecord("other", "account", testId(305), await client()),
         ).rejects.toMatchObject({ status: 404 });
         rows.redbark_account.push({
             ...rows.redbark_account[0],
             user_redbark_id: testId(306),
         });
         await expect(
-            readRecord("owner", "account", testId(305), client()),
+            readRecord("owner", "account", testId(305), await client()),
         ).rejects.toMatchObject({ status: 404 });
     });
 
@@ -337,7 +254,7 @@ describe("direct financial record lookup", () => {
         "rejects malformed IDs before querying: %s",
         async (id) => {
             await expect(
-                readRecord("owner", "goal", id, client()),
+                readRecord("owner", "goal", id, await client()),
             ).rejects.toMatchObject({ status: 404 });
             expect(calls).toHaveLength(0);
         },
@@ -346,11 +263,13 @@ describe("direct financial record lookup", () => {
     it("treats malformed database IDs as unavailable, but preserves service failures", async () => {
         databaseError = "22P02";
         await expect(
-            readRecord("owner", "goal", "bad-uuid", client()),
+            readRecord("owner", "goal", "bad-uuid", await client()),
         ).rejects.toMatchObject({ status: 404 });
         databaseError = "57014";
         await expect(
-            readRecord("owner", "goal", testId(307), client()),
+            readRecord("owner", "goal", testId(307), await client()),
         ).rejects.toThrow("database_57014");
     });
 });
+
+afterEach(closeNativeFixtures);

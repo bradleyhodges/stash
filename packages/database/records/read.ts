@@ -1,6 +1,6 @@
 import "server-only";
 import { readBudgetPlan } from "../budget/read";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import { readBankAccounts } from "../wealth/accounts";
 import { readAssetLoanOptions } from "../wealth/asset-options";
 import {
@@ -20,7 +20,7 @@ export async function readRecord(
     user: string,
     kind: RecordKind,
     id: string,
-    client?: SupabaseClient,
+    client?: DatabaseClient,
 ): Promise<RecordDetail> {
     if (
         !id.trim() ||
@@ -30,7 +30,7 @@ export async function readRecord(
         [...id].some((character) => character.charCodeAt(0) < 32)
     )
         unavailable();
-    const db = client ?? (await createSupabaseServiceClient());
+    const db = client ?? (await createDatabaseClient());
     switch (kind) {
         case "account": {
             const accounts = await readBankAccounts(user, db, id);

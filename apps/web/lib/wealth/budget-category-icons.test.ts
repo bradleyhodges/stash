@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@repo/database/server";
+import type { DatabaseClient } from "@repo/database/drizzle/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,13 +16,16 @@ describe("budget category icons", () => {
         ["IconCar", "car"],
         [" IconUmbrella ", "umbrella"],
         ["IconHomeFilled", "home-filled"],
-    ])("renders the installed %s component as a decorative SVG", (name, icon) => {
-        const svg = renderToStaticMarkup(renderCategoryIcon(name, null));
-        expect(svg).toContain(`tabler-icon-${icon}`);
-        expect(svg).toContain('aria-hidden="true"');
-        expect(svg).toContain('focusable="false"');
-        expect(svg).toContain('width="18"');
-    });
+    ])(
+        "renders the installed %s component as a decorative SVG",
+        (name, icon) => {
+            const svg = renderToStaticMarkup(renderCategoryIcon(name, null));
+            expect(svg).toContain(`tabler-icon-${icon}`);
+            expect(svg).toContain('aria-hidden="true"');
+            expect(svg).toContain('focusable="false"');
+            expect(svg).toContain('width="18"');
+        },
+    );
 
     it.each([
         null,
@@ -44,7 +47,7 @@ describe("budget category icons", () => {
             { name: "Missing", tablerIcon: null },
             { name: "Invalid", tablerIcon: "not-an-icon" },
         ]);
-        const db = {} as SupabaseClient;
+        const db = {} as DatabaseClient;
         const icons = await readBudgetCategoryIcons("owner", undefined, db);
         expect(catalogue).toHaveBeenCalledWith("owner", db, undefined);
         expect(Object.keys(icons)).toEqual([

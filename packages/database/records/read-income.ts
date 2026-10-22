@@ -1,3 +1,5 @@
+import { queryRecordResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { readIncomeDetailChoices } from "../income/detail-choices";
 import { propertyDto } from "../income/dto";
@@ -9,22 +11,22 @@ import {
     stripeDto,
 } from "../income/read";
 import { queryData, queryTimeout } from "../query";
-import type { SupabaseClient } from "../server";
+import type { DatabaseClient } from "../server";
 import { ownedRecord, unavailable } from "./owned";
 import type { RecordDetail } from "./types";
 
-async function employer(db: SupabaseClient, user: string, id: string) {
+async function employer(db: DatabaseClient, user: string, id: string) {
     const row = queryData(
-        await incomeEmployersQuery(db, user)
-            .eq("id", id)
-            .abortSignal(queryTimeout())
-            .maybeSingle(),
+        await incomeEmployersQuery(db, user, {
+            ids: [id],
+            signal: queryTimeout(),
+        }),
     );
-    return row ? employerDto(row) : null;
+    return row?.[0] ? employerDto(row[0]) : null;
 }
 
 export async function readIncomeRecord(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     kind: "employment" | "rental" | "employer" | "stripe",
     id: string,
@@ -70,14 +72,11 @@ export async function readIncomeRecord(
     const row = await ownedRecord(db, "rental_income", user, id);
     const [state, property] = await Promise.all([
         readIncomeDetailChoices(db, user, kind, row.linked_account),
-        db
-            .from("property")
-            .select("id,name,currency")
-            .eq("user", user)
-            .eq("id", row.property_id)
-            .abortSignal(queryTimeout())
-            .maybeSingle()
-            .then((result) => queryData(result) ?? unavailable()),
+        queryRecordResult<Pick<Tables<"property">, "id" | "name" | "currency">>(
+            db,
+            sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency" from stash."property" t  where t."user" = ${user} and t."id" = ${row.property_id} limit ${2} offset ${0}) q`,
+            queryTimeout(),
+        ).then((result) => queryData(result) ?? unavailable()),
     ]);
     const record = rentalDto(row, property.name ?? "Property");
     return {

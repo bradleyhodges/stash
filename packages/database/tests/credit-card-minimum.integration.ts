@@ -26,7 +26,7 @@ async function main() {
             const user = randomUUID(),
                 other = randomUUID();
             for (const id of [user, other])
-                await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
             const liability = {
                 name: "Fixture card",
                 type: "credit",
@@ -53,7 +53,7 @@ async function main() {
                 (
                     await sql<
                         { row: Tables<"liability"> }[]
-                    >`select to_jsonb(l) as row from public.liability l where id=${created.id} and "user"=${user}`
+                    >`select to_jsonb(l) as row from stash.liability l where id=${created.id} and "user"=${user}`
                 )[0].row;
             const stored = await read();
             assert.equal(stored.credit_minimum_percentage, 3);
@@ -125,7 +125,7 @@ async function main() {
                 () =>
                     sql.savepoint(
                         (tx) =>
-                            tx`update public.liability set credit_minimum_percentage=101 where id=${created.id}`,
+                            tx`update stash.liability set credit_minimum_percentage=101 where id=${created.id}`,
                     ),
                 /liability_credit_minimum_rule/,
             );
@@ -133,7 +133,7 @@ async function main() {
                 () =>
                     sql.savepoint(
                         (tx) =>
-                            tx`update public.liability set wealth_frequency=null where id=${created.id}`,
+                            tx`update stash.liability set wealth_frequency=null where id=${created.id}`,
                     ),
                 /liability_credit_minimum_rule/,
             );

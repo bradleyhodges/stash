@@ -29,12 +29,12 @@ async function source(sql: Transaction, user: string, key: string) {
     const row = requireRow(
         await sql<
             { currency: string; direction?: string }[]
-        >`select ${sql(currency)} as currency${kind === "budget" ? sql`,direction` : sql``} from public.${sql(table)} where id=${id} and "user"=${user} and deleted_at is null`,
+        >`select ${sql(currency)} as currency${kind === "budget" ? sql`,direction` : sql``} from stash.${sql(table)} where id=${id} and "user"=${user} and deleted_at is null`,
         "This source is no longer available",
     );
     if (kind === "rental")
         requireRow(
-            await sql`select r.id from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r.id=${id} and r."user"=${user}`,
+            await sql`select r.id from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r.id=${id} and r."user"=${user}`,
             "This rental property is no longer available",
         );
     return {
@@ -58,7 +58,7 @@ async function account(
     // Match readBankAccounts and liability linking: Redbark currencies may be lowercase.
     const [row] = await sql<
         { currency: string }[]
-    >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from public.redbark_account a join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a.id=${id} and a."user"=${user} and a.deleted_at is null`;
+    >`select upper(coalesce(b.currency,a.currency,'UNKNOWN')) as currency from stash.redbark_account a join stash.user_redbark u on u.id=a.user_redbark_id and u."user"=${user} left join stash.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null where a.id=${id} and a."user"=${user} and a.deleted_at is null`;
     if (!row || row.currency !== currency)
         throw new DomainError(
             "Choose an available account in the same currency",
@@ -78,8 +78,8 @@ async function dispatch(
             if (income.direction !== "income" || income.currency !== "AUD")
                 throw new DomainError("Choose an available AUD income source");
         }
-        await sql`insert into public.budget_editor_state("user") values(${user}) on conflict("user") do nothing`;
-        await sql`update public.budget_editor_state set
+        await sql`insert into stash.budget_editor_state("user") values(${user}) on conflict("user") do nothing`;
+        await sql`update stash.budget_editor_state set
             visible_columns=coalesce(${command.visibleColumns ?? null}::text[],visible_columns),
             show_category_totals=coalesce(${command.showCategoryTotals ?? null},show_category_totals),
             show_cents=coalesce(${command.showCents ?? null},show_cents),
@@ -125,19 +125,19 @@ async function dispatch(
         const payees = await resolvePayeesInTransaction(sql, user, [a]);
         const payee = payees.get(a.sourceKey);
         if (!payee) throw new DomainError("Choose an available payee");
-        await sql`insert into public.budget_assignment ${sql({ user, source_key: a.sourceKey, category: a.category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: a.accountId, funding_source_key: a.fundingSourceKey })} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,payee_id=excluded.payee_id,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,updated_at=now()`;
+        await sql`insert into stash.budget_assignment ${sql({ user, source_key: a.sourceKey, category: a.category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: a.accountId, funding_source_key: a.fundingSourceKey })} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,payee_id=excluded.payee_id,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,updated_at=now()`;
         return a.sourceKey;
     }
     if (command.action === "allocation.archive")
         return requireRow(
             await sql<
                 { id: string }[]
-            >`update public.budget_allocation set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
+            >`update stash.budget_allocation set deleted_at=now() where id=${command.id} and "user"=${user} and deleted_at is null returning id`,
         ).id;
     const a = command.allocation;
     const existing = await sql<
         { user: string; deleted_at: string | null }[]
-    >`select "user",deleted_at from public.budget_allocation where id=${a.id}`;
+    >`select "user",deleted_at from stash.budget_allocation where id=${a.id}`;
     if (
         existing.length &&
         (existing[0].user !== user || existing[0].deleted_at)
@@ -146,13 +146,13 @@ async function dispatch(
     await account(sql, user, a.accountId, "AUD");
     if (a.goalId)
         requireRow(
-            await sql`select id from public.wealth_goal where id=${a.goalId} and "user"=${user} and currency='AUD' and deleted_at is null`,
+            await sql`select id from stash.wealth_goal where id=${a.goalId} and "user"=${user} and currency='AUD' and deleted_at is null`,
             "Choose an active goal in AUD",
         );
     if (
         a.preset !== "custom" &&
         (
-            await sql`select id from public.budget_allocation where "user"=${user} and preset=${a.preset} and id<>${a.id} and deleted_at is null`
+            await sql`select id from stash.budget_allocation where "user"=${user} and preset=${a.preset} and id<>${a.id} and deleted_at is null`
         ).length
     )
         throw new DomainError(
@@ -161,7 +161,7 @@ async function dispatch(
     if (
         a.goalId &&
         (
-            await sql`select id from public.budget_allocation where "user"=${user} and goal_id=${a.goalId} and id<>${a.id} and deleted_at is null`
+            await sql`select id from stash.budget_allocation where "user"=${user} and goal_id=${a.goalId} and id<>${a.id} and deleted_at is null`
         ).length
     )
         throw new DomainError("This goal already has a budget allocation");
@@ -169,7 +169,7 @@ async function dispatch(
         a.mode === "remainder" &&
         a.enabled &&
         (
-            await sql`select id from public.budget_allocation where "user"=${user} and mode='remainder' and enabled and id<>${a.id} and deleted_at is null`
+            await sql`select id from stash.budget_allocation where "user"=${user} and mode='remainder' and enabled and id<>${a.id} and deleted_at is null`
         ).length
     )
         throw new DomainError(
@@ -184,7 +184,7 @@ async function dispatch(
         goal_id: a.goalId,
         enabled: a.enabled,
     };
-    await sql`insert into public.budget_allocation ${sql({ id: a.id, user, ...values })} on conflict(id) do update set ${sql(values)},updated_at=now() where budget_allocation."user"=${user}`;
+    await sql`insert into stash.budget_allocation ${sql({ id: a.id, user, ...values })} on conflict(id) do update set ${sql(values)},updated_at=now() where budget_allocation."user"=${user}`;
     return a.id;
 }
 /** Owner locking and the existing request ledger make duplicate form submits safe across domains. */
@@ -197,7 +197,7 @@ export async function writeBudgetPlanInTransaction(
     const body = sql.json(JSON.parse(JSON.stringify(command)));
     const [previous] = await sql<
         { matches: boolean; result: BudgetPlanResult }[]
-    >`select command=${body} as matches,result from public.wealth_request where "user"=${user} and request_id=${command.requestId}`;
+    >`select command=${body} as matches,result from stash.wealth_request where "user"=${user} and request_id=${command.requestId}`;
     if (previous) {
         if (!previous.matches)
             throw new DomainError(
@@ -207,7 +207,7 @@ export async function writeBudgetPlanInTransaction(
     }
     const [rate] = await sql<
         { count: number }[]
-    >`select count(*)::int as count from public.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
+    >`select count(*)::int as count from stash.wealth_request where "user"=${user} and created_at>now()-interval '1 minute'`;
     if (rate.count >= 60)
         throw new DomainError("Too many updates; try again in a minute", 429);
     const saved = await dispatch(sql, user, command);
@@ -215,7 +215,7 @@ export async function writeBudgetPlanInTransaction(
         typeof saved === "string"
             ? { success: true as const, id: saved }
             : saved;
-    await sql`insert into public.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+    await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
     return result;
 }
 export async function writeBudgetPlan(user: string, input: BudgetPlanCommand) {

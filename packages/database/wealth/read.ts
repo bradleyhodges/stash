@@ -1,25 +1,20 @@
+import { queryRecordResult, queryResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { collectRows, pageRows, queryData, queryTimeout } from "../query";
 import { toPublicId } from "../records/identifiers";
 import { recordHref, recordLink } from "../records/links";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import { readBankAccounts } from "./accounts";
 import { creditCardMinimum } from "./credit-card-minimum";
 import { resolveLoanTerms } from "./loan-terms";
-import {
-    HOLDING_COLUMNS,
-    type HoldingRow,
-    LIABILITY_COLUMNS,
-    type LiabilityRow,
-    OTHER_ASSET_COLUMNS,
-    type OtherAssetRow,
-    PROPERTY_COLUMNS,
-    type PropertyRow,
-    SUPER_ACCOUNT_COLUMNS,
-    type SuperAccountRow,
-    VEHICLE_COLUMNS,
-    VEHICLE_SUMMARY_COLUMNS,
-    type VehicleRow,
+import type {
+    HoldingRow,
+    LiabilityRow,
+    OtherAssetRow,
+    PropertyRow,
+    SuperAccountRow,
+    VehicleRow,
 } from "./rows";
 import type { WealthReadScope } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-details";
@@ -242,77 +237,210 @@ export function liabilityDto(
 /** Complete bounded portfolio inputs are shared by the dashboard and daily snapshots. */
 export async function readPortfolio(
     userId: string,
-    db: SupabaseClient,
+    db: DatabaseClient,
     { includeVehicleImages = true }: { includeVehicleImages?: boolean } = {},
 ) {
     const [properties, vehicles, others, debts, accounts, holdings, supers] =
         await Promise.all([
             collectRows((a, b) =>
-                db
-                    .from("property")
-                    .select(PROPERTY_COLUMNS)
-                    .eq("user", userId)
-                    .order("id", { ascending: false })
-                    .range(a, b)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"property">,
+                        | "id"
+                        | "deleted_at"
+                        | "loan1_linked_liability"
+                        | "loan2_linked_liability"
+                        | "loan3_linked_liability"
+                        | "loan4_linked_liability"
+                        | "name"
+                        | "currency"
+                        | "wealth_purchase_value"
+                        | "purchase_value"
+                        | "wealth_current_value"
+                        | "current_value"
+                        | "valuation_date"
+                        | "is_primary_residence"
+                        | "cover_photo_path"
+                        | "address_line_1"
+                        | "address_line_2"
+                        | "address_city"
+                        | "address_state"
+                        | "address_postcode"
+                        | "move_in_date"
+                        | "move_out_date"
+                        | "au_realestate_property_id"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan1_linked_liability", t."loan2_linked_liability", t."loan3_linked_liability", t."loan4_linked_liability", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."is_primary_residence", t."cover_photo_path", t."address_line_1", t."address_line_2", t."address_city", t."address_state", t."address_postcode", t."move_in_date", t."move_out_date", t."au_realestate_property_id" from stash."property" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    queryTimeout(),
+                ),
             ),
             includeVehicleImages
                 ? collectRows((a, b) =>
-                      db
-                          .from("vehicle")
-                          .select(VEHICLE_COLUMNS)
-                          .eq("user", userId)
-                          .order("id", { ascending: false })
-                          .range(a, b)
-                          .abortSignal(queryTimeout()),
+                      queryResult<
+                          Pick<
+                              Tables<"vehicle">,
+                              | "id"
+                              | "deleted_at"
+                              | "loan_linked_liability"
+                              | "registration_linked_budget"
+                              | "insurance_linked_budget"
+                              | "servicing_linked_budget"
+                              | "name"
+                              | "currency"
+                              | "wealth_purchase_value"
+                              | "purchase_value"
+                              | "wealth_current_value"
+                              | "current_value"
+                              | "valuation_date"
+                              | "make"
+                              | "model"
+                              | "model_year"
+                              | "build_year"
+                              | "colour"
+                              | "vin"
+                              | "registration_number"
+                              | "registration_state"
+                              | "garaging_state"
+                              | "average_annual_kms"
+                              | "added_value_accessories"
+                              | "condition"
+                              | "image"
+                          >
+                      >(
+                          db,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan_linked_liability", t."registration_linked_budget", t."insurance_linked_budget", t."servicing_linked_budget", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."make", t."model", t."model_year", t."build_year", t."colour", t."vin", t."registration_number", t."registration_state", t."garaging_state", t."average_annual_kms", t."added_value_accessories", t."condition", t."image" from stash."vehicle" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                          queryTimeout(),
+                      ),
                   )
                 : collectRows((a, b) =>
-                      db
-                          .from("vehicle")
-                          .select(VEHICLE_SUMMARY_COLUMNS)
-                          .eq("user", userId)
-                          .order("id", { ascending: false })
-                          .range(a, b)
-                          .abortSignal(queryTimeout()),
+                      queryResult<
+                          Pick<
+                              Tables<"vehicle">,
+                              | "id"
+                              | "deleted_at"
+                              | "loan_linked_liability"
+                              | "registration_linked_budget"
+                              | "insurance_linked_budget"
+                              | "servicing_linked_budget"
+                              | "name"
+                              | "currency"
+                              | "wealth_purchase_value"
+                              | "purchase_value"
+                              | "wealth_current_value"
+                              | "current_value"
+                              | "valuation_date"
+                              | "make"
+                              | "model"
+                              | "model_year"
+                              | "build_year"
+                              | "colour"
+                              | "vin"
+                              | "registration_number"
+                              | "registration_state"
+                              | "garaging_state"
+                              | "average_annual_kms"
+                              | "added_value_accessories"
+                              | "condition"
+                          >
+                      >(
+                          db,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."loan_linked_liability", t."registration_linked_budget", t."insurance_linked_budget", t."servicing_linked_budget", t."name", t."currency", t."wealth_purchase_value", t."purchase_value", t."wealth_current_value", t."current_value", t."valuation_date", t."make", t."model", t."model_year", t."build_year", t."colour", t."vin", t."registration_number", t."registration_state", t."garaging_state", t."average_annual_kms", t."added_value_accessories", t."condition" from stash."vehicle" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                          queryTimeout(),
+                      ),
                   ).then((rows) =>
                       rows.map((row) => ({ ...row, image: null })),
                   ),
             collectRows((a, b) =>
-                db
-                    .from("other_asset")
-                    .select(OTHER_ASSET_COLUMNS)
-                    .eq("user", userId)
-                    .order("id", { ascending: false })
-                    .range(a, b)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"other_asset">,
+                        | "id"
+                        | "deleted_at"
+                        | "linked_liability"
+                        | "name"
+                        | "currency"
+                        | "purchase_value"
+                        | "current_value"
+                        | "valuation_date"
+                        | "asset_type"
+                        | "quantity_grams"
+                        | "metal_price_id"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."linked_liability", t."name", t."currency", t."purchase_value", t."current_value", t."valuation_date", t."asset_type", t."quantity_grams", t."metal_price_id" from stash."other_asset" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    queryTimeout(),
+                ),
             ),
             collectRows((a, b) =>
-                db
-                    .from("liability")
-                    .select(LIABILITY_COLUMNS)
-                    .eq("user", userId)
-                    .order("id", { ascending: false })
-                    .range(a, b)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"liability">,
+                        | "id"
+                        | "deleted_at"
+                        | "name"
+                        | "linked_account"
+                        | "current_balance"
+                        | "start_balance"
+                        | "credit_minimum_percentage"
+                        | "wealth_type"
+                        | "type"
+                        | "synced_fields"
+                        | "currency"
+                        | "wealth_start_balance"
+                        | "wealth_interest_rate"
+                        | "interest_rate_annum"
+                        | "start_date"
+                        | "end_date"
+                        | "repayment_type"
+                        | "rate_type"
+                        | "next_payment_date"
+                        | "wealth_minimum_payment"
+                        | "min_payment_amount"
+                        | "credit_minimum_floor"
+                        | "wealth_frequency"
+                        | "min_payment_freq"
+                        | "balance_source"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."name", t."linked_account", t."current_balance", t."start_balance", t."credit_minimum_percentage", t."wealth_type", t."type", t."synced_fields", t."currency", t."wealth_start_balance", t."wealth_interest_rate", t."interest_rate_annum", t."start_date", t."end_date", t."repayment_type", t."rate_type", t."next_payment_date", t."wealth_minimum_payment", t."min_payment_amount", t."credit_minimum_floor", t."wealth_frequency", t."min_payment_freq", t."balance_source" from stash."liability" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    queryTimeout(),
+                ),
             ),
             readBankAccounts(userId, db),
             collectRows((a, b) =>
-                db
-                    .from("holding")
-                    .select(HOLDING_COLUMNS)
-                    .eq("user", userId)
-                    .order("id", { ascending: false })
-                    .range(a, b)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"holding">,
+                        | "id"
+                        | "symbol"
+                        | "name"
+                        | "type"
+                        | "currency"
+                        | "units"
+                        | "current_price"
+                        | "price_date"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."symbol", t."name", t."type", t."currency", t."units", t."current_price", t."price_date" from stash."holding" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    queryTimeout(),
+                ),
             ),
             collectRows((a, b) =>
-                db
-                    .from("super_account")
-                    .select(SUPER_ACCOUNT_COLUMNS)
-                    .eq("user", userId)
-                    .order("id", { ascending: false })
-                    .range(a, b)
-                    .abortSignal(queryTimeout()),
+                queryResult<
+                    Pick<
+                        Tables<"super_account">,
+                        "id" | "name" | "currency" | "balance" | "balance_date"
+                    >
+                >(
+                    db,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."currency", t."balance", t."balance_date" from stash."super_account" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    queryTimeout(),
+                ),
             ),
         ]);
     return portfolioFromRows(
@@ -384,7 +512,7 @@ export async function readWealth(
     limit = 100,
     scope: WealthReadScope = "all",
 ): Promise<WealthState> {
-    const db = await createSupabaseServiceClient();
+    const db = await createDatabaseClient();
     const from = (page - 1) * limit,
         to = page * limit - 1;
     const emptyCollection: { data: never[]; count: number; error: null } = {
@@ -408,105 +536,156 @@ export async function readWealth(
             includeVehicleImages: scope === "all" || scope === "vehicles",
         }),
         scope === "all"
-            ? db
-                  .from("budget")
-                  .select(
-                      "id,name,direction,amount,currency,frequency,next_due",
-                      { count: "exact" },
-                  )
-                  .eq("user", userId)
-                  .is("deleted_at", null)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"budget">,
+                      | "id"
+                      | "name"
+                      | "direction"
+                      | "amount"
+                      | "currency"
+                      | "frequency"
+                      | "next_due"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due" from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "goals"
-            ? db
-                  .from("wealth_goal")
-                  .select(
-                      "id,name,currency,target_amount,saved_amount,target_date",
-                      { count: "exact" },
-                  )
-                  .eq("user", userId)
-                  .is("deleted_at", null)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"wealth_goal">,
+                      | "id"
+                      | "name"
+                      | "currency"
+                      | "target_amount"
+                      | "saved_amount"
+                      | "target_date"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_goal" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."currency", t."target_amount", t."saved_amount", t."target_date" from stash."wealth_goal" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "investments"
-            ? db
-                  .from("trade")
-                  .select("id,holding_id,side,units,price,fees,date", {
-                      count: "exact",
-                  })
-                  .eq("user", userId)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"trade">,
+                      | "id"
+                      | "holding_id"
+                      | "side"
+                      | "units"
+                      | "price"
+                      | "fees"
+                      | "date"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."trade" t  where t."user" = ${userId}) as count from (select t."id", t."holding_id", t."side", t."units", t."price", t."fees", t."date" from stash."trade" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "investments"
-            ? db
-                  .from("dividend")
-                  .select("id,holding_id,amount,franking,withheld,date", {
-                      count: "exact",
-                  })
-                  .eq("user", userId)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"dividend">,
+                      | "id"
+                      | "holding_id"
+                      | "amount"
+                      | "franking"
+                      | "withheld"
+                      | "date"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."dividend" t  where t."user" = ${userId}) as count from (select t."id", t."holding_id", t."amount", t."franking", t."withheld", t."date" from stash."dividend" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "super"
-            ? db
-                  .from("super_contribution")
-                  .select("id,account_id,type,amount,tax,date", {
-                      count: "exact",
-                  })
-                  .eq("user", userId)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"super_contribution">,
+                      "id" | "account_id" | "type" | "amount" | "tax" | "date"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."super_contribution" t  where t."user" = ${userId}) as count from (select t."id", t."account_id", t."type", t."amount", t."tax", t."date" from stash."super_contribution" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "history"
-            ? db
-                  .from("liability_payment")
-                  .select("id,liability_id,principal,interest,fees,date", {
-                      count: "exact",
-                  })
-                  .eq("user", userId)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"liability_payment">,
+                      | "id"
+                      | "liability_id"
+                      | "principal"
+                      | "interest"
+                      | "fees"
+                      | "date"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."liability_payment" t  where t."user" = ${userId}) as count from (select t."id", t."liability_id", t."principal", t."interest", t."fees", t."date" from stash."liability_payment" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "history"
-            ? db
-                  .from("asset_valuation")
-                  .select("id,asset_id,kind,value,date", { count: "exact" })
-                  .eq("user", userId)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"asset_valuation">,
+                      "id" | "asset_id" | "kind" | "value" | "date"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."asset_valuation" t  where t."user" = ${userId}) as count from (select t."id", t."asset_id", t."kind", t."value", t."date" from stash."asset_valuation" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "overview" || scope === "history"
-            ? db
-                  .from("wealth_snapshot")
-                  .select(
-                      "capture_kind,created_at,details,id,date,currency,assets,liabilities,super,excluded_currencies,incomplete",
-                      { count: "exact" },
-                  )
-                  .eq("user", userId)
-                  .order("id", { ascending: false })
-                  .range(from, to)
-                  .abortSignal(queryTimeout())
+            ? queryResult<
+                  Pick<
+                      Tables<"wealth_snapshot">,
+                      | "capture_kind"
+                      | "created_at"
+                      | "details"
+                      | "id"
+                      | "date"
+                      | "currency"
+                      | "assets"
+                      | "liabilities"
+                      | "super"
+                      | "excluded_currencies"
+                      | "incomplete"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."wealth_snapshot" t  where t."user" = ${userId}) as count from (select t."capture_kind", t."created_at", t."details", t."id", t."date", t."currency", t."assets", t."liabilities", t."super", t."excluded_currencies", t."incomplete" from stash."wealth_snapshot" t  where t."user" = ${userId} order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  queryTimeout(),
+              )
             : emptyCollection,
         scope === "all" || scope === "planning"
-            ? db
-                  .from("wealth_planning")
-                  .select(
-                      "annual_income,annual_expenses,retirement_age,current_age,expected_return,inflation,withdrawal_rate,include_super",
-                  )
-                  .eq("user", userId)
-                  .abortSignal(queryTimeout())
-                  .maybeSingle()
+            ? queryRecordResult<
+                  Pick<
+                      Tables<"wealth_planning">,
+                      | "annual_income"
+                      | "annual_expenses"
+                      | "retirement_age"
+                      | "current_age"
+                      | "expected_return"
+                      | "inflation"
+                      | "withdrawal_rate"
+                      | "include_super"
+                  >
+              >(
+                  db,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."annual_income", t."annual_expenses", t."retirement_age", t."current_age", t."expected_return", t."inflation", t."withdrawal_rate", t."include_super" from stash."wealth_planning" t  where t."user" = ${userId} limit ${2} offset ${0}) q`,
+                  queryTimeout(),
+              )
             : { data: null, error: null },
     ]);
     const assets = pageRows(portfolio.assets, page, limit),

@@ -17,14 +17,14 @@ async function main() {
     try {
         const users = await db<
             { id: string }[]
-        >`select id from public."User" order by id limit 10`;
+        >`select id from stash."user" order by id limit 10`;
         for (const user of users) {
             const plan = await readBudgetPlan(user.id, "2026-10-09");
             const owned = await db<{ source: string; id: string }[]>`
-                select 'budget' as source,id::text from public.budget where "user"=${user.id} and deleted_at is null
-                union all select 'employment',id::text from public.employment where "user"=${user.id} and deleted_at is null
-                union all select 'rental',r.id::text from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user.id} and p.deleted_at is null where r."user"=${user.id} and r.deleted_at is null
-                union all select 'liability',id::text from public.liability where "user"=${user.id} and deleted_at is null`;
+                select 'budget' as source,id::text from stash.budget where "user"=${user.id} and deleted_at is null
+                union all select 'employment',id::text from stash.employment where "user"=${user.id} and deleted_at is null
+                union all select 'rental',r.id::text from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user.id} and p.deleted_at is null where r."user"=${user.id} and r.deleted_at is null
+                union all select 'liability',id::text from stash.liability where "user"=${user.id} and deleted_at is null`;
             const ids = new Set(owned.map((row) => `${row.source}:${row.id}`));
             assert(
                 plan.entries.every((entry) => ids.has(entry.id)),
@@ -38,8 +38,8 @@ async function main() {
             const [expected] = await db<
                 { salary: number; rent: number }[]
             >`select
-                coalesce((select sum(net_pay * case pay_frequency when 'w' then 52 when '2w' then 26 when '4w' then 13 when 'm' then 12 when '2m' then 6 when 'x2m' then 24 end / 12) from public.employment where "user"=${user.id} and deleted_at is null and pay_currency='AUD' and status in ('employed','waiting_start') and start_date<='2026-10-09' and (end_date is null or end_date>='2026-10-09')),0)::float8 as salary,
-                coalesce((select sum(r.amount * case r.frequency when 'week' then 52 when 'fortnight' then 26 when 'month' then 12 when 'quarter' then 4 when 'year' then 1 end / 12) from public.rental_income r join public.property p on p.id=r.property_id and p."user"=${user.id} and p.deleted_at is null where r."user"=${user.id} and r.deleted_at is null and r.currency='AUD' and r.start_date<='2026-10-09' and (r.end_date is null or r.end_date>='2026-10-09')),0)::float8 as rent`;
+                coalesce((select sum(net_pay * case pay_frequency when 'w' then 52 when '2w' then 26 when '4w' then 13 when 'm' then 12 when '2m' then 6 when 'x2m' then 24 end / 12) from stash.employment where "user"=${user.id} and deleted_at is null and pay_currency='AUD' and status in ('employed','waiting_start') and start_date<='2026-10-09' and (end_date is null or end_date>='2026-10-09')),0)::float8 as salary,
+                coalesce((select sum(r.amount * case r.frequency when 'week' then 52 when 'fortnight' then 26 when 'month' then 12 when 'quarter' then 4 when 'year' then 1 end / 12) from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user.id} and p.deleted_at is null where r."user"=${user.id} and r.deleted_at is null and r.currency='AUD' and r.start_date<='2026-10-09' and (r.end_date is null or r.end_date>='2026-10-09')),0)::float8 as rent`;
             const total = (source: string) =>
                 plan.entries
                     .filter(
@@ -65,7 +65,7 @@ async function main() {
                 const user = `test-plan-${randomUUID()}`,
                     other = `test-plan-${randomUUID()}`;
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
                 const liability = {
                     name: "Fixture split",
                     type: "mortgage",
@@ -95,7 +95,7 @@ async function main() {
                 const readLoan = async () => {
                     const [row] = await sql<
                         { value: Tables<"liability"> }[]
-                    >`select to_jsonb(l) as value from public.liability l where id=${created.id}`;
+                    >`select to_jsonb(l) as value from stash.liability l where id=${created.id}`;
                     return liabilityDto(row.value, []);
                 };
                 assert.equal((await readLoan()).nextPaymentDate, "2026-10-16");
@@ -170,7 +170,7 @@ async function main() {
                 const readJob = async () => {
                     const [row] = await sql<
                         { value: Tables<"employment"> }[]
-                    >`select to_jsonb(e) as value from public.employment e where id=${job.id}`;
+                    >`select to_jsonb(e) as value from stash.employment e where id=${job.id}`;
                     return employmentDto(row.value, []);
                 };
                 assert.equal((await readJob()).nextPayDate, "2026-10-09");

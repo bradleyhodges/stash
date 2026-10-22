@@ -13,11 +13,11 @@ async function main() {
             const owner = randomUUID();
             const other = randomUUID();
             for (const user of [owner, other]) {
-                await sql`insert into public."User" (id,email,username) values (${user},${`${user}@example.invalid`},${user})`;
-                await sql`insert into public.user_preferences ("user",start_of_week) values (${user},1) on conflict ("user") do update set start_of_week=1`;
+                await sql`insert into stash."user" (id,email,username) values (${user},${`${user}@example.invalid`},${user})`;
+                await sql`insert into stash.user_preferences ("user",start_of_week) values (${user},1) on conflict ("user") do update set start_of_week=1`;
             }
             const [defaults] =
-                await sql`select use_historical_loan_rate_scenarios from public.user_preferences where "user"=${owner}`;
+                await sql`select use_historical_loan_rate_scenarios from stash.user_preferences where "user"=${owner}`;
             assert.equal(defaults.use_historical_loan_rate_scenarios, true);
             for (const value of [false, false, true]) {
                 assert.deepEqual(
@@ -27,19 +27,19 @@ async function main() {
                     { useHistoricalRateScenarios: value },
                 );
                 const [row] =
-                    await sql`select use_historical_loan_rate_scenarios,start_of_week from public.user_preferences where "user"=${owner}`;
+                    await sql`select use_historical_loan_rate_scenarios,start_of_week from stash.user_preferences where "user"=${owner}`;
                 assert.equal(row.use_historical_loan_rate_scenarios, value);
                 assert.equal(row.start_of_week, 1);
             }
             const [untouched] =
-                await sql`select use_historical_loan_rate_scenarios from public.user_preferences where "user"=${other}`;
+                await sql`select use_historical_loan_rate_scenarios from stash.user_preferences where "user"=${other}`;
             assert.equal(untouched.use_historical_loan_rate_scenarios, true);
-            await sql`delete from public.user_preferences where "user"=${owner}`;
+            await sql`delete from stash.user_preferences where "user"=${owner}`;
             await saveWealthPreferencesInTransaction(sql, owner, {
                 useHistoricalRateScenarios: false,
             });
             const [inserted] =
-                await sql`select use_historical_loan_rate_scenarios from public.user_preferences where "user"=${owner}`;
+                await sql`select use_historical_loan_rate_scenarios from stash.user_preferences where "user"=${owner}`;
             assert.equal(inserted.use_historical_loan_rate_scenarios, false);
             await assert.rejects(
                 saveWealthPreferencesInTransaction(sql, randomUUID(), {

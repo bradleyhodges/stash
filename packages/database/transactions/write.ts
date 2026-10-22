@@ -18,7 +18,7 @@ import type {
 /** Reject invented or retired categories at the write boundary, including direct API calls. */
 async function requireCategory(sql: Transaction, user: string, name: string) {
     requireRow(
-        await sql`select 1 where public.stash_transaction_category_available(${user},${name})`,
+        await sql`select 1 where stash.stash_transaction_category_available(${user},${name})`,
         "Choose an available category from the list",
     );
 }
@@ -35,12 +35,12 @@ export async function writeTransactionInTransaction(
     switch (command.action) {
         case "annotate": {
             requireRow(
-                await sql`select t.id from public.redbark_transaction t join public.user_redbark u on u.id=t.user_redbark_id join public.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id where u."user"=${user} and a."user"=${user} and a.deleted_at is null and t.user_redbark_id=${command.connectionId} and t.account_id=${command.accountId} and t.id=${command.transactionId} and t.deleted_at is null`,
+                await sql`select t.id from stash.redbark_transaction t join stash.user_redbark u on u.id=t.user_redbark_id join stash.redbark_account a on a.id=t.account_id and a.user_redbark_id=t.user_redbark_id where u."user"=${user} and a."user"=${user} and a.deleted_at is null and t.user_redbark_id=${command.connectionId} and t.account_id=${command.accountId} and t.id=${command.transactionId} and t.deleted_at is null`,
                 "Transaction is unavailable",
             );
             const [existing] = await sql<
                 { category: string }[]
-            >`select category from public.transaction_annotation where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
+            >`select category from stash.transaction_annotation where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
             if (existing?.category !== command.category)
                 await requireCategory(sql, user, command.category);
             if (command.budgetItemId) {
@@ -62,26 +62,26 @@ export async function writeTransactionInTransaction(
                         400,
                     );
                 requireRow(
-                    await sql`select id from public.budget where id=${command.budgetItemId} and "user"=${user} and deleted_at is null and direction='expense' and upper(currency)=${charge.currency}`,
+                    await sql`select id from stash.budget where id=${command.budgetItemId} and "user"=${user} and deleted_at is null and direction='expense' and upper(currency)=${charge.currency}`,
                     "Choose an available budget item in the transaction's currency",
                 );
             }
-            await sql`insert into public.transaction_annotation ${sql({ user, user_redbark_id: command.connectionId, account_id: command.accountId, transaction_id: command.transactionId, category: command.category, note: command.note, is_transfer: command.isTransfer })} on conflict("user",user_redbark_id,account_id,transaction_id) do update set category=excluded.category,note=excluded.note,is_transfer=excluded.is_transfer,updated_at=now()`;
+            await sql`insert into stash.transaction_annotation ${sql({ user, user_redbark_id: command.connectionId, account_id: command.accountId, transaction_id: command.transactionId, category: command.category, note: command.note, is_transfer: command.isTransfer })} on conflict("user",user_redbark_id,account_id,transaction_id) do update set category=excluded.category,note=excluded.note,is_transfer=excluded.is_transfer,updated_at=now()`;
             if (command.budgetItemId !== undefined || command.isTransfer)
-                await sql`update public.transaction_annotation set budget_id=${command.isTransfer ? null : (command.budgetItemId ?? null)} where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
+                await sql`update stash.transaction_annotation set budget_id=${command.isTransfer ? null : (command.budgetItemId ?? null)} where "user"=${user} and user_redbark_id=${command.connectionId} and account_id=${command.accountId} and transaction_id=${command.transactionId}`;
             break;
         }
         case "rule.save": {
             const r = command.rule;
             const [existing] = await sql<
                 { user: string; category: string }[]
-            >`select "user",category from public.transaction_rule where id=${r.id}`;
+            >`select "user",category from stash.transaction_rule where id=${r.id}`;
             if (existing && existing.user !== user)
                 throw new DomainError("Rule is unavailable");
             if (!existing) {
                 const [{ count }] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.transaction_rule where "user"=${user}`;
+                >`select count(*)::int as count from stash.transaction_rule where "user"=${user}`;
                 if (count >= 100)
                     throw new DomainError(
                         "Remove a transaction rule before adding another",
@@ -91,19 +91,19 @@ export async function writeTransactionInTransaction(
                 await requireCategory(sql, user, r.category);
             // The conflict predicate also fences a concurrent insert by a different owner.
             requireRow(
-                await sql`insert into public.transaction_rule ${sql({ id: r.id, user, name: r.name, pattern: r.pattern, conditions: sql.json(r.conditions), category: r.category, direction: r.direction, is_transfer: r.isTransfer, enabled: r.enabled })} on conflict(id) do update set name=excluded.name,pattern=excluded.pattern,conditions=excluded.conditions,category=excluded.category,direction=excluded.direction,is_transfer=excluded.is_transfer,enabled=excluded.enabled where transaction_rule."user"=${user} returning id`,
+                await sql`insert into stash.transaction_rule ${sql({ id: r.id, user, name: r.name, pattern: r.pattern, conditions: sql.json(r.conditions), category: r.category, direction: r.direction, is_transfer: r.isTransfer, enabled: r.enabled })} on conflict(id) do update set name=excluded.name,pattern=excluded.pattern,conditions=excluded.conditions,category=excluded.category,direction=excluded.direction,is_transfer=excluded.is_transfer,enabled=excluded.enabled where transaction_rule."user"=${user} returning id`,
                 "Rule is unavailable",
             );
             break;
         }
         case "rule.delete":
-            await sql`delete from public.transaction_rule where id=${command.id} and "user"=${user}`;
+            await sql`delete from stash.transaction_rule where id=${command.id} and "user"=${user}`;
             break;
         case "recurring.accept":
         case "recurring.dismiss": {
             if (
                 (
-                    await sql`select group_key from public.recurring_decision where "user"=${user} and group_key=${command.key}`
+                    await sql`select group_key from stash.recurring_decision where "user"=${user} and group_key=${command.key}`
                 ).length
             )
                 break;
@@ -114,7 +114,7 @@ export async function writeTransactionInTransaction(
             let budget: string | null = null;
             if (command.action === "recurring.accept")
                 budget = await createRecurringBudget(sql, user, suggestion);
-            await sql`insert into public.recurring_decision("user",group_key,decision,budget_id) values(${user},${command.key},${command.action === "recurring.accept" ? "accepted" : "dismissed"},${budget})`;
+            await sql`insert into stash.recurring_decision("user",group_key,decision,budget_id) values(${user},${command.key},${command.action === "recurring.accept" ? "accepted" : "dismissed"},${budget})`;
             break;
         }
     }

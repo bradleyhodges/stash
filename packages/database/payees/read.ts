@@ -1,6 +1,8 @@
+import { queryResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { queryData, queryTimeout } from "../query";
-import type { SupabaseClient } from "../server";
+import type { DatabaseClient } from "../server";
 import { inTransaction, type Transaction } from "../transaction";
 import { type PayeeListInput, payeeListSchema } from "./schemas";
 import type { PayeeList } from "./types";
@@ -25,7 +27,7 @@ export async function readPayeesInTransaction(
     const condition = sql`p."user"=${user}
             and (${status}='all' or (${status}='active' and p.archived_at is null) or (${status}='archived' and p.archived_at is not null)
                 or (${status}='unused' and p.archived_at is null and not exists (
-                    select 1 from public.budget_assignment a where a."user"=${user} and a.payee_id=p.id)))
+                    select 1 from stash.budget_assignment a where a."user"=${user} and a.payee_id=p.id)))
             and strpos(p.normalized_name,lower(btrim(regexp_replace(${search}, '[[:space:]]+', ' ', 'g'))))>0`;
     const rows = await sql<
         {
@@ -36,12 +38,12 @@ export async function readPayeesInTransaction(
         }[]
     >`
             select p.id,p.name,p.archived_at,
-                (select count(*)::int from public.budget_assignment a where a."user"=${user} and a.payee_id=p.id) as budget_item_count
-            from public.payee p where ${condition}
+                (select count(*)::int from stash.budget_assignment a where a."user"=${user} and a.payee_id=p.id) as budget_item_count
+            from stash.payee p where ${condition}
             order by p.normalized_name,p.id limit ${limit} offset ${(page - 1) * limit}`;
     const [count] = await sql<
         { total: number }[]
-    >`select count(*)::int as total from public.payee p where ${condition}`;
+    >`select count(*)::int as total from stash.payee p where ${condition}`;
     const total = count?.total ?? 0;
     return {
         payees: rows.map((row) => ({
@@ -56,7 +58,7 @@ export async function readPayeesInTransaction(
 
 /** Archived names remain available to existing linked budget items. */
 export async function readPayeeNames(
-    client: SupabaseClient,
+    client: DatabaseClient,
     user: string,
     ids: string[],
     signal?: AbortSignal,
@@ -75,13 +77,11 @@ export async function readPayeeNames(
         const results = await Promise.all(
             batches.map(async (batch) =>
                 queryData(
-                    await client
-                        .from("payee")
-                        .select("id,name")
-                        .eq("user", user)
-                        .in("id", batch)
-                        .limit(100)
-                        .abortSignal(queryTimeout(signal)),
+                    await queryResult<Pick<Tables<"payee">, "id" | "name">>(
+                        client,
+                        sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name" from stash."payee" t  where t."user" = ${user} and t."id" = any(${sql.param(batch)}) limit ${100} offset ${0}) q`,
+                        queryTimeout(signal),
+                    ),
                 ),
             ),
         );

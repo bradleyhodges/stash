@@ -37,13 +37,13 @@ async function main() {
                     if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
                     if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
                 end $roles$;
-                create table public."User" (id text primary key);
-                create table public.user_redbark(id text primary key, "user" text);
-                create table public.redbark_account(id text, user_redbark_id text, "user" text, deleted_at timestamptz);
-                create table public.redbark_transaction(id text, account_id text, user_redbark_id text, deleted_at timestamptz);
-                create table public.wealth_budget(id text primary key);
-                create table public.budget_editor_state("user" text primary key,revision text default 'initial',category_order text[] default '{}',item_order text[] default '{}',visible_columns text[] default '{monthly,weekly}',updated_at timestamptz,check(cardinality(category_order)<=100 and cardinality(item_order)<=1000));
-                alter table public.budget_editor_state add constraint budget_editor_state_visible_columns_check check (visible_columns <@ array['merchant','cadence','monthly','weekly','yearly','account','priority','status']);
+                create table stash."user" (id text primary key);
+                create table stash.user_redbark(id text primary key, "user" text);
+                create table stash.redbark_account(id text, user_redbark_id text, "user" text, deleted_at timestamptz);
+                create table stash.redbark_transaction(id text, account_id text, user_redbark_id text, deleted_at timestamptz);
+                create table stash.wealth_budget(id text primary key);
+                create table stash.budget_editor_state("user" text primary key,revision text default 'initial',category_order text[] default '{}',item_order text[] default '{}',visible_columns text[] default '{monthly,weekly}',updated_at timestamptz,check(cardinality(category_order)<=100 and cardinality(item_order)<=1000));
+                alter table stash.budget_editor_state add constraint budget_editor_state_visible_columns_check check (visible_columns <@ array['merchant','cadence','monthly','weekly','yearly','account','priority','status']);
             `);
             const relational = await migration(
                 "20261008074251_redbark_relational_resources.sql",
@@ -55,9 +55,9 @@ async function main() {
             );
             await sql.unsafe(
                 relational.slice(
-                    relational.indexOf("CREATE TABLE public.redbark_category"),
+                    relational.indexOf("CREATE TABLE stash.redbark_category"),
                     relational.indexOf(
-                        "CREATE TABLE public.redbark_account_details",
+                        "CREATE TABLE stash.redbark_account_details",
                     ),
                 ),
             );
@@ -70,20 +70,20 @@ async function main() {
                 await migration("20261009065000_transaction_automation.sql"),
             );
             // The isolated category fixture uses current rule IDs without installing unrelated tables.
-            await sql`alter table public.transaction_rule alter column id drop default, alter column id type text using id::text`;
-            await sql`insert into public."User" values ('owner'),('other'),('no-feed')`;
-            await sql`insert into public.user_redbark values ('connection','owner'),('connection-two','owner'),('foreign','other')`;
-            await sql`insert into public.redbark_account values ('account','connection','owner',null)`;
-            await sql`insert into public.redbark_transaction values ('payment','account','connection',null)`;
-            await sql`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category) values ('owner','connection','account','payment','Legacy category')`;
+            await sql`alter table stash.transaction_rule alter column id drop default, alter column id type text using id::text`;
+            await sql`insert into stash."user" values ('owner'),('other'),('no-feed')`;
+            await sql`insert into stash.user_redbark values ('connection','owner'),('connection-two','owner'),('foreign','other')`;
+            await sql`insert into stash.redbark_account values ('account','connection','owner',null)`;
+            await sql`insert into stash.redbark_transaction values ('payment','account','connection',null)`;
+            await sql`insert into stash.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category) values ('owner','connection','account','payment','Legacy category')`;
             const legacyRuleId = fromPublicId("rule", createPublicId("rule"));
-            await sql`insert into public.transaction_rule(id,"user",name,pattern,category) values (${legacyRuleId},'owner','Legacy rule','Legacy','Legacy category')`;
+            await sql`insert into stash.transaction_rule(id,"user",name,pattern,category) values (${legacyRuleId},'owner','Legacy rule','Legacy','Legacy category')`;
             await sql.unsafe(
                 await migration(
                     "20261010064322_shared_transaction_categories.sql",
                 ),
             );
-            await sql`alter table public.transaction_rule add column conditions jsonb`;
+            await sql`alter table stash.transaction_rule add column conditions jsonb`;
             await sql.unsafe(
                 await migration(
                     "20261012072155_live_transaction_categories.sql",
@@ -100,7 +100,7 @@ async function main() {
                     deleted?: boolean;
                 } = {},
             ) => {
-                await sql`insert into public.redbark_category(user_redbark_id,id,payload,parent_id,observed_at,changed_at,deleted_at) values(${options.connection ?? "connection"},${id},${sql.json({ name, parent: options.parent ?? null, archived: options.archived ?? false })},${options.unresolved ? null : (options.parent ?? null)},now(),now(),${options.deleted ? "2026-10-01" : null})`;
+                await sql`insert into stash.redbark_category(user_redbark_id,id,payload,parent_id,observed_at,changed_at,deleted_at) values(${options.connection ?? "connection"},${id},${sql.json({ name, parent: options.parent ?? null, archived: options.archived ?? false })},${options.unresolved ? null : (options.parent ?? null)},now(),now(),${options.deleted ? "2026-10-01" : null})`;
             };
             await add("housing", "Housing");
             for (const name of [
@@ -148,10 +148,10 @@ async function main() {
                 unresolved: true,
             });
             await add("cycle-two", "Cycle two", { parent: "cycle-one" });
-            await sql`update public.redbark_category set parent_id='cycle-two' where id='cycle-one'`;
+            await sql`update stash.redbark_category set parent_id='cycle-two' where id='cycle-one'`;
             assert.equal(
                 (
-                    await sql`select count(*)::int as total from public.transaction_category`
+                    await sql`select count(*)::int as total from stash.transaction_category`
                 )[0].total,
                 24,
             );
@@ -171,13 +171,13 @@ async function main() {
             for (const role of ["anon", "authenticated"]) {
                 assert.equal(
                     (
-                        await sql`select has_function_privilege(${role},'public.stash_transaction_category_names(text)','EXECUTE') as allowed`
+                        await sql`select has_function_privilege(${role},'stash.stash_transaction_category_names(text)','EXECUTE') as allowed`
                     )[0].allowed,
                     false,
                 );
                 assert.equal(
                     (
-                        await sql`select has_function_privilege(${role},'public.stash_transaction_category_available(text,text)','EXECUTE') as allowed`
+                        await sql`select has_function_privilege(${role},'stash.stash_transaction_category_available(text,text)','EXECUTE') as allowed`
                     )[0].allowed,
                     false,
                 );
@@ -185,7 +185,7 @@ async function main() {
                     () =>
                         sql.savepoint(async (tx) => {
                             await tx`set local role ${tx(role)}`;
-                            await tx`select public.stash_transaction_category_available('other','Other owner category')`;
+                            await tx`select stash.stash_transaction_category_available('other','Other owner category')`;
                         }),
                     (error: unknown) =>
                         error instanceof postgres.PostgresError &&
@@ -204,11 +204,11 @@ async function main() {
             for (const insert of [
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`insert into public.transaction_rule(id,"user",name,pattern,category) values (${fromPublicId("rule", createPublicId("rule"))},'owner','New rule','Provider','Legacy category')`;
+                        await tx`insert into stash.transaction_rule(id,"user",name,pattern,category) values (${fromPublicId("rule", createPublicId("rule"))},'owner','New rule','Provider','Legacy category')`;
                     }),
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`insert into public.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category) values ('owner','connection','account','new-payment','Legacy category')`;
+                        await tx`insert into stash.transaction_annotation("user",user_redbark_id,account_id,transaction_id,category) values ('owner','connection','account','new-payment','Legacy category')`;
                     }),
             ])
                 await assert.rejects(
@@ -233,7 +233,7 @@ async function main() {
             });
             assert.equal(
                 (
-                    await sql`select category from public.transaction_annotation`
+                    await sql`select category from stash.transaction_annotation`
                 )[0].category,
                 "Legacy category",
             );
@@ -274,7 +274,7 @@ async function main() {
                     await assert.rejects(
                         () =>
                             sql.savepoint(async (tx) => {
-                                await tx`update public.${tx(table)} set category=${category}`;
+                                await tx`update stash.${tx(table)} set category=${category}`;
                             }),
                         (error: unknown) =>
                             error instanceof postgres.PostgresError &&
@@ -295,7 +295,7 @@ async function main() {
             await assert.rejects(
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`update public.transaction_rule set "user"='other' where id=${rule.id}`;
+                        await tx`update stash.transaction_rule set "user"='other' where id=${rule.id}`;
                     }),
                 /Choose an available category/,
             );
@@ -316,7 +316,7 @@ async function main() {
                 });
                 assert.equal(
                     (
-                        await sql`select category from public.transaction_annotation`
+                        await sql`select category from stash.transaction_annotation`
                     )[0].category,
                     category,
                 );
@@ -333,7 +333,7 @@ async function main() {
                     }),
                 /Rule is unavailable/,
             );
-            await sql`update public.redbark_category set payload=payload||'{"archived":true}'::jsonb where id=' Padded live category '`;
+            await sql`update stash.redbark_category set payload=payload||'{"archived":true}'::jsonb where id=' Padded live category '`;
             await writeTransactionInTransaction(sql, "owner", {
                 ...annotation,
                 category: " Padded live category ",
@@ -351,28 +351,28 @@ async function main() {
                     }),
                 /Choose an available category/,
             );
-            await sql`update public.transaction_category set name='Renamed dormant label' where name='Utilities'`;
+            await sql`update stash.transaction_category set name='Renamed dormant label' where name='Utilities'`;
             assert.equal(
                 (
-                    await sql`select category from public.transaction_rule where id=${rule.id}`
+                    await sql`select category from stash.transaction_rule where id=${rule.id}`
                 )[0].category,
                 " Padded live category ",
             );
 
             await sql.unsafe(`
-                create table public.budget(id text primary key,"user" text,name text,direction text,currency text,amount numeric,frequency text,next_due date,deleted_at timestamptz);
-                create table public.employment(id text,"user" text,pay_currency text,deleted_at timestamptz);
-                create table public.liability(id text,"user" text,currency text,deleted_at timestamptz);
-                create table public.property(id text,"user" text,deleted_at timestamptz);
-                create table public.rental_income(id text,"user" text,property_id text,currency text,deleted_at timestamptz);
-                create table public.budget_assignment("user" text,source_key text,category text,merchant text,account_id text,funding_source_key text,priority text,updated_at timestamptz,primary key("user",source_key));
-                create table public.wealth_request("user" text,request_id uuid,command jsonb,result jsonb,created_at timestamptz default now(),primary key("user",request_id));
-                insert into public.budget values ('manual','owner','Manual','expense','AUD',10,'month','2026-10-12',null),('legacy','owner','Legacy','expense','AUD',10,'month','2026-10-12',null),('foreign','other','Foreign','expense','AUD',10,'month','2026-10-12',null);
-                insert into public.budget_assignment("user",source_key,category) values ('owner','budget:legacy','Old budget group'),('other','budget:foreign','Foreign budget group');
-                insert into public.employment values ('job','owner','AUD',null);
-                insert into public.liability values ('loan','owner','AUD',null);
-                insert into public.property values ('home','owner',null);
-                insert into public.rental_income values ('rent','owner','home','AUD',null);
+                create table stash.budget(id text primary key,"user" text,name text,direction text,currency text,amount numeric,frequency text,next_due date,deleted_at timestamptz);
+                create table stash.employment(id text,"user" text,pay_currency text,deleted_at timestamptz);
+                create table stash.liability(id text,"user" text,currency text,deleted_at timestamptz);
+                create table stash.property(id text,"user" text,deleted_at timestamptz);
+                create table stash.rental_income(id text,"user" text,property_id text,currency text,deleted_at timestamptz);
+                create table stash.budget_assignment("user" text,source_key text,category text,merchant text,account_id text,funding_source_key text,priority text,updated_at timestamptz,primary key("user",source_key));
+                create table stash.wealth_request("user" text,request_id uuid,command jsonb,result jsonb,created_at timestamptz default now(),primary key("user",request_id));
+                insert into stash.budget values ('manual','owner','Manual','expense','AUD',10,'month','2026-10-12',null),('legacy','owner','Legacy','expense','AUD',10,'month','2026-10-12',null),('foreign','other','Foreign','expense','AUD',10,'month','2026-10-12',null);
+                insert into stash.budget_assignment("user",source_key,category) values ('owner','budget:legacy','Old budget group'),('other','budget:foreign','Foreign budget group');
+                insert into stash.employment values ('job','owner','AUD',null);
+                insert into stash.liability values ('loan','owner','AUD',null);
+                insert into stash.property values ('home','owner',null);
+                insert into stash.rental_income values ('rent','owner','home','AUD',null);
             `);
             const assignment = {
                 sourceKey: "budget:manual",
@@ -404,7 +404,7 @@ async function main() {
                 "other",
             );
             const preferenceRows =
-                await sql`select "user",show_category_totals,show_cents,visible_columns,revision from public.budget_editor_state order by "user"`;
+                await sql`select "user",show_category_totals,show_cents,visible_columns,revision from stash.budget_editor_state order by "user"`;
             assert.deepEqual(
                 [...preferenceRows],
                 [
@@ -466,17 +466,17 @@ async function main() {
                 itemOrder: ["budget:manual"],
             });
             const [{ revision }] =
-                await sql`select revision from public.budget_editor_state where "user"='owner'`;
+                await sql`select revision from stash.budget_editor_state where "user"='owner'`;
             assert.deepEqual(
                 (
-                    await sql`select visible_columns from public.budget_editor_state where "user"='owner'`
+                    await sql`select visible_columns from stash.budget_editor_state where "user"='owner'`
                 )[0].visible_columns,
                 ["yearly"],
                 "older budget commands preserve saved column preferences",
             );
             assert.deepEqual(
                 (
-                    await sql`select show_category_totals,show_cents from public.budget_editor_state where "user"='owner'`
+                    await sql`select show_category_totals,show_cents from stash.budget_editor_state where "user"='owner'`
                 )[0],
                 { show_category_totals: true, show_cents: false },
                 "budget saves preserve display preferences",
@@ -491,22 +491,22 @@ async function main() {
             });
             assert.deepEqual(
                 (
-                    await sql`select visible_columns from public.budget_editor_state where "user"='owner'`
+                    await sql`select visible_columns from stash.budget_editor_state where "user"='owner'`
                 )[0].visible_columns,
                 [],
                 "column preferences are saved with the budget, including hiding every optional column",
             );
             assert.deepEqual(
                 (
-                    await sql`select category_order from public.budget_editor_state where "user"='owner'`
+                    await sql`select category_order from stash.budget_editor_state where "user"='owner'`
                 )[0].category_order,
                 [],
             );
-            await sql`insert into public.budget(id,"user",name,direction,currency) values ('last-in-group','owner','Last legacy item','expense','AUD')`;
-            await sql`insert into public.budget_assignment("user",source_key,category) values ('owner','budget:last-in-group','Last legacy group')`;
+            await sql`insert into stash.budget(id,"user",name,direction,currency) values ('last-in-group','owner','Last legacy item','expense','AUD')`;
+            await sql`insert into stash.budget_assignment("user",source_key,category) values ('owner','budget:last-in-group','Last legacy group')`;
             const currentRevision = async () =>
                 (
-                    await sql`select revision from public.budget_editor_state where "user"='owner'`
+                    await sql`select revision from stash.budget_editor_state where "user"='owner'`
                 )[0].revision;
             await budgetRun({
                 action: "items.save",
@@ -518,13 +518,13 @@ async function main() {
             });
             assert.deepEqual(
                 (
-                    await sql`select category_order from public.budget_editor_state where "user"='owner'`
+                    await sql`select category_order from stash.budget_editor_state where "user"='owner'`
                 )[0].category_order,
                 [],
             );
             assert.ok(
                 (
-                    await sql`select deleted_at from public.budget where id='last-in-group'`
+                    await sql`select deleted_at from stash.budget where id='last-in-group'`
                 )[0].deleted_at,
             );
             const invalidItemRevision = await currentRevision();
@@ -548,7 +548,7 @@ async function main() {
             );
             assert.deepEqual(
                 (
-                    await sql`select visible_columns from public.budget_editor_state where "user"='owner'`
+                    await sql`select visible_columns from stash.budget_editor_state where "user"='owner'`
                 )[0].visible_columns,
                 [],
                 "failed budget saves cannot persist draft column changes",
@@ -568,16 +568,16 @@ async function main() {
             });
             assert.equal(
                 (
-                    await sql`select cardinality(category_order) as count from public.budget_editor_state where "user"='owner'`
+                    await sql`select cardinality(category_order) as count from stash.budget_editor_state where "user"='owner'`
                 )[0].count,
                 150,
             );
             await sql.savepoint(async (tx) => {
-                await tx`update public.budget_editor_state set category_order=array_fill('Limit'::text,ARRAY[${MAX_BUDGET_CATEGORY_ORDER}::int]) where "user"='owner'`;
+                await tx`update stash.budget_editor_state set category_order=array_fill('Limit'::text,ARRAY[${MAX_BUDGET_CATEGORY_ORDER}::int]) where "user"='owner'`;
                 await assert.rejects(
                     () =>
                         tx.savepoint(async (nested) => {
-                            await nested`update public.budget_editor_state set category_order=array_fill('Over limit'::text,ARRAY[${MAX_BUDGET_CATEGORY_ORDER + 1}::int]) where "user"='owner'`;
+                            await nested`update stash.budget_editor_state set category_order=array_fill('Over limit'::text,ARRAY[${MAX_BUDGET_CATEGORY_ORDER + 1}::int]) where "user"='owner'`;
                         }),
                     (error: unknown) =>
                         error instanceof postgres.PostgresError &&
@@ -586,7 +586,7 @@ async function main() {
                 await assert.rejects(
                     () =>
                         tx.savepoint(async (nested) => {
-                            await nested`update public.budget_editor_state set item_order=array_fill('budget:id'::text,ARRAY[${MAX_BUDGET_ITEM_ORDER + 1}::int]) where "user"='owner'`;
+                            await nested`update stash.budget_editor_state set item_order=array_fill('budget:id'::text,ARRAY[${MAX_BUDGET_ITEM_ORDER + 1}::int]) where "user"='owner'`;
                         }),
                     (error: unknown) =>
                         error instanceof postgres.PostgresError &&
@@ -619,8 +619,8 @@ async function main() {
                 },
                 "no-feed",
             );
-            await sql`insert into public."User" values ('columns-default'),('columns-custom'),('columns-new')`;
-            await sql`insert into public.budget_editor_state("user",visible_columns) values ('columns-default',array['merchant','cadence','monthly','weekly','yearly','account','priority','status']),('columns-custom',array['monthly','account'])`;
+            await sql`insert into stash."user" values ('columns-default'),('columns-custom'),('columns-new')`;
+            await sql`insert into stash.budget_editor_state("user",visible_columns) values ('columns-default',array['merchant','cadence','monthly','weekly','yearly','account','priority','status']),('columns-custom',array['monthly','account'])`;
             await sql.unsafe(
                 await migration(
                     "20261012075359_budget_item_amount_columns.sql",
@@ -637,20 +637,20 @@ async function main() {
             ];
             assert.deepEqual(
                 (
-                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-default'`
+                    await sql`select visible_columns from stash.budget_editor_state where "user"='columns-default'`
                 )[0].visible_columns,
                 newDefault,
             );
             assert.deepEqual(
                 (
-                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-custom'`
+                    await sql`select visible_columns from stash.budget_editor_state where "user"='columns-custom'`
                 )[0].visible_columns,
                 ["amount", "percent", "monthly", "account"],
             );
-            await sql`insert into public.budget_editor_state("user") values ('columns-new')`;
+            await sql`insert into stash.budget_editor_state("user") values ('columns-new')`;
             assert.deepEqual(
                 (
-                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-new'`
+                    await sql`select visible_columns from stash.budget_editor_state where "user"='columns-new'`
                 )[0].visible_columns,
                 newDefault,
             );
@@ -663,14 +663,14 @@ async function main() {
             );
             assert.deepEqual(
                 (
-                    await sql`select visible_columns from public.budget_editor_state where "user"='columns-new'`
+                    await sql`select visible_columns from stash.budget_editor_state where "user"='columns-new'`
                 )[0].visible_columns,
                 ["amount", "cadence", "percent", "weekly"],
             );
             await assert.rejects(
                 () =>
                     sql.savepoint(async (tx) => {
-                        await tx`update public.budget_editor_state set visible_columns=array['unknown'] where "user"='columns-new'`;
+                        await tx`update stash.budget_editor_state set visible_columns=array['unknown'] where "user"='columns-new'`;
                     }),
                 (error: unknown) =>
                     error instanceof postgres.PostgresError &&

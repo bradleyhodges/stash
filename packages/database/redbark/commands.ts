@@ -89,29 +89,29 @@ export async function redbarkInTransaction(
 ): Promise<Record<string, unknown>> {
     if (c.action === "acquire") {
         const rows =
-            await sql`insert into public.redbark_consumer_lease(id,owner,expires_at) values(true,${owner},clock_timestamp()+interval '330 seconds') on conflict(id) do update set owner=excluded.owner,expires_at=excluded.expires_at where redbark_consumer_lease.expires_at<clock_timestamp() returning id`;
+            await sql`insert into stash.redbark_consumer_lease(id,owner,expires_at) values(true,${owner},clock_timestamp()+interval '330 seconds') on conflict(id) do update set owner=excluded.owner,expires_at=excluded.expires_at where redbark_consumer_lease.expires_at<clock_timestamp() returning id`;
         return { acquired: rows.length === 1 };
     }
     if (
         !(
-            await sql`select id from public.redbark_consumer_lease where id and owner=${owner} and expires_at>clock_timestamp() for update`
+            await sql`select id from stash.redbark_consumer_lease where id and owner=${owner} and expires_at>clock_timestamp() for update`
         ).length
     )
         throw lostLease();
     if (c.action === "release") {
-        await sql`delete from public.redbark_consumer_lease where id and owner=${owner}`;
+        await sql`delete from stash.redbark_consumer_lease where id and owner=${owner}`;
         return {};
     }
     if (c.action === "enqueue") return enqueueCycle(sql, c);
     const [cycle] = await sql<
         Cycle[]
-    >`select id,source_account_id,started_at from public.redbark_consumer_cycle where source_account_id=${c.account} and status='running' for update`;
+    >`select id,source_account_id,started_at from stash.redbark_consumer_cycle where source_account_id=${c.account} and status='running' for update`;
     if (!cycle) return { idle: true };
     if (c.action === "next") return nextTask(sql, cycle);
     if (c.action === "finish") return finishCycle(sql, cycle);
     const [task] = await sql<
         Task[]
-    >`select id,kind,scope_id,spec,attempts,revision from public.redbark_consumer_task where id=${c.task_id} and cycle_id=${cycle.id} and status='pending' for update`;
+    >`select id,kind,scope_id,spec,attempts,revision from stash.redbark_consumer_task where id=${c.task_id} and cycle_id=${cycle.id} and status='pending' for update`;
     if (!task || task.revision !== c.revision) throw lostLease();
     return c.action === "fail"
         ? failTask(sql, cycle, task, c)

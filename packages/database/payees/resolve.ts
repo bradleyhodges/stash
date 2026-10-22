@@ -29,7 +29,7 @@ export async function resolvePayeesInTransaction(
             return { source_key: item.sourceKey, name: name.data };
         });
     if (named.length) {
-        await sql`insert into public.payee("user",name)
+        await sql`insert into stash.payee("user",name)
             select distinct on (lower(btrim(regexp_replace(i.name, '[[:space:]]+', ' ', 'g')))) ${user},i.name
             from jsonb_to_recordset(${sql.json(named)}) as i(source_key text,name text)
             order by lower(btrim(regexp_replace(i.name, '[[:space:]]+', ' ', 'g'))),i.name
@@ -53,10 +53,10 @@ export async function resolvePayeesInTransaction(
           >`
         select i.source_key,p.id,p.name,p.archived_at,a.payee_id as existing_id
         from jsonb_to_recordset(${sql.json(input)}) as i(source_key text,payee_id text,name text)
-        join public.payee p on p."user"=${user} and
+        join stash.payee p on p."user"=${user} and
             (case when i.payee_id is not null then p.id=i.payee_id
                 else p.normalized_name=lower(btrim(regexp_replace(i.name, '[[:space:]]+', ' ', 'g'))) end)
-        left join public.budget_assignment a on a."user"=${user} and a.source_key=i.source_key`
+        left join stash.budget_assignment a on a."user"=${user} and a.source_key=i.source_key`
         : [];
     for (const row of matches) {
         if (row.archived_at && row.existing_id !== row.id)

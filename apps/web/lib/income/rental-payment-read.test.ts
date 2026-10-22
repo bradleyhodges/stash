@@ -1,3 +1,4 @@
+import { getDatabase } from "@repo/database/drizzle/client";
 import type { ReceiptCandidate } from "@repo/database/income/matching";
 import {
     bankCandidates,
@@ -5,14 +6,15 @@ import {
     readIncomeReceipts,
 } from "@repo/database/income/receipts";
 import { readRentalPaymentStatuses } from "@repo/database/income/rental-payment-read";
-import { createSupabaseServiceClient } from "@repo/database/server";
-import { fixtureClient } from "@repo/database/tests/supabase-fixture";
-import { describe, expect, it, vi } from "vitest";
+import {
+    closeNativeFixtures,
+    nativeTableFixture,
+} from "@repo/database/tests/native-table-fixture";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: vi.fn(),
-}));
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: vi.fn() }));
+afterEach(closeNativeFixtures);
 const id = (n: number) => String(n).padStart(26, "0");
 type Row = Record<string, unknown>;
 const agreement = {
@@ -37,7 +39,7 @@ const agreement = {
         deleted_at: null,
     },
 };
-function client(tables: Record<string, Row[]>) {
+async function client(tables: Record<string, Row[]>) {
     tables = {
         redbark_account: [
             {
@@ -69,68 +71,10 @@ function client(tables: Record<string, Row[]>) {
         ],
         ...tables,
     };
-    const requests: URL[] = [];
-    const fetcher = vi.fn(
-        async (input: RequestInfo | URL, init?: RequestInit) => {
-            const url = new URL(
-                input instanceof Request ? input.url : input.toString(),
-            );
-            requests.push(url);
-            init?.signal?.throwIfAborted();
-            const table = url.pathname.split("/").at(-1) ?? "";
-            const at = (row: Row, key: string): unknown =>
-                key
-                    .split(".")
-                    .reduce<unknown>(
-                        (value, part) => (value as Row)?.[part],
-                        row,
-                    );
-            let rows = tables[table] ?? [];
-            for (const [key, value] of url.searchParams) {
-                if (["select", "order", "offset", "limit"].includes(key))
-                    continue;
-                if (key === "or") {
-                    if (value.includes("amount.neq.0"))
-                        rows = rows.filter(
-                            (row) => row.amount === null || row.amount !== 0,
-                        );
-                    continue;
-                }
-                const [operation, ...parts] = value.split(".");
-                const expected = parts.join(".");
-                rows = rows.filter((row) => {
-                    const actual = at(row, key);
-                    if (operation === "eq") return String(actual) === expected;
-                    if (operation === "is")
-                        return expected === "null" && actual === null;
-                    if (operation === "gte") return String(actual) >= expected;
-                    if (operation === "lt")
-                        return key === "amount"
-                            ? actual !== null &&
-                                  Number(actual) < Number(expected)
-                            : String(actual) < expected;
-                    if (operation === "in")
-                        return expected
-                            .slice(1, -1)
-                            .split(",")
-                            .includes(String(actual));
-                    throw new Error(`Unhandled filter ${key}=${value}`);
-                });
-            }
-            const offset = Number(url.searchParams.get("offset") ?? 0);
-            return new Response(
-                JSON.stringify(
-                    rows.slice(
-                        offset,
-                        offset + Number(url.searchParams.get("limit") ?? 1000),
-                    ),
-                ),
-                { headers: { "Content-Type": "application/json" } },
-            );
-        },
-    );
-    return { db: fixtureClient(fetcher), requests };
+    const { db, calls } = await nativeTableFixture(tables);
+    return { db, requests: calls };
 }
+
 function bank(transaction: number, amount: number, extra: Row = {}): Row {
     return {
         id: id(transaction),
@@ -193,7 +137,7 @@ function bankSource(
     return {
         id: accountId,
         user: "owner",
-        user_redbark_id: id(4),
+        user_redbark_id: accountId === id(2) ? id(4) : `source-${accountId}`,
         is_livemode: true,
         deleted_at: null,
         user_redbark: { user: "owner", last_synced_at: lastSyncedAt },
@@ -202,7 +146,7 @@ function bankSource(
 }
 describe("owned rental receipt reads", () => {
     it("limits debit review at the database while retaining both signs for reconciliation", async () => {
-        const { db, requests } = client({
+        const { db, requests } = await client({
             redbark_transaction: [
                 bank(10, 50000),
                 bank(11, -20000),
@@ -231,21 +175,20 @@ describe("owned rental receipt reads", () => {
                 (row) => row.source.transactionId,
             ),
         ).toEqual([id(10), id(11), id(13)]);
-        const [debits, reconciliation] = requests.filter((request) =>
-            request.pathname.endsWith("redbark_transaction"),
+        const [debits, reconciliation] = requests.filter(
+            (request) => request.table === "redbark_transaction",
         );
-        expect(debits.searchParams.get("amount")).toBe("lt.0");
-        expect(debits.searchParams.has("or")).toBe(false);
-        expect(reconciliation.searchParams.get("or")).toBe(
-            "(amount.neq.0,amount.is.null)",
+        expect(debits.sql).toContain("and t.amount<0");
+        expect(reconciliation.sql).toContain(
+            "(t.amount<>0 or t.amount is null)",
         );
-        expect(debits.searchParams.get("redbark_account.user")).toBe(
-            "eq.owner",
+        expect(debits.params.slice(0, 2)).toEqual(["owner", "owner"]);
+        expect(debits.sql).toContain(
+            'a."user"=$1 and a.is_livemode=true and u."user"=$2',
         );
-        expect(debits.searchParams.get("user_redbark.user")).toBe("eq.owner");
     });
     it("keeps manual and automatic reversals in default receipt totals without showing unrelated debits", async () => {
-        const { db } = client({
+        const { db } = await client({
             rental_income: [agreement],
             income_rule: [{ ...stripeRule, provider: "bank" }],
             redbark_transaction: [
@@ -256,7 +199,7 @@ describe("owned rental receipt reads", () => {
             ],
             income_assignment: [assignment(11)],
         });
-        vi.mocked(createSupabaseServiceClient).mockResolvedValue(db);
+        vi.mocked(getDatabase).mockReturnValue(db);
         const result = await readIncomeReceipts("owner", {
             from: "2026-10-01",
             to: "2026-10-02",
@@ -275,7 +218,7 @@ describe("owned rental receipt reads", () => {
         ]);
     });
     it("limits unscoped bank coverage to live receiving accounts compatible with the agreement", async () => {
-        const { db } = client({
+        const { db } = await client({
             rental_income: [agreement],
             income_rule: [
                 { ...stripeRule, provider: "bank", connection_id: null },
@@ -287,17 +230,16 @@ describe("owned rental receipt reads", () => {
                 bankSource(id(8), null, { deleted_at: "2026-10-01T00:00:00Z" }),
             ],
         });
-        expect(
-            (
-                await readRentalPaymentStatuses("owner", {
-                    db,
-                    now: new Date("2026-10-02T12:00:00Z"),
-                })
-            )[0],
-        ).toMatchObject({
-            status: "overdue",
-            lastSyncedAt: "2026-10-02T11:00:00Z",
-        });
+        const result = (
+            await readRentalPaymentStatuses("owner", {
+                db,
+                now: new Date("2026-10-02T12:00:00Z"),
+            })
+        )[0];
+        expect(result.status).toBe("overdue");
+        expect(Date.parse(result.lastSyncedAt ?? "")).toBe(
+            Date.parse("2026-10-02T11:00:00Z"),
+        );
     });
     it.each([
         { lastSyncedAt: null, status: "review" },
@@ -307,7 +249,7 @@ describe("owned rental receipt reads", () => {
     ])(
         "requires every eligible receiving source to complete a fresh sync ($lastSyncedAt)",
         async ({ lastSyncedAt, status }) => {
-            const { db } = client({
+            const { db } = await client({
                 rental_income: [{ ...agreement, linked_account: null }],
                 income_rule: [
                     { ...stripeRule, provider: "bank", connection_id: null },
@@ -329,7 +271,9 @@ describe("owned rental receipt reads", () => {
             )[0];
             expect(result.status).toBe(status);
             if (status === "overdue")
-                expect(result.lastSyncedAt).toBe(lastSyncedAt);
+                expect(Date.parse(result.lastSyncedAt ?? "")).toBe(
+                    Date.parse(lastSyncedAt ?? ""),
+                );
         },
     );
     it.each([
@@ -348,7 +292,7 @@ describe("owned rental receipt reads", () => {
     ])(
         "uses the personal day and a 24-hour freshness bound in $timezone",
         async ({ now, lastSyncedAt, timezone, status }) => {
-            const { db } = client({
+            const { db } = await client({
                 rental_income: [agreement],
                 redbark_account: [bankSource(id(2), lastSyncedAt)],
             });
@@ -364,7 +308,7 @@ describe("owned rental receipt reads", () => {
         },
     );
     it("does not assign an adjustment when its original charge is ambiguous, even if its own description matches one rule", async () => {
-        const { db } = client({});
+        const { db } = await client({});
         const original: ReceiptCandidate = {
             source: {
                 provider: "stripe",
@@ -459,7 +403,7 @@ describe("owned rental receipt reads", () => {
     ])(
         "pauses overdue status for incomplete or unavailable Stripe history %o",
         async (change) => {
-            const { db } = client({
+            const { db } = await client({
                 rental_income: [{ ...agreement, payment_provider: "stripe" }],
                 income_rule: [stripeRule],
                 stripe_connection: [
@@ -491,7 +435,7 @@ describe("owned rental receipt reads", () => {
         },
     );
     it("can confirm missing first rent from an explicitly matched Stripe source after a complete sync", async () => {
-        const { db } = client({
+        const { db } = await client({
             rental_income: [{ ...agreement, payment_provider: "stripe" }],
             income_rule: [stripeRule],
         });
@@ -505,7 +449,7 @@ describe("owned rental receipt reads", () => {
         ).toMatchObject({ status: "overdue", overdue: 500 });
     });
     it("uses posted, undeleted deposits and assigned debits, excluding pending and other owners", async () => {
-        const { db, requests } = client({
+        const { db, requests } = await client({
             rental_income: [agreement],
             redbark_transaction: [
                 bank(10, 50000),
@@ -537,17 +481,14 @@ describe("owned rental receipt reads", () => {
             status: "overdue",
         });
         expect(result[0].payments).toHaveLength(2);
-        const query = requests.find((request) =>
-            request.pathname.endsWith("redbark_transaction"),
+        const query = requests.find(
+            (request) => request.table === "redbark_transaction",
         );
-        expect(query?.searchParams.get("redbark_account.user")).toBe(
-            "eq.owner",
+        expect(query?.params.slice(0, 2)).toEqual(["owner", "owner"]);
+        expect(query?.sql).toContain(
+            'a."user"=$1 and a.is_livemode=true and u."user"=$2',
         );
-        expect(query?.searchParams.get("user_redbark.user")).toBe("eq.owner");
-        expect(query?.searchParams.get("status")).toBe("eq.posted");
-        expect(query?.searchParams.get("redbark_account.is_livemode")).toBe(
-            "eq.true",
-        );
+        expect(query?.sql).toContain("t.status='posted'");
     });
     it("inherits refund attribution only from the same owned Stripe connection and excludes test mode", async () => {
         const stripe = (n: number, amount: number, extra: Row = {}): Row => ({
@@ -575,7 +516,7 @@ describe("owned rental receipt reads", () => {
             },
             ...extra,
         });
-        const { db, requests } = client({
+        const { db, requests } = await client({
             rental_income: [{ ...agreement, payment_provider: "stripe" }],
             stripe_transaction: [
                 stripe(20, 50000),
@@ -599,19 +540,16 @@ describe("owned rental receipt reads", () => {
         expect(result[0].payments).toHaveLength(2);
         expect(
             requests
-                .filter((request) =>
-                    request.pathname.endsWith("stripe_transaction"),
-                )
+                .filter((request) => request.table === "stripe_transaction")
                 .every(
                     (request) =>
-                        request.searchParams.get("user") === "eq.owner" &&
-                        request.searchParams.get("stripe_connection.user") ===
-                            "eq.owner",
+                        request.params[0] === "owner" &&
+                        request.params[1] === "owner",
                 ),
         ).toBe(true);
     });
     it("propagates aborts without returning a partial or paid status", async () => {
-        const { db } = client({ rental_income: [agreement] });
+        const { db } = await client({ rental_income: [agreement] });
         const abort = new AbortController();
         abort.abort();
         await expect(
@@ -619,7 +557,7 @@ describe("owned rental receipt reads", () => {
         ).rejects.toThrow();
     });
     it("reads the explicit advance-payment window without creating earlier rent dues", async () => {
-        const { db, requests } = client({
+        const { db, requests } = await client({
             rental_income: [{ ...agreement, payment_start_date: "2026-09-25" }],
             redbark_transaction: [bank(10, 50000, { date: "2026-09-28" })],
             income_assignment: [assignment(10)],
@@ -639,15 +577,14 @@ describe("owned rental receipt reads", () => {
             paymentsFrom: "2026-09-25",
         });
         expect(
-            requests
-                .find((url) => url.pathname.endsWith("redbark_transaction"))
-                ?.searchParams.get("date"),
-        ).toBe("gte.2026-09-24");
+            requests.find((request) => request.table === "redbark_transaction")
+                ?.params,
+        ).toContain("2026-09-24");
     });
     it.each([null, "2026-10-01T11:00:00Z"])(
         "keeps unpaid rent under review when the bank has no completed sync today (%s)",
         async (last_synced_at) => {
-            const { db } = client({
+            const { db } = await client({
                 rental_income: [agreement],
                 redbark_account: [
                     {

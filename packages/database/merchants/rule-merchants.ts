@@ -28,7 +28,7 @@ export async function persistRuleMerchants(
                 icon_source?: string | null;
             } | null;
         }[]
-    >`insert into public.merchant ${sql(entries)} on conflict(lookup_key) do update set last_seen_at=now() returning id,lookup_key,identity`;
+    >`insert into stash.merchant ${sql(entries)} on conflict(lookup_key) do update set last_seen_at=now() returning id,lookup_key,identity`;
     const byKey = new Map(
         merchants.map((merchant) => [merchant.lookup_key, merchant]),
     );
@@ -69,13 +69,13 @@ export async function persistRuleMerchants(
     });
     if (!updates.length) return ids;
     // Ingestion and command writes lock merchant first, then the job lease.
-    await sql`select merchant_id from public.merchant_enrichment_job where merchant_id in ${sql(updates.map((row) => row.id))} order by merchant_id for update`;
+    await sql`select merchant_id from stash.merchant_enrichment_job where merchant_id in ${sql(updates.map((row) => row.id))} order by merchant_id for update`;
     const remove = updates
         .filter((row) => row.remove_logo)
         .map((row) => row.id);
     if (remove.length)
-        await sql`delete from public.merchant_logo where merchant_id in ${sql(remove)}`;
-    await sql`update public.merchant m set merchant_name=v.brand,descriptor=v.brand,identity=v.identity,identified_at=now(),refresh_after=now()+interval '1 year'
+        await sql`delete from stash.merchant_logo where merchant_id in ${sql(remove)}`;
+    await sql`update stash.merchant m set merchant_name=v.brand,descriptor=v.brand,identity=v.identity,identified_at=now(),refresh_after=now()+interval '1 year'
         from jsonb_to_recordset(${sql.json(updates.map(({ id, brand, identity }) => ({ id, brand, identity })))}) as v(id text,brand text,identity jsonb) where m.id=v.id`;
     const artwork = updates.flatMap((row) =>
         row.icon
@@ -92,16 +92,16 @@ export async function persistRuleMerchants(
             : [],
     );
     if (artwork.length)
-        await sql`insert into public.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
+        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
         select id,decode(base64,'base64'),content_type,sha256,domain,'infinity'::timestamptz from jsonb_to_recordset(${sql.json(artwork)}) as v(id text,base64 text,content_type text,sha256 text,domain text)
         on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
     // A canonical brand can reuse verified cached artwork from the same official domain.
-    await sql`insert into public.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
+    await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at)
         select v.id,l.content,l.content_type,l.sha256,l.domain,l.expires_at
         from jsonb_to_recordset(${sql.json(updates.filter((row) => row.needs_logo).map((row) => ({ id: row.id, domain: row.identity.domain })))}) as v(id text,domain text)
-        cross join lateral (select content,content_type,sha256,domain,expires_at from public.merchant_logo where domain=v.domain and expires_at>now() order by expires_at desc,merchant_id limit 1) l
+        cross join lateral (select content,content_type,sha256,domain,expires_at from stash.merchant_logo where domain=v.domain and expires_at>now() order by expires_at desc,merchant_id limit 1) l
         on conflict(merchant_id) do nothing`;
-    await sql`insert into public.merchant_enrichment_job(merchant_id,stage,state,available_at,last_completed_at)
+    await sql`insert into stash.merchant_enrichment_job(merchant_id,stage,state,available_at,last_completed_at)
         select id,'logo',case when needs_logo then 'pending' else 'idle' end,case when needs_logo then now() else 'infinity'::timestamptz end,case when needs_logo then null else now() end
         from jsonb_to_recordset(${sql.json(updates.map(({ id, needs_logo }) => ({ id, needs_logo })))}) as v(id text,needs_logo boolean)
         on conflict(merchant_id) do update set stage='logo',state=excluded.state,available_at=excluded.available_at,attempts=0,research_attempt=0,owner=null,lease_until=null,last_error=null,last_completed_at=excluded.last_completed_at,updated_at=now()`;

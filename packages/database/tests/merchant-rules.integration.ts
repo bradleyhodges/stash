@@ -29,39 +29,39 @@ async function main() {
         await db.begin(async (sql) => {
             assert.equal(
                 Number(
-                    (await sql`select count(*) as count from public."User"`)[0]
+                    (await sql`select count(*) as count from stash."user"`)[0]
                         .count,
                 ),
                 0,
                 "Use an empty disposable schema",
             );
-            await sql`insert into public."User"(id,email,username) values('user-a','a@example.invalid','user-a'),('user-b','b@example.invalid','user-b')`;
+            await sql`insert into stash."user"(id,email,username) values('user-a','a@example.invalid','user-a'),('user-b','b@example.invalid','user-b')`;
             const [{ id: ownerA }] = await sql<
                 { id: string }[]
-            >`insert into public.user_redbark("user",remote_id) values('user-a','source-a') returning id`;
+            >`insert into stash.user_redbark("user",remote_id) values('user-a','source-a') returning id`;
             const [{ id: ownerB }] = await sql<
                 { id: string }[]
-            >`insert into public.user_redbark("user",remote_id) values('user-b','source-b') returning id`;
+            >`insert into stash.user_redbark("user",remote_id) values('user-b','source-b') returning id`;
             const [{ id: accountA }] = await sql<
                 { id: string }[]
-            >`insert into public.redbark_account("user",user_redbark_id,remote_id) values('user-a',${ownerA},'account') returning id`;
+            >`insert into stash.redbark_account("user",user_redbark_id,remote_id) values('user-a',${ownerA},'account') returning id`;
             const [{ id: accountB }] = await sql<
                 { id: string }[]
-            >`insert into public.redbark_account("user",user_redbark_id,remote_id) values('user-b',${ownerB},'account') returning id`;
+            >`insert into stash.redbark_account("user",user_redbark_id,remote_id) values('user-b',${ownerB},'account') returning id`;
             const insert = async (
                 id: string,
                 amount: number,
                 owner = ownerA,
                 description = "PAYPAL *APPLE.COM/BILL",
             ) => {
-                await sql`insert into public.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at) values(${owner},${owner === ownerA ? accountA : accountB},${id},${sql.json({ description, merchant_name: "PAYPAL", amount: { amount, currency: "AUD" } })},now(),now())`;
+                await sql`insert into stash.redbark_transaction(user_redbark_id,account_id,remote_id,payload,observed_at,changed_at) values(${owner},${owner === ownerA ? accountA : accountB},${id},${sql.json({ description, merchant_name: "PAYPAL", amount: { amount, currency: "AUD" } })},now(),now())`;
             };
             await insert("small", -1999);
             await insert("large", -20000);
             await insert("small", -1999, ownerB);
             const [original] = await sql<
                 { merchant_id: string }[]
-            >`select merchant_id from public.redbark_transaction where remote_id='small' and user_redbark_id=${ownerA}`;
+            >`select merchant_id from stash.redbark_transaction where remote_id='small' and user_redbark_id=${ownerA}`;
             assert.ok(original);
             assert.equal(
                 await merchantRulesReady(
@@ -106,7 +106,7 @@ async function main() {
             assert.equal(result.processed, 2);
             assert.equal(result.matched, 1);
             const rows =
-                await sql`select user_redbark_id,remote_id as id,merchant_id,merchant_rule_id,merchant_rule_version from public.redbark_transaction order by user_redbark_id,id`;
+                await sql`select user_redbark_id,remote_id as id,merchant_id,merchant_rule_id,merchant_rule_version from stash.redbark_transaction order by user_redbark_id,id`;
             const small = rows.find(
                 (r) => r.id === "small" && r.user_redbark_id === ownerA,
             );
@@ -131,15 +131,15 @@ async function main() {
                 false,
             );
             const [logo] =
-                await sql`select sha256,expires_at::text as expiry from public.merchant_logo where merchant_id=${small.merchant_id}`;
+                await sql`select sha256,expires_at::text as expiry from stash.merchant_logo where merchant_id=${small.merchant_id}`;
             assert.equal(logo.sha256, icons[narrow.id].sha256);
             assert.equal(logo.expiry, "infinity");
             const [curated] =
-                await sql`select identity from public.merchant where id=${small.merchant_id}`;
+                await sql`select identity from stash.merchant where id=${small.merchant_id}`;
             assert.equal(curated.identity.source, "txn_merchant");
             assert.equal(curated.identity.catalogue_version, catalogue.version);
             const [job] =
-                await sql`select state,stage from public.merchant_enrichment_job where merchant_id=${small.merchant_id}`;
+                await sql`select state,stage from stash.merchant_enrichment_job where merchant_id=${small.merchant_id}`;
             assert.equal(job.state, "idle");
             assert.equal(job.stage, "logo");
             assert.equal(
@@ -181,7 +181,7 @@ async function main() {
                 removed,
             );
             const [restored] =
-                await sql`select merchant_id,merchant_rule_id from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`;
+                await sql`select merchant_id,merchant_rule_id from stash.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`;
             assert.equal(restored.merchant_id, original.merchant_id);
             assert.equal(restored.merchant_rule_id, null);
             assert.equal(
@@ -201,29 +201,29 @@ async function main() {
             });
             assert.equal(
                 (
-                    await sql`select stage from public.merchant_enrichment_job where merchant_id=${small.merchant_id}`
+                    await sql`select stage from stash.merchant_enrichment_job where merchant_id=${small.merchant_id}`
                 )[0].stage,
                 "logo",
             );
             assert.equal(
                 (
-                    await sql`select merchant_id from public.merchant_logo where merchant_id=${small.merchant_id}`
+                    await sql`select merchant_id from stash.merchant_logo where merchant_id=${small.merchant_id}`
                 ).length,
                 0,
             );
 
             // Payload changes immediately invalidate rule provenance.
-            await sql`update public.redbark_transaction set payload=jsonb_set(payload,'{description}','"OTHER"'::jsonb) where user_redbark_id=${ownerA} and remote_id='small'`;
+            await sql`update stash.redbark_transaction set payload=jsonb_set(payload,'{description}','"OTHER"'::jsonb) where user_redbark_id=${ownerA} and remote_id='small'`;
             assert.equal(
                 (
-                    await sql`select merchant_rule_version from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`
+                    await sql`select merchant_rule_version from stash.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`
                 )[0].merchant_rule_version,
                 null,
             );
             await applyMerchantRules(sql as Transaction, 100);
             assert.equal(
                 (
-                    await sql`select merchant_rule_version from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`
+                    await sql`select merchant_rule_version from stash.redbark_transaction where user_redbark_id=${ownerA} and remote_id='small'`
                 )[0].merchant_rule_version,
                 catalogueVersion,
             );
@@ -250,7 +250,7 @@ async function main() {
                 ),
                 true,
             );
-            await sql`update public.redbark_transaction set merchant_rule_version=null where user_redbark_id=${ownerA} and remote_id='small'`;
+            await sql`update stash.redbark_transaction set merchant_rule_version=null where user_redbark_id=${ownerA} and remote_id='small'`;
             await assert.rejects(
                 merchantInTransaction(
                     sql as Transaction,
@@ -265,11 +265,11 @@ async function main() {
             );
             assert.equal(
                 (
-                    await sql`select used from public.merchant_provider_usage where provider='openai'`
+                    await sql`select used from stash.merchant_provider_usage where provider='openai'`
                 )[0].used,
                 1,
             );
-            await sql`update public.merchant_enrichment_job set state='processing',stage='identify',owner=${owner},lease_until=now()+interval '1 minute' where merchant_id=${small.merchant_id}`;
+            await sql`update stash.merchant_enrichment_job set state='processing',stage='identify',owner=${owner},lease_until=now()+interval '1 minute' where merchant_id=${small.merchant_id}`;
             await assert.rejects(
                 merchantInTransaction(
                     sql as Transaction,
@@ -293,7 +293,7 @@ async function main() {
                 ),
                 /catalogue_identity_is_authoritative/,
             );
-            await sql`update public.merchant_enrichment_job set stage='logo' where merchant_id=${small.merchant_id}`;
+            await sql`update stash.merchant_enrichment_job set stage='logo' where merchant_id=${small.merchant_id}`;
             const bundledIcon = icons[narrow.id];
             await assert.rejects(
                 merchantInTransaction(
@@ -347,12 +347,12 @@ async function main() {
                 },
             );
             const [ingested] =
-                await sql`select merchant_rule_id,merchant_rule_version from public.redbark_transaction where user_redbark_id=${ownerA} and remote_id='page-transaction'`;
+                await sql`select merchant_rule_id,merchant_rule_version from stash.redbark_transaction where user_redbark_id=${ownerA} and remote_id='page-transaction'`;
             assert.equal(ingested.merchant_rule_id, "paypal-miatrix");
             assert.equal(ingested.merchant_rule_version, catalogueVersion);
             assert.equal(
                 (
-                    await sql`select id from public.redbark_transaction where user_redbark_id=${ownerB} and remote_id='page-transaction'`
+                    await sql`select id from stash.redbark_transaction where user_redbark_id=${ownerB} and remote_id='page-transaction'`
                 ).length,
                 0,
             );

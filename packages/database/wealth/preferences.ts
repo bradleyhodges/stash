@@ -1,6 +1,8 @@
+import { queryRecordResult, sql } from "../drizzle/query";
+import type { Tables } from "../types/supabase";
 import "server-only";
 import { DomainError, queryData, queryTimeout } from "../query";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
 import {
     type WealthPreferences,
@@ -10,16 +12,20 @@ import {
 /** Missing preference rows inherit the same enabled default as new database rows. */
 export async function readWealthPreferences(
     userId: string,
-    client?: SupabaseClient,
+    client?: DatabaseClient,
 ): Promise<WealthPreferences> {
-    const db = client ?? (await createSupabaseServiceClient());
+    const db = client ?? (await createDatabaseClient());
     const row = queryData(
-        await db
-            .from("user_preferences")
-            .select("use_historical_loan_rate_scenarios")
-            .eq("user", userId)
-            .abortSignal(queryTimeout())
-            .maybeSingle(),
+        await queryRecordResult<
+            Pick<
+                Tables<"user_preferences">,
+                "use_historical_loan_rate_scenarios"
+            >
+        >(
+            db,
+            sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."use_historical_loan_rate_scenarios" from stash."user_preferences" t  where t."user" = ${userId} limit ${2} offset ${0}) q`,
+            queryTimeout(),
+        ),
     );
     return {
         useHistoricalRateScenarios:
@@ -40,7 +46,7 @@ export async function saveWealthPreferencesInTransaction(
             400,
         );
     await lockOwner(sql, userId);
-    await sql`insert into public.user_preferences ("user",use_historical_loan_rate_scenarios)
+    await sql`insert into stash.user_preferences ("user",use_historical_loan_rate_scenarios)
         values (${userId},${parsed.data.useHistoricalRateScenarios})
         on conflict ("user") do update set
             use_historical_loan_rate_scenarios=excluded.use_historical_loan_rate_scenarios,

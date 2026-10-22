@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ client: vi.fn(), classify: vi.fn() }));
-vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: mocks.client,
+const mocks = vi.hoisted(() => ({ page: vi.fn(), classify: vi.fn() }));
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: () => ({}) }));
+vi.mock("@repo/database/drizzle/query", async (original) => ({
+    ...(await original<typeof import("@repo/database/drizzle/query")>()),
+    queryDtoPage: mocks.page,
 }));
+
+import { PgDialect } from "@repo/database/drizzle/query";
+
 vi.mock("@repo/database/income/receipts", async () => ({
     ...(await vi.importActual<typeof import("@repo/database/income/receipts")>(
         "@repo/database/income/receipts",
@@ -26,103 +31,128 @@ function fixture(rows: Row[], annotations: Row[] = [], rules: Row[] = []) {
         transaction_annotation: annotations,
         transaction_rule: rules,
     };
-    mocks.client.mockResolvedValue({
-        from(table: string) {
-            const filters: Filter[] = [],
-                order: string[] = [];
-            let start = 0,
-                end = 499;
-            const query = {
-                select: () => query,
-                eq: (column: string, value: unknown) => {
-                    filters.push({ column, value, op: "eq" });
-                    return query;
+    mocks.page.mockImplementation(async (_db, statement, options) => {
+        const compiled = new PgDialect().sqlToQuery(statement);
+        const table = compiled.sql.includes("from stash.redbark_transaction")
+            ? "redbark_transaction"
+            : compiled.sql.includes("from stash.transaction_rule")
+              ? "transaction_rule"
+              : "transaction_annotation";
+        const filters: Filter[] = [];
+        const parameter = (pattern: RegExp) => {
+            const match = pattern.exec(compiled.sql);
+            return match ? compiled.params[Number(match[1]) - 1] : undefined;
+        };
+        let order: string[];
+        if (table === "redbark_transaction") {
+            expect(compiled.sql).toContain(
+                "a.user_redbark_id=t.user_redbark_id and a.id=t.account_id",
+            );
+            expect(compiled.sql).toContain(
+                "c.user_redbark_id=t.user_redbark_id and c.id=t.category_id",
+            );
+            expect(compiled.sql).toContain(
+                "order by t.date,t.user_redbark_id,t.account_id,t.id",
+            );
+            filters.push(
+                {
+                    column: "redbark_account.user",
+                    op: "eq",
+                    value: parameter(/a\."user"=\$(\d+)/),
                 },
-                is: (column: string, value: unknown) => {
-                    filters.push({ column, value, op: "eq" });
-                    return query;
+                {
+                    column: "user_redbark.user",
+                    op: "eq",
+                    value: parameter(/u\."user"=\$(\d+)/),
                 },
-                in: (column: string, value: unknown[]) => {
-                    filters.push({ column, value, op: "in" });
-                    return query;
+            );
+            for (const column of ["redbark_account.deleted_at", "deleted_at"])
+                filters.push({ column, op: "eq", value: null });
+            expect(compiled.sql).toContain(
+                "a.deleted_at is null and t.deleted_at is null and t.status='posted'",
+            );
+            filters.push(
+                { column: "status", op: "eq", value: "posted" },
+                {
+                    column: "date",
+                    op: "gte",
+                    value: parameter(/t\.date>=\$(\d+)/),
                 },
-                gte: (column: string, value: string) => {
-                    filters.push({ column, value, op: "gte" });
-                    return query;
+                {
+                    column: "date",
+                    op: "lt",
+                    value: parameter(/t\.date<\$(\d+)/),
                 },
-                lt: (column: string, value: string) => {
-                    filters.push({ column, value, op: "lt" });
-                    return query;
-                },
-                ilike: (column: string, value: string) => {
-                    if (!column.startsWith("search_merchant."))
-                        filters.push({ column, value, op: "ilike" });
-                    return query;
-                },
-                or: (value: string) => {
-                    const quoted =
-                        /^description\.ilike\.("(?:[^"\\]|\\.)*")/.exec(
-                            value,
-                        )?.[1];
-                    if (!quoted) throw new Error("Invalid search filter");
-                    filters.push({
-                        column: "description",
-                        value: JSON.parse(quoted),
-                        op: "ilike",
-                    });
-                    return query;
-                },
-                order: (column: string) => {
-                    order.push(column);
-                    return query;
-                },
-                range: (from: number, to: number) => {
-                    start = from;
-                    end = to;
-                    return query;
-                },
-                abortSignal: () => query,
-                // biome-ignore lint/suspicious/noThenProperty: Supabase queries are intentionally PromiseLike.
-                then(
-                    resolve: (result: { data: Row[]; error: null }) => unknown,
-                ) {
-                    calls.push({ table, filters, start, order });
-                    const selected = (tables[table] ?? []).filter((row) =>
-                        filters.every((f) => {
-                            const value = f.column
-                                .split(".")
-                                .reduce<unknown>(
-                                    (r, col) => (r as Row)?.[col],
-                                    row,
-                                );
-                            if (f.op === "in")
-                                return (f.value as unknown[]).includes(value);
-                            if (f.op === "gte")
-                                return String(value) >= String(f.value);
-                            if (f.op === "lt")
-                                return String(value) < String(f.value);
-                            if (f.op === "ilike")
-                                return String(value)
-                                    .toLowerCase()
-                                    .includes(
-                                        String(f.value)
-                                            .slice(1, -1)
-                                            .replace(/\\([%_\\])/g, "$1")
-                                            .toLowerCase(),
-                                    );
-                            return value === f.value;
-                        }),
-                    );
-                    return Promise.resolve(
-                        resolve({
-                            data: selected.slice(start, end + 1),
-                            error: null,
-                        }),
-                    );
-                },
-            };
-            return query;
-        },
+            );
+            const accountValues = /t\.account_id in \(([^)]+)\)/.exec(
+                compiled.sql,
+            )?.[1];
+            if (accountValues)
+                filters.push({
+                    column: "account_id",
+                    op: "in",
+                    value: [...accountValues.matchAll(/\$(\d+)/g)].map(
+                        (match) => compiled.params[Number(match[1]) - 1],
+                    ),
+                });
+            const pattern = parameter(/t\.description ilike \$(\d+)/);
+            if (pattern)
+                filters.push({
+                    column: "description",
+                    op: "ilike",
+                    value: pattern,
+                });
+            order = ["date", "user_redbark_id", "account_id", "id"];
+        } else {
+            filters.push({
+                column: "user",
+                op: "eq",
+                value: parameter(/"user"=\$(\d+)/),
+            });
+            if (table === "transaction_annotation") {
+                const ids =
+                    /transaction_id in \(([^)]+)\)/.exec(compiled.sql)?.[1] ??
+                    "";
+                filters.push({
+                    column: "transaction_id",
+                    op: "in",
+                    value: [...ids.matchAll(/\$(\d+)/g)].map(
+                        (match) => compiled.params[Number(match[1]) - 1],
+                    ),
+                });
+            }
+            order = [];
+        }
+        calls.push({ table, filters, start: options.offset, order });
+        const selected = (tables[table] ?? []).filter((row) =>
+            filters.every((f) => {
+                const value = f.column
+                    .split(".")
+                    .reduce<unknown>((r, col) => (r as Row)?.[col], row);
+                if (f.op === "in")
+                    return (f.value as unknown[]).includes(value);
+                if (f.op === "gte") return String(value) >= String(f.value);
+                if (f.op === "lt") return String(value) < String(f.value);
+                if (f.op === "ilike")
+                    return String(value)
+                        .toLowerCase()
+                        .includes(
+                            String(f.value)
+                                .slice(1, -1)
+                                .replace(/\\([%_\\])/g, "$1")
+                                .toLowerCase(),
+                        );
+                return value === f.value;
+            }),
+        );
+        return {
+            data: selected.slice(
+                options.offset,
+                options.offset + options.limit,
+            ),
+            error: null,
+            count: null,
+        };
     });
     return calls;
 }

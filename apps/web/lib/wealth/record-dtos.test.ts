@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: vi.fn(),
+    getDatabase: vi.fn(),
 }));
 const {
     propertyAsset,

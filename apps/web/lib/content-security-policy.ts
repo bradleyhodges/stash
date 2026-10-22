@@ -30,7 +30,6 @@ const DIRECTIVES: ReadonlyArray<[string, ReadonlyArray<string>]> = [
             "blob:",
             "data:",
             "https://*.stripe.com",
-            "https://*.supabase.co",
             "https://maps.googleapis.com",
             "https://maps.gstatic.com",
             "https://www.google-analytics.com",
@@ -46,7 +45,6 @@ const DIRECTIVES: ReadonlyArray<[string, ReadonlyArray<string>]> = [
             "https://*.ingest.sentry.io",
             "https://*.ingest.us.sentry.io",
             "https://*.sentry.io",
-            "https://*.supabase.co",
             "https://*.vercel-insights.com",
             "https://api.stripe.com",
             "https://challenges.cloudflare.com",
@@ -57,7 +55,6 @@ const DIRECTIVES: ReadonlyArray<[string, ReadonlyArray<string>]> = [
             "https://r.stripe.com",
             "https://vitals.vercel-insights.com",
             "https://vercel.live",
-            "wss://*.supabase.co",
         ],
     ],
     [

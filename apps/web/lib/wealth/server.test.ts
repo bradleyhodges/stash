@@ -4,14 +4,17 @@ vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({
     session: vi.fn(),
     client: vi.fn(),
+    one: vi.fn(),
     report: vi.fn(),
     write: vi.fn(),
 }));
 vi.mock("@repo/database/wealth/write", () => ({ writeWealth: mocks.write }));
 vi.mock("@repo/database/wealth/read", () => ({ readWealth: vi.fn() }));
 vi.mock("@repo/auth", () => ({ getSession: mocks.session }));
-vi.mock("@repo/database", () => ({
-    createSupabaseServiceClient: mocks.client,
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: mocks.client }));
+vi.mock("@repo/database/drizzle/query", async (original) => ({
+    ...(await original<typeof import("@repo/database/drizzle/query")>()),
+    queryOne: mocks.one,
 }));
 vi.mock("@repo/observability/error", () => ({
     captureSentryException: mocks.report,
@@ -33,27 +36,18 @@ describe("wealth authenticated owner", () => {
         expect(mocks.client).not.toHaveBeenCalled();
     });
     it("verifies that the current user still exists", async () => {
-        const query = {
-            select: vi.fn(),
-            eq: vi.fn(),
-            abortSignal: vi.fn(),
-            maybeSingle: vi.fn(),
-        };
-        query.select.mockReturnValue(query);
-        query.eq.mockReturnValue(query);
-        query.abortSignal.mockReturnValue(query);
         mocks.session.mockResolvedValue({ user: { id: "owner" } });
-        mocks.client.mockResolvedValue({ from: vi.fn(() => query) });
-        query.maybeSingle.mockResolvedValue({ data: null, error: null });
+        mocks.one.mockResolvedValue(null);
         await expect(requireWealthUser()).rejects.toMatchObject({
             status: 401,
         });
-        query.maybeSingle.mockResolvedValue({
-            data: { id: "owner" },
-            error: null,
-        });
+        mocks.one.mockResolvedValue({ id: "owner" });
         await expect(requireWealthUser()).resolves.toBe("owner");
-        expect(query.eq).toHaveBeenCalledWith("id", "owner");
+        mocks.one.mockRejectedValue(new Error("private SQL details"));
+        await expect(requireWealthUser()).rejects.toMatchObject({
+            status: 503,
+            message: "Financial data is temporarily unavailable",
+        });
     });
     it("shapes known errors and excludes raw SQL details from diagnostics", async () => {
         const command = {

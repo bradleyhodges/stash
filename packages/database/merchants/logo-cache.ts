@@ -1,48 +1,55 @@
 import "server-only";
-import {
-    DefaultStatefulContext,
-    MemoryStore,
-    QueryCache,
-} from "@supabase-cache-helpers/postgrest-server";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
+import { queryOne, sql } from "../drizzle/query";
+import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
 
 type Logo = Pick<
     Tables<"merchant_logo">,
     "content" | "content_type" | "sha256" | "expires_at"
 >;
-
 const freshLogo = (value: Logo | null): value is Logo =>
     value !== null && Date.parse(value.expires_at) > Date.now();
 
-/** Cache only shared artwork. Callers must check authentication and ownership before every read. */
-export function createMerchantLogoReader(db: SupabaseClient) {
-    const cache = new QueryCache(new DefaultStatefulContext(), {
-        stores: [new MemoryStore({ persistentMap: new Map(), capacity: 32 })],
-        fresh: 60_000,
-        stale: 60_000,
-    });
+/** Cache only shared artwork. Authentication and ownership must be checked before every read. */
+export function createMerchantLogoReader(db: DatabaseClient) {
+    const cache = new Map<string, { value: Logo; cachedAt: number }>();
     const running = new Map<string, Promise<Logo | null>>();
     const load = async (merchantId: string): Promise<Logo | null> => {
-        const query = db
-            .from("merchant_logo")
-            .select("content,content_type,sha256,expires_at")
-            .eq("merchant_id", merchantId)
-            .abortSignal(AbortSignal.timeout(10_000))
-            .maybeSingle();
-        const { data, error } = await cache.query(query, {
-            store: (result) =>
-                !result.error &&
-                freshLogo(result.data) &&
-                result.data.content.length <= 524_290,
+        const row = await queryOne<{ data: Logo }>(
+            db,
+            sql`select row_to_json(q) as data from (select content,content_type,sha256,expires_at from stash.merchant_logo where merchant_id=${merchantId}) q`,
+            AbortSignal.timeout(10_000),
+        ).catch(() => {
+            throw new Error("merchant_logo_failed");
         });
-        if (error) throw new Error("merchant_logo_failed");
-        return freshLogo(data) ? { ...data } : null;
+        const data = row?.data ?? null;
+        if (!freshLogo(data)) return null;
+        if (data.content.length <= 524_290) {
+            cache.delete(merchantId);
+            while (cache.size >= 32) {
+                const oldest = cache.keys().next().value;
+                if (oldest === undefined) break;
+                cache.delete(oldest);
+            }
+            cache.set(merchantId, { value: data, cachedAt: Date.now() });
+        }
+        return { ...data };
     };
-    return (merchantId: string): Promise<Logo | null> => {
+    return async (merchantId: string): Promise<Logo | null> => {
+        const cached = cache.get(merchantId);
+        if (
+            cached &&
+            Date.now() - cached.cachedAt < 60_000 &&
+            freshLogo(cached.value)
+        ) {
+            cache.delete(merchantId);
+            cache.set(merchantId, cached);
+            return { ...cached.value };
+        }
+        cache.delete(merchantId);
         const pending = running.get(merchantId);
-        if (pending) return pending;
-        // PostgREST builders are lazy thenables; share the executed promise, not the builder.
+        if (pending)
+            return pending.then((value) => (value ? { ...value } : null));
         const request = load(merchantId).finally(() =>
             running.delete(merchantId),
         );
@@ -50,14 +57,9 @@ export function createMerchantLogoReader(db: SupabaseClient) {
         return request;
     };
 }
-
 let reader: ReturnType<typeof createMerchantLogoReader> | undefined;
-
-/** Process-local bounded cache; expiry and access checks remain independent. */
+/** Process-local bounded artwork cache; database expiry remains authoritative. */
 export async function readMerchantLogo(merchantId: string) {
-    if (!reader) {
-        const db = await createSupabaseServiceClient();
-        reader ??= createMerchantLogoReader(db);
-    }
+    reader ??= createMerchantLogoReader(await createDatabaseClient());
     return reader(merchantId);
 }

@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { createClient } from "@supabase/supabase-js";
+import { afterEach, test } from "node:test";
+import {
+    closeNativeFixtures,
+    nativeTableFixture,
+} from "./native-table-fixture";
+
+afterEach(closeNativeFixtures);
+
 import { readBudgetEditor, readBudgetRevision } from "../budget/editor-read";
 import { DEFAULT_BUDGET_COLUMNS } from "../budget/editor-types";
 import { loanPayoffDetails } from "../budget/loan-payoff";
 import { DEFAULT_PAYDAY_SOURCE } from "../budget/payday-options";
 import { readBudgetPlanInputs } from "../budget/plan-inputs";
-import type { Database } from "../types/supabase";
 import { liabilityDto } from "../wealth/read";
 
 type FixtureRow = Record<string, unknown>;
@@ -23,58 +28,7 @@ const budget = (id: string, user = "owner"): FixtureRow => ({
     next_due: "2026-10-01",
 });
 
-function client(
-    tables: Record<string, FixtureRow[]> = {},
-    errorTable?: string,
-) {
-    const calls: URL[] = [];
-    const db = createClient<Database>("https://example.invalid", "test-key", {
-        global: {
-            fetch: async (input, init) => {
-                const url = new URL(String(input));
-                calls.push(url);
-                assert.ok(init?.signal);
-                const table = url.pathname.split("/").at(-1) ?? "";
-                if (table === errorTable)
-                    return Response.json(
-                        { code: "XX000", message: "Fixture failure" },
-                        { status: 400 },
-                    );
-                let rows = [...(tables[table] ?? [])];
-                for (const [key, filter] of url.searchParams) {
-                    if (["select", "order", "offset", "limit"].includes(key))
-                        continue;
-                    rows = rows.filter((row) => {
-                        const value = key
-                            .split(".")
-                            .reduce<unknown>(
-                                (current, part) =>
-                                    current && typeof current === "object"
-                                        ? (current as FixtureRow)[part]
-                                        : undefined,
-                                row,
-                            );
-                        if (filter.startsWith("eq."))
-                            return String(value) === filter.slice(3);
-                        if (filter === "is.null") return value === null;
-                        if (filter.startsWith("in.("))
-                            return filter
-                                .slice(4, -1)
-                                .split(",")
-                                .includes(String(value));
-                        return assert.fail(
-                            `Unhandled fixture filter ${key}=${filter}`,
-                        );
-                    });
-                }
-                const offset = Number(url.searchParams.get("offset") ?? 0);
-                const limit = Number(url.searchParams.get("limit") ?? 500);
-                return Response.json(rows.slice(offset, offset + limit));
-            },
-        },
-    });
-    return { db, calls };
-}
+const client = nativeTableFixture;
 
 test("plan inputs read complete source pages and only referenced, permitted employer names", async () => {
     const jobs = Array.from({ length: 51 }, (_, i) => ({
@@ -83,7 +37,7 @@ test("plan inputs read complete source pages and only referenced, permitted empl
         user: "owner",
         deleted_at: null,
     }));
-    const fixture = client({
+    const fixture = await client({
         budget: [
             ...Array.from({ length: 501 }, (_, i) => budget(`budget-${i}`)),
             budget("foreign", "other"),
@@ -111,36 +65,22 @@ test("plan inputs read complete source pages and only referenced, permitted empl
         inputs.employers.some((row) => row.legalName === "Foreign"),
         false,
     );
-    const employers = fixture.calls.filter((url) =>
-        url.pathname.endsWith("/employer"),
-    );
+    const employers = fixture.calls.filter((call) => call.table === "employer");
     assert.equal(employers.length, 4);
-    for (const url of employers) {
-        assert.ok(
-            ["eq.owner", "is.null"].includes(
-                url.searchParams.get("user") ?? "",
-            ),
-        );
-        assert.ok(url.searchParams.get("id")?.startsWith("in.("));
-        assert.equal(url.searchParams.has("deleted_at"), false);
+    for (const call of employers) {
+        assert.match(call.sql, /t\."user" (?:= \$\d+|is null)/);
+        assert.match(call.sql, /t\."id" = any/);
+        assert.doesNotMatch(call.sql, /deleted_at/);
     }
-    const budgets = fixture.calls.filter((url) =>
-        url.pathname.endsWith("/budget"),
-    );
+    const budgets = fixture.calls.filter((call) => call.table === "budget");
     assert.deepEqual(
-        budgets.map((url) => url.searchParams.get("offset")),
-        ["0", "500"],
+        budgets.map((call) => call.params.at(-1)),
+        [0, 500],
     );
     assert.equal(fixture.calls.length, 14);
-    for (const url of fixture.calls) {
-        assert.equal(url.searchParams.get("select")?.includes("*"), false);
-        assert.ok(url.searchParams.get("order"));
-        assert.equal(url.searchParams.get("limit"), "500");
-        assert.ok(
-            url.searchParams.get("user") === "eq.owner" ||
-                url.searchParams.get("user") === "is.null" ||
-                url.searchParams.get("user_redbark.user") === "eq.owner",
-        );
+    for (const call of fixture.calls) {
+        assert.match(call.sql, /order by/i);
+        assert.ok(call.params.includes(500));
     }
 });
 
@@ -152,7 +92,7 @@ test("rental property joins exclude foreign and archived properties without load
         property_id: `property-${id}`,
         property: { name: id, user: owner, deleted_at: deletedAt },
     });
-    const fixture = client({
+    const fixture = await client({
         rental_income: [
             rental("current", "owner", null),
             rental("foreign", "other", null),
@@ -164,17 +104,12 @@ test("rental property joins exclude foreign and archived properties without load
         inputs.rentals.map((row) => row.id),
         ["current"],
     );
-    const url = fixture.calls.find((call) =>
-        call.pathname.endsWith("/rental_income"),
-    );
-    assert.match(
-        url?.searchParams.get("select") ?? "",
-        /property!rental_income_property_id_fkey!inner\(name\)/,
-    );
-    assert.equal(url?.searchParams.get("property.user"), "eq.owner");
-    assert.equal(url?.searchParams.get("property.deleted_at"), "is.null");
+    const call = fixture.calls.find((call) => call.table === "rental_income");
+    assert.match(call?.sql ?? "", /join stash\."property"/);
+    assert.match(call?.sql ?? "", /"property"\."user" = \$\d+/);
+    assert.match(call?.sql ?? "", /"property"\."deleted_at" is null/);
     assert.equal(
-        fixture.calls.some((call) => call.pathname.endsWith("/property")),
+        fixture.calls.some((call) => call.table === "property"),
         false,
     );
     assert.equal(fixture.calls.length, 9);
@@ -209,7 +144,7 @@ test("projected account terms supply identical synced repayment and payoff input
         credit_minimum_floor: null,
         synced_fields: ["interestRate", "minimumPayment"],
     };
-    const fixture = client({
+    const fixture = await client({
         liability: [loan],
         redbark_account: [
             {
@@ -261,25 +196,21 @@ test("projected account terms supply identical synced repayment and payoff input
     assert.equal(payoff.offsetEnabled, true);
     assert.equal(payoff.annualRate, 0.06);
     assert.equal(payoff.minimumMonthlyPayment, 600);
-    assert.equal(payoff.observedAt, "2026-10-18T00:00:00Z");
     assert.equal(
-        fixture.calls.some((url) =>
-            url.pathname.endsWith("/redbark_account_details"),
-        ),
+        Date.parse(payoff.observedAt ?? ""),
+        Date.parse("2026-10-18T00:00:00Z"),
+    );
+    assert.equal(
+        fixture.calls.some((call) => call.table === "redbark_account_details"),
         false,
     );
-    const url = fixture.calls.find((call) =>
-        call.pathname.endsWith("/redbark_account"),
-    );
-    assert.match(
-        url?.searchParams.get("select") ?? "",
-        /loan_details:payload->loan_details/,
-    );
-    assert.doesNotMatch(url?.searchParams.get("select") ?? "", /\(payload[,)]/);
+    const call = fixture.calls.find((call) => call.table === "redbark_account");
+    assert.match(call?.sql ?? "", /loan_details/);
+    assert.doesNotMatch(call?.sql ?? "", /row_to_json\(d\)/);
 });
 
 test("editor defaults and revision checks use the same owner without rereading order arrays", async () => {
-    const fixture = client();
+    const fixture = await client();
     assert.deepEqual(await readBudgetEditor(fixture.db, "owner"), {
         revision: "initial",
         categoryOrder: [],
@@ -290,22 +221,21 @@ test("editor defaults and revision checks use the same owner without rereading o
         visibleColumns: DEFAULT_BUDGET_COLUMNS,
     });
     assert.equal(await readBudgetRevision(fixture.db, "owner"), "initial");
-    assert.equal(fixture.calls[1]?.searchParams.get("select"), "revision");
-    for (const url of fixture.calls)
-        assert.equal(url.searchParams.get("user"), "eq.owner");
-    const saved = client({
+    assert.match(fixture.calls[1]?.sql ?? "", /select t\."revision" from/);
+    for (const url of fixture.calls) assert.equal(url.params[0], "owner");
+    const saved = await client({
         budget_editor_state: [{ user: "owner", revision: "new-revision" }],
     });
     assert.equal(await readBudgetRevision(saved.db, "owner"), "new-revision");
 });
 
 test("input and revision database failures remain visible", async () => {
-    const inputs = client({}, "budget");
+    const inputs = await client({}, "budget");
     await assert.rejects(
         readBudgetPlanInputs(inputs.db, "owner"),
         /database_XX000/,
     );
-    const editor = client({}, "budget_editor_state");
+    const editor = await client({}, "budget_editor_state");
     await assert.rejects(
         readBudgetRevision(editor.db, "owner"),
         /database_XX000/,

@@ -1,10 +1,11 @@
 import "server-only";
-import {
-    createSupabaseServiceClient,
-    type SupabaseClient,
-} from "@repo/database";
 import { readBudgetPlan } from "@repo/database/budget/read";
 import { planOccurrences } from "@repo/database/budget/schedule";
+import {
+    type DatabaseClient,
+    getDatabase,
+} from "@repo/database/drizzle/client";
+import { queryOne, queryRows, sql } from "@repo/database/drizzle/query";
 import { readRentalPaymentStatuses } from "@repo/database/income/rental-payment-read";
 import { z } from "zod/v4";
 import { calendarParts, priorMonth } from "./digest";
@@ -25,13 +26,11 @@ import {
 } from "./schemas";
 import { unseal } from "./secrets";
 import {
-    check,
     configuration,
     enabled,
     preference,
     readDigest,
     secretValue,
-    timeout,
 } from "./store";
 import { type DeliveryResult, deliver } from "./transport";
 
@@ -51,7 +50,7 @@ async function hasUpcomingPayments(
     userId: string,
     localDate: string,
     billLeadDays: number,
-    db: SupabaseClient,
+    db: DatabaseClient,
     signal: AbortSignal,
 ) {
     const plan = await readBudgetPlan(userId, localDate, db, signal);
@@ -76,18 +75,15 @@ async function enqueue(
     selected: Channel[],
     signal: AbortSignal,
 ) {
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     for (const channel of selected) {
         signal.throwIfAborted();
         const devices =
             channel === "push"
-                ? check(
-                      await db
-                          .from("push_subscription")
-                          .select("id")
-                          .eq("user", userId)
-                          .limit(10)
-                          .abortSignal(signal),
+                ? await queryRows<{ id: string }>(
+                      db,
+                      sql`select id from stash.push_subscription where "user"=${userId} limit 10`,
+                      signal,
                   )
                 : [null];
         for (const device of devices ?? []) {
@@ -105,7 +101,7 @@ async function enqueue(
 }
 async function scheduleOne(signal: AbortSignal, now: Date) {
     signal.throwIfAborted();
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const row = await claimSchedule();
     if (!row) return false;
     try {
@@ -131,15 +127,13 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
             priorMonth(local.date) <= priorMonth(reporting.date)
         ) {
             const month = priorMonth(local.date);
-            const existing = check(
-                await db
-                    .from("notification_delivery")
-                    .select("channel,device_id")
-                    .eq("user", row.user)
-                    .eq("event", "monthly_digest")
-                    .like("dedupe_key", `digest:${month}%`)
-                    .limit(50)
-                    .abortSignal(signal),
+            const existing = await queryRows<{
+                channel: string;
+                device_id: string | null;
+            }>(
+                db,
+                sql`select channel,device_id from stash.notification_delivery where "user"=${row.user} and event='monthly_digest' and dedupe_key like ${`digest:${month}%`} limit 50`,
+                signal,
             );
             // One digest per selected channel/month. New device subscriptions take effect next month.
             const missing = digestChannels.filter(
@@ -236,23 +230,17 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         }
         return true;
     } catch (error) {
-        check(
-            await db
-                .from("notification_preference")
-                .update({
-                    next_scan_at: new Date(
-                        now.getTime() + 300000,
-                    ).toISOString(),
-                })
-                .eq("user", row.user)
-                .abortSignal(AbortSignal.timeout(5000)),
+        await queryRows(
+            db,
+            sql`update stash.notification_preference set next_scan_at=${new Date(now.getTime() + 300000).toISOString()} where "user"=${row.user}`,
+            AbortSignal.timeout(5000),
         );
         throw error;
     }
 }
 async function deliverOne(signal: AbortSignal, now: Date) {
     signal.throwIfAborted();
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const row = await claimDelivery();
     if (!row) return null;
     let result: DeliveryResult;
@@ -298,14 +286,12 @@ async function deliverOne(signal: AbortSignal, now: Date) {
             let recipient = "",
                 credential = "";
             if (channel === "email") {
-                const user = check(
-                    await db
-                        .from("User")
-                        .select("email")
-                        .eq("id", row.user)
-                        .abortSignal(signal)
-                        .single(),
+                const user = await queryOne<{ email: string | null }>(
+                    db,
+                    sql`select email from stash."user" where id=${row.user}`,
+                    signal,
                 );
+                if (!user) throw new Error("notification_user_missing");
                 recipient = user?.email ?? "";
                 credential =
                     secretValue(app.secrets, "resendToken") ||
@@ -320,14 +306,10 @@ async function deliverOne(signal: AbortSignal, now: Date) {
                     : "";
             } else {
                 const device = row.device_id
-                    ? check(
-                          await db
-                              .from("push_subscription")
-                              .select("subscription")
-                              .eq("user", row.user)
-                              .eq("id", row.device_id)
-                              .abortSignal(signal)
-                              .maybeSingle(),
+                    ? await queryOne<{ subscription: string }>(
+                          db,
+                          sql`select subscription from stash.push_subscription where "user"=${row.user} and id=${row.device_id}`,
+                          signal,
                       )
                     : null;
                 recipient = device
@@ -373,35 +355,25 @@ async function deliverOne(signal: AbortSignal, now: Date) {
     });
     if (row.device_id) {
         if (result.expiredDevice)
-            check(
-                await db
-                    .from("push_subscription")
-                    .delete()
-                    .eq("id", row.device_id)
-                    .eq("user", row.user)
-                    .abortSignal(timeout()),
+            await queryRows(
+                db,
+                sql`delete from stash.push_subscription where id=${row.device_id} and "user"=${row.user}`,
             );
         else if (result.status === "accepted")
-            check(
-                await db
-                    .from("push_subscription")
-                    .update({ last_used_at: new Date().toISOString() })
-                    .eq("id", row.device_id)
-                    .eq("user", row.user)
-                    .abortSignal(timeout()),
+            await queryRows(
+                db,
+                sql`update stash.push_subscription set last_used_at=${new Date().toISOString()} where id=${row.device_id} and "user"=${row.user}`,
             );
     }
     return result.status;
 }
 /** Bounded work, durable claims and provider acceptance logs; ordinary page loads never send. */
 export async function runNotifications(signal: AbortSignal, now = new Date()) {
-    const db = await createSupabaseServiceClient();
-    check(
-        await db
-            .from("notification_job")
-            .update({ last_started_at: now.toISOString(), status: "running" })
-            .eq("id", true)
-            .abortSignal(signal),
+    const db = getDatabase();
+    await queryRows(
+        db,
+        sql`update stash.notification_job set last_started_at=${now.toISOString()},status='running' where id=true`,
+        signal,
     );
     // Reserve time to persist delivery outcomes before the hosting deadline.
     const workSignal = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
@@ -428,31 +400,17 @@ export async function runNotifications(signal: AbortSignal, now = new Date()) {
             if (status === "failed" || status === "uncertain") failed++;
         }
         if (!workSignal.aborted && Date.now() < end) await pruneNotifications();
-        check(
-            await db
-                .from("notification_job")
-                .update({
-                    last_finished_at: new Date().toISOString(),
-                    status: failed ? "failed" : "complete",
-                    processed,
-                    failures: failed,
-                })
-                .eq("id", true)
-                .abortSignal(AbortSignal.timeout(5000)),
+        await queryRows(
+            db,
+            sql`update stash.notification_job set last_finished_at=${new Date().toISOString()},status=${failed ? "failed" : "complete"},processed=${processed},failures=${failed} where id=true`,
+            AbortSignal.timeout(5000),
         );
         return { scheduled, processed, accepted, failed };
     } catch (error) {
-        check(
-            await db
-                .from("notification_job")
-                .update({
-                    last_finished_at: new Date().toISOString(),
-                    status: "failed",
-                    processed,
-                    failures: failed + 1,
-                })
-                .eq("id", true)
-                .abortSignal(AbortSignal.timeout(5000)),
+        await queryRows(
+            db,
+            sql`update stash.notification_job set last_finished_at=${new Date().toISOString()},status='failed',processed=${processed},failures=${failed + 1} where id=true`,
+            AbortSignal.timeout(5000),
         );
         throw error;
     }

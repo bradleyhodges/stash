@@ -61,7 +61,7 @@ export async function createRecurringBudget(
             422,
         );
 
-    await sql`insert into public.budget ${sql({ id, user, name, direction: suggestion.direction, amount: suggestion.amount, currency: suggestion.currency, frequency: suggestion.frequency, next_due: suggestion.nextDue })}`;
+    await sql`insert into stash.budget ${sql({ id, user, name, direction: suggestion.direction, amount: suggestion.amount, currency: suggestion.currency, frequency: suggestion.frequency, next_due: suggestion.nextDue })}`;
     if (parsed?.success) {
         await saveBillRuleInTransaction(sql, user, parsed.data);
         const last = rows[rows.length - 1];
@@ -74,9 +74,9 @@ export async function createRecurringBudget(
         // A foreign-currency charge may come from an account that cannot fund this budget currency.
         const [account] = await sql<
             { id: string }[]
-        >`select a.id from public.redbark_account a
-            join public.user_redbark u on u.id=a.user_redbark_id and u."user"=${user}
-            left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
+        >`select a.id from stash.redbark_account a
+            join stash.user_redbark u on u.id=a.user_redbark_id and u."user"=${user}
+            left join stash.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
             where a.id=${last.accountId} and a.user_redbark_id=${last.connectionId} and a."user"=${user} and a.deleted_at is null
             and upper(coalesce(b.currency,a.currency,'UNKNOWN'))=${suggestion.currency}`;
         const payees = await resolvePayeesInTransaction(sql, user, [
@@ -91,7 +91,7 @@ export async function createRecurringBudget(
             [...payees.values()],
             "Choose an available payee",
         );
-        await sql`insert into public.budget_assignment ${sql({ user, source_key: sourceKey, category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: account?.id ?? null, funding_source_key: null })}`;
+        await sql`insert into stash.budget_assignment ${sql({ user, source_key: sourceKey, category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: account?.id ?? null, funding_source_key: null })}`;
     }
     return id;
 }

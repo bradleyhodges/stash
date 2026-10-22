@@ -1,8 +1,8 @@
 import "server-only";
 import { decimalUnits, fromDecimalUnits } from "@repo/database/decimal";
-import { queryData, queryTimeout } from "@repo/database/query";
-import { createSupabaseServiceClient } from "@repo/database/server";
-import type { Tables } from "@repo/database/types/supabase";
+import { getDatabase } from "@repo/database/drizzle/client";
+import { queryOne, sql } from "@repo/database/drizzle/query";
+import type { wealth_snapshotInStash } from "@repo/database/drizzle/schema";
 import { z } from "zod/v4";
 import {
     calendarParts,
@@ -43,7 +43,7 @@ function leaders(rows: Spend[], field: "merchant" | "category") {
 }
 function snapshot(
     row: Pick<
-        Tables<"wealth_snapshot">,
+        typeof wealth_snapshotInStash.$inferSelect,
         | "date"
         | "assets"
         | "super"
@@ -61,9 +61,9 @@ function snapshot(
                       decimalUnits(row.liabilities, 16),
                   16,
               ),
-              assets: row.assets,
-              liabilities: row.liabilities,
-              super: row.super,
+              assets: Number(row.assets),
+              liabilities: Number(row.liabilities),
+              super: Number(row.super),
               incomplete: row.incomplete,
               excludedCurrencies: row.excluded_currencies,
           }
@@ -84,38 +84,20 @@ export async function buildDigest(
     const next = new Date(`${month}T12:00:00Z`);
     next.setUTCMonth(next.getUTCMonth() + 1);
     const end = addDays(next.toISOString().slice(0, 10), -1);
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const [rows, accounts, opening, closing] = await Promise.all([
         spending(user, priorMonth(month), end, signal),
         accountCount(user, signal),
-        db
-            .from("wealth_snapshot")
-            .select(
-                "date,assets,super,liabilities,incomplete,excluded_currencies",
-            )
-            .eq("user", user)
-            .eq("currency", "AUD")
-            .eq("date", addDays(month, -1))
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .abortSignal(queryTimeout(signal))
-            .maybeSingle()
-            .then(queryData),
-        db
-            .from("wealth_snapshot")
-            .select(
-                "date,assets,super,liabilities,incomplete,excluded_currencies",
-            )
-            .eq("user", user)
-            .eq("currency", "AUD")
-            .gte("date", month)
-            .lte("date", end)
-            .order("date", { ascending: false })
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .abortSignal(queryTimeout(signal))
-            .maybeSingle()
-            .then(queryData),
+        queryOne<typeof wealth_snapshotInStash.$inferSelect>(
+            db,
+            sql`select date,assets,super,liabilities,incomplete,excluded_currencies from stash.wealth_snapshot where "user"=${user} and currency='AUD' and date=${addDays(month, -1)} order by created_at desc limit 1`,
+            signal,
+        ),
+        queryOne<typeof wealth_snapshotInStash.$inferSelect>(
+            db,
+            sql`select date,assets,super,liabilities,incomplete,excluded_currencies from stash.wealth_snapshot where "user"=${user} and currency='AUD' and date>=${month} and date<=${end} order by date desc,created_at desc limit 1`,
+            signal,
+        ),
     ]);
     const current = rows.filter((r) => r.day >= month),
         aud = current.filter((r) => r.currency === "AUD" && r.amount !== null);

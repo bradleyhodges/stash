@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readIncomeState } from "../income/read";
 import { readIncomeReceipts } from "../income/receipts";
+import { incomeReceiptsSchema, incomeStateSchema } from "../income/schemas";
 import type { EmploymentInput, IncomeCommand } from "../income/types";
 import { writeIncomeInTransaction } from "../income/write";
 import { fromPublicId } from "../records/identifiers";
@@ -13,22 +14,6 @@ import {
     recordResourceKind,
 } from "../records/links";
 import { inTransaction, transactionClient } from "../transaction";
-
-function normalize(value: unknown): unknown {
-    if (typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:/.test(value))
-        return new Date(value).toISOString();
-    if (Array.isArray(value)) return value.map(normalize);
-    if (value && typeof value === "object")
-        return Object.fromEntries(
-            // The legacy RPC predates navigation and next-pay-date fields, checked separately below.
-            Object.entries(value)
-                .filter(
-                    ([key]) => !["href", "links", "nextPayDate"].includes(key),
-                )
-                .map(([key, entry]) => [key, normalize(entry)]),
-        );
-    return value;
-}
 
 function assertNavigation(value: unknown): void {
     if (!value || typeof value !== "object") return;
@@ -54,12 +39,12 @@ async function main() {
     try {
         const users = await db<
             { id: string }[]
-        >`select id from public."User" order by id limit 10`;
+        >`select id from stash."user" order by id limit 10`;
         for (const { id } of users) {
             const payDates = new Map(
                 (
                     await db<{ id: string; next_pay_date: string | null }[]>`
-                    select id,next_pay_date from public.employment where "user"=${id}`
+                    select id,next_pay_date from stash.employment where "user"=${id}`
                 ).map((employment) => [
                     employment.id,
                     employment.next_pay_date,
@@ -84,18 +69,18 @@ async function main() {
                 ])
                     assert.ok(rental.links);
                 for (const rule of direct.rules) assert.ok(rule.links);
-                const [old] = await db<
-                    { state: typeof direct }[]
-                >`select public.income_state(${id},1,${limit}) as state`;
-                for (const state of [direct, old.state])
-                    state.references.employers.sort((a, b) =>
-                        a.id < b.id ? -1 : 1,
+                incomeStateSchema.parse(direct);
+                for (const rows of [
+                    direct.employments,
+                    direct.rentals,
+                    direct.rules,
+                ])
+                    assert.ok(rows.length <= limit);
+                for (const employment of direct.employments)
+                    assert.ok(
+                        payDates.has(employment.id),
+                        "Employment must belong to this owner",
                     );
-                assert.deepEqual(
-                    normalize(direct),
-                    normalize(old.state),
-                    "Income configuration must preserve response parity",
-                );
             }
             for (const provider of ["bank", "stripe"] as const) {
                 const q = {
@@ -109,14 +94,11 @@ async function main() {
                 const direct = await readIncomeReceipts(id, q);
                 assertNavigation(direct);
                 for (const receipt of direct.receipts) assert.ok(receipt.links);
-                const [old] = await db<
-                    { state: typeof direct }[]
-                >`select public.income_receipts(${id},${q.from}::date,${q.to}::date,${provider},null,1,100,'live') as state`;
-                assert.deepEqual(
-                    normalize(direct),
-                    normalize(old.state),
-                    `${provider} receipts must preserve classifications and totals`,
-                );
+                incomeReceiptsSchema.parse(direct);
+                assert.equal(direct.filter.provider, provider);
+                assert.ok(direct.receipts.length <= q.limit);
+                for (const receipt of direct.receipts)
+                    assert.equal(receipt.source.provider, provider);
             }
         }
         const rollback = Symbol("rollback income fixtures");
@@ -126,7 +108,7 @@ async function main() {
                 const user = `test-income-${randomUUID()}`,
                     other = `test-income-${randomUUID()}`;
                 for (const id of [user, other])
-                    await sql`insert into public."User"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
+                    await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
                 const employment: EmploymentInput = {
                     employer: {
                         legalName: "Fixture employer",
@@ -176,7 +158,7 @@ async function main() {
                 );
                 const [saved] = await sql<
                     { salary: string; pay: string; weekday: number }[]
-                >`select annual_salary as salary,net_pay as pay,pay_day_of_week as weekday from public.employment where id=${result.id}`;
+                >`select annual_salary as salary,net_pay as pay,pay_day_of_week as weekday from stash.employment where id=${result.id}`;
                 assert.deepEqual(saved, {
                     salary: "100000.01",
                     pay: "3000.12",
@@ -240,8 +222,8 @@ async function main() {
                 );
                 const [shared] = await sql<
                     { id: string }[]
-                >`insert into public.employer(legal_name) values('Shared fixture') returning id`;
-                await sql`update public.employment set employer=${shared.id} where id=${result.id}`;
+                >`insert into stash.employer(legal_name) values('Shared fixture') returning id`;
+                await sql`update stash.employment set employer=${shared.id} where id=${result.id}`;
                 await writeIncomeInTransaction(sql, user, {
                     action: "employment.update",
                     id: result.id,
@@ -258,7 +240,7 @@ async function main() {
                 });
                 const [unchanged] = await sql<
                     { name: string }[]
-                >`select legal_name as name from public.employer where id=${shared.id}`;
+                >`select legal_name as name from stash.employer where id=${shared.id}`;
                 assert.equal(
                     unchanged.name,
                     "Shared fixture",
@@ -266,7 +248,7 @@ async function main() {
                 );
                 const [own] = await sql<
                     { user: string; name: string }[]
-                >`select m."user",m.legal_name as name from public.employer m join public.employment e on e.employer=m.id where e.id=${result.id}`;
+                >`select m."user",m.legal_name as name from stash.employer m join stash.employment e on e.employer=m.id where e.id=${result.id}`;
                 assert.deepEqual(own, {
                     user,
                     name: "Private renamed employer",
@@ -278,7 +260,7 @@ async function main() {
                 });
                 const [pref] = await sql<
                     { start_of_week: number }[]
-                >`select start_of_week from public.user_preferences where "user"=${user}`;
+                >`select start_of_week from stash.user_preferences where "user"=${user}`;
                 assert.equal(pref.start_of_week, 0);
                 await writeIncomeInTransaction(sql, user, {
                     action: "employment.archive",
@@ -294,10 +276,10 @@ async function main() {
         assert.ok(verified);
         const [{ count }] = await db<
             { count: number }[]
-        >`select count(*)::int as count from public."User" where id like 'test-income-%'`;
+        >`select count(*)::int as count from stash."user" where id like 'test-income-%'`;
         assert.equal(count, 0);
         console.log(
-            `Verified income and bank/Stripe receipt parity for ${users.length} owner(s), ownership, idempotency, shared employer isolation, decimal amounts and Monday=0; fixtures rolled back.`,
+            `Verified income and bank/Stripe receipt contracts for ${users.length} owner(s), ownership, idempotency, shared employer isolation, decimal amounts and Monday=0; fixtures rolled back.`,
         );
     } finally {
         await db.end({ timeout: 1 });

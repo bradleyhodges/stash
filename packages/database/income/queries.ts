@@ -1,12 +1,12 @@
 import "server-only";
-import type { PostgrestError } from "@supabase/supabase-js";
-import { DomainError, queryData, queryTimeout } from "../query";
-import type { SupabaseClient } from "../server";
-import {
-    ACCOUNT_COLUMNS,
-    EMPLOYER_COLUMNS,
-    PROPERTY_COLUMNS,
-    RENTAL_PROPERTY_COLUMNS,
+import { queryDtoPage, sql } from "../drizzle/query";
+import { DomainError, queryData } from "../query";
+import type { DatabaseClient } from "../server";
+import type {
+    AccountRow,
+    EmployerRow,
+    PropertyRow,
+    RentalRow,
 } from "./projections";
 
 export const byId = <T extends { id: string }>(rows: T[]) =>
@@ -15,51 +15,77 @@ export const unique = <T extends { id: string }>(rows: T[]) => [
     ...new Map(rows.map((row) => [row.id, row])).values(),
 ];
 
-/** Quotes application identities for PostgREST's raw Boolean filter syntax. */
-export const ownerOrShared = (user: string) =>
-    `user.eq.${JSON.stringify(user)},user.is.null`;
-
-export function incomeAccountsQuery(db: SupabaseClient, user: string) {
-    return db
-        .from("redbark_account")
-        .select(ACCOUNT_COLUMNS, { count: "exact" })
-        .eq("user", user)
-        .eq("user_redbark.user", user);
+interface ChoiceOptions {
+    from?: number;
+    to?: number;
+    ids?: string[];
+    active?: boolean;
+    activeProperty?: boolean;
+    signal?: AbortSignal;
 }
-
-export function incomePropertiesQuery(db: SupabaseClient, user: string) {
-    return db
-        .from("property")
-        .select(PROPERTY_COLUMNS, { count: "exact" })
-        .eq("user", user);
+function choiceFilter(options: ChoiceOptions) {
+    return sql`${options.ids ? sql`and t.id = any(${sql.param(options.ids)})` : sql``} ${options.active ? sql`and t.deleted_at is null` : sql``}`;
 }
-
-export function incomeRentalsQuery(db: SupabaseClient, user: string) {
-    return db
-        .from("rental_income")
-        .select(RENTAL_PROPERTY_COLUMNS, { count: "exact" })
-        .eq("user", user)
-        .eq("property.user", user);
+function pageOptions(options: ChoiceOptions) {
+    return {
+        offset: options.from,
+        limit:
+            options.to === undefined
+                ? 10001
+                : options.to - (options.from ?? 0) + 1,
+        count: true,
+        signal: options.signal,
+    };
 }
-
-/** Shared employers are selectable only while an owned active job references them. */
-export function incomeEmployersQuery(db: SupabaseClient, user: string) {
-    return db
-        .from("employer")
-        .select(`${EMPLOYER_COLUMNS},employment!employment_employer_fkey()`, {
-            count: "exact",
-        })
-        .eq("employment.user", user)
-        .is("employment.deleted_at", null)
-        .or(
-            `user.eq.${JSON.stringify(user)},and(user.is.null,employment.not.is.null)`,
-        )
-        .is("deleted_at", null);
+export function incomeAccountsQuery(
+    db: DatabaseClient,
+    user: string,
+    options: ChoiceOptions = {},
+) {
+    return queryDtoPage<AccountRow>(
+        db,
+        sql`select t.id,t.name,t.nickname,t.currency,t.institution_name,t.institution_logo,t.user_redbark_id from stash.redbark_account t join stash.user_redbark u on u.id=t.user_redbark_id where t."user"=${user} and u."user"=${user} ${choiceFilter(options)} order by t.id desc`,
+        pageOptions(options),
+    );
+}
+export function incomePropertiesQuery(
+    db: DatabaseClient,
+    user: string,
+    options: ChoiceOptions = {},
+) {
+    return queryDtoPage<PropertyRow>(
+        db,
+        sql`select t.id,t.name,t.currency from stash.property t where t."user"=${user} ${choiceFilter(options)} order by t.id desc`,
+        pageOptions(options),
+    );
+}
+export function incomeRentalsQuery(
+    db: DatabaseClient,
+    user: string,
+    options: ChoiceOptions = {},
+) {
+    return queryDtoPage<RentalRow & { property: PropertyRow }>(
+        db,
+        sql`select t.id,t.name,t.property_id,t.amount,t.currency,t.frequency,t.start_date,t.end_date,t.next_due,t.linked_account,t.payment_provider,t.payment_start_date,json_build_object('id',p.id,'name',p.name,'currency',p.currency) as property from stash.rental_income t join stash.property p on p.id=t.property_id where t."user"=${user} and p."user"=${user} ${options.activeProperty ? sql`and p.deleted_at is null` : sql``} ${choiceFilter(options)} order by t.id desc`,
+        pageOptions(options),
+    );
+}
+/** Shared employers require an active employment belonging to this owner. */
+export function incomeEmployersQuery(
+    db: DatabaseClient,
+    user: string,
+    options: ChoiceOptions = {},
+) {
+    return queryDtoPage<EmployerRow>(
+        db,
+        sql`select t.id,t.legal_name,t.au_abn,t.domain,t."user" from stash.employer t where (t."user"=${user} or (t."user" is null and exists (select 1 from stash.employment e where e.employer=t.id and e."user"=${user} and e.deleted_at is null))) and t.deleted_at is null ${choiceFilter(options)} order by t.id desc`,
+        pageOptions(options),
+    );
 }
 
 type PageResult<T> = {
     data: T[] | null;
-    error: Pick<PostgrestError, "code"> | null;
+    error: { code: string } | null;
     count: number | null;
 };
 
@@ -70,10 +96,7 @@ export async function incomePage<T>(
     limit: number,
     maximum = 10000,
 ) {
-    let result = await fetch((page - 1) * limit, page * limit - 1);
-    const outsideRange = result.error?.code === "PGRST103";
-    // PostgREST rejects offsets beyond the end; recover the exact total without a full read.
-    if (outsideRange) result = await fetch(0, 0);
+    const result = await fetch((page - 1) * limit, page * limit - 1);
     const rows = queryData(result) ?? [];
     if (result.count === null)
         throw new DomainError(
@@ -86,7 +109,7 @@ export async function incomePage<T>(
             422,
         );
     return {
-        rows: outsideRange ? [] : rows,
+        rows,
         pagination: {
             page,
             limit,
@@ -101,7 +124,7 @@ export async function incomeReferences<T>(
     ids: (string | null)[],
     fetch: (ids: string[]) => PromiseLike<{
         data: T[] | null;
-        error: Pick<PostgrestError, "code"> | null;
+        error: { code: string } | null;
     }>,
 ) {
     const selected = [...new Set(ids.filter((id) => id !== null))];
@@ -115,17 +138,16 @@ export async function incomeReferences<T>(
 }
 
 export function employerReferences(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     ids: (string | null)[],
     signal?: AbortSignal,
 ) {
     return incomeReferences(ids, (batch) =>
-        db
-            .from("employer")
-            .select(EMPLOYER_COLUMNS)
-            .or(ownerOrShared(user))
-            .in("id", batch)
-            .abortSignal(queryTimeout(signal)),
+        queryDtoPage<EmployerRow>(
+            db,
+            sql`select id,legal_name,au_abn,domain,"user" from stash.employer where id=any(${sql.param(batch)}) and ("user"=${user} or "user" is null)`,
+            { signal },
+        ),
     );
 }

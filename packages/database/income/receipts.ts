@@ -1,8 +1,9 @@
 import "server-only";
+import { type DatabaseClient, getDatabase } from "../drizzle/client";
+import { queryDtoPage, sql } from "../drizzle/query";
 import { fromMinorUnits } from "../money";
 import { collectRows, pageRows, queryTimeout } from "../query";
 import { recordLink } from "../records/links";
-import { createSupabaseServiceClient, type SupabaseClient } from "../server";
 import { stripeMajor } from "../stripe/money";
 import {
     matchesRuleConditions,
@@ -38,51 +39,85 @@ const addDays = (day: string, days: number) =>
         .toISOString()
         .slice(0, 10);
 export async function bankCandidates(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     q: ReceiptQuery,
     signal?: AbortSignal,
     timezone = "Australia/Perth",
 ): Promise<ReceiptCandidate[]> {
+    type BankRow = Pick<
+        Tables<"redbark_transaction">,
+        | "id"
+        | "user_redbark_id"
+        | "account_id"
+        | "date"
+        | "description"
+        | "merchant_name"
+        | "amount"
+        | "currency"
+        | "observed_at"
+    > & {
+        redbark_account: Pick<
+            Tables<"redbark_account">,
+            "name" | "nickname" | "institution_logo"
+        >;
+        redbark_category: Pick<
+            Tables<"redbark_category">,
+            "name" | "deleted_at"
+        > | null;
+        merchant: Pick<Tables<"merchant">, "merchant_name"> | null;
+    };
     const [rows, rules] = await Promise.all([
-        collectRows((from, to) => {
-            let query = db
-                .from("redbark_transaction")
-                .select(
-                    "id,user_redbark_id,account_id,date,description,merchant_name,amount,currency,observed_at,redbark_account!redbark_transaction_user_redbark_id_account_id_fkey!inner(name,nickname,institution_logo,user,deleted_at),user_redbark!inner(user),redbark_category(name,deleted_at),merchant(merchant_name)",
-                )
-                .eq("redbark_account.user", user)
-                .eq("redbark_account.is_livemode", true)
-                .eq("user_redbark.user", user)
-                .is("redbark_account.deleted_at", null)
-                .is("deleted_at", null)
-                .eq("status", "posted")
-                .gte("date", addDays(q.from, -1))
-                .lt("date", addDays(q.to, 2))
-                .order("date")
-                .order("user_redbark_id")
-                .order("account_id")
-                .order("id")
-                .range(from, to);
-            query =
-                q.bankView === "debits"
-                    ? query.lt("amount", 0)
-                    : query.or("amount.neq.0,amount.is.null");
-            if (q.currency) query = query.ilike("currency", q.currency);
-            return query.abortSignal(queryTimeout(signal));
-        }),
+        collectRows((from, to) =>
+            queryDtoPage<BankRow>(
+                db,
+                sql`
+            select t.id,t.user_redbark_id,t.account_id,t.date,t.description,t.merchant_name,t.amount,t.currency,t.observed_at,
+                json_build_object('name',a.name,'nickname',a.nickname,'institution_logo',a.institution_logo) as redbark_account,
+                case when c.id is null then null else json_build_object('name',c.name,'deleted_at',c.deleted_at) end as redbark_category,
+                case when m.id is null then null else json_build_object('merchant_name',m.merchant_name) end as merchant
+            from stash.redbark_transaction t
+            join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id
+            join stash.user_redbark u on u.id=t.user_redbark_id
+            left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id
+            left join stash.merchant m on m.id=t.merchant_id
+            where a."user"=${user} and a.is_livemode=true and u."user"=${user}
+                and a.deleted_at is null and t.deleted_at is null and t.status='posted'
+                and t.date>=${addDays(q.from, -1)} and t.date<${addDays(q.to, 2)}
+                and ${q.bankView === "debits" ? sql`t.amount<0` : sql`(t.amount<>0 or t.amount is null)`}
+                ${q.currency ? sql`and t.currency ilike ${q.currency}` : sql``}
+            order by t.date,t.user_redbark_id,t.account_id,t.id`,
+                {
+                    offset: from,
+                    limit: to - from + 1,
+                    signal: queryTimeout(signal),
+                },
+            ),
+        ),
         collectRows(
             (from, to) =>
-                db
-                    .from("transaction_rule")
-                    .select(
-                        "id,pattern,conditions,enabled,direction,is_transfer,created_at",
-                    )
-                    .eq("user", user)
-                    .order("created_at")
-                    .order("id")
-                    .range(from, to)
-                    .abortSignal(queryTimeout(signal)),
+                queryDtoPage<
+                    Pick<
+                        Tables<"transaction_rule">,
+                        | "id"
+                        | "pattern"
+                        | "conditions"
+                        | "enabled"
+                        | "direction"
+                        | "is_transfer"
+                        | "created_at"
+                    >
+                >(
+                    db,
+                    sql`
+            select id,pattern,conditions,enabled,direction,is_transfer,created_at from stash.transaction_rule
+            where "user"=${user} order by created_at,id`,
+                    {
+                        offset: from,
+                        limit: to - from + 1,
+                        signal: queryTimeout(signal),
+                    },
+                ),
             200,
         ),
     ]);
@@ -163,11 +198,11 @@ export async function bankCandidates(
         ];
     });
 }
-/** Bound URL sizes and query concurrency for composite-identity receipt annotations. */
+/** Bound batch size and concurrency for composite-identity receipt annotations. */
 export async function assignmentsByIds<
     T extends "transaction_annotation" | "income_assignment",
 >(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     table: T,
     values: string[],
@@ -196,66 +231,68 @@ export async function assignmentsByIds<
                 signal?.throwIfAborted();
                 const current = index++;
                 // The allowlist contains two tables with the same owner and transaction identity columns.
-                const fetchPage = (from: number, to: number) =>
+                const tableName =
                     table === "income_assignment"
-                        ? db
-                              .from("income_assignment")
-                              .select("*")
-                              .eq("user", user)
-                              .in("transaction_id", batches[current])
-                              .order("transaction_id")
-                              .order("account_id")
-                              .order("connection_id")
-                              .order("provider")
-                              .range(from, to)
-                              .abortSignal(queryTimeout(signal))
-                        : db
-                              .from("transaction_annotation")
-                              .select("*")
-                              .eq("user", user)
-                              .in("transaction_id", batches[current])
-                              .order("transaction_id")
-                              .order("account_id")
-                              .order("user_redbark_id")
-                              .range(from, to)
-                              .abortSignal(queryTimeout(signal));
-                results[current] = (await collectRows<
-                    | Tables<"transaction_annotation">
-                    | Tables<"income_assignment">
-                >(fetchPage)) as Tables<T>[];
+                        ? sql`stash.income_assignment`
+                        : sql`stash.transaction_annotation`;
+                const order =
+                    table === "income_assignment"
+                        ? sql`transaction_id,account_id,connection_id,provider`
+                        : sql`transaction_id,account_id,user_redbark_id`;
+                results[current] = await collectRows<Tables<T>>((from, to) =>
+                    queryDtoPage<Tables<T>>(
+                        db,
+                        sql`
+                    select * from ${tableName} where "user"=${user}
+                    and transaction_id in (${sql.join(
+                        batches[current].map((id) => sql`${id}`),
+                        sql`,`,
+                    )})
+                    order by ${order}`,
+                        {
+                            offset: from,
+                            limit: to - from + 1,
+                            signal: queryTimeout(signal),
+                        },
+                    ),
+                );
             }
         }),
     );
     return results.flat();
 }
 export async function stripeCandidates(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     q: ReceiptQuery,
     signal?: AbortSignal,
     timezone = "Australia/Perth",
 ): Promise<ReceiptCandidate[]> {
-    const rows = await collectRows((from, to) => {
-        let query = db
-            .from("stripe_transaction")
-            .select("*,stripe_connection!inner(user,name,livemode)")
-            .eq("user", user)
-            .eq("stripe_connection.user", user)
-            .eq("stripe_connection.livemode", q.mode === "live")
-            .eq("status", "available")
-            .gte("date", `${addDays(q.from, -1)}T00:00:00Z`)
-            .lt("date", `${addDays(q.to, 2)}T00:00:00Z`)
-            .or(
-                "type.in.(charge,payment,refund,payment_refund,payment_failure_refund,payment_reversal,stripe_fee),reporting_category.in.(dispute,dispute_reversal,refund,refund_failure)",
-            )
-            .order("date")
-            .order("connection_id")
-            .order("id")
-            .range(from, to)
-            .abortSignal(queryTimeout(signal));
-        if (q.currency) query = query.eq("currency", q.currency);
-        return query;
-    });
+    type StripeRow = Tables<"stripe_transaction"> & {
+        stripe_connection: Pick<
+            Tables<"stripe_connection">,
+            "user" | "name" | "livemode"
+        >;
+    };
+    const projection = sql`select t.*,json_build_object('user',c."user",'name',c.name,'livemode',c.livemode) as stripe_connection
+        from stash.stripe_transaction t join stash.stripe_connection c on c.id=t.connection_id
+        where t."user"=${user} and c."user"=${user} and c.livemode=${q.mode === "live"} and t.status='available'`;
+    const rows = await collectRows((from, to) =>
+        queryDtoPage<StripeRow>(
+            db,
+            sql`${projection}
+        and t.date>=${`${addDays(q.from, -1)}T00:00:00Z`} and t.date<${`${addDays(q.to, 2)}T00:00:00Z`}
+        and (t.type in ('charge','payment','refund','payment_refund','payment_failure_refund','payment_reversal','stripe_fee')
+            or t.reporting_category in ('dispute','dispute_reversal','refund','refund_failure'))
+        ${q.currency ? sql`and t.currency=${q.currency}` : sql``}
+        order by t.date,t.connection_id,t.id`,
+            {
+                offset: from,
+                limit: to - from + 1,
+                signal: queryTimeout(signal),
+            },
+        ),
+    );
     const originalBySource = new Map(
         rows
             .filter(
@@ -280,19 +317,23 @@ export async function stripeCandidates(
     // Refunds can arrive long after a charge; fetch the exact owned originals instead of guessing from descriptions.
     for (let offset = 0; offset < missingSources.length; offset += 20) {
         const originals = await collectRows((from, to) =>
-            db
-                .from("stripe_transaction")
-                .select("*,stripe_connection!inner(user,name,livemode)")
-                .eq("user", user)
-                .eq("stripe_connection.user", user)
-                .eq("stripe_connection.livemode", q.mode === "live")
-                .eq("status", "available")
-                .in("type", ["charge", "payment"])
-                .in("source_id", missingSources.slice(offset, offset + 20))
-                .order("connection_id")
-                .order("id")
-                .range(from, to)
-                .abortSignal(queryTimeout(signal)),
+            queryDtoPage<StripeRow>(
+                db,
+                sql`${projection}
+            and t.type in ('charge','payment')
+            and t.source_id in (${sql.join(
+                missingSources
+                    .slice(offset, offset + 20)
+                    .map((id) => sql`${id}`),
+                sql`,`,
+            )})
+            order by t.connection_id,t.id`,
+                {
+                    offset: from,
+                    limit: to - from + 1,
+                    signal: queryTimeout(signal),
+                },
+            ),
         );
         for (const original of originals) {
             const key = JSON.stringify([
@@ -348,7 +389,7 @@ export async function readIncomeReceipts(
     query: ReceiptQuery,
 ): Promise<IncomeReceipts> {
     const q = incomeReceiptQuerySchema.parse({ ...query, view: "receipts" }),
-        db = await createSupabaseServiceClient();
+        db = getDatabase();
     const [c, candidates] = await Promise.all([
         incomeContext(db, user),
         q.provider === "bank"
@@ -383,7 +424,7 @@ export async function readIncomeReceipts(
 
 /** Reuse the same owned assignment and rule classification for receipts and cash-flow reporting. */
 export async function classifyIncomeCandidates(
-    db: SupabaseClient,
+    db: DatabaseClient,
     user: string,
     candidates: ReceiptCandidate[],
     knownContext?: Awaited<ReturnType<typeof incomeContext>>,

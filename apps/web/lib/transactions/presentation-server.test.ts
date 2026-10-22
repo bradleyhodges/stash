@@ -14,7 +14,7 @@ vi.mock("@repo/database/income/receipts", () => ({
     classifyIncomeCandidates: mocks.classify,
 }));
 
-import type { SupabaseClient } from "@repo/database/server";
+import type { DatabaseClient } from "@repo/database/drizzle/client";
 import { presentTransactions } from "./presentation-server";
 import type { Transaction } from "./types";
 
@@ -89,7 +89,7 @@ it("links matched bill charges to their source and preserves the bank descriptio
         statuses: new Map(),
     });
     const [result] = await presentTransactions(
-        {} as SupabaseClient,
+        {} as DatabaseClient,
         "owner",
         [charge],
         [],
@@ -131,7 +131,7 @@ it("links a one-off budget attribution even when no matching rule exists", async
         ]),
     });
     const [result] = await presentTransactions(
-        {} as SupabaseClient,
+        {} as DatabaseClient,
         "owner",
         [charge],
         [],
@@ -156,7 +156,7 @@ it("uses existing income matches, property names and raw descriptions", async ()
         receipt("ambiguous", null),
     ]);
     const rows = await presentTransactions(
-        {} as SupabaseClient,
+        {} as DatabaseClient,
         "owner",
         [row("salary"), row("rent"), row("ambiguous")],
         [],
@@ -192,7 +192,7 @@ it("uses existing income matches, property names and raw descriptions", async ()
 });
 it("never turns a debit or pending transaction into a salary receipt", async () => {
     await presentTransactions(
-        {} as SupabaseClient,
+        {} as DatabaseClient,
         "owner",
         [
             { ...row("debit"), amount: -100 },

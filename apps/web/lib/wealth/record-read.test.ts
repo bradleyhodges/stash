@@ -1,55 +1,40 @@
 import { recordLink } from "@repo/database/records/links";
-import type { SupabaseClient } from "@repo/database/server";
+import {
+    closeNativeFixtures,
+    nativeTableFixture,
+} from "@repo/database/tests/native-table-fixture";
 import { wealthStateSchema } from "@repo/database/wealth/schemas";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ client: vi.fn() }));
 vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: mocks.client,
+    createDatabaseClient: mocks.client,
 }));
 const { readWealth } = await import("@repo/database/wealth/read");
 const testId = (value: number) => value.toString().padStart(26, "0");
 
-function fixture(tables: Record<string, object[]>) {
-    const owners: [string, string][] = [];
-    const db = {
-        from(table: string) {
-            const result = {
-                data: tables[table] ?? [],
-                error: null,
-                count: tables[table]?.length ?? 0,
-            };
-            const query = {
-                select: () => query,
-                eq: (field: string, value: string) => {
-                    if (field === "user") owners.push([table, value]);
-                    return query;
-                },
-                is: () => query,
-                order: () => query,
-                range: () => query,
-                abortSignal: () => query,
-                maybeSingle: () =>
-                    Promise.resolve({
-                        ...result,
-                        data: result.data[0] ?? null,
-                    }),
-                // biome-ignore lint/suspicious/noThenProperty: Supabase queries are intentionally thenable.
-                then: (resolve: (result: unknown) => unknown) =>
-                    Promise.resolve(result).then(resolve),
-            };
-            return query;
-        },
-    } as unknown as SupabaseClient;
+async function fixture(tables: Record<string, object[]>) {
+    const { db, calls } = await nativeTableFixture(
+        Object.fromEntries(
+            Object.entries(tables).map(([table, rows]) => [
+                table,
+                rows.map((row) => ({
+                    user: "owner",
+                    deleted_at: null,
+                    ...row,
+                })),
+            ]),
+        ),
+    );
     mocks.client.mockResolvedValue(db);
-    return owners;
+    return calls;
 }
 
 describe("wealth read contract", () => {
     it("returns validated primary and activity links with real owner record IDs", async () => {
         const date = "2026-10-01";
-        const owners = fixture({
+        const owners = await fixture({
             other_asset: [
                 {
                     id: testId(1),
@@ -191,6 +176,10 @@ describe("wealth read contract", () => {
             asset: recordLink("asset", testId(1)),
         });
         expect(owners.length).toBeGreaterThan(10);
-        expect(owners.every(([, user]) => user === "owner")).toBe(true);
+        expect(owners.every((call) => call.params.includes("owner"))).toBe(
+            true,
+        );
     });
 });
+
+afterEach(closeNativeFixtures);

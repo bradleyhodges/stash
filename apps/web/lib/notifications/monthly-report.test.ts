@@ -1,14 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-    from: vi.fn(),
+    queryOne: vi.fn(),
     spending: vi.fn(),
     accountCount: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@repo/database/server", () => ({
-    createSupabaseServiceClient: async () => ({ from: mocks.from }),
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: () => ({}) }));
+vi.mock("@repo/database/drizzle/query", async (original) => ({
+    ...(await original<typeof import("@repo/database/drizzle/query")>()),
+    queryOne: mocks.queryOne,
 }));
+
+import { PgDialect } from "@repo/database/drizzle/query";
+
 vi.mock("@repo/notifications/repository/spending", async (importOriginal) => ({
     ...(await importOriginal<
         typeof import("@repo/notifications/repository/spending")
@@ -84,24 +89,22 @@ describe("monthly wealth comparisons", () => {
     it.each([
         { start: 0.2, end: 0.7, change: 0.5, label: "+$1 over the month" },
         { start: 0.7, end: 0.2, change: -0.5, label: "−$1 over the month" },
-    ])("keeps signed changes on whole-dollar rounding boundaries: %j", ({
-        start,
-        end,
-        change,
-        label,
-    }) => {
-        for (const [index, metric] of metrics.entries()) {
-            const value = {
-                ...digest,
-                opening: { ...opening, [metric]: start },
-                closing: { ...closing, [metric]: end },
-            };
-            expect(wealthChange(value, metric)).toBe(change);
-            expect(report(value).digest?.wealthSummary?.[index].change).toBe(
-                label,
-            );
-        }
-    });
+    ])(
+        "keeps signed changes on whole-dollar rounding boundaries: %j",
+        ({ start, end, change, label }) => {
+            for (const [index, metric] of metrics.entries()) {
+                const value = {
+                    ...digest,
+                    opening: { ...opening, [metric]: start },
+                    closing: { ...closing, [metric]: end },
+                };
+                expect(wealthChange(value, metric)).toBe(change);
+                expect(
+                    report(value).digest?.wealthSummary?.[index].change,
+                ).toBe(label);
+            }
+        },
+    );
 
     it.each([
         { opening: null },
@@ -242,22 +245,15 @@ describe("monthly report email", () => {
 });
 
 function snapshotQuery(value: typeof opening | null) {
-    return {
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        gte: vi.fn().mockReturnThis(),
-        lte: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        abortSignal: vi.fn().mockReturnThis(),
-        maybeSingle: vi.fn().mockResolvedValue({
-            data: value && {
-                ...value,
-                excluded_currencies: value.excludedCurrencies,
-            },
-            error: null,
-        }),
-    };
+    return (
+        value && {
+            ...value,
+            assets: String(value.assets),
+            super: String(value.super),
+            liabilities: String(value.liabilities),
+            excluded_currencies: value.excludedCurrencies,
+        }
+    );
 }
 
 describe("monthly report capture source", () => {
@@ -271,14 +267,16 @@ describe("monthly report capture source", () => {
     afterEach(() => vi.useRealTimers());
 
     it("preserves investment aggregate precision beyond eight decimal places", async () => {
-        mocks.from.mockReturnValueOnce(snapshotQuery(null)).mockReturnValueOnce(
-            snapshotQuery({
-                ...closing,
-                assets: 0.1234567890123456,
-                super: 0.2,
-                liabilities: 0.1,
-            }),
-        );
+        mocks.queryOne
+            .mockReturnValueOnce(snapshotQuery(null))
+            .mockReturnValueOnce(
+                snapshotQuery({
+                    ...closing,
+                    assets: 0.1234567890123456,
+                    super: 0.2,
+                    liabilities: 0.1,
+                }),
+            );
 
         const result = await buildDigest("owner", "2026-09-01");
 
@@ -287,14 +285,16 @@ describe("monthly report capture source", () => {
     });
 
     it("retains the half-cent boundary when deriving captured net worth", async () => {
-        mocks.from.mockReturnValueOnce(snapshotQuery(null)).mockReturnValueOnce(
-            snapshotQuery({
-                ...closing,
-                assets: 7379.005,
-                super: 0,
-                liabilities: 0,
-            }),
-        );
+        mocks.queryOne
+            .mockReturnValueOnce(snapshotQuery(null))
+            .mockReturnValueOnce(
+                snapshotQuery({
+                    ...closing,
+                    assets: 7379.005,
+                    super: 0,
+                    liabilities: 0,
+                }),
+            );
 
         const result = await buildDigest("owner", "2026-09-01");
 
@@ -310,23 +310,30 @@ describe("monthly report capture source", () => {
     it("keeps captured component totals and scopes daily boundary reads to the owner and AUD", async () => {
         const first = snapshotQuery(opening);
         const last = snapshotQuery(closing);
-        mocks.from.mockReturnValueOnce(first).mockReturnValueOnce(last);
+        mocks.queryOne.mockReturnValueOnce(first).mockReturnValueOnce(last);
 
         const result = await buildDigest("owner", "2026-09-01");
 
         expect(result.opening).toEqual(opening);
         expect(result.closing).toEqual(closing);
-        for (const query of [first, last]) {
-            expect(query.eq).toHaveBeenCalledWith("user", "owner");
-            expect(query.eq).toHaveBeenCalledWith("currency", "AUD");
+        const queries = mocks.queryOne.mock.calls.map(([, statement]) =>
+            new PgDialect().sqlToQuery(statement),
+        );
+        for (const query of queries) {
+            expect(query.sql).toContain('"user"=$1');
+            expect(query.sql).toContain("currency='AUD'");
+            expect(query.params[0]).toBe("owner");
         }
-        expect(first.eq).toHaveBeenCalledWith("date", "2026-08-31");
-        expect(last.gte).toHaveBeenCalledWith("date", "2026-09-01");
-        expect(last.lte).toHaveBeenCalledWith("date", "2026-09-30");
+        expect(queries[0].params).toEqual(["owner", "2026-08-31"]);
+        expect(queries[1].params).toEqual([
+            "owner",
+            "2026-09-01",
+            "2026-09-30",
+        ]);
     });
 
     it("retains the actual earlier capture date when month-end history is missing", async () => {
-        mocks.from
+        mocks.queryOne
             .mockReturnValueOnce(snapshotQuery(opening))
             .mockReturnValueOnce(
                 snapshotQuery({ ...closing, date: "2026-09-29" }),

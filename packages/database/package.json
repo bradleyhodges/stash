@@ -12,17 +12,22 @@
         "test:transaction-category-reader": "tsx --conditions=react-server --test tests/transaction-category-reader.test.ts",
         "test:transaction-feed": "tsx --conditions=react-server tests/transaction-feed.integration.ts",
         "test:liability-account-linking": "tsx --conditions=react-server tests/liability-account-linking.integration.ts",
-        "db-types": "npx supabase gen types --lang=typescript --project-id povjzlybledcbjhiqwup --schema public,realtime,storage,pgmq_public > types/supabase.ts && pnpm format",
+        "db:introspect": "drizzle-kit pull",
+        "db:migrate": "tsx scripts/migrate.ts",
+        "db:create-admin": "tsx --conditions=react-server scripts/create-admin.ts",
+        "db:import-property-covers": "tsx --conditions=react-server scripts/import-property-covers.ts",
+        "test:postgres": "tsx --conditions=react-server --test tests/connection-settings.test.ts tests/connection.integration.ts tests/native-query.integration.ts tests/property-storage.test.ts tests/health.test.ts",
+        "test:migrations": "node --env-file=.env --test tests/migrations.integration.mjs",
         "format": "biome check . --write --skip-parse-errors --config-path ../../biome.json",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
         "@repo/txn-merchant": "workspace:*",
-        "@supabase-cache-helpers/postgrest-server": "0.4.0",
-        "@supabase/ssr": "^0.12.7",
-        "@supabase/supabase-js": "^2.117.3",
         "@t3-oss/env-nextjs": "^0.13.11",
+        "dotenv": "^18.0.8",
+        "drizzle-orm": "1.0.0-rc.4",
+        "pg": "^8.23.1",
         "postgres": "^3.4.9",
         "server-only": "^0.0.1",
         "zod": "^4.6.5"
@@ -30,9 +35,10 @@
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
         "@types/node": "^26.6.5",
+        "@types/pg": "^8.23.1",
         "dayjs": "^1.11.23",
+        "drizzle-kit": "1.0.0-rc.4",
         "next": "16.4.1",
-        "supabase": "^2.120.0",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }

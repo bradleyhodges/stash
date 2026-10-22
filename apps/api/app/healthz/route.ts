@@ -1,49 +1,18 @@
-import { createSupabaseServiceClient } from "@repo/database";
-import { captureSentryException } from "@repo/observability/error";
-import type { NextRequest } from "next/server";
+import { databaseReady, healthAuthorized } from "@repo/database/health";
 import { env } from "@/env";
 
-export const GET = async (request: NextRequest): Promise<Response> => {
-    // Check that the authentication key is given in the url
-    const authKey = request?.nextUrl?.searchParams?.get("authKey");
-    const healthcheckAuthKey = env.SECRET_HEALTHCHECK_AUTH_KEY;
-    if (!healthcheckAuthKey) {
-        return new Response("Service Unavailable", { status: 503 });
-    }
-    if (!authKey || authKey !== healthcheckAuthKey)
-        return new Response("Unauthorized", { status: 401 });
+export const dynamic = "force-dynamic";
 
+export async function GET(request: Request): Promise<Response> {
+    const headers = { "Cache-Control": "private, no-store" };
+    if (!env.SECRET_HEALTHCHECK_AUTH_KEY)
+        return new Response("Service Unavailable", { status: 503, headers });
+    if (!healthAuthorized(request, env.SECRET_HEALTHCHECK_AUTH_KEY))
+        return new Response("Unauthorized", { status: 401, headers });
     try {
-        // Database health check
-        const supabase = await createSupabaseServiceClient();
-        const { data, error } = await supabase
-            .from("User")
-            .select("id")
-            .limit(1)
-            .single();
-        if (error || !data) {
-            console.error("❌ [healthz] Database health check failed:", error);
-            captureSentryException(
-                error ?? new Error("Database health check returned no data"),
-                {
-                    tags: {
-                        feature: "api.healthz",
-                        operation: "database_check",
-                    },
-                },
-            );
-            return new Response("Internal Server Error", { status: 500 });
-        }
-    } catch (error) {
-        console.error("❌ [healthz] Health check exception caught:", error);
-        captureSentryException(error, {
-            tags: {
-                feature: "api.healthz",
-                operation: "health_check",
-            },
-        });
-        return new Response("Internal Server Error", { status: 500 });
+        await databaseReady();
+        return new Response("OK", { headers });
+    } catch {
+        return new Response("Service Unavailable", { status: 503, headers });
     }
-
-    return new Response("OK", { status: 200 });
-};
+}

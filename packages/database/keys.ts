@@ -4,27 +4,21 @@ import { z } from "zod/v4";
 export const keys = () =>
     createEnv({
         server: {
-            SUPABASE_SECRET_KEY: z.string().min(1).startsWith("sb_secret_"),
+            DATABASE_URL: z
+                .url()
+                .refine(
+                    (value) => /^postgres(?:ql)?:\/\//.test(value),
+                    "Use a PostgreSQL connection URL",
+                ),
+            DATABASE_SSL: z.enum(["true", "false"]).optional(),
+            DATABASE_SSL_CA: z.string().optional(),
+            STASH_STORAGE_DIR: z.string().min(1).optional(),
         },
-        client: {
-            NEXT_PUBLIC_SUPABASE_PASSKEYS_ENABLED: z
-                .enum(["true", "false"])
-                .optional(),
-            NEXT_PUBLIC_SUPABASE_URL: z.url().min(1).startsWith("https://"),
-            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z
-                .string()
-                .min(1)
-                .startsWith("sb_publishable_"),
-        },
+        client: {},
         runtimeEnv: {
-            NEXT_PUBLIC_SUPABASE_PASSKEYS_ENABLED:
-                process.env.NEXT_PUBLIC_SUPABASE_PASSKEYS_ENABLED,
-            SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
-            NEXT_PUBLIC_SUPABASE_URL:
-                process.env.NEXT_PUBLIC_SUPABASE_URL ??
-                process.env.SUPABASE_URL,
-            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-                process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+            DATABASE_URL: process.env.DATABASE_URL,
+            DATABASE_SSL: process.env.DATABASE_SSL,
+            DATABASE_SSL_CA: process.env.DATABASE_SSL_CA,
+            STASH_STORAGE_DIR: process.env.STASH_STORAGE_DIR,
         },
     });

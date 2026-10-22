@@ -1,6 +1,8 @@
 import "server-only";
 import { getSession } from "@repo/auth";
-import { createSupabaseServiceClient } from "@repo/database";
+import { getDatabase } from "@repo/database/drizzle/client";
+import { queryOne, sql } from "@repo/database/drizzle/query";
+import { userInStash } from "@repo/database/drizzle/schema";
 import { DomainError } from "@repo/database/query";
 import { IdentifierError } from "@repo/database/records/identifiers";
 import {
@@ -25,15 +27,15 @@ export async function requireWealthUser(): Promise<string> {
     const id = session?.user?.id;
     if (typeof id !== "string" || !id || id.length > 128)
         throw new WealthAccessError("Sign in to access your finances", 401);
-    const db = await createSupabaseServiceClient();
-    const { data, error } = await db
-        .from("User")
-        .select("id")
-        .eq("id", id)
-        .abortSignal(AbortSignal.timeout(10_000))
-        .maybeSingle();
-    if (error) {
-        reportWealthFailure("resolve_user", error.code);
+    let data: { id: string } | null;
+    try {
+        data = await queryOne<{ id: string }>(
+            getDatabase(),
+            sql`select id from ${userInStash} where id = ${id} limit 1`,
+            AbortSignal.timeout(10_000),
+        );
+    } catch {
+        reportWealthFailure("resolve_user");
         throw new WealthAccessError(
             "Financial data is temporarily unavailable",
             503,

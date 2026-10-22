@@ -17,9 +17,9 @@ async function main() {
             await inTransaction(async (sql) => {
                 const connections = new Map<string, string>();
                 for (const owner of [user, other]) {
-                    await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                    await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
                     const [connection] = await sql<{ id: string }[]>`
-                        insert into public.user_redbark("user",remote_id) values(${owner},${randomUUID()}) returning id`;
+                        insert into stash.user_redbark("user",remote_id) values(${owner},${randomUUID()}) returning id`;
                     assert.ok(connection);
                     connections.set(owner, connection.id);
                 }
@@ -34,11 +34,11 @@ async function main() {
                     assert.ok(connection);
                     const [account] = await sql<
                         { id: string }[]
-                    >`insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency,deleted_at)
+                    >`insert into stash.redbark_account(remote_id,"user",user_redbark_id,name,currency,deleted_at)
                         values(${randomUUID()},${owner},${connection},'Fixture loan account',${currency},${deleted ? "2026-10-01" : null}) returning id`;
                     assert.ok(account);
                     const id = account.id;
-                    await sql`insert into public.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at,deleted_at)
+                    await sql`insert into stash.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at,deleted_at)
                         values(${connection},${id},${sql.json({ currency: balanceCurrency, current: { amount: -100 } })},now(),now(),${balanceDeleted ? "2026-10-01" : null})`;
                     return id;
                 };
@@ -93,7 +93,7 @@ async function main() {
                 const [saved] = await sql<
                     { linked_account: string; balance_source: string }[]
                 >`
-                    select linked_account,balance_source from public.liability where id=${manual.id}`;
+                    select linked_account,balance_source from stash.liability where id=${manual.id}`;
                 assert.deepEqual(saved, {
                     linked_account: lowerCase,
                     balance_source: "bank",
@@ -130,7 +130,7 @@ async function main() {
                     { account_currency: string; balance_currency: string }[]
                 >`
                     select a.currency as account_currency,b.currency as balance_currency
-                    from public.redbark_account a join public.redbark_balance b
+                    from stash.redbark_account a join stash.redbark_balance b
                     on b.account_id=a.id and b.user_redbark_id=a.user_redbark_id where a.id=${lowerCase}`;
                 assert.deepEqual(source, {
                     account_currency: "aud",
@@ -140,7 +140,7 @@ async function main() {
                 const [unlinked] = await sql<
                     { linked_account: string | null; balance_source: string }[]
                 >`
-                    select linked_account,balance_source from public.liability where id=${manual.id}`;
+                    select linked_account,balance_source from stash.liability where id=${manual.id}`;
                 assert.deepEqual(unlinked, {
                     linked_account: null,
                     balance_source: "manual",
@@ -154,7 +154,7 @@ async function main() {
         }
         assert.ok(verified);
         const [{ count }] = await db<{ count: number }[]>`
-            select count(*)::int as count from public."User" where id in (${user},${other})`;
+            select count(*)::int as count from stash."user" where id in (${user},${other})`;
         assert.equal(count, 0);
         console.log(
             "Liability linking, currency normalization/fallback, ownership, account status, duplicate protection and unlinking passed. Fixtures rolled back.",

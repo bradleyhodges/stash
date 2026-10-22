@@ -26,7 +26,7 @@ async function main() {
                 );
                 const [existing] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.rental_income where payment_provider is not null`;
+                >`select count(*)::int as count from stash.rental_income where payment_provider is not null`;
                 assert.equal(
                     existing.count,
                     0,
@@ -64,7 +64,7 @@ async function main() {
                 { valid: boolean; definition: string }[]
             >`
                 select convalidated as valid,pg_get_constraintdef(oid) as definition from pg_constraint
-                where conrelid='public.rental_income'::regclass and conname='rental_income_payment_window_check'`;
+                where conrelid='stash.rental_income'::regclass and conname='rental_income_payment_window_check'`;
             assert.equal(windowConstraint.valid, true);
             assert.match(
                 windowConstraint.definition,
@@ -86,11 +86,11 @@ async function main() {
                 assert.equal(column.column_default, null);
             }
             const user = `rent-migration-${randomUUID()}`;
-            await sql`insert into public."User"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
-            await sql`insert into public.notification_delivery("user",channel,event,dedupe_key,payload)
+            await sql`insert into stash."user"(id,email,username) values(${user},${`${user}@example.invalid`},${user})`;
+            await sql`insert into stash.notification_delivery("user",channel,event,dedupe_key,payload)
                 values(${user},'email','rent_overdue','fixture','{}'::jsonb)`;
             const [event] = await sql<{ event: string; status: string }[]>`
-                select event,status from public.notification_delivery where "user"=${user}`;
+                select event,status from stash.notification_delivery where "user"=${user}`;
             assert.deepEqual(event, {
                 event: "rent_overdue",
                 status: "pending",
@@ -106,7 +106,7 @@ async function main() {
                 select relname as table_name,
                     has_table_privilege('anon',oid,'select') or has_table_privilege('authenticated',oid,'select') as public_read,
                     has_table_privilege('service_role',oid,'select') as service_read,relrowsecurity as rls
-                from pg_class where oid in ('public.rental_income'::regclass,'public.stripe_transaction'::regclass)`;
+                from pg_class where oid in ('stash.rental_income'::regclass,'stash.stripe_transaction'::regclass)`;
             for (const grant of grants) {
                 assert.equal(grant.public_read, false);
                 assert.equal(grant.service_read, true);

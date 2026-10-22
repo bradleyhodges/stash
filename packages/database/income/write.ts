@@ -39,12 +39,12 @@ async function saveEmployer(
                     au_abn: string | null;
                     domain: string | null;
                 }[]
-            >`select id,"user",legal_name,au_abn,domain from public.employer where id=${input.id} and ("user"=${user} or "user" is null) and deleted_at is null for update`,
+            >`select id,"user",legal_name,au_abn,domain from stash.employer where id=${input.id} and ("user"=${user} or "user" is null) and deleted_at is null for update`,
             "Employer is unavailable",
         );
         if (old.user === null) {
             requireRow(
-                await sql`select id from public.employment where "user"=${user} and employer=${old.id} limit 1`,
+                await sql`select id from stash.employment where "user"=${user} and employer=${old.id} limit 1`,
                 "Employer is unavailable",
             );
             if (
@@ -57,13 +57,13 @@ async function saveEmployer(
             return requireRow(
                 await sql<
                     { id: string }[]
-                >`update public.employer set ${sql(fields)},modified_at=now() where id=${old.id} and "user"=${user} returning id`,
+                >`update stash.employer set ${sql(fields)},modified_at=now() where id=${old.id} and "user"=${user} returning id`,
             ).id;
     }
     return requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.employer ${sql({ ...fields, user })} returning id`,
+        >`insert into stash.employer ${sql({ ...fields, user })} returning id`,
     ).id;
 }
 
@@ -77,7 +77,7 @@ async function dispatch(
         case "employment.update": {
             if (c.action === "employment.update")
                 requireRow(
-                    await sql`select id from public.employment where id=${c.id} and "user"=${user} and deleted_at is null for update`,
+                    await sql`select id from stash.employment where id=${c.id} and "user"=${user} and deleted_at is null for update`,
                     "Employment is unavailable",
                 );
             await checkBankAccount(
@@ -137,10 +137,10 @@ async function dispatch(
                 c.action === "employment.create"
                     ? await sql<
                           { id: string }[]
-                      >`insert into public.employment ${sql({ ...fields, user })} returning id`
+                      >`insert into stash.employment ${sql({ ...fields, user })} returning id`
                     : await sql<
                           { id: string }[]
-                      >`update public.employment set ${sql(fields)},modified_at=now() where id=${c.id} and "user"=${user} and deleted_at is null returning id`,
+                      >`update stash.employment set ${sql(fields)},modified_at=now() where id=${c.id} and "user"=${user} and deleted_at is null returning id`,
                 "Employment is unavailable",
             ).id;
         }
@@ -151,9 +151,9 @@ async function dispatch(
                 const previous = requireRow(
                     await sql<(SqlRow<"rental_income"> & { today: string })[]>`
                     select r.*,(current_timestamp at time zone coalesce(
-                        (select config->>'timezone' from public.notification_preference where "user"=${user}),
+                        (select config->>'timezone' from stash.notification_preference where "user"=${user}),
                         'Australia/Perth'))::date::text as today
-                    from public.rental_income r where r.id=${c.id} and r."user"=${user} and r.deleted_at is null for update`,
+                    from stash.rental_income r where r.id=${c.id} and r."user"=${user} and r.deleted_at is null for update`,
                     "Income record is unavailable",
                 );
                 assertRentalScheduleUpdate(
@@ -166,7 +166,7 @@ async function dispatch(
                 );
             }
             requireRow(
-                await sql`select id from public.property where id=${r.propertyId} and "user"=${user} and deleted_at is null and currency=${r.currency}`,
+                await sql`select id from stash.property where id=${r.propertyId} and "user"=${user} and deleted_at is null and currency=${r.currency}`,
                 "Property is unavailable or uses another currency",
             );
             await checkBankAccount(sql, user, r.linkedAccountId, r.currency);
@@ -191,10 +191,10 @@ async function dispatch(
                 c.action === "rental.create"
                     ? await sql<
                           { id: string }[]
-                      >`insert into public.rental_income ${sql({ ...fields, user })} returning id`
+                      >`insert into stash.rental_income ${sql({ ...fields, user })} returning id`
                     : await sql<
                           { id: string }[]
-                      >`update public.rental_income set ${sql(fields)} where id=${c.id} and "user"=${user} and deleted_at is null returning id`,
+                      >`update stash.rental_income set ${sql(fields)} where id=${c.id} and "user"=${user} and deleted_at is null returning id`,
                 "Income record is unavailable",
             ).id;
         }
@@ -205,7 +205,7 @@ async function dispatch(
             if (c.action === "rule.create") {
                 const [{ count }] = await sql<
                     { count: number }[]
-                >`select count(*)::int as count from public.income_rule where "user"=${user} and deleted_at is null`;
+                >`select count(*)::int as count from stash.income_rule where "user"=${user} and deleted_at is null`;
                 if (count >= 200)
                     throw new DomainError(
                         "Archive an income rule before creating another",
@@ -228,10 +228,10 @@ async function dispatch(
                 c.action === "rule.create"
                     ? await sql<
                           { id: string }[]
-                      >`insert into public.income_rule ${sql({ ...fields, user })} returning id`
+                      >`insert into stash.income_rule ${sql({ ...fields, user })} returning id`
                     : await sql<
                           { id: string }[]
-                      >`update public.income_rule set ${sql(fields)} where id=${c.id} and "user"=${user} and deleted_at is null returning id`,
+                      >`update stash.income_rule set ${sql(fields)} where id=${c.id} and "user"=${user} and deleted_at is null returning id`,
                 "Income record is unavailable",
             ).id;
         }
@@ -239,9 +239,9 @@ async function dispatch(
         case "rental.archive":
         case "rule.archive": {
             const table = {
-                "employment.archive": "public.employment",
-                "rental.archive": "public.rental_income",
-                "rule.archive": "public.income_rule",
+                "employment.archive": "stash.employment",
+                "rental.archive": "stash.rental_income",
+                "rule.archive": "stash.income_rule",
             }[c.action];
             return requireRow(
                 await sql<
@@ -256,19 +256,19 @@ async function dispatch(
                 account = s.provider === "bank" ? s.accountId : "";
             const receipt = await checkReceipt(sql, user, s);
             if (c.action === "receipt.clear")
-                await sql`delete from public.income_assignment where "user"=${user} and provider=${s.provider} and connection_id=${s.connectionId} and account_id=${account} and transaction_id=${s.transactionId}`;
+                await sql`delete from stash.income_assignment where "user"=${user} and provider=${s.provider} and connection_id=${s.connectionId} and account_id=${account} and transaction_id=${s.transactionId}`;
             else {
                 await checkTarget(sql, user, c.target, {
                     provider: s.provider,
                     account,
                     currency: receipt.currency,
                 });
-                await sql`insert into public.income_assignment ${sql({ user, provider: s.provider, connection_id: s.connectionId, account_id: account, transaction_id: s.transactionId, target_type: c.target.type, target_id: "id" in c.target ? c.target.id : null })} on conflict("user",provider,connection_id,account_id,transaction_id) do update set target_type=excluded.target_type,target_id=excluded.target_id,updated_at=now()`;
+                await sql`insert into stash.income_assignment ${sql({ user, provider: s.provider, connection_id: s.connectionId, account_id: account, transaction_id: s.transactionId, target_type: c.target.type, target_id: "id" in c.target ? c.target.id : null })} on conflict("user",provider,connection_id,account_id,transaction_id) do update set target_type=excluded.target_type,target_id=excluded.target_id,updated_at=now()`;
             }
             return s.transactionId;
         }
         case "preference.weekStart":
-            await sql`insert into public.user_preferences("user",start_of_week) values(${user},${c.startOfWeek}) on conflict("user") do update set start_of_week=excluded.start_of_week,modified_at=now()`;
+            await sql`insert into stash.user_preferences("user",start_of_week) values(${user},${c.startOfWeek}) on conflict("user") do update set start_of_week=excluded.start_of_week,modified_at=now()`;
             return user;
     }
 }
@@ -283,7 +283,7 @@ export async function writeIncomeInTransaction(
     const body = sql.json(JSON.parse(JSON.stringify(command)));
     const [prior] = await sql<
         { matches: boolean; result: { success: true; id: string } }[]
-    >`select command=${body} as matches,result from public.income_request where "user"=${user} and request_id=${command.requestId}`;
+    >`select command=${body} as matches,result from stash.income_request where "user"=${user} and request_id=${command.requestId}`;
     if (prior) {
         if (!prior.matches)
             throw new DomainError(
@@ -293,13 +293,13 @@ export async function writeIncomeInTransaction(
     }
     const [{ count }] = await sql<
         { count: number }[]
-    >`select count(*)::int as count from public.income_request where "user"=${user} and created_at>now()-interval '1 minute'`;
+    >`select count(*)::int as count from stash.income_request where "user"=${user} and created_at>now()-interval '1 minute'`;
     if (count >= 60) throw new DomainError("Too many income updates", 429);
     const result = {
         success: true as const,
         id: await dispatch(sql, user, command),
     };
-    await sql`insert into public.income_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+    await sql`insert into stash.income_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
     return result;
 }
 export function writeIncome(user: string, command: IncomeCommand) {

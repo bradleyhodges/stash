@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
     db: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@repo/database", () => ({ createSupabaseServiceClient: mocks.db }));
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: mocks.db }));
 vi.mock("@repo/database/stripe/connections", () => ({
     authorizeStripeAttempt: vi.fn(),
     connectStripe: vi.fn(),

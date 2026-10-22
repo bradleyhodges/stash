@@ -21,19 +21,19 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
             signal.throwIfAborted();
             const [owner] = await sql<
                 { id: string }[]
-            >`select u.id from public."User" u left join public.wealth_snapshot_job j on j."user"=u.id
+            >`select u.id from stash."user" u left join stash.wealth_snapshot_job j on j."user"=u.id
                 where u.id <> all(${[...attemptedOwners]}::text[])
-                and not exists(select 1 from public.wealth_snapshot s where s."user"=u.id and s.date=${date}::date and s.currency='AUD'
+                and not exists(select 1 from stash.wealth_snapshot s where s."user"=u.id and s.date=${date}::date and s.currency='AUD'
                     and (not ${monthly}::boolean or s.details is not null))
                 and (j.last_attempt_at is null or j.snapshot_date<>${date}::date or j.last_attempt_at<now()-interval '30 minutes')
-                and (exists(select 1 from public.redbark_account a where a."user"=u.id and a.deleted_at is null)
-                    or exists(select 1 from public.property a where a."user"=u.id and a.deleted_at is null)
-                    or exists(select 1 from public.vehicle a where a."user"=u.id and a.deleted_at is null)
-                    or exists(select 1 from public.other_asset a where a."user"=u.id and a.deleted_at is null)
-                    or exists(select 1 from public.liability l where l."user"=u.id and l.deleted_at is null)
-                    or exists(select 1 from public.holding h where h."user"=u.id)
-                    or exists(select 1 from public.super_account s where s."user"=u.id)
-                    or exists(select 1 from public.wealth_snapshot s where s."user"=u.id))
+                and (exists(select 1 from stash.redbark_account a where a."user"=u.id and a.deleted_at is null)
+                    or exists(select 1 from stash.property a where a."user"=u.id and a.deleted_at is null)
+                    or exists(select 1 from stash.vehicle a where a."user"=u.id and a.deleted_at is null)
+                    or exists(select 1 from stash.other_asset a where a."user"=u.id and a.deleted_at is null)
+                    or exists(select 1 from stash.liability l where l."user"=u.id and l.deleted_at is null)
+                    or exists(select 1 from stash.holding h where h."user"=u.id)
+                    or exists(select 1 from stash.super_account s where s."user"=u.id)
+                    or exists(select 1 from stash.wealth_snapshot s where s."user"=u.id))
                 order by j.last_attempt_at nulls first,u.id limit 1 for update of u skip locked`;
             signal.throwIfAborted();
             if (!owner) return null;
@@ -72,7 +72,7 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
             }
             signal.throwIfAborted();
             const status = code ? "failed" : "complete";
-            await sql`insert into public.wealth_snapshot_job("user",last_attempt_at,snapshot_date,status,error_code) values(${owner.id},now(),${date},${status},${code})
+            await sql`insert into stash.wealth_snapshot_job("user",last_attempt_at,snapshot_date,status,error_code) values(${owner.id},now(),${date},${status},${code})
                 on conflict("user") do update set last_attempt_at=now(),snapshot_date=excluded.snapshot_date,status=excluded.status,error_code=excluded.error_code`;
             signal.throwIfAborted();
             return status;

@@ -16,19 +16,19 @@ export async function recordTrade(
         holding = requireRow(
             await sql<
                 SqlRow<"holding">[]
-            >`select * from public.holding where id=${command.holdingId} and "user"=${user} for update`,
+            >`select * from stash.holding where id=${command.holdingId} and "user"=${user} for update`,
         );
     else {
         [holding] = await sql<
             SqlRow<"holding">[]
-        >`select * from public.holding where "user"=${user} and symbol=${command.symbol} and type=${command.type} and currency=${command.currency} for update`;
+        >`select * from stash.holding where "user"=${user} and symbol=${command.symbol} and type=${command.type} and currency=${command.currency} for update`;
         if (!holding) {
             if (command.side !== "buy")
                 throw new DomainError("Buy units before recording a sale");
             holding = requireRow(
                 await sql<
                     SqlRow<"holding">[]
-                >`insert into public.holding ${sql({ user, symbol: command.symbol, name: command.name, type: command.type, currency: command.currency, current_price: command.price, price_date: command.date })} returning *`,
+                >`insert into stash.holding ${sql({ user, symbol: command.symbol, name: command.name, type: command.type, currency: command.currency, current_price: command.price, price_date: command.date })} returning *`,
             );
         }
     }
@@ -40,7 +40,7 @@ export async function recordTrade(
         throw new DomainError("Trade details must match the holding");
     const [latest] = await sql<
         { date: string | null }[]
-    >`select max(date) as date from public.trade where "user"=${user} and holding_id=${holding.id}`;
+    >`select max(date) as date from stash.trade where "user"=${user} and holding_id=${holding.id}`;
     if (latest?.date && command.date < latest.date)
         throw new DomainError("Trade date precedes a recorded trade");
     if (
@@ -51,9 +51,9 @@ export async function recordTrade(
     const row = requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.trade ${sql({ user, holding_id: holding.id, side: command.side, units: command.units, price: command.price, fees: command.fees, date: command.date })} returning id`,
+        >`insert into stash.trade ${sql({ user, holding_id: holding.id, side: command.side, units: command.units, price: command.price, fees: command.fees, date: command.date })} returning id`,
     );
-    await sql`update public.holding set units=units+${command.side === "buy" ? command.units : -command.units}::numeric where id=${holding.id} and "user"=${user}`;
+    await sql`update stash.holding set units=units+${command.side === "buy" ? command.units : -command.units}::numeric where id=${holding.id} and "user"=${user}`;
     return row.id;
 }
 
@@ -66,7 +66,7 @@ export async function updatePrice(
     return requireRow(
         await sql<
             { id: string }[]
-        >`update public.holding set current_price=${command.price},price_date=${command.date} where id=${command.id} and "user"=${user} and (price_date is null or price_date<=${command.date}::date) returning id`,
+        >`update stash.holding set current_price=${command.price},price_date=${command.date} where id=${command.id} and "user"=${user} and (price_date is null or price_date<=${command.date}::date) returning id`,
         "Record is unavailable or date precedes the current record",
     ).id;
 }
@@ -77,12 +77,12 @@ export async function recordDividend(
     command: Extract<WealthCommand, { action: "investment.dividend" }>,
 ) {
     requireRow(
-        await sql`select id from public.holding where id=${command.holdingId} and "user"=${user}`,
+        await sql`select id from stash.holding where id=${command.holdingId} and "user"=${user}`,
     );
     return requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.dividend ${sql({ user, holding_id: command.holdingId, amount: command.amount, franking: command.franking, withheld: command.withheld, date: command.date })} returning id`,
+        >`insert into stash.dividend ${sql({ user, holding_id: command.holdingId, amount: command.amount, franking: command.franking, withheld: command.withheld, date: command.date })} returning id`,
     ).id;
 }
 
@@ -99,10 +99,10 @@ export async function saveSuperAccount(
         const old = requireRow(
             await sql<
                 SqlRow<"super_account">[]
-            >`select * from public.super_account where id=${command.id} and "user"=${user} for update`,
+            >`select * from stash.super_account where id=${command.id} and "user"=${user} for update`,
         );
         const history =
-            await sql`select id from public.super_contribution where "user"=${user} and account_id=${command.id} limit 1`;
+            await sql`select id from stash.super_contribution where "user"=${user} and account_id=${command.id} limit 1`;
         if (history.length && data.currency !== old.currency)
             throw new DomainError("Currency cannot change after contributions");
         if (data.balanceDate < old.balance_date)
@@ -118,10 +118,10 @@ export async function saveSuperAccount(
         command.action === "super.create"
             ? await sql<
                   { id: string }[]
-              >`insert into public.super_account ${sql({ ...values, user })} returning id`
+              >`insert into stash.super_account ${sql({ ...values, user })} returning id`
             : await sql<
                   { id: string }[]
-              >`update public.super_account set ${sql(values)} where id=${command.id} and "user"=${user} returning id`,
+              >`update stash.super_account set ${sql(values)} where id=${command.id} and "user"=${user} returning id`,
     ).id;
 }
 
@@ -131,12 +131,12 @@ export async function recordSuperContribution(
     command: Extract<WealthCommand, { action: "super.contribution" }>,
 ) {
     requireRow(
-        await sql`select id from public.super_account where id=${command.accountId} and "user"=${user} for update`,
+        await sql`select id from stash.super_account where id=${command.accountId} and "user"=${user} for update`,
     );
     // Contributions are historical cash flows; they do not rewrite a statement balance.
     return requireRow(
         await sql<
             { id: string }[]
-        >`insert into public.super_contribution ${sql({ user, account_id: command.accountId, type: command.type, amount: command.amount, tax: command.tax, date: command.date })} returning id`,
+        >`insert into stash.super_contribution ${sql({ user, account_id: command.accountId, type: command.type, amount: command.amount, tax: command.tax, date: command.date })} returning id`,
     ).id;
 }

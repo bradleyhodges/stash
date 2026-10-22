@@ -1,6 +1,6 @@
 import "server-only";
 import { budgetCategoryCatalogue } from "@repo/database/budget/categories";
-import type { SupabaseClient } from "@repo/database/server";
+import type { DatabaseClient } from "@repo/database/drizzle/client";
 import { readTransactionCategories } from "@repo/database/transactions/categories";
 import { icons } from "@tabler/icons-react";
 import { createElement, type ReactNode } from "react";
@@ -29,7 +29,7 @@ export function renderCategoryIcon(
 export async function readBudgetCategoryIcons(
     user: string,
     signal?: AbortSignal,
-    db?: SupabaseClient,
+    db?: DatabaseClient,
 ): Promise<Record<string, { icon: ReactNode; color: string | null }>> {
     const rows = await readTransactionCategories(user, db, signal);
     const result = new Map<string, { icon: ReactNode; color: string | null }>();

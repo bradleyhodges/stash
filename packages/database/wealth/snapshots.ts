@@ -24,7 +24,7 @@ export async function captureSnapshot(
         throw new DomainError("Current snapshots must use today");
     const monthly = options.automatic && date.endsWith("-01");
     const [existing] = await sql<{ id: string; has_details: boolean }[]>`
-        select id,details is not null as has_details from public.wealth_snapshot
+        select id,details is not null as has_details from stash.wealth_snapshot
         where "user"=${user} and date=${date}::date and currency='AUD'`;
     if (existing && (!monthly || existing.has_details)) return existing.id;
     async function rows<
@@ -38,7 +38,7 @@ export async function captureSnapshot(
     >(table: T) {
         const records = await sql<
             { row: Tables<T> }[]
-        >`select to_jsonb(t) as row from ${sql(`public.${table}`)} t where "user"=${user} order by id limit 10001`;
+        >`select to_jsonb(t) as row from ${sql(`stash.${table}`)} t where "user"=${user} order by id limit 10001`;
         if (records.length > 10000)
             throw new DomainError(
                 "Portfolio exceeds the snapshot record limit",
@@ -60,10 +60,10 @@ export async function captureSnapshot(
                     balance: Tables<"redbark_balance"> | null;
                     details: Tables<"redbark_account_details"> | null;
                 }[]
-            >`select to_jsonb(a) as account,to_jsonb(b) as balance,to_jsonb(d) as details from public.redbark_account a
-            join public.user_redbark u on u.id=a.user_redbark_id and u."user"=a."user"
-            left join public.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
-            left join public.redbark_account_details d on d.account_id=a.id and d.user_redbark_id=u.id and d.deleted_at is null
+            >`select to_jsonb(a) as account,to_jsonb(b) as balance,to_jsonb(d) as details from stash.redbark_account a
+            join stash.user_redbark u on u.id=a.user_redbark_id and u."user"=a."user"
+            left join stash.redbark_balance b on b.account_id=a.id and b.user_redbark_id=u.id and b.deleted_at is null
+            left join stash.redbark_account_details d on d.account_id=a.id and d.user_redbark_id=u.id and d.deleted_at is null
             where a."user"=${user} and a.deleted_at is null order by a.id limit 10001`,
         ]);
     if (bank.length > 10000)
@@ -114,14 +114,14 @@ export async function captureSnapshot(
     };
     const [saved] = await sql<
         { id: string }[]
-    >`insert into public.wealth_snapshot ${sql({ ...values, user, date })}
+    >`insert into stash.wealth_snapshot ${sql({ ...values, user, date })}
         on conflict("user",date,currency) do update set ${sql(values)}
         where wealth_snapshot.details is null and excluded.details is not null returning id`;
     return (
         saved?.id ??
         requireRow(
             await sql<{ id: string }[]>`
-        select id from public.wealth_snapshot where "user"=${user} and date=${date}::date and currency='AUD'`,
+        select id from stash.wealth_snapshot where "user"=${user} and date=${date}::date and currency='AUD'`,
         ).id
     );
 }

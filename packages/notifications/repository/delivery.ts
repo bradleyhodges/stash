@@ -33,7 +33,7 @@ export async function enqueueInTransaction(
     if (
         input.device &&
         !(
-            await sql`select id from public.push_subscription where id=${input.device} and "user"=${input.user}`
+            await sql`select id from stash.push_subscription where id=${input.device} and "user"=${input.user}`
         ).length
     )
         throw new NotificationError("Device is unavailable", 404);
@@ -42,7 +42,7 @@ export async function enqueueInTransaction(
     if (
         input.event === "test" &&
         (
-            await sql`select id from public.notification_delivery where "user"=${input.user} and event='test' and created_at>now()-interval '10 minutes' limit 1`
+            await sql`select id from stash.notification_delivery where "user"=${input.user} and event='test' and created_at>now()-interval '10 minutes' limit 1`
         ).length
     )
         throw new NotificationError(
@@ -52,22 +52,22 @@ export async function enqueueInTransaction(
     if (
         input.event !== "monthly_digest" &&
         (
-            await sql`select id from public.notification_delivery where "user"=${input.user} and channel=${input.channel} and created_at>now()-interval '1 day' limit 20`
+            await sql`select id from stash.notification_delivery where "user"=${input.user} and channel=${input.channel} and created_at>now()-interval '1 day' limit 20`
         ).length >= 20
     )
         return false;
     const rows =
-        await sql`insert into public.notification_delivery("user",channel,event,dedupe_key,payload,device_id) values(${input.user},${input.channel},${input.event},${input.key},${sql.json(payload)},${input.device ?? null}) on conflict("user",channel,dedupe_key) do nothing returning id`;
+        await sql`insert into stash.notification_delivery("user",channel,event,dedupe_key,payload,device_id) values(${input.user},${input.channel},${input.event},${input.key},${sql.json(payload)},${input.device ?? null}) on conflict("user",channel,dedupe_key) do nothing returning id`;
     return rows.length > 0;
 }
 export const enqueueNotification = (input: EnqueueInput) =>
     inTransaction((sql) => enqueueInTransaction(sql, input));
 export async function claimDeliveryInTransaction(sql: Transaction) {
     // An expired send may already have reached a provider without idempotency support.
-    await sql`update public.notification_delivery set status='uncertain',error_code='worker_interrupted',completed_at=now(),lease_token=null,lease_until=null where id in(select id from public.notification_delivery where status='sending' and lease_until<now() limit 500 for update skip locked)`;
+    await sql`update stash.notification_delivery set status='uncertain',error_code='worker_interrupted',completed_at=now(),lease_token=null,lease_until=null where id in(select id from stash.notification_delivery where status='sending' and lease_until<now() limit 500 for update skip locked)`;
     const [row] = await sql<
         SqlRow<"notification_delivery">[]
-    >`update public.notification_delivery set status='sending',attempts=attempts+1,lease_token=gen_random_uuid(),lease_until=now()+interval '2 minutes' where id in(select id from public.notification_delivery where status='pending' and available_at<=now() order by available_at,id limit 1 for update skip locked) returning *`;
+    >`update stash.notification_delivery set status='sending',attempts=attempts+1,lease_token=gen_random_uuid(),lease_until=now()+interval '2 minutes' where id in(select id from stash.notification_delivery where status='pending' and available_at<=now() order by available_at,id limit 1 for update skip locked) returning *`;
     return row ? { ...row, attempts: Number(row.attempts) } : null;
 }
 export const claimDelivery = () => inTransaction(claimDeliveryInTransaction);
@@ -85,7 +85,7 @@ export async function finishDeliveryInTransaction(
 ) {
     const c = finishSchema.parse(input);
     const result =
-        await sql`update public.notification_delivery set status=case when ${c.status}='pending' and attempts>=4 then 'failed' else ${c.status} end,error_code=${c.code ?? null},provider_id=${c.provider ?? null},available_at=now()+make_interval(secs=>${c.retrySeconds}),lease_token=null,lease_until=null,completed_at=case when ${c.status}='pending' and attempts<4 then null else now() end where id=${c.id} and lease_token=${c.lease} and status='sending' and lease_until>clock_timestamp() returning id`;
+        await sql`update stash.notification_delivery set status=case when ${c.status}='pending' and attempts>=4 then 'failed' else ${c.status} end,error_code=${c.code ?? null},provider_id=${c.provider ?? null},available_at=now()+make_interval(secs=>${c.retrySeconds}),lease_token=null,lease_until=null,completed_at=case when ${c.status}='pending' and attempts<4 then null else now() end where id=${c.id} and lease_token=${c.lease} and status='sending' and lease_until>clock_timestamp() returning id`;
     if (!result.length)
         throw new NotificationError("Delivery lease expired", 409);
 }
@@ -95,11 +95,11 @@ export const claimSchedule = () =>
     inTransaction(async (sql) => {
         const [row] = await sql<
             SqlRow<"notification_preference">[]
-        >`update public.notification_preference set next_scan_at=now()+interval '1 hour' where "user" in(select "user" from public.notification_preference where next_scan_at<=now() order by next_scan_at,"user" limit 1 for update skip locked) returning *`;
+        >`update stash.notification_preference set next_scan_at=now()+interval '1 hour' where "user" in(select "user" from stash.notification_preference where next_scan_at<=now() order by next_scan_at,"user" limit 1 for update skip locked) returning *`;
         return row ?? null;
     });
 export const pruneNotifications = () =>
     inTransaction(async (sql) => {
-        await sql`delete from public.notification_delivery where id in(select id from public.notification_delivery where created_at<now()-interval '90 days' and status not in('pending','sending') order by created_at limit 500)`;
-        await sql`delete from public.application_audit where id in(select id from public.application_audit where created_at<now()-interval '1 year' order by created_at limit 500)`;
+        await sql`delete from stash.notification_delivery where id in(select id from stash.notification_delivery where created_at<now()-interval '90 days' and status not in('pending','sending') order by created_at limit 500)`;
+        await sql`delete from stash.application_audit where id in(select id from stash.application_audit where created_at<now()-interval '1 year' order by created_at limit 500)`;
     });

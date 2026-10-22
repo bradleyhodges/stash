@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@repo/database", () => ({ createSupabaseServiceClient: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: vi.fn() }));
 vi.mock("../../../../packages/auth/keys", () => ({
     keys: () => ({ AUTH_SECRET: "test-auth-secret" }),
 }));

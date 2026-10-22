@@ -17,13 +17,13 @@ async function main() {
             const user = randomUUID(),
                 other = randomUUID();
             for (const owner of [user, other])
-                await sql`insert into public."User"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
+                await sql`insert into stash."user"(id,email,username) values(${owner},${`${owner}@example.invalid`},${owner})`;
             const [connection] = await sql<
                 { id: string }[]
-            >`insert into public.user_redbark("user",remote_id) values(${user},${randomUUID()}) returning id`;
+            >`insert into stash.user_redbark("user",remote_id) values(${user},${randomUUID()}) returning id`;
             const [account] = await sql<
                 { id: string }[]
-            >`insert into public.redbark_account(remote_id,"user",user_redbark_id,name,currency,institution_name) values(${randomUUID()},${user},${connection.id},'Loan','AUD','Fixture Bank') returning id`;
+            >`insert into stash.redbark_account(remote_id,"user",user_redbark_id,name,currency,institution_name) values(${randomUUID()},${user},${connection.id},'Loan','AUD','Fixture Bank') returning id`;
             const input: LiabilityInput = {
                 name: "Mortgage",
                 type: "mortgage",
@@ -42,13 +42,13 @@ async function main() {
                 (
                     await sql<
                         { merchant: string; extra: number }[]
-                    >`select merchant,extra_monthly_payment::float8 as extra from public.budget_assignment where "user"=${user} and source_key=${sourceKey}`
+                    >`select merchant,extra_monthly_payment::float8 as extra from stash.budget_assignment where "user"=${user} and source_key=${sourceKey}`
                 )[0];
             assert.equal((await read()).merchant, "Fixture Bank");
             const save = async (extra?: number, owner = user) => {
                 const [state] = await sql<
                     { revision: string }[]
-                >`select revision from public.budget_editor_state where "user"=${owner}`;
+                >`select revision from stash.budget_editor_state where "user"=${owner}`;
                 return writeBudgetPlanInTransaction(
                     sql,
                     owner,
@@ -81,7 +81,7 @@ async function main() {
             await saveLiability(sql, user, input, id);
             assert.equal((await read()).merchant, "Custom payee");
             assert.equal((await read()).extra, 250.25);
-            await sql`update public.budget_assignment set merchant='' where "user"=${user} and source_key=${sourceKey}`;
+            await sql`update stash.budget_assignment set merchant='' where "user"=${user} and source_key=${sourceKey}`;
             await saveLiability(sql, user, input, id);
             assert.equal((await read()).merchant, "Fixture Bank");
             await assert.rejects(
@@ -90,7 +90,7 @@ async function main() {
             );
             await assert.rejects(
                 sql.savepoint(async (tx) => {
-                    await tx`update public.budget_assignment set extra_monthly_payment=-1 where "user"=${user} and source_key=${sourceKey}`;
+                    await tx`update stash.budget_assignment set extra_monthly_payment=-1 where "user"=${user} and source_key=${sourceKey}`;
                 }),
                 /budget_assignment_extra_payment_check/,
             );
@@ -98,7 +98,7 @@ async function main() {
             assert.equal((await read()).extra, 0);
             const [unchanged] = await sql<
                 { payment: number }[]
-            >`select wealth_minimum_payment::float8 as payment from public.liability where id=${id}`;
+            >`select wealth_minimum_payment::float8 as payment from stash.liability where id=${id}`;
             assert.equal(unchanged.payment, 1200);
             verified = true;
             throw rollback;

@@ -1,12 +1,23 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { createSupabaseServiceClient } from "@repo/database";
-import { queryTimeout } from "@repo/database/query";
+import { getDatabase } from "@repo/database/drizzle/client";
+import {
+    application_auditInStash as audits,
+    notification_deliveryInStash as deliveries,
+    notification_jobInStash as jobs,
+    notification_preferenceInStash as preferences,
+    user_roleInStash as rolesTable,
+    application_settingsInStash as settings,
+    push_subscriptionInStash as subscriptions,
+    userInStash as usersTable,
+} from "@repo/database/drizzle/schema";
+import { count, desc, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import { z } from "zod/v4";
 import { NotificationError } from "./errors";
 import { enqueueNotification } from "./repository/delivery";
 import { buildDigest } from "./repository/digest";
+import { runQuery } from "./repository/query";
 import { saveAdmin, saveUser } from "./repository/settings";
 import {
     type adminCommand,
@@ -19,42 +30,14 @@ import { encryptionReady, seal, unseal } from "./secrets";
 
 export { NotificationError } from "./errors";
 
-const safeErrors = new Set([
-    "Administrator access required",
-    "Keep at least one administrator",
-    "User is unavailable",
-    "Too many settings changes",
-    "Settings changed. Reload before saving",
-    "This browser is registered to another account. Remove its subscription first",
-    "Remove a device before adding another",
-    "Wait ten minutes before sending another test",
-]);
-export function check<T>(result: {
-    data: T;
-    error: { code?: string; message: string } | null;
-}): T {
-    if (result.error) {
-        if (safeErrors.has(result.error.message))
-            throw new NotificationError(
-                result.error.message,
-                result.error.code === "42501" ? 403 : 409,
-            );
-        throw new Error(
-            `notification_database_${result.error.code ?? "unavailable"}`,
-        );
-    }
-    return result.data;
-}
-export const timeout = queryTimeout;
 export async function roleFor(userId: string): Promise<"admin" | "user"> {
-    const db = await createSupabaseServiceClient();
-    const row = check(
-        await db
-            .from("user_role")
-            .select("role")
-            .eq("user", userId)
-            .abortSignal(timeout())
-            .maybeSingle(),
+    const db = getDatabase();
+    const [row] = await runQuery(
+        db
+            .select({ role: rolesTable.role })
+            .from(rolesTable)
+            .where(eq(rolesTable.user, userId))
+            .limit(1),
     );
     return row?.role === "admin" ? "admin" : "user";
 }
@@ -63,14 +46,10 @@ export async function requireAdmin(userId: string) {
         throw new NotificationError("Administrator access required", 403);
 }
 export async function configuration(signal?: AbortSignal) {
-    const db = await createSupabaseServiceClient();
-    const row = check(
-        await db
-            .from("application_settings")
-            .select("config,secrets,version,updated_at")
-            .eq("id", true)
-            .abortSignal(timeout(signal))
-            .single(),
+    const db = getDatabase();
+    const [row] = await runQuery(
+        db.select().from(settings).where(eq(settings.id, true)).limit(1),
+        signal,
     );
     if (!row) throw new Error("notification_settings_missing");
     return {
@@ -89,14 +68,14 @@ export function secretValue(secrets: Record<string, string>, name: string) {
     return secrets[name] ? unseal(secrets[name], `application:${name}`) : "";
 }
 export async function preference(userId: string, signal?: AbortSignal) {
-    const db = await createSupabaseServiceClient();
-    const row = check(
-        await db
-            .from("notification_preference")
-            .select("*")
-            .eq("user", userId)
-            .abortSignal(timeout(signal))
-            .maybeSingle(),
+    const db = getDatabase();
+    const [row] = await runQuery(
+        db
+            .select()
+            .from(preferences)
+            .where(eq(preferences.user, userId))
+            .limit(1),
+        signal,
     );
     return {
         version: row?.version ?? 0,
@@ -105,28 +84,40 @@ export async function preference(userId: string, signal?: AbortSignal) {
     };
 }
 export async function readUserSettings(userId: string) {
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     const [app, prefs, devices, history, role] = await Promise.all([
         configuration(),
         preference(userId),
-        db
-            .from("push_subscription")
-            .select("id,label,created_at,last_used_at,endpoint_hash")
-            .eq("user", userId)
-            .order("created_at")
-            .limit(10)
-            .abortSignal(timeout())
-            .then(check),
-        db
-            .from("notification_delivery")
-            .select(
-                "id,channel,event,status,error_code,created_at,completed_at",
-            )
-            .eq("user", userId)
-            .order("created_at", { ascending: false })
-            .limit(30)
-            .abortSignal(timeout())
-            .then(check),
+        runQuery(
+            db
+                .select({
+                    id: subscriptions.id,
+                    label: subscriptions.label,
+                    created_at: subscriptions.created_at,
+                    last_used_at: subscriptions.last_used_at,
+                    endpoint_hash: subscriptions.endpoint_hash,
+                })
+                .from(subscriptions)
+                .where(eq(subscriptions.user, userId))
+                .orderBy(subscriptions.created_at)
+                .limit(10),
+        ),
+        runQuery(
+            db
+                .select({
+                    id: deliveries.id,
+                    channel: deliveries.channel,
+                    event: deliveries.event,
+                    status: deliveries.status,
+                    error_code: deliveries.error_code,
+                    created_at: deliveries.created_at,
+                    completed_at: deliveries.completed_at,
+                })
+                .from(deliveries)
+                .where(eq(deliveries.user, userId))
+                .orderBy(desc(deliveries.created_at))
+                .limit(30),
+        ),
         roleFor(userId),
     ]);
     return {
@@ -151,52 +142,75 @@ export async function readUserSettings(userId: string) {
 }
 export async function readAdminSettings(userId: string, page = 1) {
     await requireAdmin(userId);
-    const db = await createSupabaseServiceClient();
-    const [app, users, history, audit, job] = await Promise.all([
+    const db = getDatabase();
+    const [app, people, counts, history, audit, jobRows] = await Promise.all([
         configuration(),
-        db
-            .from("User")
-            .select("id,username,name,email", { count: "exact" })
-            .order("id")
-            .range((page - 1) * 50, page * 50 - 1)
-            .abortSignal(timeout()),
-        db
-            .from("notification_delivery")
-            .select(
-                "id,channel,event,status,error_code,created_at,completed_at",
-            )
-            .order("created_at", { ascending: false })
-            .limit(50)
-            .abortSignal(timeout())
-            .then(check),
-        db
-            .from("application_audit")
-            .select("id,action,created_at")
-            .order("created_at", { ascending: false })
-            .limit(30)
-            .abortSignal(timeout())
-            .then(check),
-        db
-            .from("notification_job")
-            .select(
-                "failures,last_finished_at,last_started_at,processed,status",
-            )
-            .eq("id", true)
-            .abortSignal(timeout())
-            .single()
-            .then(check),
+        runQuery(
+            db
+                .select({
+                    id: usersTable.id,
+                    username: usersTable.username,
+                    name: usersTable.name,
+                    email: usersTable.email,
+                })
+                .from(usersTable)
+                .orderBy(usersTable.id)
+                .offset((page - 1) * 50)
+                .limit(50),
+        ),
+        runQuery(db.select({ value: count().as("value") }).from(usersTable)),
+        runQuery(
+            db
+                .select({
+                    id: deliveries.id,
+                    channel: deliveries.channel,
+                    event: deliveries.event,
+                    status: deliveries.status,
+                    error_code: deliveries.error_code,
+                    created_at: deliveries.created_at,
+                    completed_at: deliveries.completed_at,
+                })
+                .from(deliveries)
+                .orderBy(desc(deliveries.created_at))
+                .limit(50),
+        ),
+        runQuery(
+            db
+                .select({
+                    id: audits.id,
+                    action: audits.action,
+                    created_at: audits.created_at,
+                })
+                .from(audits)
+                .orderBy(desc(audits.created_at))
+                .limit(30),
+        ),
+        runQuery(
+            db
+                .select({
+                    failures: jobs.failures,
+                    last_finished_at: jobs.last_finished_at,
+                    last_started_at: jobs.last_started_at,
+                    processed: jobs.processed,
+                    status: jobs.status,
+                })
+                .from(jobs)
+                .where(eq(jobs.id, true))
+                .limit(1),
+        ),
     ]);
-    const people = check(users) ?? [];
+    const job = jobRows.at(0) ?? null;
     const roles = people.length
-        ? check(
-              await db
-                  .from("user_role")
-                  .select("user,role")
-                  .in(
-                      "user",
-                      people.map((user) => user.id),
-                  )
-                  .abortSignal(timeout()),
+        ? await runQuery(
+              db
+                  .select({ user: rolesTable.user, role: rolesTable.role })
+                  .from(rolesTable)
+                  .where(
+                      inArray(
+                          rolesTable.user,
+                          people.map((user) => user.id),
+                      ),
+                  ),
           )
         : [];
     return {
@@ -217,7 +231,7 @@ export async function readAdminSettings(userId: string, page = 1) {
                 ? ("admin" as const)
                 : ("user" as const),
         })),
-        userCount: users.count ?? 0,
+        userCount: Number(counts[0]?.value ?? 0),
         page,
         history,
         audit,
@@ -355,17 +369,16 @@ async function queueTest(userId: string, channel: Channel) {
         throw new NotificationError("Save your Discord webhook first");
     if (channel === "sms" && !prefs.config.phone)
         throw new NotificationError("Save your mobile number first");
-    const db = await createSupabaseServiceClient();
+    const db = getDatabase();
     let device: string | undefined;
     if (channel === "push") {
-        const rows = check(
-            await db
-                .from("push_subscription")
-                .select("id")
-                .eq("user", userId)
-                .order("created_at", { ascending: false })
-                .limit(1)
-                .abortSignal(timeout()),
+        const rows = await runQuery(
+            db
+                .select({ id: subscriptions.id })
+                .from(subscriptions)
+                .where(eq(subscriptions.user, userId))
+                .orderBy(desc(subscriptions.created_at))
+                .limit(1),
         );
         device = rows?.[0]?.id;
         if (!device) throw new NotificationError("Register this browser first");
