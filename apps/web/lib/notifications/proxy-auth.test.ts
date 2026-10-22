@@ -16,6 +16,26 @@ const event = {} as NextFetchEvent;
 beforeEach(() => auth.mockReset());
 
 describe("proxy authentication responses", () => {
+    it("lets only the exact readiness route authenticate its service token", async () => {
+        auth.mockResolvedValue(
+            NextResponse.redirect("https://stash.test/auth"),
+        );
+        const response = await proxy(
+            new NextRequest("https://stash.test/healthz"),
+            event,
+        );
+        expect(auth).not.toHaveBeenCalled();
+        expect(response?.headers.get("x-middleware-next")).toBe("1");
+        expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+        for (const path of ["/healthz/private", "/healthz-other"]) {
+            const denied = await proxy(
+                new NextRequest(`https://stash.test${path}`),
+                event,
+            );
+            expect(denied?.status).toBe(307);
+        }
+        expect(auth).toHaveBeenCalledTimes(2);
+    });
     it.each(["/api/admin/settings", "/api/notifications", "/api/income"])(
         "returns a private JSON denial for %s instead of sign-in HTML",
         async (path) => {

@@ -119,7 +119,10 @@ export const proxy: NextProxy = async (request, event) => {
 
     const [noseconeResponse, authResult] = await Promise.all([
         securityHeaders(),
-        runAuthMiddleware(request, event),
+        // Readiness authenticates its own service token in the route handler.
+        request.nextUrl.pathname === "/healthz"
+            ? undefined
+            : runAuthMiddleware(request, event),
     ]);
     const securityResponse = NextResponse.next({
         request: {
