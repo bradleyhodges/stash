@@ -1,107 +1,281 @@
 import type { Dayjs, PluginFunc } from "dayjs";
 
-/** A weekday as returned by Day.js's `day()` method (Sunday through Saturday). */
+/**
+ * A weekday as returned by Day.js's {@link Dayjs.day | `day()`} method.
+ *
+ * `0` is Sunday and `6` is Saturday.
+ */
 export type BusinessWeekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-/** Configuration accepted when installing the business-days plugin. */
+/**
+ * Configuration accepted when installing the business-days plugin with
+ * `dayjs.extend()`.
+ *
+ * Holiday and additional-working-day values are compared with formatted dates,
+ * so each value must match its corresponding format exactly. Holidays take
+ * precedence when a date is present in both date lists.
+ */
 export interface BusinessDaysPluginOptions {
-    /** Dates that should be treated as non-working days. */
+    /**
+     * Formatted dates that should be treated as non-working days.
+     *
+     * @defaultValue `[]`
+     */
     holidays?: readonly string[];
-    /** Day.js format used to compare dates with `holidays`. */
+    /**
+     * Day.js format string used to compare dates with {@link holidays}.
+     *
+     * When omitted, Day.js's default `format()` output is used.
+     */
     holidayFormat?: string;
-    /** Dates that should be treated as working days, including weekends. */
+    /**
+     * Formatted dates that should be treated as working days even when their
+     * weekday is not included in {@link workingWeekdays}.
+     *
+     * @defaultValue `[]`
+     */
     additionalWorkingDays?: readonly string[];
-    /** Day.js format used to compare dates with `additionalWorkingDays`. */
+    /**
+     * Day.js format string used to compare dates with
+     * {@link additionalWorkingDays}.
+     *
+     * When omitted, Day.js's default `format()` output is used.
+     */
     additionalWorkingDayFormat?: string;
-    /** Working weekdays. Defaults to Monday through Friday. */
+    /**
+     * Weekdays that are normally considered business days.
+     *
+     * @defaultValue `[1, 2, 3, 4, 5]` (Monday through Friday)
+     */
     workingWeekdays?: readonly BusinessWeekday[];
 }
 
-/** Methods added to every Day.js instance by the business-days plugin. */
+/**
+ * Methods added to every Day.js instance by the business-days plugin.
+ *
+ * Methods that produce dates return new Day.js instances and do not mutate the
+ * instance on which they are called.
+ */
 export interface BusinessDaysPluginInstance {
-    /** Whether this date is configured as a holiday. */
+    /**
+     * Determine whether this date appears in the configured holiday list.
+     *
+     * @returns `true` when the formatted date matches a configured holiday.
+     */
     isHoliday(): boolean;
-    /** Whether this date is configured as an additional working day. */
+    /**
+     * Determine whether this date appears in the additional-working-day list.
+     *
+     * @returns `true` when the formatted date matches an additional working day.
+     */
     isAdditionalWorkingDay(): boolean;
-    /** Whether this date is a working weekday or an additional working day. */
+    /**
+     * Determine whether this date is a business day.
+     *
+     * Holidays take precedence over both regular weekdays and additional
+     * working days.
+     *
+     * @returns `true` when this date is eligible as a business day.
+     */
     isBusinessDay(): boolean;
-    /** Return a new instance moved by the requested number of business days. */
+    /**
+     * Add a signed number of business days.
+     *
+     * @param days - Number of business days to add. A negative value moves
+     * backward.
+     * @returns A new Day.js instance at the resulting date.
+     */
     businessDaysAdd(days: number): Dayjs;
-    /** Return a new instance moved back by the requested number of business days. */
+    /**
+     * Subtract a signed number of business days.
+     *
+     * @param days - Number of business days to subtract. A negative value moves
+     * forward.
+     * @returns A new Day.js instance at the resulting date.
+     */
     businessDaysSubtract(days: number): Dayjs;
-    /** Return the signed number of business days between this date and `date`. */
+    /**
+     * Calculate the signed number of business days between two dates.
+     *
+     * The earlier boundary is included and the later boundary is excluded.
+     *
+     * @param date - Day.js instance to compare with this instance.
+     * @returns A positive value when this instance is later, a negative value
+     * when it is earlier, or `0` when both dates are equal.
+     */
     businessDiff(date: Dayjs): number;
-    /** Return the next business day. */
+    /**
+     * Find the first business day after this date.
+     *
+     * @returns A new Day.js instance after this date.
+     */
     nextBusinessDay(): Dayjs;
-    /** Return the previous business day. */
+    /**
+     * Find the first business day before this date.
+     *
+     * @returns A new Day.js instance before this date.
+     */
     prevBusinessDay(): Dayjs;
-    /** Return all business days in this instance's month. */
+    /**
+     * Collect all business days in this instance's calendar month.
+     *
+     * @returns Chronologically ordered Day.js instances, or an empty array when
+     * this instance is invalid or the month contains no configured business
+     * days.
+     */
     businessDaysInMonth(): Dayjs[];
-    /** Return the last business day in this instance's month, if one exists. */
+    /**
+     * Find the last business day in this instance's calendar month.
+     *
+     * @returns The final business day, or `undefined` when this instance is
+     * invalid or the month contains no configured business days.
+     */
     lastBusinessDayOfMonth(): Dayjs | undefined;
-    /** Return the month's business days grouped into calendar weeks ending Friday. */
+    /**
+     * Group the month's business days into calendar weeks ending on Friday.
+     *
+     * The first and last groups may represent partial weeks.
+     *
+     * @returns Chronologically ordered groups of Day.js instances, or an empty
+     * array when this instance is invalid.
+     */
     businessWeeksInMonth(): Dayjs[][];
 }
 
-/** Static configuration methods added to the Day.js factory. */
+/**
+ * Global configuration methods added to the Day.js factory.
+ *
+ * Setters update the shared configuration captured when this plugin is
+ * installed. The updated configuration applies to all subsequent business-day
+ * operations that use that Day.js factory.
+ */
 export interface BusinessDaysPluginStatic {
+    /** @returns The weekdays currently treated as regular business days. */
     getWorkingWeekdays(): readonly BusinessWeekday[];
+    /**
+     * Replace the weekdays treated as regular business days.
+     *
+     * @param workingWeekdays - Weekday numbers where Sunday is `0` and Saturday
+     * is `6`.
+     */
     setWorkingWeekdays(workingWeekdays: readonly BusinessWeekday[]): void;
+    /** @returns The currently configured formatted holiday dates. */
     getHolidays(): readonly string[];
+    /**
+     * Replace the formatted dates treated as holidays.
+     *
+     * @param holidays - Date strings matching the current holiday format.
+     */
     setHolidays(holidays: readonly string[]): void;
+    /** @returns The holiday format, or `undefined` when none was configured. */
     getHolidayFormat(): string | undefined;
+    /**
+     * Replace the Day.js format used for holiday comparisons.
+     *
+     * @param holidayFormat - A Day.js-compatible format string.
+     */
     setHolidayFormat(holidayFormat: string): void;
+    /** @returns The currently configured additional working dates. */
     getAdditionalWorkingDays(): readonly string[];
+    /**
+     * Replace the formatted dates treated as additional working days.
+     *
+     * @param additionalWorkingDays - Date strings matching the current
+     * additional-working-day format.
+     */
     setAdditionalWorkingDays(additionalWorkingDays: readonly string[]): void;
+    /**
+     * @returns The additional-working-day format, or `undefined` when none was
+     * configured.
+     */
     getAdditionalWorkingDayFormat(): string | undefined;
+    /**
+     * Replace the Day.js format used for additional-working-day comparisons.
+     *
+     * @param format - A Day.js-compatible format string.
+     */
     setAdditionalWorkingDayFormat(format: string): void;
 }
 
 declare module "dayjs" {
+    /** Business-day methods installed on each Day.js instance. */
     interface Dayjs extends BusinessDaysPluginInstance {}
 
-    export function getWorkingWeekdays(): ReturnType<
-        BusinessDaysPluginStatic["getWorkingWeekdays"]
-    >;
+    /** @returns The weekdays currently treated as regular business days. */
+    export function getWorkingWeekdays(): readonly BusinessWeekday[];
+    /**
+     * Replace the weekdays treated as regular business days.
+     *
+     * @param workingWeekdays - Weekday numbers where Sunday is `0` and Saturday
+     * is `6`.
+     */
     export function setWorkingWeekdays(
-        ...args: Parameters<BusinessDaysPluginStatic["setWorkingWeekdays"]>
+        workingWeekdays: readonly BusinessWeekday[],
     ): void;
-    export function getHolidays(): ReturnType<
-        BusinessDaysPluginStatic["getHolidays"]
-    >;
-    export function setHolidays(
-        ...args: Parameters<BusinessDaysPluginStatic["setHolidays"]>
-    ): void;
-    export function getHolidayFormat(): ReturnType<
-        BusinessDaysPluginStatic["getHolidayFormat"]
-    >;
-    export function setHolidayFormat(
-        ...args: Parameters<BusinessDaysPluginStatic["setHolidayFormat"]>
-    ): void;
-    export function getAdditionalWorkingDays(): ReturnType<
-        BusinessDaysPluginStatic["getAdditionalWorkingDays"]
-    >;
+    /** @returns The currently configured formatted holiday dates. */
+    export function getHolidays(): readonly string[];
+    /**
+     * Replace the formatted dates treated as holidays.
+     *
+     * @param holidays - Date strings matching the current holiday format.
+     */
+    export function setHolidays(holidays: readonly string[]): void;
+    /** @returns The holiday format, or `undefined` when none was configured. */
+    export function getHolidayFormat(): string | undefined;
+    /**
+     * Replace the Day.js format used for holiday comparisons.
+     *
+     * @param holidayFormat - A Day.js-compatible format string.
+     */
+    export function setHolidayFormat(holidayFormat: string): void;
+    /** @returns The currently configured additional working dates. */
+    export function getAdditionalWorkingDays(): readonly string[];
+    /**
+     * Replace the formatted dates treated as additional working days.
+     *
+     * @param additionalWorkingDays - Date strings matching the current
+     * additional-working-day format.
+     */
     export function setAdditionalWorkingDays(
-        ...args: Parameters<
-            BusinessDaysPluginStatic["setAdditionalWorkingDays"]
-        >
+        additionalWorkingDays: readonly string[],
     ): void;
-    export function getAdditionalWorkingDayFormat(): ReturnType<
-        BusinessDaysPluginStatic["getAdditionalWorkingDayFormat"]
-    >;
-    export function setAdditionalWorkingDayFormat(
-        ...args: Parameters<
-            BusinessDaysPluginStatic["setAdditionalWorkingDayFormat"]
-        >
-    ): void;
+    /**
+     * @returns The additional-working-day format, or `undefined` when none was
+     * configured.
+     */
+    export function getAdditionalWorkingDayFormat(): string | undefined;
+    /**
+     * Replace the Day.js format used for additional-working-day comparisons.
+     *
+     * @param format - A Day.js-compatible format string.
+     */
+    export function setAdditionalWorkingDayFormat(format: string): void;
 }
 
 /**
- * A plugin for dayjs that adds business days functionality.
+ * Add configurable business-day calculations to Day.js.
  *
- * @param options - The options for the business days plugin.
- * @param dayjsClass - The dayjs instance to extend.
- * @param dayjsFactory - The dayjs instance factory used to extend the dayjs instance.
+ * Install the plugin once with `dayjs.extend()`. Configuration is shared by
+ * every Day.js instance created by that factory and can be updated later with
+ * the static setter methods.
+ *
+ * @param options - Initial business-day configuration.
+ * @param dayjsClass - Day.js class whose prototype receives instance methods.
+ * @param dayjsFactory - Day.js factory that receives static configuration
+ * methods.
+ *
+ * @example
+ * ```ts
+ * import dayjs from "dayjs";
+ * import businessDaysPlugin from "./business-days-plugin";
+ *
+ * dayjs.extend(businessDaysPlugin, {
+ *     holidays: ["2026-12-25"],
+ *     holidayFormat: "YYYY-MM-DD",
+ * });
+ *
+ * dayjs("2026-12-24").nextBusinessDay();
+ * ```
  *
  * @link https://github.com/calcom/cal.diy/blob/main/packages/dayjs/plugins/business-days-plugin.ts
  */
