@@ -31,6 +31,7 @@
         "@repo/notifications": "workspace:*",
         "@repo/observability": "workspace:*",
         "@repo/security": "workspace:*",
+        "@repo/seo": "workspace:*",
         "@repo/setup": "workspace:*",
         "@sentry/nextjs": "^11.6.0",
         "@t3-oss/env-nextjs": "^0.13.11",

@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Container entrypoint scripts must remain executable on Windows checkouts.
+docker/*.sh text eol=lf
+packages/database/drizzle/bootstrap/*.sql text eol=lf
+pnpm-patches/*.patch text eol=lf

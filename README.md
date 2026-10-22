@@ -1,8 +1,8 @@
 # Stash
 
-Stash is an Australian personal wealth application built with Next.js, React, TypeScript, NextAuth and Supabase. The portal combines cached bank information with explicitly recorded assets, debts, investments and financial plans.
+Stash is an Australian personal wealth application built with Next.js, React, TypeScript, NextAuth, Drizzle ORM and PostgreSQL. The portal combines cached bank information with explicitly recorded assets, debts, investments and financial plans.
 
-The browser reads authenticated Stash APIs backed by Supabase. Application queries and business rules live in TypeScript in the repository, with direct service-client reads and PostgreSQL transactions. The [database maintainer map](packages/database/README.md) points to each domain, including bank logos in `wealth/accounts.ts`. Bank-provider requests run in the separate API application's scheduled Redbark consumer. Refreshing a portal page reloads the saved cache; it does not refresh a bank connection.
+The browser reads authenticated Stash APIs backed by PostgreSQL. Application queries and business rules live in TypeScript, with parameterized Drizzle reads and atomic PostgreSQL transactions. The [database maintainer map](packages/database/README.md) points to each domain, including bank logos in `wealth/accounts.ts`. Bank-provider requests run in the separate API application's scheduled Redbark consumer. Refreshing a portal page reloads the saved cache; it does not refresh a bank connection.
 
 ## What is implemented
 
@@ -17,23 +17,24 @@ The browser reads authenticated Stash APIs backed by Supabase. Application queri
 
 Prices and valuations are entered manually. Cached brokerage holdings and trades are not yet imported into the manual investment ledger. The FIFO tool is a scenario, not a portfolio tax report. The application does not convert foreign currencies, move money, import the reference workbook or infer a bank payment's principal and interest split.
 
-## Database prerequisite
+## Self-hosting and database setup
 
-This implementation was verified against the existing Stash Supabase baseline. **The repository is not yet a verified fresh-install distribution.** Checked-in migrations extend existing `public."User"`, `user_redbark`, `property`, `vehicle`, `liability` and related types/functions, including `public.generate_ulid()`. Their complete original definitions are not captured by this migration sequence.
+See [Self-hosting](docs/self-hosting.md) for Docker Compose, persistent storage, administrator provisioning, backup and upgrades. Web, API and PostgreSQL run as separate services; the API supervises its scheduler. Supabase is not required.
 
-Before a fresh-install release, add a reviewed schema-only baseline migration containing the required tables, types, views, functions, extensions and grants. Then reproduce baseline → timestamp-ordered migrations → generated database types → rollback SQL tests → application checks against an empty isolated database. Do not replace the missing baseline with production data or guessed schemas.
-
-For an existing installation, verify the target project's baseline and migration history first. Apply only pending files under [Supabase migrations](packages/setup/supabase/migrations), through the project's existing migration workflow. Existing real financial values are retained; the workbook was a read-only reference and was not imported. Database tests create synthetic records inside transactions and roll them back.
+The versioned schema-only baseline supports an empty PostgreSQL database. Existing imported installations must contain the complete `stash` schema. Run `pnpm --filter @repo/database db:migrate` before starting applications; migrations run atomically under an advisory lock and reject changed migration checksums. Historical files under `packages/setup/supabase/migrations` are archival and must not be replayed on the new baseline.
 
 ## Local development
 
-The verification environment used Node.js **24.16.0** and pnpm **11.19.0**; the latter is pinned in `package.json`. Install the workspace dependencies from the repository root:
+Use Node.js 24 and the pnpm version pinned in `package.json`:
 
 ```powershell
 pnpm install
+pnpm --filter @repo/database db:migrate
 ```
 
-Configure the existing database and application secrets before starting either app. The required shared variables are `AUTH_SECRET`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and server-only `SUPABASE_SECRET_KEY`. Both applications also need server-only `DATABASE_URL` for atomic writes; the [database guide](packages/database/README.md#transactions) describes verified TLS and pooler configuration. Set `NEXTAUTH_URL` to the web application's public origin; the existing NextAuth warning remains when it is absent. Additional worker configuration, header-only cron authentication and checked-in schedules are documented in [Architecture and operations](docs/stash-architecture.md#configuration).
+Set server-only `DATABASE_URL` in `packages/database/.env`, `apps/web/.env` and `apps/api/.env`. Use `MIGRATION_DATABASE_URL` for an elevated migration connection and a restricted application role for runtime. Set `DATABASE_SSL=true` for verified TLS to remote databases; an optional `DATABASE_SSL_CA` supplies the trusted PEM certificate. Docker's private database network uses TLS disabled explicitly.
+
+Configure `AUTH_SECRET`, `NEXTAUTH_URL`, health-check and cron secrets as described in the self-hosting guide. Set `STASH_STORAGE_DIR` to a persistent absolute directory for private property images. Database backups do not include those files. Existing Supabase images can be transferred with `scripts/import-property-covers.ts` in the database package, using `SOURCE_SUPABASE_URL`, `SOURCE_SUPABASE_SECRET_KEY` and `STASH_STORAGE_DIR`; the importer is resumable and preserves database paths.
 
 Run each app in its own terminal. The existing scripts use Portless and print the local URL:
 
@@ -45,7 +46,7 @@ pnpm --filter web dev
 pnpm --filter api dev
 ```
 
-Sign-in uses the existing application's `User` records and password format. A Supabase Auth user does not provision a Stash application user or authorize access to financial records.
+Sign-in uses `stash.user` and the existing password format. Provision the first administrator with `pnpm --filter @repo/database db:create-admin` and the environment variables described in the self-hosting guide. The command refuses to run when an administrator already exists.
 
 ## Verification
 
@@ -73,8 +74,14 @@ Remove-Item Env:\STASH_NEXT_DIST_DIR
 
 These commands exercise Next.js directly. The apps' `build` scripts also invoke the image-optimization prebuild hook. Do not infer that a passing direct build verifies that separate hook or every repository-wide lint rule.
 
-Earlier verification recorded on 9 October 2026: **112 web tests across 16 files**, **72 API tests** (31 Redbark, 25 merchant and 16 Stripe), **31 design-system tests**, all three type checks and both isolated production builds passed. Both builds used `.next-verify-income-ready`. Eight rollback SQL suites passed against the existing project. Browser checks covered desktop dark dialogs, 390×844 mobile navigation, financed-vehicle and income forms, matching rules, keyboard scroll/focus and retained theme preferences. A live read-only Stripe import completed; repeating it retained the same 118 distinct cached transaction IDs. Recurring suggestions loaded successfully from 3,576 cached bank transactions after correcting oversized lookup URLs. Results and remaining release work are tracked in the [implementation plan](docs/superpowers/plans/2026-10-09-stash.md).
+PostgreSQL migration verification (22 October 2026): 1,447 web unit/API tests, 591 component tests, 24 opt-in native database/photo tests, 64 database unit tests and 84 API worker tests passed. Web, API, database, auth and notifications typechecks passed. Fresh database creation, migration checksums, restricted-role access, first-administrator setup and rollback integration suites passed. See the [migration verification record](docs/superpowers/plans/2026-10-22-postgresql.md) for container checks and scope.
 
-API migration and notification verification on 9 October 2026: **182 web tests** (153 unit/API and 29 component), web/API production builds and web/API/notification/email type checks passed. Both builds used `.next-verify-notifications`. Desktop settings and the 390×844 personal settings/digest preview were checked in Chrome. Six application-side rollback suites covered wealth, income, Stripe, transaction automation, provider queues and notifications. Notification tests cover authorization, ownership, stale versions, last-admin protection, delivery leases, privacy and rendering. No live email, SMS, Discord or push message was sent.
+The component suite loads large UI dependency graphs. On machines with limited memory, run it with two workers:
+
+```powershell
+pnpm --filter web exec vitest run --config vitest.components.config.mts --maxWorkers=2
+pnpm --filter @repo/database test:postgres
+pnpm --filter @repo/database test:migrations
+```
 
 See [Architecture and operations](docs/stash-architecture.md) for the maintainer map, security boundaries, currency policy, worker status and SQL reproduction checks.

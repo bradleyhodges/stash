@@ -7,7 +7,7 @@ This document describes the implemented wealth application and its operating bou
 ```mermaid
 flowchart LR
     Portal[Browser portal] --> Web[Authenticated Stash web APIs]
-    Web --> DB[(Supabase cache and wealth ledger)]
+    Web --> DB[(PostgreSQL cache and wealth ledger)]
     Redbark[Scheduled Redbark consumer] -->|GET requests| Provider[Redbark v2]
     Redbark --> DB
     Merchants[Scheduled merchant enrichment] --> DB
@@ -17,7 +17,7 @@ flowchart LR
     StripeImport --> DB
 ```
 
-The web application's accounts and transactions read the owned Supabase cache. No bank-provider call occurs during those reads or a portal refresh. Redbark remains authoritative for cached bank records. The API worker synchronizes pages, handles leases/retries and records provider freshness; it does not initiate transfers or provider refreshes. Merchant enrichment runs separately so external provider latency does not block bank ingestion.
+The web application's accounts and transactions read the owned PostgreSQL cache. No bank-provider call occurs during those reads or a portal refresh. Redbark remains authoritative for cached bank records. The API worker synchronizes pages, handles leases/retries and records provider freshness; it does not initiate transfers or provider refreshes. Merchant enrichment runs separately so external provider latency does not block bank ingestion.
 
 Manual wealth records are a separate ledger. Recording a property, vehicle or other asset can atomically create a new liability, attach owned existing liabilities or mark it outright. Valuations, payments, trades, distributions and super contributions remain separate dated records. Bank transactions do not silently become liability payments or investment trades.
 
@@ -25,7 +25,7 @@ Manual wealth records are a separate ledger. Recording a property, vehicle or ot
 
 Domain tables use singular names: `property`, `vehicle`, `other_asset`, `liability`, `liability_payment`, `asset_valuation`, `budget`, `holding`, `trade`, `dividend`, `super_account` and `super_contribution`. Read views follow their domain, such as `liability_payment_dto` and `super_account_dto`; cached account reporting uses `bank_account_dto`.
 
-The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`, `wealth_planning`, `wealth_goal`) and their shared command/job infrastructure (`wealth_request`, `wealth_snapshot_job`). Application reads and business rules now live in `packages/database/wealth`; Supabase service-client queries read the tables directly, and the application-side PostgreSQL helper keeps related writes atomic. Historical migrations keep their original names; a later rename migration preserves existing records, ownership and grants. Compatibility columns added alongside pre-existing property/vehicle/liability fields retain their names to avoid colliding with the original schema.
+The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`, `wealth_planning`, `wealth_goal`) and their shared command/job infrastructure (`wealth_request`, `wealth_snapshot_job`). Application reads and business rules now live in `packages/database/wealth`; Drizzle queries read the tables directly, and the application-side PostgreSQL helper keeps related writes atomic. Historical migrations keep their original names; a later rename migration preserves existing records, ownership and grants. Compatibility columns added alongside pre-existing property/vehicle/liability fields retain their names to avoid colliding with the original schema.
 
 ## Maintainer map
 
@@ -53,9 +53,9 @@ The `wealth_` prefix is reserved for portfolio-wide concepts (`wealth_snapshot`,
 
 ## Identity and trust boundary
 
-Stash financial ownership uses the **text ID from `public."User"`**, carried as NextAuth's verified JWT subject and exposed as `session.user.id`. It is not Supabase Auth's `auth.uid()` and must not be cast to a UUID. Financial APIs verify that the signed subject still exists in `User`; they do not resolve ownership from a request parameter or email fallback.
+Stash financial ownership uses the **text ID from `stash.user`**, carried as NextAuth's verified JWT subject and exposed as `session.user.id`. It must not be cast to a UUID. Financial APIs verify that the signed subject still exists in `stash.user`; they do not resolve ownership from a request parameter or email fallback.
 
-Server code creates a Supabase service client. Because that role bypasses RLS, every read and write still constrains ownership explicitly. Financial tables, cache tables and operational queues have RLS enabled with browser roles denied access. Repository query modules enforce owner/link constraints; parameterized PostgreSQL transactions serialize conflicting writes. Historical service-only RPCs remain available for older deployments during rollout; current routes do not call them. Browser Supabase credentials do not authorize direct financial-table access.
+Server code uses a shared PostgreSQL pool and parameterized Drizzle queries. The restricted `stash_app` role has server policies; every read and write constrains ownership explicitly. Browsers receive no database credentials. Repository query modules enforce owner/link constraints and transactions serialize conflicting writes. Historical compatibility functions remain in the schema; application routes use repository code. See [self-hosting](self-hosting.md) for migrations, runtime roles and persistent photo storage.
 
 `GET /api/wealth?page=1&limit=100` returns a validated `WealthState`. Each collection has its own pagination metadata; supported page sizes are 1–200. Summary totals come from all active owned rows, independently of the displayed page. `POST /api/wealth` accepts only a validated `WealthCommand`. Its caller-generated UUID request key makes an exact retry safe; reusing a key for a different body is rejected. Multi-record creation and ledger mutations are transactional.
 
@@ -86,10 +86,7 @@ Shared app validation lives in `packages/auth/keys.ts`, `packages/database/keys.
 | `AUTH_SECRET` | Shared authentication | At least 32 characters; server-only NextAuth signing secret |
 | `NEXTAUTH_URL` | Web authentication | Public web application origin; the existing NextAuth warning remains when absent |
 | `STASH_PUBLIC_ORIGIN` | Web mutations | Exact public origin for reverse proxies; falls back to `NEXTAUTH_URL`, then the request origin. No path, query or credentials. Forwarded host headers do not override it. |
-| `NEXT_PUBLIC_SUPABASE_URL` | Shared database clients | HTTPS project URL; `SUPABASE_URL` is the supported fallback |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Shared database validation/client | `sb_publishable_…` key; supported fallback name is `NEXT_PUBLIC_SUPABASE_ANON_KEY`, with the same validated key format |
-| `SUPABASE_SECRET_KEY` | Server database access | `sb_secret_…` backend key; never expose through a public variable or client response |
-| `DATABASE_URL` | Web and API server transactions | Supabase transaction pooler URL; prepared statements disabled, bounded pool, verified TLS. Never expose to the browser. See [database guide](../packages/database/README.md). |
+| `DATABASE_URL` | Web and API server queries and transactions | PostgreSQL connection URL for the restricted server role. Bounded shared pool; optional verified TLS through `DATABASE_SSL` and `DATABASE_SSL_CA`. Never expose to browsers. See [database guide](../packages/database/README.md). |
 | `DATABASE_SSL_CA` | PostgreSQL TLS | Optional PEM root for a different deployment; defaults to the bundled public Supabase root |
 | `CRON_SECRET` | Scheduled API endpoints | Secret sent only as `Authorization: Bearer <CRON_SECRET>`; use at least 16 characters |
 | `STASH_INTEGRATION_ENCRYPTION_KEY` | Web and API servers | Same stable base64-encoded 32-byte key for Stripe and notification credentials; required when storing or decrypting integration secrets |
@@ -102,7 +99,7 @@ Shared app validation lives in `packages/auth/keys.ts`, `packages/database/keys.
 | `RESEND_TOKEN` | Notification email | Optional server-only fallback when no encrypted admin-configured Resend key is stored |
 | `STASH_NEXT_DIST_DIR` | Both app Next.js configurations | Optional output directory; defaults to `.next` |
 
-The shared keys also define optional Sentry/Better Stack settings, `SECRET_ARCJET_APIKEY` and `NEXT_PUBLIC_SUPABASE_PASSKEYS_ENABLED`. The app env files define optional `SECRET_HEALTHCHECK_AUTH_KEY`; consult the actual key files before enabling a feature. No key value belongs in source, screenshots or this documentation. Verification still reports the existing NextAuth `NEXTAUTH_URL` warning and the Next.js `metadataBase` warning; canonical origin/metadata configuration needs attention for a release.
+The shared keys also define optional Sentry/Better Stack settings and `SECRET_ARCJET_APIKEY`. The app env files define optional `SECRET_HEALTHCHECK_AUTH_KEY`; consult the actual key files before enabling a feature. No key value belongs in source, screenshots or this documentation. Set `NEXTAUTH_URL` and build-time public URLs to the deployed origin as described in the self-hosting guide.
 
 The Redbark association is `user_redbark.user` → the local text `User.id`, and `account_id` → the provider account identity verified through that credential's `/me` response. A financial bank account is a separate `redbark_account` record. Provision the association only through trusted ownership verification. The current consumer uses one configured provider credential; the presence of another owner's association does not provision another credential automatically.
 
