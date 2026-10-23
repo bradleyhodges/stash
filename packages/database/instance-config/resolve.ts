@@ -1,3 +1,4 @@
+import { keys } from "../keys";
 import {
     configEnvironmentName,
     type InstanceConfig,
@@ -10,6 +11,8 @@ import {
     type SecretConfigKey,
     secretConfigKeys,
 } from "./schema";
+
+const env = keys();
 
 type Environment = Readonly<Record<string, string | undefined>>;
 export interface StoredInstanceConfig {
@@ -33,6 +36,7 @@ export function applyEnvironmentOverrides(
     stored: InstanceConfig,
     environment: Environment = process.env,
 ): InstanceConfig {
+    environment = { ...env, ...environment };
     const values: Record<string, unknown> = { ...stored };
     const defaults = instanceConfigFields.parse({});
     for (const key of instanceConfigKeys) {
@@ -73,6 +77,7 @@ export function publicInstanceConfig(
     stored: StoredInstanceConfig,
     environment: Environment = process.env,
 ) {
+    environment = { ...env, ...environment };
     const effective = applyEnvironmentOverrides(stored.values, environment);
     const values = Object.fromEntries(
         instanceConfigKeys
