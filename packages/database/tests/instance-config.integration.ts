@@ -292,6 +292,42 @@ test("instance configuration protects credentials and serializes administrator c
                 assert.equal(JSON.stringify(audits).includes(secret), false);
             },
         );
+        await context.test(
+            "holiday locations persist atomically and reject mismatched regions",
+            async () => {
+                const before = await readInstanceConfig("config-admin");
+                await assert.rejects(
+                    saveInstanceConfig("config-user", {
+                        version: before.version,
+                        values: { country: "AU", region: "WA" },
+                    }),
+                    hasStatus(403),
+                );
+                await assert.rejects(
+                    saveInstanceConfig("config-admin", {
+                        version: before.version,
+                        values: { country: "AU", region: "CA" },
+                    }),
+                    hasStatus(400),
+                );
+                await saveInstanceConfig("config-admin", {
+                    version: before.version,
+                    values: { country: "AU", region: "WA" },
+                });
+                const after = await readInstanceConfig("config-admin");
+                assert.equal(after.values.country, "AU");
+                assert.equal(after.values.region, "WA");
+                assert.equal(after.version, before.version + 1);
+                await assert.rejects(
+                    saveInstanceConfig("config-admin", {
+                        version: after.version,
+                        values: { country: "GB" },
+                    }),
+                    hasStatus(400),
+                );
+                assert.equal((await getInstanceConfig()).country, "AU");
+            },
+        );
     } finally {
         await closeDatabase();
         await database?.end();

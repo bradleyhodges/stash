@@ -80,6 +80,8 @@ export function InstanceConfigForm({
         setMessage("");
         setDraft((previous) => {
             const next = { ...previous };
+            if (key === "country" && !snapshot.overrides.region)
+                next.region = "";
             if (
                 value === undefined ||
                 (!isSecretConfigKey(key) && value === snapshot.values[key])

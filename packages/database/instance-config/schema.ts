@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { validHolidayLocation } from "./location";
 
 const secret = z.string().trim().max(8192).default("");
 const email = z.union([z.literal(""), z.email().max(254)]).default("");
@@ -21,6 +22,8 @@ const httpUrl = z
 
 /** Flat settings mirror the database; this module is safe to import into forms. */
 export const instanceConfigFields = z.strictObject({
+    country: z.string().max(2).default(""),
+    region: z.string().max(100).default(""),
     is_stash_api_enabled: z.boolean().default(false),
     is_redbark_api_enabled: z
         .literal(true, { error: "Redbark is required and cannot be disabled" })
@@ -129,6 +132,13 @@ export const instanceConfigFields = z.strictObject({
 
 export const instanceConfigSchema = instanceConfigFields.superRefine(
     (config, context) => {
+        if (!validHolidayLocation(config.country, config.region)) {
+            context.addIssue({
+                code: "custom",
+                path: ["region"],
+                message: "Choose a supported country and state or region",
+            });
+        }
         if (
             config.network_dns_cache_max_ttl !== -1 &&
             config.network_dns_cache_max_ttl < config.network_dns_cache_min_ttl

@@ -72,6 +72,7 @@ export function useInstanceConfigMutation() {
                 }),
                 client.invalidateQueries({ queryKey: ["notifications"] }),
                 client.invalidateQueries({ queryKey: ["instance-version"] }),
+                client.invalidateQueries({ queryKey: ["payment-day"] }),
             ]);
         },
         onError: async (error) => {

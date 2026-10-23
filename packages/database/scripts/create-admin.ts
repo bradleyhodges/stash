@@ -13,6 +13,8 @@ async function main() {
             username: process.env.STASH_ADMIN_USERNAME,
             email: process.env.STASH_ADMIN_EMAIL,
             password: process.env.STASH_ADMIN_PASSWORD,
+            country: process.env.STASH_COUNTRY,
+            region: process.env.STASH_REGION ?? "",
         });
         console.log(
             "Administrator created. Sign in using the supplied username and password.",

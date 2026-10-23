@@ -93,6 +93,30 @@ describe("categorisation", () => {
     });
 });
 describe("recurring suggestions", () => {
+    it("ignores nonfinite evidence and uses the median of valid observations", () => {
+        const dates = ["2026-08-01", "2026-09-01", "2026-10-01"];
+        const valid = dates.map((date, index) =>
+            transaction(date, [-99, -100, -101][index]),
+        );
+        const result = detectRecurring(
+            [
+                ...valid,
+                transaction("2026-07-01", Infinity),
+                transaction("2026-06-01", NaN),
+            ],
+            "2026-10-02",
+        );
+        expect(result).toHaveLength(1);
+        expect(result[0].amount).toBe(100);
+        expect(result[0].occurrences).toBe(3);
+        expect(detectRecurring([], "2026-10-02")).toEqual([]);
+        expect(
+            detectRecurring(
+                dates.map((date) => transaction(date, -Infinity)),
+                "2026-10-02",
+            ),
+        ).toEqual([]);
+    });
     it("recognises payments every two months", () => {
         const result = detectRecurring(
             ["2026-05-31", "2026-07-31", "2026-09-30"].map((date) =>

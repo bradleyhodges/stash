@@ -40,7 +40,21 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0003-instance-config.sql",
                 "0004-integration-enablement.sql",
                 "0005-display-formats.sql",
+                "0006-holiday-location.sql",
+                "0007-recurrence-exceptions.sql",
             ],
+        );
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT country, region FROM stash.instance_config",
+                )
+            ).rows[0],
+            { country: "", region: "" },
+        );
+        await assert.rejects(
+            database.query("UPDATE stash.instance_config SET region='WA'"),
+            { code: "23514" },
         );
         assert.deepEqual(
             (

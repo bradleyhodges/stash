@@ -13,6 +13,7 @@ import { BudgetCalendarOptions } from "../budget/calendar-options";
 import { EntryDialog } from "../forms/entry-dialog";
 import { today } from "../forms/values";
 import { TextLink } from "../shared/text-link";
+import { PaymentDayNotice } from "./payment-day";
 
 /** Keeps occurrence details on Bills while editing the source's shared preferences. */
 export function BillsPaymentDialog({
@@ -88,6 +89,7 @@ export function BillsPaymentDialog({
                     This schedule does not confirm that money has moved.
                 </p>
             </div>
+            <PaymentDayNotice date={occurrence.date} />
             <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-5 gap-y-3 text-sm">
                 <dt className="text-kumo-subtle">Type</dt>
                 <dd>{entry.direction === "income" ? "Income" : "Expense"}</dd>

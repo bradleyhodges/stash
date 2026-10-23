@@ -205,6 +205,8 @@ export type Database = {
                     id: string;
                     name: string;
                     next_due: string;
+                    additional_dates: string[];
+                    excluded_dates: string[];
                     user: string;
                 };
                 Insert: {
@@ -217,6 +219,8 @@ export type Database = {
                     id?: string;
                     name: string;
                     next_due: string;
+                    additional_dates?: string[];
+                    excluded_dates?: string[];
                     user: string;
                 };
                 Update: {
@@ -229,6 +233,8 @@ export type Database = {
                     id?: string;
                     name?: string;
                     next_due?: string;
+                    additional_dates?: string[];
+                    excluded_dates?: string[];
                     user?: string;
                 };
                 Relationships: [
@@ -941,6 +947,8 @@ export type Database = {
             instance_config: {
                 Row: {
                     singleton: boolean;
+                    country: string;
+                    region: string;
                     is_setup_complete: boolean | null;
                     updated_at: string;
                     currency: string;
@@ -1000,6 +1008,8 @@ export type Database = {
                 };
                 Insert: {
                     singleton?: boolean;
+                    country?: string;
+                    region?: string;
                     is_setup_complete?: boolean | null;
                     updated_at?: string;
                     currency?: string;
@@ -1059,6 +1069,8 @@ export type Database = {
                 };
                 Update: {
                     singleton?: boolean;
+                    country?: string;
+                    region?: string;
                     is_setup_complete?: boolean | null;
                     updated_at?: string;
                     currency?: string;

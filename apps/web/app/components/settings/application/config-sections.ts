@@ -19,6 +19,8 @@ export interface ConfigFieldDefinition {
         | "required"
         | "timezone"
         | "currency"
+        | "country"
+        | "region"
         | "select"
         | "email"
         | "url"
@@ -59,6 +61,18 @@ export const configSections: Record<
             description: "Configure global and default settings for Stash.",
             fields: [
                 { key: "instance_name", label: "Application name" },
+                {
+                    key: "country",
+                    label: "Country",
+                    kind: "country",
+                    hint: "Used for public holidays and payment-date guidance.",
+                },
+                {
+                    key: "region",
+                    label: "State or region",
+                    kind: "region",
+                    hint: "Choose the most specific region that applies. Bank processing can vary.",
+                },
                 {
                     key: "instance_url",
                     label: "Application URL",

@@ -254,6 +254,11 @@ export const budgetInStash = stash.table.withRLS(
             dataType: () => "stash.wealth_frequency",
         })().notNull(),
         next_due: date().notNull(),
+        additional_dates: date()
+            .array()
+            .default(sql`ARRAY[]::date[]`)
+            .notNull(),
+        excluded_dates: date().array().default(sql`ARRAY[]::date[]`).notNull(),
         deleted_at: timestamp({ mode: "string", withTimezone: true }),
         created_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)
@@ -264,6 +269,10 @@ export const budgetInStash = stash.table.withRLS(
             "btree",
             table.user.asc().nullsLast(),
             table.id.asc().nullsLast(),
+        ),
+        check(
+            "budget_recurrence_exceptions_check",
+            sql`cardinality(additional_dates) <= 100 AND cardinality(excluded_dates) <= 100 AND array_position(additional_dates, NULL) IS NULL AND array_position(excluded_dates, NULL) IS NULL`,
         ),
         check(
             "budget_direction_check",
@@ -978,6 +987,8 @@ export const instance_configInStash = stash.table.withRLS(
     "instance_config",
     {
         singleton: boolean().default(true).primaryKey(),
+        country: text().default("").notNull(),
+        region: text().default("").notNull(),
         is_setup_complete: boolean().default(false),
         updated_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)
@@ -1047,6 +1058,14 @@ export const instance_configInStash = stash.table.withRLS(
         check("instance_config_singleton_check", sql`singleton`),
         check("instance_config_version_check", sql`version >= 0`),
         check("instance_config_currency_check", sql`currency ~ '^[A-Z]{3}$'`),
+        check(
+            "instance_config_country_check",
+            sql`country = '' OR country ~ '^[A-Z]{2}$'`,
+        ),
+        check(
+            "instance_config_region_check",
+            sql`length(region) <= 100 AND (country <> '' OR region = '')`,
+        ),
         check(
             "instance_config_redbark_enabled_check",
             sql`is_redbark_api_enabled`,
@@ -3805,7 +3824,7 @@ export const budget_dtoInStash = stash
     .view("budget_dto", { user: text(), id: text(), data: jsonb() })
     .with({ securityInvoker: true })
     .as(
-        sql`SELECT "user", id, jsonb_build_object('id', id, 'name', name, 'direction', direction, 'amount', amount, 'currency', currency, 'frequency', frequency, 'nextDue', next_due) AS data FROM stash.budget WHERE deleted_at IS NULL`,
+        sql`SELECT "user", id, jsonb_build_object('id', id, 'name', name, 'direction', direction, 'amount', amount, 'currency', currency, 'frequency', frequency, 'nextDue', next_due, 'additionalDates', additional_dates, 'excludedDates', excluded_dates) AS data FROM stash.budget WHERE deleted_at IS NULL`,
     );
 
 export const dividend_dtoInStash = stash

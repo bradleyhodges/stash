@@ -1,18 +1,13 @@
+import { recurrenceBetween } from "@repo/database/budget/recurrence";
+import { recurringSchedule } from "@repo/database/budget/schedule";
 import { transactionIdentity } from "@repo/database/budget-matching/matcher";
 import { recordLink } from "@repo/database/records/links";
 import type { RecurringSuggestionWithEvidence } from "@repo/database/transactions/types";
+import { median } from "simple-statistics";
 import type { Budget, Frequency } from "../wealth/types";
 import type { Transaction } from "./types";
 
 const DAY = 86_400_000;
-const annualPeriods: Record<Frequency, number> = {
-    week: 52,
-    fortnight: 26,
-    month: 12,
-    "two-months": 6,
-    quarter: 4,
-    year: 1,
-};
 const stamp = (day: string) => Date.parse(`${day.slice(0, 10)}T12:00:00Z`);
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -70,34 +65,21 @@ export function occurrenceDate(
 export function budgetOccurrences(budgets: Budget[], from: string, to: string) {
     const result: { id: string; date: string; budget: Budget }[] = [];
     for (const budget of budgets) {
-        const days = Math.max(0, (stamp(from) - stamp(budget.nextDue)) / DAY);
-        const approx = Math.max(
-            0,
-            Math.floor(days / (365.25 / annualPeriods[budget.frequency])) - 2,
-        );
-        for (let index = approx; index < approx + 500; index++) {
-            const date = occurrenceDate(
-                budget.nextDue,
-                budget.frequency,
-                index,
-            );
-            if (date > to) break;
-            if (date >= from)
-                result.push({ id: `${budget.id}:${date}`, date, budget });
+        const schedule = recurringSchedule(budget.nextDue, budget.frequency);
+        if (schedule.kind === "monthly") {
+            const anchor = new Date(`${budget.nextDue}T00:00:00Z`);
+            const last = new Date(
+                Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0),
+            ).getUTCDate();
+            if (anchor.getUTCDate() === last) schedule.days = [31];
         }
+        for (const date of recurrenceBetween(schedule, from, to, budget))
+            result.push({ id: `${budget.id}:${date}`, date, budget });
     }
     return result.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export { applyRules } from "@repo/database/transactions/classification";
-
-const median = (numbers: number[]) => {
-    const sorted = [...numbers].sort((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-    return sorted.length % 2
-        ? sorted[middle]
-        : (sorted[middle - 1] + sorted[middle]) / 2;
-};
 
 /** Conservative suggestions require three settled, similarly sized payments.
  * Merchant, account, direction and currency remain distinct. No automatic acceptance.
@@ -112,6 +94,7 @@ export function detectRecurring(
             transaction.status !== "posted" ||
             transaction.isTransfer ||
             !transaction.amount ||
+            !Number.isFinite(transaction.amount) ||
             !transaction.date ||
             !Number.isFinite(stamp(transaction.date))
         )

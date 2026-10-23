@@ -1,3 +1,7 @@
+import {
+    holidayLocations,
+    holidayRegions,
+} from "@repo/database/instance-config/location";
 import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
 import {
     configEnvironmentName,
@@ -236,6 +240,31 @@ export function ConfigField({
         orientation,
         hintClassName: "break-words [overflow-wrap:anywhere]",
     };
+
+    if (kind === "country" || kind === "region") {
+        const country = draft.country ?? state.values.country;
+        const options =
+            kind === "country" ? holidayLocations : holidayRegions(country);
+        return (
+            <SelectField
+                {...common}
+                value={String(value)}
+                disabled={disabled || (kind === "region" && !country)}
+                onValueChange={(next) => onChange(key, next)}
+            >
+                <option value="">
+                    {kind === "country"
+                        ? "Choose country"
+                        : "National holidays only"}
+                </option>
+                {options.map((option) => (
+                    <option key={option.code} value={option.code}>
+                        {option.name}
+                    </option>
+                ))}
+            </SelectField>
+        );
+    }
 
     if (kind === "select")
         return (

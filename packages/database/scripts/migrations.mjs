@@ -12,6 +12,11 @@ const migrations = [
         import.meta.url,
     ),
     new URL("../drizzle/bootstrap/0005-display-formats.sql", import.meta.url),
+    new URL("../drizzle/bootstrap/0006-holiday-location.sql", import.meta.url),
+    new URL(
+        "../drizzle/bootstrap/0007-recurrence-exceptions.sql",
+        import.meta.url,
+    ),
 ];
 
 /** Serialize deployment migrations and roll back the entire change on failure. */

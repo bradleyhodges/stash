@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock("@/lib/wealth/budget-plan", () => ({
     useBudgetPlanCommand: () => mocks.save,
 }));
+vi.mock("../../app/components/wealth/bills/payment-day", () => ({
+    PaymentDayNotice: () => <p>Holiday guidance</p>,
+}));
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "" }, figtree: { className: "" } },
 }));

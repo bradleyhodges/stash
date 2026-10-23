@@ -1,12 +1,14 @@
 import "server-only";
 import { readBudgetPlan } from "@repo/database/budget/read";
 import { planOccurrences } from "@repo/database/budget/schedule";
+import { paymentDay } from "@repo/database/calendar/holidays";
 import {
     type DatabaseClient,
     getDatabase,
 } from "@repo/database/drizzle/client";
 import { queryOne, queryRows, sql } from "@repo/database/drizzle/query";
 import { readRentalPaymentStatuses } from "@repo/database/income/rental-payment-read";
+import { getInstanceConfig } from "@repo/database/instance-config";
 import { z } from "zod/v4";
 import { calendarParts, priorMonth } from "./digest";
 import { type Payload, payloadSchema } from "./message";
@@ -53,17 +55,26 @@ async function hasUpcomingPayments(
     db: DatabaseClient,
     signal: AbortSignal,
 ) {
+    return (
+        (await upcomingPayments(userId, localDate, billLeadDays, db, signal))
+            .length > 0
+    );
+}
+
+async function upcomingPayments(
+    userId: string,
+    localDate: string,
+    billLeadDays: number,
+    db: DatabaseClient,
+    signal: AbortSignal,
+) {
     const plan = await readBudgetPlan(userId, localDate, db, signal);
     const end = new Date(`${localDate}T12:00:00Z`);
     end.setUTCDate(end.getUTCDate() + billLeadDays);
-    return (
-        planOccurrences(
-            plan.entries.filter(
-                (entry) => entry.notifyUpcomingPayments === true,
-            ),
-            localDate,
-            end.toISOString().slice(0, 10),
-        ).length > 0
+    return planOccurrences(
+        plan.entries.filter((entry) => entry.notifyUpcomingPayments === true),
+        localDate,
+        end.toISOString().slice(0, 10),
     );
 }
 
@@ -184,27 +195,35 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         }
         const billChannels = selected("bill_due");
         if (billChannels.length) {
-            if (
-                await hasUpcomingPayments(
-                    row.user,
-                    local.date,
-                    prefs.billLeadDays,
-                    db,
-                    signal,
-                )
-            )
+            const payments = await upcomingPayments(
+                row.user,
+                local.date,
+                prefs.billLeadDays,
+                db,
+                signal,
+            );
+            if (payments.length) {
+                const location = await getInstanceConfig();
+                const affected = [
+                    ...new Set(payments.map((payment) => payment.date)),
+                ]
+                    .map((date) => paymentDay(date, location))
+                    .find((day) => day && (day.weekend || day.holidays.length));
                 await enqueue(
                     row.user,
                     "bill_due",
                     `bills:${local.date}`,
                     {
                         title: "Payments coming up",
-                        body: "You have planned payments coming up. Check your budget for dates and amounts.",
-                        path: "/budget",
+                        body: affected
+                            ? `A planned payment on ${affected.date} falls on a weekend or public/bank holiday. The next business day is ${affected.nextBusinessDay}. Bank processing may vary. Open Bills for details.`
+                            : "You have planned payments coming up. Check Bills for dates and amounts.",
+                        path: "/bills",
                     },
                     billChannels,
                     signal,
                 );
+            }
         }
         const rentalChannels = selected("rent_overdue");
         if (rentalChannels.length) {
