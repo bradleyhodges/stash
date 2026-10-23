@@ -15,6 +15,8 @@ import {
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { font } from "@repo/design-system/fonts";
+import { cn } from "@repo/design-system/lib/utils";
 import {
     IconBell,
     IconLogout,
@@ -41,15 +43,20 @@ export const HeaderUser = () => {
                             shape="square"
                             size="base"
                             variant="ghost"
-                            className="relative rounded-full bg-white p-0 shadow-md hover:bg-kumo-tint"
+                            className="relative rounded-full border-primary/30 bg-white p-0 shadow-md transition-colors hover:bg-kumo-tint"
                         >
-                            <Avatar className="relative z-10 size-8 rounded-full">
+                            <Avatar className="relative z-10 size-9 rounded-full">
                                 <AvatarImage
                                     src={user?.user?.image ?? undefined}
                                     alt={`${user?.user?.name}`}
                                 />
 
-                                <AvatarFallback className="rounded-lg">
+                                <AvatarFallback
+                                    className={cn(
+                                        "rounded-full bg-primary/10 font-bold text-base text-primary",
+                                        font.figtree.className,
+                                    )}
+                                >
                                     {initials}
                                 </AvatarFallback>
                             </Avatar>
@@ -99,7 +106,11 @@ export const HeaderUser = () => {
                     <DropdownMenuSeparator />
 
                     <DropdownMenuGroup>
-                        <DropdownMenuItem render={<Link href="/signout" />}>
+                        <DropdownMenuItem
+                            render={<Link href="/signout" />}
+                            className="font-medium hover:bg-red-600/5 hover:text-red-700"
+                            variant="destructive"
+                        >
                             <IconLogout size={16} aria-hidden="true" />
                             <span>Logout</span>
                         </DropdownMenuItem>

@@ -69,11 +69,13 @@ export function FieldLayout({
                             ? "min-w-0 flex-col items-start gap-0.5 sm:w-64 sm:shrink-0 md:w-86"
                             : "items-center",
                     )}
+                    data-slot="field-layout"
                 >
                     <div className="flex items-center gap-1" key="label">
                         <label
                             htmlFor={id}
                             className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                            data-slot="field-label"
                         >
                             {label}
                             {optional && (
@@ -104,6 +106,7 @@ export function FieldLayout({
                         className="w-full min-w-0 space-y-1 sm:max-w-lg"
                         key="children"
                         layout="position"
+                        data-slot="field-children"
                     >
                         {children}
                     </motion.div>

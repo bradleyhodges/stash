@@ -129,9 +129,7 @@ export function SettingsForm({
                     </TabsContent>
 
                     <TabsContent value="about">
-                        {tab === "about" && (
-                            <AboutPanel state={state} config={config} />
-                        )}
+                        {tab === "about" && <AboutPanel config={config} />}
                     </TabsContent>
                 </Workspace>
             </Tabs>

@@ -74,7 +74,6 @@ export const configSections: Record<
                     childOf: "country",
                     label: "State or region",
                     kind: "region",
-                    hint: "Choose the most specific region that applies. Bank processing can vary.",
                 },
                 {
                     key: "instance_url",
@@ -217,12 +216,6 @@ export const configSections: Record<
                 "Control outbound request deadlines, DNS caching, and the DNS servers used for outbound provider connections.",
             fields: [
                 {
-                    key: "is_network_use_dns_cache",
-                    label: "Cache DNS lookups",
-                    kind: "toggle",
-                    hint: "Enable caching of DNS lookups to optimize performance and avoid making unnecessary API calls.",
-                },
-                {
                     key: "is_network_api_request_timeout_secs",
                     label: "API request timeout",
                     kind: "number",
@@ -233,6 +226,12 @@ export const configSections: Record<
                     hint: "The maximum time (in seconds) to wait for responses from external services. Set to 0 for no timeout.",
                 },
                 {
+                    key: "is_network_use_dns_cache",
+                    label: "Cache DNS lookups",
+                    kind: "toggle",
+                    hint: "Enable caching of DNS lookups to optimize performance and avoid making unnecessary API calls.",
+                },
+                {
                     key: "network_dns_cache_min_ttl",
                     label: "Minimum DNS lifetime (seconds)",
                     kind: "number",
@@ -241,6 +240,7 @@ export const configSections: Record<
                     requiredIfKeyIsTrue: "is_network_use_dns_cache",
                     hideIfKeyIsFalse: "is_network_use_dns_cache",
                     advanced: true,
+                    childOf: "is_network_use_dns_cache",
                 },
                 {
                     key: "network_dns_cache_max_ttl",
@@ -252,12 +252,7 @@ export const configSections: Record<
                     requiredIfKeyIsTrue: "is_network_use_dns_cache",
                     hideIfKeyIsFalse: "is_network_use_dns_cache",
                     advanced: true,
-                },
-                {
-                    key: "is_network_use_custom_dns_resolver",
-                    label: "Use custom DNS resolvers",
-                    kind: "toggle",
-                    hint: "Turn off to use the host's DNS resolver.",
+                    childOf: "is_network_use_dns_cache",
                 },
                 {
                     key: "is_network_force_ipv4_resolution",
@@ -267,17 +262,25 @@ export const configSections: Record<
                     advanced: true,
                 },
                 {
+                    key: "is_network_use_custom_dns_resolver",
+                    label: "Use custom DNS resolvers",
+                    kind: "toggle",
+                    hint: "Turn off to use the host's DNS resolver.",
+                },
+                {
                     key: "network_custom_dns_resolver_ipv4_primary",
                     label: "Primary IPv4 resolver",
                     requiredIfKeyIsTrue: "is_network_use_custom_dns_resolver",
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                     advanced: true,
+                    childOf: "is_network_use_custom_dns_resolver",
                 },
                 {
                     key: "network_custom_dns_resolver_ipv4_secondary",
                     label: "Secondary IPv4 resolver",
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                     advanced: true,
+                    childOf: "is_network_use_custom_dns_resolver",
                 },
                 {
                     key: "network_custom_dns_resolver_ipv6_primary",
@@ -286,6 +289,7 @@ export const configSections: Record<
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                     hideIfKeyIsTrue: "is_network_force_ipv4_resolution",
                     advanced: true,
+                    childOf: "is_network_use_custom_dns_resolver",
                 },
                 {
                     key: "network_custom_dns_resolver_ipv6_secondary",
@@ -293,6 +297,7 @@ export const configSections: Record<
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                     hideIfKeyIsTrue: "is_network_force_ipv4_resolution",
                     advanced: true,
+                    childOf: "is_network_use_custom_dns_resolver",
                 },
             ],
         },

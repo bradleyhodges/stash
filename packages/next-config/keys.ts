@@ -79,5 +79,6 @@ export const keys = () =>
             STASH_PRO_PRODUCT_KEY: process.env.STASH_PRO_PRODUCT_KEY,
             STASH_STORAGE_DIR: process.env.STASH_STORAGE_DIR,
             STASH_LOGS_DIR: process.env.STASH_LOGS_DIR,
+            STASH_PUBLIC_ORIGIN: process.env.STASH_PUBLIC_ORIGIN,
         },
     });

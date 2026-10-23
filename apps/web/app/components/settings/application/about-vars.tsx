@@ -31,7 +31,7 @@ export const AboutVars = () => {
                 id="storage-directory"
                 label="Storage directory"
             >
-                <span className="min-w-0 break-all">
+                <span className="w-full min-w-0 break-all rounded-md bg-accent px-3 py-2 font-medium font-mono leading-none!">
                     {value("storageDirectory")}
                 </span>
             </FieldLayout>
@@ -41,7 +41,7 @@ export const AboutVars = () => {
                 id="logs-directory"
                 label="Logs directory"
             >
-                <span className="min-w-0 break-all">
+                <span className="min-w-0 break-all rounded-md bg-accent px-3 py-2 font-medium font-mono leading-none!">
                     {value("logsDirectory")}
                 </span>
             </FieldLayout>

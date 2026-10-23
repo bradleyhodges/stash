@@ -2,6 +2,56 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { ConfigField, type ConfigFieldProps } from "./config-field";
 import type { ConfigSectionDefinition } from "./config-sections";
 
+export function ConfigSectionHeader({
+    title,
+    description,
+}: {
+    title: string;
+    description?: string;
+}) {
+    return (
+        <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
+            <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
+                {title}
+            </h1>
+
+            {description && (
+                <p className="max-w-3xl text-base text-kumo-subtle leading-5 dark:text-kumo-subtle">
+                    {description}
+                </p>
+            )}
+        </div>
+    );
+}
+
+export function ConfigSectionContent({
+    children,
+}: {
+    children: React.ReactNode;
+}) {
+    return <section data-slot="frame-panel">{children}</section>;
+}
+
+export function ConfigSectionFields({
+    children,
+}: {
+    children: React.ReactNode;
+}) {
+    return (
+        <ul className="mt-6 divide-y divide-gray-100 text-sm/6 dark:divide-white/5 dark:border-white/5">
+            {children}
+        </ul>
+    );
+}
+
+export function ConfigSubsectionHeader({ title }: { title: string }) {
+    return (
+        <h2 className="mt-12 mb-4 flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
+            {title}
+        </h2>
+    );
+}
+
 export function ConfigSection({
     section,
     dirty,
@@ -17,18 +67,13 @@ export function ConfigSection({
 
     return (
         <>
-            <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
-                <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
-                    {section.title}
-                </h1>
+            <ConfigSectionHeader
+                title={section.title}
+                description={section.description}
+            />
 
-                <p className="max-w-3xl text-base text-kumo-subtle leading-5 dark:text-kumo-subtle">
-                    {section.description}
-                </p>
-            </div>
-
-            <section data-slot="frame-panel">
-                <ul className="mt-6 divide-y divide-gray-100 text-sm/6 dark:divide-white/5 dark:border-white/5">
+            <ConfigSectionContent>
+                <ConfigSectionFields>
                     {section.fields.map((definition) => (
                         <ConfigField
                             key={definition.key}
@@ -68,8 +113,8 @@ export function ConfigSection({
                             )}
                         </li>
                     )}
-                </ul>
-            </section>
+                </ConfigSectionFields>
+            </ConfigSectionContent>
         </>
     );
 }

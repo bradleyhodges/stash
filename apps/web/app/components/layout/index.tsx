@@ -20,6 +20,7 @@ import { InstanceConfigProvider } from "@/app/context/instance-config";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
 import { HeaderUser } from "./header/user";
+import { SidebarFooter } from "./sidebar/footer";
 import { SidebarNavigation } from "./sidebar/navigation";
 import { SidebarState } from "./sidebar/sidebar-state";
 
@@ -63,46 +64,50 @@ export const AuthenticatedLayout = async ({
                     resizable={false}
                 >
                     <Sidebar className="group/sidebar peer/sidebar-rail relative! z-50 hidden h-dvh w-full data-[mobile=true]:flex data-[resizing=true]:animate-none data-[resizing=true]:transition-none data-[resizing=true]:duration-0 data-[resizing=true]:**:animate-none! data-[resizing=true]:**:transition-none! data-[resizing=true]:**:duration-0! md:top-(--preview-banner-height,0px) md:flex md:h-[calc(100vh-var(--preview-banner-height,0))] md:w-77.5! print:hidden">
-                        <div className="absolute inset-0 flex h-full w-full flex-col overflow-hidden border-kumo-line border-r bg-kumo-elevated md:fixed md:w-77.5!">
-                            <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-kumo-line border-b px-6">
-                                <div className="flex items-center gap-1">
-                                    <Image
-                                        src={isPro ? IconBlack : IconColour}
-                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
-                                        aria-hidden={true}
-                                        alt=""
-                                    />
-                                    <Image
-                                        src={IconWhite}
-                                        className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
-                                        aria-hidden={true}
-                                        alt=""
-                                    />
-                                    <Image
-                                        src={WordmarkColour}
-                                        className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
-                                        alt="Stash"
-                                        aria-hidden={true}
-                                    />
-                                    <Image
-                                        src={WordmarkWhite}
-                                        className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
-                                        alt="Stash"
-                                        aria-hidden={true}
-                                    />
-
-                                    {isPro && (
+                        <div className="absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-kumo-line border-r bg-kumo-elevated md:fixed md:w-77.5!">
+                            <div className="flex size-full flex-col">
+                                <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-kumo-line border-b px-6">
+                                    <div className="flex items-center gap-1">
                                         <Image
-                                            src={ProBadgeColour}
-                                            className="pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 select-none drop-shadow-md drop-shadow-primary/20"
-                                            alt="Pro"
+                                            src={isPro ? IconBlack : IconColour}
+                                            className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
+                                            aria-hidden={true}
+                                            alt=""
+                                        />
+                                        <Image
+                                            src={IconWhite}
+                                            className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
+                                            aria-hidden={true}
+                                            alt=""
+                                        />
+                                        <Image
+                                            src={WordmarkColour}
+                                            className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
+                                            alt="Stash"
                                             aria-hidden={true}
                                         />
-                                    )}
-                                </div>
-                            </SidebarHeader>
+                                        <Image
+                                            src={WordmarkWhite}
+                                            className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
+                                            alt="Stash"
+                                            aria-hidden={true}
+                                        />
 
-                            <SidebarNavigation />
+                                        {isPro && (
+                                            <Image
+                                                src={ProBadgeColour}
+                                                className="pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 select-none drop-shadow-md drop-shadow-primary/20"
+                                                alt="Pro"
+                                                aria-hidden={true}
+                                            />
+                                        )}
+                                    </div>
+                                </SidebarHeader>
+
+                                <SidebarNavigation />
+
+                                <SidebarFooter />
+                            </div>
                         </div>
                     </Sidebar>
 

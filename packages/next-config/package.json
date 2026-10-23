@@ -8,9 +8,12 @@
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
-        "next": "16.4.2"
+        "@t3-oss/env-nextjs": "^0.13.11",
+        "next": "16.4.2",
+        "zod": "^4.6.7"
     },
     "dependencies": {
-        "@next/bundle-analyzer": "16.4.2"
+        "@next/bundle-analyzer": "16.4.2",
+        "@t3-oss/env-core": "^0.13.11"
     }
 }

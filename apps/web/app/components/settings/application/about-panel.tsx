@@ -1,81 +1,58 @@
 import type { InstanceConfigState } from "@repo/database/instance-config";
-import { Timestamp } from "@repo/design-system/components/time";
-import type { AdminSettingsState } from "@repo/notifications/store";
+import Link from "@/lib/link";
+import { FieldLayout } from "../../wealth/forms/field-layout";
+import { AboutReleases } from "./about-releases";
+import { AboutVars } from "./about-vars";
 import {
-    Section,
-    SectionContent,
-    SectionHeader,
-} from "../../wealth/shared/section";
-import { DeliveryHistory } from "../shared/delivery-history";
-import { SectionHeading } from "../shared/section-heading";
-import type { ApplicationSections } from "./sections";
+    ConfigSectionContent,
+    ConfigSectionFields,
+    ConfigSectionHeader,
+    ConfigSubsectionHeader,
+} from "./config-section";
 import { VersionStatus } from "./version-status";
 
-export function AboutPanel({
-    state,
-    config,
-}: {
-    state: AdminSettingsState;
-    config: InstanceConfigState;
-}) {
+export function AboutPanel({ config }: { config: InstanceConfigState }) {
     return (
-        <Section>
-            <SectionHeader>
-                <SectionHeading
-                    label="Application logs"
-                    explanation="Server events from the application log file. New entries appear automatically while this tab is open."
-                >
-                    Application logs
-                </SectionHeading>
-            </SectionHeader>
+        <>
+            <ConfigSubsectionHeader title="About Stash" />
 
-            <SectionContent>
-                <VersionStatus
-                    enabled={config.values.is_version_check_enabled}
-                />
+            <ConfigSectionContent>
+                <ConfigSectionFields>
+                    <VersionStatus
+                        enabled={config.values.is_version_check_enabled}
+                    />
+                    <AboutVars />
+                </ConfigSectionFields>
 
-                <div className="grid gap-4 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4 sm:grid-cols-3">
-                    <div>
-                        <p className="text-kumo-subtle text-sm">Last run</p>
-                        <p className="mt-1 font-medium">
-                            {state.job?.status === "never_run"
-                                ? "Waiting for scheduler"
-                                : state.job?.status === "running"
-                                  ? "Processing"
-                                  : state.job?.status === "failed"
-                                    ? "Needs attention"
-                                    : "Completed"}
-                        </p>
-                    </div>
-                    <div>
-                        <p className="text-kumo-subtle text-sm">Finished</p>
-                        <p className="mt-1 text-sm">
-                            {state.job?.last_finished_at ? (
-                                <Timestamp
-                                    value={state.job.last_finished_at}
-                                    preset="dateTimeSeconds"
-                                />
-                            ) : (
-                                "No completed run yet"
-                            )}
-                        </p>
-                    </div>
-                    <div>
-                        <p className="text-kumo-subtle text-sm">
-                            Messages processed · issues
-                        </p>
-                        <p className="mt-1 text-sm">
-                            {state.job?.processed ?? 0} ·{" "}
-                            {state.job?.failures ?? 0}
-                        </p>
-                    </div>
-                </div>
-                <p className="text-kumo-subtle text-sm">
-                    Delivery attempts below show what actually ran. Queued tests
-                    wait for the next run. Failed or unconfirmed messages need
-                    attention; unconfirmed sends are not automatically repeated.
-                </p>
-            </SectionContent>
-        </Section>
+                <ConfigSubsectionHeader title="Getting help" />
+                <ConfigSectionFields>
+                    <FieldLayout
+                        orientation="horizontal"
+                        id="help-link"
+                        label="Documentation"
+                    >
+                        <Link href="https://docs.usestash.net" target="_blank">
+                            https://docs.usestash.net
+                        </Link>
+                    </FieldLayout>
+
+                    <FieldLayout
+                        orientation="horizontal"
+                        id="help-link"
+                        label="GitHub issues"
+                    >
+                        <Link
+                            href="https://github.com/bradleyhodges/stash/issues"
+                            target="_blank"
+                        >
+                            https://github.com/bradleyhodges/stash/issues
+                        </Link>
+                    </FieldLayout>
+                </ConfigSectionFields>
+
+                <ConfigSubsectionHeader title="Releases" />
+                <AboutReleases />
+            </ConfigSectionContent>
+        </>
     );
 }

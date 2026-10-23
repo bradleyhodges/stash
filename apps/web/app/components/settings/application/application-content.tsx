@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Spinner } from "@repo/design-system/components/spinner";
 import { useState } from "react";
 import { useInstanceConfig } from "@/lib/instance-config/client";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
@@ -33,7 +34,16 @@ export function ApplicationContent({
     const config = useInstanceConfig();
 
     if (query.isPending || config.isPending)
-        return <p role="status">Loading application settings…</p>;
+        return (
+            <div className="flex size-full items-center justify-center">
+                <p role="status" className="flex flex-col items-center gap-3">
+                    <Spinner className="size-8 text-gray-500" weight={2} />
+                    <span className="font-medium text-base text-gray-500">
+                        Loading application settings…
+                    </span>
+                </p>
+            </div>
+        );
 
     if (
         !query.data ||

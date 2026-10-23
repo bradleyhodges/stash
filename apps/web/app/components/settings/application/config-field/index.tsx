@@ -63,7 +63,9 @@ export function ConfigField({
     orientation = "vertical",
 }: ConfigFieldProps) {
     const { key, label, kind, hint } = definition;
-    const containerClassName = definition.childOf ? "ps-4 sm:ps-8" : undefined;
+    const containerClassName = definition.childOf
+        ? "sm:data-[orientation=horizontal]:[&_[data-slot=field-layout]]:pl-6!"
+        : undefined;
     const { hidden, required } = resolveConfigFieldState(
         definition,
         state,
