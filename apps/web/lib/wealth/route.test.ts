@@ -1,3 +1,7 @@
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => ({ instance_url: "" }),
+}));
+
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -95,19 +99,22 @@ describe("wealth API", () => {
         "01M4QMYT73B7FANB0FQAXJ26CM",
         "property_01M4QMYT73B7FANB0FQAXJ26CM",
         "account_acct_remote",
-    ])("rejects invalid account identifiers before mutation: %s", async (id) => {
-        const response = await POST(
-            post(
-                {},
-                {
-                    action: "account.nickname",
-                    requestId: body.requestId,
-                    id,
-                    nickname: "Credit Card",
-                },
-            ),
-        );
-        expect(response.status).toBe(400);
-        expect(mocks.write).not.toHaveBeenCalled();
-    });
+    ])(
+        "rejects invalid account identifiers before mutation: %s",
+        async (id) => {
+            const response = await POST(
+                post(
+                    {},
+                    {
+                        action: "account.nickname",
+                        requestId: body.requestId,
+                        id,
+                        nickname: "Credit Card",
+                    },
+                ),
+            );
+            expect(response.status).toBe(400);
+            expect(mocks.write).not.toHaveBeenCalled();
+        },
+    );
 });

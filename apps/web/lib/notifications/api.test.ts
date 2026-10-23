@@ -1,6 +1,10 @@
+import { InstanceConfigError } from "@repo/database/instance-config/resolve";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => ({ instance_url: "" }),
+}));
 vi.mock("@repo/observability/server", () => ({
     applicationLogger: () => ({ info: vi.fn() }),
 }));
@@ -224,4 +228,41 @@ describe("notification API boundaries", () => {
         expect(await response.text()).not.toContain("private-provider-secret");
         expect(mocks.report).toHaveBeenCalledWith("notifications");
     });
+    it.each([
+        [400, "Add a push contact address"],
+        [403, "Administrator access required"],
+        [409, "Settings changed. Reload and try again"],
+        [429, "Too many changes. Try again shortly"],
+    ])("preserves configuration failure status %i", async (status, message) => {
+        mocks.adminWrite.mockRejectedValue(
+            new InstanceConfigError(message, status),
+        );
+        const response = await admin.POST(
+            request({ action: "generate_push_keys" }),
+        );
+        expect(response.status).toBe(status);
+        expect(await response.json()).toEqual({ error: message });
+        expect(response.headers.get("cache-control")).toContain("no-store");
+        expect(mocks.report).not.toHaveBeenCalled();
+    });
+    it.each([personal, admin])(
+        "sanitizes configuration availability failures",
+        async (route) => {
+            const failure = new InstanceConfigError(
+                "Saved private provider configuration could not be decrypted",
+                503,
+            );
+            mocks.read.mockRejectedValue(failure);
+            mocks.adminRead.mockRejectedValue(failure);
+            const response = await route.GET(
+                new NextRequest("https://stash.test/api/notifications"),
+            );
+            expect(response.status).toBe(503);
+            expect(await response.json()).toEqual({
+                error: "Notification settings are temporarily unavailable",
+            });
+            expect(response.headers.get("cache-control")).toContain("no-store");
+            expect(mocks.report).toHaveBeenCalledWith("notifications");
+        },
+    );
 });

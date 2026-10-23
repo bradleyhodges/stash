@@ -7,6 +7,7 @@ import {
     RBA_RATE_HISTORY_URL,
     readRateHistoryCsv,
 } from "@repo/database/wealth/rate-history";
+import { configuredFetch } from "@repo/network";
 import { captureSentryException } from "@repo/observability/error";
 
 export interface LoadedRateHistory {
@@ -18,7 +19,7 @@ export interface LoadedRateHistory {
 export async function loadRateHistory(): Promise<LoadedRateHistory> {
     try {
         const signal = AbortSignal.timeout(3000);
-        const response = await fetch(RBA_RATE_HISTORY_URL, {
+        const response = await configuredFetch(RBA_RATE_HISTORY_URL, {
             next: { revalidate: 86_400 },
             signal,
             redirect: "error",

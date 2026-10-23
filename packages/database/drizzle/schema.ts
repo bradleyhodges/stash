@@ -150,30 +150,6 @@ export const application_auditInStash = stash.table.withRLS(
     ],
 );
 
-export const application_settingsInStash = stash.table.withRLS(
-    "application_settings",
-    {
-        id: boolean().default(true).primaryKey(),
-        version: integer().default(0).notNull(),
-        config: jsonb().default({}).notNull(),
-        secrets: jsonb().default({}).notNull(),
-        updated_at: timestamp({ mode: "string", withTimezone: true })
-            .default(sql`now()`)
-            .notNull(),
-    },
-    () => [
-        check(
-            "application_settings_config_check",
-            sql`(jsonb_typeof(config) = 'object'::text)`,
-        ),
-        check("application_settings_id_check", sql`id`),
-        check(
-            "application_settings_secrets_check",
-            sql`(jsonb_typeof(secrets) = 'object'::text)`,
-        ),
-    ],
-);
-
 export const asset_valuationInStash = stash.table.withRLS(
     "asset_valuation",
     {
@@ -998,20 +974,92 @@ export const income_ruleInStash = stash.table.withRLS(
     ],
 );
 
-export const instance_settingsInStash = stash.table.withRLS(
-    "instance_settings",
+export const instance_configInStash = stash.table.withRLS(
+    "instance_config",
     {
         singleton: boolean().default(true).primaryKey(),
-        currency: customType<{ data: string }>({
-            dataType: () => "stash.wealth_currency",
-        })()
-            .default("'AUD'")
-            .notNull(),
+        is_setup_complete: boolean().default(false),
         updated_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)
             .notNull(),
+        currency: text().default("AUD").notNull(),
+        is_stash_api_enabled: boolean().default(false).notNull(),
+        is_redbark_api_enabled: boolean().default(true).notNull(),
+        is_coinmarketcap_api_enabled: boolean().default(false).notNull(),
+        is_brandfetch_api_enabled: boolean().default(false).notNull(),
+        is_goldapi_api_enabled: boolean().default(false).notNull(),
+        is_openai_api_enabled: boolean().default(false).notNull(),
+        is_stripe_api_enabled: boolean().default(false).notNull(),
+        stash_api_key: text(),
+        redbark_api_key: text(),
+        coinmarketcap_api_key: text(),
+        brandfetch_api_key: text(),
+        brandfetch_client_id: text(),
+        goldapi_api_key: text(),
+        openai_api_key: text(),
+        stash_pro_product_key: text(),
+        timezone: text(),
+        date_format: text().default("DD/MM/YYYY").notNull(),
+        time_format: text().default("h:mm a").notNull(),
+        instance_name: text().default("Stash"),
+        instance_url: text(),
+        is_network_use_dns_cache: boolean().default(true),
+        network_dns_cache_min_ttl: bigint({ mode: "number" }).default(0),
+        network_dns_cache_max_ttl: bigint({ mode: "number" }).default(-1),
+        is_network_use_custom_dns_resolver: boolean().default(true),
+        network_custom_dns_resolver_ipv4_primary: text().default("1.1.1.1"),
+        network_custom_dns_resolver_ipv4_secondary: text().default("1.0.0.1"),
+        network_custom_dns_resolver_ipv6_primary: text().default(
+            "2606:4700:4700::1111",
+        ),
+        network_custom_dns_resolver_ipv6_secondary: text().default(
+            "2606:4700:4700::1001",
+        ),
+        is_network_force_ipv4_resolution: boolean().default(false),
+        is_network_api_request_timeout_secs: bigint({ mode: "number" }).default(
+            30,
+        ),
+        is_digest_enabled: boolean().default(false),
+        digest_day: bigint({ mode: "number" }).default(2),
+        digest_hour: bigint({ mode: "number" }).default(18),
+        is_notify_discord_provider_enabled: boolean().default(false),
+        notify_discord_bot_username: text(),
+        notify_discord_bot_avatar_url: text(),
+        notify_discord_mention_role_id: text(),
+        notify_discord_use_thread_id: text(),
+        is_notify_discord_use_mentions: boolean().default(true),
+        is_notify_email_provider_enabled: boolean().default(false),
+        notify_email_sender_email: text(),
+        notify_email_resend_api_key: text(),
+        is_notify_sms_provider_enabled: boolean().default(false),
+        notify_sms_twilio_account_sid: text(),
+        notify_sms_twilio_sender_number: text(),
+        notify_sms_twilio_auth_token: text(),
+        is_notify_webpush_provider_enabled: boolean().default(false),
+        notify_webpush_vapid_contact_email: text(),
+        notify_webpush_vapid_public_key: text(),
+        notify_webpush_vapid_subject: text(),
+        is_version_check_enabled: boolean().default(true),
+        version: integer().default(0).notNull(),
+        notify_webpush_vapid_private_key: text(),
     },
-    () => [check("instance_settings_singleton_check", sql`singleton`)],
+    () => [
+        check("instance_config_singleton_check", sql`singleton`),
+        check("instance_config_version_check", sql`version >= 0`),
+        check("instance_config_currency_check", sql`currency ~ '^[A-Z]{3}$'`),
+        check(
+            "instance_config_redbark_enabled_check",
+            sql`is_redbark_api_enabled`,
+        ),
+        check(
+            "instance_config_date_format_check",
+            sql`date_format IN ('DD/MM/YYYY', 'MM/DD/YYYY')`,
+        ),
+        check(
+            "instance_config_time_format_check",
+            sql`time_format IN ('HH:mm', 'h:mm a')`,
+        ),
+    ],
 );
 
 export const liabilityInStash = stash.table.withRLS(

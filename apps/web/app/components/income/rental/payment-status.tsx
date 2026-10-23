@@ -2,8 +2,8 @@
 
 import type { RentalPaymentStatus } from "@repo/database/income/rental-payments";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Timestamp } from "@repo/design-system/components/time";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
 import { dateLabel, money } from "@/lib/wealth/format";
 import { TextLink } from "../../wealth/shared/text-link";
 
@@ -36,15 +36,6 @@ export function RentalPaymentDetails({
     status: RentalPaymentStatus;
     timezone: string;
 }) {
-    const syncDateFormat = useMemo(
-        () =>
-            new Intl.DateTimeFormat("en-AU", {
-                dateStyle: "medium",
-                timeStyle: "short",
-                timeZone: timezone,
-            }),
-        [timezone],
-    );
     if (status.status === "setup_required")
         return (
             <p className="mt-2 text-kumo-subtle text-xs">
@@ -90,8 +81,13 @@ export function RentalPaymentDetails({
                 {status.lastSyncedAt && (
                     <p>
                         Oldest completed source sync:{" "}
-                        {syncDateFormat.format(new Date(status.lastSyncedAt))} (
-                        {timezone}). Reminders require a completed sync today,
+                        <Timestamp
+                            value={status.lastSyncedAt}
+                            preset="dateTime"
+                            zone={timezone}
+                            showZone={false}
+                        />{" "}
+                        ({timezone}). Reminders require a completed sync today,
                         within the last 24 hours.
                     </p>
                 )}

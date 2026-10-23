@@ -6,6 +6,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@repo/network", () => ({
+    configuredFetch: (...args: Parameters<typeof fetch>) => fetch(...args),
+}));
 const mocks = vi.hoisted(() => ({ report: vi.fn() }));
 vi.mock("@repo/observability/error", () => ({
     captureSentryException: mocks.report,

@@ -8,6 +8,7 @@ import {
     shouldOfferConversion,
 } from "../../lib/time/conversion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
+import { useDisplayFormats } from "./display-format-provider";
 
 /**
  * Rendered inside the tooltip's portal, so none of this work happens until the
@@ -21,7 +22,8 @@ const ConversionTable = ({
     context: ConversionContext;
     locale: string;
 }) => {
-    const rows = conversionRows(context, locale);
+    const display = useDisplayFormats();
+    const rows = conversionRows(context, locale, display);
     const showsTime = rows.some((row) => row.time !== null);
 
     return (

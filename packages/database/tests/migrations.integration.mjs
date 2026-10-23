@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import pg from "pg";
+import { migrateInstanceConfig } from "../scripts/instance-config-migration.mjs";
 import { migrateDatabase } from "../scripts/migrations.mjs";
+
+// Test-only keys, never read from or written into the configured user database.
+process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+process.env.STASH_INTEGRATION_ENCRYPTION_KEY =
+    randomBytes(32).toString("base64");
 
 test("fresh bootstrap, imported function repair, idempotency, and runtime grants", async () => {
     assert.ok(
@@ -22,6 +28,50 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
         await database.connect();
         await migrateDatabase(database);
         await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT name FROM stash.schema_migration ORDER BY name",
+                )
+            ).rows.map((row) => row.name),
+            [
+                "0001-local-postgres.sql",
+                "0002-instance-defaults.sql",
+                "0003-instance-config.sql",
+                "0004-integration-enablement.sql",
+                "0005-display-formats.sql",
+            ],
+        );
+        assert.deepEqual(
+            (
+                await database.query(`SELECT
+            is_stash_api_enabled, is_redbark_api_enabled,
+            is_coinmarketcap_api_enabled, is_brandfetch_api_enabled,
+            is_goldapi_api_enabled, is_openai_api_enabled, is_stripe_api_enabled
+            FROM stash.instance_config`)
+            ).rows[0],
+            {
+                is_stash_api_enabled: false,
+                is_redbark_api_enabled: true,
+                is_coinmarketcap_api_enabled: false,
+                is_brandfetch_api_enabled: false,
+                is_goldapi_api_enabled: false,
+                is_openai_api_enabled: false,
+                is_stripe_api_enabled: false,
+            },
+        );
+        await assert.rejects(
+            database.query(
+                "UPDATE stash.instance_config SET is_redbark_api_enabled=false",
+            ),
+            { code: "23514" },
+        );
+        await assert.rejects(
+            database.query(
+                "UPDATE stash.instance_config SET is_redbark_api_enabled=null",
+            ),
+            { code: "23502" },
+        );
         const seed = (
             await readFile(
                 new URL(
@@ -50,7 +100,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
         assert.equal(
             (
                 await database.query(
-                    "SELECT count(*)::int count FROM stash.application_settings",
+                    "SELECT count(*)::int count FROM stash.instance_config WHERE singleton",
                 )
             ).rows[0].count,
             1,
@@ -67,10 +117,41 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
             await database.query(`SELECT count(*)::int count FROM pg_proc
             WHERE pronamespace='stash'::regnamespace AND prosrc LIKE '%public.%'`);
         assert.equal(functions.rows[0].count, 0);
+        const retired = await database.query(`SELECT
+            to_regclass('stash.application_settings') AS application,
+            to_regclass('stash.instance_settings') AS currency,
+            to_regprocedure('stash.application_admin_command(text,text,jsonb)') AS command`);
+        assert.deepEqual(retired.rows[0], {
+            application: null,
+            currency: null,
+            command: null,
+        });
+        const references =
+            await database.query(`SELECT count(*)::int count FROM pg_proc
+            WHERE pronamespace='stash'::regnamespace AND
+            (prosrc LIKE '%application_settings%' OR prosrc LIKE '%instance_settings%' OR prosrc LIKE '%stash:v1:%')`);
+        assert.equal(references.rows[0].count, 0);
+        await assert.rejects(
+            database.query(
+                "INSERT INTO stash.instance_config(singleton) VALUES(false)",
+            ),
+            { code: "23514" },
+        );
         const ids = await database.query("SELECT stash.generate_ulid() AS id");
         assert.match(ids.rows[0].id, /^[0-9A-HJKMNP-TV-Z]{26}$/);
         await database.query("BEGIN");
         await database.query("SET LOCAL ROLE stash_app");
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT currency FROM stash.instance_config WHERE singleton",
+                )
+            ).rows[0].currency,
+            "AUD",
+        );
+        await database.query(
+            "UPDATE stash.instance_config SET instance_name='Runtime grant verified' WHERE singleton",
+        );
         await database.query(`INSERT INTO stash."user" (id,username,email,password)
             VALUES ('migration-test','migration-test','migration@example.invalid','not-a-real-password')`);
         assert.equal(
@@ -99,4 +180,569 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
         await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
         await admin.end();
     }
+});
+
+async function isolatedDatabase(run) {
+    assert.ok(
+        process.env.DATABASE_URL,
+        "DATABASE_URL is required for isolated integration database",
+    );
+    const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    const name = `stash_migration_test_${randomBytes(8).toString("hex")}`;
+    await admin.connect();
+    let database;
+    try {
+        await admin.query(`CREATE DATABASE "${name}"`);
+        const url = new URL(process.env.DATABASE_URL);
+        url.pathname = `/${name}`;
+        database = new pg.Client({ connectionString: url.toString() });
+        await database.connect();
+        await run(database);
+    } finally {
+        await database?.end();
+        await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+        await admin.end();
+    }
+}
+
+async function legacyDatabase(database) {
+    await database.query("BEGIN");
+    await database.query(
+        await readFile(
+            new URL("../drizzle/bootstrap/schema.sql", import.meta.url),
+            "utf8",
+        ),
+    );
+    await database.query(`CREATE TABLE stash.schema_migration (
+        name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()
+    )`);
+    for (const name of [
+        "0001-local-postgres.sql",
+        "0002-instance-defaults.sql",
+    ]) {
+        const source = (
+            await readFile(
+                new URL(`../drizzle/bootstrap/${name}`, import.meta.url),
+                "utf8",
+            )
+        ).replace(/\r\n/g, "\n");
+        await database.query(source);
+        await database.query(
+            "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
+            [name, createHash("sha256").update(source).digest("hex")],
+        );
+    }
+    await database.query("COMMIT");
+}
+
+async function instanceConfigDatabase(database) {
+    await legacyDatabase(database);
+    const name = "0003-instance-config.sql";
+    const source = (
+        await readFile(
+            new URL(`../drizzle/bootstrap/${name}`, import.meta.url),
+            "utf8",
+        )
+    ).replace(/\r\n/g, "\n");
+    const helper = (
+        await readFile(
+            new URL(
+                "../scripts/instance-config-migration.mjs",
+                import.meta.url,
+            ),
+            "utf8",
+        )
+    ).replace(/\r\n/g, "\n");
+    const checksum = createHash("sha256")
+        .update(`${source}\n${helper}`)
+        .digest("hex");
+    await database.query("BEGIN");
+    await database.query(source);
+    await migrateInstanceConfig(database);
+    await database.query(
+        "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
+        [name, checksum],
+    );
+    await database.query("COMMIT");
+    return checksum;
+}
+
+test("display format migration defaults safely and preserves later preferences", async () => {
+    await isolatedDatabase(async (database) => {
+        await instanceConfigDatabase(database);
+        const priorName = "0004-integration-enablement.sql";
+        const priorSource = (
+            await readFile(
+                new URL(`../drizzle/bootstrap/${priorName}`, import.meta.url),
+                "utf8",
+            )
+        ).replace(/\r\n/g, "\n");
+        const priorChecksum = createHash("sha256")
+            .update(priorSource)
+            .digest("hex");
+        await database.query(priorSource);
+        await database.query(
+            "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
+            [priorName, priorChecksum],
+        );
+        await database.query(
+            "UPDATE stash.instance_config SET instance_name='Existing household',currency='NZD',version=11",
+        );
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT instance_name,currency,version,date_format,time_format FROM stash.instance_config",
+                )
+            ).rows[0],
+            {
+                instance_name: "Existing household",
+                currency: "NZD",
+                version: 11,
+                date_format: "DD/MM/YYYY",
+                time_format: "h:mm a",
+            },
+        );
+        for (const [column, invalid] of [
+            ["date_format", "YYYY-MM-DD"],
+            ["time_format", "HH:mm:ss"],
+        ]) {
+            await assert.rejects(
+                database.query(
+                    `UPDATE stash.instance_config SET ${column}=$1`,
+                    [invalid],
+                ),
+                { code: "23514" },
+            );
+            await assert.rejects(
+                database.query(
+                    `UPDATE stash.instance_config SET ${column}=null`,
+                ),
+                { code: "23502" },
+            );
+        }
+        await database.query(
+            "UPDATE stash.instance_config SET date_format='MM/DD/YYYY',time_format='HH:mm'",
+        );
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT date_format,time_format FROM stash.instance_config",
+                )
+            ).rows[0],
+            { date_format: "MM/DD/YYYY", time_format: "HH:mm" },
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name=$1",
+                    [priorName],
+                )
+            ).rows[0].sha256,
+            priorChecksum,
+        );
+    });
+});
+
+test("integration switches preserve saved keys and remain unchanged on repeated migrations", async () => {
+    await isolatedDatabase(async (database) => {
+        const priorChecksum = await instanceConfigDatabase(database);
+        const { encrypt } = await import("@repo/crypto");
+        const keyColumns = [
+            "stash_api_key",
+            "coinmarketcap_api_key",
+            "brandfetch_api_key",
+            "goldapi_api_key",
+            "openai_api_key",
+        ];
+        const envelopes = keyColumns.map((column) =>
+            encrypt(
+                JSON.stringify({
+                    purpose: `instance-config:${column}`,
+                    value: `fixture-${column}`,
+                }),
+            ),
+        );
+        await database.query(
+            `UPDATE stash.instance_config SET version=7,${keyColumns.map((column, index) => `${column}=$${index + 1}`).join(",")}`,
+            envelopes,
+        );
+        await database.query(`INSERT INTO stash."user"(id,username,email,password)
+            VALUES ('disabled-stripe','disabled-stripe','disabled@example.invalid','fixture'),
+                   ('empty-stripe','empty-stripe','empty@example.invalid','fixture')`);
+        await database.query(
+            `INSERT INTO stash.user_preferences("user",is_stripe_integration_enabled,stripe_api_key)
+            VALUES ('disabled-stripe',false,$1),('empty-stripe',true,null)`,
+            [
+                encrypt(
+                    JSON.stringify({
+                        purpose: "stash:stripe:disabled-stripe",
+                        value: "fixture-stripe",
+                    }),
+                ),
+            ],
+        );
+        await migrateDatabase(database);
+        const row = (
+            await database.query("SELECT * FROM stash.instance_config")
+        ).rows[0];
+        assert.equal(row.version, 8);
+        for (const [index, column] of keyColumns.entries()) {
+            assert.equal(row[column], envelopes[index]);
+            assert.equal(row[`is_${column.replace("_key", "")}_enabled`], true);
+        }
+        assert.equal(row.is_redbark_api_enabled, true);
+        assert.equal(row.is_stripe_api_enabled, false);
+        await database.query(
+            "UPDATE stash.instance_config SET is_stash_api_enabled=false",
+        );
+        await migrateDatabase(database);
+        const repeated = (
+            await database.query(
+                "SELECT version,is_stash_api_enabled FROM stash.instance_config",
+            )
+        ).rows[0];
+        assert.deepEqual(repeated, { version: 8, is_stash_api_enabled: false });
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                )
+            ).rows[0].sha256,
+            priorChecksum,
+        );
+    });
+});
+
+test("Brandfetch client IDs and active Stripe credentials enable their integrations on upgrade", async () => {
+    await isolatedDatabase(async (database) => {
+        await instanceConfigDatabase(database);
+        const { encrypt } = await import("@repo/crypto");
+        await database.query(
+            "UPDATE stash.instance_config SET brandfetch_client_id='fixture-client',stash_api_key=' ',coinmarketcap_api_key='',openai_api_key='   '",
+        );
+        await database.query(`INSERT INTO stash."user"(id,username,email,password)
+            VALUES ('active-stripe','active-stripe','active@example.invalid','fixture')`);
+        await database.query(
+            `INSERT INTO stash.user_preferences("user",is_stripe_integration_enabled,stripe_api_key)
+            VALUES ('active-stripe',true,$1)`,
+            [
+                encrypt(
+                    JSON.stringify({
+                        purpose: "stash:stripe:active-stripe",
+                        value: "fixture-stripe",
+                    }),
+                ),
+            ],
+        );
+        await database.query(`INSERT INTO stash.stripe_connection("user",remote_id,name,livemode)
+            VALUES ('active-stripe','acct_fixture','Existing account',false)`);
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(`SELECT is_stash_api_enabled,is_coinmarketcap_api_enabled,
+            is_brandfetch_api_enabled,is_goldapi_api_enabled,is_openai_api_enabled,is_stripe_api_enabled,version
+            FROM stash.instance_config`)
+            ).rows[0],
+            {
+                is_stash_api_enabled: false,
+                is_coinmarketcap_api_enabled: false,
+                is_brandfetch_api_enabled: true,
+                is_goldapi_api_enabled: false,
+                is_openai_api_enabled: false,
+                is_stripe_api_enabled: true,
+                version: 1,
+            },
+        );
+    });
+});
+
+function legacyEnvelope(value, purpose, prefix = "v1:") {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv(
+        "aes-256-gcm",
+        Buffer.from(process.env.STASH_INTEGRATION_ENCRYPTION_KEY, "base64"),
+        nonce,
+    );
+    cipher.setAAD(Buffer.from(purpose));
+    const ciphertext = Buffer.concat([
+        cipher.update(value, "utf8"),
+        cipher.final(),
+    ]);
+    return (
+        prefix +
+        Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString(
+            "base64",
+        )
+    );
+}
+
+async function assertSecret(envelope, purpose, value) {
+    const { decrypt } = await import("@repo/crypto");
+    assert.match(envelope, /^v1\./);
+    assert.notEqual(envelope, value);
+    assert.deepEqual(JSON.parse(decrypt(envelope)), { purpose, value });
+}
+
+test("legacy configuration, currency, notifications, and Stripe credentials are preserved with authenticated encryption", async () => {
+    await isolatedDatabase(async (database) => {
+        await legacyDatabase(database);
+        await database.query(
+            "UPDATE stash.instance_settings SET currency='NZD'",
+        );
+        await database.query(
+            "UPDATE stash.application_settings SET version=7,config=$1,secrets=$2",
+            [
+                {
+                    title: "Existing instance",
+                    applicationUrl: "https://example.invalid",
+                    timezone: "Pacific/Auckland",
+                    digestDay: 12,
+                    digestHour: 10,
+                    emailEnabled: true,
+                    emailFrom: "stash@example.invalid",
+                },
+                {
+                    resendToken: legacyEnvelope(
+                        "resend-fixture",
+                        "stash:notifications:application:resendToken",
+                    ),
+                    twilioAuthToken: legacyEnvelope(
+                        "twilio-fixture",
+                        "stash:notifications:application:twilioAuthToken",
+                    ),
+                    vapidPrivateKey: legacyEnvelope(
+                        "push-fixture",
+                        "stash:notifications:application:vapidPrivateKey",
+                    ),
+                },
+            ],
+        );
+        await database.query(`INSERT INTO stash."user"(id,username,email,password)
+            VALUES ('upgrade-user','upgrade-user','upgrade@example.invalid','not-a-real-password')`);
+        await database.query(
+            'INSERT INTO stash.notification_preference("user",discord_webhook) VALUES($1,$2)',
+            [
+                "upgrade-user",
+                legacyEnvelope(
+                    "discord-fixture",
+                    "stash:notifications:discord:upgrade-user",
+                ),
+            ],
+        );
+        await database.query(
+            'INSERT INTO stash.push_subscription("user",endpoint_hash,subscription,label) VALUES($1,$2,$3,$4)',
+            [
+                "upgrade-user",
+                "fixture-endpoint",
+                legacyEnvelope(
+                    "subscription-fixture",
+                    "stash:notifications:push:upgrade-user",
+                ),
+                "Fixture device",
+            ],
+        );
+        const stripe = "rk_test_0123456789abcdefghijklmnop";
+        await database.query(
+            'INSERT INTO stash.user_preferences("user",stripe_api_key,is_stripe_integration_enabled) VALUES($1,$2,true)',
+            [
+                "upgrade-user",
+                legacyEnvelope(
+                    stripe,
+                    "stash:stripe:upgrade-user",
+                    "stash:v1:",
+                ),
+            ],
+        );
+        await migrateDatabase(database);
+        await migrateDatabase(database);
+        const row = (
+            await database.query("SELECT * FROM stash.instance_config")
+        ).rows[0];
+        assert.equal(row.currency, "NZD");
+        assert.equal(row.instance_name, "Existing instance");
+        assert.equal(row.timezone, "Pacific/Auckland");
+        assert.equal(row.digest_day, "12");
+        assert.equal(row.digest_hour, "10");
+        assert.equal(row.is_digest_enabled, true);
+        assert.equal(row.version, 8);
+        assert.equal(row.is_stripe_api_enabled, true);
+        await assertSecret(
+            row.notify_email_resend_api_key,
+            "instance-config:notify_email_resend_api_key",
+            "resend-fixture",
+        );
+        await assertSecret(
+            row.notify_sms_twilio_auth_token,
+            "instance-config:notify_sms_twilio_auth_token",
+            "twilio-fixture",
+        );
+        await assertSecret(
+            row.notify_webpush_vapid_private_key,
+            "instance-config:notify_webpush_vapid_private_key",
+            "push-fixture",
+        );
+        await assertSecret(
+            (
+                await database.query(
+                    "SELECT discord_webhook FROM stash.notification_preference",
+                )
+            ).rows[0].discord_webhook,
+            "stash:notifications:discord:upgrade-user",
+            "discord-fixture",
+        );
+        await assertSecret(
+            (
+                await database.query(
+                    "SELECT subscription FROM stash.push_subscription",
+                )
+            ).rows[0].subscription,
+            "stash:notifications:push:upgrade-user",
+            "subscription-fixture",
+        );
+        await assertSecret(
+            (
+                await database.query(
+                    "SELECT stripe_api_key FROM stash.user_preferences",
+                )
+            ).rows[0].stripe_api_key,
+            "stash:stripe:upgrade-user",
+            stripe,
+        );
+    });
+});
+
+test("existing flat settings win over legacy values and plaintext secrets become encrypted", async () => {
+    await isolatedDatabase(async (database) => {
+        await legacyDatabase(database);
+        const migration = await readFile(
+            new URL(
+                "../drizzle/bootstrap/0003-instance-config.sql",
+                import.meta.url,
+            ),
+            "utf8",
+        );
+        await database.query(
+            migration.split("ALTER TABLE stash.instance_config")[0],
+        );
+        await database.query(`INSERT INTO stash.instance_config(singleton,currency,instance_name,instance_url,redbark_api_key,notify_email_resend_api_key,digest_hour)
+            VALUES(true,'USD','Current instance','', 'flat-api-fixture','current-resend-fixture',0)`);
+        await database.query(
+            "UPDATE stash.instance_settings SET currency='NZD'",
+        );
+        await database.query(
+            "UPDATE stash.application_settings SET config=$1,secrets=$2",
+            [
+                {
+                    title: "Legacy instance",
+                    applicationUrl: "https://old.example.invalid",
+                    timezone: "UTC",
+                    digestHour: 14,
+                    emailEnabled: true,
+                },
+                {
+                    resendToken: legacyEnvelope(
+                        "old-resend-fixture",
+                        "stash:notifications:application:resendToken",
+                    ),
+                },
+            ],
+        );
+        await database.query(`INSERT INTO stash."user"(id,username,email,password)
+            VALUES ('plaintext-user','plaintext-user','plaintext@example.invalid','not-a-real-password')`);
+        const stripe = "rk_test_abcdefghijklmnop0123456789";
+        await database.query(
+            'INSERT INTO stash.user_preferences("user",stripe_api_key) VALUES($1,$2)',
+            ["plaintext-user", stripe],
+        );
+        await migrateDatabase(database);
+        const row = (
+            await database.query("SELECT * FROM stash.instance_config")
+        ).rows[0];
+        assert.equal(row.currency, "USD");
+        assert.equal(row.instance_name, "Current instance");
+        assert.equal(row.instance_url, "");
+        assert.equal(row.timezone, "UTC");
+        assert.equal(row.digest_hour, "0");
+        assert.equal(row.is_notify_email_provider_enabled, false);
+        assert.equal(row.is_digest_enabled, false);
+        await assertSecret(
+            row.redbark_api_key,
+            "instance-config:redbark_api_key",
+            "flat-api-fixture",
+        );
+        await assertSecret(
+            row.notify_email_resend_api_key,
+            "instance-config:notify_email_resend_api_key",
+            "current-resend-fixture",
+        );
+        await assertSecret(
+            (
+                await database.query(
+                    "SELECT stripe_api_key FROM stash.user_preferences",
+                )
+            ).rows[0].stripe_api_key,
+            "stash:stripe:plaintext-user",
+            stripe,
+        );
+    });
+});
+
+test("missing legacy encryption key rolls back schema and credentials and allows retry", async () => {
+    await isolatedDatabase(async (database) => {
+        await legacyDatabase(database);
+        const original = legacyEnvelope(
+            "rollback-fixture",
+            "stash:notifications:application:resendToken",
+        );
+        await database.query(
+            "UPDATE stash.application_settings SET secrets=$1",
+            [{ resendToken: original }],
+        );
+        const legacyKey = process.env.STASH_INTEGRATION_ENCRYPTION_KEY;
+        try {
+            delete process.env.STASH_INTEGRATION_ENCRYPTION_KEY;
+            await assert.rejects(
+                migrateDatabase(database),
+                /require STASH_INTEGRATION_ENCRYPTION_KEY/,
+            );
+        } finally {
+            process.env.STASH_INTEGRATION_ENCRYPTION_KEY = legacyKey;
+        }
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT to_regclass('stash.instance_config') AS relation",
+                )
+            ).rows[0].relation,
+            null,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT secrets FROM stash.application_settings",
+                )
+            ).rows[0].secrets.resendToken,
+            original,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT count(*)::int count FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                )
+            ).rows[0].count,
+            0,
+        );
+        await migrateDatabase(database);
+        await assertSecret(
+            (
+                await database.query(
+                    "SELECT notify_email_resend_api_key FROM stash.instance_config",
+                )
+            ).rows[0].notify_email_resend_api_key,
+            "instance-config:notify_email_resend_api_key",
+            "rollback-fixture",
+        );
+    });
 });

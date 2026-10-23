@@ -1,20 +1,24 @@
 import "server-only";
 import {
+    invalidateInstanceConfig,
+    saveInstanceConfigInTransaction,
+} from "@repo/database/instance-config";
+import type { InstanceConfig } from "@repo/database/instance-config/schema";
+import {
     inTransaction,
     lockOwner,
     type Transaction,
 } from "@repo/database/transaction";
 import type { z } from "zod/v4";
 import { NotificationError } from "../errors";
-import type { preferencesSchema, settingsSchema } from "../schemas";
+import type { preferencesSchema } from "../schemas";
 
 type AdminChange =
     | { action: "role"; userId: string; role: "admin" | "user" }
     | {
           action: "settings";
           version: number;
-          config: z.infer<typeof settingsSchema>;
-          secrets: Record<string, string>;
+          values: Partial<InstanceConfig>;
       };
 /** Serialize configuration and role changes so the last administrator cannot be removed concurrently. */
 export async function adminInTransaction(
@@ -22,9 +26,17 @@ export async function adminInTransaction(
     actor: string,
     change: AdminChange,
 ) {
-    const [settings] = await sql<
-        { version: number }[]
-    >`select version from stash.application_settings where id for update`;
+    if (change.action === "settings") {
+        await saveInstanceConfigInTransaction(sql, actor, {
+            version: change.version,
+            values: change.values,
+        });
+        return;
+    }
+    const locked =
+        await sql`select singleton from stash.instance_config where singleton for update`;
+    if (!locked.length)
+        throw new NotificationError("Instance settings are unavailable", 503);
     if (
         !(
             await sql`select "user" from stash.user_role where "user"=${actor} and role='admin'`
@@ -37,35 +49,28 @@ export async function adminInTransaction(
         ).length >= 30
     )
         throw new NotificationError("Too many settings changes", 429);
-    if (change.action === "role") {
-        if (
-            !(await sql`select id from stash."user" where id=${change.userId}`)
-                .length
-        )
-            throw new NotificationError("User is unavailable", 404);
-        if (
-            change.role === "user" &&
-            (
-                await sql`select "user" from stash.user_role where "user"=${change.userId} and role='admin'`
-            ).length &&
-            (
-                await sql`select "user" from stash.user_role where role='admin' limit 2`
-            ).length <= 1
-        )
-            throw new NotificationError("Keep at least one administrator", 409);
-        await sql`insert into stash.user_role("user",role) values(${change.userId},${change.role}) on conflict("user") do update set role=excluded.role,updated_at=now()`;
-    } else {
-        if (settings?.version !== change.version)
-            throw new NotificationError(
-                "Settings changed. Reload before saving",
-                409,
-            );
-        await sql`update stash.application_settings set config=${sql.json(change.config)},secrets=${sql.json(change.secrets)},version=version+1,updated_at=now() where id`;
-    }
-    await sql`insert into stash.application_audit(actor,action,target) values(${actor},${change.action},${change.action === "role" ? change.userId : null})`;
+    if (
+        !(await sql`select id from stash."user" where id=${change.userId}`)
+            .length
+    )
+        throw new NotificationError("User is unavailable", 404);
+    if (
+        change.role === "user" &&
+        (
+            await sql`select "user" from stash.user_role where "user"=${change.userId} and role='admin'`
+        ).length &&
+        (
+            await sql`select "user" from stash.user_role where role='admin' limit 2`
+        ).length <= 1
+    )
+        throw new NotificationError("Keep at least one administrator", 409);
+    await sql`insert into stash.user_role("user",role) values(${change.userId},${change.role}) on conflict("user") do update set role=excluded.role,updated_at=now()`;
+    await sql`insert into stash.application_audit(actor,action,target) values(${actor},'role',${change.userId})`;
 }
-export const saveAdmin = (actor: string, change: AdminChange) =>
-    inTransaction((sql) => adminInTransaction(sql, actor, change));
+export async function saveAdmin(actor: string, change: AdminChange) {
+    await inTransaction((sql) => adminInTransaction(sql, actor, change));
+    if (change.action === "settings") invalidateInstanceConfig();
+}
 
 type UserChange =
     | {

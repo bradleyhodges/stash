@@ -1,6 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { getInstanceConfig } from "@repo/database/instance-config";
 import { merchantCommand } from "@repo/database/merchants/write";
+import { configuredFetch } from "@repo/network";
 import { captureSentryException } from "@repo/observability/error";
 import { z } from "zod";
 import { authorized } from "../redbark/consumer/_lib/auth.ts";
@@ -18,7 +20,6 @@ const configuration = z.object({
     BRANDFETCH_CLIENT_ID: z.string().default(""),
     MERCHANT_OPENAI_MODEL: z.string().min(1).default("gpt-5.4-mini"),
     BRANDFETCH_LOGO_CACHE_AUTHORIZED: z.enum(["true", "false"]).default("true"),
-    DATABASE_URL: z.string().min(1),
 });
 
 /** Independent, authenticated drain; provider latency never blocks Redbark ingestion. */
@@ -36,20 +37,34 @@ export async function GET(request: Request) {
             { status: 401, headers },
         );
     try {
+        const instance = await getInstanceConfig();
         const parsed = configuration.safeParse({
             ...process.env,
+            OPENAI_API_KEY: instance.is_openai_api_enabled
+                ? instance.openai_api_key
+                : "",
+            BRANDFETCH_API_KEY: instance.is_brandfetch_api_enabled
+                ? instance.brandfetch_api_key
+                : "",
+            BRANDFETCH_CLIENT_ID: instance.is_brandfetch_api_enabled
+                ? instance.brandfetch_client_id
+                : "",
         });
         if (!parsed.success) throw new EnrichmentError("invalid_configuration");
         const config = parsed.data;
         const result = await enrich(
             createStore(randomUUID(), merchantCommand),
-            createProviders({
-                openaiKey: config.OPENAI_API_KEY,
-                model: config.MERCHANT_OPENAI_MODEL,
-                brandfetchKey: config.BRANDFETCH_API_KEY,
-                clientId: config.BRANDFETCH_CLIENT_ID,
-                logoCaching: config.BRANDFETCH_LOGO_CACHE_AUTHORIZED === "true",
-            }),
+            createProviders(
+                {
+                    openaiKey: config.OPENAI_API_KEY,
+                    model: config.MERCHANT_OPENAI_MODEL,
+                    brandfetchKey: config.BRANDFETCH_API_KEY,
+                    clientId: config.BRANDFETCH_CLIENT_ID,
+                    logoCaching:
+                        config.BRANDFETCH_LOGO_CACHE_AUTHORIZED === "true",
+                },
+                configuredFetch,
+            ),
             AbortSignal.any([request.signal, AbortSignal.timeout(240_000)]),
             60,
             3,

@@ -17,8 +17,8 @@ ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_WEB_URL=$NEXT_PUBLIC_WEB_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 # Build validation uses inert values; deployment credentials enter only at runtime.
-RUN cd apps/web && AUTH_SECRET=build-only-not-a-deployment-secret-000000 DATABASE_URL=postgresql://build:build@127.0.0.1:1/build node node_modules/next/dist/bin/next build
-RUN cd apps/api && AUTH_SECRET=build-only-not-a-deployment-secret-000000 DATABASE_URL=postgresql://build:build@127.0.0.1:1/build node node_modules/next/dist/bin/next build
+RUN cd apps/web && STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000 AUTH_SECRET=build-only-not-a-deployment-secret-000000 DATABASE_URL=postgresql://build:build@127.0.0.1:1/build node node_modules/next/dist/bin/next build
+RUN cd apps/api && STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000 AUTH_SECRET=build-only-not-a-deployment-secret-000000 DATABASE_URL=postgresql://build:build@127.0.0.1:1/build node node_modules/next/dist/bin/next build
 
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app

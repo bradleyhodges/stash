@@ -33,6 +33,12 @@ export type TimestampPreset =
 /** Somewhere to render an instant: a named zone, or a bare offset with no zone behind it. */
 export type ZoneTarget = { zone: string } | { offsetMinutes: number };
 
+/** Explicit presentation preferences; calendar values and timezone conversion stay unchanged. */
+export interface TimestampDisplayFormats {
+    dateFormat: "DD/MM/YYYY" | "MM/DD/YYYY";
+    timeFormat: "HH:mm" | "h:mm a";
+}
+
 /**
  * A bare offset has no zone to hand to `Intl`, so the instant is shifted by the
  * offset and read back in UTC, which lands on the same wall clock.
@@ -256,7 +262,22 @@ const applyPreset = (
     target: ZoneTarget,
     preset: PresetKey,
     locale: string,
+    display?: TimestampDisplayFormats,
 ) => {
+    if (display) {
+        const time = display.timeFormat;
+        const seconds = time.replace("mm", "mm:ss");
+        const patterns: Partial<Record<PresetKey, string>> = {
+            date: display.dateFormat,
+            time,
+            timeSeconds: seconds,
+            dateTime: `${display.dateFormat}, ${time}`,
+            dateTimeSeconds: `${display.dateFormat}, ${seconds}`,
+            full: `dddd, ${display.dateFormat}, ${seconds}`,
+        };
+        const pattern = patterns[preset];
+        if (pattern) return formatWithTokens(epochMs, target, pattern, locale);
+    }
     const definition = PRESETS[preset];
 
     return "pattern" in definition
@@ -276,6 +297,7 @@ const formatCalendar = (
     locale: string,
     now: number,
     hasTime: boolean,
+    display?: TimestampDisplayFormats,
 ) => {
     const day = civilDayNumber(civilPartsAt(target, epochMs));
     const reference = civilPartsAt(target, now);
@@ -284,7 +306,7 @@ const formatCalendar = (
     // A value with no time of day would otherwise be announced as "Today, 12:00 am".
     const named = (label: string) =>
         hasTime
-            ? `${label}, ${applyPreset(epochMs, target, "time", locale)}`
+            ? `${label}, ${applyPreset(epochMs, target, "time", locale, display)}`
             : label;
 
     if (day === today) {
@@ -326,6 +348,8 @@ export type FormatOptions = {
     format?: string | Intl.DateTimeFormatOptions;
     preset?: TimestampPreset;
     locale?: string;
+    /** Numeric date and clock preferences for standard presets. Explicit formats still take precedence. */
+    display?: TimestampDisplayFormats;
     /** Reference point for the `calendar` preset. */
     now?: number;
     /** Whether the value carries a time of day. Only the `calendar` preset cares. */
@@ -339,6 +363,7 @@ export const formatTimestamp = (
         format,
         preset = "dateTime",
         locale = DEFAULT_LOCALE,
+        display,
         now,
         hasTime = true,
     }: FormatOptions,
@@ -358,8 +383,15 @@ export const formatTimestamp = (
     }
 
     return preset === "calendar"
-        ? formatCalendar(epochMs, target, locale, now ?? Date.now(), hasTime)
-        : applyPreset(epochMs, target, preset, locale);
+        ? formatCalendar(
+              epochMs,
+              target,
+              locale,
+              now ?? Date.now(),
+              hasTime,
+              display,
+          )
+        : applyPreset(epochMs, target, preset, locale, display);
 };
 
 /** A value with no time of day has no time worth showing. */

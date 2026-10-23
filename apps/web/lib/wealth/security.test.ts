@@ -1,12 +1,94 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     PORTAL_CSRF_HEADER,
     PORTAL_CSRF_RENDER_HEADER,
     portalCsrfRequestHeaders,
 } from "../auth/csrf-token";
-import { readWealthJson, validWealthCsrf, validWealthOrigin } from "./security";
+import {
+    readWealthJson,
+    validConfiguredWealthOrigin,
+    validWealthCsrf,
+    validWealthOrigin,
+} from "./security";
+
+const config = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: config.read,
+}));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("wealth request boundary", () => {
+    it("uses the effective database origin rather than proxy headers or legacy environment", async () => {
+        config.read.mockResolvedValue({
+            instance_url: "https://saved.example.test",
+        });
+        vi.stubEnv("NEXTAUTH_URL", "https://legacy.example.test");
+        const request = new Request("http://internal:3000/api/wealth", {
+            headers: {
+                origin: "https://saved.example.test",
+                "x-forwarded-host": "attacker.test",
+                "x-forwarded-proto": "http",
+            },
+        });
+        await expect(validConfiguredWealthOrigin(request)).resolves.toBe(true);
+        await expect(
+            validConfiguredWealthOrigin(
+                new Request(request.url, {
+                    headers: {
+                        origin: "https://attacker.test",
+                        "x-forwarded-host": "attacker.test",
+                    },
+                }),
+            ),
+        ).resolves.toBe(false);
+    });
+    it("uses direct request origin when no public URL is configured and fails closed if config is unavailable", async () => {
+        vi.stubEnv("STASH_INSTANCE_URL", "");
+        config.read.mockResolvedValue({ instance_url: "" });
+        const request = new Request("http://localhost:3000/api/wealth", {
+            headers: { origin: "http://localhost:3000" },
+        });
+        await expect(validConfiguredWealthOrigin(request)).resolves.toBe(true);
+        await expect(
+            validConfiguredWealthOrigin(
+                new Request("http://0.0.0.0:3000/api/wealth", {
+                    headers: {
+                        host: "localhost:3000",
+                        origin: "http://localhost:3000",
+                        "x-forwarded-host": "attacker.test",
+                        "x-forwarded-proto": "https",
+                    },
+                }),
+            ),
+        ).resolves.toBe(true);
+        expect(
+            validWealthOrigin(
+                new Request("http://0.0.0.0:3000/api/wealth", {
+                    headers: {
+                        host: "user@localhost:3000",
+                        origin: "http://localhost:3000",
+                    },
+                }),
+            ),
+        ).toBe(false);
+        await expect(
+            validConfiguredWealthOrigin(
+                new Request(request.url, {
+                    headers: {
+                        origin: "https://spoofed.test",
+                        "x-forwarded-host": "spoofed.test",
+                    },
+                }),
+            ),
+        ).resolves.toBe(false);
+        config.read.mockRejectedValue(new Error("private database failure"));
+        await expect(
+            validConfiguredWealthOrigin(request),
+        ).rejects.toMatchObject({
+            status: 503,
+            message: "Instance configuration is temporarily unavailable",
+        });
+    });
     it("keeps submitted CSRF evidence separate from the render fallback", () => {
         const token = "a".repeat(128);
         const absent = portalCsrfRequestHeaders(new Headers(), token);

@@ -1,0 +1,85 @@
+import { publicInstanceConfig } from "@repo/database/instance-config/resolve";
+import { instanceConfigFields } from "@repo/database/instance-config/schema";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { useInstanceConfigMutation } from "../instance-config/client";
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/app/context/csrf-provider", () => ({
+    useCsrf: () => ({ csrfToken: "fixture" }),
+}));
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+});
+
+it("refreshes server-rendered display preferences only after a successful versioned save", async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const state = publicInstanceConfig(
+        {
+            version: 2,
+            updated_at: "2026-10-23T00:00:00Z",
+            values: instanceConfigFields.parse({ date_format: "MM/DD/YYYY" }),
+        },
+        {},
+    );
+    const request = vi
+        .fn()
+        .mockResolvedValueOnce(
+            new Response(JSON.stringify(state), { status: 200 }),
+        )
+        .mockResolvedValueOnce(
+            new Response(JSON.stringify({ error: "Settings changed" }), {
+                status: 409,
+            }),
+        );
+    vi.stubGlobal("fetch", request);
+    const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    let mutation: ReturnType<typeof useInstanceConfigMutation> | undefined;
+    function Probe() {
+        mutation = useInstanceConfigMutation();
+        return null;
+    }
+    try {
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={client}>
+                    <Probe />
+                </QueryClientProvider>,
+            ),
+        );
+        await act(async () => {
+            await mutation?.mutateAsync({
+                version: 1,
+                values: { date_format: "MM/DD/YYYY" },
+            });
+        });
+        expect(refresh).toHaveBeenCalledOnce();
+        expect(client.getQueryData(["instance-config"])).toEqual(state);
+        expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
+            version: 1,
+            values: { date_format: "MM/DD/YYYY" },
+        });
+        await act(async () => {
+            await expect(
+                mutation?.mutateAsync({
+                    version: 1,
+                    values: { time_format: "HH:mm" },
+                }),
+            ).rejects.toThrow();
+        });
+        expect(refresh).toHaveBeenCalledOnce();
+    } finally {
+        await act(async () => root.unmount());
+        client.clear();
+        container.remove();
+    }
+});

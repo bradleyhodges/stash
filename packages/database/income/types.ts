@@ -212,6 +212,7 @@ export interface IncomeState {
     stripeConnections: StripeConnection[];
     preferences: {
         startOfWeek: number;
+        stripeAvailable: boolean;
         stripeEnabled: boolean;
         stripeHasKey: boolean;
     };

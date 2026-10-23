@@ -10,7 +10,12 @@ import { createBudgetDraft } from "../wealth/budget-editor";
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },
 }));
-vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test",
+        instanceName: "Stash",
+    }),
+}));
 vi.mock("@/lib/wealth/bill-matching", () => ({
     useBillMatchingRules: () => ({ data: { rules: [] }, isPending: false }),
 }));

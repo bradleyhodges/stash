@@ -1,3 +1,7 @@
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => ({ instance_url: "" }),
+}));
+
 import { DomainError } from "@repo/database/query";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -69,17 +73,19 @@ describe("payee API", () => {
         expect((await response.json()).payees[0].id).toBe(`payee_${id}`);
         expect(response.headers.get("cache-control")).toBe("private, no-store");
     });
-    it.each([
-        "limit=10000",
-        "page=0",
-        "status=missing",
-    ])("rejects invalid listing %s", async (query) => {
-        expect(
-            (await GET(new Request(`https://stash.test/api/payees?${query}`)))
-                .status,
-        ).toBe(400);
-        expect(mocks.read).not.toHaveBeenCalled();
-    });
+    it.each(["limit=10000", "page=0", "status=missing"])(
+        "rejects invalid listing %s",
+        async (query) => {
+            expect(
+                (
+                    await GET(
+                        new Request(`https://stash.test/api/payees?${query}`),
+                    )
+                ).status,
+            ).toBe(400);
+            expect(mocks.read).not.toHaveBeenCalled();
+        },
+    );
     it.each<Record<string, string>>([
         { origin: "https://other.test" },
         { [PORTAL_CSRF_HEADER]: "bad" },

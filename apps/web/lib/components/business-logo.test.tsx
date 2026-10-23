@@ -5,8 +5,11 @@ import { BusinessLogo } from "../../app/components/wealth/shared/business-logo";
 import { MerchantLogo } from "../../app/components/wealth/transactions/merchant-logo";
 import type { Transaction } from "../transactions/types";
 
-vi.mock("@/env", () => ({
-    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client" },
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test-client",
+        instanceName: "Stash",
+    }),
 }));
 let root: Root, container: HTMLDivElement;
 beforeAll(() => Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }));

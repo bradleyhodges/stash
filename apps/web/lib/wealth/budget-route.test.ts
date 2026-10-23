@@ -1,3 +1,7 @@
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => ({ instance_url: "" }),
+}));
+
 import { DomainError } from "@repo/database/query";
 import { privateBudgetCommand } from "@repo/database/records/wire/budget";
 import { NextRequest } from "next/server";
@@ -33,14 +37,13 @@ describe("budget plan API", () => {
         expect((await GET(request())).status).toBe(401);
         expect(mocks.read).not.toHaveBeenCalled();
     });
-    it.each([
-        "",
-        "asOf=invalid",
-        "asOf=2026-02-31",
-    ])("rejects invalid date %s", async (query) => {
-        expect((await GET(request(query))).status).toBe(400);
-        expect(mocks.read).not.toHaveBeenCalled();
-    });
+    it.each(["", "asOf=invalid", "asOf=2026-02-31"])(
+        "rejects invalid date %s",
+        async (query) => {
+            expect((await GET(request(query))).status).toBe(400);
+            expect(mocks.read).not.toHaveBeenCalled();
+        },
+    );
     it("uses session ownership, passes cancellation and prevents shared caching", async () => {
         mocks.read.mockResolvedValue({
             entries: [],

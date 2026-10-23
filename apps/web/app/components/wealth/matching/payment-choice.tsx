@@ -1,6 +1,10 @@
 "use client";
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
+import {
+    Timestamp,
+    useDisplayFormats,
+} from "@repo/design-system/components/time";
 import dayjs from "dayjs";
 import { useId } from "react";
 import type { Transaction } from "@/lib/transactions/types";
@@ -19,6 +23,7 @@ export function PaymentChoice({
     onCheckedChange: (checked: boolean) => void;
 }) {
     const id = useId();
+    const display = useDisplayFormats();
     const date = row.date ? dayjs(row.date) : null;
     const merchant = row.merchant || row.description;
     const merchantDescriptionSame = merchant === row.description;
@@ -49,7 +54,11 @@ export function PaymentChoice({
 
                 <span className="flex h-4 flex-row items-center gap-2 text-kumo-subtle text-xs">
                     <span className="leading-none">
-                        {date?.format("DD/MM/YYYY")}
+                        <Timestamp
+                            value={row.date?.slice(0, 10)}
+                            format={display?.dateFormat ?? "DD/MM/YYYY"}
+                            tooltip={false}
+                        />
                     </span>
                     <AccountLabel
                         className="gap-1 leading-none"

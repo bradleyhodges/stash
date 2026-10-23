@@ -2,20 +2,32 @@ import type { Database } from "@repo/database";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import { userInStash } from "@repo/database/drizzle/schema";
+import { getInstanceConfig } from "@repo/database/instance-config";
 import type {
     GetServerSidePropsContext,
     NextApiRequest,
     NextApiResponse,
 } from "next";
+import { cookies, headers } from "next/headers";
+import type { NextFetchEvent, NextRequest } from "next/server";
 import type { DefaultSession, NextAuthOptions } from "next-auth";
 import NextAuth, { getServerSession } from "next-auth";
-import withAuth from "next-auth/middleware";
+import withAuth, { type NextRequestWithAuth } from "next-auth/middleware";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { cache } from "react";
 import { ZodError } from "zod";
 import { verifyPassword } from "./crypto";
 import { authenticatedUserId } from "./identity";
 import { keys as env } from "./keys";
+import {
+    authMiddlewareRedirect,
+    authOptionsForOrigin,
+    authRedirect,
+    authSessionCookieForRequest,
+    authSessionCookieName,
+    promoteSecureSessionCookies,
+    resolveAuthOrigin,
+} from "./origin";
 import { signInSchema } from "./schema";
 
 export type SessionUser = Omit<
@@ -41,28 +53,6 @@ declare module "next-auth" {
 const authPages = {
     signIn: "/auth",
 } satisfies NonNullable<NextAuthOptions["pages"]>;
-
-const isAllowedLocalRedirect = (url: URL) =>
-    url.hostname === "localhost" || url.hostname.endsWith(".localhost");
-
-const getRedirectUrl = (url: string, baseUrl: string) => {
-    try {
-        const redirectUrl = url.startsWith("/")
-            ? new URL(url, baseUrl)
-            : new URL(url);
-
-        if (
-            redirectUrl.origin === new URL(baseUrl).origin ||
-            isAllowedLocalRedirect(redirectUrl)
-        ) {
-            return redirectUrl.toString();
-        }
-    } catch {
-        // Invalid callback URLs fall through to NextAuth's configured base URL.
-    }
-
-    return baseUrl;
-};
 
 /**
  * NextAuth configuration
@@ -149,7 +139,7 @@ export const config = {
             return session;
         },
         redirect({ url, baseUrl }) {
-            return getRedirectUrl(url, baseUrl);
+            return authRedirect(url, baseUrl);
         },
     },
     secret: env().AUTH_SECRET,
@@ -172,16 +162,72 @@ const getUserFromDb = async (username: string) => {
 /**
  * NextAuth handlers
  */
-const handler = NextAuth(config);
+async function configuredOrigin(): Promise<string> {
+    const instance = await getInstanceConfig();
+    return (
+        instance.instance_url ||
+        (process.env.STASH_INSTANCE_URL === undefined
+            ? (process.env.STASH_PUBLIC_ORIGIN ??
+              process.env.NEXTAUTH_URL ??
+              "")
+            : "")
+    );
+}
+
+async function handler(
+    request: NextRequest,
+    context: { params: Promise<{ nextauth: string[] }> },
+) {
+    const origin = resolveAuthOrigin(
+        await configuredOrigin(),
+        request.url,
+        request.headers.get("host"),
+    );
+    const cookieNames = request.cookies.getAll().map((cookie) => cookie.name);
+    const response: Response = await NextAuth(
+        request,
+        context,
+        authOptionsForOrigin(config, origin, cookieNames),
+    );
+    return origin.startsWith("https://")
+        ? promoteSecureSessionCookies(response, cookieNames)
+        : response;
+}
 export const handlers = {
     GET: handler,
     POST: handler,
 };
 
-export const middleware = withAuth({
-    secret: config.secret,
-    pages: config.pages,
-});
+export async function middleware(request: NextRequest, _event: NextFetchEvent) {
+    const origin = resolveAuthOrigin(
+        await configuredOrigin(),
+        request.url,
+        request.headers.get("host"),
+    );
+    // v4 types require the nextauth field that its custom-middleware branch creates.
+    const response = await withAuth(request as NextRequestWithAuth, {
+        secret: config.secret,
+        pages: config.pages,
+        cookies: {
+            sessionToken: {
+                name: authSessionCookieForRequest(
+                    origin.startsWith("https://"),
+                    request.cookies.getAll().map((cookie) => cookie.name),
+                ),
+            },
+        },
+    });
+    // NextAuth middleware otherwise builds its sign-in URL from the proxy's internal host.
+    const location =
+        response instanceof Response ? response.headers.get("location") : null;
+    if (location && response instanceof Response) {
+        response.headers.set(
+            "location",
+            authMiddlewareRedirect(location, request.url, origin),
+        );
+    }
+    return response;
+}
 
 /**
  * Get the server session
@@ -196,7 +242,31 @@ export const getSession = cache(
             | [NextApiRequest, NextApiResponse]
             | []
     ) => {
-        return getServerSession(...args, config);
+        let origin = await configuredOrigin();
+        const names = args.length
+            ? Object.keys(args[0].cookies)
+            : (await cookies()).getAll().map((cookie) => cookie.name);
+        if (!origin) {
+            const secureName = authSessionCookieName(true);
+            const secure = names.some(
+                (name) =>
+                    name === secureName || name.startsWith(`${secureName}.`),
+            );
+            // Server components have no request URL. Cookie selection uses only
+            // actual cookie names; forwarded scheme/host headers are never trusted.
+            const host = args.length
+                ? args[0].headers.host
+                : (await headers()).get("host");
+            origin = resolveAuthOrigin(
+                "",
+                `${secure ? "https" : "http"}://localhost:3000`,
+                host,
+            );
+        }
+        return getServerSession(
+            ...args,
+            authOptionsForOrigin(config, origin, names),
+        );
     },
 );
 

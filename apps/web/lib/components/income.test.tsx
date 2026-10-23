@@ -16,6 +16,7 @@ import { RentalPaymentDetails } from "../../app/components/income/rental/payment
 import { RentalForm } from "../../app/components/income/rental/rental-form";
 import { AccountField } from "../../app/components/income/shared/account-field";
 import { TargetField } from "../../app/components/income/shared/target-field";
+import { StripeSection } from "../../app/components/income/stripe/section";
 import type {
     Employment,
     IncomeReceipts,
@@ -70,6 +71,7 @@ function incomeState(page = 1): IncomeState {
         stripeConnections: [],
         preferences: {
             startOfWeek: 1,
+            stripeAvailable: true,
             stripeEnabled: false,
             stripeHasKey: false,
         },
@@ -219,6 +221,51 @@ async function submitEmployment() {
 }
 
 describe("Income composition", () => {
+    it("shows administrator-disabled Stripe while keeping cached status and Disconnect available", async () => {
+        const state = incomeState();
+        state.preferences = {
+            ...state.preferences,
+            stripeAvailable: false,
+            stripeEnabled: false,
+            stripeHasKey: true,
+        };
+        state.stripeConnections = [
+            {
+                id: "saved",
+                href: "/income/stripe/saved",
+                remoteId: "acct_saved",
+                name: "Saved Stripe",
+                livemode: true,
+                disabledAt: null,
+                lastSuccessAt: null,
+                lastErrorCode: null,
+                failureCount: 0,
+                nextSyncAt: "2026-10-02T12:00:00Z",
+                syncing: false,
+            },
+        ];
+        await act(async () =>
+            root.render(<StripeSection state={state} heading="Stripe" />),
+        );
+        expect(container.textContent).toContain(
+            "Stripe is disabled by the administrator",
+        );
+        expect(container.textContent).toContain("Saved Stripe");
+        expect(container.textContent).toContain("Disabled");
+        expect(container.textContent).not.toContain("Manage key");
+        expect(button("Refresh").disabled).toBe(true);
+        expect(button("Disconnect").disabled).toBe(false);
+        await act(async () => button("Disconnect").click());
+        const submit = document.querySelector<HTMLButtonElement>(
+            '[role="dialog"] button[type="submit"]',
+        );
+        expect(submit).not.toBeNull();
+        await act(async () => submit?.click());
+        expect(hooks.save).toHaveBeenCalledWith({
+            action: "disconnect",
+            connectionId: "saved",
+        });
+    });
     it("marks missing fields on every tab before submitting and clears errors as they are corrected", async () => {
         await act(async () =>
             root.render(<EmploymentForm state={incomeState()} />),
@@ -692,6 +739,9 @@ describe("rental agreement tabs", () => {
     });
 });
 
-vi.mock("@/env", () => ({
-    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test-client-id",
+        instanceName: "Stash",
+    }),
 }));

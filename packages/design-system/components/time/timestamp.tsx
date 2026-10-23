@@ -15,6 +15,7 @@ import {
 } from "../../lib/time/parse";
 import { zoneAbbreviation } from "../../lib/time/zone";
 import { ConversionTooltip } from "./conversion-table";
+import { useDisplayFormats } from "./display-format-provider";
 import { useTimeZone } from "./timezone-provider";
 
 /**
@@ -78,6 +79,7 @@ export const Timestamp = ({
     ...props
 }: TimestampProps) => {
     const { viewerZone, accountZone, canonicalZone, locale } = useTimeZone();
+    const display = useDisplayFormats();
     const parsed = useMemo(() => parseTemporal(value), [value]);
 
     if (!parsed) {
@@ -117,6 +119,7 @@ export const Timestamp = ({
                 preset: resolvedPreset,
                 locale,
                 hasTime: !isCalendarDate,
+                display,
             })}
             {abbreviation ? (
                 <>

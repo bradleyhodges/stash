@@ -6,8 +6,10 @@
         "typecheck": "tsc --noEmit --emitDeclarationOnly false"
     },
     "dependencies": {
+        "@repo/crypto": "workspace:*",
         "@repo/database": "workspace:*",
         "@repo/email": "workspace:*",
+        "@repo/network": "workspace:*",
         "drizzle-orm": "1.0.0-rc.4",
         "server-only": "^0.0.1",
         "web-push": "3.6.7",

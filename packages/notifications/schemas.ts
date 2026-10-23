@@ -1,3 +1,4 @@
+import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { ulidSchema } from "@repo/database/records/identifiers";
 import { z } from "zod/v4";
 
@@ -40,6 +41,10 @@ export const discordUrl = z
         /^https:\/\/discord\.com\/api\/webhooks\/\d{15,22}\/[A-Za-z0-9_-]{30,200}$/,
         "Use a Discord channel webhook URL",
     );
+const discordId = z.union([
+    z.literal(""),
+    z.string().regex(/^\d{15,22}$/, "Use a Discord role or thread ID"),
+]);
 /** Fixed push-provider hosts prevent user-supplied subscription URLs becoming SSRF targets. */
 export const pushEndpoint = z
     .url()
@@ -66,34 +71,19 @@ export const subscriptionSchema = z.strictObject({
 });
 export const settingsSchema = z.strictObject({
     title: z.string().trim().min(1).max(60).default("Stash"),
-    applicationUrl: z
-        .union([
-            z.literal(""),
-            z
-                .url()
-                .max(500)
-                .refine((value) => {
-                    const url = new URL(value);
-                    return (
-                        (url.protocol === "https:" ||
-                            (url.protocol === "http:" &&
-                                (url.hostname === "localhost" ||
-                                    url.hostname.endsWith(".localhost")))) &&
-                        !url.username &&
-                        !url.password &&
-                        url.pathname === "/" &&
-                        !url.search &&
-                        !url.hash
-                    );
-                }, "Use the application's HTTPS origin without a path"),
-        ])
-        .default(""),
+    applicationUrl: instanceConfigFields.shape.instance_url,
     timezone: timezone.default("Australia/Perth"),
+    digestEnabled: z.boolean().default(false),
     digestDay: z.number().int().min(1).max(28).default(2),
     digestHour: z.number().int().min(0).max(23).default(9),
     emailEnabled: z.boolean().default(false),
     pushEnabled: z.boolean().default(false),
     discordEnabled: z.boolean().default(false),
+    discordUsername: z.string().trim().max(80).default(""),
+    discordAvatarUrl: instanceConfigFields.shape.notify_discord_bot_avatar_url,
+    discordUseMentions: z.boolean().default(false),
+    discordRoleId: discordId.default(""),
+    discordThreadId: discordId.default(""),
     smsEnabled: z.boolean().default(false),
     emailFrom: z.union([z.literal(""), z.email().max(254)]).default(""),
     twilioAccountSid: z

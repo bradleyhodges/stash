@@ -1,3 +1,4 @@
+import { Timestamp } from "@repo/design-system/components/time";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import { DeliveryHistory } from "../shared/delivery-history";
@@ -31,11 +32,14 @@ export function ActivityPanel({
                         <div>
                             <p className="text-kumo-subtle text-sm">Finished</p>
                             <p className="mt-1 text-sm">
-                                {state.job?.last_finished_at
-                                    ? new Date(
-                                          state.job.last_finished_at,
-                                      ).toLocaleString()
-                                    : "No completed run yet"}
+                                {state.job?.last_finished_at ? (
+                                    <Timestamp
+                                        value={state.job.last_finished_at}
+                                        preset="dateTimeSeconds"
+                                    />
+                                ) : (
+                                    "No completed run yet"
+                                )}
                             </p>
                         </div>
                         <div>
@@ -79,11 +83,11 @@ export function ActivityPanel({
                                               ? "User role updated"
                                               : "Application settings updated"}
                                     </span>
-                                    <time className="text-kumo-subtle text-sm">
-                                        {new Date(
-                                            row.created_at,
-                                        ).toLocaleString()}
-                                    </time>
+                                    <Timestamp
+                                        value={row.created_at}
+                                        preset="dateTimeSeconds"
+                                        className="text-kumo-subtle text-sm"
+                                    />
                                 </div>
                             ))
                         ) : (

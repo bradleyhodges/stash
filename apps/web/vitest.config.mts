@@ -6,6 +6,9 @@ export default defineConfig({
     resolve: {
         alias: {
             "@": fileURLToPath(new URL("./", import.meta.url)),
+            "@repo/auth/origin": fileURLToPath(
+                new URL("../../packages/auth/origin.ts", import.meta.url),
+            ),
             "@repo/design-system": fileURLToPath(
                 new URL("../../packages/design-system", import.meta.url),
             ),
@@ -24,8 +27,9 @@ export default defineConfig({
         },
     },
     test: {
+        env: { STASH_ENCRYPTION_KEY: "09".repeat(32) },
         include: [
-            "lib/{wealth,transactions,finance,income,notifications}/*.test.ts",
+            "lib/{wealth,transactions,finance,income,notifications,instance-config}/*.test.ts",
         ],
     },
 });

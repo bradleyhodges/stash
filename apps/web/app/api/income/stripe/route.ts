@@ -1,6 +1,7 @@
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import { user_preferencesInStash } from "@repo/database/drizzle/schema";
+import { getInstanceConfig } from "@repo/database/instance-config";
 import { DomainError } from "@repo/database/query";
 import {
     fromPublicId,
@@ -22,13 +23,14 @@ import {
     isRestrictedKey,
     stripeEncryptionReady,
 } from "@repo/database/stripe/credentials";
+import { configuredFetch } from "@repo/network";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
+    validConfiguredWealthOrigin,
     validWealthCsrf,
-    validWealthOrigin,
     WealthAccessError,
 } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
@@ -55,7 +57,7 @@ export async function POST(request: NextRequest) {
     try {
         const user = await requireWealthUser();
         if (
-            !validWealthOrigin(request) ||
+            !(await validConfiguredWealthOrigin(request)) ||
             !validWealthCsrf(
                 request.cookies.get(CSRF_COOKIE_NAME)?.value,
                 request.headers.get(PORTAL_CSRF_HEADER),
@@ -68,12 +70,19 @@ export async function POST(request: NextRequest) {
                 "Use a restricted Stripe key and a valid connection",
                 400,
             );
-        const db = getDatabase();
         const command = parsed.data;
+        if (
+            command.action !== "disconnect" &&
+            !(await getInstanceConfig()).is_stripe_api_enabled
+        )
+            throw new WealthAccessError(
+                "Stripe is disabled by the administrator",
+                409,
+            );
         if (command.action === "connect") {
             if (!stripeEncryptionReady())
                 throw new WealthAccessError(
-                    "The administrator must configure STASH_INTEGRATION_ENCRYPTION_KEY before connecting Stripe",
+                    "The administrator must configure STASH_ENCRYPTION_KEY before connecting Stripe",
                     503,
                 );
             await authorizeStripeAttempt(user);
@@ -82,7 +91,7 @@ export async function POST(request: NextRequest) {
                 let stored: { stripe_api_key: string | null } | null;
                 try {
                     stored = await queryOne<{ stripe_api_key: string | null }>(
-                        db,
+                        getDatabase(),
                         sql`select stripe_api_key from ${user_preferencesInStash} where "user" = ${user} limit 1`,
                         AbortSignal.timeout(10_000),
                     );
@@ -103,7 +112,7 @@ export async function POST(request: NextRequest) {
                     ? value
                     : decryptStripeKey(value, user);
             }
-            const provider = createStripeReader(key);
+            const provider = createStripeReader(key, configuredFetch);
             const signal = AbortSignal.any([
                 request.signal,
                 AbortSignal.timeout(25_000),

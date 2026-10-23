@@ -69,9 +69,13 @@ and rolls everything back. CI provides a PostgreSQL service for this check.
 
 ## Providers and budgets
 
-Configure `OPENAI_API_KEY`, `BRANDFETCH_API_KEY`, `BRANDFETCH_CLIENT_ID`,
-`SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL` (or `SUPABASE_URL`) and
-`CRON_SECRET` on the API deployment. `MERCHANT_OPENAI_MODEL` defaults to
+Add credentials and enable OpenAI and Brandfetch in Application settings. Deployment
+overrides are `STASH_OPENAI_API_KEY`, `STASH_BRANDFETCH_API_KEY`, and
+`STASH_BRANDFETCH_CLIENT_ID`, with `STASH_IS_OPENAI_API_ENABLED=true` and
+`STASH_IS_BRANDFETCH_API_ENABLED=true`. Disabled providers behave like missing keys:
+their paid stages defer without consuming provider quota, and saved credentials remain.
+The API deployment uses `DATABASE_URL` and `CRON_SECRET`; it does not require
+Supabase service credentials. `MERCHANT_OPENAI_MODEL` defaults to
 `gpt-5.4-mini`, verified against the configured account. No additional SDK or
 production dependency is required.
 

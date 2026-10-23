@@ -1,3 +1,4 @@
+import { getInstanceConfig } from "@repo/database/instance-config";
 import IconBlack from "@repo/design-system/branding/stash/icon@black.svg";
 import IconColour from "@repo/design-system/branding/stash/icon@colour.svg";
 import IconWhite from "@repo/design-system/branding/stash/icon@colour.svg";
@@ -15,16 +16,31 @@ import Image from "next/image";
 import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
 import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
-import { env } from "@/env";
+import { InstanceConfigProvider } from "@/app/context/instance-config";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
 import { HeaderUser } from "./header/user";
 import { SidebarNavigation } from "./sidebar/navigation";
 import { SidebarState } from "./sidebar/sidebar-state";
 
-export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
+export const AuthenticatedLayout = async ({
+    children,
+}: {
+    children: ReactNode;
+}) => {
+    const config = await getInstanceConfig();
+    const isPro = Boolean(config.stash_pro_product_key);
     return (
-        <>
+        <InstanceConfigProvider
+            value={{
+                brandfetchClientId: config.is_brandfetch_api_enabled
+                    ? config.brandfetch_client_id
+                    : "",
+                instanceName: config.instance_name,
+                dateFormat: config.date_format,
+                timeFormat: config.time_format,
+            }}
+        >
             <a href="#main-content" className="skip-link">
                 Skip to main content
             </a>
@@ -51,11 +67,7 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                             <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-kumo-line border-b px-6">
                                 <div className="flex items-center gap-1">
                                     <Image
-                                        src={
-                                            env?.STASH_PRO_PRODUCT_KEY
-                                                ? IconBlack
-                                                : IconColour
-                                        }
+                                        src={isPro ? IconBlack : IconColour}
                                         className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
                                         aria-hidden={true}
                                         alt=""
@@ -79,7 +91,7 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                                         aria-hidden={true}
                                     />
 
-                                    {env?.STASH_PRO_PRODUCT_KEY && (
+                                    {isPro && (
                                         <Image
                                             src={ProBadgeColour}
                                             className="pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 select-none drop-shadow-md drop-shadow-primary/20"
@@ -146,6 +158,6 @@ export const AuthenticatedLayout = ({ children }: { children: ReactNode }) => {
                     <SidebarState />
                 </SidebarProvider>
             </BreadcrumbProvider>
-        </>
+        </InstanceConfigProvider>
     );
 };

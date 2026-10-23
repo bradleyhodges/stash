@@ -1,6 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { getInstanceConfig } from "@repo/database/instance-config";
 import { redbarkCommand } from "@repo/database/redbark/commands";
+import { configuredFetch } from "@repo/network";
 import { captureSentryException } from "@repo/observability/error";
 import { RedbarkClient } from "@repo/redbark";
 import { z } from "zod";
@@ -25,7 +27,6 @@ const configSchema = z.object({
             );
         })
         .default("https://api.redbark.com/v2"),
-    DATABASE_URL: z.string().min(1),
 });
 
 /** Lazy configuration allows builds and unrelated routes to work before cron provisioning. */
@@ -33,10 +34,13 @@ export function consumerRoute(request: Request, enqueue: boolean) {
     return handle(request, enqueue, {
         secret: process.env.CRON_SECRET,
         async run(enqueue, signal) {
+            const instance = await getInstanceConfig();
+            if (!instance.redbark_api_key) {
+                return { status: "complete", skippedReason: "not_configured" };
+            }
             const parsed = configSchema.safeParse({
-                REDBARK_API_KEY: process.env.REDBARK_API_KEY,
+                REDBARK_API_KEY: instance.redbark_api_key,
                 REDBARK_API_BASE_URL: process.env.REDBARK_API_BASE_URL,
-                DATABASE_URL: process.env.DATABASE_URL,
             });
             if (!parsed.success)
                 throw new ConsumerError("invalid_configuration");
@@ -44,8 +48,9 @@ export function consumerRoute(request: Request, enqueue: boolean) {
             const client = new RedbarkClient({
                 apiKey: config.REDBARK_API_KEY,
                 baseUrl: config.REDBARK_API_BASE_URL,
-                timeoutMs: 30_000,
+                timeoutMs: instance.is_network_api_request_timeout_secs * 1000,
                 maxRetries: 0,
+                fetch: configuredFetch,
             });
             return consume({
                 client,

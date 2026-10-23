@@ -81,6 +81,7 @@ describe("direct financial record lookup", () => {
             ...collections,
             preferences: {
                 startOfWeek: 1,
+                stripeAvailable: true,
                 stripeEnabled: false,
                 stripeHasKey: false,
             },

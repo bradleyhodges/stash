@@ -11,6 +11,7 @@
 .git
 .github
 .codex
+.superpowers
 .codex*
 **/.codex*
 .agents

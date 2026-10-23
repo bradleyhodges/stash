@@ -25,6 +25,7 @@
         "@maskito/react": "^5.6.0",
         "@repo/auth": "workspace:*",
         "@repo/database": "workspace:*",
+        "@repo/network": "workspace:*",
         "@repo/design-system": "workspace:*",
         "@repo/email": "workspace:*",
         "@repo/next-config": "workspace:*",

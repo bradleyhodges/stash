@@ -9,7 +9,9 @@ export const keys = () =>
                 .refine(
                     (value) => /^postgres(?:ql)?:\/\//.test(value),
                     "Use a PostgreSQL connection URL",
-                ),
+                )
+                .optional(),
+            STASH_DATABASE_URL_FILE: z.string().min(1).optional(),
             DATABASE_SSL: z.enum(["true", "false"]).optional(),
             DATABASE_SSL_CA: z.string().optional(),
             STASH_STORAGE_DIR: z.string().min(1).optional(),
@@ -17,6 +19,7 @@ export const keys = () =>
         client: {},
         runtimeEnv: {
             DATABASE_URL: process.env.DATABASE_URL,
+            STASH_DATABASE_URL_FILE: process.env.STASH_DATABASE_URL_FILE,
             DATABASE_SSL: process.env.DATABASE_SSL,
             DATABASE_SSL_CA: process.env.DATABASE_SSL_CA,
             STASH_STORAGE_DIR: process.env.STASH_STORAGE_DIR,

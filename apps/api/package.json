@@ -12,13 +12,14 @@
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false",
         "test:redbark": "node --conditions=react-server --test tests/redbark/*.test.mjs",
-        "test:stripe": "node --conditions=react-server --test tests/stripe/*.test.mjs",
+        "test:stripe": "pnpm --filter @repo/database exec tsx --conditions=react-server --test ../../apps/api/tests/stripe/*.test.mjs",
         "test:metals": "pnpm --filter @repo/database exec tsx --experimental-test-module-mocks --conditions=react-server --test ../../apps/api/tests/metals/*.test.mjs",
         "typecheck:redbark": "tsc --project tsconfig.redbark.json --noEmit"
     },
     "dependencies": {
         "@repo/auth": "workspace:*",
         "@repo/database": "workspace:*",
+        "@repo/network": "workspace:*",
         "@repo/design-system": "workspace:*",
         "@repo/next-config": "workspace:*",
         "@repo/notifications": "workspace:*",

@@ -1,3 +1,5 @@
+import { Timestamp } from "@repo/design-system/components/time";
+
 interface DeliveryRow {
     id: string;
     channel: string;
@@ -74,7 +76,10 @@ export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
                                 )}
                             </td>
                             <td className="py-3 text-kumo-subtle text-sm">
-                                {new Date(row.created_at).toLocaleString()}
+                                <Timestamp
+                                    value={row.created_at}
+                                    preset="dateTimeSeconds"
+                                />
                             </td>
                         </tr>
                     ))}

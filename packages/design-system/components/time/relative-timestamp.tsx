@@ -4,7 +4,11 @@ import { cn } from "cnfast";
 import { type ComponentProps, type ReactNode, useMemo } from "react";
 import type { ConversionContext } from "../../lib/time/conversion";
 import { describeElapsed } from "../../lib/time/elapsed";
-import { civilPartsAt, formatTimestamp } from "../../lib/time/format";
+import {
+    civilPartsAt,
+    formatTimestamp,
+    type TimestampDisplayFormats,
+} from "../../lib/time/format";
 import {
     parseTemporal,
     type TemporalInput,
@@ -12,6 +16,7 @@ import {
 } from "../../lib/time/parse";
 import { type CivilDateTime, civilDayNumber } from "../../lib/time/zone";
 import { ConversionTooltip } from "./conversion-table";
+import { useDisplayFormats } from "./display-format-provider";
 import { useTimeZone } from "./timezone-provider";
 import { type TickingLabel, useTickingLabel } from "./use-ticking-label";
 
@@ -65,6 +70,7 @@ const describeFine = (
     now: number,
     zone: string,
     locale: string,
+    display?: TimestampDisplayFormats,
 ): Label => {
     // Clock skew between a server-rendered timestamp and the browser can put the
     // timestamp in the future, which would otherwise count upwards forever.
@@ -83,6 +89,7 @@ const describeFine = (
                     target,
                     preset: "time",
                     locale,
+                    display,
                 }),
                 prefix: "Today, at ",
                 suffix: "",
@@ -98,6 +105,7 @@ const describeFine = (
                 target,
                 preset: "dateTime",
                 locale,
+                display,
             }),
             prefix: "",
             suffix: "",
@@ -173,6 +181,7 @@ export const RelativeTimestamp = ({
     ...props
 }: RelativeTimestampProps) => {
     const { viewerZone, accountZone, canonicalZone, locale } = useTimeZone();
+    const display = useDisplayFormats();
     const parsed = useMemo(() => parseTemporal(value), [value]);
 
     // A date with no time of day names a calendar day, not a moment, so it is read
@@ -189,8 +198,8 @@ export const RelativeTimestamp = ({
 
         return precision === "coarse"
             ? describeCoarse(epochMs, now, locale)
-            : describeFine(epochMs, now, displayZone, locale);
-    }, `${epochMs}|${displayZone}|${locale}|${precision}`);
+            : describeFine(epochMs, now, displayZone, locale, display);
+    }, `${epochMs}|${displayZone}|${locale}|${precision}|${display?.dateFormat}|${display?.timeFormat}`);
 
     if (!parsed) {
         return <>{fallback}</>;

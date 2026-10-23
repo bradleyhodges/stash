@@ -83,12 +83,10 @@ const resolveResponse = (
             location
         ) {
             const redirect = new URL(location, request.url);
-            if (
-                redirect.origin === request.nextUrl.origin &&
-                redirect.pathname === "/auth"
-            ) {
+            if (redirect.pathname === "/auth") {
                 // Fetch follows sign-in redirects to HTML, hiding the loss of access
-                // from clients that retain cached data after transient failures.
+                // from clients after transient failures. A configured public origin
+                // can differ from the reverse proxy's internal request origin.
                 const response = NextResponse.json(
                     { error: "Sign in to continue" },
                     { status: 401 },

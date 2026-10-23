@@ -7,17 +7,16 @@ import {
     finishDeliveryInTransaction,
 } from "../../notifications/repository/delivery";
 import { buildDigest } from "../../notifications/repository/digest";
-import {
-    adminInTransaction,
-    userInTransaction,
-} from "../../notifications/repository/settings";
-import { preferencesSchema, settingsSchema } from "../../notifications/schemas";
+import { preferencesSchema } from "../../notifications/schemas";
 import { ulidSchema } from "../records/identifiers";
 import { inTransaction, requireRow, transactionClient } from "../transaction";
 
 /** Read-only response contracts followed by isolated, rolled-back permission and queue checks. */
 async function main() {
     process.loadEnvFile("../../apps/web/.env");
+    const { adminInTransaction, userInTransaction } = await import(
+        "../../notifications/repository/settings"
+    );
     const db = transactionClient();
     try {
         const users = await db<
@@ -58,13 +57,12 @@ async function main() {
                 const settings = requireRow(
                     await sql<
                         { version: number }[]
-                    >`select version from stash.application_settings where id`,
+                    >`select version from stash.instance_config where singleton`,
                 );
                 const change = {
                     action: "settings" as const,
                     version: settings.version,
-                    config: settingsSchema.parse({}),
-                    secrets: {},
+                    values: { instance_name: "Notification verification" },
                 };
                 await adminInTransaction(sql, user, change);
                 await assert.rejects(
@@ -229,7 +227,7 @@ async function main() {
                 );
                 const tables = [
                     "user_role",
-                    "application_settings",
+                    "instance_config",
                     "application_audit",
                     "notification_preference",
                     "push_subscription",

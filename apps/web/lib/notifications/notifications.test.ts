@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.hoisted(() => {
+    process.env.STASH_ENCRYPTION_KEY = "09".repeat(32);
+});
 
 import { renderNotification } from "@repo/email/notification";
 import {
@@ -150,13 +153,12 @@ describe("notification privacy and validation", () => {
         ).toBe(false);
     });
     it("binds encrypted credentials to the provider and owner and detects tampering", () => {
-        const key = Buffer.alloc(32, 9).toString("base64");
-        const sealed = seal("private-token", "discord:alice", key);
+        const sealed = seal("private-token", "discord:alice");
         expect(sealed).not.toContain("private-token");
-        expect(unseal(sealed, "discord:alice", key)).toBe("private-token");
-        expect(() => unseal(sealed, "discord:bob", key)).toThrow();
+        expect(unseal(sealed, "discord:alice")).toBe("private-token");
+        expect(() => unseal(sealed, "discord:bob")).toThrow();
         expect(() =>
-            unseal(`${sealed.slice(0, -4)}AAAA`, "discord:alice", key),
+            unseal(`${sealed.slice(0, -4)}AAAA`, "discord:alice"),
         ).toThrow();
     });
 });

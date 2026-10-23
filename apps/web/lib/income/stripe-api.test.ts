@@ -6,12 +6,20 @@ const mocks = vi.hoisted(() => ({
     sync: vi.fn(),
     disconnect: vi.fn(),
     db: vi.fn(),
+    config: vi.fn(),
+    authorize: vi.fn(),
+    connect: vi.fn(),
+    fetch: vi.fn(),
+}));
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: mocks.config,
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@repo/network", () => ({ configuredFetch: mocks.fetch }));
 vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: mocks.db }));
 vi.mock("@repo/database/stripe/connections", () => ({
-    authorizeStripeAttempt: vi.fn(),
-    connectStripe: vi.fn(),
+    authorizeStripeAttempt: mocks.authorize,
+    connectStripe: mocks.connect,
     requestStripeSync: mocks.sync,
     disconnectStripe: mocks.disconnect,
 }));
@@ -24,7 +32,7 @@ import { POST } from "../../app/api/income/stripe/route";
 
 const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const token = "a".repeat(128);
-const request = (connectionId: string, action = "sync") =>
+const commandRequest = (command: Record<string, string>) =>
     new NextRequest("https://stash.test/api/income/stripe", {
         method: "POST",
         headers: {
@@ -33,11 +41,55 @@ const request = (connectionId: string, action = "sync") =>
             "x-portal-csrf-token": token,
             Origin: "https://stash.test",
         },
-        body: JSON.stringify({ action, connectionId }),
+        body: JSON.stringify(command),
     });
+const request = (connectionId: string, action = "sync") =>
+    commandRequest({ action, connectionId });
 beforeEach(() => {
     vi.resetAllMocks();
     mocks.owner.mockResolvedValue("auth-owner");
+    mocks.config.mockResolvedValue({
+        instance_url: "",
+        is_stripe_api_enabled: true,
+    });
+});
+it.each(["connect", "sync"])(
+    "disabled Stripe rejects %s before reserving attempts or calling providers",
+    async (action) => {
+        mocks.config.mockResolvedValue({
+            instance_url: "",
+            is_stripe_api_enabled: false,
+        });
+        const response = await POST(
+            action === "connect"
+                ? commandRequest({
+                      action,
+                      key: "rk_test_abcdefghijklmnop0123456789",
+                  })
+                : request(`connection_${id}`),
+        );
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({
+            error: "Stripe is disabled by the administrator",
+        });
+        expect(mocks.db).not.toHaveBeenCalled();
+        expect(mocks.authorize).not.toHaveBeenCalled();
+        expect(mocks.connect).not.toHaveBeenCalled();
+        expect(mocks.sync).not.toHaveBeenCalled();
+        expect(mocks.fetch).not.toHaveBeenCalled();
+    },
+);
+it("allows disconnecting an existing connection while Stripe is disabled", async () => {
+    mocks.config.mockResolvedValue({
+        instance_url: "",
+        is_stripe_api_enabled: false,
+    });
+    expect((await POST(request(`connection_${id}`, "disconnect"))).status).toBe(
+        200,
+    );
+    expect(mocks.disconnect).toHaveBeenCalledWith("auth-owner", id);
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalled();
 });
 
 it.each([

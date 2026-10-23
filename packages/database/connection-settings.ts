@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -18,8 +19,16 @@ function boundedInteger(
 
 /** Validate database configuration without including connection credentials in errors. */
 export function connectionSettings(env: Environment = process.env) {
-    const url = env.DATABASE_URL;
-    if (!url) throw new Error("DATABASE_URL is required");
+    let url = env.DATABASE_URL;
+    if (!url && env.STASH_DATABASE_URL_FILE) {
+        try {
+            url = readFileSync(env.STASH_DATABASE_URL_FILE, "utf8").trim();
+        } catch {
+            throw new Error("The database connection file could not be read");
+        }
+    }
+    if (!url)
+        throw new Error("Configure DATABASE_URL or STASH_DATABASE_URL_FILE");
     let parsed: URL;
     try {
         parsed = new URL(url);

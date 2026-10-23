@@ -60,6 +60,7 @@ it("sorts income options without changing the cached parent accounts", async () 
         stripeConnections: [],
         preferences: {
             startOfWeek: 1,
+            stripeAvailable: true,
             stripeEnabled: false,
             stripeHasKey: false,
         },

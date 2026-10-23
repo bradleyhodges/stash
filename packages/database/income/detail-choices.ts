@@ -66,6 +66,7 @@ export async function readIncomeDetailChoices(
         // These preferences are unused by detail editors; the income page reads the actual settings.
         preferences: {
             startOfWeek: 0,
+            stripeAvailable: false,
             stripeEnabled: false,
             stripeHasKey: false,
         },

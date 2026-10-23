@@ -1,0 +1,231 @@
+import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
+import {
+    type InstanceConfig,
+    type InstanceConfigKey,
+    type InstanceConfigPatch,
+    instanceConfigPatchSchema,
+    isSecretConfigKey,
+} from "@repo/database/instance-config/schema";
+import {
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@repo/design-system/components/dialog";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import Link from "next/link";
+import { useState } from "react";
+import {
+    SettingsRequestError,
+    settingsAccessDenied,
+} from "@/lib/notifications/settings-response";
+import {
+    AppFormProvider,
+    focusFormError,
+    useAppForm,
+} from "../../wealth/forms/form-state";
+import { ConfigField } from "./config-field";
+import {
+    type IntegrationDefinition,
+    integrationFields,
+} from "./integration-definitions";
+
+export function IntegrationDialog({
+    integration,
+    state,
+    busy,
+    encryptionReady,
+    save,
+    reload,
+    close,
+}: {
+    integration: IntegrationDefinition;
+    state: InstanceConfigState;
+    busy: boolean;
+    encryptionReady: boolean;
+    save: (input: InstanceConfigPatch) => Promise<void>;
+    reload: () => Promise<InstanceConfigState>;
+    close: () => void;
+}) {
+    const [snapshot, setSnapshot] = useState(state);
+    const [draft, setDraft] = useState<Partial<InstanceConfig>>({});
+    const [error, setError] = useState("");
+    const [conflict, setConflict] = useState(false);
+    const [reloading, setReloading] = useState(false);
+    const fields = integrationFields(integration);
+    const stale = conflict || snapshot.version !== state.version;
+    const disabled = busy || reloading;
+    const form = useAppForm(() => {
+        const parsed = instanceConfigPatchSchema.safeParse({
+            version: snapshot.version,
+            values: draft,
+        });
+        return parsed.success
+            ? {}
+            : Object.fromEntries(
+                  parsed.error.issues.map((issue) => [
+                      issue.path.slice(1).join("."),
+                      issue.message,
+                  ]),
+              );
+    });
+    function change(
+        key: InstanceConfigKey,
+        value: string | number | boolean | undefined,
+    ) {
+        setDraft((previous) => {
+            const next = { ...previous };
+            if (
+                value === undefined ||
+                (!isSecretConfigKey(key) && value === snapshot.values[key])
+            )
+                delete next[key];
+            else Object.assign(next, { [key]: value });
+            return next;
+        });
+    }
+    async function submit() {
+        if (disabled || stale || !Object.keys(draft).length) return;
+        setError("");
+        try {
+            await save(
+                instanceConfigPatchSchema.parse({
+                    version: snapshot.version,
+                    values: draft,
+                }),
+            );
+            setDraft({});
+            close();
+        } catch (cause) {
+            if (settingsAccessDenied(cause)) {
+                setDraft({});
+                close();
+                return;
+            }
+            setConflict(
+                cause instanceof SettingsRequestError && cause.status === 409,
+            );
+            setError(
+                cause instanceof Error
+                    ? cause.message
+                    : "Credentials could not be saved.",
+            );
+        }
+    }
+    async function refresh() {
+        setReloading(true);
+        setError("");
+        try {
+            const latest = await reload();
+            setSnapshot(latest);
+            setDraft((previous) =>
+                Object.fromEntries(
+                    Object.entries(previous).filter(
+                        ([key]) => !latest.overrides[key as InstanceConfigKey],
+                    ),
+                ),
+            );
+            setConflict(false);
+            form.methods.reset();
+        } catch (cause) {
+            if (settingsAccessDenied(cause)) {
+                setDraft({});
+                close();
+                return;
+            }
+            setError(
+                cause instanceof Error
+                    ? cause.message
+                    : "Settings could not be loaded.",
+            );
+        } finally {
+            setReloading(false);
+        }
+    }
+    return (
+        <AppFormProvider form={form}>
+            <form
+                noValidate
+                className="space-y-5 [&_label_[data-slot=badge]]:text-gray-600"
+                onSubmit={form.methods.handleSubmit(submit, () =>
+                    focusFormError(form),
+                )}
+            >
+                <DialogHeader>
+                    <DialogTitle>Configure {integration.name}</DialogTitle>
+                    <DialogDescription>
+                        {integration.help ??
+                            "Leave a credential blank to keep its saved value. Changes apply to this installation."}
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                    {fields.map((definition) => (
+                        <ConfigField
+                            key={definition.key}
+                            definition={definition}
+                            state={snapshot}
+                            draft={draft}
+                            busy={disabled}
+                            encryptionReady={encryptionReady}
+                            onChange={change}
+                        />
+                    ))}
+                    {integration.id === "stripe" && (
+                        <Link
+                            href="/income"
+                            className="font-medium text-primary underline underline-offset-4"
+                        >
+                            Manage Stripe accounts in Income
+                        </Link>
+                    )}
+                </div>
+                {stale && (
+                    <div className="space-y-2 rounded-lg border border-kumo-line p-3">
+                        <p className="text-sm">
+                            Settings have changed. Load the latest version and
+                            review your draft before saving.
+                        </p>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={disabled}
+                            onClick={refresh}
+                        >
+                            Reload and keep draft
+                        </Button>
+                    </div>
+                )}
+                {error && (
+                    <p
+                        role="alert"
+                        className="text-red-700 text-sm dark:text-red-400"
+                    >
+                        {error}
+                    </p>
+                )}
+                <DialogFooter>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={disabled}
+                        onClick={close}
+                    >
+                        {fields.length ? "Cancel" : "Close"}
+                    </Button>
+                    {fields.length > 0 && (
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            loading={busy}
+                            disabled={
+                                disabled || stale || !Object.keys(draft).length
+                            }
+                        >
+                            Save credentials
+                        </Button>
+                    )}
+                </DialogFooter>
+            </form>
+        </AppFormProvider>
+    );
+}

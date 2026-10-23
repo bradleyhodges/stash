@@ -12,8 +12,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
+    validConfiguredWealthOrigin,
     validWealthCsrf,
-    validWealthOrigin,
     WealthAccessError,
 } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     try {
         const user = await requireWealthUser();
         if (
-            !validWealthOrigin(request) ||
+            !(await validConfiguredWealthOrigin(request)) ||
             !validWealthCsrf(
                 request.cookies.get(CSRF_COOKIE_NAME)?.value,
                 request.headers.get(PORTAL_CSRF_HEADER),

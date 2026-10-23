@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { resolveAuthOrigin } from "@repo/auth/origin";
 import { isPortalCsrfToken } from "../auth/csrf-token";
 
 /** Compare the submitted double-submit token against the actual cookie, never a request header fallback. */
@@ -10,26 +11,44 @@ export const validWealthCsrf = (cookie: unknown, submitted: unknown): boolean =>
 /** Explicit public origin supports reverse proxies without trusting forwarded host headers. */
 export function validWealthOrigin(
     request: Request,
-    configuredOrigin = process.env.STASH_PUBLIC_ORIGIN ??
-        process.env.NEXTAUTH_URL,
+    configuredOrigin?: string,
 ): boolean {
     try {
-        const expected = new URL(configuredOrigin ?? request.url);
-        if (
-            !["https:", "http:"].includes(expected.protocol) ||
-            expected.username ||
-            expected.password
-        )
-            return false;
-        if (
-            configuredOrigin &&
-            (expected.pathname !== "/" || expected.search || expected.hash)
-        )
-            return false;
-        return request.headers.get("origin") === expected.origin;
+        const expected = resolveAuthOrigin(
+            configuredOrigin ?? "",
+            request.url,
+            request.headers.get("host"),
+        );
+        return request.headers.get("origin") === expected;
     } catch {
         return false;
     }
+}
+
+/** Resolve the instance's effective origin lazily for each mutation boundary. */
+export async function validConfiguredWealthOrigin(
+    request: Request,
+): Promise<boolean> {
+    let configured: string;
+    try {
+        const { getInstanceConfig } = await import(
+            "@repo/database/instance-config"
+        );
+        const instance = await getInstanceConfig();
+        configured =
+            instance.instance_url ||
+            (process.env.STASH_INSTANCE_URL === undefined
+                ? (process.env.STASH_PUBLIC_ORIGIN ??
+                  process.env.NEXTAUTH_URL ??
+                  "")
+                : "");
+    } catch {
+        throw new WealthAccessError(
+            "Instance configuration is temporarily unavailable",
+            503,
+        );
+    }
+    return validWealthOrigin(request, configured || undefined);
 }
 
 export class WealthAccessError extends Error {

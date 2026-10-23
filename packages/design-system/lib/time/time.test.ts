@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { conversionTargets, shouldOfferConversion } from "./conversion";
+import {
+    conversionRows,
+    conversionTargets,
+    shouldOfferConversion,
+} from "./conversion";
 import { describeElapsed } from "./elapsed";
 import { formatTimestamp } from "./format";
 import { parseTemporal } from "./parse";
@@ -14,6 +18,69 @@ const PERTH = "Australia/Perth";
 const BRISBANE = "Australia/Brisbane";
 const CHICAGO = "America/Chicago";
 const KOLKATA = "Asia/Kolkata";
+
+describe("instance display formats", () => {
+    const epoch = Date.parse("2026-10-23T10:05:09Z");
+    const target = { zone: PERTH };
+    const display = { dateFormat: "MM/DD/YYYY", timeFormat: "HH:mm" } as const;
+    it("uses selected numeric dates and clocks without changing explicit formats", () => {
+        expect(
+            formatTimestamp(epoch, { target, preset: "date", display }),
+        ).toBe("10/23/2026");
+        expect(
+            formatTimestamp(epoch, {
+                target,
+                preset: "dateTimeSeconds",
+                display,
+            }),
+        ).toBe("10/23/2026, 18:05:09");
+        expect(
+            formatTimestamp(epoch, {
+                target,
+                preset: "time",
+                display: { dateFormat: "DD/MM/YYYY", timeFormat: "h:mm a" },
+            }),
+        ).toBe("6:05 pm");
+        expect(
+            formatTimestamp(epoch, { target, preset: "dateShort", display }),
+        ).toBe("23 Oct 2026");
+        expect(
+            formatTimestamp(epoch, { target, format: "YYYY-MM-DD", display }),
+        ).toBe("2026-10-23");
+        expect(
+            formatTimestamp(epoch, {
+                target,
+                preset: "calendar",
+                display,
+                now: epoch,
+            }),
+        ).toBe("Today, 18:05");
+        expect(formatTimestamp(epoch, { target, preset: "date" })).toBe(
+            "23 October 2026",
+        );
+    });
+    it("keeps time conversion dates and clocks consistent with the selected preferences", () => {
+        const rows = conversionRows(
+            {
+                epochMs: epoch,
+                kind: "instant",
+                sourceOffsetMinutes: 0,
+                viewerZone: PERTH,
+                accountZone: null,
+            },
+            "en-AU",
+            display,
+        );
+        expect(rows.find((row) => row.role === "viewer")).toMatchObject({
+            date: "10/23/2026",
+            time: "18:05:09",
+        });
+        expect(rows.find((row) => row.role === "source")).toMatchObject({
+            date: "10/23/2026",
+            time: "10:05:09",
+        });
+    });
+});
 
 /** Fails loudly rather than propagating a null through an assertion. */
 const parsed = (value: string | number | Date) => {

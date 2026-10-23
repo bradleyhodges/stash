@@ -1,41 +1,30 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { decrypt, encrypt } from "@repo/crypto";
 
-function key(value = process.env.STASH_INTEGRATION_ENCRYPTION_KEY) {
-    if (!value || !/^[A-Za-z0-9+/]{43}=$/.test(value))
-        throw new Error("notification_encryption_unavailable");
-    return Buffer.from(value, "base64");
-}
 export function encryptionReady() {
-    try {
-        key();
-        return true;
-    } catch {
-        return false;
-    }
+    return /^[\dA-Fa-f]{64}$/.test(process.env.STASH_ENCRYPTION_KEY ?? "");
 }
-/** Authenticated purpose binding prevents credentials being moved between providers or owners. */
-export function seal(value: string, purpose: string, secret?: string) {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key(secret), iv);
-    cipher.setAAD(Buffer.from(`stash:notifications:${purpose}`));
-    const bytes = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-    return `v1:${Buffer.concat([iv, cipher.getAuthTag(), bytes]).toString("base64")}`;
-}
-export function unseal(value: string, purpose: string, secret?: string) {
-    if (!value.startsWith("v1:") || value.length > 6000)
-        throw new Error("notification_credential_invalid");
-    const bytes = Buffer.from(value.slice(3), "base64");
-    if (bytes.length < 29) throw new Error("notification_credential_invalid");
-    const cipher = createDecipheriv(
-        "aes-256-gcm",
-        key(secret),
-        bytes.subarray(0, 12),
+/** Authenticate the owner and provider inside the shared encryption envelope. */
+export function seal(value: string, purpose: string) {
+    return encrypt(
+        JSON.stringify({ purpose: `stash:notifications:${purpose}`, value }),
     );
-    cipher.setAAD(Buffer.from(`stash:notifications:${purpose}`));
-    cipher.setAuthTag(bytes.subarray(12, 28));
-    return Buffer.concat([
-        cipher.update(bytes.subarray(28)),
-        cipher.final(),
-    ]).toString("utf8");
+}
+/** Read shared ciphertext; invalid or swapped values fail closed. */
+export function unseal(value: string, purpose: string) {
+    try {
+        const decoded: unknown = JSON.parse(decrypt(value));
+        if (
+            typeof decoded !== "object" ||
+            decoded === null ||
+            !("purpose" in decoded) ||
+            decoded.purpose !== `stash:notifications:${purpose}` ||
+            !("value" in decoded) ||
+            typeof decoded.value !== "string"
+        )
+            throw new Error("Invalid purpose");
+        return decoded.value;
+    } catch {
+        throw new Error("notification_credential_invalid");
+    }
 }

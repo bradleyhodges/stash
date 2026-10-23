@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Timestamp } from "@repo/design-system/components/time";
 import {
     Section,
     SectionContent,
@@ -15,11 +16,6 @@ const levels = {
     info: "Info",
     debug: "Debug",
 } as const;
-
-const timestampFormat = new Intl.DateTimeFormat(undefined, {
-    dateStyle: "short",
-    timeStyle: "medium",
-});
 
 export function LogsPanel() {
     const logs = useApplicationLogs();
@@ -108,14 +104,12 @@ export function LogsPanel() {
                                         <span className="font-medium">
                                             {entry.message}
                                         </span>
-                                        <time
-                                            dateTime={entry.timestamp}
+                                        <Timestamp
+                                            value={entry.timestamp}
+                                            preset="dateTimeSeconds"
+                                            tooltip={false}
                                             className="text-kumo-subtle tabular-nums"
-                                        >
-                                            {timestampFormat.format(
-                                                new Date(entry.timestamp),
-                                            )}
-                                        </time>
+                                        />
                                     </div>
                                     <p className="break-words text-kumo-subtle">
                                         {levels[entry.level]}

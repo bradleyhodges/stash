@@ -115,7 +115,7 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         const selected = (event: EventType) =>
             channels.filter(
                 (channel) =>
-                    enabled(app.config, channel) &&
+                    enabled(app.config, channel, event) &&
                     prefs[channel].includes(event),
             );
         if (!app.config.applicationUrl || local.hour < app.config.digestHour)
@@ -249,7 +249,7 @@ async function deliverOne(signal: AbortSignal, now: Date) {
         const prefs = await preference(row.user, signal);
         const channel = z.enum(channels).parse(row.channel);
         if (
-            !enabled(app.config, channel) ||
+            !enabled(app.config, channel, row.event as EventType | "test") ||
             (row.event !== "test" &&
                 !prefs.config[channel].includes(row.event as EventType))
         ) {
@@ -293,10 +293,7 @@ async function deliverOne(signal: AbortSignal, now: Date) {
                 );
                 if (!user) throw new Error("notification_user_missing");
                 recipient = user?.email ?? "";
-                credential =
-                    secretValue(app.secrets, "resendToken") ||
-                    process.env.RESEND_TOKEN ||
-                    "";
+                credential = secretValue(app.secrets, "resendToken");
             } else if (channel === "sms") {
                 recipient = prefs.config.phone;
                 credential = secretValue(app.secrets, "twilioAuthToken");

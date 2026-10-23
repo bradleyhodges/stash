@@ -7,8 +7,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { AccountSelectField } from "../../app/components/wealth/forms/account-select-field";
 
-vi.mock("@/env", () => ({
-    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test-client-id",
+        instanceName: "Stash",
+    }),
 }));
 
 const accounts = [

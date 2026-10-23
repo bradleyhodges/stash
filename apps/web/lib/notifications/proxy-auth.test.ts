@@ -16,6 +16,19 @@ const event = {} as NextFetchEvent;
 beforeEach(() => auth.mockReset());
 
 describe("proxy authentication responses", () => {
+    it("returns JSON for sign-in redirects to a configured external origin behind a proxy", async () => {
+        auth.mockResolvedValue(
+            NextResponse.redirect(
+                "https://public.example.test/auth?callbackUrl=%2Fapi%2Fincome",
+            ),
+        );
+        const response = await proxy(
+            new NextRequest("http://internal:3000/api/income"),
+            event,
+        );
+        expect(response?.status).toBe(401);
+        expect(response?.headers.get("location")).toBeNull();
+    });
     it("lets only the exact readiness route authenticate its service token", async () => {
         auth.mockResolvedValue(
             NextResponse.redirect("https://stash.test/auth"),

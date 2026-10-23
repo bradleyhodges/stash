@@ -7,13 +7,22 @@ import {
     notification_jobInStash as jobs,
     notification_preferenceInStash as preferences,
     user_roleInStash as rolesTable,
-    application_settingsInStash as settings,
     push_subscriptionInStash as subscriptions,
     userInStash as usersTable,
 } from "@repo/database/drizzle/schema";
+import {
+    getInstanceConfig,
+    getStoredInstanceConfig,
+} from "@repo/database/instance-config";
+import type { InstanceConfig } from "@repo/database/instance-config/schema";
 import { count, desc, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
-import { z } from "zod/v4";
+import type { z } from "zod/v4";
+import {
+    enabled,
+    notificationConfigPatch,
+    notificationSettings,
+} from "./configuration";
 import { NotificationError } from "./errors";
 import { enqueueNotification } from "./repository/delivery";
 import { buildDigest } from "./repository/digest";
@@ -24,10 +33,10 @@ import {
     type Channel,
     type notificationCommand,
     preferencesSchema,
-    settingsSchema,
 } from "./schemas";
-import { encryptionReady, seal, unseal } from "./secrets";
+import { encryptionReady, seal } from "./secrets";
 
+export { enabled } from "./configuration";
 export { NotificationError } from "./errors";
 
 export async function roleFor(userId: string): Promise<"admin" | "user"> {
@@ -46,26 +55,31 @@ export async function requireAdmin(userId: string) {
         throw new NotificationError("Administrator access required", 403);
 }
 export async function configuration(signal?: AbortSignal) {
-    const db = getDatabase();
-    const [row] = await runQuery(
-        db.select().from(settings).where(eq(settings.id, true)).limit(1),
-        signal,
-    );
-    if (!row) throw new Error("notification_settings_missing");
+    signal?.throwIfAborted();
+    const values = await getInstanceConfig();
+    signal?.throwIfAborted();
     return {
-        ...row,
-        config: settingsSchema.parse(row.config),
-        secrets: z.record(z.string(), z.string()).parse(row.secrets),
+        config: notificationSettings(values),
+        secrets: notificationSecrets(values),
     };
 }
-export function enabled(
-    config: z.infer<typeof settingsSchema>,
-    channel: Channel,
-) {
-    return config[`${channel}Enabled`];
+function notificationSecrets(values: InstanceConfig) {
+    return {
+        resendToken: values.notify_email_resend_api_key,
+        twilioAuthToken: values.notify_sms_twilio_auth_token,
+        vapidPrivateKey: values.notify_webpush_vapid_private_key,
+    };
+}
+async function storedConfiguration() {
+    const stored = await getStoredInstanceConfig();
+    return {
+        ...stored,
+        config: notificationSettings(stored.values),
+        secrets: notificationSecrets(stored.values),
+    };
 }
 export function secretValue(secrets: Record<string, string>, name: string) {
-    return secrets[name] ? unseal(secrets[name], `application:${name}`) : "";
+    return secrets[name] ?? "";
 }
 export async function preference(userId: string, signal?: AbortSignal) {
     const db = getDatabase();
@@ -138,13 +152,14 @@ export async function readUserSettings(userId: string) {
         vapidPublicKey: app.config.pushEnabled ? app.config.vapidPublicKey : "",
         digestDay: app.config.digestDay,
         digestHour: app.config.digestHour,
+        digestEnabled: app.config.digestEnabled,
     };
 }
 export async function readAdminSettings(userId: string, page = 1) {
     await requireAdmin(userId);
     const db = getDatabase();
     const [app, people, counts, history, audit, jobRows] = await Promise.all([
-        configuration(),
+        storedConfiguration(),
         runQuery(
             db
                 .select({
@@ -218,7 +233,9 @@ export async function readAdminSettings(userId: string, page = 1) {
         settings: app.config,
         updatedAt: app.updated_at,
         credentials: {
-            resend: !!app.secrets.resendToken || !!process.env.RESEND_TOKEN,
+            resend:
+                !!app.secrets.resendToken ||
+                !!process.env.STASH_NOTIFY_EMAIL_RESEND_API_KEY,
             twilio: !!app.secrets.twilioAuthToken,
             push: !!app.secrets.vapidPrivateKey,
         },
@@ -247,73 +264,38 @@ export async function updateAdminSettings(
         await saveAdmin(userId, input);
         return;
     }
-    const app = await configuration();
-    const secrets = { ...app.secrets };
-    let config = app.config;
+    const app = await storedConfiguration();
+    let values: Partial<InstanceConfig>;
     if (input.action === "generate_push_keys") {
-        if (secrets.vapidPrivateKey)
+        const effective = await getInstanceConfig();
+        if (
+            app.secrets.vapidPrivateKey ||
+            effective.notify_webpush_vapid_private_key
+        )
             throw new NotificationError(
                 "Push keys already exist. Keep them to preserve registered devices",
                 409,
             );
         const keys = webpush.generateVAPIDKeys();
-        secrets.vapidPrivateKey = seal(
-            keys.privateKey,
-            "application:vapidPrivateKey",
-        );
-        config = { ...config, vapidPublicKey: keys.publicKey };
-    } else {
-        config = {
-            ...input.settings,
-            vapidPublicKey: app.config.vapidPublicKey,
+        values = {
+            notify_webpush_vapid_private_key: keys.privateKey,
+            notify_webpush_vapid_public_key: keys.publicKey,
         };
-        for (const name of ["resendToken", "twilioAuthToken"] as const) {
-            const value = input[name];
-            if (value !== undefined) {
-                if (value) secrets[name] = seal(value, `application:${name}`);
-                else delete secrets[name];
-            }
+    } else {
+        values = notificationConfigPatch(input.settings);
+        for (const key of Object.keys(values) as (keyof InstanceConfig)[]) {
+            if (process.env[`STASH_${key.toUpperCase()}`] !== undefined)
+                delete values[key];
         }
-        if (
-            (config.emailEnabled ||
-                config.pushEnabled ||
-                config.discordEnabled ||
-                config.smsEnabled) &&
-            !config.applicationUrl
-        )
-            throw new NotificationError(
-                "Set the application URL before enabling notifications",
-            );
-        if (
-            config.emailEnabled &&
-            (!config.emailFrom ||
-                (!secrets.resendToken && !process.env.RESEND_TOKEN))
-        )
-            throw new NotificationError(
-                "Add a verified sender address and Resend API key",
-            );
-        if (
-            config.pushEnabled &&
-            (!secrets.vapidPrivateKey || !config.vapidSubject)
-        )
-            throw new NotificationError(
-                "Generate push keys and add a contact email first",
-            );
-        if (
-            config.smsEnabled &&
-            (!secrets.twilioAuthToken ||
-                !config.twilioAccountSid ||
-                !config.twilioFrom)
-        )
-            throw new NotificationError(
-                "Add the Twilio account, auth token and sending number",
-            );
+        if (input.resendToken !== undefined)
+            values.notify_email_resend_api_key = input.resendToken;
+        if (input.twilioAuthToken !== undefined)
+            values.notify_sms_twilio_auth_token = input.twilioAuthToken;
     }
     await saveAdmin(userId, {
         action: "settings",
         version: input.action === "settings" ? input.version : app.version,
-        config,
-        secrets,
+        values,
     });
 }
 export async function updateUserSettings(

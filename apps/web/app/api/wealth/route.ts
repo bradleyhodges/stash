@@ -7,8 +7,8 @@ import {
 } from "@/lib/wealth/schemas";
 import {
     readWealthJson,
+    validConfiguredWealthOrigin,
     validWealthCsrf,
-    validWealthOrigin,
     WealthAccessError,
 } from "@/lib/wealth/security";
 import {
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     try {
         const userId = await requireWealthUser();
         if (
-            !validWealthOrigin(request) ||
+            !(await validConfiguredWealthOrigin(request)) ||
             !validWealthCsrf(
                 request.cookies.get(CSRF_COOKIE_NAME)?.value,
                 request.headers.get(PORTAL_CSRF_HEADER),

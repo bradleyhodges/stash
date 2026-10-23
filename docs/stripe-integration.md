@@ -4,9 +4,9 @@ Stash imports Stripe balance history for income attribution. It never creates ch
 
 ## Configure
 
-1. Set `STASH_INTEGRATION_ENCRYPTION_KEY` in both the web and API server environments to the same cryptographically random 32-byte value encoded as base64. Keep it stable and back it up securely alongside database recovery material. It is a server secret, never a `NEXT_PUBLIC_` setting.
+1. Set `STASH_ENCRYPTION_KEY` in both the web and API server environments to the same cryptographically random 32-byte value encoded as 64 hexadecimal characters. Keep it stable and back it up securely alongside database recovery material. It is a server secret, never a `NEXT_PUBLIC_` setting. Existing ciphertext is upgraded using the old `STASH_INTEGRATION_ENCRYPTION_KEY` during the instance configuration migration.
 2. Set a strong `CRON_SECRET` of at least 16 characters on the API server.
-   For a reverse proxy, set `STASH_PUBLIC_ORIGIN` on the web server to the exact public origin (for example, `https://stash.example.com`). It falls back to `NEXTAUTH_URL`, then the request origin. Mutations reject missing or foreign origins and require the browser's submitted CSRF token to match its cookie.
+   For a reverse proxy, set the application URL in Settings or use `STASH_INSTANCE_URL` with the exact public origin (for example, `https://stash.example.com`). Mutations reject missing or foreign origins and require the browser's submitted CSRF token to match its cookie.
 3. In Stripe, create a **restricted** key with **Accounts — Read** and **Balance Transaction Sources — Read**. Leave write permissions disabled. These permissions were verified against Stripe's actual permission errors for the account and expanded balance-history endpoints.
 4. In **Income → Stripe**, choose **Connect Stripe** and enter the restricted key. If a key has already been entered in `user_preferences.stripe_api_key`, leave the input blank to verify that saved key.
 5. Run `GET /cron/stripe` on the API app every five minutes, authenticating with `Authorization: Bearer <CRON_SECRET>`. The checked-in Vercel schedule configures the same path; other hosts must run an equivalent scheduler. Query-string secrets are not accepted.

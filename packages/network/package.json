@@ -1,0 +1,23 @@
+{
+    "name": "@repo/network",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "main": "./index.ts",
+    "types": "./index.ts",
+    "scripts": {
+        "test": "tsx --conditions=react-server --test tests/*.test.ts",
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+    },
+    "dependencies": {
+        "@repo/database": "workspace:*",
+        "server-only": "^0.0.1",
+        "undici": "^6.29.1"
+    },
+    "devDependencies": {
+        "@repo/typescript-config": "workspace:*",
+        "@types/node": "^26.6.5",
+        "tsx": "^4.23.15",
+        "typescript": "^7.0.2"
+    }
+}

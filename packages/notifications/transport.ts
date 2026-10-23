@@ -1,5 +1,6 @@
 import "server-only";
 import { sendNotificationEmail } from "@repo/email/notification";
+import { configuredFetch, withConfiguredHttpsAgent } from "@repo/network";
 import webpush from "web-push";
 import { z } from "zod/v4";
 import { emailProps, type Payload } from "./message";
@@ -7,6 +8,7 @@ import {
     type ApplicationSettings,
     type Channel,
     discordUrl,
+    settingsSchema,
     subscriptionSchema,
 } from "./schemas";
 
@@ -58,10 +60,7 @@ export interface TransportDependencies {
 export async function deliver(
     input: DeliveryInput,
     signal: AbortSignal,
-    deps: TransportDependencies = {
-        request: fetch,
-        push: webpush.sendNotification,
-    },
+    deps?: TransportDependencies,
 ): Promise<DeliveryResult> {
     if (signal.aborted)
         return {
@@ -70,6 +69,7 @@ export async function deliver(
             retrySeconds: 60,
         };
     const combined = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+    const request = deps?.request ?? configuredFetch;
     const { app, payload } = input;
     let response: Response;
     try {
@@ -77,26 +77,34 @@ export async function deliver(
             const subscription = subscriptionSchema.parse(
                 JSON.parse(input.recipient),
             );
-            await deps.push(
-                subscription,
-                JSON.stringify({
-                    title: app.title,
-                    body: payload.body,
-                    path: payload.path,
-                    tag: input.id,
-                }),
-                {
-                    vapidDetails: {
-                        subject: app.vapidSubject,
-                        publicKey: app.vapidPublicKey,
-                        privateKey: input.pushPrivateKey ?? "",
-                    },
-                    timeout: 10_000,
-                    TTL: 3600,
-                    urgency: "normal",
-                    topic: input.id.replaceAll("-", "").slice(0, 32),
+            const body = JSON.stringify({
+                title: app.title,
+                body: payload.body,
+                path: payload.path,
+                tag: input.id,
+            });
+            const options: webpush.RequestOptions = {
+                vapidDetails: {
+                    subject: app.vapidSubject,
+                    publicKey: app.vapidPublicKey,
+                    privateKey: input.pushPrivateKey ?? "",
                 },
-            );
+                timeout: 10_000,
+                TTL: 3600,
+                urgency: "normal",
+                topic: input.id.replaceAll("-", "").slice(0, 32),
+            };
+            if (deps) await deps.push(subscription, body, options);
+            else
+                await withConfiguredHttpsAgent(
+                    ({ agent, timeout }) =>
+                        webpush.sendNotification(subscription, body, {
+                            ...options,
+                            agent,
+                            timeout,
+                        }),
+                    combined,
+                );
             return { status: "accepted" };
         }
         if (input.channel === "email") {
@@ -112,25 +120,41 @@ export async function deliver(
                     props: emailProps(app, payload),
                     signal: combined,
                 },
-                deps.request,
+                request,
             );
         } else if (input.channel === "discord") {
-            const url = discordUrl.parse(input.recipient);
-            response = await deps.request(`${url}?wait=true`, {
+            const discord = settingsSchema.parse(app);
+            const url = new URL(discordUrl.parse(input.recipient));
+            url.searchParams.set("wait", "true");
+            if (discord.discordThreadId)
+                url.searchParams.set("thread_id", discord.discordThreadId);
+            const role = discord.discordUseMentions
+                ? discord.discordRoleId
+                : "";
+            response = await request(url.href, {
                 method: "POST",
                 redirect: "error",
                 signal: combined,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    username: app.title.slice(0, 80),
-                    content: `${payload.title}\n${payload.body}\n${new URL(payload.path, app.applicationUrl).href}`,
-                    allowed_mentions: { parse: [] },
+                    username: discord.discordUsername || app.title,
+                    ...(discord.discordAvatarUrl
+                        ? { avatar_url: discord.discordAvatarUrl }
+                        : {}),
+                    content:
+                        `${role ? `<@&${role}>\n` : ""}${payload.title}\n${payload.body}\n${new URL(payload.path, app.applicationUrl).href}`.slice(
+                            0,
+                            2000,
+                        ),
+                    allowed_mentions: role
+                        ? { parse: [], roles: [role] }
+                        : { parse: [] },
                 }),
             });
         } else {
             if (!/^\+[1-9]\d{7,14}$/.test(input.recipient))
                 return { status: "failed", code: "phone_number_missing" };
-            response = await deps.request(
+            response = await request(
                 `https://api.twilio.com/2010-04-01/Accounts/${app.twilioAccountSid}/Messages.json`,
                 {
                     method: "POST",

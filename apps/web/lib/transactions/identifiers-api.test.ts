@@ -1,3 +1,7 @@
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => ({ instance_url: "" }),
+}));
+
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "../auth/csrf-token";
@@ -125,18 +129,19 @@ describe("transaction and matching identifier HTTP boundaries", () => {
                 },
             ],
         },
-    ])("rejects invalid saved payment lookups before database access", async ({
-        transactionIds,
-    }) => {
-        const response = await matching.POST(
-            post("budget/matching", {
-                action: "payments.read",
-                transactionIds,
-            }),
-        );
-        expect(response.status).toBe(400);
-        expect(mocks.matchingWrite).not.toHaveBeenCalled();
-    });
+    ])(
+        "rejects invalid saved payment lookups before database access",
+        async ({ transactionIds }) => {
+            const response = await matching.POST(
+                post("budget/matching", {
+                    action: "payments.read",
+                    transactionIds,
+                }),
+            );
+            expect(response.status).toBe(400);
+            expect(mocks.matchingWrite).not.toHaveBeenCalled();
+        },
+    );
     it("decodes query IDs under the session owner and encodes returned account choices", async () => {
         const request = new NextRequest(
             `https://stash.test/api/transactions?accounts=account_${raw}&user=foreign`,
@@ -155,19 +160,18 @@ describe("transaction and matching identifier HTTP boundaries", () => {
         });
         expect(response.headers.get("cache-control")).toBe("private, no-store");
     });
-    it.each([
-        raw,
-        `connection_${raw}`,
-        "account_invalid",
-    ])("rejects non-account query IDs %s before lookup", async (value) => {
-        const response = await transactions.GET(
-            new NextRequest(
-                `https://stash.test/api/transactions?account=${value}`,
-            ),
-        );
-        expect(response.status).toBe(400);
-        expect(mocks.read).not.toHaveBeenCalled();
-    });
+    it.each([raw, `connection_${raw}`, "account_invalid"])(
+        "rejects non-account query IDs %s before lookup",
+        async (value) => {
+            const response = await transactions.GET(
+                new NextRequest(
+                    `https://stash.test/api/transactions?account=${value}`,
+                ),
+            );
+            expect(response.status).toBe(400);
+            expect(mocks.read).not.toHaveBeenCalled();
+        },
+    );
     it("decodes the complete transaction identity for an owned mutation", async () => {
         const response = await transactions.POST(
             post("transactions", {
@@ -199,12 +203,15 @@ describe("transaction and matching identifier HTTP boundaries", () => {
         { action: "rule.save" },
         { action: "rule.delete", id: raw },
         { action: "rule.delete", id: `matching_rule_${raw}` },
-    ])("rejects malformed transaction commands %j without write access", async (body) => {
-        expect(
-            (await transactions.POST(post("transactions", body))).status,
-        ).toBe(400);
-        expect(mocks.write).not.toHaveBeenCalled();
-    });
+    ])(
+        "rejects malformed transaction commands %j without write access",
+        async (body) => {
+            expect(
+                (await transactions.POST(post("transactions", body))).status,
+            ).toBe(400);
+            expect(mocks.write).not.toHaveBeenCalled();
+        },
+    );
     it("decodes matching identities and encodes suggested merchant IDs", async () => {
         mocks.matchingWrite.mockResolvedValue({
             currency: "AUD",
@@ -255,10 +262,13 @@ describe("transaction and matching identifier HTTP boundaries", () => {
                 },
             ],
         },
-    ])("rejects malformed matching commands %j before database access", async (body) => {
-        expect(
-            (await matching.POST(post("budget/matching", body))).status,
-        ).toBe(400);
-        expect(mocks.matchingWrite).not.toHaveBeenCalled();
-    });
+    ])(
+        "rejects malformed matching commands %j before database access",
+        async (body) => {
+            expect(
+                (await matching.POST(post("budget/matching", body))).status,
+            ).toBe(400);
+            expect(mocks.matchingWrite).not.toHaveBeenCalled();
+        },
+    );
 });

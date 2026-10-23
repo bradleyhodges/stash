@@ -1,4 +1,5 @@
 import "server-only";
+import { instanceConfigFields } from "../../instance-config/schema";
 import { DomainError } from "../../query";
 import { requireRow, type Transaction } from "../../transaction";
 import { wealthToday } from "../reporting-date";
@@ -11,10 +12,14 @@ export async function lockMetalValuations(sql: Transaction) {
 
 /** One instance currency is shared by all provider requests and all metal holdings. */
 export async function instanceCurrency(sql: Transaction): Promise<string> {
+    if (process.env.STASH_CURRENCY !== undefined)
+        return instanceConfigFields.shape.currency.parse(
+            process.env.STASH_CURRENCY,
+        );
     return requireRow(
         await sql<
             { currency: string }[]
-        >`select currency from stash.instance_settings where singleton`,
+        >`select currency from stash.instance_config where singleton`,
     ).currency;
 }
 

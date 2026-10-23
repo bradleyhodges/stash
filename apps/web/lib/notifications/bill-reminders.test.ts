@@ -246,6 +246,7 @@ function settings(
         config: settingsSchema.parse({
             applicationUrl: "https://stash.example.com",
             emailEnabled: true,
+            digestEnabled: true,
             ...app,
         }),
         secrets: {},
@@ -300,6 +301,43 @@ beforeEach(() => {
 });
 
 describe("upcoming payment scheduling", () => {
+    it("disabling the digest suppresses monthly work while preserving upcoming bills", async () => {
+        schedule(
+            { email: ["bill_due", "monthly_digest"] },
+            { digestEnabled: false },
+        );
+        mocks.readBudgetPlan.mockResolvedValue({
+            entries: [entry({ notifyUpcomingPayments: true })],
+        });
+        await runNotifications(signal(), now);
+        expect(mocks.enqueueNotification).toHaveBeenCalledOnce();
+        expect(mocks.enqueueNotification).toHaveBeenCalledWith(
+            expect.objectContaining({ event: "bill_due" }),
+        );
+    });
+    it("cancels a previously queued digest after the global switch is turned off", async () => {
+        settings({ email: ["monthly_digest"] }, { digestEnabled: false });
+        mocks.claimDelivery.mockResolvedValueOnce({
+            id: "digest",
+            user: "owner",
+            channel: "email",
+            event: "monthly_digest",
+            dedupe_key: "digest:2026-09-01",
+            payload: {},
+            device_id: null,
+            lease_token: "lease",
+            attempts: 1,
+        });
+        await runNotifications(signal(), now);
+        expect(mocks.deliver).not.toHaveBeenCalled();
+        expect(mocks.finishDelivery).toHaveBeenCalledWith(
+            expect.objectContaining({
+                id: "digest",
+                status: "cancelled",
+                code: "notifications_disabled",
+            }),
+        );
+    });
     it.each([undefined, false])(
         "requires explicit opt-in, including legacy items (%s)",
         async (notifyUpcomingPayments) => {

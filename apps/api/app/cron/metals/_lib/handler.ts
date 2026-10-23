@@ -4,6 +4,7 @@ import { createGoldApiReader, type ReadMetalPrice } from "./provider.ts";
 interface MetalsCronDependencies {
     secret: string | undefined;
     apiKey: string | undefined;
+    readApiKey?: () => Promise<string>;
     syncPrices: (options: {
         signal: AbortSignal;
         readPrice: ReadMetalPrice;
@@ -24,7 +25,10 @@ export function handleMetalsRequest(
         failureMessage:
             "Precious metal prices failed; inspect precious_metal_request",
         async run(_enqueue, signal) {
-            if (!deps.apiKey?.trim())
+            const apiKey = deps.readApiKey
+                ? await deps.readApiKey()
+                : deps.apiKey;
+            if (!apiKey?.trim())
                 return {
                     updated: 0,
                     failed: 0,
@@ -34,7 +38,7 @@ export function handleMetalsRequest(
                 };
             return deps.syncPrices({
                 signal,
-                readPrice: createGoldApiReader(deps.apiKey, deps.fetcher),
+                readPrice: createGoldApiReader(apiKey, deps.fetcher),
             });
         },
         report: deps.report,

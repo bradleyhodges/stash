@@ -1,4 +1,8 @@
-import { formatTimestamp, type ZoneTarget } from "./format";
+import {
+    formatTimestamp,
+    type TimestampDisplayFormats,
+    type ZoneTarget,
+} from "./format";
 import type { TemporalKind } from "./parse";
 import {
     CANONICAL_ZONE,
@@ -123,6 +127,7 @@ export const shouldOfferConversion = (context: ConversionContext): boolean =>
 export const conversionRows = (
     context: ConversionContext,
     locale: string = DEFAULT_LOCALE,
+    display?: TimestampDisplayFormats,
 ): ConversionRow[] =>
     conversionTargets(context).map((entry) => ({
         role: entry.role,
@@ -138,10 +143,12 @@ export const conversionRows = (
                       target: entry.target,
                       preset: "timeSeconds",
                       locale,
+                      display,
                   }),
         date: formatTimestamp(context.epochMs, {
             target: entry.target,
-            preset: "dateShort",
+            preset: display ? "date" : "dateShort",
             locale,
+            display,
         }),
     }));

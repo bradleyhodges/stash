@@ -35,18 +35,28 @@ export function StripeSection({
                     </InfoPopover>
                 </SectionTitle>
 
-                <StripeConnectionDialog
-                    hasKey={state.preferences.stripeHasKey}
-                />
+                {state.preferences.stripeAvailable && (
+                    <StripeConnectionDialog
+                        hasKey={state.preferences.stripeHasKey}
+                    />
+                )}
             </SectionHeader>
 
             <SectionContent>
-                {!state.stripeConnections.length ? (
+                {!state.preferences.stripeAvailable && (
                     <Notice>
-                        {state.preferences.stripeHasKey
-                            ? "Your saved key is ready to verify. Use Manage key to connect and begin importing."
-                            : "Connect a Stripe account to bring its payment history into Stash."}
+                        Stripe is disabled by the administrator. Your saved
+                        connection and cached payments remain available.
                     </Notice>
+                )}
+                {!state.stripeConnections.length ? (
+                    state.preferences.stripeAvailable && (
+                        <Notice>
+                            {state.preferences.stripeHasKey
+                                ? "Your saved key is ready to verify. Use Manage key to connect and begin importing."
+                                : "Connect a Stripe account to bring its payment history into Stash."}
+                        </Notice>
+                    )
                 ) : (
                     <div className="divide-y divide-kumo-line">
                         {state.stripeConnections.map((row) => (
@@ -54,6 +64,7 @@ export function StripeSection({
                                 key={row.id}
                                 row={row}
                                 enabled={state.preferences.stripeEnabled}
+                                available={state.preferences.stripeAvailable}
                             />
                         ))}
                     </div>

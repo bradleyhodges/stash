@@ -5,14 +5,37 @@ import { useIncomeCommand } from "@/lib/income/client";
 import type { IncomeState } from "@/lib/income/types";
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { Status } from "../../wealth/shared/status";
+
+function connectionStatus(
+    row: IncomeState["stripeConnections"][number],
+    enabled: boolean,
+    available: boolean,
+): { label: string; tone: "neutral" | "good" | "warning" } {
+    if (!available) return { label: "Disabled", tone: "neutral" };
+    if (row.disabledAt || !enabled)
+        return { label: "Disconnected", tone: "neutral" };
+    if (row.lastErrorCode)
+        return {
+            label: "Needs attention. Retry or check the key permissions.",
+            tone: "warning",
+        };
+    return {
+        label: row.syncing ? "Import in progress" : "Connected",
+        tone: "good",
+    };
+}
+
 export function StripeConnectionRow({
     row,
     enabled,
+    available,
 }: {
     row: IncomeState["stripeConnections"][number];
     enabled: boolean;
+    available: boolean;
 }) {
     const save = useIncomeCommand();
+    const status = connectionStatus(row, enabled, available);
     return (
         <div
             key={row.id}
@@ -39,23 +62,7 @@ export function StripeConnectionRow({
                     )}
                 </div>
                 <div className="mt-2">
-                    <Status
-                        tone={
-                            row.lastErrorCode
-                                ? "warning"
-                                : row.disabledAt
-                                  ? "neutral"
-                                  : "good"
-                        }
-                    >
-                        {row.disabledAt || !enabled
-                            ? "Disconnected"
-                            : row.lastErrorCode
-                              ? "Needs attention — retry or check the key permissions"
-                              : row.syncing
-                                ? "Import in progress"
-                                : "Connected"}
-                    </Status>
+                    <Status tone={status.tone}>{status.label}</Status>
                 </div>
             </div>
             <div className="flex gap-2">

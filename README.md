@@ -34,7 +34,7 @@ pnpm --filter @repo/database db:migrate
 
 Set server-only `DATABASE_URL` in `packages/database/.env`, `apps/web/.env` and `apps/api/.env`. Use `MIGRATION_DATABASE_URL` for an elevated migration connection and a restricted application role for runtime. Set `DATABASE_SSL=true` for verified TLS to remote databases; an optional `DATABASE_SSL_CA` supplies the trusted PEM certificate. Docker's private database network uses TLS disabled explicitly.
 
-Configure `AUTH_SECRET`, `NEXTAUTH_URL`, health-check and cron secrets as described in the self-hosting guide. Set `STASH_STORAGE_DIR` to a persistent absolute directory for private property images. Database backups do not include those files. Existing Supabase images can be transferred with `scripts/import-property-covers.ts` in the database package, using `SOURCE_SUPABASE_URL`, `SOURCE_SUPABASE_SECRET_KEY` and `STASH_STORAGE_DIR`; the importer is resumable and preserves database paths.
+Configure `STASH_ENCRYPTION_KEY`, `AUTH_SECRET`, health-check and cron secrets as described in the self-hosting guide. Application settings live in `stash.instance_config`; optional `STASH_` environment overrides take precedence. See [Instance configuration](docs/instance-configuration.md) for field names, encryption and upgrades. Set `STASH_STORAGE_DIR` to a persistent absolute directory for private property images. Database backups do not include those files. Existing Supabase images can be transferred with `scripts/import-property-covers.ts` in the database package, using `SOURCE_SUPABASE_URL`, `SOURCE_SUPABASE_SECRET_KEY` and `STASH_STORAGE_DIR`; the importer is resumable and preserves database paths.
 
 Run each app in its own terminal. The existing scripts use Portless and print the local URL:
 

@@ -3,6 +3,10 @@ export {
     type ConversionTooltipProps,
 } from "./conversion-table";
 export {
+    DisplayFormatProvider,
+    useDisplayFormats,
+} from "./display-format-provider";
+export {
     type RelativePrecision,
     RelativeTimestamp,
     type RelativeTimestampProps,

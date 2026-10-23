@@ -11,8 +11,11 @@ import {
 } from "vitest";
 import { BankLogo } from "../../app/components/wealth/shared/bank-logo";
 
-vi.mock("@/env", () => ({
-    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test-client-id",
+        instanceName: "Stash",
+    }),
 }));
 
 vi.mock("next/image", () => ({

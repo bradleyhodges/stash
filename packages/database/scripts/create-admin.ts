@@ -5,8 +5,9 @@ import { closeDatabase } from "../transaction";
 
 async function main() {
     config({ path: ".env", quiet: true });
-    process.env.DATABASE_URL =
-        process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+    if (process.env.MIGRATION_DATABASE_URL) {
+        process.env.DATABASE_URL = process.env.MIGRATION_DATABASE_URL;
+    }
     try {
         await bootstrapAdministrator({
             username: process.env.STASH_ADMIN_USERNAME,

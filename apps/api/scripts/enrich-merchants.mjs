@@ -11,6 +11,11 @@ import { enrich } from "../app/cron/merchants/_lib/worker.ts";
 
 // Explicit operator command; does not rely on a deployed Vercel scheduler.
 process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url)));
+const { getInstanceConfig } = await import("@repo/database/instance-config");
+const { configuredFetch, closeConfiguredNetwork } = await import(
+    "@repo/network"
+);
+const instance = await getInstanceConfig();
 const rounds = Number(
     process.argv.find((arg) => arg.startsWith("--rounds="))?.split("=")[1] ?? 1,
 );
@@ -34,16 +39,22 @@ const dailyCap = Number(
 );
 if (!Number.isInteger(dailyCap) || dailyCap < 1 || dailyCap > 5000)
     throw new Error("daily-cap must be between 1 and 5000");
-for (const key of ["DATABASE_URL"]) {
-    if (!process.env[key]) throw new Error(`Missing ${key}`);
-}
-const providers = createProviders({
-    openaiKey: process.env.OPENAI_API_KEY ?? "",
-    brandfetchKey: process.env.BRANDFETCH_API_KEY ?? "",
-    clientId: process.env.BRANDFETCH_CLIENT_ID ?? "",
-    model: process.env.MERCHANT_OPENAI_MODEL ?? "gpt-5.4-mini",
-    logoCaching: process.env.BRANDFETCH_LOGO_CACHE_AUTHORIZED !== "false",
-});
+const providers = createProviders(
+    {
+        openaiKey: instance.is_openai_api_enabled
+            ? instance.openai_api_key
+            : "",
+        brandfetchKey: instance.is_brandfetch_api_enabled
+            ? instance.brandfetch_api_key
+            : "",
+        clientId: instance.is_brandfetch_api_enabled
+            ? instance.brandfetch_client_id
+            : "",
+        model: process.env.MERCHANT_OPENAI_MODEL ?? "gpt-5.4-mini",
+        logoCaching: process.env.BRANDFETCH_LOGO_CACHE_AUTHORIZED !== "false",
+    },
+    configuredFetch,
+);
 const controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
 process.once("SIGTERM", () => controller.abort());
@@ -101,5 +112,6 @@ try {
     );
     process.exitCode = 1;
 } finally {
+    await closeConfiguredNetwork();
     await transactionClient().end();
 }

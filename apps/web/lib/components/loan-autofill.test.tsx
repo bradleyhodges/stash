@@ -6,8 +6,11 @@ import { readLoan } from "../../app/components/wealth/forms/loan-values";
 import { LoanDialog } from "../../app/components/wealth/liabilities/loan-dialog";
 import type { BankAccount } from "../wealth/types";
 
-vi.mock("@/env", () => ({
-    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client" },
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test-client",
+        instanceName: "Stash",
+    }),
 }));
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "font-inter" } },

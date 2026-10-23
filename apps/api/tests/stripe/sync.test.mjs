@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { StripeReadError } from "../../../../packages/database/stripe/client.ts";
-import { syncStripe } from "../../../../packages/database/stripe/sync.ts";
+
+process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+const { StripeReadError } = await import(
+    "../../../../packages/database/stripe/client.ts"
+);
+const { syncStripe } = await import(
+    "../../../../packages/database/stripe/sync.ts"
+);
 
 const claim = {
     id: "connection",

@@ -1,8 +1,43 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { connectionSettings } from "../connection-settings";
 
 const base = { DATABASE_URL: "postgresql://localhost/stash" };
+test("Docker connection files supply credentials without exposing them in errors", () => {
+    const directory = mkdtempSync(join(tmpdir(), "stash-database-settings-"));
+    try {
+        const file = join(directory, "url");
+        const url = "postgresql://runtime:test-password@postgres/stash";
+        writeFileSync(file, `${url}\n`);
+        assert.equal(
+            connectionSettings({ STASH_DATABASE_URL_FILE: file }).url,
+            url,
+        );
+        assert.equal(
+            connectionSettings({ ...base, STASH_DATABASE_URL_FILE: file }).url,
+            base.DATABASE_URL,
+        );
+        assert.throws(
+            () =>
+                connectionSettings({
+                    STASH_DATABASE_URL_FILE: join(directory, "missing"),
+                }),
+            /connection file could not be read/,
+        );
+        writeFileSync(file, "not-a-url-test-password");
+        assert.throws(
+            () => connectionSettings({ STASH_DATABASE_URL_FILE: file }),
+            (error) =>
+                error instanceof Error &&
+                !error.message.includes("test-password"),
+        );
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
 test("local connections default to no TLS with bounded pool and timeouts", () => {
     const settings = connectionSettings(base);
     assert.equal(settings.options.ssl, false);

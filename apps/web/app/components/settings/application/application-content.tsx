@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useState } from "react";
+import { useInstanceConfig } from "@/lib/instance-config/client";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useApplicationSettings } from "@/lib/notifications/client";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
@@ -16,20 +17,43 @@ export function ApplicationContent({
 }) {
     const [page, setPage] = useState(1);
     const [tab, setTab] = useUrlTab({
-        values: ["general", "providers", "users", "activity", "logs"],
+        values: [
+            "general",
+            "integrations",
+            "network",
+            "providers",
+            "users",
+            "activity",
+            "logs",
+        ],
         defaultValue: "general",
     });
     const query = useApplicationSettings(page);
-    if (query.isPending)
+    const config = useInstanceConfig();
+
+    if (query.isPending || config.isPending)
         return <p role="status">Loading application settings…</p>;
-    if (!query.data || settingsAccessDenied(query.error))
+
+    if (
+        !query.data ||
+        !config.data ||
+        settingsAccessDenied(query.error) ||
+        settingsAccessDenied(config.error)
+    )
         return (
             <div role="alert">
-                <p>{query.error?.message ?? "Settings could not be loaded"}</p>
+                <p>
+                    {query.error?.message ??
+                        config.error?.message ??
+                        "Settings could not be loaded"}
+                </p>
                 <Button
-                    disabled={query.isFetching}
+                    disabled={query.isFetching || config.isFetching}
                     variant="secondary"
-                    onClick={() => query.refetch()}
+                    onClick={() => {
+                        void query.refetch();
+                        void config.refetch();
+                    }}
                 >
                     Try again
                 </Button>
@@ -39,13 +63,23 @@ export function ApplicationContent({
     return (
         <>
             <RefreshNotice
-                error={query.error}
-                isFetching={query.isFetching}
-                retry={() => void query.refetch()}
+                error={query.error ?? config.error}
+                isFetching={query.isFetching || config.isFetching}
+                retry={() => {
+                    void query.refetch();
+                    void config.refetch();
+                }}
             />
             <SettingsForm
-                key={`${query.data.version}-${page}`}
                 state={query.data}
+                config={config.data}
+                reloadConfig={async () => {
+                    const result = await config.refetch();
+                    if (result.error) throw result.error;
+                    if (!result.data)
+                        throw new Error("Settings could not be loaded");
+                    return result.data;
+                }}
                 page={page}
                 setPage={setPage}
                 tab={tab}

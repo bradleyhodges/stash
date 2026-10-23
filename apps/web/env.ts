@@ -2,7 +2,6 @@ import { keys as auth } from "@repo/auth/keys";
 import { keys as database } from "@repo/database/keys";
 import { keys as observability } from "@repo/observability/keys";
 import { keys as security } from "@repo/security/keys";
-import { licenseKeySchema } from "@repo/setup/license";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod/v4";
 
@@ -27,11 +26,9 @@ export const env = createEnv({
         //     .string()
         //     .regex(/^KS[0-9a-fA-F]{32}$/)
         //     .optional(),
-        STASH_PRO_PRODUCT_KEY: licenseKeySchema.optional(),
     },
     client: {
         // NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string(),
-        NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: z.string().trim().min(1).optional(),
         NEXT_PUBLIC_DOCS_URL: z
             .url()
             .optional()
@@ -39,9 +36,6 @@ export const env = createEnv({
     },
     runtimeEnv: {
         SECRET_HEALTHCHECK_AUTH_KEY: process.env.SECRET_HEALTHCHECK_AUTH_KEY,
-        NEXT_PUBLIC_BRANDFETCH_CLIENT_ID:
-            process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID,
         NEXT_PUBLIC_DOCS_URL: process.env.NEXT_PUBLIC_DOCS_URL,
-        STASH_PRO_PRODUCT_KEY: process.env.STASH_PRO_PRODUCT_KEY,
     },
 });

@@ -3,30 +3,49 @@ name: stash
 x-build: &build
   context: .
   args:
-    NEXT_PUBLIC_APP_URL: ${STASH_PUBLIC_URL:?Set STASH_PUBLIC_URL}
-    NEXT_PUBLIC_WEB_URL: ${STASH_PUBLIC_URL:?Set STASH_PUBLIC_URL}
+    NEXT_PUBLIC_APP_URL: ${STASH_PUBLIC_URL:-http://localhost:3000}
+    NEXT_PUBLIC_WEB_URL: ${STASH_PUBLIC_URL:-http://localhost:3000}
     NEXT_PUBLIC_API_URL: ${STASH_API_URL:-http://localhost:3001}
 
 x-runtime: &runtime
-  DATABASE_URL: postgresql://stash_runtime:${STASH_DB_PASSWORD:?Set STASH_DB_PASSWORD}@postgres:5432/stash
+  STASH_DATABASE_URL_FILE: /run/stash/database-url
   DATABASE_SSL: "false"
+  NEXTAUTH_URL: ${STASH_PUBLIC_URL:-}
   AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
   SECRET_HEALTHCHECK_AUTH_KEY: ${SECRET_HEALTHCHECK_AUTH_KEY:?Set SECRET_HEALTHCHECK_AUTH_KEY}
-  STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
-  NEXTAUTH_URL: ${STASH_PUBLIC_URL:?Set STASH_PUBLIC_URL}
+  STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY}
+  CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET}
 
 services:
+  database-credentials:
+    image: node:24-bookworm-slim
+    command: ["node", "/bootstrap/database-credentials.mjs"]
+    restart: "no"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      STASH_DB_PASSWORD: ${STASH_DB_PASSWORD:-}
+    volumes:
+      - ./docker/database-credentials.mjs:/bootstrap/database-credentials.mjs:ro
+      - database-admin-secrets:/secrets/admin
+      - database-runtime-secrets:/secrets/runtime
+      - postgres-data:/var/lib/postgresql:ro
+
   postgres:
     image: postgres:18-bookworm
     restart: unless-stopped
     environment:
       POSTGRES_DB: stash
       POSTGRES_USER: stash_admin
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      STASH_DB_PASSWORD: ${STASH_DB_PASSWORD:?Set STASH_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/stash-admin/password
+      STASH_DB_PASSWORD_FILE: /run/stash-runtime/password
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./docker/init-database.sh:/docker-entrypoint-initdb.d/10-stash.sh:ro
+      - database-admin-secrets:/run/stash-admin:ro
+      - database-runtime-secrets:/run/stash-runtime:ro
+    depends_on:
+      database-credentials:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U stash_admin -d stash"]
       interval: 5s
@@ -38,8 +57,12 @@ services:
       <<: *build
       target: migrate
     environment:
-      MIGRATION_DATABASE_URL: postgresql://stash_admin:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/stash
+      STASH_DATABASE_URL_FILE: /run/stash-admin/database-url
       DATABASE_SSL: "false"
+      STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY}
+      STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
+    volumes:
+      - database-admin-secrets:/run/stash-admin:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,6 +87,7 @@ services:
       - "${STASH_BIND_ADDRESS:-127.0.0.1}:${STASH_WEB_PORT:-3000}:3000"
     volumes:
       - storage-data:/data/storage
+      - database-runtime-secrets:/run/stash:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -86,6 +110,8 @@ services:
       CRON_ORIGIN: http://127.0.0.1:3000
     ports:
       - "${STASH_BIND_ADDRESS:-127.0.0.1}:${STASH_API_PORT:-3001}:3000"
+    volumes:
+      - database-runtime-secrets:/run/stash:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -93,3 +119,5 @@ services:
 volumes:
   postgres-data:
   storage-data:
+  database-admin-secrets:
+  database-runtime-secrets:

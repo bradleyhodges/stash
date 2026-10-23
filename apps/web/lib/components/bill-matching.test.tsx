@@ -905,6 +905,9 @@ it("keeps a phrase chip intact through draftRule and removes deleted keyword chi
     expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
 });
 
-vi.mock("@/env", () => ({
-    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test-client-id",
+        instanceName: "Stash",
+    }),
 }));

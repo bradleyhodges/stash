@@ -1,4 +1,5 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Timestamp } from "@repo/design-system/components/time";
 import type { UserNotificationState } from "@repo/notifications/store";
 import type { usePushDevices } from "./use-push-devices";
 
@@ -47,9 +48,10 @@ export function PushDevices({
                             )}
                             <p className="mt-1 text-kumo-subtle text-sm">
                                 Added{" "}
-                                {new Date(
-                                    device.created_at,
-                                ).toLocaleDateString()}
+                                <Timestamp
+                                    value={device.created_at}
+                                    preset="date"
+                                />
                             </p>
                         </div>
                         <Button

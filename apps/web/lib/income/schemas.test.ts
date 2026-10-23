@@ -44,16 +44,15 @@ describe("income trust boundary schemas", () => {
     it("preserves original employment enums and precise cents", () => {
         expect(employmentInputSchema.parse(employment).netPay).toBe(3200.1);
     });
-    it.each([
-        0.001,
-        -1,
-        Infinity,
-        1_000_000_000_001,
-    ])("rejects invalid amount %s", (netPay) => {
-        expect(
-            employmentInputSchema.safeParse({ ...employment, netPay }).success,
-        ).toBe(false);
-    });
+    it.each([0.001, -1, Infinity, 1_000_000_000_001])(
+        "rejects invalid amount %s",
+        (netPay) => {
+            expect(
+                employmentInputSchema.safeParse({ ...employment, netPay })
+                    .success,
+            ).toBe(false);
+        },
+    );
     it("rejects end dates before start and invalid twice monthly days", () => {
         expect(
             employmentInputSchema.safeParse({
@@ -201,6 +200,7 @@ describe("income trust boundary schemas", () => {
             stripeConnections: [],
             preferences: {
                 startOfWeek: 0,
+                stripeAvailable: true,
                 stripeEnabled: true,
                 stripeHasKey: true,
                 stripe_api_key: "sensitive",

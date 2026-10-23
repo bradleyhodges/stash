@@ -14,6 +14,7 @@ export {
     defaultPresetFor,
     type FormatOptions,
     formatTimestamp,
+    type TimestampDisplayFormats,
     type TimestampPreset,
     type ZoneTarget,
 } from "./format";

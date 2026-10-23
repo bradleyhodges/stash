@@ -1,3 +1,4 @@
+import { InstanceConfigError } from "@repo/database/instance-config/resolve";
 import {
     NotificationError,
     readAdminSettings,
@@ -10,8 +11,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
+    validConfiguredWealthOrigin,
     validWealthCsrf,
-    validWealthOrigin,
     WealthAccessError,
 } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
@@ -29,7 +30,10 @@ export const privateHeaders = {
 export function notificationFailure(error: unknown) {
     if (
         error instanceof NotificationError ||
-        error instanceof WealthAccessError
+        error instanceof WealthAccessError ||
+        (error instanceof InstanceConfigError &&
+            error.status >= 400 &&
+            error.status < 500)
     )
         return NextResponse.json(
             { error: error.message },
@@ -67,7 +71,7 @@ export function notificationRoute(admin: boolean) {
             try {
                 const id = await requireWealthUser();
                 if (
-                    !validWealthOrigin(request) ||
+                    !(await validConfiguredWealthOrigin(request)) ||
                     !validWealthCsrf(
                         request.cookies.get(CSRF_COOKIE_NAME)?.value,
                         request.headers.get(PORTAL_CSRF_HEADER),

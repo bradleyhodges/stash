@@ -447,6 +447,7 @@ export const incomeStateSchema = z.object({
     stripeConnections: z.array(stripeDtoSchema),
     preferences: z.object({
         startOfWeek: z.number().int().min(0).max(6),
+        stripeAvailable: z.boolean(),
         stripeEnabled: z.boolean(),
         stripeHasKey: z.boolean(),
     }),

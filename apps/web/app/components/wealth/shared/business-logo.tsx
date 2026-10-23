@@ -5,7 +5,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconBuildingStore } from "@tabler/icons-react";
 import Image from "next/image";
 import { type ReactNode, useState } from "react";
-import { env } from "@/env";
+import { useInstanceIdentity } from "@/app/context/instance-config";
 
 /** Cached artwork takes priority; website icons fill gaps without downloading arbitrary URLs server-side. */
 export function BusinessLogo({
@@ -24,7 +24,7 @@ export function BusinessLogo({
     fallback?: ReactNode;
 }) {
     const host = merchantDomain(domain);
-    const client = env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID?.trim();
+    const { brandfetchClientId: client } = useInstanceIdentity();
     const candidates = [
         ...new Set(
             [

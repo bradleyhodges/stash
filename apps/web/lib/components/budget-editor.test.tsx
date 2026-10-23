@@ -66,7 +66,12 @@ vi.mock(
 vi.mock("@repo/design-system/fonts", () => ({
     font: { inter: { className: "" }, figtree: { className: "" } },
 }));
-vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test",
+        instanceName: "Stash",
+    }),
+}));
 const incomeId = "budget_01ARZ3NDEKTSV4RRFFQ69G5FA0";
 const billId = "budget_01ARZ3NDEKTSV4RRFFQ69G5FA1";
 const plan = allocateBudget(

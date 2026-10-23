@@ -11,7 +11,7 @@
     "dependencies": {
         "@repo/database": "workspace:*",
         "@t3-oss/env-nextjs": "^0.13.11",
-        "next-auth": "^4.24.15",
+        "next-auth": "4.24.15",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "server-only": "^0.0.1",

@@ -76,6 +76,9 @@ it("keeps unknown transfers and ordinary merchants as plain text", async () => {
     }
 });
 
-vi.mock("@/env", () => ({
-    env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test-client-id" },
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test-client-id",
+        instanceName: "Stash",
+    }),
 }));

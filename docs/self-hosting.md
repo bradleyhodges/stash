@@ -4,15 +4,17 @@ The Compose stack runs PostgreSQL 18, the web application, and the API with its 
 
 ## Configure and start
 
-Use Docker Engine with a recent Compose v2 release supporting optional `env_file` entries. Allow several gigabytes for images and build cache: the migration image retains build tooling, while the web/API runtime images contain standalone application output. Copy `docker/.env.example` to `docker/.env` and fill every required secret. Generate a separate 32-byte hexadecimal value for each database password, `AUTH_SECRET`, `SECRET_HEALTHCHECK_AUTH_KEY`, and `CRON_SECRET`:
+Use Docker Engine with a recent Compose v2 release supporting optional `env_file` entries. Allow several gigabytes for images and build cache: the migration image retains build tooling, while the web/API runtime images contain standalone application output. Copy `docker/.env.example` to `docker/.env`. Generate a separate 32-byte hexadecimal value for each of the four required secrets: `STASH_ENCRYPTION_KEY`, `AUTH_SECRET`, `SECRET_HEALTHCHECK_AUTH_KEY`, and `CRON_SECRET`:
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-For Stripe or saved notification credentials, generate `STASH_INTEGRATION_ENCRYPTION_KEY` separately using `toString('base64')`. It encrypts Stripe credentials, email/SMS credentials, Discord webhooks and web-push keys. Preserve the existing key when adopting a database and retain it with backups; generating a replacement will not decrypt existing secrets. It can be omitted only when neither integration uses encrypted credentials. Database passwords must be hexadecimal so they can be embedded safely in connection URLs. `STASH_DB_PASSWORD` requires at least 32 hex characters.
+`STASH_ENCRYPTION_KEY` encrypts stored configuration, Stripe credentials, Discord webhooks and web-push credentials through `packages/crypto`. Preserve it across deployments and retain it with backups. On upgrade, supply the old `STASH_INTEGRATION_ENCRYPTION_KEY` to the migration service if legacy ciphertext exists; it is used only to migrate those values. See [Instance configuration](instance-configuration.md).
 
-Set `STASH_PUBLIC_URL` to the actual browser URL and `STASH_API_URL` to the API URL. Public URLs are embedded during the Next.js build, so changing them requires rebuilding the images. Server secrets are supplied at runtime and are never sent as build arguments.
+On a fresh install, the credential bootstrap service generates separate administrative and runtime database passwords in two persistent secret volumes. Only the runtime volume is mounted in application containers. Connection URLs are read from files, so no database environment secret is required. For an existing database, retain its current `POSTGRES_PASSWORD` and `STASH_DB_PASSWORD` during the first upgrade to populate these volumes. Missing credentials for initialized database storage fail before generating replacements. This does not rotate a database password.
+
+Set the application origin in Settings or use `STASH_INSTANCE_URL` in `docker/integrations.env` for the actual browser URL, especially behind an HTTPS reverse proxy. This runtime setting controls authentication, mutation-origin checks and notification links. Optional `STASH_PUBLIC_URL` and `STASH_API_URL` remain build arguments for consumers of public build-time URLs, defaulting to localhost. Server secrets are supplied at runtime and are never sent as build arguments.
 
 From the repository root:
 
@@ -21,7 +23,7 @@ docker compose --env-file docker/.env config --quiet
 docker compose --env-file docker/.env up --build -d --wait
 ```
 
-The default web and API bindings are `127.0.0.1:3000` and `127.0.0.1:3001`. PostgreSQL has no published host port. For remote access, place an HTTPS reverse proxy in front of the application ports, preserve the original host and forwarded protocol headers, and configure the public URLs before building. Change `STASH_BIND_ADDRESS` only when deliberately exposing the application ports on another interface.
+The default web and API bindings are `127.0.0.1:3000` and `127.0.0.1:3001`. PostgreSQL has no published host port. For remote access, place an HTTPS reverse proxy in front of the application ports, preserve the original host and forwarded protocol headers, and configure `STASH_INSTANCE_URL` before starting. Change `STASH_BIND_ADDRESS` only when deliberately exposing the application ports on another interface.
 
 ## Accounts and integrations
 
@@ -39,9 +41,9 @@ docker compose --env-file docker/.env run --rm \
 unset STASH_ADMIN_USERNAME STASH_ADMIN_EMAIL STASH_ADMIN_PASSWORD
 ```
 
-The command uses the migration service's administrative connection, creates only the first administrator, and refuses to overwrite an existing administrator. Sign in at `STASH_PUBLIC_URL` using the supplied username and password.
+The command uses the migration service's administrative connection, creates only the first administrator, and refuses to overwrite an existing administrator. Sign in at the application URL using the supplied username and password.
 
-Optional provider settings belong in `docker/integrations.env`, which is excluded from image builds. Add only configured values, for example `REDBARK_API_KEY` or `GOLDAPI_API_KEY`; omit unused variables instead of setting them to empty strings. Both application services read this file. Keep service credentials out of public `NEXT_PUBLIC_` settings.
+Configure providers in Application settings, or override individual fields in `docker/integrations.env`, which is excluded from image builds. For example, use `STASH_REDBARK_API_KEY`; GoldAPI requires both `STASH_IS_GOLDAPI_API_ENABLED=true` and `STASH_GOLDAPI_API_KEY`. Optional integrations start disabled. Redbark is required and cannot be disabled. Omit unused variables: an empty override deliberately clears a string setting. Both application services read this file. Keep service credentials out of public `NEXT_PUBLIC_` settings.
 
 The API container starts both the standalone Next.js server and the scheduler. The scheduler reads `apps/api/vercel.json`, uses UTC, and calls its own API over loopback with `CRON_SECRET`. If either process exits, the supervisor stops the other and Docker restarts the container. Shutdown signals reach both processes, and requests are cancelled before forced termination. Run one API replica with this built-in scheduler to avoid duplicate schedules.
 
@@ -55,10 +57,12 @@ This stack uses the PostgreSQL 18 volume location `/var/lib/postgresql`. Do not 
 
 ## Backups and restoration
 
-Two named volumes contain persistent state:
+Four named volumes contain persistent state:
 
 - `postgres-data`: database records, encrypted integration credentials, and cached database artwork.
 - `storage-data`: private property photos mounted at `/data/storage` in the web container.
+- `database-admin-secrets`: administrative database password and connection file.
+- `database-runtime-secrets`: restricted runtime password and connection file.
 
 Database backups do not contain the photo files. Stop application writes or coordinate a consistent backup of both stores. For a database dump, run the following from a POSIX shell and store the result outside the containers:
 

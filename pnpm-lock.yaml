@@ -171,6 +171,7 @@ overrides:
 
 patchedDependencies:
   '@mintlify/link-rot': 23ddd6a02c4d18703735e25db29a10b0a48f3a5669ba4f9b1df7d6f905080987
+  next-auth@4.24.15: e0df9185b173ad2069016076ae394c776b6bf59e391a3cea676151f043ce0a99
   postgres@3.4.9: 8b724788c2464ca085758ee9600cef0999d06b9292fba7e7396a4df3a6dfdc45
 
 importers:
@@ -270,6 +271,9 @@ importers:
       '@repo/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
+      '@repo/network':
+        specifier: workspace:*
+        version: link:../../packages/network
       '@repo/next-config':
         specifier: workspace:*
         version: link:../../packages/next-config
@@ -461,6 +465,9 @@ importers:
       '@repo/email':
         specifier: workspace:*
         version: link:../../packages/email
+      '@repo/network':
+        specifier: workspace:*
+        version: link:../../packages/network
       '@repo/next-config':
         specifier: workspace:*
         version: link:../../packages/next-config
@@ -601,8 +608,8 @@ importers:
         specifier: ^0.13.11
         version: 0.13.11(arktype@2.2.8)(typescript@7.0.2)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
       next-auth:
-        specifier: ^4.24.15
-        version: 4.24.15(next@16.4.1(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 4.24.15
+        version: 4.24.15(patch_hash=e0df9185b173ad2069016076ae394c776b6bf59e391a3cea676151f043ce0a99)(next@16.4.1(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -640,6 +647,9 @@ importers:
       '@t3-oss/env-nextjs':
         specifier: ^0.13.11
         version: 0.13.11(arktype@2.2.8)(typescript@7.0.2)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -647,15 +657,15 @@ importers:
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
-      server-only:
-        specifier: ^0.0.1
-        version: 0.0.1
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
 
   packages/database:
     dependencies:
+      '@repo/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@repo/txn-merchant':
         specifier: workspace:*
         version: link:../txn-merchant
@@ -961,6 +971,31 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/network:
+    dependencies:
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../database
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      undici:
+        specifier: ^6.29.1
+        version: 6.29.1
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/next-config:
     dependencies:
       '@next/bundle-analyzer':
@@ -976,12 +1011,18 @@ importers:
 
   packages/notifications:
     dependencies:
+      '@repo/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@repo/database':
         specifier: workspace:*
         version: link:../database
       '@repo/email':
         specifier: workspace:*
         version: link:../email
+      '@repo/network':
+        specifier: workspace:*
+        version: link:../network
       drizzle-orm:
         specifier: 1.0.0-rc.4
         version: 1.0.0-rc.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(arktype@2.2.8)(pg@8.23.1)(postgres@3.4.9(patch_hash=8b724788c2464ca085758ee9600cef0999d06b9292fba7e7396a4df3a6dfdc45))(typebox@1.1.38)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
@@ -22225,7 +22266,7 @@ snapshots:
 
   nerf-dart@1.0.0: {}
 
-  next-auth@4.24.15(next@16.4.1(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next-auth@4.24.15(patch_hash=e0df9185b173ad2069016076ae394c776b6bf59e391a3cea676151f043ce0a99)(next@16.4.1(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@babel/runtime': 7.29.10
       '@panva/hkdf': 1.2.1

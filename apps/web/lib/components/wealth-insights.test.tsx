@@ -35,7 +35,12 @@ vi.mock("@repo/design-system/fonts", () => ({
         figtree: { className: "font-figtree" },
     },
 }));
-vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_BRANDFETCH_CLIENT_ID: "test" } }));
+vi.mock("@/app/context/instance-config", () => ({
+    useInstanceIdentity: () => ({
+        brandfetchClientId: "test",
+        instanceName: "Stash",
+    }),
+}));
 vi.mock("@/lib/wealth/server", () => ({
     requireWealthUser: async () => "test-owner",
 }));

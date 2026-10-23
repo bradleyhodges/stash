@@ -31,6 +31,7 @@ function state(): IncomeState {
         },
         preferences: {
             startOfWeek: 0,
+            stripeAvailable: true,
             stripeEnabled: false,
             stripeHasKey: false,
         },

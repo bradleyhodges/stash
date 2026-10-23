@@ -1,0 +1,66 @@
+diff --git a/core/index.js b/core/index.js
+--- a/core/index.js
++++ b/core/index.js
+@@ -54,7 +54,14 @@
+     options: authOptions,
+     req: incomingRequest
+   } = params;
+-  const req = await toInternalRequest(incomingRequest);
++  const req = await toInternalRequest(incomingRequest);
++  if (authOptions.origin !== undefined) {
++    const origin = new URL(authOptions.origin);
++    if (!["http:", "https:"].includes(origin.protocol) || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
++      throw new TypeError("Invalid configured authentication origin");
++    }
++    req.origin = origin.origin;
++  }
+   (0, _logger.setLogger)(authOptions.logger, authOptions.debug);
+   const assertionResult = (0, _assert.assertConfig)({
+     options: authOptions,
+diff --git a/core/types.d.ts b/core/types.d.ts
+--- a/core/types.d.ts
++++ b/core/types.d.ts
+@@ -11,7 +11,9 @@
+  *
+  * [Documentation](https://next-auth.js.org/configuration/options#options)
+  */
+-export interface AuthOptions {
++export interface AuthOptions {
++    /** Validated canonical origin for this request; overrides environment and forwarded headers. */
++    origin?: string;
+     /**
+      * An array of authentication providers for signing in
+      * (e.g. Google, Facebook, Twitter, GitHub, Email, etc) in any order.
+diff --git a/src/core/index.ts b/src/core/index.ts
+--- a/src/core/index.ts
++++ b/src/core/index.ts
+@@ -90,7 +90,14 @@
+ >(params: NextAuthHandlerParams): Promise<ResponseInternal<Body>> {
+   const { options: authOptions, req: incomingRequest } = params
+ 
+-  const req = await toInternalRequest(incomingRequest)
++  const req = await toInternalRequest(incomingRequest)
++  if (authOptions.origin !== undefined) {
++    const origin = new URL(authOptions.origin)
++    if (!["http:", "https:"].includes(origin.protocol) || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
++      throw new TypeError("Invalid configured authentication origin")
++    }
++    req.origin = origin.origin
++  }
+ 
+   setLogger(authOptions.logger, authOptions.debug)
+ 
+diff --git a/src/core/types.ts b/src/core/types.ts
+--- a/src/core/types.ts
++++ b/src/core/types.ts
+@@ -28,7 +28,9 @@
+  *
+  * [Documentation](https://next-auth.js.org/configuration/options#options)
+  */
+-export interface AuthOptions {
++export interface AuthOptions {
++  /** Validated canonical origin for this request; overrides environment and forwarded headers. */
++  origin?: string
+   /**
+    * An array of authentication providers for signing in
+    * (e.g. Google, Facebook, Twitter, GitHub, Email, etc) in any order.

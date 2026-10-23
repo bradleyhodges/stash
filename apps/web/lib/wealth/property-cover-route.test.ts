@@ -1,3 +1,7 @@
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => ({ instance_url: "" }),
+}));
+
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { WealthAccessError } from "./security";

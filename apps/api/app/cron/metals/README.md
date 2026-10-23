@@ -4,10 +4,12 @@
 silver (`XAG`), and platinum (`XPT`). Both Vercel and the local API cron worker use
 the daily `00:05 UTC` schedule in `apps/api/vercel.json`.
 
-Set `GOLDAPI_API_KEY` in the API app's server environment. It is never sent to the
-web application. The route uses the existing `CRON_SECRET` bearer authentication;
-an authenticated invocation without a provider key skips all work. The database
-`instance_settings.currency` selects the quote currency, initially `AUD`.
+Add the GoldAPI key and enable GoldAPI in Application settings. Deployment overrides
+are `STASH_GOLDAPI_API_KEY` and `STASH_IS_GOLDAPI_API_ENABLED=true`; credentials are
+never sent to the browser. The route uses `CRON_SECRET` bearer authentication.
+An authenticated invocation with GoldAPI disabled or without a key skips all work,
+preserving saved credentials and existing quotes. The database
+`instance_config.currency` selects the quote currency, initially `AUD`; `STASH_CURRENCY` overrides it.
 
 The database reserves each metal's daily attempt before requesting its quote.
 Duplicate invocations and provider failures cannot automatically repeat that

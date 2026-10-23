@@ -1,6 +1,7 @@
 import { queryRecordResult, queryResult, sql } from "../drizzle/query";
 import type { Tables } from "../types/supabase";
 import "server-only";
+import { getInstanceConfig } from "../instance-config";
 import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import {
@@ -42,6 +43,7 @@ export async function readIncomePage(
         stripe,
         pref,
         key,
+        config,
     ] = await Promise.all([
         incomePage(
             (from, to) =>
@@ -194,6 +196,7 @@ export async function readIncomePage(
             sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."user" from stash."user_preferences" t  where t."user" = ${user} and t."stripe_api_key" is not null and t."stripe_api_key" <> ${""} limit ${1} offset ${0}) q`,
             queryTimeout(),
         ).then(queryData),
+        getInstanceConfig(),
     ]);
     const jobIds = rules.rows
         .filter((r) => r.target_type === "employment")
@@ -326,7 +329,10 @@ export async function readIncomePage(
         stripeConnections: stripe.rows.map(stripeDto),
         preferences: {
             startOfWeek: pref?.start_of_week ?? 0,
-            stripeEnabled: pref?.is_stripe_integration_enabled ?? false,
+            stripeAvailable: config.is_stripe_api_enabled,
+            stripeEnabled:
+                config.is_stripe_api_enabled &&
+                (pref?.is_stripe_integration_enabled ?? false),
             stripeHasKey: !!key?.length,
         },
         pagination: {

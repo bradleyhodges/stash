@@ -10,11 +10,18 @@ import {
     closeNativeFixtures,
     nativeTableFixture,
 } from "@repo/database/tests/native-table-fixture";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const config = vi.hoisted(() => ({ is_stripe_api_enabled: true }));
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => config,
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@repo/database/drizzle/client", () => ({ getDatabase: vi.fn() }));
 afterEach(closeNativeFixtures);
+beforeEach(() => {
+    config.is_stripe_api_enabled = true;
+});
 const id = (n: number) => String(n).padStart(26, "0");
 type Row = Record<string, unknown>;
 const agreement = {
@@ -447,6 +454,52 @@ describe("owned rental receipt reads", () => {
                 })
             )[0],
         ).toMatchObject({ status: "overdue", overdue: 500 });
+    });
+    it("retains cached rent totals but requires review when Stripe is disabled globally", async () => {
+        config.is_stripe_api_enabled = false;
+        const { db } = await client({
+            rental_income: [{ ...agreement, payment_provider: "stripe" }],
+            income_rule: [stripeRule],
+            stripe_transaction: [
+                {
+                    id: id(20),
+                    user: "owner",
+                    connection_id: id(4),
+                    amount: 20000,
+                    fee: 0,
+                    net: 20000,
+                    currency: "AUD",
+                    date: "2026-10-01T02:00:00Z",
+                    description: "Rent",
+                    source_id: "ch_original",
+                    related_source_id: null,
+                    customer_id: null,
+                    metadata: {},
+                    type: "charge",
+                    reporting_category: "charge",
+                    status: "available",
+                    observed_at: "2026-10-01T02:00:00Z",
+                    stripe_connection: {
+                        user: "owner",
+                        name: "Stripe",
+                        livemode: true,
+                    },
+                },
+            ],
+        });
+        const [status] = await readRentalPaymentStatuses("owner", {
+            db,
+            now: new Date("2026-10-02T12:00:00Z"),
+        });
+        expect(status).toMatchObject({
+            status: "review",
+            received: 200,
+            overdue: 300,
+            reviewReason:
+                "Stripe syncing is disabled. Cached payments may be incomplete.",
+        });
+        expect(status.lastSyncedAt).toBeUndefined();
+        expect(status.payments).toHaveLength(1);
     });
     it("uses posted, undeleted deposits and assigned debits, excluding pending and other owners", async () => {
         const { db, requests } = await client({

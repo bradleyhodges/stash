@@ -20,7 +20,7 @@ async function main() {
                     accountId: "acct_fixture",
                     name: "Fixture",
                     livemode: false,
-                    encryptedKey: "stash:v1:fixture",
+                    encryptedKey: "v1.fixture",
                 });
                 const lease = randomUUID();
                 await sql`update stash.stripe_connection set lease_token=${lease},lease_until=now()+interval '2 minutes',sync_until=1791500000 where id=${connection}`;

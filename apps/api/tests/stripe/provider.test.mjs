@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { createStripeReader } from "../../../../packages/database/stripe/client.ts";
-import {
-    decryptStripeKey,
-    encryptStripeKey,
-} from "../../../../packages/database/stripe/credentials.ts";
+
+process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+const { createStripeReader } = await import(
+    "../../../../packages/database/stripe/client.ts"
+);
+const { decryptStripeKey, encryptStripeKey } = await import(
+    "../../../../packages/database/stripe/credentials.ts"
+);
+const { encrypt } = await import("../../../../packages/crypto/index.ts");
 
 const key = `rk_test_${"x".repeat(32)}`;
-const cipherKey = randomBytes(32).toString("base64");
 const row = {
     id: "txn_example",
     amount: 50000,
@@ -29,16 +32,46 @@ const row = {
 };
 
 test("credentials are randomised, authenticated and bound to their owner", () => {
-    const a = encryptStripeKey(key, "one", cipherKey);
-    assert.notEqual(a, encryptStripeKey(key, "one", cipherKey));
-    assert.equal(decryptStripeKey(a, "one", cipherKey), key);
-    assert.throws(() => decryptStripeKey(a, "two", cipherKey));
-    assert.throws(() =>
-        decryptStripeKey(a, "one", randomBytes(32).toString("base64")),
+    const a = encryptStripeKey(key, "one");
+    assert.match(a, /^v1\./);
+    assert.notEqual(a, encryptStripeKey(key, "one"));
+    assert.equal(decryptStripeKey(a, "one"), key);
+    assert.throws(
+        () => decryptStripeKey(a, "two"),
+        /invalid_credential_envelope/,
     );
-    assert.throws(() => decryptStripeKey(key, "one", cipherKey));
-    assert.throws(() =>
-        encryptStripeKey("sk_test_unrestricted", "one", cipherKey),
+    const parts = a.split(".");
+    const ciphertext = Buffer.from(parts[3], "base64url");
+    ciphertext[0] ^= 1;
+    parts[3] = ciphertext.toString("base64url");
+    assert.throws(
+        () => decryptStripeKey(parts.join("."), "one"),
+        /invalid_credential_envelope/,
+    );
+    assert.throws(
+        () => decryptStripeKey(key, "one"),
+        /invalid_credential_envelope/,
+    );
+    assert.throws(
+        () => decryptStripeKey("stash:v1:legacy", "one"),
+        /invalid_credential_envelope/,
+    );
+    assert.throws(
+        () =>
+            decryptStripeKey(
+                encrypt(
+                    JSON.stringify({
+                        purpose: "stash:stripe:one",
+                        value: "sk_test_unrestricted",
+                    }),
+                ),
+                "one",
+            ),
+        /invalid_credential_envelope/,
+    );
+    assert.throws(
+        () => encryptStripeKey("sk_test_unrestricted", "one"),
+        /restricted_key_required/,
     );
 });
 

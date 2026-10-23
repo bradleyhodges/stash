@@ -1,3 +1,5 @@
+import { publicInstanceConfig } from "@repo/database/instance-config/resolve";
+import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { settingsSchema } from "@repo/notifications/schemas";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { act } from "react";
@@ -11,6 +13,17 @@ vi.mock("@repo/design-system/fonts", () => ({
 }));
 vi.mock("@/lib/notifications/client", () => ({
     useSettingsMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@/lib/instance-config/client", () => ({
+    useInstanceVersion: () => ({
+        data: { installedVersion: "1.0.0", status: "disabled" },
+        isPending: false,
+    }),
+    useInstanceConfigMutation: () => ({
+        mutateAsync: vi.fn(),
+        isPending: false,
+        reset: vi.fn(),
+    }),
 }));
 
 const sections: ApplicationSections = {
@@ -39,7 +52,7 @@ afterEach(async () => {
 });
 
 it.each([true, false])(
-    "shows server encryption readiness and only one digest schedule (ready: %s)",
+    "gates credential entry on server encryption readiness and has one digest schedule (ready: %s)",
     async (encryptionReady) => {
         const state: AdminSettingsState = {
             settings: settingsSchema.parse({}),
@@ -58,6 +71,15 @@ it.each([true, false])(
             root.render(
                 <SettingsForm
                     state={state}
+                    config={publicInstanceConfig(
+                        {
+                            version: 1,
+                            updated_at: state.updatedAt,
+                            values: instanceConfigFields.parse({}),
+                        },
+                        {},
+                    )}
+                    reloadConfig={vi.fn()}
                     page={1}
                     setPage={vi.fn()}
                     tab="general"
@@ -66,35 +88,31 @@ it.each([true, false])(
                 />,
             ),
         );
-        const encryption = [...container.querySelectorAll("section")].find(
-            (section) =>
-                section
-                    .querySelector("header")
-                    ?.textContent?.includes("Encryption keys"),
-        );
-        expect(encryption).toBeDefined();
-        expect(encryption?.textContent).toContain(
-            encryptionReady ? "Ready" : "Setup required",
-        );
-        expect(encryption?.textContent).toContain(
-            "Provider credential encryption",
-        );
-        expect(encryption?.querySelector("input, [role=combobox]")).toBeNull();
+        const credentials = [
+            ...container.querySelectorAll<HTMLInputElement>(
+                'input[type="password"]',
+            ),
+        ];
+        expect(credentials.length).toBeGreaterThan(0);
+        for (const credential of credentials) {
+            expect(credential.disabled).toBe(!encryptionReady);
+            expect(credential.value).toBe("");
+        }
+        if (!encryptionReady)
+            expect(container.textContent).toContain(
+                "Configure STASH_ENCRYPTION_KEY on the server before saving credentials.",
+            );
         const form = container.querySelector("form");
         if (!form) throw new Error("Missing settings form");
         const data = new FormData(form);
         const timezoneLabels = [...form.querySelectorAll("label")].filter(
-            (label) => label.textContent === "Default delivery time zone",
+            (label) => label.textContent === "Default time zone",
         );
         expect(timezoneLabels).toHaveLength(1);
         expect(
             document.getElementById(timezoneLabels[0].htmlFor)?.textContent,
         ).toBe(state.settings.timezone);
-        expect(data.getAll("digestDay")).toEqual([
-            String(state.settings.digestDay),
-        ]);
-        expect(data.getAll("digestHour")).toEqual([
-            String(state.settings.digestHour),
-        ]);
+        expect(data.getAll("digest_day")).toEqual(["2"]);
+        expect(data.getAll("digest_hour")).toEqual(["18"]);
     },
 );

@@ -30,7 +30,7 @@ Run `pnpm exec tsx tests/asset-details.integration.ts` from this package with `N
 
 ## Transactions
 
-Set server-only `DATABASE_URL` in both applications. Never prefix it with `NEXT_PUBLIC_`. Each process shares a bounded pool (five connections by default), with connection, idle, statement and lock timeouts. See `connection-settings.ts` for validated limits. Set `DATABASE_SSL=true` to verify TLS; `DATABASE_SSL_CA` optionally supplies a PEM trust root. TLS options in connection URLs are rejected to prevent conflicting policies.
+Set server-only `DATABASE_URL` or `STASH_DATABASE_URL_FILE` in both applications; a direct URL takes precedence. Compose provisions separate credential files for runtime and migrations. Never prefix connection details with `NEXT_PUBLIC_`. Each process shares a bounded pool (five connections by default), with connection, idle, statement and lock timeouts. See `connection-settings.ts` for validated limits. Set `DATABASE_SSL=true` to verify TLS; `DATABASE_SSL_CA` optionally supplies a PEM trust root. TLS options in connection URLs are rejected to prevent conflicting policies.
 
 `drizzle/schema.ts` maps the imported `stash` schema. `drizzle/client.ts` shares the transaction pool; `drizzle/query.ts` binds values and preserves numeric/date JSON contracts. Queries are cancellable and paginated; financial responses remain private/no-store. Cached bank/provider data is read locally without triggering provider requests.
 
@@ -56,7 +56,9 @@ Overview uses a Sankey with a mobile amount-list alternative. Transactions uses 
 
 Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, `redbark/queue.ts` and `redbark/pages.ts`. Merchant identification quotas, retries and image caching live in `merchants/claim.ts` and `merchants/write.ts`. Their cron routes inject these transaction functions into the workers; neither store calls an RPC.
 
-Notification settings, roles, delivery leases and cached digest calculations live in `packages/notifications/repository`. See [notification setup](../../docs/notifications.md).
+Instance settings and encrypted secrets live in `instance-config/` and the singleton `stash.instance_config` table. Runtime reads cache for five seconds and apply exact `STASH_` column-name overrides. Admin writes serialize with role changes, validate a versioned partial patch and encrypt secret fields using `packages/crypto`. See [Instance configuration](../../docs/instance-configuration.md) for migration and field mappings.
+
+Notification roles, delivery leases and cached digest calculations live in `packages/notifications/repository`; its settings adapter uses the shared instance repository. See [notification setup](../../docs/notifications.md).
 
 Historical Supabase migrations remain under `packages/setup/supabase/migrations` for reference only. Current migrations live under `drizzle/bootstrap`. Projection and integrity triggers maintain cache relationships; current application routes use repository code.
 

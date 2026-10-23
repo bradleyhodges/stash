@@ -1,4 +1,5 @@
 import { queryResult, sql } from "../drizzle/query";
+import { getInstanceConfig } from "../instance-config";
 import { collectRows, queryData } from "../query";
 import type { DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
@@ -13,7 +14,7 @@ export async function readRentalCoverageSources(
     providers: Set<string>,
     signal: AbortSignal,
 ) {
-    const [bank, stripe, preferences] = await Promise.all([
+    const [bank, stripe, preferences, config] = await Promise.all([
         providers.has("bank")
             ? collectRows(
                   (from, to) =>
@@ -72,11 +73,13 @@ export async function readRentalCoverageSources(
                   signal,
               )
             : { data: [], error: null },
+        providers.has("stripe") ? getInstanceConfig() : null,
     ]);
     return {
         bank,
         stripe,
         stripeEnabled:
+            config?.is_stripe_api_enabled === true &&
             queryData(preferences)?.[0]?.is_stripe_integration_enabled === true,
     };
 }

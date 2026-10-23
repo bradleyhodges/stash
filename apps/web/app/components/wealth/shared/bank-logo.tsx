@@ -5,10 +5,7 @@ import { IconBuildingBank } from "@tabler/icons-react";
 import Image from "next/image";
 import { fromUrl, ParseResultType, parseDomain } from "parse-domain";
 import { useState } from "react";
-import { env } from "@/env";
-
-const BRAND_FETCH_CLIENT_ID =
-    env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID?.trim() || null;
+import { useInstanceIdentity } from "@/app/context/instance-config";
 
 type BankLogoProps = {
     src?: string | null;
@@ -28,7 +25,12 @@ export function BankLogo({
     useDomainIcon = true,
     style,
 }: BankLogoProps) {
-    const candidates = getLogoCandidates(src, useDomainIcon);
+    const { brandfetchClientId } = useInstanceIdentity();
+    const candidates = getLogoCandidates(
+        src,
+        useDomainIcon,
+        brandfetchClientId,
+    );
 
     return (
         <span
@@ -104,12 +106,13 @@ function LogoImage({
 function getLogoCandidates(
     src: string | null | undefined,
     useDomainIcon: boolean,
+    brandfetchClientId: string,
 ) {
     const safeSource = getSafeImageSource(src);
     const domain = getRootDomain(safeSource);
     const brandFetchSource =
-        domain && BRAND_FETCH_CLIENT_ID
-            ? `https://cdn.brandfetch.io/domain/${encodeURIComponent(domain)}/w/56/h/56/fallback/404/type/icon?c=${encodeURIComponent(BRAND_FETCH_CLIENT_ID)}`
+        domain && brandfetchClientId
+            ? `https://cdn.brandfetch.io/domain/${encodeURIComponent(domain)}/w/56/h/56/fallback/404/type/icon?c=${encodeURIComponent(brandfetchClientId)}`
             : null;
     const iconHorseSource = domain
         ? `https://icon.horse/icon/${encodeURIComponent(domain)}`

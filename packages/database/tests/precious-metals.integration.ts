@@ -102,13 +102,13 @@ async function main() {
     const requestIds: string[] = [];
     let verified = false;
     const [{ currency: originalCurrency }] = await db<{ currency: string }[]>`
-        select currency from stash.instance_settings where singleton`;
+        select currency from stash.instance_config where singleton`;
     try {
         try {
             await inTransaction(async (sql) => {
                 for (const id of [user, other])
                     await sql`insert into stash."user"(id,email,username) values(${id},${`${id}@example.invalid`},${id})`;
-                await sql`update stash.instance_settings set currency='NZD' where singleton`;
+                await sql`update stash.instance_config set currency='NZD' where singleton`;
                 const run = (input: object, owner = user) =>
                     writeWealthInTransaction(
                         sql,
@@ -619,7 +619,7 @@ async function main() {
             select count(*)::int as count from stash.precious_metal_request where id in ${db(requestIds)}`;
         assert.equal(requests, 0);
         const [{ currency }] = await db<{ currency: string }[]>`
-            select currency from stash.instance_settings where singleton`;
+            select currency from stash.instance_config where singleton`;
         assert.equal(currency, originalCurrency);
         console.log(
             "Metal schemas, daily/monthly quota, request identity, complete quote persistence, shared holding values, quantity history, stale quotes, archive/currency exclusions, ownership and manual asset compatibility passed. All fixtures rolled back.",

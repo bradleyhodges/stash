@@ -1,3 +1,7 @@
+vi.mock("@repo/database/instance-config", () => ({
+    getInstanceConfig: async () => ({ instance_url: "" }),
+}));
+
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "../auth/csrf-token";
@@ -64,10 +68,13 @@ describe("income HTTP boundary", () => {
         { origin: "https://evil.example" },
         { cookie: "" },
         { [PORTAL_CSRF_HEADER]: "b".repeat(128) },
-    ])("requires actual same-origin cookie CSRF evidence %o", async (headers) => {
-        expect((await POST(request(payload, headers))).status).toBe(403);
-        expect(mocks.command).not.toHaveBeenCalled();
-    });
+    ])(
+        "requires actual same-origin cookie CSRF evidence %o",
+        async (headers) => {
+            expect((await POST(request(payload, headers))).status).toBe(403);
+            expect(mocks.command).not.toHaveBeenCalled();
+        },
+    );
     it("rejects unauthenticated access before database work", async () => {
         mocks.owner.mockRejectedValue(new WealthAccessError("Sign in", 401));
         expect(
