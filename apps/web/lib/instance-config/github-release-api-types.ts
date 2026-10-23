@@ -1,3 +1,6 @@
+/** Array returned by the repository releases endpoint. */
+export type GitHubReleasesResponse = GitHubRelease[];
+
 /** GitHub account shared by release authors and asset uploaders. */
 export interface GitHubReleaseUser {
     login: string;
