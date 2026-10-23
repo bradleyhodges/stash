@@ -25,6 +25,7 @@ export interface ConfigFieldProps {
         key: InstanceConfigKey,
         value: string | number | boolean | undefined,
     ) => void;
+    orientation?: "vertical" | "horizontal";
 }
 
 export function ConfigField({
@@ -48,8 +49,10 @@ export function ConfigField({
                 <p className="text-kumo-subtle text-sm">{hint}</p>
             </div>
         );
+
     if (isSecretConfigKey(key)) {
         const removing = draft[key] === "";
+
         return (
             <div className="min-w-0 space-y-2">
                 <Field
@@ -78,6 +81,7 @@ export function ConfigField({
                                   .join(" ")
                     }
                 />
+
                 {state.secrets[key].saved && !overridden && (
                     <Button
                         type="button"
@@ -92,7 +96,9 @@ export function ConfigField({
             </div>
         );
     }
+
     const value = draft[key] ?? state.values[key];
+
     if (kind === "toggle")
         return (
             <div className="min-w-0 break-words [overflow-wrap:anywhere] sm:col-span-2">
@@ -105,7 +111,9 @@ export function ConfigField({
                 />
             </div>
         );
+
     const common = { label, name: key, disabled, hint: description };
+
     if (kind === "select")
         return (
             <SelectField
@@ -121,6 +129,7 @@ export function ConfigField({
                 ))}
             </SelectField>
         );
+
     if (kind === "timezone")
         return (
             <fieldset
@@ -141,6 +150,7 @@ export function ConfigField({
                 )}
             </fieldset>
         );
+
     if (kind === "currency")
         return (
             <SelectField
@@ -156,6 +166,7 @@ export function ConfigField({
                 ))}
             </SelectField>
         );
+
     if (kind === "number")
         return (
             <NumberField
@@ -171,6 +182,7 @@ export function ConfigField({
                 }}
             />
         );
+
     return (
         <Field
             {...common}
@@ -179,6 +191,7 @@ export function ConfigField({
             type={kind === "email" || kind === "url" ? kind : "text"}
             value={String(value)}
             onChange={(event) => onChange(key, event.target.value)}
+            orientation="horizontal"
         />
     );
 }

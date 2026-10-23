@@ -30,6 +30,7 @@ export const configTabs = [
     { value: "integrations", label: "Integrations" },
     { value: "network", label: "Network" },
     { value: "providers", label: "Notifications" },
+    { value: "about", label: "About" },
 ] as const;
 export type ConfigTab = (typeof configTabs)[number]["value"];
 
@@ -401,6 +402,13 @@ export const configSections: Record<
                     label: "Twilio auth token",
                 },
             ],
+        },
+    ],
+    about: [
+        {
+            title: "About",
+            description: "About the application.",
+            fields: [],
         },
     ],
 };

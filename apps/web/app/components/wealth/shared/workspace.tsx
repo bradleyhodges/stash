@@ -2,7 +2,6 @@ import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 import styles from "./workspace-motion.module.css";
 
-/** Page chrome can render on the server around interactive content and actions. */
 export function Workspace({
     title,
     icon,
@@ -13,7 +12,7 @@ export function Workspace({
     className,
     ...props
 }: Omit<ComponentProps<"div">, "title"> & {
-    title: ReactNode;
+    title?: ReactNode;
     icon?: ReactNode;
     description?: ReactNode;
     refined?: boolean;
@@ -28,29 +27,32 @@ export function Workspace({
             )}
             {...props}
         >
-            <header className="flex flex-wrap items-center justify-between gap-4 lg:mb-10">
-                <div className="max-w-2xl">
-                    <h1 className="flex items-center gap-2.5 font-bold text-2xl leading-tight tracking-tight">
-                        {icon && (
-                            <span className="flex size-6 items-center justify-center">
-                                {icon}
-                            </span>
-                        )}
-                        <span>{title}</span>
-                    </h1>
-                    {description && (
-                        <p className="mt-1 text-pretty text-base text-kumo-subtle leading-5">
-                            {description}
-                        </p>
-                    )}
-                </div>
+            {title && (
+                <header className="flex flex-wrap items-center justify-between gap-4 lg:mb-10">
+                    <div className="max-w-2xl">
+                        <h1 className="flex items-center gap-2.5 font-bold text-2xl leading-tight tracking-tight">
+                            {icon && (
+                                <span className="flex size-6 items-center justify-center">
+                                    {icon}
+                                </span>
+                            )}
+                            <span>{title}</span>
+                        </h1>
 
-                {actions && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        {actions}
+                        {description && (
+                            <p className="mt-1 text-pretty text-base text-kumo-subtle leading-5">
+                                {description}
+                            </p>
+                        )}
                     </div>
-                )}
-            </header>
+
+                    {actions && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {actions}
+                        </div>
+                    )}
+                </header>
+            )}
 
             {children}
         </div>

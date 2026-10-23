@@ -37,51 +37,55 @@ export function ConfigSection({
             </div>
 
             <section>
-                <FormGrid>
+                <ul className="mt-6 divide-y divide-gray-100 border-gray-200 border-t text-sm/6 dark:divide-white/5 dark:border-white/5">
                     {section.fields.map((definition) => (
                         <ConfigField
                             key={definition.key}
                             definition={definition}
+                            orientation="horizontal"
                             {...fields}
                         />
                     ))}
-                </FormGrid>
 
-                {section.fields.some(
-                    (field) => field.key === "is_version_check_enabled",
-                ) && (
-                    <VersionStatus
-                        enabled={state.values.is_version_check_enabled}
-                    />
-                )}
+                    {section.fields.some(
+                        (field) => field.key === "is_version_check_enabled",
+                    ) && (
+                        <VersionStatus
+                            enabled={state.values.is_version_check_enabled}
+                        />
+                    )}
 
-                {section.pushKeys && (
-                    <div className="space-y-2">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={
-                                busy ||
-                                !encryptionReady ||
-                                dirty ||
-                                hasKeys ||
-                                state.overrides
-                                    .notify_webpush_vapid_private_key ||
-                                state.overrides.notify_webpush_vapid_public_key
-                            }
-                            onClick={generateKeys}
-                        >
-                            {hasKeys ? "Keys configured" : "Generate push keys"}
-                        </Button>
+                    {section.pushKeys && (
+                        <div className="space-y-2">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={
+                                    busy ||
+                                    !encryptionReady ||
+                                    dirty ||
+                                    hasKeys ||
+                                    state.overrides
+                                        .notify_webpush_vapid_private_key ||
+                                    state.overrides
+                                        .notify_webpush_vapid_public_key
+                                }
+                                onClick={generateKeys}
+                            >
+                                {hasKeys
+                                    ? "Keys configured"
+                                    : "Generate push keys"}
+                            </Button>
 
-                        {dirty && (
-                            <p className="text-kumo-subtle text-sm">
-                                Save or discard your changes before generating
-                                keys.
-                            </p>
-                        )}
-                    </div>
-                )}
+                            {dirty && (
+                                <p className="text-kumo-subtle text-sm">
+                                    Save or discard your changes before
+                                    generating keys.
+                                </p>
+                            )}
+                        </div>
+                    )}
+                </ul>
             </section>
         </>
     );

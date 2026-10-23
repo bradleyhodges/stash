@@ -5,6 +5,7 @@ import { Tabs, TabsContent } from "@repo/design-system/components/tabs";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { useState } from "react";
 import { ViewTabsList } from "../../wealth/shared/view-tabs";
+import { Workspace } from "../../wealth/shared/workspace";
 import { useSettingsAction } from "../shared/use-settings-action";
 import { ActivityPanel } from "./activity-panel";
 import { configTabs } from "./config-sections";
@@ -41,74 +42,93 @@ export function SettingsForm({
     const feedback = useSettingsAction(true);
 
     return (
-        <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
-            <ViewTabsList
-                label="Application settings"
-                items={[
-                    ...configTabs,
-                    { value: "users", label: "Users" },
-                    { value: "activity", label: "Activity" },
-                    { value: "logs", label: "Application logs" },
-                ]}
-            />
+        <>
+            <Workspace className="py-6 lg:py-12 lg:pb-12">
+                <h1 className="flex items-center gap-2.5 font-bold text-2xl leading-tight tracking-tight">
+                    Application settings
+                </h1>
+            </Workspace>
 
-            <InstanceConfigForm
-                state={config}
-                encryptionReady={state.encryptionReady}
-                tab={tab}
-                setTab={setTab}
-                reload={reloadConfig}
-                generatePushKeys={async () => {
-                    const saved = await feedback.action(
-                        { action: "generate_push_keys" },
-                        "Push signing keys generated.",
-                    );
-                    return saved ? reloadConfig() : null;
-                }}
-            />
+            <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
+                <div className="relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border">
+                    <div className="mx-auto w-full max-w-360 px-4 sm:px-7">
+                        <ViewTabsList
+                            label="Application settings"
+                            items={[
+                                ...configTabs,
+                                { value: "users", label: "Users" },
+                                { value: "activity", label: "Activity" },
+                                { value: "logs", label: "Application logs" },
+                            ]}
+                        />
+                    </div>
+                </div>
 
-            <TabsContent value="integrations" keepMounted>
-                <IntegrationsPanel
-                    state={config}
-                    reload={reloadConfig}
-                    encryptionReady={state.encryptionReady}
-                />
-            </TabsContent>
+                <Workspace refined>
+                    <InstanceConfigForm
+                        state={config}
+                        encryptionReady={state.encryptionReady}
+                        tab={tab}
+                        setTab={setTab}
+                        reload={reloadConfig}
+                        generatePushKeys={async () => {
+                            const saved = await feedback.action(
+                                { action: "generate_push_keys" },
+                                "Push signing keys generated.",
+                            );
+                            return saved ? reloadConfig() : null;
+                        }}
+                    />
 
-            {feedback.error && (
-                <p role="alert" className="text-red-600 text-sm">
-                    {feedback.error}
-                </p>
-            )}
+                    <TabsContent value="integrations" keepMounted>
+                        <IntegrationsPanel
+                            state={config}
+                            reload={reloadConfig}
+                            encryptionReady={state.encryptionReady}
+                        />
+                    </TabsContent>
 
-            {feedback.message && tab === "users" && (
-                <p role="status" className="text-primary text-sm">
-                    {feedback.message}
-                </p>
-            )}
+                    {feedback.error && (
+                        <p role="alert" className="text-red-600 text-sm">
+                            {feedback.error}
+                        </p>
+                    )}
 
-            <TabsContent value="users">
-                <UsersPanel
-                    state={state}
-                    page={page}
-                    onPage={setPage}
-                    roles={roles}
-                    onRoleChange={(id, role) =>
-                        setRoleDraft({ page, values: { ...roles, [id]: role } })
-                    }
-                    busy={feedback.mutation.isPending}
-                    action={feedback.action}
-                    heading={sections.users}
-                />
-            </TabsContent>
+                    {feedback.message && tab === "users" && (
+                        <p role="status" className="text-primary text-sm">
+                            {feedback.message}
+                        </p>
+                    )}
 
-            <TabsContent value="activity" className="space-y-6">
-                <ActivityPanel state={state} sections={sections} />
-            </TabsContent>
+                    <TabsContent value="users">
+                        <UsersPanel
+                            state={state}
+                            page={page}
+                            onPage={setPage}
+                            roles={roles}
+                            onRoleChange={(id, role) =>
+                                setRoleDraft({
+                                    page,
+                                    values: { ...roles, [id]: role },
+                                })
+                            }
+                            busy={feedback.mutation.isPending}
+                            action={feedback.action}
+                            heading={sections.users}
+                        />
+                    </TabsContent>
 
-            <TabsContent value="logs">
-                {tab === "logs" && <LogsPanel />}
-            </TabsContent>
-        </Tabs>
+                    <TabsContent value="activity" className="space-y-6">
+                        <ActivityPanel state={state} sections={sections} />
+                    </TabsContent>
+
+                    <TabsContent value="logs">
+                        {tab === "logs" && <LogsPanel />}
+                    </TabsContent>
+
+                    <TabsContent value="about">hello</TabsContent>
+                </Workspace>
+            </Tabs>
+        </>
     );
 }

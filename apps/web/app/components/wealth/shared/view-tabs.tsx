@@ -12,19 +12,26 @@ import type { ComponentProps, ReactNode } from "react";
 import { FormTabErrors, useOptionalAppForm } from "../forms/form-state";
 import styles from "./workspace-motion.module.css";
 
-/** Shared view navigation; Base UI owns focus, keyboard navigation and panel associations. */
 export function ViewTabsList({
     label,
     items,
     className,
     noScroller = false,
     triggerClassName,
+    containerClassName,
+    tabsListClassName,
+    tabsListContainerClassName,
+    wrapperClassName,
 }: {
     label: string;
     items: readonly { value: string; label: ReactNode; icon?: ReactNode }[];
     className?: string;
     noScroller?: boolean;
     triggerClassName?: string;
+    containerClassName?: string;
+    tabsListClassName?: string;
+    tabsListContainerClassName?: string;
+    wrapperClassName?: string;
 }) {
     return (
         <div
@@ -33,19 +40,25 @@ export function ViewTabsList({
                 !noScroller &&
                     "scrollbar-none max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden",
                 className,
+                wrapperClassName,
             )}
         >
             <TabsList
                 aria-label={label}
-                className="w-max min-w-full"
-                containerClassName="w-max min-w-full flex-none flex-nowrap"
+                variant="line"
+                className={cn("w-max min-w-full", tabsListClassName)}
+                containerClassName={cn(
+                    "w-max min-w-full flex-none flex-nowrap",
+                    tabsListContainerClassName,
+                    containerClassName,
+                )}
             >
                 {items.map((item) => (
                     <TabsTrigger
                         key={item.value}
                         value={item.value}
                         className={cn(
-                            "h-9 flex-none transition-colors dark:not-data-active:has-data-[slot='form-tab-errors']:text-red-300 dark:not-data-active:has-data-[slot='form-tab-errors']:hover:text-red-200",
+                            "h-9 flex-none transition-colors group-data-horizontal/tabs:after:-bottom-1 dark:not-data-active:has-data-[slot='form-tab-errors']:text-red-300 dark:not-data-active:has-data-[slot='form-tab-errors']:hover:text-red-200",
                             triggerClassName,
                         )}
                     >

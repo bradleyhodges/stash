@@ -104,9 +104,5 @@ export function ApplicationPage() {
         //     </div>
         // ),
     };
-    return (
-        <Workspace refined title="Application settings">
-            <ApplicationContent sections={sections} />
-        </Workspace>
-    );
+    return <ApplicationContent sections={sections} />;
 }

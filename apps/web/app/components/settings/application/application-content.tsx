@@ -70,6 +70,7 @@ export function ApplicationContent({
                     void config.refetch();
                 }}
             />
+
             <SettingsForm
                 state={query.data}
                 config={config.data}
