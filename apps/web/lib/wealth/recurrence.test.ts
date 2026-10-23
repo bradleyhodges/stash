@@ -3,6 +3,7 @@ import {
     nextRecurrence,
     recurrenceBetween,
     recurrenceLines,
+    recurrenceSet,
 } from "@repo/database/budget/recurrence";
 import { recurringSchedule } from "@repo/database/budget/schedule";
 import { describe, expect, it } from "vitest";
@@ -50,6 +51,26 @@ describe("date-only recurrence", () => {
         expect(lines).toContain("RDATE:20280115T000000Z");
         expect(lines).toContain("EXDATE:20280131T000000Z");
     });
+    it("uses embedded exceptions in stored schedules across every helper", () => {
+        const stored = {
+            ...monthly,
+            additionalDates: ["2028-02-15"],
+            excludedDates: ["2028-01-31", "2028-02-29"],
+        };
+        const lines = recurrenceLines(stored).join("\n");
+        expect(lines).toContain("RDATE:20280215T000000Z");
+        expect(lines).toContain("EXDATE:20280131T000000Z,20280229T000000Z");
+        expect(recurrenceSet(stored).valueOf()).toEqual(
+            recurrenceLines(stored),
+        );
+        expect(recurrenceBetween(stored, "2028-01-01", "2028-03-31")).toEqual([
+            "2028-02-15",
+            "2028-03-31",
+        ]);
+        expect(nextRecurrence(stored, "2028-01-31")).toBe("2028-02-15");
+        expect(nextRecurrence(stored, "2028-02-16")).toBe("2028-03-31");
+        expect(nextRecurrence(stored, "2028-01-31", {})).toBe("2028-01-31");
+    });
     it("bounds range and next queries and rejects invalid dates", () => {
         expect(() =>
             recurrenceBetween(monthly, "2028-01-01", "2030-01-01"),
@@ -94,4 +115,3 @@ describe("date-only recurrence", () => {
         ).toBe(true);
     });
 });
-

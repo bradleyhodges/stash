@@ -20,7 +20,7 @@ export function recurrenceDate(value: string): Date {
 /** Each monthly slot clamps independently; set semantics deduplicate coincident slots. */
 export function recurrenceSet(
     schedule: PlanSchedule,
-    exceptions: RecurrenceExceptions = {},
+    exceptions: RecurrenceExceptions = schedule,
 ): RRuleSet {
     const dtstart = recurrenceDate(schedule.anchor);
     const set = new RRuleSet();
@@ -73,7 +73,7 @@ export function recurrenceSet(
 /** RFC 5545 recurrence lines for future calendar integration. */
 export function recurrenceLines(
     schedule: PlanSchedule,
-    exceptions?: RecurrenceExceptions,
+    exceptions: RecurrenceExceptions = schedule,
 ): string[] {
     return recurrenceSet(schedule, exceptions).valueOf();
 }
@@ -82,7 +82,7 @@ export function recurrenceBetween(
     schedule: PlanSchedule,
     from: string,
     to: string,
-    exceptions?: RecurrenceExceptions,
+    exceptions: RecurrenceExceptions = schedule,
 ): string[] {
     const start = recurrenceDate(from),
         end = recurrenceDate(to);
@@ -131,7 +131,7 @@ export function recurrenceBetween(
 export function nextRecurrence(
     schedule: PlanSchedule,
     from: string,
-    exceptions?: RecurrenceExceptions,
+    exceptions: RecurrenceExceptions = schedule,
 ): string | null {
     const end = recurrenceDate(from);
     end.setUTCDate(end.getUTCDate() + 366);
