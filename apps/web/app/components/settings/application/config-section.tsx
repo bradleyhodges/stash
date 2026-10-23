@@ -1,7 +1,6 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { ConfigField, type ConfigFieldProps } from "./config-field";
 import type { ConfigSectionDefinition } from "./config-sections";
-import { VersionStatus } from "./version-status";
 
 export function ConfigSection({
     section,
@@ -18,7 +17,7 @@ export function ConfigSection({
 
     return (
         <>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 lg:mb-12">
                 <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
                     {section.title}
                 </h1>
@@ -29,7 +28,7 @@ export function ConfigSection({
             </div>
 
             <section>
-                <ul className="mt-6 divide-y divide-gray-100 border-gray-200 border-t text-sm/6 dark:divide-white/5 dark:border-white/5">
+                <ul className="mt-6 divide-y divide-gray-100 text-sm/6 dark:divide-white/5 dark:border-white/5">
                     {section.fields.map((definition) => (
                         <ConfigField
                             key={definition.key}
@@ -38,16 +37,6 @@ export function ConfigSection({
                             {...fields}
                         />
                     ))}
-
-                    {section.fields.some(
-                        (field) => field.key === "is_version_check_enabled",
-                    ) && (
-                        <li className="py-6">
-                            <VersionStatus
-                                enabled={state.values.is_version_check_enabled}
-                            />
-                        </li>
-                    )}
 
                     {section.pushKeys && (
                         <li className="space-y-2 py-6">

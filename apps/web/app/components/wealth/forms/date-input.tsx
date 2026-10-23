@@ -135,11 +135,13 @@ export function DateInput({
                 ref={ref}
                 type="text"
                 inputMode="numeric"
-                autoComplete="off"
                 placeholder="DD/MM/YYYY"
-                className={cn("h-9 pe-10 normal-nums", className)}
+                className={cn("keeper-ignore h-9 pe-10 normal-nums", className)}
                 value={text}
                 onInput={(event) => update(event.currentTarget.value)}
+                data-1p-ignore
+                data-bwignore="true"
+                autoComplete="off"
             />
             {name && (
                 <input

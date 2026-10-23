@@ -12,9 +12,12 @@ function InputGroupInput({
         <Input
             data-slot="input-group-control"
             className={cn(
-                "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent",
+                "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent keeper-ignore",
                 className,
             )}
+            data-1p-ignore
+            data-bwignore="true"
+            autoComplete="off"
             {...props}
         />
     );

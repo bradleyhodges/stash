@@ -5,6 +5,7 @@ import {
     paydaySourceOptions,
     resolvePaydaySource,
 } from "@repo/database/budget/payday-options";
+import { Spinner } from "@repo/design-system/components/spinner";
 import { useState } from "react";
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
 import { ListSelectField } from "../../wealth/forms/select-field";
@@ -85,12 +86,20 @@ export function BudgetPreferences() {
                 }}
                 containerClassName="mb-4 max-w-sm"
             />
-            <p role="status" className="min-h-5 text-kumo-subtle text-sm">
-                {pending
-                    ? "Saving…"
-                    : saved
-                      ? "Preferences saved."
-                      : "Changes save automatically."}
+            <p
+                role="status"
+                className="flex min-h-5 flex-row items-center gap-1 text-kumo-subtle text-sm"
+            >
+                {pending ? (
+                    <>
+                        <Spinner className="size-3 text-kumo-subtle" />
+                        <span>Saving…</span>
+                    </>
+                ) : saved ? (
+                    "Preferences saved."
+                ) : (
+                    "Changes save automatically."
+                )}
             </p>
             {error && (
                 <p role="alert" className="mt-2 text-destructive text-sm">

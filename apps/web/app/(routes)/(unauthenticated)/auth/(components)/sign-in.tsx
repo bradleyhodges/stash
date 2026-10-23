@@ -86,6 +86,7 @@ export const LoginForm = ({
                         account
                     </CardDescription>
                 </CardHeader>
+
                 <CardContent>
                     <form noValidate onSubmit={credentialsAction}>
                         <input
@@ -112,6 +113,8 @@ export const LoginForm = ({
                                             ? "username-error"
                                             : undefined
                                     }
+                                    autoComplete="username"
+                                    autoCorrect="off"
                                 />
                                 <FieldError
                                     id="username-error"
@@ -120,6 +123,7 @@ export const LoginForm = ({
                                     }
                                 />
                             </Field>
+
                             <Field>
                                 <div className="flex items-center">
                                     <FieldLabel htmlFor="password">
@@ -132,6 +136,7 @@ export const LoginForm = ({
                                         Forgot your password?
                                     </a> */}
                                 </div>
+
                                 <Input
                                     id="password"
                                     {...form.register("password")}
@@ -145,6 +150,8 @@ export const LoginForm = ({
                                             ? "password-error"
                                             : undefined
                                     }
+                                    autoComplete="current-password"
+                                    autoCorrect="off"
                                 />
                                 <FieldError
                                     id="password-error"

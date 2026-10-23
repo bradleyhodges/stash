@@ -12,11 +12,17 @@ export interface ConfigFieldDefinition {
         | "currency"
         | "select"
         | "email"
-        | "url";
+        | "url"
+        | "stashProductKey";
     options?: readonly { value: string; label: string }[];
     hint?: string;
     min?: number;
     max?: number;
+    placeholder?: string;
+    required?: boolean;
+    requiredIfKeyIsTrue?: InstanceConfigKey | undefined;
+    hideIfKeyIsTrue?: InstanceConfigKey | undefined;
+    hideIfKeyIsFalse?: InstanceConfigKey | undefined;
 }
 export interface ConfigSectionDefinition {
     title: string;
@@ -41,15 +47,20 @@ export const configSections: Record<
 > = {
     general: [
         {
-            title: "Application identity",
-            description: "The name and address of this Stash installation.",
+            title: "General settings",
+            description: "Configure global and default settings for Stash.",
             fields: [
                 { key: "instance_name", label: "Application name" },
                 {
                     key: "instance_url",
                     label: "Application URL",
                     kind: "url",
-                    hint: "The origin people open in their browser, without a path.",
+                    placeholder: "eg. https://stash.yourdomain.com",
+                },
+                {
+                    key: "stash_pro_product_key",
+                    label: "Stash Pro product key",
+                    kind: "stashProductKey",
                 },
                 {
                     key: "currency",
@@ -70,11 +81,11 @@ export const configSections: Record<
                     options: [
                         {
                             value: "DD/MM/YYYY",
-                            label: "DD/MM/YYYY (23/10/2026)",
+                            label: "DD/MM/YYYY",
                         },
                         {
                             value: "MM/DD/YYYY",
-                            label: "MM/DD/YYYY (10/23/2026)",
+                            label: "MM/DD/YYYY",
                         },
                     ],
                 },
@@ -83,32 +94,15 @@ export const configSections: Record<
                     label: "Time format",
                     kind: "select",
                     options: [
-                        { value: "h:mm a", label: "12-hour (6:30 pm)" },
-                        { value: "HH:mm", label: "24-hour (18:30)" },
+                        { value: "h:mm a", label: "12-hour" },
+                        { value: "HH:mm", label: "24-hour" },
                     ],
-                },
-            ],
-        },
-        {
-            title: "Installation",
-            description:
-                "Setup status and release checks for this installation.",
-            fields: [
-                {
-                    key: "is_setup_complete",
-                    label: "Setup complete",
-                    kind: "toggle",
-                    hint: "Records whether this installation has been configured.",
                 },
                 {
                     key: "is_version_check_enabled",
                     label: "Check for new versions",
                     kind: "toggle",
-                    hint: "Allow Stash to check for available releases.",
-                },
-                {
-                    key: "stash_pro_product_key",
-                    label: "Stash Pro product key",
+                    hint: "Automatically check for new versions on GitHub.",
                 },
             ],
         },
@@ -194,8 +188,15 @@ export const configSections: Record<
     network: [
         {
             title: "Requests and DNS cache",
-            description: "Control outbound request deadlines and DNS caching.",
+            description:
+                "Control outbound request deadlines, DNS caching, and the DNS servers used for outbound provider connections.",
             fields: [
+                {
+                    key: "is_network_use_dns_cache",
+                    label: "Cache DNS lookups",
+                    kind: "toggle",
+                    hint: "Reuse resolved addresses within the configured lifetime.",
+                },
                 {
                     key: "is_network_api_request_timeout_secs",
                     label: "Request timeout (seconds)",
@@ -204,17 +205,13 @@ export const configSections: Record<
                     max: 300,
                 },
                 {
-                    key: "is_network_use_dns_cache",
-                    label: "Cache DNS lookups",
-                    kind: "toggle",
-                    hint: "Reuse resolved addresses within the configured lifetime.",
-                },
-                {
                     key: "network_dns_cache_min_ttl",
                     label: "Minimum DNS lifetime (seconds)",
                     kind: "number",
                     min: 0,
                     max: 86400,
+                    requiredIfKeyIsTrue: "is_network_use_dns_cache",
+                    hideIfKeyIsFalse: "is_network_use_dns_cache",
                 },
                 {
                     key: "network_dns_cache_max_ttl",
@@ -223,14 +220,9 @@ export const configSections: Record<
                     min: -1,
                     max: 86400,
                     hint: "Use -1 to follow the resolver's lifetime without an additional cap.",
+                    requiredIfKeyIsTrue: "is_network_use_dns_cache",
+                    hideIfKeyIsFalse: "is_network_use_dns_cache",
                 },
-            ],
-        },
-        {
-            title: "DNS resolvers",
-            description:
-                "Choose the DNS servers used for outbound provider connections.",
-            fields: [
                 {
                     key: "is_network_use_custom_dns_resolver",
                     label: "Use custom DNS resolvers",
@@ -246,18 +238,24 @@ export const configSections: Record<
                 {
                     key: "network_custom_dns_resolver_ipv4_primary",
                     label: "Primary IPv4 resolver",
+                    requiredIfKeyIsTrue: "is_network_use_custom_dns_resolver",
+                    hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                 },
                 {
                     key: "network_custom_dns_resolver_ipv4_secondary",
                     label: "Secondary IPv4 resolver",
+                    hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                 },
                 {
                     key: "network_custom_dns_resolver_ipv6_primary",
                     label: "Primary IPv6 resolver",
+                    requiredIfKeyIsTrue: "is_network_use_custom_dns_resolver",
+                    hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                 },
                 {
                     key: "network_custom_dns_resolver_ipv6_secondary",
                     label: "Secondary IPv6 resolver",
+                    hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
                 },
             ],
         },

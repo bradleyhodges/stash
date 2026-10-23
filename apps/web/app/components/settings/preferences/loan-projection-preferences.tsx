@@ -1,5 +1,6 @@
 "use client";
 
+import { Spinner } from "@repo/design-system/components/spinner";
 import { useState } from "react";
 import {
     useSaveWealthPreferences,
@@ -47,12 +48,20 @@ export function LoanProjectionPreferences() {
                 disabled={pending}
                 onChange={(value) => void update(value)}
             />
-            <p role="status" className="min-h-5 text-kumo-subtle text-sm">
-                {pending
-                    ? "Saving…"
-                    : saved
-                      ? "Preferences saved."
-                      : "Changes save automatically."}
+            <p
+                role="status"
+                className="flex flex-row items-center gap-1 text-kumo-subtle text-sm"
+            >
+                {pending ? (
+                    <>
+                        <Spinner className="size-3 text-kumo-subtle" />
+                        <span>Saving…</span>
+                    </>
+                ) : saved ? (
+                    "Preferences saved."
+                ) : (
+                    "Changes save automatically."
+                )}
             </p>
             {error && (
                 <p role="alert" className="mt-2 text-destructive text-sm">

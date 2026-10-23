@@ -35,7 +35,7 @@ export function ToggleRow({
                 disabled={disabled}
                 orientation={orientation}
                 containerClassName="break-words [overflow-wrap:anywhere]"
-                className="size-4"
+                className="size-4! shrink-0 grow-0"
             />
         );
 
@@ -52,8 +52,9 @@ export function ToggleRow({
                             checked={checked}
                             onCheckedChange={onChange}
                             disabled={disabled}
-                            className="mt-0.5 size-4"
+                            className="mt-0.5 size-4! min-h-[unset]! shrink-0 grow-0"
                         />
+
                         <span>
                             {label}
                             <span className="mt-1 block max-w-xl font-normal text-kumo-subtle text-sm leading-5">
@@ -61,6 +62,7 @@ export function ToggleRow({
                             </span>
                         </span>
                     </label>
+
                     {help && <InfoPopover title={label}>{help}</InfoPopover>}
                 </div>
             </div>

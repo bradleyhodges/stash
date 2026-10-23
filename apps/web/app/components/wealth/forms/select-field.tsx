@@ -268,24 +268,29 @@ export function TimezoneSelectField({
         [],
     );
     const now = new Date();
-    const formattedTimezones = timezones
-        .map(({ timezone, formatter }) => {
-            const parts = formatter.formatToParts(now);
-            const offset =
-                parts.find((part) => part.type === "timeZoneName")?.value || "";
-            const modifiedOffset = offset === "GMT" ? "GMT+0" : offset;
+    const formattedTimezones = useMemo(
+        () =>
+            timezones
+                .map(({ timezone, formatter }) => {
+                    const parts = formatter.formatToParts(now);
+                    const offset =
+                        parts.find((part) => part.type === "timeZoneName")
+                            ?.value || "";
+                    const modifiedOffset = offset === "GMT" ? "GMT+0" : offset;
 
-            return {
-                label: timezone.replace(/_/g, " "),
-                numericOffset: Number.parseInt(
-                    offset.replace("GMT", "").replace("+", "") || "0",
-                    10,
-                ),
-                offset: modifiedOffset,
-                value: timezone,
-            };
-        })
-        .sort((a, b) => a.numericOffset - b.numericOffset);
+                    return {
+                        label: timezone.replace(/_/g, " "),
+                        numericOffset: Number.parseInt(
+                            offset.replace("GMT", "").replace("+", "") || "0",
+                            10,
+                        ),
+                        offset: modifiedOffset,
+                        value: timezone,
+                    };
+                })
+                .sort((a, b) => a.numericOffset - b.numericOffset),
+        [],
+    );
 
     return (
         <FieldLayout
@@ -302,7 +307,7 @@ export function TimezoneSelectField({
                 <div
                     data-slot="input-container"
                     className={cn(
-                        "group relative h-9 w-full",
+                        "group relative m-0! flex h-9! w-full flex-col items-start justify-start",
                         triggerContainerClassName,
                     )}
                 >
@@ -318,7 +323,7 @@ export function TimezoneSelectField({
                         disabled={props.disabled}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger relative z-20 flex h-[inherit] w-full min-w-0 items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-input bg-white px-3.5 py-0 font-medium text-base text-black shadow-xs outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-9 data-[size=sm]:h-8 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:hover:bg-input/50 [&>svg:last-child]:hidden [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-input bg-white px-3.5 py-0 font-medium text-base text-black shadow-xs outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-9 data-[size=sm]:h-8 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:hover:bg-input/50 [&>svg:last-child]:hidden [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
                             className,
                         )}
                         role="combobox"
@@ -356,7 +361,7 @@ export function TimezoneSelectField({
                 <PopoverContent
                     align="start"
                     side="bottom"
-                    className="w-full min-w-(--radix-popper-anchor-width) min-w-fit border-input p-0!"
+                    className="w-full min-w-(--anchor-width) border-input p-0!"
                     naked
                     id={`${id}-options`}
                 >

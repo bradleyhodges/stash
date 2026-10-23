@@ -175,7 +175,6 @@ export const secretConfigKeys = [
     "brandfetch_api_key",
     "goldapi_api_key",
     "openai_api_key",
-    "stash_pro_product_key",
     "notify_email_resend_api_key",
     "notify_sms_twilio_auth_token",
     "notify_webpush_vapid_private_key",

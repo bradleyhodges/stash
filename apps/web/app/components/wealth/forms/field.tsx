@@ -30,7 +30,7 @@ type FieldControl = {
 type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     onValueChange?: (value: string) => void;
     label: string;
-    hint?: string;
+    hint?: string | ReactNode;
     help?: string;
     showLabel?: boolean;
     icon?: ReactNode;
@@ -48,11 +48,11 @@ type DateFieldProps = InputFieldProps & {
     type: "date";
     calendarProps?: CalendarProps;
 };
-type FieldProps = DateFieldProps | InputFieldProps;
+export type FieldProps = DateFieldProps | InputFieldProps;
 
 function fieldControl(
     id: string,
-    hint: string | undefined,
+    hint: string | ReactNode | undefined,
     describedBy: string | undefined,
     binding: ReturnType<typeof useFieldBinding>,
 ): FieldControl {
@@ -153,7 +153,7 @@ export function Field({
             ) : (
                 <Input
                     placeholders={placeholders}
-                    className={cn("h-9 bg-white", className)}
+                    className={cn("keeper-ignore h-9 bg-white", className)}
                     {...props}
                     {...control}
                     ref={attachInput}
@@ -167,6 +167,9 @@ export function Field({
                         control.onBlur(event);
                         props.onBlur?.(event);
                     }}
+                    data-1p-ignore
+                    data-bwignore="true"
+                    autoComplete="off"
                 />
             )}
 

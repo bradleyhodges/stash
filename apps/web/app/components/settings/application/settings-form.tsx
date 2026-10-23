@@ -14,6 +14,7 @@ import { IntegrationsPanel } from "./integrations-panel";
 import { LogsPanel } from "./logs-panel";
 import type { ApplicationSections } from "./sections";
 import { UsersPanel } from "./users-panel";
+import { VersionStatus } from "./version-status";
 
 export function SettingsForm({
     state,
@@ -126,7 +127,12 @@ export function SettingsForm({
                         {tab === "logs" && <LogsPanel />}
                     </TabsContent>
 
-                    <TabsContent value="about">hello</TabsContent>
+                    <TabsContent value="about">
+                        hello
+                        <VersionStatus
+                            enabled={config.values.is_version_check_enabled}
+                        />
+                    </TabsContent>
                 </Workspace>
             </Tabs>
         </>

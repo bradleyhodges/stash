@@ -10,6 +10,7 @@ export type InputProps = React.ComponentProps<"input"> & {
     rejectClassNames?: boolean;
     children?: React.ReactNode;
     placeholders?: string[];
+    endChildren?: React.ReactNode;
 };
 
 function Input({
@@ -20,14 +21,18 @@ function Input({
     appearance,
     children,
     rejectClassNames = false,
+    endChildren,
     ...props
 }: InputProps) {
-    if (appearance || containerClassName || children) {
+    if (appearance || containerClassName || children || endChildren) {
         const resolvedAppearance = appearance ?? "default";
 
         return (
             <div
-                className={cn("group relative h-9 w-full", containerClassName)}
+                className={cn(
+                    "group relative h-9 w-full has-[input:disabled]:cursor-not-allowed",
+                    containerClassName,
+                )}
                 data-slot="input-container"
             >
                 <VanishingInputPlaceholder placeholders={placeholders}>
@@ -50,6 +55,7 @@ function Input({
                         placeholder=" "
                         {...props}
                     />
+                    {endChildren}
                 </VanishingInputPlaceholder>
 
                 {children}
@@ -77,6 +83,7 @@ function Input({
                 placeholder=" "
                 {...props}
             />
+            {endChildren}
         </VanishingInputPlaceholder>
     );
 }

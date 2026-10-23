@@ -1,4 +1,7 @@
-import { maskitoInitialCalibrationPlugin } from "@maskito/core";
+import {
+    type MaskitoOptions,
+    maskitoInitialCalibrationPlugin,
+} from "@maskito/core";
 import { type MaskitoNumberParams, maskitoNumber } from "@maskito/kit";
 
 const moneyNumberParams = {
@@ -43,6 +46,28 @@ export const numberMask = (
             minimumFractionDigits: forcedPrecision,
         }),
     });
+
+export const productKeyMaskFormat = [
+    ...Array.from<RegExp>({ length: 5 }).fill(/[A-Za-z0-9]/),
+    "-",
+    ...Array.from<RegExp>({ length: 5 }).fill(/[A-Za-z0-9]/),
+    "-",
+    ...Array.from<RegExp>({ length: 5 }).fill(/[A-Za-z0-9]/),
+    "-",
+    ...Array.from<RegExp>({ length: 5 }).fill(/[A-Za-z0-9]/),
+    "-",
+    ...Array.from<RegExp>({ length: 5 }).fill(/[A-Za-z0-9]/),
+];
+
+export const productKeyMask = (options?: MaskitoOptions) => {
+    return {
+        mask: productKeyMaskFormat,
+        plugins: [
+            ...(options?.plugins || []),
+            maskitoInitialCalibrationPlugin(),
+        ],
+    };
+};
 
 /** Text masks need the range checks that native number inputs normally provide. */
 export function numericValidity(

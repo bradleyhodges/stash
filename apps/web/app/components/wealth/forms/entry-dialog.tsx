@@ -10,6 +10,7 @@ import {
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconPlus } from "@tabler/icons-react";
 import {
@@ -324,9 +325,16 @@ export function EntryDialog({
                                 variant={buttonStyle}
                                 loading={pending}
                                 disabled={submitDisabled}
-                                className="min-h-10 min-w-24 justify-center motion-safe:transition-transform motion-safe:active:scale-[0.96]"
+                                className="flex min-h-10 min-w-24 flex-row items-center justify-center gap-1 motion-safe:transition-transform motion-safe:active:scale-[0.96]"
                             >
-                                {pending ? "Saving…" : submitLabel}
+                                {pending ? (
+                                    <>
+                                        <Spinner className="size-3 text-kumo-subtle" />
+                                        <span>Saving…</span>
+                                    </>
+                                ) : (
+                                    submitLabel
+                                )}
                             </Button>
                         </DialogFooter>
                     </form>

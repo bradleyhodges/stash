@@ -13,6 +13,7 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -69,6 +70,7 @@ export function IntegrationDialog({
                   ]),
               );
     });
+
     function change(
         key: InstanceConfigKey,
         value: string | number | boolean | undefined,
@@ -84,6 +86,7 @@ export function IntegrationDialog({
             return next;
         });
     }
+
     async function submit() {
         if (disabled || stale || !Object.keys(draft).length) return;
         setError("");
@@ -112,6 +115,7 @@ export function IntegrationDialog({
             );
         }
     }
+
     async function refresh() {
         setReloading(true);
         setError("");
@@ -142,23 +146,42 @@ export function IntegrationDialog({
             setReloading(false);
         }
     }
+
     return (
         <AppFormProvider form={form}>
             <form
                 noValidate
-                className="space-y-5 [&_label_[data-slot=badge]]:text-gray-600"
+                className="space-y-5 [&+[data-slot='dialog-close']]:text-white! [&+[data-slot='dialog-close']]:hover:bg-gray-800/80! [&_label_[data-slot=badge]]:text-gray-600"
                 onSubmit={form.methods.handleSubmit(submit, () =>
                     focusFormError(form),
                 )}
             >
-                <DialogHeader>
-                    <DialogTitle>Configure {integration.name}</DialogTitle>
-                    <DialogDescription>
-                        {integration.help ??
-                            "Leave a credential blank to keep its saved value. Changes apply to this installation."}
-                    </DialogDescription>
+                <DialogHeader className="mb-6">
+                    <div
+                        className="-m-6 mb-3 flex min-h-32 w-[calc(100%+48px)] flex-row items-center justify-center gap-4 md:min-h-40 lg:pt-2"
+                        style={{ backgroundColor: integration.brandColour }}
+                    >
+                        <Image
+                            src={integration.logo}
+                            alt={integration.name}
+                            height={60}
+                            width={100}
+                            className="h-10 w-auto!"
+                        />
+                    </div>
+
+                    <DialogTitle className="font-bold text-lg">
+                        Configure {integration.name} integration
+                    </DialogTitle>
+
+                    {integration.help && (
+                        <DialogDescription className="leading-4.5">
+                            {integration.help}
+                        </DialogDescription>
+                    )}
                 </DialogHeader>
-                <div className="space-y-4">
+
+                <div className="-mx-5 space-y-4 border-kumo-line border-y bg-kumo-tint/10 px-6 pt-6 pb-8">
                     {fields.map((definition) => (
                         <ConfigField
                             key={definition.key}
@@ -170,6 +193,7 @@ export function IntegrationDialog({
                             onChange={change}
                         />
                     ))}
+
                     {integration.id === "stripe" && (
                         <Link
                             href="/income"
@@ -179,6 +203,7 @@ export function IntegrationDialog({
                         </Link>
                     )}
                 </div>
+
                 {stale && (
                     <div className="space-y-2 rounded-lg border border-kumo-line p-3">
                         <p className="text-sm">
@@ -195,6 +220,7 @@ export function IntegrationDialog({
                         </Button>
                     </div>
                 )}
+
                 {error && (
                     <p
                         role="alert"
@@ -203,6 +229,7 @@ export function IntegrationDialog({
                         {error}
                     </p>
                 )}
+
                 <DialogFooter>
                     <Button
                         type="button"

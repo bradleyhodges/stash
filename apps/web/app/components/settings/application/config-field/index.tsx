@@ -1,0 +1,351 @@
+import type { InstanceConfigState } from "@repo/database/instance-config/resolve";
+import {
+    configEnvironmentName,
+    type InstanceConfig,
+    type InstanceConfigKey,
+    isSecretConfigKey,
+} from "@repo/database/instance-config/schema";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@repo/design-system/components/tooltip";
+import { cn } from "@repo/design-system/lib/utils";
+import { IconArrowBackUp, IconEraser } from "@tabler/icons-react";
+import { Fragment } from "react";
+import { Field } from "../../../wealth/forms/field";
+import { NumberField } from "../../../wealth/forms/number-field";
+import {
+    SelectField,
+    TimezoneSelectField,
+} from "../../../wealth/forms/select-field";
+import { ToggleRow } from "../../shared/toggle-row";
+import type { ConfigFieldDefinition } from "../config-sections";
+import { CurrencyField } from "./currency-field";
+import { StashProductKeyField } from "./stash-product-key-field";
+
+export interface ConfigFieldProps {
+    definition: ConfigFieldDefinition;
+    state: InstanceConfigState;
+    draft: Partial<InstanceConfig>;
+    busy: boolean;
+    encryptionReady: boolean;
+    onChange: (
+        key: InstanceConfigKey,
+        value: string | number | boolean | undefined,
+    ) => void;
+    orientation?: "vertical" | "horizontal";
+}
+
+export interface ConfigFieldCommonProps {
+    label: string;
+    name: ConfigFieldDefinition["key"];
+    disabled: boolean;
+    hint: string | undefined;
+    orientation: "vertical" | "horizontal";
+    hintClassName: string;
+}
+
+export function ConfigField({
+    definition,
+    state,
+    draft,
+    busy,
+    encryptionReady,
+    onChange,
+    orientation = "vertical",
+}: ConfigFieldProps) {
+    const { key, label, kind, hint } = definition;
+    const overridden = state.overrides[key];
+    const disabled = busy || overridden;
+    const description = overridden
+        ? `Managed by ${configEnvironmentName(key)} on the server.`
+        : hint;
+    if (kind === "required")
+        return (
+            <RequiredConfigField
+                label={label}
+                hint={hint}
+                orientation={orientation}
+            />
+        );
+
+    if (isSecretConfigKey(key)) {
+        const removing = draft[key] === "";
+
+        return (
+            <Field
+                label={label}
+                name={key}
+                type="password"
+                hintClassName="break-words [overflow-wrap:anywhere]"
+                orientation={orientation}
+                value={draft[key] ?? ""}
+                onChange={(event) =>
+                    onChange(key, event.target.value || undefined)
+                }
+                data-1p-ignore
+                data-bwignore="true"
+                autoCorrect="off"
+                disabled={disabled || removing || !encryptionReady}
+                hint={
+                    !encryptionReady ? (
+                        <Fragment key="encryption-hint">
+                            Configure STASH_ENCRYPTION_KEY on the server before
+                            saving credentials.
+                        </Fragment>
+                    ) : !overridden ? (
+                        [
+                            <Fragment key="description-hint">
+                                {description}
+                            </Fragment>,
+                            removing ? (
+                                <span
+                                    key="removing-hint"
+                                    className="mt-1 flex flex-row items-center gap-1.5 font-medium text-xs"
+                                >
+                                    <IconEraser
+                                        stroke={2}
+                                        className="-mt-px size-4"
+                                    />
+                                    <span>
+                                        Configured value will be removed when
+                                        you save.
+                                    </span>
+                                </span>
+                            ) : state.secrets[key].configured ? undefined : (
+                                <Fragment key="not-configured-hint">
+                                    Not yet configured
+                                </Fragment>
+                            ),
+                        ].filter(Boolean)
+                    ) : undefined
+                }
+                className={cn(
+                    "peer/input relative",
+                    overridden
+                        ? "pointer-not-allowed border-gray-400/80 bg-gray-200 placeholder:text-gray-700! placeholder:text-xs"
+                        : state.secrets[key].saved &&
+                              "placeholder:text-gray-400!",
+                    state.secrets[key].saved &&
+                        !overridden &&
+                        cn(
+                            "pr-15",
+                            !removing &&
+                                "[&:not(:placeholder-shown)+div]:pointer-events-none! not-placeholder-shown:pr-3.5! [&:not(:placeholder-shown)+div]:opacity-0!",
+                        ),
+                    removing &&
+                        "border! placeholder:italic! border-gray-200 placeholder:text-gray-700!",
+                )}
+                data-removing={removing}
+                placeholder={
+                    overridden
+                        ? `Managed by ${configEnvironmentName(key)} on the server.`
+                        : state.secrets[key].configured && !removing
+                          ? "Leave blank to keep the saved value."
+                          : removing
+                            ? "Delete existing value"
+                            : (definition.placeholder ?? undefined)
+                }
+                endChildren={
+                    state.secrets[key].saved &&
+                    !overridden && (
+                        <div
+                            className="absolute top-0 right-0 z-20 h-9 w-11 border-l border-l-kumo-line transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
+                            data-slot="end-children"
+                        >
+                            <Tooltip>
+                                <TooltipTrigger delay={400}>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            onChange(
+                                                key,
+                                                removing ? undefined : "",
+                                            )
+                                        }
+                                        data-slot="end-children-button"
+                                        className={cn(
+                                            "group flex h-9 w-11 items-center justify-center rounded-r-xl rounded-l-none border-0 p-0 pr-1",
+                                            removing &&
+                                                "bg-gray-200 text-gray-500 hover:text-black",
+                                        )}
+                                    >
+                                        {removing ? (
+                                            <IconArrowBackUp
+                                                stroke={2}
+                                                className="size-5"
+                                            />
+                                        ) : (
+                                            <IconEraser
+                                                stroke={2}
+                                                className="size-5 text-kumo-subtle group-hover:text-kumo-default"
+                                            />
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+
+                                <TooltipContent className="px-2 py-1 text-xs">
+                                    {removing
+                                        ? `Keep ${label}`
+                                        : `Remove ${label}`}
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                    )
+                }
+            />
+        );
+    }
+
+    const getValueForKey = (thisKey: typeof definition.key) => {
+        return draft[thisKey] ?? state.values[thisKey];
+    };
+
+    const value = draft[key] ?? state.values[key];
+
+    const required =
+        definition.required ||
+        (definition.requiredIfKeyIsTrue &&
+            getValueForKey(definition.requiredIfKeyIsTrue) !== undefined);
+
+    const hidden =
+        (definition.hideIfKeyIsTrue &&
+            getValueForKey(definition.hideIfKeyIsTrue) !== undefined) ||
+        (definition.hideIfKeyIsFalse &&
+            getValueForKey(definition.hideIfKeyIsFalse) !== undefined);
+    console.log(getValueForKey(definition.hideIfKeyIsTrue));
+    if (hidden) return null;
+
+    if (kind === "toggle") {
+        return (
+            <ToggleRow
+                label={label}
+                description={description ?? "Applies to this installation."}
+                checked={value === true}
+                onChange={(next) => onChange(key, next)}
+                disabled={disabled}
+                orientation={orientation}
+            />
+        );
+    }
+
+    const common: ConfigFieldCommonProps = {
+        label,
+        name: key,
+        disabled,
+        hint: description,
+        orientation,
+        hintClassName: "break-words [overflow-wrap:anywhere]",
+    };
+
+    if (kind === "select")
+        return (
+            <SelectField
+                {...common}
+                className="dark:text-foreground"
+                value={String(value)}
+                onValueChange={(next) => onChange(key, next)}
+                required={required}
+            >
+                {definition.options?.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {option.label}
+                    </option>
+                ))}
+            </SelectField>
+        );
+
+    if (kind === "timezone")
+        return (
+            <TimezoneSelectField
+                {...common}
+                className="dark:text-foreground"
+                value={String(value)}
+                onValueChange={(next) => {
+                    if (!disabled) onChange(key, next);
+                }}
+                required={required}
+            />
+        );
+
+    if (kind === "currency")
+        return (
+            <CurrencyField
+                itemKey={key}
+                common={common}
+                value={String(value)}
+                onChange={(next) => {
+                    if (!disabled) onChange(key, next);
+                }}
+                required={required}
+            />
+        );
+
+    if (kind === "stashProductKey")
+        return (
+            <StashProductKeyField
+                {...common}
+                type="text"
+                hintClassName="break-words [overflow-wrap:anywhere]"
+                value={String(value)}
+                onChange={(event) => onChange(key, event.target.value)}
+                placeholder="eg. XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+                className="placeholder:normal-case!"
+                required={required}
+            />
+        );
+
+    if (kind === "number")
+        return (
+            <NumberField
+                {...common}
+                decimals={0}
+                min={definition.min}
+                max={definition.max}
+                value={typeof value === "number" ? value : String(value)}
+                onInput={(event) => {
+                    const text = event.currentTarget.value.replaceAll(",", "");
+                    onChange(key, text === "" ? "" : Number(text));
+                }}
+                className="max-w-24"
+                required={required}
+            />
+        );
+
+    return (
+        <Field
+            {...common}
+            required={key === "instance_name" || required}
+            hintClassName="break-words [overflow-wrap:anywhere]"
+            type={kind === "email" || kind === "url" ? kind : "text"}
+            value={String(value)}
+            onChange={(event) => onChange(key, event.target.value)}
+            placeholder={definition.placeholder ?? undefined}
+        />
+    );
+}
+
+function RequiredConfigField({
+    label,
+    hint,
+    orientation,
+}: Pick<ConfigFieldDefinition, "label" | "hint"> &
+    Pick<ConfigFieldProps, "orientation">) {
+    const Comp = orientation === "horizontal" ? "li" : "div";
+    return (
+        <Comp
+            className={cn(
+                "min-w-0 space-y-1 sm:col-span-2",
+                orientation === "horizontal" && "py-6",
+            )}
+        >
+            <p className="font-medium text-sm">{label} · Required</p>
+            <p className="text-kumo-subtle text-sm">{hint}</p>
+        </Comp>
+    );
+}

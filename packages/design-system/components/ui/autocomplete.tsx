@@ -57,6 +57,9 @@ function AutocompleteInput({
                                 ? sizeValue
                                 : undefined
                         }
+                        data-1p-ignore
+                        data-bwignore="true"
+                        autoComplete="off"
                     />
                 }
                 {...props}

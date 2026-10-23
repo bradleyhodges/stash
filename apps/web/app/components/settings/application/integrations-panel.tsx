@@ -7,12 +7,21 @@ import {
     isSecretConfigKey,
 } from "@repo/database/instance-config/schema";
 import {
+    Avatar,
+    AvatarFallback,
+    AvatarImage,
+} from "@repo/design-system/components/avatar";
+import {
     Dialog,
     DialogContent,
     DialogTrigger,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Spinner } from "@repo/design-system/components/spinner";
 import { Switch } from "@repo/design-system/components/switch";
+import { font } from "@repo/design-system/fonts";
+import { cn } from "@repo/design-system/lib/utils";
+import { IconAlertTriangle, IconSettings } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { useInstanceConfigMutation } from "@/lib/instance-config/client";
 import {
@@ -82,6 +91,7 @@ export function IntegrationsPanel({
             setPending(null);
         }
     }
+
     async function refresh(id: string) {
         setPending(id);
         try {
@@ -104,6 +114,7 @@ export function IntegrationsPanel({
             setPending(null);
         }
     }
+
     if (denied)
         return (
             <p role="alert">
@@ -111,6 +122,7 @@ export function IntegrationsPanel({
                 page to continue.
             </p>
         );
+
     return (
         <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -164,6 +176,7 @@ function IntegrationCard({
             : Boolean(state.values[key]),
     );
     const environmentId = `integration-${integration.id}-environment`;
+
     return (
         <Dialog
             open={open}
@@ -176,31 +189,40 @@ function IntegrationCard({
                 aria-labelledby={`integration-${integration.id}-title`}
                 className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-kumo-line bg-kumo-base"
             >
-                <div className="flex-1 space-y-3 p-5">
-                    <div
+                <div className="flex-1 space-y-3 p-7 pb-9">
+                    <Avatar
                         aria-hidden="true"
-                        className="flex size-10 items-center justify-center rounded-lg border border-kumo-line bg-kumo-control font-semibold text-kumo-default"
+                        className="after:hidden! mb-5 flex size-8 items-center justify-center font-semibold text-kumo-default shadow-none"
                     >
-                        {integration.initials}
-                    </div>
+                        <AvatarImage
+                            src={integration.icon.light}
+                            alt={integration.name}
+                            className="rounded-none! object-contain dark:hidden"
+                        />
+                        <AvatarImage
+                            src={integration.icon.dark}
+                            alt={integration.name}
+                            className="hidden rounded-none! object-contain dark:block"
+                        />
+                        <AvatarFallback>{integration.initials}</AvatarFallback>
+                    </Avatar>
+
                     <div className="space-y-2">
                         <h2
                             id={`integration-${integration.id}-title`}
-                            className="font-semibold text-base"
+                            className={cn(
+                                "font-bold text-gray-800 text-xl! dark:text-white/90",
+                                font.figtree.className,
+                            )}
                         >
                             {integration.name}
                         </h2>
-                        <p className="text-kumo-subtle text-sm leading-5">
+
+                        <p className="max-w-xs text-gray-500 text-sm leading-5 dark:text-gray-400">
                             {integration.description}
                         </p>
                     </div>
-                    {integration.fieldKeys.length > 0 && (
-                        <p className="text-kumo-subtle text-xs">
-                            {configured
-                                ? "Credentials configured"
-                                : "Credentials not configured"}
-                        </p>
-                    )}
+
                     {overridden && (
                         <p
                             id={environmentId}
@@ -211,6 +233,7 @@ function IntegrationCard({
                             the server.
                         </p>
                     )}
+
                     {error && !open && (
                         <div className="space-y-2">
                             <p
@@ -234,33 +257,49 @@ function IntegrationCard({
                         </div>
                     )}
                 </div>
+
                 <div className="flex items-center justify-between gap-4 border-kumo-line border-t bg-kumo-tint px-5 py-3">
-                    <DialogTrigger
-                        render={
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                disabled={busy}
-                                aria-label={`Configure ${integration.name}`}
-                            />
-                        }
-                    >
-                        Configure
-                    </DialogTrigger>
+                    <div className="flex flex-row items-center gap-4">
+                        <DialogTrigger
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    disabled={busy}
+                                    aria-label={`Configure ${integration.name}`}
+                                />
+                            }
+                        >
+                            <IconSettings stroke={2} className="size-4" />
+                        </DialogTrigger>
+
+                        {integration.fieldKeys.length > 0 &&
+                            state.values[integration.enabledKey] === true &&
+                            !configured && (
+                                <p className="flex flex-row items-center gap-1 font-medium text-red-700 text-xs">
+                                    <IconAlertTriangle
+                                        stroke={2}
+                                        className="size-3.5"
+                                    />
+                                    <span>Not configured</span>
+                                </p>
+                            )}
+                    </div>
+
                     {integration.required ? (
-                        <span className="font-medium text-kumo-default text-sm">
-                            Required
-                        </span>
+                        <Switch aria-hidden checked={true} disabled={true} />
                     ) : (
                         <div className="flex items-center gap-2">
                             {saving && (
                                 <span
                                     role="status"
-                                    className="text-kumo-subtle text-xs"
+                                    className="flex flex-row items-center gap-1 text-kumo-subtle text-xs"
                                 >
+                                    <Spinner className="size-3 text-kumo-subtle" />
                                     Saving…
                                 </span>
                             )}
+
                             <Switch
                                 className="data-unchecked:bg-gray-500 dark:data-unchecked:bg-gray-400 dark:[&[data-unchecked]_[data-slot=switch-thumb]]:bg-gray-950"
                                 aria-label={`Enable ${integration.name}`}
@@ -285,6 +324,7 @@ function IntegrationCard({
                     )}
                 </div>
             </section>
+
             <DialogContent
                 className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
                 showCloseButton={!busy}

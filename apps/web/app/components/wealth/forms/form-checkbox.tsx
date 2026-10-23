@@ -1,6 +1,7 @@
 "use client";
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
+import { cn } from "@repo/design-system/lib/utils";
 import { type ComponentProps, useId, useState } from "react";
 import { FieldLayout, type FieldLayoutProps } from "./field-layout";
 import { FieldError, useFieldBinding } from "./form-state";
@@ -31,6 +32,7 @@ export function FormCheckbox({
         required: props.required,
         disabled: props.disabled,
     });
+
     const checkbox = (
         <Checkbox
             {...props}
@@ -57,6 +59,10 @@ export function FormCheckbox({
                 binding.change(next);
                 onCheckedChange?.(next, details);
             }}
+            className={cn(
+                "size-4! min-h-[unset]! shrink-0 grow-0",
+                props.className,
+            )}
         />
     );
 
