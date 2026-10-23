@@ -8,15 +8,11 @@ const mocks = vi.hoisted(() => ({
     storage: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/env", () => ({
-    env: {
-        get STASH_STORAGE_DIR() {
-            return mocks.storage();
-        },
-        STASH_LOGS_DIR: "/runtime/logs",
-        STASH_ENCRYPTION_KEY: "must-not-leak",
-        STASH_REDBARK_API_KEY: "must-not-leak-either",
-    },
+vi.mock("./environment", () => ({
+    instanceEnvironment: () => ({
+        storageDirectory: mocks.storage(),
+        logsDirectory: "/runtime/logs",
+    }),
 }));
 vi.mock("@/lib/wealth/server", () => ({
     requireWealthUser: mocks.user,
