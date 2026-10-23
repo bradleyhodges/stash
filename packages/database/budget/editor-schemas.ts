@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { recurrenceExceptionsSchema } from "../budget/recurrence-schemas";
 import { billMatchingRuleSchema } from "../budget-matching/schemas";
 import {
     MAX_BUDGET_CATEGORY_ORDER,
@@ -60,6 +61,7 @@ export const budgetEditorItemSchema = z
                     "year",
                 ]),
                 nextDue: z.iso.date(),
+                ...recurrenceExceptionsSchema,
             })
             .optional(),
     })

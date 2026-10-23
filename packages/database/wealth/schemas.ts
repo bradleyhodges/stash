@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { recurrenceExceptionsSchema } from "../budget/recurrence-schemas";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import { WEALTH_READ_SCOPES } from "./scopes";
 import { snapshotDetailsSchema } from "./snapshot-details";
@@ -173,6 +174,7 @@ const budget = z.strictObject({
     currency,
     frequency,
     nextDue: date,
+    ...recurrenceExceptionsSchema,
     showInBillsCalendar: z.boolean().optional(),
     notifyUpcomingPayments: z.boolean().optional(),
 });

@@ -69,6 +69,12 @@ export function BudgetDialog({
                     currency: fieldText(form, "currency"),
                     frequency: fieldText(form, "frequency") as Frequency,
                     nextDue: fieldText(form, "nextDue"),
+                    additionalDates: fieldText(form, "additionalDates")
+                        .split(/[\s,]+/)
+                        .filter(Boolean),
+                    excludedDates: fieldText(form, "excludedDates")
+                        .split(/[\s,]+/)
+                        .filter(Boolean),
                     showInBillsCalendar,
                     notifyUpcomingPayments,
                 };
@@ -125,6 +131,18 @@ export function BudgetDialog({
                     required
                 />
             </FormGrid>
+            <Field
+                name="additionalDates"
+                label="Additional payment dates"
+                placeholder="YYYY-MM-DD, YYYY-MM-DD"
+                defaultValue={budget?.additionalDates?.join(", ")}
+            />
+            <Field
+                name="excludedDates"
+                label="Skipped payment dates"
+                placeholder="YYYY-MM-DD, YYYY-MM-DD"
+                defaultValue={budget?.excludedDates?.join(", ")}
+            />
             <BudgetCalendarOptions
                 showInBillsCalendar={showInBillsCalendar}
                 notifyUpcomingPayments={notifyUpcomingPayments}

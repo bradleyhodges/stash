@@ -1,6 +1,7 @@
 import type { RecordLink } from "../records/links";
 import type { Budget, Frequency } from "../wealth/types";
 import type { LoanPayoffDetails } from "./loan-payoff";
+import type { RecurrenceExceptions } from "./recurrence";
 
 export type PlanSource = "employment" | "rental" | "liability" | "budget";
 export type PlanFrequency =
@@ -8,9 +9,11 @@ export type PlanFrequency =
     | "four-weeks"
     | "two-months"
     | "twice-monthly";
-export type PlanSchedule =
-    | { kind: "interval"; anchor: string; days: number }
-    | { kind: "monthly"; anchor: string; months: number; days: number[] };
+export type PlanSchedule = RecurrenceExceptions &
+    (
+        | { kind: "interval"; anchor: string; days: number }
+        | { kind: "monthly"; anchor: string; months: number; days: number[] }
+    );
 
 /** A reference to the original record, never a copied budget row. */
 export interface PlanEntry {

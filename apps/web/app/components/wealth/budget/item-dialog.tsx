@@ -491,6 +491,32 @@ function BudgetPaymentFields({
                             }
                         />
                     </FormGrid>
+                    <Field
+                        name="additionalDates"
+                        label="Additional payment dates"
+                        help="Separate dates with commas, using YYYY-MM-DD. Up to 100 dates."
+                        defaultValue={item.budget.additionalDates?.join(", ")}
+                        onValueChange={(value) =>
+                            updateBudget({
+                                additionalDates: value
+                                    .split(/[\s,]+/)
+                                    .filter(Boolean),
+                            })
+                        }
+                    />
+                    <Field
+                        name="excludedDates"
+                        label="Skipped payment dates"
+                        help="Skipped dates take precedence over additional dates."
+                        defaultValue={item.budget.excludedDates?.join(", ")}
+                        onValueChange={(value) =>
+                            updateBudget({
+                                excludedDates: value
+                                    .split(/[\s,]+/)
+                                    .filter(Boolean),
+                            })
+                        }
+                    />
                 </>
             ) : (
                 <p className="text-kumo-subtle text-sm">

@@ -174,6 +174,8 @@ export interface Budget {
     currency: string;
     frequency: Frequency;
     nextDue: string;
+    additionalDates?: string[];
+    excludedDates?: string[];
 }
 export interface Holding {
     href?: string;

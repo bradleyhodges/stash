@@ -546,10 +546,12 @@ export async function readWealth(
                       | "currency"
                       | "frequency"
                       | "next_due"
+                      | "additional_dates"
+                      | "excluded_dates"
                   >
               >(
                   db,
-                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due" from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
+                  sql`select coalesce(json_agg(q), '[]'::json) as data, (select count(*)::integer from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null) as count from (select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due", t."additional_dates", t."excluded_dates" from stash."budget" t  where t."user" = ${userId} and t."deleted_at" is null order by t."id" desc limit ${(to) - (from) + 1} offset ${from}) q`,
                   queryTimeout(),
               )
             : emptyCollection,
@@ -725,6 +727,8 @@ export async function readWealth(
             currency: b.currency,
             frequency: b.frequency as Frequency,
             nextDue: b.next_due,
+            additionalDates: b.additional_dates,
+            excludedDates: b.excluded_dates,
         })),
         goals: (queryData(goals) ?? []).map((g) => ({
             id: g.id,

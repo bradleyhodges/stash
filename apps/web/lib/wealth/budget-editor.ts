@@ -37,8 +37,20 @@ export function editableBudget({
     currency,
     frequency,
     nextDue,
+    additionalDates,
+    excludedDates,
 }: Budget) {
-    return { id, name, direction, amount, currency, frequency, nextDue };
+    return {
+        id,
+        name,
+        direction,
+        amount,
+        currency,
+        frequency,
+        nextDue,
+        ...(additionalDates !== undefined ? { additionalDates } : {}),
+        ...(excludedDates !== undefined ? { excludedDates } : {}),
+    };
 }
 
 function fingerprint(

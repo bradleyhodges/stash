@@ -166,8 +166,8 @@ export async function saveEditorItems(
                             );
                     }
                     const rows =
-                        await save`insert into stash.budget ${save({ id: budget.id, user, name: budget.name, direction: budget.direction, amount: budget.amount, currency: budget.currency, frequency: budget.frequency, next_due: budget.nextDue })}
-                    on conflict(id) do update set name=excluded.name,direction=excluded.direction,amount=excluded.amount,currency=excluded.currency,frequency=excluded.frequency,next_due=excluded.next_due where budget."user"=${user} and budget.deleted_at is null returning id`;
+                        await save`insert into stash.budget ${save({ id: budget.id, user, name: budget.name, direction: budget.direction, amount: budget.amount, currency: budget.currency, frequency: budget.frequency, next_due: budget.nextDue, ...(budget.additionalDates !== undefined ? { additional_dates: budget.additionalDates } : {}), ...(budget.excludedDates !== undefined ? { excluded_dates: budget.excludedDates } : {}) })}
+                    on conflict(id) do update set name=excluded.name,direction=excluded.direction,amount=excluded.amount,currency=excluded.currency,frequency=excluded.frequency,next_due=excluded.next_due,additional_dates=coalesce(${budget.additionalDates ?? null}::date[],budget.additional_dates),excluded_dates=coalesce(${budget.excludedDates ?? null}::date[],budget.excluded_dates) where budget."user"=${user} and budget.deleted_at is null returning id`;
                     if (!rows.length)
                         throw new DomainError(
                             "This budget is no longer available",

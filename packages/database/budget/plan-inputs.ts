@@ -35,10 +35,12 @@ export async function readBudgetPlanInputs(
                     | "currency"
                     | "frequency"
                     | "next_due"
+                    | "additional_dates"
+                    | "excluded_dates"
                 >
             >(
                 client,
-                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due" from stash."budget" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."name", t."direction", t."amount", t."currency", t."frequency", t."next_due", t."additional_dates", t."excluded_dates" from stash."budget" t  where t."user" = ${user} and t."deleted_at" is null order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
                 queryTimeout(signal),
             ),
         ),

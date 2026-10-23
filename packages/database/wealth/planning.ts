@@ -22,6 +22,12 @@ export async function writeBudget(
             currency: b.currency,
             frequency: b.frequency,
             next_due: b.nextDue,
+            ...(b.additionalDates !== undefined
+                ? { additional_dates: b.additionalDates }
+                : {}),
+            ...(b.excludedDates !== undefined
+                ? { excluded_dates: b.excludedDates }
+                : {}),
         };
     const id = requireRow(
         command.action === "budget.create"

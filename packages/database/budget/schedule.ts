@@ -1,3 +1,4 @@
+import { recurrenceBetween } from "./recurrence";
 import type {
     BudgetPlan,
     PlanEntry,
@@ -28,7 +29,6 @@ export const ANNUAL_PAYMENTS: Record<PlanFrequency, number> = {
 };
 const dayMs = 86_400_000;
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
-const iso = (date: Date) => date.toISOString().slice(0, 10);
 
 export function recurringSchedule(
     anchor: string,
@@ -75,68 +75,27 @@ export function planOccurrences(
         )
             continue;
         const amount = entry.amount;
-        const floor = [schedule.anchor, entry.startDate ?? from].reduce(
+        const floor = [entry.startDate ?? from].reduce(
             (latest, date) => (date > latest ? date : latest),
             from,
         );
         const ceiling =
             entry.endDate && entry.endDate < to ? entry.endDate : to;
         if (floor > ceiling) continue;
-        const add = (date: string, slot = 0) => {
-            if (date >= floor && date <= ceiling)
+        const slots =
+            schedule.kind === "monthly"
+                ? schedule.days.map((day) => ({ ...schedule, days: [day] }))
+                : [schedule];
+        for (const [slot, part] of slots.entries()) {
+            for (const date of recurrenceBetween(part, floor, ceiling, {
+                ...schedule,
+                additionalDates: slot === 0 ? schedule.additionalDates : [],
+            })) {
                 result.push({
                     id: `${entry.id}:${date}:${slot}`,
                     date,
                     entry: { ...entry, amount },
                 });
-        };
-        const anchor = utc(schedule.anchor);
-        if (schedule.kind === "interval") {
-            const first = Math.max(
-                0,
-                Math.ceil((+utc(floor) - +anchor) / (schedule.days * dayMs)),
-            );
-            for (let i = first; i <= first + 367; i++) {
-                const date = iso(new Date(+anchor + i * schedule.days * dayMs));
-                if (date > ceiling) break;
-                add(date);
-            }
-        } else {
-            const floorDate = utc(floor);
-            const gap =
-                (floorDate.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-                floorDate.getUTCMonth() -
-                anchor.getUTCMonth();
-            const first = Math.max(0, Math.floor(gap / schedule.months));
-            for (let i = first; i <= first + 13; i++) {
-                const month = new Date(
-                    Date.UTC(
-                        anchor.getUTCFullYear(),
-                        anchor.getUTCMonth() + i * schedule.months,
-                        1,
-                    ),
-                );
-                if (iso(month) > ceiling) break;
-                const last = new Date(
-                    Date.UTC(
-                        month.getUTCFullYear(),
-                        month.getUTCMonth() + 1,
-                        0,
-                    ),
-                ).getUTCDate();
-                for (const [slot, day] of schedule.days.entries())
-                    add(
-                        iso(
-                            new Date(
-                                Date.UTC(
-                                    month.getUTCFullYear(),
-                                    month.getUTCMonth(),
-                                    Math.min(day, last),
-                                ),
-                            ),
-                        ),
-                        slot,
-                    );
             }
         }
     }

@@ -51,6 +51,8 @@ export async function readBudgetPlan(
                     currency: b.currency,
                     frequency: b.frequency as Budget["frequency"],
                     nextDue: b.next_due,
+                    additionalDates: b.additional_dates,
+                    excludedDates: b.excluded_dates,
                 }),
             ),
             employments: jobs.map((job) => employmentDto(job, employers)),

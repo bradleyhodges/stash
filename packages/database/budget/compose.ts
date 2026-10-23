@@ -102,7 +102,11 @@ export function composeBudgetPlan(
             // A due-date anchor is not a lifecycle start: averages include sinking funds before their next bill.
             startDate: null,
             endDate: null,
-            schedule: recurringSchedule(budget.nextDue, budget.frequency),
+            schedule: {
+                ...recurringSchedule(budget.nextDue, budget.frequency),
+                additionalDates: budget.additionalDates,
+                excludedDates: budget.excludedDates,
+            },
             issue: null,
             budget: { ...budget, href: recordHref("budget", budget.id) },
         });
