@@ -158,6 +158,7 @@ export const Input = Object.assign(
                 className={cn(
                     inputVariants({ size, variant, focusIndicator: true }),
                     passwordManagerIgnore && "keeper-ignore",
+                    "border-gray-300",
                     className,
                 )}
                 {...(passwordManagerIgnore

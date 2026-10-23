@@ -77,7 +77,7 @@ export function SelectTrigger({
         >
             <BaseSelectTrigger
                 className={cn(
-                    "peer group/select-trigger relative z-20 h-[inherit] w-full text-black transition-[border-color,box-shadow,background-color] duration-200 data-placeholder:text-slate-400 [&>svg:last-child]:hidden",
+                    "peer group/select-trigger relative z-20 h-[inherit] w-full border border-gray-300/80 text-black transition-[border-color,box-shadow,background-color] duration-200 data-placeholder:text-slate-400 [&>svg:last-child]:hidden",
                     "rounded-lg px-3.5 py-0 text-[16px] placeholder:text-sm md:text-base",
                     className,
                 )}

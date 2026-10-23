@@ -15,6 +15,7 @@ export interface FieldLayoutProps {
     containerClassName?: string;
     hintClassName?: string;
     children: ReactNode;
+    advanced?: boolean;
 }
 
 export function FieldLayout({
@@ -27,6 +28,7 @@ export function FieldLayout({
     orientation = "vertical",
     containerClassName,
     hintClassName,
+    advanced = false,
     children,
 }: FieldLayoutProps) {
     const horizontal = orientation === "horizontal";
@@ -81,6 +83,9 @@ export function FieldLayout({
                                 >
                                     Optional
                                 </Badge>
+                            )}
+                            {advanced && (
+                                <Badge variant="destructive">Advanced</Badge>
                             )}
                         </label>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { useId } from "react";
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
@@ -13,6 +14,8 @@ export function ToggleRow({
     disabled,
     help,
     orientation = "vertical",
+    required,
+    advanced = false,
 }: {
     label: string;
     description: string;
@@ -21,6 +24,8 @@ export function ToggleRow({
     disabled?: boolean;
     help?: string;
     orientation?: "vertical" | "horizontal";
+    required?: boolean;
+    advanced?: boolean;
 }) {
     const checkboxId = useId();
     if (orientation === "horizontal")
@@ -33,9 +38,11 @@ export function ToggleRow({
                 checked={checked}
                 onCheckedChange={onChange}
                 disabled={disabled}
+                required={required}
                 orientation={orientation}
                 containerClassName="break-words [overflow-wrap:anywhere]"
                 className="size-4! shrink-0 grow-0"
+                advanced={advanced}
             />
         );
 
@@ -52,11 +59,15 @@ export function ToggleRow({
                             checked={checked}
                             onCheckedChange={onChange}
                             disabled={disabled}
+                            required={required}
                             className="mt-0.5 size-4! min-h-[unset]! shrink-0 grow-0"
                         />
 
                         <span>
                             {label}
+                            {advanced && (
+                                <Badge variant="destructive">Advanced</Badge>
+                            )}
                             <span className="mt-1 block max-w-xl font-normal text-kumo-subtle text-sm leading-5">
                                 {description}
                             </span>

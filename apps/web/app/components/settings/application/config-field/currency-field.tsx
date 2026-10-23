@@ -17,12 +17,14 @@ export const CurrencyField = ({
     value,
     onChange,
     required,
+    advanced = false,
 }: {
     itemKey: ConfigFieldDefinition["key"];
     common: ConfigFieldCommonProps;
     value: string;
     onChange: ConfigFieldProps["onChange"];
     required?: boolean;
+    advanced?: boolean;
 }) => {
     const key = itemKey;
 
@@ -33,6 +35,7 @@ export const CurrencyField = ({
             value={String(value)}
             onValueChange={(next) => onChange(key, next)}
             required={required}
+            advanced={advanced}
         >
             {CURRENCIES.map((currency) => (
                 <option key={currency.code} value={currency.code}>

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ViewTabsList } from "../../wealth/shared/view-tabs";
 import { Workspace } from "../../wealth/shared/workspace";
 import { useSettingsAction } from "../shared/use-settings-action";
+import { AboutPanel } from "./about-panel";
 import { ActivityPanel } from "./activity-panel";
 import { configTabs } from "./config-sections";
 import { InstanceConfigForm } from "./instance-config-form";
@@ -14,7 +15,6 @@ import { IntegrationsPanel } from "./integrations-panel";
 import { LogsPanel } from "./logs-panel";
 import type { ApplicationSections } from "./sections";
 import { UsersPanel } from "./users-panel";
-import { VersionStatus } from "./version-status";
 
 export function SettingsForm({
     state,
@@ -60,12 +60,13 @@ export function SettingsForm({
                                 { value: "users", label: "Users" },
                                 { value: "activity", label: "Activity" },
                                 { value: "logs", label: "Application logs" },
+                                { value: "about", label: "About" },
                             ]}
                         />
                     </div>
                 </div>
 
-                <Workspace refined>
+                <Workspace refined className="pt-6!">
                     <InstanceConfigForm
                         state={config}
                         encryptionReady={state.encryptionReady}
@@ -128,10 +129,9 @@ export function SettingsForm({
                     </TabsContent>
 
                     <TabsContent value="about">
-                        hello
-                        <VersionStatus
-                            enabled={config.values.is_version_check_enabled}
-                        />
+                        {tab === "about" && (
+                            <AboutPanel state={state} config={config} />
+                        )}
                     </TabsContent>
                 </Workspace>
             </Tabs>

@@ -26,6 +26,7 @@ import {
     useAppForm,
 } from "../../wealth/forms/form-state";
 import { ConfigField } from "./config-field";
+import { configDraftForSubmission } from "./config-field-state";
 import {
     type IntegrationDefinition,
     integrationFields,
@@ -54,12 +55,13 @@ export function IntegrationDialog({
     const [conflict, setConflict] = useState(false);
     const [reloading, setReloading] = useState(false);
     const fields = integrationFields(integration);
+    const submissionDraft = configDraftForSubmission(fields, snapshot, draft);
     const stale = conflict || snapshot.version !== state.version;
     const disabled = busy || reloading;
     const form = useAppForm(() => {
         const parsed = instanceConfigPatchSchema.safeParse({
             version: snapshot.version,
-            values: draft,
+            values: submissionDraft,
         });
         return parsed.success
             ? {}
@@ -94,7 +96,7 @@ export function IntegrationDialog({
             await save(
                 instanceConfigPatchSchema.parse({
                     version: snapshot.version,
-                    values: draft,
+                    values: submissionDraft,
                 }),
             );
             setDraft({});

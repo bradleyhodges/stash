@@ -25,6 +25,7 @@ export function ApplicationContent({
             "users",
             "activity",
             "logs",
+            "about",
         ],
         defaultValue: "general",
     });

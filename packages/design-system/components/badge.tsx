@@ -1,1 +1,23 @@
+import { cva } from "class-variance-authority";
+import { cn } from "cn";
+import type React from "react";
+import { Badge as BaseBadge, badgeVariants } from "./ui/badge";
+
 export * from "./ui/badge";
+
+export function Badge({
+    className,
+    variant = "default",
+    ...props
+}: React.ComponentProps<typeof BaseBadge>) {
+    return (
+        <BaseBadge
+            className={cn(
+                badgeVariants({ variant }),
+                variant === "destructive" && "text-red-700!",
+                className,
+            )}
+            {...props}
+        />
+    );
+}

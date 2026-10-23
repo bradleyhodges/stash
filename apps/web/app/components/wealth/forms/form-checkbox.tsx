@@ -18,6 +18,7 @@ export function FormCheckbox({
     showLabel,
     containerClassName,
     hintClassName,
+    advanced = false,
     ...props
 }: ComponentProps<typeof Checkbox> &
     Omit<FieldLayoutProps, "id" | "children" | "optional">) {
@@ -79,6 +80,7 @@ export function FormCheckbox({
             orientation={orientation}
             containerClassName={containerClassName}
             hintClassName={hintClassName}
+            advanced={advanced}
         >
             {checkbox}
             <FieldError id={`${id}-error`} message={binding.error} />

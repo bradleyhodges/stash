@@ -24,6 +24,21 @@ function Input({
     endChildren,
     ...props
 }: InputProps) {
+    const classNames = cn(
+        rejectClassNames
+            ? undefined
+            : cn(
+                  "peer relative flex w-full min-w-0 text-black shadow-xs outline-none transition-[color,border-color,box-shadow,background-color] selection:bg-primary selection:text-primary-foreground file:inline-flex file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-slate-300/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
+                  "border border-gray-300/80 not-disabled:hover:bg-gray-50 disabled:bg-gray-200/50! disabled:text-kumo-default/70!",
+                  "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+                  "h-[36px] rounded-lg px-3.5 py-1 transition-[border-color,box-shadow,background-color] duration-200",
+                  font.inter.className,
+              ),
+        "text-[16px] placeholder:text-slate-300 md:text-sm",
+        font.inter.className,
+        className,
+    );
+
     if (appearance || containerClassName || children || endChildren) {
         const resolvedAppearance = appearance ?? "default";
 
@@ -39,19 +54,7 @@ function Input({
                     <BaseInput
                         type={type}
                         data-slot="input"
-                        className={cn(
-                            rejectClassNames
-                                ? undefined
-                                : cn(
-                                      "peer relative z-20 flex w-full min-w-0 text-black shadow-xs outline-none transition-[color,border-color,box-shadow,background-color] selection:bg-primary selection:text-primary-foreground file:inline-flex file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-slate-300/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
-                                      "border-0 bg-white ring ring-kumo-hairline not-disabled:hover:bg-kumo-tint disabled:bg-gray-200/50! disabled:text-kumo-default/70!",
-                                      "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
-                                      "h-[inherit] rounded-xl px-3.5 py-1 transition-[border-color,box-shadow,background-color] duration-200",
-                                      font.inter.className,
-                                  ),
-                            "text-[16px] placeholder:text-sm md:text-sm",
-                            className,
-                        )}
+                        className={cn("h-[inherit]", classNames)}
                         placeholder=" "
                         {...props}
                     />
@@ -79,7 +82,7 @@ function Input({
         <VanishingInputPlaceholder placeholders={placeholders}>
             <BaseInput
                 type={type}
-                className={className}
+                className={classNames}
                 placeholder=" "
                 {...props}
             />

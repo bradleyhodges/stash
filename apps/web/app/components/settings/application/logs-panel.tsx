@@ -19,6 +19,7 @@ const levels = {
 
 export function LogsPanel() {
     const logs = useApplicationLogs();
+
     return (
         <Section>
             <SectionHeader>
@@ -29,6 +30,7 @@ export function LogsPanel() {
                     Application logs
                 </SectionHeading>
             </SectionHeader>
+
             <SectionContent>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <p role="status" className="text-kumo-subtle text-sm">
@@ -67,6 +69,7 @@ export function LogsPanel() {
                         )}
                     </div>
                 </div>
+
                 {logs.status === "unavailable" && (
                     <p className="text-sm">
                         The server cannot read its log file. Check that file
@@ -74,17 +77,20 @@ export function LogsPanel() {
                         writable.
                     </p>
                 )}
+
                 {logs.rotated && (
                     <p className="text-kumo-subtle text-sm">
                         Older entries have expired. Showing the current log.
                     </p>
                 )}
+
                 {!logs.entries.length &&
                     (logs.status === "empty" || logs.status === "ready") && (
                         <p className="py-6 text-kumo-subtle text-sm">
                             No server events have been recorded yet.
                         </p>
                     )}
+
                 {logs.entries.length > 0 && (
                     <>
                         <p className="text-kumo-subtle text-sm tabular-nums">

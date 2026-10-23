@@ -8,6 +8,7 @@ import {
     isSecretConfigKey,
 } from "@repo/database/instance-config/schema";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { cn } from "@repo/design-system/components/kumo/utils/cn";
 import { TabsContent } from "@repo/design-system/components/tabs";
 import { useState } from "react";
 import { useInstanceConfigMutation } from "@/lib/instance-config/client";
@@ -20,8 +21,16 @@ import {
     focusFormError,
     useAppForm,
 } from "../../wealth/forms/form-state";
+import styles from "../../wealth/shared/workspace-motion.module.css";
+import { configDraftForSubmission } from "./config-field-state";
 import { ConfigSection } from "./config-section";
 import { configSections, configTabs } from "./config-sections";
+
+const fields = configTabs
+    .filter(({ value }) => value !== "integrations")
+    .flatMap(({ value }) =>
+        configSections[value].flatMap((section) => section.fields),
+    );
 
 export function InstanceConfigForm({
     state,
@@ -49,10 +58,11 @@ export function InstanceConfigForm({
     const busy = mutation.isPending || reloading;
     const dirty = Object.keys(draft).length > 0;
     if (!dirty && state.version > snapshot.version) setSnapshot(state);
+    const submissionDraft = configDraftForSubmission(fields, snapshot, draft);
     const form = useAppForm(() => {
         const parsed = instanceConfigPatchSchema.safeParse({
             version: snapshot.version,
-            values: draft,
+            values: submissionDraft,
         });
         return parsed.success
             ? {}
@@ -102,7 +112,7 @@ export function InstanceConfigForm({
             const saved = await mutation.mutateAsync(
                 instanceConfigPatchSchema.parse({
                     version: snapshot.version,
-                    values: draft,
+                    values: submissionDraft,
                 }),
             );
             setSnapshot(saved);
@@ -173,7 +183,10 @@ export function InstanceConfigForm({
         <AppFormProvider form={form}>
             <form
                 noValidate
-                className="space-y-5 [&_label_[data-slot=badge]]:text-gray-600"
+                className={cn(
+                    visible ? "space-y-5" : "m-0!",
+                    "[&_label_[data-slot=badge]]:text-gray-600",
+                )}
                 onSubmit={form.methods.handleSubmit(save, () =>
                     focusFormError(form),
                 )}
@@ -184,7 +197,8 @@ export function InstanceConfigForm({
                         value={value}
                         data-form-tab={value}
                         keepMounted
-                        className="space-y-5"
+                        className={cn("space-y-5", styles.section, "space-y-5")}
+                        data-slot="panel"
                         onInvalidCapture={() => setTab(value)}
                     >
                         {configSections[value].map((section) => (

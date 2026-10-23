@@ -28,6 +28,7 @@ import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+import styles from "../../wealth/shared/workspace-motion.module.css";
 import {
     type IntegrationDefinition,
     integrations,
@@ -124,27 +125,44 @@ export function IntegrationsPanel({
         );
 
     return (
-        <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {integrations.map((integration) => (
-                    <IntegrationCard
-                        key={integration.id}
-                        integration={integration}
-                        state={snapshot}
-                        busy={pending !== null}
-                        saving={pending === integration.id}
-                        encryptionReady={encryptionReady}
-                        error={error?.id === integration.id ? error : null}
-                        save={(input) => save(integration, input)}
-                        reload={() => refresh(integration.id)}
-                    />
-                ))}
-            </div>
-            {message && (
-                <p role="status" className="text-sm">
-                    {message}
+        <div
+            className={cn("mt-0! space-y-4 p-0!", styles.section)}
+            data-slot="panel"
+        >
+            <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
+                <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
+                    Integrations
+                </h1>
+
+                <p className="max-w-3xl text-base text-kumo-subtle leading-5 dark:text-kumo-subtle">
+                    Configure the external services that Stash uses to enrich
+                    your wealth data and show you relevant insights.
                 </p>
-            )}
+            </div>
+
+            <section data-slot="frame-panel">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {integrations.map((integration) => (
+                        <IntegrationCard
+                            key={integration.id}
+                            integration={integration}
+                            state={snapshot}
+                            busy={pending !== null}
+                            saving={pending === integration.id}
+                            encryptionReady={encryptionReady}
+                            error={error?.id === integration.id ? error : null}
+                            save={(input) => save(integration, input)}
+                            reload={() => refresh(integration.id)}
+                        />
+                    ))}
+                </div>
+
+                {message && (
+                    <p role="status" className="text-sm">
+                        {message}
+                    </p>
+                )}
+            </section>
         </div>
     );
 }

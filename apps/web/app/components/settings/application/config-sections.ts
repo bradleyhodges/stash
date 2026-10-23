@@ -1,4 +1,13 @@
-import type { InstanceConfigKey } from "@repo/database/instance-config/schema";
+import type {
+    InstanceConfig,
+    InstanceConfigKey,
+} from "@repo/database/instance-config/schema";
+
+export type ConfigBooleanKey = {
+    [Key in InstanceConfigKey]: InstanceConfig[Key] extends boolean
+        ? Key
+        : never;
+}[InstanceConfigKey];
 
 export interface ConfigFieldDefinition {
     key: InstanceConfigKey;
@@ -20,9 +29,10 @@ export interface ConfigFieldDefinition {
     max?: number;
     placeholder?: string;
     required?: boolean;
-    requiredIfKeyIsTrue?: InstanceConfigKey | undefined;
-    hideIfKeyIsTrue?: InstanceConfigKey | undefined;
-    hideIfKeyIsFalse?: InstanceConfigKey | undefined;
+    requiredIfKeyIsTrue?: ConfigBooleanKey;
+    hideIfKeyIsTrue?: ConfigBooleanKey;
+    hideIfKeyIsFalse?: ConfigBooleanKey;
+    advanced?: boolean;
 }
 export interface ConfigSectionDefinition {
     title: string;
@@ -36,11 +46,9 @@ export const configTabs = [
     { value: "integrations", label: "Integrations" },
     { value: "network", label: "Network" },
     { value: "providers", label: "Notifications" },
-    { value: "about", label: "About" },
 ] as const;
 export type ConfigTab = (typeof configTabs)[number]["value"];
 
-/** Each section can move independently without coupling fields to the tab layout. */
 export const configSections: Record<
     ConfigTab,
     readonly ConfigSectionDefinition[]
@@ -195,14 +203,17 @@ export const configSections: Record<
                     key: "is_network_use_dns_cache",
                     label: "Cache DNS lookups",
                     kind: "toggle",
-                    hint: "Reuse resolved addresses within the configured lifetime.",
+                    hint: "Enable caching of DNS lookups to optimize performance and avoid making unnecessary API calls.",
                 },
                 {
                     key: "is_network_api_request_timeout_secs",
-                    label: "Request timeout (seconds)",
+                    label: "API request timeout",
                     kind: "number",
                     min: 1,
                     max: 300,
+                    required: true,
+                    advanced: true,
+                    hint: "The maximum time (in seconds) to wait for responses from external services. Set to 0 for no timeout.",
                 },
                 {
                     key: "network_dns_cache_min_ttl",
@@ -212,6 +223,7 @@ export const configSections: Record<
                     max: 86400,
                     requiredIfKeyIsTrue: "is_network_use_dns_cache",
                     hideIfKeyIsFalse: "is_network_use_dns_cache",
+                    advanced: true,
                 },
                 {
                     key: "network_dns_cache_max_ttl",
@@ -222,6 +234,7 @@ export const configSections: Record<
                     hint: "Use -1 to follow the resolver's lifetime without an additional cap.",
                     requiredIfKeyIsTrue: "is_network_use_dns_cache",
                     hideIfKeyIsFalse: "is_network_use_dns_cache",
+                    advanced: true,
                 },
                 {
                     key: "is_network_use_custom_dns_resolver",
@@ -233,29 +246,36 @@ export const configSections: Record<
                     key: "is_network_force_ipv4_resolution",
                     label: "Use IPv4 only",
                     kind: "toggle",
-                    hint: "Resolve and connect using IPv4 addresses.",
+                    hint: "Force Stash to resolve IPv4 addresses first instead of IPv6.",
+                    advanced: true,
                 },
                 {
                     key: "network_custom_dns_resolver_ipv4_primary",
                     label: "Primary IPv4 resolver",
                     requiredIfKeyIsTrue: "is_network_use_custom_dns_resolver",
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
+                    advanced: true,
                 },
                 {
                     key: "network_custom_dns_resolver_ipv4_secondary",
                     label: "Secondary IPv4 resolver",
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
+                    advanced: true,
                 },
                 {
                     key: "network_custom_dns_resolver_ipv6_primary",
                     label: "Primary IPv6 resolver",
                     requiredIfKeyIsTrue: "is_network_use_custom_dns_resolver",
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
+                    hideIfKeyIsTrue: "is_network_force_ipv4_resolution",
+                    advanced: true,
                 },
                 {
                     key: "network_custom_dns_resolver_ipv6_secondary",
                     label: "Secondary IPv6 resolver",
                     hideIfKeyIsFalse: "is_network_use_custom_dns_resolver",
+                    hideIfKeyIsTrue: "is_network_force_ipv4_resolution",
+                    advanced: true,
                 },
             ],
         },
@@ -400,13 +420,6 @@ export const configSections: Record<
                     label: "Twilio auth token",
                 },
             ],
-        },
-    ],
-    about: [
-        {
-            title: "About",
-            description: "About the application.",
-            fields: [],
         },
     ],
 };

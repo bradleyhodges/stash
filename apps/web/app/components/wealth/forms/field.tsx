@@ -43,6 +43,7 @@ type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     onFieldErrorCleared?: () => void;
     suppressErrorMessage?: boolean;
     controlFooter?: ReactNode;
+    advanced?: boolean;
 };
 type DateFieldProps = InputFieldProps & {
     type: "date";
@@ -95,6 +96,7 @@ export function Field({
     onFieldErrorCleared,
     suppressErrorMessage = false,
     controlFooter,
+    advanced = false,
     ...props
 }: FieldProps) {
     const generatedId = useId();
@@ -128,6 +130,7 @@ export function Field({
             orientation={orientation}
             containerClassName={containerClassName}
             hintClassName={hintClassName}
+            advanced={advanced}
         >
             {icon && icon}
 

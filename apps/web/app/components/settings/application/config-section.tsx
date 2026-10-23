@@ -17,7 +17,7 @@ export function ConfigSection({
 
     return (
         <>
-            <div className="flex flex-col gap-1 lg:mb-12">
+            <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
                 <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
                     {section.title}
                 </h1>
@@ -27,7 +27,7 @@ export function ConfigSection({
                 </p>
             </div>
 
-            <section>
+            <section data-slot="frame-panel">
                 <ul className="mt-6 divide-y divide-gray-100 text-sm/6 dark:divide-white/5 dark:border-white/5">
                     {section.fields.map((definition) => (
                         <ConfigField

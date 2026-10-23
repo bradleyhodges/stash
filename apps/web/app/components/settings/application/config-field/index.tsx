@@ -21,6 +21,7 @@ import {
     TimezoneSelectField,
 } from "../../../wealth/forms/select-field";
 import { ToggleRow } from "../../shared/toggle-row";
+import { resolveConfigFieldState } from "../config-field-state";
 import type { ConfigFieldDefinition } from "../config-sections";
 import { CurrencyField } from "./currency-field";
 import { StashProductKeyField } from "./stash-product-key-field";
@@ -57,6 +58,12 @@ export function ConfigField({
     orientation = "vertical",
 }: ConfigFieldProps) {
     const { key, label, kind, hint } = definition;
+    const { hidden, required } = resolveConfigFieldState(
+        definition,
+        state,
+        draft,
+    );
+    if (hidden) return null;
     const overridden = state.overrides[key];
     const disabled = busy || overridden;
     const description = overridden
@@ -89,6 +96,7 @@ export function ConfigField({
                 data-bwignore="true"
                 autoCorrect="off"
                 disabled={disabled || removing || !encryptionReady}
+                required={required && !state.secrets[key].configured}
                 hint={
                     !encryptionReady ? (
                         <Fragment key="encryption-hint">
@@ -198,28 +206,12 @@ export function ConfigField({
                         </div>
                     )
                 }
+                advanced={definition.advanced ?? false}
             />
         );
     }
 
-    const getValueForKey = (thisKey: typeof definition.key) => {
-        return draft[thisKey] ?? state.values[thisKey];
-    };
-
     const value = draft[key] ?? state.values[key];
-
-    const required =
-        definition.required ||
-        (definition.requiredIfKeyIsTrue &&
-            getValueForKey(definition.requiredIfKeyIsTrue) !== undefined);
-
-    const hidden =
-        (definition.hideIfKeyIsTrue &&
-            getValueForKey(definition.hideIfKeyIsTrue) !== undefined) ||
-        (definition.hideIfKeyIsFalse &&
-            getValueForKey(definition.hideIfKeyIsFalse) !== undefined);
-    console.log(getValueForKey(definition.hideIfKeyIsTrue));
-    if (hidden) return null;
 
     if (kind === "toggle") {
         return (
@@ -230,6 +222,8 @@ export function ConfigField({
                 onChange={(next) => onChange(key, next)}
                 disabled={disabled}
                 orientation={orientation}
+                required={required}
+                advanced={definition.advanced ?? false}
             />
         );
     }
@@ -251,6 +245,7 @@ export function ConfigField({
                 value={String(value)}
                 onValueChange={(next) => onChange(key, next)}
                 required={required}
+                advanced={definition.advanced ?? false}
             >
                 {definition.options?.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -270,6 +265,7 @@ export function ConfigField({
                     if (!disabled) onChange(key, next);
                 }}
                 required={required}
+                advanced={definition.advanced ?? false}
             />
         );
 
@@ -283,6 +279,7 @@ export function ConfigField({
                     if (!disabled) onChange(key, next);
                 }}
                 required={required}
+                advanced={definition.advanced ?? false}
             />
         );
 
@@ -297,6 +294,7 @@ export function ConfigField({
                 placeholder="eg. XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
                 className="placeholder:normal-case!"
                 required={required}
+                advanced={definition.advanced ?? false}
             />
         );
 
@@ -314,18 +312,35 @@ export function ConfigField({
                 }}
                 className="max-w-24"
                 required={required}
+                advanced={definition.advanced ?? false}
             />
         );
 
     return (
         <Field
             {...common}
-            required={key === "instance_name" || required}
+            required={required}
             hintClassName="break-words [overflow-wrap:anywhere]"
             type={kind === "email" || kind === "url" ? kind : "text"}
             value={String(value)}
             onChange={(event) => onChange(key, event.target.value)}
             placeholder={definition.placeholder ?? undefined}
+            advanced={definition.advanced ?? false}
+            pattern={
+                // Handle IPv4 addresses for custom DNS resolvers
+                [
+                    "network_custom_dns_resolver_ipv4_primary",
+                    "network_custom_dns_resolver_ipv4_secondary",
+                ].includes(key)
+                    ? "^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?).){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$"
+                    : // Handle IPv6 addresses for custom DNS resolvers
+                      [
+                            "network_custom_dns_resolver_ipv6_primary",
+                            "network_custom_dns_resolver_ipv6_secondary",
+                        ].includes(key)
+                      ? "^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]).){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]).){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$"
+                      : undefined
+            }
         />
     );
 }

@@ -107,6 +107,7 @@ export function NumberField({
     onFieldError,
     onFieldErrorCleared,
     suppressErrorMessage = false,
+    advanced = false,
     ...props
 }: Omit<FieldProps, "children" | "type"> & {
     children?: ReactNode;
@@ -158,6 +159,7 @@ export function NumberField({
             onFieldError={onFieldError}
             onFieldErrorCleared={onFieldErrorCleared}
             suppressErrorMessage={suppressErrorMessage}
+            advanced={advanced}
         >
             {(control) => (
                 <div
