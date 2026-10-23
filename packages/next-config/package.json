@@ -8,9 +8,9 @@
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
-        "next": "16.4.1"
+        "next": "16.4.2"
     },
     "dependencies": {
-        "@next/bundle-analyzer": "16.4.0"
+        "@next/bundle-analyzer": "16.4.2"
     }
 }

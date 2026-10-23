@@ -293,3 +293,5 @@ packages/database/schema-migration/data.sql
 
 # Private filesystem storage (local and container development)
 **/.data/
+packages/database/schema-migration/roles.sql
+packages/database/schema-migration/schema.sql

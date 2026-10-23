@@ -33,7 +33,7 @@
         "pg": "^8.23.1",
         "postgres": "^3.4.9",
         "server-only": "^0.0.1",
-        "zod": "^4.6.5"
+        "zod": "^4.6.7"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:*",
@@ -41,7 +41,7 @@
         "@types/pg": "^8.23.1",
         "dayjs": "^1.11.23",
         "drizzle-kit": "1.0.0-rc.4",
-        "next": "16.4.1",
+        "next": "16.4.2",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }
