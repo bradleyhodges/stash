@@ -36,7 +36,7 @@ import {
     useMemo,
     useState,
 } from "react";
-import { InfoPopover } from "../shared/info-popover";
+import { FieldLayout } from "./field-layout";
 import {
     FieldError,
     useFieldBinding,
@@ -48,6 +48,8 @@ type SelectFieldHelp = {
     hint?: string;
     help?: string;
     showLabel?: boolean;
+    orientation?: "vertical" | "horizontal";
+    hintClassName?: string;
 };
 type Choice = {
     label: string;
@@ -227,6 +229,15 @@ export function TimezoneSelectField({
     containerClassName,
     showLabel = true,
     label,
+    hint,
+    help,
+    orientation = "vertical",
+    hintClassName,
+    className,
+    triggerContainerClassName,
+    suppressErrorMessage = false,
+    onFieldError,
+    onFieldErrorCleared,
     ...props
 }: Omit<SelectFieldProps, "value" | "items" | "renderItem" | "children"> & {
     value?: string | null;
@@ -243,6 +254,7 @@ export function TimezoneSelectField({
         required: props.required,
         disabled: props.disabled,
     });
+    useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
 
     const timezones = useMemo(
         () =>
@@ -276,48 +288,38 @@ export function TimezoneSelectField({
         .sort((a, b) => a.numericOffset - b.numericOffset);
 
     return (
-        <div
-            className={cn(
-                "relative",
-                showLabel && "space-y-1",
-                containerClassName,
-            )}
+        <FieldLayout
+            id={id}
+            label={label}
+            hint={hint}
+            help={help}
+            showLabel={showLabel}
+            orientation={orientation}
+            containerClassName={containerClassName}
+            hintClassName={hintClassName}
         >
-            <div
-                className={cn(
-                    "flex items-center gap-1",
-                    showLabel ? "min-h-5" : "h-0!",
-                )}
-            >
-                <label
-                    htmlFor={id}
-                    className={cn(
-                        "font-semibold text-[#32373d] text-sm dark:text-foreground",
-                        !showLabel && "sr-only",
-                    )}
-                >
-                    {label}
-                </label>
-            </div>
-
             <Popover onOpenChange={setOpen} open={open}>
                 <div
                     data-slot="input-container"
                     className={cn(
                         "group relative h-9 w-full",
-                        containerClassName,
+                        triggerContainerClassName,
                     )}
                 >
                     <PopoverTrigger
                         id={id}
                         ref={binding.ref}
                         aria-invalid={binding.error ? true : undefined}
-                        aria-describedby={
-                            binding.error ? `${id}-error` : undefined
-                        }
+                        aria-describedby={controlDescription(
+                            id,
+                            hint,
+                            binding.error,
+                        )}
+                        disabled={props.disabled}
                         aria-expanded={open}
                         className={cn(
                             "peer group/select-trigger relative z-20 flex h-[inherit] w-full min-w-0 items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-input bg-white px-3.5 py-0 font-medium text-base text-black shadow-xs outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=default]:h-9 data-[size=sm]:h-8 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:hover:bg-input/50 [&>svg:last-child]:hidden [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                            className,
                         )}
                         role="combobox"
                         type="button"
@@ -420,8 +422,10 @@ export function TimezoneSelectField({
                 </PopoverContent>
             </Popover>
 
-            <FieldError id={`${id}-error`} message={binding.error} />
-        </div>
+            {!suppressErrorMessage && (
+                <FieldError id={`${id}-error`} message={binding.error} />
+            )}
+        </FieldLayout>
     );
 }
 
@@ -473,6 +477,8 @@ export function ListSelectField({
     hint,
     help,
     showLabel = true,
+    orientation = "vertical",
+    hintClassName,
     items,
     icon,
     groupLabel,
@@ -492,6 +498,8 @@ export function ListSelectField({
     hint?: string;
     help?: string | ReactNode;
     showLabel?: boolean;
+    orientation?: "vertical" | "horizontal";
+    hintClassName?: string;
     icon?: ReactNode;
     groupLabel?: string;
     items: Choice[];
@@ -518,34 +526,19 @@ export function ListSelectField({
     useFieldErrorReporter(binding.error, onFieldError, onFieldErrorCleared);
 
     return (
-        <div
-            className={cn(
-                "relative",
-                showLabel && "space-y-1",
-                containerClassName,
+        <FieldLayout
+            id={id}
+            label={label}
+            hint={hint}
+            help={help}
+            showLabel={showLabel}
+            orientation={orientation}
+            containerClassName={containerClassName}
+            hintClassName={cn(
+                orientation === "vertical" && "mt-1 text-xs",
+                hintClassName,
             )}
         >
-            <div
-                className={cn(
-                    "flex items-center gap-1",
-                    showLabel ? "min-h-5" : "sr-only! h-0!",
-                )}
-            >
-                <label
-                    htmlFor={id}
-                    className={cn(
-                        "font-semibold text-[#32373d] text-sm dark:text-foreground",
-                        !showLabel && "sr-only",
-                    )}
-                >
-                    {label}
-                </label>
-
-                {showLabel && help && (
-                    <InfoPopover title={label}>{help}</InfoPopover>
-                )}
-            </div>
-
             <Select<string | null>
                 items={items}
                 {...props}
@@ -599,12 +592,6 @@ export function ListSelectField({
             {!suppressErrorMessage && (
                 <FieldError id={`${id}-error`} message={binding.error} />
             )}
-
-            {hint && (
-                <p id={`${id}-hint`} className="mt-1 text-kumo-subtle text-xs">
-                    {hint}
-                </p>
-            )}
-        </div>
+        </FieldLayout>
     );
 }

@@ -1,12 +1,4 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
-import { FormGrid } from "../../wealth/forms/form-layout";
-import {
-    Section,
-    SectionContent,
-    SectionDescription,
-    SectionHeader,
-    SectionTitle,
-} from "../../wealth/shared/section";
 import { ConfigField, type ConfigFieldProps } from "./config-field";
 import type { ConfigSectionDefinition } from "./config-sections";
 import { VersionStatus } from "./version-status";
@@ -50,13 +42,15 @@ export function ConfigSection({
                     {section.fields.some(
                         (field) => field.key === "is_version_check_enabled",
                     ) && (
-                        <VersionStatus
-                            enabled={state.values.is_version_check_enabled}
-                        />
+                        <li className="py-6">
+                            <VersionStatus
+                                enabled={state.values.is_version_check_enabled}
+                            />
+                        </li>
                     )}
 
                     {section.pushKeys && (
-                        <div className="space-y-2">
+                        <li className="space-y-2 py-6">
                             <Button
                                 type="button"
                                 variant="secondary"
@@ -83,7 +77,7 @@ export function ConfigSection({
                                     generating keys.
                                 </p>
                             )}
-                        </div>
+                        </li>
                     )}
                 </ul>
             </section>

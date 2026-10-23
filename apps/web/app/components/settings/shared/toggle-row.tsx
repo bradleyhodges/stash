@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { useId } from "react";
+import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { InfoPopover } from "../../wealth/shared/info-popover";
 
 export function ToggleRow({
@@ -11,6 +12,7 @@ export function ToggleRow({
     onChange,
     disabled,
     help,
+    orientation = "vertical",
 }: {
     label: string;
     description: string;
@@ -18,8 +20,25 @@ export function ToggleRow({
     onChange: (value: boolean) => void;
     disabled?: boolean;
     help?: string;
+    orientation?: "vertical" | "horizontal";
 }) {
     const checkboxId = useId();
+    if (orientation === "horizontal")
+        return (
+            <FormCheckbox
+                id={checkboxId}
+                label={label}
+                hint={description}
+                help={help}
+                checked={checked}
+                onCheckedChange={onChange}
+                disabled={disabled}
+                orientation={orientation}
+                containerClassName="break-words [overflow-wrap:anywhere]"
+                className="size-4"
+            />
+        );
+
     return (
         <div className="flex items-start justify-between gap-5 border-kumo-line border-b py-4 last:border-0">
             <div>

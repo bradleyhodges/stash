@@ -6,6 +6,7 @@ import {
     isSecretConfigKey,
 } from "@repo/database/instance-config/schema";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import { cn } from "@repo/design-system/lib/utils";
 import { Field } from "../../wealth/forms/field";
 import { NumberField } from "../../wealth/forms/number-field";
 import {
@@ -35,6 +36,7 @@ export function ConfigField({
     busy,
     encryptionReady,
     onChange,
+    orientation = "vertical",
 }: ConfigFieldProps) {
     const { key, label, kind, hint } = definition;
     const overridden = state.overrides[key];
@@ -44,56 +46,60 @@ export function ConfigField({
         : hint;
     if (kind === "required")
         return (
-            <div className="min-w-0 space-y-1 sm:col-span-2">
-                <p className="font-medium text-sm">{label} · Required</p>
-                <p className="text-kumo-subtle text-sm">{hint}</p>
-            </div>
+            <RequiredConfigField
+                label={label}
+                hint={hint}
+                orientation={orientation}
+            />
         );
 
     if (isSecretConfigKey(key)) {
         const removing = draft[key] === "";
 
         return (
-            <div className="min-w-0 space-y-2">
-                <Field
-                    label={label}
-                    name={key}
-                    type="password"
-                    autoComplete="new-password"
-                    hintClassName="break-words [overflow-wrap:anywhere]"
-                    value={draft[key] ?? ""}
-                    onChange={(event) =>
-                        onChange(key, event.target.value || undefined)
-                    }
-                    disabled={disabled || removing || !encryptionReady}
-                    hint={
-                        !encryptionReady
-                            ? "Configure STASH_ENCRYPTION_KEY on the server before saving credentials."
-                            : [
-                                  description,
-                                  removing
-                                      ? "Will be removed when you save."
-                                      : state.secrets[key].configured
-                                        ? "Configured. Leave blank to keep the saved value."
-                                        : "Not configured.",
-                              ]
-                                  .filter(Boolean)
-                                  .join(" ")
-                    }
-                />
-
-                {state.secrets[key].saved && !overridden && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => onChange(key, removing ? undefined : "")}
-                    >
-                        {removing ? `Keep ${label}` : `Remove ${label}`}
-                    </Button>
-                )}
-            </div>
+            <Field
+                label={label}
+                name={key}
+                type="password"
+                autoComplete="new-password"
+                hintClassName="break-words [overflow-wrap:anywhere]"
+                orientation={orientation}
+                value={draft[key] ?? ""}
+                onChange={(event) =>
+                    onChange(key, event.target.value || undefined)
+                }
+                disabled={disabled || removing || !encryptionReady}
+                hint={
+                    !encryptionReady
+                        ? "Configure STASH_ENCRYPTION_KEY on the server before saving credentials."
+                        : [
+                              description,
+                              removing
+                                  ? "Will be removed when you save."
+                                  : state.secrets[key].configured
+                                    ? "Configured. Leave blank to keep the saved value."
+                                    : "Not configured.",
+                          ]
+                              .filter(Boolean)
+                              .join(" ")
+                }
+                controlFooter={
+                    state.secrets[key].saved &&
+                    !overridden && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() =>
+                                onChange(key, removing ? undefined : "")
+                            }
+                        >
+                            {removing ? `Keep ${label}` : `Remove ${label}`}
+                        </Button>
+                    )
+                }
+            />
         );
     }
 
@@ -101,18 +107,24 @@ export function ConfigField({
 
     if (kind === "toggle")
         return (
-            <div className="min-w-0 break-words [overflow-wrap:anywhere] sm:col-span-2">
-                <ToggleRow
-                    label={label}
-                    description={description ?? "Applies to this installation."}
-                    checked={value === true}
-                    onChange={(next) => onChange(key, next)}
-                    disabled={disabled}
-                />
-            </div>
+            <ToggleRow
+                label={label}
+                description={description ?? "Applies to this installation."}
+                checked={value === true}
+                onChange={(next) => onChange(key, next)}
+                disabled={disabled}
+                orientation={orientation}
+            />
         );
 
-    const common = { label, name: key, disabled, hint: description };
+    const common = {
+        label,
+        name: key,
+        disabled,
+        hint: description,
+        orientation,
+        hintClassName: "break-words [overflow-wrap:anywhere]",
+    };
 
     if (kind === "select")
         return (
@@ -132,23 +144,14 @@ export function ConfigField({
 
     if (kind === "timezone")
         return (
-            <fieldset
-                disabled={disabled}
-                className="min-w-0 space-y-2 dark:[&_[role=combobox]]:text-foreground"
-            >
-                <TimezoneSelectField
-                    {...common}
-                    value={String(value)}
-                    onValueChange={(next) => {
-                        if (!disabled) onChange(key, next);
-                    }}
-                />
-                {description && (
-                    <p className="break-words text-muted-foreground text-sm [overflow-wrap:anywhere]">
-                        {description}
-                    </p>
-                )}
-            </fieldset>
+            <TimezoneSelectField
+                {...common}
+                className="dark:text-foreground"
+                value={String(value)}
+                onValueChange={(next) => {
+                    if (!disabled) onChange(key, next);
+                }}
+            />
         );
 
     if (kind === "currency")
@@ -191,7 +194,26 @@ export function ConfigField({
             type={kind === "email" || kind === "url" ? kind : "text"}
             value={String(value)}
             onChange={(event) => onChange(key, event.target.value)}
-            orientation="horizontal"
         />
+    );
+}
+
+function RequiredConfigField({
+    label,
+    hint,
+    orientation,
+}: Pick<ConfigFieldDefinition, "label" | "hint"> &
+    Pick<ConfigFieldProps, "orientation">) {
+    const Comp = orientation === "horizontal" ? "li" : "div";
+    return (
+        <Comp
+            className={cn(
+                "min-w-0 space-y-1 sm:col-span-2",
+                orientation === "horizontal" && "py-6",
+            )}
+        >
+            <p className="font-medium text-sm">{label} · Required</p>
+            <p className="text-kumo-subtle text-sm">{hint}</p>
+        </Comp>
     );
 }

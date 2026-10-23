@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@repo/design-system/components/badge";
 import type { CalendarProps } from "@repo/design-system/components/calendar";
 import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
@@ -12,8 +11,8 @@ import {
     useCallback,
     useId,
 } from "react";
-import { InfoPopover } from "../shared/info-popover";
 import { DateInput } from "./date-input";
+import { FieldLayout } from "./field-layout";
 import {
     FieldError,
     useFieldBinding,
@@ -43,6 +42,7 @@ type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     onFieldError?: (error: string) => void;
     onFieldErrorCleared?: () => void;
     suppressErrorMessage?: boolean;
+    controlFooter?: ReactNode;
 };
 type DateFieldProps = InputFieldProps & {
     type: "date";
@@ -94,6 +94,7 @@ export function Field({
     onFieldError,
     onFieldErrorCleared,
     suppressErrorMessage = false,
+    controlFooter,
     ...props
 }: FieldProps) {
     const generatedId = useId();
@@ -116,71 +117,18 @@ export function Field({
         [binding.ref, forwardedRef],
     );
 
-    const Comp = orientation === "horizontal" ? "li" : "div";
-
-    const Label = () => (
-        <>
-            <label
-                htmlFor={id}
-                className={cn(
-                    "flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground",
-                    !showLabel && "sr-only",
-                )}
-            >
-                {label}
-                {!required && (
-                    <Badge variant="secondary" className="text-gray-500">
-                        Optional
-                    </Badge>
-                )}
-            </label>
-
-            {showLabel && help && (
-                <InfoPopover title={label}>{help}</InfoPopover>
-            )}
-        </>
-    );
-
     return (
-        <Comp
-            className={cn(
-                "relative",
-                showLabel && "space-y-1",
-                orientation === "horizontal" &&
-                    "flex items-center gap-x-6 py-6",
-                containerClassName,
-            )}
-            data-orientation={orientation}
+        <FieldLayout
+            id={id}
+            label={label}
+            hint={hint}
+            help={help}
+            showLabel={showLabel}
+            optional={!required}
+            orientation={orientation}
+            containerClassName={containerClassName}
+            hintClassName={hintClassName}
         >
-            <div
-                className={cn(
-                    "flex gap-1",
-                    showLabel ? "min-h-5" : "h-0!",
-                    orientation === "horizontal"
-                        ? "flex-col items-start gap-0.5 sm:min-w-64 md:min-w-86"
-                        : "items-center",
-                )}
-            >
-                {orientation === "vertical" ? (
-                    <Label />
-                ) : (
-                    <div>
-                        <Label />
-                    </div>
-                )}
-                {orientation === "horizontal" && hint && (
-                    <p
-                        id={`${id}-hint`}
-                        className={cn(
-                            "text-kumo-subtle text-sm leading-5",
-                            hintClassName,
-                        )}
-                    >
-                        {hint}
-                    </p>
-                )}
-            </div>
-
             {icon && icon}
 
             {children ? (
@@ -205,11 +153,7 @@ export function Field({
             ) : (
                 <Input
                     placeholders={placeholders}
-                    className={cn(
-                        "h-9 bg-white",
-                        orientation === "horizontal" && "w-full sm:max-w-lg",
-                        className,
-                    )}
+                    className={cn("h-9 bg-white", className)}
                     {...props}
                     {...control}
                     ref={attachInput}
@@ -230,17 +174,7 @@ export function Field({
                 <FieldError id={`${id}-error`} message={binding.error} />
             )}
 
-            {orientation === "vertical" && hint && (
-                <p
-                    id={`${id}-hint`}
-                    className={cn(
-                        "text-kumo-subtle text-sm leading-5",
-                        hintClassName,
-                    )}
-                >
-                    {hint}
-                </p>
-            )}
-        </Comp>
+            {controlFooter}
+        </FieldLayout>
     );
 }

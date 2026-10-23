@@ -84,6 +84,9 @@ export function NumberField({
     hint,
     help,
     showLabel,
+    orientation,
+    hintClassName,
+    controlFooter,
     containerClassName,
     icon,
     className,
@@ -141,6 +144,9 @@ export function NumberField({
             hint={hint}
             help={help}
             showLabel={showLabel}
+            orientation={orientation}
+            hintClassName={hintClassName}
+            controlFooter={controlFooter}
             containerClassName={containerClassName}
             icon={icon}
             id={props.id}
