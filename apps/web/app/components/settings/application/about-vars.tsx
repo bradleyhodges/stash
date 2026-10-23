@@ -1,0 +1,50 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import type { InstanceEnvironment } from "@/lib/instance-config/environment";
+import { settingsResponse } from "@/lib/notifications/settings-response";
+import { FieldLayout } from "../../wealth/forms/field-layout";
+
+export const AboutVars = () => {
+    const query = useQuery({
+        queryKey: ["instance-environment"],
+        queryFn: async ({ signal }) =>
+            settingsResponse<InstanceEnvironment>(
+                await fetch("/api/admin/instance-config/environment", {
+                    signal,
+                    cache: "no-store",
+                }),
+                "Server environment information is unavailable",
+            ),
+        retry: false,
+    });
+    const value = (directory: keyof InstanceEnvironment) =>
+        query.isPending
+            ? "Loading…"
+            : query.error || !query.data
+              ? "Unavailable"
+              : query.data[directory];
+    return (
+        <>
+            <FieldLayout
+                orientation="horizontal"
+                id="storage-directory"
+                label="Storage directory"
+            >
+                <span className="min-w-0 break-all">
+                    {value("storageDirectory")}
+                </span>
+            </FieldLayout>
+
+            <FieldLayout
+                orientation="horizontal"
+                id="logs-directory"
+                label="Logs directory"
+            >
+                <span className="min-w-0 break-all">
+                    {value("logsDirectory")}
+                </span>
+            </FieldLayout>
+        </>
+    );
+};
