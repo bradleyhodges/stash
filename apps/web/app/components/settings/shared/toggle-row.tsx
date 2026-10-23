@@ -2,6 +2,7 @@
 
 import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
+import { cn } from "@repo/design-system/lib/utils";
 import { useId } from "react";
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { InfoPopover } from "../../wealth/shared/info-popover";
@@ -16,6 +17,7 @@ export function ToggleRow({
     orientation = "vertical",
     required,
     advanced = false,
+    containerClassName,
 }: {
     label: string;
     description: string;
@@ -26,6 +28,7 @@ export function ToggleRow({
     orientation?: "vertical" | "horizontal";
     required?: boolean;
     advanced?: boolean;
+    containerClassName?: string;
 }) {
     const checkboxId = useId();
     if (orientation === "horizontal")
@@ -40,14 +43,22 @@ export function ToggleRow({
                 disabled={disabled}
                 required={required}
                 orientation={orientation}
-                containerClassName="break-words [overflow-wrap:anywhere]"
+                containerClassName={cn(
+                    "break-words [overflow-wrap:anywhere]",
+                    containerClassName,
+                )}
                 className="size-4! shrink-0 grow-0"
                 advanced={advanced}
             />
         );
 
     return (
-        <div className="flex items-start justify-between gap-5 border-kumo-line border-b py-4 last:border-0">
+        <div
+            className={cn(
+                "flex items-start justify-between gap-5 border-kumo-line border-b py-4 last:border-0",
+                containerClassName,
+            )}
+        >
             <div>
                 <div className="flex items-center gap-1">
                     <label

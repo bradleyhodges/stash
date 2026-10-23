@@ -52,12 +52,7 @@ export const StashProductKeyField = ({
             suppressErrorMessage={props.suppressErrorMessage}
         >
             {(control) => (
-                <div
-                    className={cn(
-                        "relative flex min-w-0 items-stretch",
-                        props.containerClassName,
-                    )}
-                >
+                <div className={cn("relative flex min-w-0 items-stretch")}>
                     <div className="relative min-w-0 flex-1">
                         <Input
                             {...props}

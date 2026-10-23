@@ -50,6 +50,7 @@ export interface ConfigFieldCommonProps {
     hint: string | undefined;
     orientation: "vertical" | "horizontal";
     hintClassName: string;
+    containerClassName?: string;
 }
 
 export function ConfigField({
@@ -62,6 +63,7 @@ export function ConfigField({
     orientation = "vertical",
 }: ConfigFieldProps) {
     const { key, label, kind, hint } = definition;
+    const containerClassName = definition.childOf ? "ps-4 sm:ps-8" : undefined;
     const { hidden, required } = resolveConfigFieldState(
         definition,
         state,
@@ -79,6 +81,7 @@ export function ConfigField({
                 label={label}
                 hint={hint}
                 orientation={orientation}
+                containerClassName={containerClassName}
             />
         );
 
@@ -90,6 +93,7 @@ export function ConfigField({
                 label={label}
                 name={key}
                 type="password"
+                containerClassName={containerClassName}
                 hintClassName="break-words [overflow-wrap:anywhere]"
                 orientation={orientation}
                 value={draft[key] ?? ""}
@@ -220,6 +224,7 @@ export function ConfigField({
     if (kind === "toggle") {
         return (
             <ToggleRow
+                containerClassName={containerClassName}
                 label={label}
                 description={description ?? "Applies to this installation."}
                 checked={value === true}
@@ -233,6 +238,7 @@ export function ConfigField({
     }
 
     const common: ConfigFieldCommonProps = {
+        containerClassName,
         label,
         name: key,
         disabled,
@@ -378,14 +384,16 @@ function RequiredConfigField({
     label,
     hint,
     orientation,
+    containerClassName,
 }: Pick<ConfigFieldDefinition, "label" | "hint"> &
-    Pick<ConfigFieldProps, "orientation">) {
+    Pick<ConfigFieldProps, "orientation"> & { containerClassName?: string }) {
     const Comp = orientation === "horizontal" ? "li" : "div";
     return (
         <Comp
             className={cn(
                 "min-w-0 space-y-1 sm:col-span-2",
                 orientation === "horizontal" && "py-6",
+                containerClassName,
             )}
         >
             <p className="font-medium text-sm">{label} · Required</p>

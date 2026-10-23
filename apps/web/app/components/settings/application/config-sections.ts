@@ -12,6 +12,8 @@ export type ConfigBooleanKey = {
 export interface ConfigFieldDefinition {
     key: InstanceConfigKey;
     label: string;
+    /** Indent beneath this setting; declare the child after its parent. */
+    childOf?: InstanceConfigKey;
     kind?:
         | "text"
         | "number"
@@ -69,6 +71,7 @@ export const configSections: Record<
                 },
                 {
                     key: "region",
+                    childOf: "country",
                     label: "State or region",
                     kind: "region",
                     hint: "Choose the most specific region that applies. Bank processing can vary.",

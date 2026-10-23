@@ -10,7 +10,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConfigField } from "../../app/components/settings/application/config-field";
 import { resolveConfigFieldState } from "../../app/components/settings/application/config-field-state";
 import { InstanceConfigForm } from "../../app/components/settings/application/instance-config-form";
-import { AppFormProvider, useAppForm } from "../../app/components/wealth/forms/form-state";
+import {
+    AppFormProvider,
+    useAppForm,
+} from "../../app/components/wealth/forms/form-state";
 
 const mutation = vi.hoisted(() => ({
     isPending: false,
@@ -45,6 +48,70 @@ function configState(values: Partial<InstanceConfig> = {}) {
     );
 }
 
+it("indents child settings across field types without indenting the parent or disabling controls", async () => {
+    const onChange = vi.fn();
+    const state = configState({ country: "AU", region: "WA" });
+    await act(async () =>
+        root.render(
+            <ul>
+                {(
+                    [
+                        { key: "country", label: "Country", kind: "country" },
+                        {
+                            key: "region",
+                            label: "Region",
+                            kind: "region",
+                            childOf: "country",
+                        },
+                        {
+                            key: "instance_name",
+                            label: "Name",
+                            childOf: "country",
+                        },
+                        {
+                            key: "redbark_api_key",
+                            label: "Key",
+                            childOf: "country",
+                        },
+                        {
+                            key: "is_version_check_enabled",
+                            label: "Check versions",
+                            kind: "toggle",
+                            childOf: "country",
+                        },
+                        {
+                            key: "is_redbark_api_enabled",
+                            label: "Redbark",
+                            kind: "required",
+                            childOf: "country",
+                        },
+                    ] as const
+                ).map((definition) => (
+                    <ConfigField
+                        key={definition.key}
+                        definition={definition}
+                        state={state}
+                        draft={{}}
+                        busy={false}
+                        encryptionReady
+                        onChange={onChange}
+                        orientation="horizontal"
+                    />
+                ))}
+            </ul>,
+        ),
+    );
+    const rows = container.querySelectorAll("ul > li");
+    expect(rows).toHaveLength(6);
+    expect(rows[0].classList.contains("ps-4")).toBe(false);
+    for (const row of [...rows].slice(1)) {
+        expect(row.classList.contains("ps-4")).toBe(true);
+        expect(row.classList.contains("sm:ps-8")).toBe(true);
+    }
+    await toggle("Check versions");
+    expect(onChange).toHaveBeenCalledWith("is_version_check_enabled", false);
+});
+
 async function renderSettings(values: Partial<InstanceConfig> = {}) {
     const state = configState(values);
     mutation.mutateAsync.mockResolvedValue(state);
@@ -74,8 +141,8 @@ it("shows and requires DNS lifetimes when caching is enabled", async () => {
 });
 
 async function toggle(label: string) {
-    const element = [...container.querySelectorAll("label")].find(
-        (item) => item.textContent?.trim().startsWith(label),
+    const element = [...container.querySelectorAll("label")].find((item) =>
+        item.textContent?.trim().startsWith(label),
     );
     const control = element && document.getElementById(element.htmlFor);
     if (!control) throw new Error(`Missing ${label} toggle`);
@@ -257,13 +324,30 @@ function RequiredOnlyForm({ saved }: { saved: () => void }) {
         draft,
         busy: false,
         encryptionReady: true,
-        onChange: (key: keyof InstanceConfig, value: string | number | boolean | undefined) => setDraft((previous) => ({ ...previous, [key]: value })),
+        onChange: (
+            key: keyof InstanceConfig,
+            value: string | number | boolean | undefined,
+        ) => setDraft((previous) => ({ ...previous, [key]: value })),
     };
     return (
         <AppFormProvider form={form}>
             <form noValidate onSubmit={form.methods.handleSubmit(saved)}>
-                <ConfigField {...props} definition={{ key: "is_network_use_dns_cache", label: "Require URL", kind: "toggle" }} />
-                <ConfigField {...props} definition={{ key: "instance_url", label: "URL", requiredIfKeyIsTrue: "is_network_use_dns_cache" }} />
+                <ConfigField
+                    {...props}
+                    definition={{
+                        key: "is_network_use_dns_cache",
+                        label: "Require URL",
+                        kind: "toggle",
+                    }}
+                />
+                <ConfigField
+                    {...props}
+                    definition={{
+                        key: "instance_url",
+                        label: "URL",
+                        requiredIfKeyIsTrue: "is_network_use_dns_cache",
+                    }}
+                />
             </form>
         </AppFormProvider>
     );
