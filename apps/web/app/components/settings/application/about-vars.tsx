@@ -24,6 +24,7 @@ export const AboutVars = () => {
             : query.error || !query.data
               ? "Unavailable"
               : query.data[directory];
+
     return (
         <>
             <FieldLayout

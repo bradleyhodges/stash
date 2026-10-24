@@ -6,6 +6,7 @@ import { ActivateTextTruncateScroll } from "@/lib/activateTextTruncateScroll";
 import { ErrorBoundary } from "./components/error-boundary";
 import { HapticFeedbackBridge } from "./components/haptics/haptic-feedback-bridge";
 import { CsrfProvider } from "./context/csrf-provider";
+import { MaintenanceProvider } from "./hooks/useMaintenanceMode";
 import { getCsrfToken } from "./utils/csrf";
 
 import "./styles.css";
@@ -40,7 +41,11 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
                 <CsrfProvider csrfToken={csrfToken}>
                     <DesignSystemProvider>
                         <HapticFeedbackBridge />
-                        <ErrorBoundary>{children}</ErrorBoundary>
+                        <ErrorBoundary>
+                            <MaintenanceProvider>
+                                {children}
+                            </MaintenanceProvider>
+                        </ErrorBoundary>
                         <ActivateTextTruncateScroll />
                     </DesignSystemProvider>
                 </CsrfProvider>

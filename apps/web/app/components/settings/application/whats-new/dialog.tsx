@@ -1,6 +1,5 @@
 "use client";
 
-import { Button, buttonVariants } from "@repo/design-system/components/button";
 import {
     Dialog,
     DialogContent,
@@ -9,10 +8,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@repo/design-system/components/dialog";
+import { Button } from "@repo/design-system/components/kumo/components/button";
 import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import type { ReleaseNotesFile } from "@repo/shared/release-notes";
 import { getBaseVersion, normalizeVersion } from "@repo/shared/release-version";
-import { ExternalLink } from "lucide-react";
+import { IconExternalLink, IconPackageOff } from "@tabler/icons-react";
+import Link from "next/link";
 import { type ReactNode, useRef } from "react";
 import type { WhatsNewSections } from "@/lib/releaseNotes";
 import { ReleaseSection } from "./releases";
@@ -83,20 +84,31 @@ export function WhatsNewDialog({
                 ref={contentRef}
                 className="flex max-h-[85dvh] flex-col gap-0 p-0 sm:max-w-2xl"
             >
-                <DialogHeader className="gap-1 border-b px-6 pt-5 pr-12 pb-3 text-left">
-                    <DialogTitle>What's new</DialogTitle>
-                    <DialogDescription>{description}</DialogDescription>
+                <DialogHeader className="gap-1 border-none px-6 pt-5 pr-12 pb-3 text-left">
+                    <DialogTitle className="font-semibold text-[18px]">
+                        What's new
+                    </DialogTitle>
+                    <DialogDescription className="text-base">
+                        {description}
+                    </DialogDescription>
                 </DialogHeader>
-                {/* Plain min-h-0 flex-1 on the root never scrolled: the viewport has to flex too. */}
-                <ScrollArea className="flex min-h-0 flex-1 flex-col *:data-[slot=scroll-area-viewport]:min-h-0 *:data-[slot=scroll-area-viewport]:flex-1">
+
+                <ScrollArea className="flex min-h-0 flex-1 flex-col p-1 *:data-[slot=scroll-area-viewport]:min-h-0 *:data-[slot=scroll-area-viewport]:flex-1">
                     {isEmpty && (
-                        <p className="px-6 py-8 text-center text-muted-foreground text-sm">
-                            No release notes found
+                        <p className="flex flex-col items-center justify-center rounded-xl border border-gray-300/50 bg-accent/80 px-8 py-12 text-center text-muted-foreground text-sm">
+                            <span className="flex flex-col items-center gap-2">
+                                <IconPackageOff className="size-6" stroke={2} />
+                                <span className="font-medium">
+                                    No release notes
+                                </span>
+                            </span>
                         </p>
                     )}
+
                     {sections.lead.map((notes, index) =>
                         section(notes, index === 0),
                     )}
+
                     {sections.since && sections.patches.length > 0 && (
                         <>
                             <GroupLabel>
@@ -107,6 +119,7 @@ export function WhatsNewDialog({
                             )}
                         </>
                     )}
+
                     {sections.earlier.length > 0 && (
                         <>
                             <GroupLabel>
@@ -118,19 +131,23 @@ export function WhatsNewDialog({
                         </>
                     )}
                 </ScrollArea>
+
                 <DialogFooter className="border-t px-6 py-4 sm:justify-between">
-                    <a
-                        className={buttonVariants({ variant: "ghost" })}
+                    <Link
                         href={RELEASES_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                     >
-                        All releases on GitHub
-                        <ExternalLink />
-                    </a>
+                        <Button variant="secondary" className="font-semibold!">
+                            All releases on GitHub
+                            <IconExternalLink className="size-4" stroke={2.5} />
+                        </Button>
+                    </Link>
+
                     <Button
                         disabled={dismissing}
                         onClick={() => onOpenChange(false)}
+                        variant="primary"
                     >
                         {dismissing
                             ? "Saving…"

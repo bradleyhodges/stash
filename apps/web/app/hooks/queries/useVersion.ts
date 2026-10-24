@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { settingsResponse } from "@/lib/notifications/settings-response";
+import type { VersionStatus } from "../../../lib/instance-config/version";
 
 const updateQueryFn = async ({ signal }: { signal: AbortSignal }) =>
     settingsResponse<
@@ -16,8 +17,8 @@ const updateQueryFn = async ({ signal }: { signal: AbortSignal }) =>
  * Hook to fetch current version info and update status
  * Polls every 6 hours to match server-side check frequency
  */
-export function useVersion() {
-    return useQuery({
+export const useVersion = () => {
+    return useQuery<VersionStatus>({
         queryKey: ["instance-version"],
         queryFn: updateQueryFn,
         // Refresh every 6 hours (matches server check interval)
@@ -27,7 +28,7 @@ export function useVersion() {
         // Keep retrying - version endpoint should always be available
         retry: 3,
     });
-}
+};
 
 /**
  * Hook to force a version check (admin only)

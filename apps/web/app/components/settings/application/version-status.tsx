@@ -1,26 +1,28 @@
+"use client";
+
 import { Badge } from "@repo/design-system/components/badge";
 import Link from "next/link";
-import { useInstanceVersion } from "@/lib/instance-config/client";
+import { useVersion } from "@/app/hooks/queries/useVersion";
 import { FieldLayout } from "../../wealth/forms/field-layout";
 
 export function VersionStatus({ enabled }: { enabled: boolean }) {
-    const query = useInstanceVersion(enabled);
+    const { data, isPending, error } = useVersion();
 
-    if (query.isPending)
+    if (isPending)
         return (
             <p role="status" className="text-kumo-subtle text-sm">
                 Checking version information…
             </p>
         );
 
-    if (!query.data || query.error)
+    if (!data || error)
         return (
             <p className="text-kumo-subtle text-sm">
                 Version information is currently unavailable.
             </p>
         );
 
-    const version = query.data;
+    const version = data;
 
     return (
         <FieldLayout
