@@ -13,9 +13,7 @@ import {
 
 const queryKey = ["instance-config"] as const;
 
-export function useInstanceVersion(_enabled: boolean) {
-    return useVersion();
-}
+export const useInstanceVersion = (_enabled: boolean) => useVersion();
 
 export function useInstanceConfig() {
     return useQuery({

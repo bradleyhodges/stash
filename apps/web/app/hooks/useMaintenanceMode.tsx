@@ -63,13 +63,18 @@ async function probeHealth(): Promise<HealthResponse> {
         cache: "no-store",
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
-    // A proxy error page arrives as a 502 with an HTML body; only JSON from us counts
-    if (
-        !res.ok ||
-        !res.headers.get("content-type")?.includes("application/json")
-    ) {
+    if (!res.ok) {
         throw new Error(`health probe returned ${res.status}`);
     }
+    // The standalone Next.js readiness route returns plain OK; the managed
+    // runtime provides the richer JSON maintenance/restore status.
+    if (res.headers.get("content-type")?.includes("text/plain")) {
+        if ((await res.text()).trim() === "OK")
+            return { mode: "ready", db: true };
+        throw new Error("Invalid health response");
+    }
+    if (!res.headers.get("content-type")?.includes("application/json"))
+        throw new Error("Invalid health response");
     return (await res.json()) as HealthResponse;
 }
 
@@ -92,9 +97,8 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
         try {
             data = await probeHealth();
         } catch {
-            // Pause queries rather than let them error out while we wait to find out
-            // whether this is a blip or an outage
-            onlineManager.setOnline(false);
+            // A failed probe does not prove the application APIs are offline.
+            // Keep their own failure handling usable while reporting probe failures.
             setFailures((n) => n + 1);
             return;
         }
@@ -104,7 +108,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
         const inMaintenance =
             data.mode === "maintenance" || data.mode === "starting";
         // Every API call 503s during maintenance, so there's nothing worth resuming yet
-        if (!inMaintenance) onlineManager.setOnline(true);
+        onlineManager.setOnline(!inMaintenance);
 
         if (data.restore && data.restore.phase !== "failed") {
             sawRestoreRef.current = true;
@@ -156,6 +160,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
     // The API client fires this on a 503 that carries the maintenance flag
     useEffect(() => {
         const handler = () => {
+            onlineManager.setOnline(false);
             setState((prev) => ({ ...prev, isInMaintenance: true }));
             void checkHealth();
         };
