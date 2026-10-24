@@ -48,5 +48,6 @@
 	},
 	"watcherExclude": {
 		"**/node_modules/**": true
-	}
+	},
+	"json.schemaDownload.enable": true
 }

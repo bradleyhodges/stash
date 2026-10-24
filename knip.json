@@ -2,7 +2,7 @@
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "includeEntryExports": true,
     "ignoreIssues": {
-        "packages/{database,design-system,redbark,txn-merchant,email,dayjs,crypto,shared}/**": [
+        "packages/**": [
             "exports",
             "nsExports",
             "types",
@@ -26,7 +26,8 @@
             "nsTypes",
             "enumMembers",
             "namespaceMembers"
-        ]
+        ],
+        "packages/design-system/**": ["dependencies"]
     },
     "ignoreDependencies": [
         "@heroui/styles",
@@ -35,9 +36,20 @@
         "sonner",
         "typescript",
         "tailwindcss",
-        "shadcn"
+        "shadcn",
+        "@tailwindcss/postcss",
+
+        "@repo/setup",
+        "date-fns",
+        "date-holidays",
+        "driver.js",
+        "highcharts",
+        "react-day-picker",
+        "react-router",
+        "rrule",
+        "semver"
     ],
-    "ignoreWorkspaces": ["apps/pro", "apps/docs!"],
+    "ignoreWorkspaces": ["apps/pro", "apps/docs!", "scripts"],
     "workspaces": {
         ".": {
             "entry": [

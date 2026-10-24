@@ -41,9 +41,7 @@
         "@repo/typescript-config": "workspace:*",
         "@types/node": "^26.6.5",
         "@types/pg": "^8.23.1",
-        "dayjs": "^1.11.23",
         "drizzle-kit": "1.0.0-rc.4",
-        "next": "16.4.2",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"
     }

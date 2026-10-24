@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { merchantLogoResponse } from "../../../web/lib/merchant-logo-response.ts";
+import { merchantLogoResponse } from "../../../web/lib/merchantLogoResponse.ts";
 
 const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const content = Buffer.from("RIFF0000WEBPtest");
