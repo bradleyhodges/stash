@@ -42,6 +42,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0005-display-formats.sql",
                 "0006-holiday-location.sql",
                 "0007-recurrence-exceptions.sql",
+                "0008-whats-new.sql",
             ],
         );
         assert.deepEqual(
@@ -218,6 +219,88 @@ async function isolatedDatabase(run) {
         await admin.end();
     }
 }
+
+test("release-note migration and account-scoped dismissals survive reads and concurrent initialization", async () => {
+    await isolatedDatabase(async (database) => {
+        await migrateDatabase(database);
+        // Recreate the pre-feature schema with accounts both with and without preferences.
+        await database.query(
+            "ALTER TABLE stash.user_preferences DROP COLUMN whats_new_last_seen_version",
+        );
+        await database.query(
+            "DELETE FROM stash.schema_migration WHERE name='0008-whats-new.sql'",
+        );
+        await database.query(`INSERT INTO stash."user" (id,username,email,password) VALUES
+            ('notes-existing','notes-existing','existing@example.invalid','fixture'),
+            ('notes-missing','notes-missing','missing@example.invalid','fixture')`);
+        await database.query(`INSERT INTO stash.user_preferences ("user",start_of_week) VALUES ('notes-existing',1)
+            ON CONFLICT ("user") DO UPDATE SET start_of_week=1`);
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    'SELECT whats_new_last_seen_version AS version FROM stash.user_preferences ORDER BY "user"',
+                )
+            ).rows,
+            [{ version: "legacy" }, { version: "legacy" }],
+        );
+        await database.query(`INSERT INTO stash."user" (id,username,email,password) VALUES
+            ('notes-new','notes-new','new@example.invalid','fixture')`);
+        const previousUrl = process.env.DATABASE_URL;
+        const isolatedUrl = new URL(previousUrl);
+        isolatedUrl.pathname = `/${database.connectionParameters.database}`;
+        const { closeDatabase } = await import("../transaction.ts");
+        const { readWhatsNewLastSeen, saveWhatsNewLastSeen } = await import(
+            "../whats-new.ts"
+        );
+        await closeDatabase();
+        process.env.DATABASE_URL = isolatedUrl.toString();
+        try {
+            assert.equal(
+                await readWhatsNewLastSeen("notes-existing", "4.2.16"),
+                "legacy",
+            );
+            assert.deepEqual(
+                await Promise.all(
+                    Array.from({ length: 4 }, () =>
+                        readWhatsNewLastSeen("notes-new", "4.2.16"),
+                    ),
+                ),
+                Array(4).fill("4.2.16"),
+            );
+            await saveWhatsNewLastSeen("notes-existing", "4.2.16");
+            await saveWhatsNewLastSeen("notes-existing", "4.2.16");
+            await migrateDatabase(database);
+            assert.equal(
+                await readWhatsNewLastSeen("notes-existing", "4.3.0"),
+                "4.2.16",
+            );
+            assert.equal(
+                await readWhatsNewLastSeen("notes-missing", "4.3.0"),
+                "legacy",
+            );
+            assert.equal(
+                await readWhatsNewLastSeen("notes-new", "4.3.0"),
+                "4.2.16",
+            );
+            assert.equal(
+                (
+                    await database.query(
+                        `SELECT start_of_week FROM stash.user_preferences WHERE "user"='notes-existing'`,
+                    )
+                ).rows[0].start_of_week,
+                1,
+            );
+            await assert.rejects(
+                saveWhatsNewLastSeen("nonexistent", "4.2.16"),
+                { status: 401 },
+            );
+        } finally {
+            await closeDatabase();
+            process.env.DATABASE_URL = previousUrl;
+        }
+    });
+});
 
 async function legacyDatabase(database) {
     await database.query("BEGIN");

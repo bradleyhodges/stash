@@ -17,6 +17,7 @@ import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
 import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
 import { InstanceConfigProvider } from "@/app/context/instance-config";
+import { WhatsNewAutoOpen } from "../settings/application/whats-new";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
 import { HeaderUser } from "./header/user";
@@ -160,6 +161,7 @@ export const AuthenticatedLayout = async ({
                         </main>
                     </div>
 
+                    <WhatsNewAutoOpen />
                     <SidebarState />
                 </SidebarProvider>
             </BreadcrumbProvider>

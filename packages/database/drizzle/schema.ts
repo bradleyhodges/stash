@@ -3378,6 +3378,7 @@ export const userInStash = stash.table.withRLS(
 );
 
 export const user_preferencesInStash = stash.table.withRLS("user_preferences", {
+    whats_new_last_seen_version: text(),
     user: text()
         .primaryKey()
         .references(() => userInStash.id, {

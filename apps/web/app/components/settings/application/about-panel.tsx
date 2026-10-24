@@ -10,6 +10,7 @@ import {
     ConfigSubsectionHeader,
 } from "./config-section";
 import { VersionStatus } from "./version-status";
+import { WhatsNewReopen } from "./whats-new/reopen";
 
 export function AboutPanel({ config }: { config: InstanceConfigState }) {
     return (
@@ -51,6 +52,7 @@ export function AboutPanel({ config }: { config: InstanceConfigState }) {
                 </ConfigSectionFields>
 
                 <ConfigSubsectionHeader title="Releases" />
+                <WhatsNewReopen />
                 <AboutReleases />
             </ConfigSectionContent>
         </>

@@ -3600,6 +3600,7 @@ export type Database = {
             };
             user_preferences: {
                 Row: {
+                    whats_new_last_seen_version: string | null;
                     asset_alloc_cash: number;
                     asset_alloc_crypto: number;
                     asset_alloc_etf: number;
@@ -3630,6 +3631,7 @@ export type Database = {
                     user: string;
                 };
                 Insert: {
+                    whats_new_last_seen_version?: string | null;
                     asset_alloc_cash?: number;
                     asset_alloc_crypto?: number;
                     asset_alloc_etf?: number;
@@ -3660,6 +3662,7 @@ export type Database = {
                     user: string;
                 };
                 Update: {
+                    whats_new_last_seen_version?: string | null;
                     asset_alloc_cash?: number;
                     asset_alloc_crypto?: number;
                     asset_alloc_etf?: number;

@@ -17,6 +17,7 @@ const migrations = [
         "../drizzle/bootstrap/0007-recurrence-exceptions.sql",
         import.meta.url,
     ),
+    new URL("../drizzle/bootstrap/0008-whats-new.sql", import.meta.url),
 ];
 
 /** Serialize deployment migrations and roll back the entire change on failure. */
