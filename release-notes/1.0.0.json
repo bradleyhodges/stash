@@ -1,0 +1,18 @@
+{
+    "version": "1.0.0",
+    "date": "2026-10-24",
+    "headline": "Initial release",
+    "highlights": [
+        {
+            "title": "Welcome to Stash!",
+            "body": ""
+        }
+    ],
+    "changes": [
+        {
+            "type": "new",
+            "text": "Test"
+        },
+        { "type": "fix", "text": "Test" }
+    ]
+}

@@ -1,6 +1,6 @@
 {
     "name": "stash-app",
-    "version": "4.2.16",
+    "version": "1.0.0",
     "apps": {
         "apps/www": {
             "name": "stash"

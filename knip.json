@@ -2,7 +2,7 @@
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "includeEntryExports": true,
     "ignoreIssues": {
-        "packages/{database,design-system,redbark,txn-merchant,email,dayjs,crypto}/**": [
+        "packages/{database,design-system,redbark,txn-merchant,email,dayjs,crypto,shared}/**": [
             "exports",
             "nsExports",
             "types",
@@ -10,6 +10,22 @@
             "enumMembers",
             "namespaceMembers",
             "duplicates"
+        ],
+        "apps/web/app/{components,hooks,state,providers,hooks,context,conf}/**": [
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes",
+            "enumMembers",
+            "namespaceMembers"
+        ],
+        "apps/web/lib/**": [
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes",
+            "enumMembers",
+            "namespaceMembers"
         ]
     },
     "ignoreDependencies": [
