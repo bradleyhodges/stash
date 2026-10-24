@@ -13,7 +13,7 @@ import {
 } from "@tabler/icons-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { rotateHexForDarkMode } from "@/lib/convert-hex-dark";
+import { rotateHexForDarkMode } from "@/lib/convertHexDark";
 import { budgetSummary } from "@/lib/wealth/budget-summary";
 import { money, percent } from "@/lib/wealth/format";
 import { ProgressTrack } from "../shared/visuals";

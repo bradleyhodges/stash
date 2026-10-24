@@ -5,7 +5,7 @@ import {
 } from "@repo/database/records/identifiers";
 import { captureSentryException } from "@repo/observability/error";
 import { employerLogo } from "@/lib/income/employer-logo";
-import { merchantLogoResponse } from "@/lib/merchant-logo-response";
+import { merchantLogoResponse } from "@/lib/merchantLogoResponse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

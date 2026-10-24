@@ -6,7 +6,6 @@ import { AboutVars } from "./about-vars";
 import {
     ConfigSectionContent,
     ConfigSectionFields,
-    ConfigSectionHeader,
     ConfigSubsectionHeader,
 } from "./config-section";
 import { VersionStatus } from "./version-status";

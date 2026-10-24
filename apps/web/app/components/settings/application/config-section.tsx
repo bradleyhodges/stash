@@ -2,13 +2,13 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { ConfigField, type ConfigFieldProps } from "./config-field";
 import type { ConfigSectionDefinition } from "./config-sections";
 
-export function ConfigSectionHeader({
+export const ConfigSectionHeader = ({
     title,
     description,
 }: {
     title: string;
     description?: string;
-}) {
+}) => {
     return (
         <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
             <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
@@ -22,7 +22,7 @@ export function ConfigSectionHeader({
             )}
         </div>
     );
-}
+};
 
 export function ConfigSectionContent({
     children,

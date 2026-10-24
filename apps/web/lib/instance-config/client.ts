@@ -5,6 +5,7 @@ import type { InstanceConfigPatch } from "@repo/database/instance-config/schema"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCsrf } from "@/app/context/csrf-provider";
+import { useVersion } from "@/app/hooks/queries/useVersion";
 import {
     settingsAccessDenied,
     settingsResponse,
@@ -13,19 +14,7 @@ import {
 const queryKey = ["instance-config"] as const;
 
 export function useInstanceVersion(enabled: boolean) {
-    return useQuery({
-        queryKey: ["instance-version", enabled],
-        queryFn: async ({ signal }) =>
-            settingsResponse<import("./version").VersionStatus>(
-                await fetch("/api/admin/instance-config/version", {
-                    signal,
-                    cache: "no-store",
-                }),
-                "Version information could not be loaded",
-            ),
-        staleTime: 30 * 60_000,
-        retry: false,
-    });
+    return useVersion();
 }
 
 export function useInstanceConfig() {

@@ -9,7 +9,7 @@ import {
     portalCsrfRequestHeaders,
     resolvePortalCsrfToken,
 } from "@/lib/auth/csrf-token";
-import { applyPortalContentSecurityPolicyReportOnly } from "@/lib/content-security-policy";
+import { applyPortalContentSecurityPolicyReportOnly } from "@/lib/contentSecurityPolicy";
 
 // Initialise the security headers middleware
 const securityHeaders = noseconeMiddleware(noseconeOptions);

@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AuthenticatedLayout } from "@/app/components/layout";
 import { UserProvider } from "@/app/context/user/provider";
+import { MaintenanceProvider } from "@/app/hooks/useMaintenanceMode";
 import { TanstackProvider } from "@/app/providers/tanstack";
 import { getUserFromSession } from "@/app/utils/getUserFromSession";
 

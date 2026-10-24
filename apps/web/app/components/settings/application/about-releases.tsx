@@ -23,10 +23,10 @@ export const AboutReleases = () => {
 
     const latestRelease = data?.[0];
     const currentRelease = data?.find(
-        (release) => release.tag_name === versionQuery.data?.installedVersion,
+        (release) =>
+            release.tag_name?.replace("v", "") ===
+            versionQuery.data?.installedVersion,
     );
-
-    console.log(data);
 
     if (isPending || versionQuery.isPending)
         return (

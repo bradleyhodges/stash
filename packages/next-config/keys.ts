@@ -1,23 +1,16 @@
 import process from "node:process";
-import { vercel } from "@t3-oss/env-core/presets-zod";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod/v4";
 
 export const keys = () =>
     createEnv({
-        extends: [vercel()],
         server: {
             ANALYZE: z.string().optional(),
             NEXT_RUNTIME: z.enum(["nodejs", "edge"]).optional(), // Added by Vercel
 
             // Stash mandatory keys
             STASH_ENCRYPTION_KEY: z.string().min(64),
-            STASH_PUBLIC_ORIGIN: z
-                .string()
-                .min(1)
-                .url()
-                .optional()
-                .default("http://localhost:3000"),
+            STASH_PUBLIC_ORIGIN: z.url().default("http://localhost:3000"),
 
             // Stash-specific overrides
             STASH_COINMARKETCAP_API_KEY: z.string().min(1).optional(),
@@ -38,21 +31,17 @@ export const keys = () =>
             STASH_GOLDAPI_API_KEY: z.string().min(1).optional(),
             STASH_AUTOHUB_API_KEY: z.string().min(1).optional(), // Obtain here: https://rapidapi.com/sparior/api/autohub1
             STASH_AUTOHUB_API_BASE_URL: z
-                .string()
-                .min(1)
                 .url()
                 .optional()
                 .default("https://autohub1.p.rapidapi.com"),
-            STASH_PRO_PRODUCT_KEY: z.string().min(65).optional(),
+            STASH_PRO_PRODUCT_KEY: z.string().min(29).optional(),
             STASH_STORAGE_DIR: z.string().min(1).optional().default("/storage"),
             STASH_LOGS_DIR: z.string().min(1).optional().default("/logs"),
         },
         client: {
-            NEXT_PUBLIC_WEB_URL: z.string().min(1).url().optional(),
-            NEXT_PUBLIC_API_URL: z.string().min(1).url().optional(),
+            NEXT_PUBLIC_WEB_URL: z.url().optional(),
+            NEXT_PUBLIC_API_URL: z.url().optional(),
             NEXT_PUBLIC_DOCS_URL: z
-                .string()
-                .min(1)
                 .url()
                 .optional()
                 .default("https://docs.usestash.net"),
