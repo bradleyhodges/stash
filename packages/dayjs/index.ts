@@ -9,6 +9,9 @@ import relativeTime from "dayjs/plugin/relativeTime";
 import timeZone from "dayjs/plugin/timezone";
 import toArray from "dayjs/plugin/toArray";
 import utc from "dayjs/plugin/utc";
+import greetPlugin from "dayjs-greet";
+import dayjsParser from "dayjs-parser";
+import dayjsRecur from "dayjs-recur";
 import BusinessDaysPlugin from "./plugins/business-days-plugin";
 
 dayjs.extend(customParseFormat);
@@ -22,6 +25,9 @@ dayjs.extend(timeZone);
 dayjs.extend(toArray);
 dayjs.extend(minmax);
 dayjs.extend(duration);
+dayjs.extend(dayjsParser);
+dayjs.extend(dayjsRecur);
+dayjs.extend(greetPlugin);
 
 export type Dayjs = dayjs.Dayjs;
 

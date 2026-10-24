@@ -260,82 +260,6 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  apps/api:
-    dependencies:
-      '@repo/auth':
-        specifier: workspace:*
-        version: link:../../packages/auth
-      '@repo/database':
-        specifier: workspace:*
-        version: link:../../packages/database
-      '@repo/design-system':
-        specifier: workspace:*
-        version: link:../../packages/design-system
-      '@repo/network':
-        specifier: workspace:*
-        version: link:../../packages/network
-      '@repo/next-config':
-        specifier: workspace:*
-        version: link:../../packages/next-config
-      '@repo/notifications':
-        specifier: workspace:*
-        version: link:../../packages/notifications
-      '@repo/observability':
-        specifier: workspace:*
-        version: link:../../packages/observability
-      '@repo/redbark':
-        specifier: workspace:*
-        version: link:../../packages/redbark
-      '@repo/security':
-        specifier: workspace:*
-        version: link:../../packages/security
-      '@sentry/nextjs':
-        specifier: ^11.8.0
-        version: 11.8.0(@babel/core@7.29.7(supports-color@10.2.2))(next@16.4.2(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-router@8.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@t3-oss/env-nextjs':
-        specifier: ^0.13.11
-        version: 0.13.11(arktype@2.2.8)(typescript@7.0.2)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
-      concurrently:
-        specifier: ^10.0.6
-        version: 10.0.6
-      cron:
-        specifier: ^4.4.0
-        version: 4.4.0
-      next:
-        specifier: 16.4.2
-        version: 16.4.2(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.3.1
-        version: 19.3.1(react@19.3.1)
-      server-only:
-        specifier: ^0.0.1
-        version: 0.0.1
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../../packages/typescript-config
-      '@tailwindcss/postcss':
-        specifier: 4.3.3
-        version: 4.3.3
-      '@types/node':
-        specifier: ^26.6.5
-        version: 26.6.5
-      '@types/react':
-        specifier: 19.2.18
-        version: 19.2.18
-      '@types/react-dom':
-        specifier: 19.2.4
-        version: 19.2.4(@types/react@19.2.18)
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-
   apps/docs:
     devDependencies:
       mint:
@@ -423,6 +347,82 @@ importers:
       vitest:
         specifier: ^5.0.5
         version: 5.0.5(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@30.1.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  apps/server:
+    dependencies:
+      '@repo/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@repo/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
+      '@repo/network':
+        specifier: workspace:*
+        version: link:../../packages/network
+      '@repo/next-config':
+        specifier: workspace:*
+        version: link:../../packages/next-config
+      '@repo/notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
+      '@repo/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@repo/redbark':
+        specifier: workspace:*
+        version: link:../../packages/redbark
+      '@repo/security':
+        specifier: workspace:*
+        version: link:../../packages/security
+      '@sentry/nextjs':
+        specifier: ^11.8.0
+        version: 11.8.0(@babel/core@7.29.7(supports-color@10.2.2))(next@16.4.2(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-router@8.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@t3-oss/env-nextjs':
+        specifier: ^0.13.11
+        version: 0.13.11(arktype@2.2.8)(typescript@7.0.2)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
+      concurrently:
+        specifier: ^10.0.6
+        version: 10.0.6
+      cron:
+        specifier: ^4.4.0
+        version: 4.4.0
+      next:
+        specifier: 16.4.2
+        version: 16.4.2(@babel/core@7.29.7(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      '@tailwindcss/postcss':
+        specifier: 4.3.3
+        version: 4.3.3
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      '@types/react':
+        specifier: 19.2.18
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: 19.2.4
+        version: 19.2.4(@types/react@19.2.18)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
   apps/web:
     dependencies:
@@ -760,10 +760,22 @@ importers:
       dayjs:
         specifier: 1.11.23
         version: 1.11.23
+      dayjs-greet:
+        specifier: ^1.1.2
+        version: 1.1.2(dayjs@1.11.23)
+      dayjs-parser:
+        specifier: ^1.0.7
+        version: 1.0.7(dayjs@1.11.23)
+      dayjs-recur:
+        specifier: ^1.0.1
+        version: 1.0.1
     devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      '@types/dayjs-recur':
+        specifier: ^1.0.5
+        version: 1.0.5
 
   packages/design-system:
     dependencies:
@@ -6068,6 +6080,9 @@ packages:
   '@types/d3-timer@3.0.2':
     resolution: {integrity: sha512-Ps3T8E8dZDam6fUyNiMkekK3XUsaUEik+idO9/YjPtfj2qruF8tFBXS7XhtE4iIXBLxhmLjP3SXpLhVf21I9Lw==}
 
+  '@types/dayjs-recur@1.0.5':
+    resolution: {integrity: sha512-YsB5tI1Yd2BIxq0B46ueUqvjFfJrNwaPiV/DX3uS6bHxYfWi7t6vF910GgW+oXM3buvqb0zGPdC63tW7WrDdXQ==}
+
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
 
@@ -6513,6 +6528,9 @@ packages:
   ansi-styles@6.2.3:
     resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
     engines: {node: '>=12'}
+
+  any-date-parser@2.2.4:
+    resolution: {integrity: sha512-6lfJZ5Q3yiSh7q2FVnG//GWyL8RrmU77JeSY8I3oeHMbWOwCLk2OSn3hxoeeUyvzBQAaHlW6/BjmMELwRedr6g==}
 
   any-promise@1.3.0:
     resolution: {integrity: sha512-7UvmKalWRt1wgjL1RrGxoSJW/0QZFIegpeGvZG9kjp8vrRu55XTHbwnqq2GpXm9uLbcuhxm3IqX9OB4MZR1b2A==}
@@ -7358,6 +7376,19 @@ packages:
     resolution: {integrity: sha512-Fm9Qse02AirV2eKJJPvmDOcJmGfdecAqDNDjEc1MgMiNzZ9+dlpzNeGJpFkvajDQ5nuSBACCBXPv4COfsLEo0w==}
     engines: {node: '>=12.0.0'}
     hasBin: true
+
+  dayjs-greet@1.1.2:
+    resolution: {integrity: sha512-S71AGBrNMj2xusW8m4QQPWl8SVoh9obOuNGLpINZr55LI3pbRzlwJnk0RbJP5YwVfkLi3SJKLX5y71T9IXKGbg==}
+    peerDependencies:
+      dayjs: ^1.11.5
+
+  dayjs-parser@1.0.7:
+    resolution: {integrity: sha512-g8qAVncsu/UQAOGu/rAk9f7lC2cw6H2arl5a9l9aKT8GUVX1C6AA6OO7W7eeVgZ1XdT9rzUIXS78iRi5YGXWOQ==}
+    peerDependencies:
+      dayjs: 1.11.13
+
+  dayjs-recur@1.0.1:
+    resolution: {integrity: sha512-guVj/GSfwZ/i6RQwzXzW9jCwXBqD50gFQxn/CCt7M9YZ0n9w1kly0FhIA+7Z2H6mqTL53NDhMXoN7YvcYCaVUg==}
 
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
@@ -17965,6 +17996,10 @@ snapshots:
 
   '@types/d3-timer@3.0.2': {}
 
+  '@types/dayjs-recur@1.0.5':
+    dependencies:
+      dayjs: 1.11.23
+
   '@types/debug@4.1.13':
     dependencies:
       '@types/ms': 2.1.0
@@ -18381,6 +18416,8 @@ snapshots:
       color-convert: 2.0.1
 
   ansi-styles@6.2.3: {}
+
+  any-date-parser@2.2.4: {}
 
   any-promise@1.3.0: {}
 
@@ -19233,6 +19270,17 @@ snapshots:
       js-yaml: 5.5.0
       lodash: 4.18.1
       prepin: 1.0.3
+
+  dayjs-greet@1.1.2(dayjs@1.11.23):
+    dependencies:
+      dayjs: 1.11.23
+
+  dayjs-parser@1.0.7(dayjs@1.11.23):
+    dependencies:
+      any-date-parser: 2.2.4
+      dayjs: 1.11.23
+
+  dayjs-recur@1.0.1: {}
 
   dayjs@1.11.23: {}
 

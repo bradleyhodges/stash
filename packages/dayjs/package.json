@@ -4,9 +4,13 @@
     "private": true,
     "main": "./index.ts",
     "dependencies": {
-        "dayjs": "1.11.23"
+        "dayjs": "1.11.23",
+        "dayjs-greet": "^1.1.2",
+        "dayjs-parser": "^1.0.7",
+        "dayjs-recur": "^1.0.1"
     },
     "devDependencies": {
-        "@repo/typescript-config": "workspace:*"
+        "@repo/typescript-config": "workspace:*",
+        "@types/dayjs-recur": "^1.0.5"
     }
 }
