@@ -2,31 +2,27 @@
 
 import { signIn } from "@repo/auth/client";
 import { signInSchema } from "@repo/auth/schema";
-import { Button } from "@repo/design-system/components/button";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from "@repo/design-system/components/card";
+import { Checkbox } from "@repo/design-system/components/checkbox";
 import {
     Field,
     FieldGroup,
     FieldLabel,
 } from "@repo/design-system/components/field";
 import { Input } from "@repo/design-system/components/input";
-import { font } from "@repo/design-system/fonts";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Label } from "@repo/design-system/components/label";
+import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "cn";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { FieldError } from "@/app/components/wealth/forms/form-state";
+import Link from "@/lib/link";
 
 export const LoginForm = ({
     className,
     callbackUrl,
     ...props
-}: React.ComponentProps<"div"> & {
+}: React.ComponentProps<"form"> & {
     callbackUrl: string;
 }) => {
     const form = useForm<{ username: string; password: string }>({
@@ -46,6 +42,7 @@ export const LoginForm = ({
                   };
         },
     });
+
     const credentialsAction = form.handleSubmit(async (credentials) => {
         const promise = (async () => {
             const result = await signIn("credentials", {
@@ -54,17 +51,21 @@ export const LoginForm = ({
                 callbackUrl,
                 redirect: false,
             });
+
             if (!result?.ok || result.error)
                 throw new Error(
                     "Unable to sign in. Check your username and password.",
                 );
+
             window.location.assign(result.url ?? callbackUrl);
         })();
+
         toast.promise(promise, {
             loading: "Signing in…",
             success: "Signed in",
             error: "Unable to sign in. Check your username and password.",
         });
+
         try {
             await promise;
         } catch {
@@ -75,116 +76,130 @@ export const LoginForm = ({
     });
 
     return (
-        <div className={cn("flex flex-col gap-6", className)} {...props}>
-            <Card>
-                <CardHeader>
-                    <CardTitle className={font.figtree.className}>
-                        Login to your account
-                    </CardTitle>
-                    <CardDescription>
-                        Enter your username and password below to login to your
-                        account
-                    </CardDescription>
-                </CardHeader>
+        <form
+            noValidate
+            className={cn("flex flex-col gap-6", className)}
+            {...props}
+            onSubmit={credentialsAction}
+        >
+            <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
-                <CardContent>
-                    <form noValidate onSubmit={credentialsAction}>
-                        <input
-                            type="hidden"
-                            name="callbackUrl"
-                            value={callbackUrl}
+            <FieldGroup>
+                <Field className="gap-2">
+                    <FieldLabel
+                        htmlFor="username"
+                        className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                        data-slot="field-label"
+                    >
+                        Username
+                    </FieldLabel>
+
+                    <Input
+                        id="username"
+                        {...form.register("username")}
+                        type="text"
+                        placeholder="jsmith"
+                        required
+                        aria-invalid={Boolean(form.formState.errors.username)}
+                        aria-describedby={
+                            form.formState.errors.username
+                                ? "username-error"
+                                : undefined
+                        }
+                        autoComplete="username"
+                        autoCorrect="off"
+                        className="h-10 px-4 placeholder:text-gray-300/90!"
+                        autoFocus
+                    />
+                    <FieldError
+                        id="username-error"
+                        className="mt-0"
+                        message={form.formState.errors.username?.message}
+                    />
+                </Field>
+
+                <Field className="gap-2">
+                    <FieldLabel
+                        htmlFor="password"
+                        className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                        data-slot="field-label"
+                    >
+                        Password
+                    </FieldLabel>
+
+                    <Input
+                        id="password"
+                        {...form.register("password")}
+                        type="password"
+                        required
+                        aria-invalid={Boolean(form.formState.errors.password)}
+                        aria-describedby={
+                            form.formState.errors.password
+                                ? "password-error"
+                                : undefined
+                        }
+                        autoComplete="current-password"
+                        autoCorrect="off"
+                        placeholder="Enter your password"
+                        className="h-10 px-4 placeholder:text-gray-300/90!"
+                    />
+                    <FieldError
+                        id="password-error"
+                        className="mt-0"
+                        message={form.formState.errors.password?.message}
+                    />
+                </Field>
+
+                <div className="flex items-center">
+                    <Field orientation="horizontal" className="gap-2">
+                        <Checkbox
+                            id="stay-signed-in"
+                            name="stay-signed-in"
+                            className="size-4.5 cursor-pointer"
+                            defaultChecked={true}
                         />
-                        <FieldGroup>
-                            <Field>
-                                <FieldLabel htmlFor="username">
-                                    Username
-                                </FieldLabel>
-                                <Input
-                                    id="username"
-                                    {...form.register("username")}
-                                    type="text"
-                                    placeholder="jsmith"
-                                    required
-                                    aria-invalid={Boolean(
-                                        form.formState.errors.username,
-                                    )}
-                                    aria-describedby={
-                                        form.formState.errors.username
-                                            ? "username-error"
-                                            : undefined
-                                    }
-                                    autoComplete="username"
-                                    autoCorrect="off"
-                                />
-                                <FieldError
-                                    id="username-error"
-                                    message={
-                                        form.formState.errors.username?.message
-                                    }
-                                />
-                            </Field>
+                        <Label
+                            htmlFor="stay-signed-in"
+                            className="cursor-pointer text-gray-800"
+                        >
+                            Stay signed in
+                        </Label>
+                    </Field>
 
-                            <Field>
-                                <div className="flex items-center">
-                                    <FieldLabel htmlFor="password">
-                                        Password
-                                    </FieldLabel>
-                                    {/* <a
-                                        href="#"
-                                        className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
-                                    >
-                                        Forgot your password?
-                                    </a> */}
-                                </div>
+                    <Link
+                        href="https://docs.usestash.net/troubleshooting/forgot-password"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-auto inline-block shrink-0 font-semibold text-sm underline-offset-4 hover:underline"
+                    >
+                        Forgot your password?
+                    </Link>
+                </div>
 
-                                <Input
-                                    id="password"
-                                    {...form.register("password")}
-                                    type="password"
-                                    required
-                                    aria-invalid={Boolean(
-                                        form.formState.errors.password,
-                                    )}
-                                    aria-describedby={
-                                        form.formState.errors.password
-                                            ? "password-error"
-                                            : undefined
-                                    }
-                                    autoComplete="current-password"
-                                    autoCorrect="off"
-                                />
-                                <FieldError
-                                    id="password-error"
-                                    message={
-                                        form.formState.errors.password?.message
-                                    }
-                                />
-                            </Field>
+                <Field>
+                    <FieldError
+                        id="login-error"
+                        message={form.formState.errors.root?.message}
+                        className="mt-0"
+                    />
 
-                            <Field>
-                                <FieldError
-                                    id="login-error"
-                                    message={
-                                        form.formState.errors.root?.message
-                                    }
-                                />
-                                <Button
-                                    type="submit"
-                                    disabled={form.formState.isSubmitting}
-                                >
-                                    {form.formState.isSubmitting
-                                        ? "Signing in…"
-                                        : "Login"}
-                                </Button>
-                                {/* <FieldDescription className="text-center">
-                                    Don&apos;t have an account?{" "}
-                                    <a href="#">Sign up</a>
-                                </FieldDescription> */}
-                            </Field>
-                        </FieldGroup>
-                    </form>
-                </CardContent>
-            </Card>
-        </div>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        className="h-10! w-full items-center justify-center text-center"
+                        disabled={form.formState.isSubmitting}
+                    >
+                        {form.formState.isSubmitting ? (
+                            <>
+                                <Spinner className="size-4 text-white" />
+                                <span>Signing you in…</span>
+                            </>
+                        ) : (
+                            "Sign in to Stash"
+                        )}
+                    </Button>
+                </Field>
+            </FieldGroup>
+        </form>
     );
 };

@@ -1,6 +1,13 @@
 import { cn } from "cnfast";
 import { GeistMono } from "geist/font/mono";
-import { Caveat, Figtree, Inter, Kalam, Poppins } from "next/font/google";
+import {
+    Caveat,
+    Crimson_Pro as CrimsonPro,
+    Figtree,
+    Inter,
+    Kalam,
+    Poppins,
+} from "next/font/google";
 import { AllianceNo1 } from "./alliance-full/font";
 import { FSMe } from "./fs-me/font";
 import { GalanoGrotesque } from "./galano-grotesque/font";
@@ -35,17 +42,21 @@ const figtree = Figtree({
     variable: "--font-figtree",
 });
 
+const crimsonPro = CrimsonPro({
+    subsets: ["latin"],
+    weight: ["400", "500", "600", "700", "800", "900"],
+    style: ["normal", "italic"],
+    display: "swap",
+    variable: "--font-crimson-pro",
+});
+
 export const fonts = cn(
     AllianceNo1.variable,
     "font-adelphi",
     GeistMono.variable,
-    GalanoGrotesque.variable,
-    FSMe.variable,
     kalam.variable,
     caveat.variable,
-    poppins.variable,
     figtree.variable,
-    WALP.variable,
     "touch-manipulation font-sans antialiased",
 );
 
@@ -70,4 +81,5 @@ export const font = {
     caveat,
     poppins,
     figtree,
+    crimsonPro,
 };

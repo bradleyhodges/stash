@@ -5,6 +5,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from "@repo/design-system/components/tooltip";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { domAnimation, LazyMotion } from "framer-motion";
 import * as m from "framer-motion/m";
@@ -241,15 +242,27 @@ export function useFieldErrorReporter(
     }, []);
 }
 
-export function FieldError({ id, message }: { id: string; message?: string }) {
+export function FieldError({
+    id,
+    className,
+    message,
+}: {
+    id: string;
+    className?: string;
+    message?: string;
+}) {
     return message ? (
         <p
             id={id}
             role="alert"
             aria-live="polite"
-            className="mt-2 text-red-700 text-xs dark:text-red-400"
+            className={cn(
+                "mt-2 flex flex-row items-center gap-1 text-red-700 text-xs dark:text-red-400",
+                className,
+            )}
         >
-            {message}
+            <IconAlertCircle className="size-4" />
+            <span>{message}</span>
         </p>
     ) : null;
 }

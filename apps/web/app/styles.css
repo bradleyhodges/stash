@@ -364,3 +364,227 @@ html {
 [data-slot="dialog-overlay"] {
     @apply bg-black/20 backdrop-blur-sm;
 }
+
+/** ============= Gradient background styles ============= **/
+@theme inline {
+    --animate-mesh-gradient-drift: mesh-gradient-drift
+        calc(var(--mesh-gradient-time) / var(--mesh-gradient-speed, 1))
+        ease-in-out infinite;
+}
+
+@keyframes mesh-gradient-drift {
+    0%,
+    100% {
+        scale: 1;
+        translate: 0 0;
+    }
+    25% {
+        scale: var(--mesh-gradient-s1);
+        translate: var(--mesh-gradient-p1);
+    }
+    50% {
+        scale: var(--mesh-gradient-s2);
+        translate: var(--mesh-gradient-p2);
+    }
+    75% {
+        scale: var(--mesh-gradient-s3);
+        translate: var(--mesh-gradient-p3);
+    }
+}
+
+@property --mesh-gradient-color-1 {
+    inherits: true;
+    initial-value: oklch(0.541 0.281 293.009);
+    syntax: "<color>";
+}
+
+@property --mesh-gradient-color-2 {
+    inherits: true;
+    initial-value: oklch(0.546 0.245 262.881);
+    syntax: "<color>";
+}
+
+@property --mesh-gradient-color-3 {
+    inherits: true;
+    initial-value: oklch(0.715 0.143 215.221);
+    syntax: "<color>";
+}
+
+@property --mesh-gradient-color-4 {
+    inherits: true;
+    initial-value: oklch(0.606 0.25 292.717);
+    syntax: "<color>";
+}
+
+@utility mesh-gradient-grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='4 0 0 0 -1.5 4 0 0 0 -1.5 4 0 0 0 -1.5 0 0 0 0 .035'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23g)'/%3E%3C/svg%3E");
+    background-size: 256px 256px;
+}
+
+@utility mesh-gradient-orb {
+    background-image: radial-gradient(
+        closest-side,
+        color-mix(
+                in oklab,
+                color-mix(
+                        in oklab,
+                        var(--mesh-gradient-c),
+                        white var(--mesh-gradient-lift, 0%)
+                    )
+                    calc(
+                        var(--mesh-gradient-a) *
+                        1 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
+                    ),
+                transparent
+            )
+            0%,
+        color-mix(
+                in oklab,
+                color-mix(
+                        in oklab,
+                        var(--mesh-gradient-c),
+                        white var(--mesh-gradient-lift, 0%)
+                    )
+                    calc(
+                        var(--mesh-gradient-a) *
+                        0.88 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
+                    ),
+                transparent
+            )
+            18%,
+        color-mix(
+                in oklab,
+                color-mix(
+                        in oklab,
+                        var(--mesh-gradient-c),
+                        white var(--mesh-gradient-lift, 0%)
+                    )
+                    calc(
+                        var(--mesh-gradient-a) *
+                        0.66 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
+                    ),
+                transparent
+            )
+            36%,
+        color-mix(
+                in oklab,
+                color-mix(
+                        in oklab,
+                        var(--mesh-gradient-c),
+                        white var(--mesh-gradient-lift, 0%)
+                    )
+                    calc(
+                        var(--mesh-gradient-a) *
+                        0.42 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
+                    ),
+                transparent
+            )
+            54%,
+        color-mix(
+                in oklab,
+                color-mix(
+                        in oklab,
+                        var(--mesh-gradient-c),
+                        white var(--mesh-gradient-lift, 0%)
+                    )
+                    calc(
+                        var(--mesh-gradient-a) *
+                        0.2 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
+                    ),
+                transparent
+            )
+            71%,
+        color-mix(
+                in oklab,
+                color-mix(
+                        in oklab,
+                        var(--mesh-gradient-c),
+                        white var(--mesh-gradient-lift, 0%)
+                    )
+                    calc(
+                        var(--mesh-gradient-a) *
+                        0.06 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
+                    ),
+                transparent
+            )
+            87%,
+        transparent 100%
+    );
+    position: absolute;
+}
+
+@utility mesh-gradient-orb-1 {
+    --mesh-gradient-a: 52%;
+    --mesh-gradient-c: var(--mesh-gradient-color-1);
+    --mesh-gradient-p1: 5% 4%;
+    --mesh-gradient-p2: 6% -3%;
+    --mesh-gradient-p3: -2% 5%;
+    --mesh-gradient-s1: 1.05;
+    --mesh-gradient-s2: 0.96;
+    --mesh-gradient-s3: 1.02;
+    --mesh-gradient-time: 60s;
+    height: 112%;
+    left: -40%;
+    top: -38%;
+    width: 112%;
+}
+
+@utility mesh-gradient-orb-2 {
+    --mesh-gradient-a: 48%;
+    --mesh-gradient-c: var(--mesh-gradient-color-2);
+    --mesh-gradient-p1: -6% 5%;
+    --mesh-gradient-p2: -3% -2%;
+    --mesh-gradient-p3: 2% 4%;
+    --mesh-gradient-s1: 1.06;
+    --mesh-gradient-s2: 0.97;
+    --mesh-gradient-s3: 1;
+    --mesh-gradient-time: 80s;
+    height: 108%;
+    left: 32%;
+    top: -38%;
+    width: 108%;
+}
+
+@utility mesh-gradient-orb-3 {
+    --mesh-gradient-a: 45%;
+    --mesh-gradient-c: var(--mesh-gradient-color-3);
+    --mesh-gradient-p1: -4% -5%;
+    --mesh-gradient-p2: -6% 2%;
+    --mesh-gradient-p3: 3% -4%;
+    --mesh-gradient-s1: 1.04;
+    --mesh-gradient-s2: 1.08;
+    --mesh-gradient-s3: 0.98;
+    --mesh-gradient-time: 90s;
+    height: 110%;
+    left: 29%;
+    top: 31%;
+    width: 110%;
+}
+
+@utility mesh-gradient-orb-4 {
+    --mesh-gradient-a: 43%;
+    --mesh-gradient-c: var(--mesh-gradient-color-4);
+    --mesh-gradient-p1: 6% -6%;
+    --mesh-gradient-p2: -3% 4%;
+    --mesh-gradient-p3: 5% 3%;
+    --mesh-gradient-s1: 0.96;
+    --mesh-gradient-s2: 1.08;
+    --mesh-gradient-s3: 1.02;
+    --mesh-gradient-time: 70s;
+    height: 104%;
+    left: -38%;
+    top: 32%;
+    width: 104%;
+}
