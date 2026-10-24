@@ -161,29 +161,29 @@ for (const kind of ["redaction", "comment"] as const) {
     });
 }
 
-it.each([
-    "Edit comment",
-    "Reply",
-])("focuses the composer opened with %s and keeps its clicks inside the editor", async (label) => {
-    await act(async () =>
-        root.render(<PdfEditorCommentsPanel documentId="doc" />),
-    );
-    const action = Array.from(container.querySelectorAll("button")).find(
-        (button) =>
-            button.getAttribute("aria-label") === label ||
-            button.textContent?.trim() === label,
-    );
-    if (!action) throw new Error(`Missing ${label} action`);
-    await act(async () => action.click());
-    const textarea = container.querySelector("textarea");
-    expect(textarea).not.toBeNull();
-    expect(document.activeElement).toBe(textarea);
-    await act(async () => textarea?.click());
-    expect(sdk.selectComment).not.toHaveBeenCalled();
-    await act(async () =>
-        textarea?.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-        ),
-    );
-    expect(container.querySelector("textarea")).toBeNull();
-});
+it.each(["Edit comment", "Reply"])(
+    "focuses the composer opened with %s and keeps its clicks inside the editor",
+    async (label) => {
+        await act(async () =>
+            root.render(<PdfEditorCommentsPanel documentId="doc" />),
+        );
+        const action = Array.from(container.querySelectorAll("button")).find(
+            (button) =>
+                button.getAttribute("aria-label") === label ||
+                button.textContent?.trim() === label,
+        );
+        if (!action) throw new Error(`Missing ${label} action`);
+        await act(async () => action.click());
+        const textarea = container.querySelector("textarea");
+        expect(textarea).not.toBeNull();
+        expect(document.activeElement).toBe(textarea);
+        await act(async () => textarea?.click());
+        expect(sdk.selectComment).not.toHaveBeenCalled();
+        await act(async () =>
+            textarea?.dispatchEvent(
+                new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+            ),
+        );
+        expect(container.querySelector("textarea")).toBeNull();
+    },
+);

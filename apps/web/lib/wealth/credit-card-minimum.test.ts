@@ -17,9 +17,14 @@ describe("credit card minimum repayments", () => {
         [0, 3, 40, 0],
         [1000, 3, null, 30],
         [123.45, 2.5, null, 3.09],
-    ])("calculates the monthly minimum for %s owing", (balance, percentage, floor, expected) => {
-        expect(creditCardMinimum(balance, percentage, floor)).toBe(expected);
-    });
+    ])(
+        "calculates the monthly minimum for %s owing",
+        (balance, percentage, floor, expected) => {
+            expect(creditCardMinimum(balance, percentage, floor)).toBe(
+                expected,
+            );
+        },
+    );
 
     it("defaults to 3 percent and 40 dollars and preserves edits while switching debt types", () => {
         let state = createLoanForm(undefined, { loanType: "credit" });

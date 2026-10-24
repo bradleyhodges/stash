@@ -5,7 +5,6 @@ import {
     SectionHeader,
 } from "../../wealth/shared/section";
 import { TextLink } from "../../wealth/shared/text-link";
-import { Workspace } from "../../wealth/shared/workspace";
 import { channelDetails } from "../shared/channel-details";
 import { SectionHeading } from "../shared/section-heading";
 import { ApplicationContent } from "./application-content";

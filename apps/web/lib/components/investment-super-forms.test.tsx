@@ -193,25 +193,28 @@ describe("investment and super dialogs", () => {
         );
     });
 
-    it.each([
-        "Record trade",
-        "Update price",
-        "Record distribution",
-    ])("opens %s from a holding menu without losing the dialog", async (action) => {
-        await act(async () =>
-            root.render(<HoldingActions holding={holding} />),
-        );
-        await act(async () =>
-            element<HTMLButtonElement>(
-                'button[aria-label="Actions for ASX:VAS"]',
-            ).click(),
-        );
-        await clickText('[role="menuitem"]', action);
-        expect(element('[role="dialog"]').textContent).toContain(holding.name);
-        expect(document.querySelector('[role="menu"]')).toBeNull();
-        await clickText("button", "Cancel");
-        expect(document.querySelector('[role="dialog"][data-open]')).toBeNull();
-    });
+    it.each(["Record trade", "Update price", "Record distribution"])(
+        "opens %s from a holding menu without losing the dialog",
+        async (action) => {
+            await act(async () =>
+                root.render(<HoldingActions holding={holding} />),
+            );
+            await act(async () =>
+                element<HTMLButtonElement>(
+                    'button[aria-label="Actions for ASX:VAS"]',
+                ).click(),
+            );
+            await clickText('[role="menuitem"]', action);
+            expect(element('[role="dialog"]').textContent).toContain(
+                holding.name,
+            );
+            expect(document.querySelector('[role="menu"]')).toBeNull();
+            await clickText("button", "Cancel");
+            expect(
+                document.querySelector('[role="dialog"][data-open]'),
+            ).toBeNull();
+        },
+    );
 
     it("keeps the selected fund when recording a contribution from its menu", async () => {
         await act(async () =>

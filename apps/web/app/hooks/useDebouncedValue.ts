@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Debounces a value and, optionally, fires `onSettle` when it lands.
@@ -11,26 +11,30 @@ import { useEffect, useRef, useState } from 'react';
  * The initial value never settles, and a value that returns to the last
  * settled one inside the window settles nothing.
  */
-export function useDebouncedValue<T>(value: T, delay: number, onSettle?: (value: T) => void): T {
-  const [debounced, setDebounced] = useState(value);
-  const settledRef = useRef(value);
-  const onSettleRef = useRef(onSettle);
+export function useDebouncedValue<T>(
+    value: T,
+    delay: number,
+    onSettle?: (value: T) => void,
+): T {
+    const [debounced, setDebounced] = useState(value);
+    const settledRef = useRef(value);
+    const onSettleRef = useRef(onSettle);
 
-  useEffect(() => {
-    onSettleRef.current = onSettle;
-  });
+    useEffect(() => {
+        onSettleRef.current = onSettle;
+    });
 
-  useEffect(() => {
-    if (Object.is(value, settledRef.current)) return;
+    useEffect(() => {
+        if (Object.is(value, settledRef.current)) return;
 
-    const handle = setTimeout(() => {
-      settledRef.current = value;
-      setDebounced(value);
-      onSettleRef.current?.(value);
-    }, delay);
+        const handle = setTimeout(() => {
+            settledRef.current = value;
+            setDebounced(value);
+            onSettleRef.current?.(value);
+        }, delay);
 
-    return () => clearTimeout(handle);
-  }, [value, delay]);
+        return () => clearTimeout(handle);
+    }, [value, delay]);
 
-  return debounced;
+    return debounced;
 }

@@ -39,7 +39,7 @@ export function formatBytes(
         numBytes = bytes;
     }
 
-    if (isNaN(numBytes) || numBytes === 0) return emptyValue;
+    if (Number.isNaN(numBytes) || numBytes === 0) return emptyValue;
 
     const k = 1024;
     let i = Math.floor(Math.log(numBytes) / Math.log(k));

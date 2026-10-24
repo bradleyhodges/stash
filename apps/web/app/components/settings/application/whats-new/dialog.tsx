@@ -88,7 +88,7 @@ export function WhatsNewDialog({
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 {/* Plain min-h-0 flex-1 on the root never scrolled: the viewport has to flex too. */}
-                <ScrollArea className="flex min-h-0 flex-1 flex-col [&>[data-slot=scroll-area-viewport]]:min-h-0 [&>[data-slot=scroll-area-viewport]]:flex-1">
+                <ScrollArea className="flex min-h-0 flex-1 flex-col *:data-[slot=scroll-area-viewport]:min-h-0 *:data-[slot=scroll-area-viewport]:flex-1">
                     {isEmpty && (
                         <p className="px-6 py-8 text-center text-muted-foreground text-sm">
                             No release notes found

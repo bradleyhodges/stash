@@ -11,15 +11,16 @@ import { describe, expect, it } from "vitest";
 const id = "01M4QMYT73B7FANB0FQAXJ26CM";
 
 describe("resource identity contract", () => {
-    it.each(
-        RESOURCE_KINDS,
-    )("roundtrips %s without accepting bare IDs", (kind) => {
-        const encoded = toPublicId(kind, id);
-        expect(fromPublicId(kind, encoded)).toBe(id);
-        expect(toPublicId(kind, encoded)).toBe(encoded);
-        expect(() => fromPublicId(kind, id)).toThrow();
-        expect(() => fromPublicId(kind, `wrong_${id}`)).toThrow();
-    });
+    it.each(RESOURCE_KINDS)(
+        "roundtrips %s without accepting bare IDs",
+        (kind) => {
+            const encoded = toPublicId(kind, id);
+            expect(fromPublicId(kind, encoded)).toBe(id);
+            expect(toPublicId(kind, encoded)).toBe(encoded);
+            expect(() => fromPublicId(kind, id)).toThrow();
+            expect(() => fromPublicId(kind, `wrong_${id}`)).toThrow();
+        },
+    );
     it.each([
         "",
         "account_",

@@ -61,14 +61,17 @@ describe("bill payment suggestions", () => {
             "2026-10-13",
             "2026-10-31",
         ],
-    ])("preserves the observed calendar day across short months: %j", (dates, asOf, expected) => {
-        expect(
-            suggestBillPaymentPrefill(
-                dates.map((date) => charge(date)),
-                asOf,
-            ),
-        ).toMatchObject({ frequency: "month", nextDue: expected });
-    });
+    ])(
+        "preserves the observed calendar day across short months: %j",
+        (dates, asOf, expected) => {
+            expect(
+                suggestBillPaymentPrefill(
+                    dates.map((date) => charge(date)),
+                    asOf,
+                ),
+            ).toMatchObject({ frequency: "month", nextDue: expected });
+        },
+    );
     it("uses the mean of every selected amount plus ten percent, not the range midpoint", () => {
         const result = suggestBillPaymentPrefill(
             [
@@ -109,18 +112,21 @@ describe("bill payment suggestions", () => {
         [[40, 41], "2026-05-03", "2026-05-03"],
         [[40, 41], "2026-05-04", "2026-06-12"],
         [[40], "2026-07-20", "2026-07-20"],
-    ])("suggests a date from consistent nonstandard gaps %j without changing cadence", (gaps, asOf, expected) => {
-        let day = Date.parse("2026-01-01");
-        const rows = [charge("2026-01-01")];
-        for (const gap of gaps) {
-            day += gap * 86_400_000;
-            rows.push(charge(new Date(day).toISOString().slice(0, 10)));
-        }
-        expect(suggestBillPaymentPrefill(rows, asOf)).toMatchObject({
-            frequency: null,
-            nextDue: expected,
-        });
-    });
+    ])(
+        "suggests a date from consistent nonstandard gaps %j without changing cadence",
+        (gaps, asOf, expected) => {
+            let day = Date.parse("2026-01-01");
+            const rows = [charge("2026-01-01")];
+            for (const gap of gaps) {
+                day += gap * 86_400_000;
+                rows.push(charge(new Date(day).toISOString().slice(0, 10)));
+            }
+            expect(suggestBillPaymentPrefill(rows, asOf)).toMatchObject({
+                frequency: null,
+                nextDue: expected,
+            });
+        },
+    );
     it("does not suggest a date when a gap deviates by more than three days from the mean", () => {
         expect(
             suggestBillPaymentPrefill(

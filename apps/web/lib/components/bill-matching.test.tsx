@@ -748,89 +748,89 @@ async function addMerchant(name: string) {
     );
 }
 
-it.each([
-    false,
-    true,
-])("preserves only the selected merchant conditions when default removal is %s", async (removeDefault) => {
-    const rule: BillMatchingRule = {
-        ...conditions,
-        id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
-        sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
-        name: "Carpe",
-        merchantId: "merchant_01M4QMYT73B7FANB0FQAXJ2601",
-        merchantName: null,
-        merchantNames: [],
-        enabled: true,
-        intervalDays: null,
-        intervalToleranceDays: 0,
-        seedTransactions: [],
-    };
-    await act(async () =>
-        root.render(
-            <QueryClientProvider client={cache}>
-                <BillRuleDialog
-                    rule={rule}
-                    source={{
-                        id: rule.sourceKey,
-                        name: rule.name,
-                        merchant: "Carpe",
-                        currency: "AUD",
-                    }}
-                    onApply={selected}
-                />
-            </QueryClientProvider>,
-        ),
-    );
-    await act(async () => button("Edit draft rule").click());
-    await addMerchant("Carpe Online");
-    if (removeDefault) {
-        await act(async () =>
-            element<HTMLButtonElement>(
-                'button[aria-label="Remove Carpe"]',
-            ).click(),
-        );
-        expect(
-            document.querySelector('button[aria-label="Remove Carpe"]'),
-        ).toBeNull();
-    }
-    expect(selected).not.toHaveBeenCalled();
-    await act(async () =>
-        element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
-            new Event("submit", { bubbles: true, cancelable: true }),
-        ),
-    );
-    expect(selected).toHaveBeenCalledOnce();
-    const saved = selected.mock.calls[0][0];
-    expect(saved).toMatchObject({
-        merchantId: removeDefault
-            ? null
-            : "merchant_01M4QMYT73B7FANB0FQAXJ2601",
-        merchantName: null,
-        merchantNames: ["Carpe Online"],
-    });
-    expect(
-        matchesBillConditions(saved, {
-            ...charge,
+it.each([false, true])(
+    "preserves only the selected merchant conditions when default removal is %s",
+    async (removeDefault) => {
+        const rule: BillMatchingRule = {
+            ...conditions,
+            id: "matching_rule_01M4QMYT73B7FANB0FQAXJ2601",
+            sourceKey: "budget:budget_01M4QMYT73B7FANB0FQAXJ2601",
+            name: "Carpe",
             merchantId: "merchant_01M4QMYT73B7FANB0FQAXJ2601",
-            merchant: "Carpe",
-        }),
-    ).toBe(!removeDefault);
-    expect(
-        matchesBillConditions(saved, {
-            ...charge,
-            merchantId: null,
-            merchant: "Carpe",
-        }),
-    ).toBe(false);
-    expect(
-        matchesBillConditions(saved, {
-            ...charge,
-            merchantId: null,
-            merchant: "Carpe Online",
-        }),
-    ).toBe(true);
-    expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
-});
+            merchantName: null,
+            merchantNames: [],
+            enabled: true,
+            intervalDays: null,
+            intervalToleranceDays: 0,
+            seedTransactions: [],
+        };
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={cache}>
+                    <BillRuleDialog
+                        rule={rule}
+                        source={{
+                            id: rule.sourceKey,
+                            name: rule.name,
+                            merchant: "Carpe",
+                            currency: "AUD",
+                        }}
+                        onApply={selected}
+                    />
+                </QueryClientProvider>,
+            ),
+        );
+        await act(async () => button("Edit draft rule").click());
+        await addMerchant("Carpe Online");
+        if (removeDefault) {
+            await act(async () =>
+                element<HTMLButtonElement>(
+                    'button[aria-label="Remove Carpe"]',
+                ).click(),
+            );
+            expect(
+                document.querySelector('button[aria-label="Remove Carpe"]'),
+            ).toBeNull();
+        }
+        expect(selected).not.toHaveBeenCalled();
+        await act(async () =>
+            element<HTMLFormElement>('[role="dialog"] form').dispatchEvent(
+                new Event("submit", { bubbles: true, cancelable: true }),
+            ),
+        );
+        expect(selected).toHaveBeenCalledOnce();
+        const saved = selected.mock.calls[0][0];
+        expect(saved).toMatchObject({
+            merchantId: removeDefault
+                ? null
+                : "merchant_01M4QMYT73B7FANB0FQAXJ2601",
+            merchantName: null,
+            merchantNames: ["Carpe Online"],
+        });
+        expect(
+            matchesBillConditions(saved, {
+                ...charge,
+                merchantId: "merchant_01M4QMYT73B7FANB0FQAXJ2601",
+                merchant: "Carpe",
+            }),
+        ).toBe(!removeDefault);
+        expect(
+            matchesBillConditions(saved, {
+                ...charge,
+                merchantId: null,
+                merchant: "Carpe",
+            }),
+        ).toBe(false);
+        expect(
+            matchesBillConditions(saved, {
+                ...charge,
+                merchantId: null,
+                merchant: "Carpe Online",
+            }),
+        ).toBe(true);
+        expect(billMatchingRuleSchema.safeParse(saved).success).toBe(true);
+    },
+);
 
 it("keeps a phrase chip intact through draftRule and removes deleted keyword chips", async () => {
     const rule: BillMatchingRule = {

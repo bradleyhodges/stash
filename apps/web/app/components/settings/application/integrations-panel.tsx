@@ -244,7 +244,7 @@ function IntegrationCard({
                     {overridden && (
                         <p
                             id={environmentId}
-                            className="break-words text-kumo-subtle text-xs [overflow-wrap:anywhere]"
+                            className="wrap-anywhere wrap-break-word text-kumo-subtle text-xs"
                         >
                             Managed by{" "}
                             {configEnvironmentName(integration.enabledKey)} on

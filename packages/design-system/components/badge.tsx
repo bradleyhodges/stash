@@ -1,4 +1,3 @@
-import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import type React from "react";
 import { Badge as BaseBadge, badgeVariants } from "./ui/badge";

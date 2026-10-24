@@ -237,14 +237,13 @@ it("preserves persistent highlighting for collections that do not opt in", async
     );
     expect(vi.getTimerCount()).toBe(0);
 });
-it.each([
-    "",
-    "#property-saver",
-    "#account-%E0%A4%A",
-])("ignores unrelated or malformed hashes: %s", async (hash) => {
-    window.history.replaceState(null, "", `/accounts${hash}`);
-    await act(async () => root.render(<Collection hasMore />));
-    expect(scroll).not.toHaveBeenCalled();
-    expect(onPage).not.toHaveBeenCalled();
-    expect(container.textContent).not.toContain("Missing record");
-});
+it.each(["", "#property-saver", "#account-%E0%A4%A"])(
+    "ignores unrelated or malformed hashes: %s",
+    async (hash) => {
+        window.history.replaceState(null, "", `/accounts${hash}`);
+        await act(async () => root.render(<Collection hasMore />));
+        expect(scroll).not.toHaveBeenCalled();
+        expect(onPage).not.toHaveBeenCalled();
+        expect(container.textContent).not.toContain("Missing record");
+    },
+);

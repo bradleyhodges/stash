@@ -237,7 +237,7 @@ export function safeParseDate(
 ): Date | null {
     if (!date) return null;
     const parsed = new Date(date);
-    return isNaN(parsed.getTime()) ? null : parsed;
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /**
@@ -321,7 +321,7 @@ export function windowLabel(iso: string, timeZone?: string): string {
 
 /** YYYY-MM-DD in the browser's zone (toISOString would shift the day west of UTC); '' for an invalid date. */
 export function toIsoDate(date: Date): string {
-    if (isNaN(date.getTime())) return "";
+    if (Number.isNaN(date.getTime())) return "";
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
     return `${date.getFullYear()}-${month}-${day}`;
@@ -568,8 +568,6 @@ export function formatDuration(
                 return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
             return minutes > 0 ? `${minutes}m` : "<1m";
         }
-
-        case "compactShort":
         default:
             // "2h 30m" format (no seconds)
             if (hours > 0) return `${hours}h ${minutes}m`;

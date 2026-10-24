@@ -4,8 +4,8 @@ import {
     createCipheriv,
     createDecipheriv,
     createSecretKey,
-    randomBytes,
     type KeyObject,
+    randomBytes,
 } from "node:crypto";
 import { keys } from "./keys";
 
@@ -138,14 +138,9 @@ export function decrypt(envelope: string): string {
             throw new Error("Invalid envelope.");
         }
 
-        const decipher = createDecipheriv(
-            ALGORITHM,
-            ENCRYPTION_KEY,
-            nonce,
-            {
-                authTagLength: AUTH_TAG_LENGTH_BYTES,
-            },
-        );
+        const decipher = createDecipheriv(ALGORITHM, ENCRYPTION_KEY, nonce, {
+            authTagLength: AUTH_TAG_LENGTH_BYTES,
+        });
         decipher.setAAD(ADDITIONAL_AUTHENTICATED_DATA, {
             plaintextLength: ciphertext.length,
         });

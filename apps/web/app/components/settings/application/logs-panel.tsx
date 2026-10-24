@@ -99,7 +99,7 @@ export function LogsPanel() {
                         </p>
                         <ol
                             aria-label="Application log entries"
-                            className="max-h-[36rem] divide-y divide-kumo-line overflow-y-auto rounded-lg border border-kumo-line px-4"
+                            className="max-h-144 divide-y divide-kumo-line overflow-y-auto rounded-lg border border-kumo-line px-4"
                         >
                             {[...logs.entries].reverse().map((entry) => (
                                 <li
@@ -117,7 +117,7 @@ export function LogsPanel() {
                                             className="text-kumo-subtle tabular-nums"
                                         />
                                     </div>
-                                    <p className="break-words text-kumo-subtle">
+                                    <p className="wrap-break-word text-kumo-subtle">
                                         {levels[entry.level]}
                                         {Object.entries(entry.details)
                                             .map(

@@ -121,7 +121,7 @@ export function ReleaseSection({
                                 <h3 className="font-medium text-sm">
                                     {highlight.title}
                                 </h3>
-                                <p className="mt-1 max-w-prose text-muted-foreground text-sm leading-relaxed [overflow-wrap:anywhere]">
+                                <p className="wrap-anywhere mt-1 max-w-prose text-muted-foreground text-sm leading-relaxed">
                                     {withInlineCode(highlight.body)}
                                 </p>
                                 {highlight.docs && (
@@ -156,7 +156,7 @@ export function ReleaseSection({
                             >
                                 {change.type}
                             </Badge>
-                            <p className="inline min-w-0 text-sm leading-6 [overflow-wrap:anywhere] sm:block sm:leading-5">
+                            <p className="wrap-anywhere inline min-w-0 text-sm leading-6 sm:block sm:leading-5">
                                 {withInlineCode(change.text)}
                                 {change.refs?.map((ref) => (
                                     <span key={ref}>

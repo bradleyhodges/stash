@@ -111,45 +111,43 @@ it("respects preventDefault in the React click handler", async () => {
     expect(feedback.trigger).not.toHaveBeenCalled();
 });
 
-it.each([
-    "child",
-    "ancestor",
-])("honors an explicit %s opt-out", async (position) => {
-    await render(
-        <div data-haptic={position === "ancestor" ? "none" : "medium"}>
-            <button
-                type="button"
-                data-haptic={position === "child" ? "none" : "light"}
-            >
-                Silent
-            </button>
-        </div>,
-    );
-    await click();
-    expect(feedback.trigger).not.toHaveBeenCalled();
-});
+it.each(["child", "ancestor"])(
+    "honors an explicit %s opt-out",
+    async (position) => {
+        await render(
+            <div data-haptic={position === "ancestor" ? "none" : "medium"}>
+                <button
+                    type="button"
+                    data-haptic={position === "child" ? "none" : "light"}
+                >
+                    Silent
+                </button>
+            </div>,
+        );
+        await click();
+        expect(feedback.trigger).not.toHaveBeenCalled();
+    },
+);
 
-it.each([
-    "native",
-    "aria",
-    "fieldset",
-    "inert",
-])("suppresses %s disabled controls", async (kind) => {
-    await render(
-        <fieldset disabled={kind === "fieldset"} inert={kind === "inert"}>
-            <button
-                type="button"
-                data-haptic="medium"
-                disabled={kind === "native"}
-                aria-disabled={kind === "aria"}
-            >
-                Unavailable
-            </button>
-        </fieldset>,
-    );
-    await click();
-    expect(feedback.trigger).not.toHaveBeenCalled();
-});
+it.each(["native", "aria", "fieldset", "inert"])(
+    "suppresses %s disabled controls",
+    async (kind) => {
+        await render(
+            <fieldset disabled={kind === "fieldset"} inert={kind === "inert"}>
+                <button
+                    type="button"
+                    data-haptic="medium"
+                    disabled={kind === "native"}
+                    aria-disabled={kind === "aria"}
+                >
+                    Unavailable
+                </button>
+            </fieldset>,
+        );
+        await click();
+        expect(feedback.trigger).not.toHaveBeenCalled();
+    },
+);
 
 it.each([
     { ctrlKey: true },

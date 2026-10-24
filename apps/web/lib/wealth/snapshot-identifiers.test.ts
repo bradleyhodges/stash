@@ -188,20 +188,22 @@ describe("monthly snapshot public identifiers", () => {
         expect(publicWealthState(encoded)).toEqual(encoded);
     });
 
-    it.each([
-        undefined,
-        null,
-    ])("preserves legacy snapshots with details %s", (value) => {
-        const saved =
-            value === undefined ? snapshot : { ...snapshot, details: value };
-        const original = stateWithSnapshots([saved]);
-        const encoded = publicWealthState(original);
-        expect(encoded.snapshots).toEqual([
-            { ...saved, id: `snapshot_${id(1)}` },
-        ]);
-        expect(Object.hasOwn(encoded.snapshots[0], "details")).toBe(
-            value !== undefined,
-        );
-        expect(privateWealthState(encoded)).toEqual(original);
-    });
+    it.each([undefined, null])(
+        "preserves legacy snapshots with details %s",
+        (value) => {
+            const saved =
+                value === undefined
+                    ? snapshot
+                    : { ...snapshot, details: value };
+            const original = stateWithSnapshots([saved]);
+            const encoded = publicWealthState(original);
+            expect(encoded.snapshots).toEqual([
+                { ...saved, id: `snapshot_${id(1)}` },
+            ]);
+            expect(Object.hasOwn(encoded.snapshots[0], "details")).toBe(
+                value !== undefined,
+            );
+            expect(privateWealthState(encoded)).toEqual(original);
+        },
+    );
 });

@@ -1,9 +1,9 @@
-import { databaseReady, healthAuthorized } from "@repo/database/health";
+import { databaseReady } from "@repo/database/health";
 import { env } from "@/env";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request): Promise<Response> {
+export async function GET(_request: Request): Promise<Response> {
     const headers = { "Cache-Control": "private, no-store" };
     try {
         if (!env.DATABASE_URL)

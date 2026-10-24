@@ -1,2757 +1,2757 @@
 [
-  {
-    "code": "AX",
-    "name": "Åland Islands",
-    "regions": []
-  },
-  {
-    "code": "AL",
-    "name": "Albania",
-    "regions": []
-  },
-  {
-    "code": "DZ",
-    "name": "Algeria",
-    "regions": []
-  },
-  {
-    "code": "AS",
-    "name": "American Samoa",
-    "regions": []
-  },
-  {
-    "code": "AD",
-    "name": "Andorra",
-    "regions": [
-      {
-        "code": "07",
-        "name": "Andorra la Vella"
-      },
-      {
-        "code": "03",
-        "name": "Encamp"
-      }
-    ]
-  },
-  {
-    "code": "AO",
-    "name": "Angola",
-    "regions": []
-  },
-  {
-    "code": "AI",
-    "name": "Anguilla",
-    "regions": []
-  },
-  {
-    "code": "AG",
-    "name": "Antigua & Barbuda",
-    "regions": [
-      {
-        "code": "10",
-        "name": "Barbuda"
-      }
-    ]
-  },
-  {
-    "code": "AR",
-    "name": "Argentina",
-    "regions": []
-  },
-  {
-    "code": "AM",
-    "name": "Armenia",
-    "regions": []
-  },
-  {
-    "code": "AW",
-    "name": "Aruba",
-    "regions": []
-  },
-  {
-    "code": "AU",
-    "name": "Australia",
-    "regions": [
-      {
-        "code": "ACT",
-        "name": "Australian Capital Territory"
-      },
-      {
-        "code": "NSW",
-        "name": "New South Wales"
-      },
-      {
-        "code": "NT",
-        "name": "Northern Territory"
-      },
-      {
-        "code": "QLD",
-        "name": "Queensland"
-      },
-      {
-        "code": "SA",
-        "name": "South Australia"
-      },
-      {
-        "code": "TAS",
-        "name": "Tasmania"
-      },
-      {
-        "code": "VIC",
-        "name": "Victoria"
-      },
-      {
-        "code": "WA",
-        "name": "Western Australia"
-      }
-    ]
-  },
-  {
-    "code": "AT",
-    "name": "Austria",
-    "regions": [
-      {
-        "code": "1",
-        "name": "Burgenland"
-      },
-      {
-        "code": "2",
-        "name": "Carinthia"
-      },
-      {
-        "code": "3",
-        "name": "Lower Austria"
-      },
-      {
-        "code": "5",
-        "name": "Salzburg"
-      },
-      {
-        "code": "6",
-        "name": "Styria"
-      },
-      {
-        "code": "7",
-        "name": "Tyrol"
-      },
-      {
-        "code": "4",
-        "name": "Upper Austria"
-      },
-      {
-        "code": "9",
-        "name": "Vienna"
-      },
-      {
-        "code": "8",
-        "name": "Vorarlberg"
-      }
-    ]
-  },
-  {
-    "code": "AZ",
-    "name": "Azerbaijan",
-    "regions": []
-  },
-  {
-    "code": "BS",
-    "name": "Bahamas",
-    "regions": []
-  },
-  {
-    "code": "BH",
-    "name": "Bahrain",
-    "regions": []
-  },
-  {
-    "code": "BB",
-    "name": "Barbados",
-    "regions": []
-  },
-  {
-    "code": "BY",
-    "name": "Belarus",
-    "regions": []
-  },
-  {
-    "code": "BE",
-    "name": "Belgium",
-    "regions": [
-      {
-        "code": "BRU",
-        "name": "Bruxelles"
-      },
-      {
-        "code": "WAL",
-        "name": "Communauté française"
-      },
-      {
-        "code": "DE",
-        "name": "Deutschsprachige Gemeinschaft"
-      },
-      {
-        "code": "VLG",
-        "name": "Vlaamse Gemeenschap"
-      }
-    ]
-  },
-  {
-    "code": "BZ",
-    "name": "Belize",
-    "regions": []
-  },
-  {
-    "code": "BJ",
-    "name": "Benin",
-    "regions": []
-  },
-  {
-    "code": "BM",
-    "name": "Bermuda",
-    "regions": []
-  },
-  {
-    "code": "BO",
-    "name": "Bolivia",
-    "regions": [
-      {
-        "code": "B",
-        "name": "Beni"
-      },
-      {
-        "code": "H",
-        "name": "Chuquisaca"
-      },
-      {
-        "code": "C",
-        "name": "Cochabamba"
-      },
-      {
-        "code": "L",
-        "name": "La Paz"
-      },
-      {
-        "code": "O",
-        "name": "Oruro"
-      },
-      {
-        "code": "N",
-        "name": "Pando"
-      },
-      {
-        "code": "P",
-        "name": "Potosí"
-      },
-      {
-        "code": "S",
-        "name": "Santa Cruz"
-      },
-      {
-        "code": "T",
-        "name": "Tarija"
-      }
-    ]
-  },
-  {
-    "code": "BA",
-    "name": "Bosnia and Herzegovina",
-    "regions": [
-      {
-        "code": "BRC",
-        "name": "Brčko District"
-      },
-      {
-        "code": "BIH",
-        "name": "Federation of Bosnia and Herzegovina"
-      },
-      {
-        "code": "BIH/W",
-        "name": "Federation of Bosnia and Herzegovina / Western Herzegovina"
-      },
-      {
-        "code": "SRP",
-        "name": "Republika Srpska"
-      }
-    ]
-  },
-  {
-    "code": "BW",
-    "name": "Botswana",
-    "regions": []
-  },
-  {
-    "code": "BR",
-    "name": "Brazil",
-    "regions": [
-      {
-        "code": "AC",
-        "name": "Acre"
-      },
-      {
+    {
+        "code": "AX",
+        "name": "Åland Islands",
+        "regions": []
+    },
+    {
         "code": "AL",
-        "name": "Alagoas"
-      },
-      {
-        "code": "AP",
-        "name": "Amapá"
-      },
-      {
-        "code": "AM",
-        "name": "Amazonas"
-      },
-      {
-        "code": "BA",
-        "name": "Bahia"
-      },
-      {
-        "code": "CE",
-        "name": "Ceará"
-      },
-      {
-        "code": "DF",
-        "name": "Distrito Federal"
-      },
-      {
-        "code": "ES",
-        "name": "Espírito Santo"
-      },
-      {
-        "code": "GO",
-        "name": "Goiás"
-      },
-      {
-        "code": "GO/GOIANIA",
-        "name": "Goiás / Goiânia"
-      },
-      {
-        "code": "MA",
-        "name": "Maranhão"
-      },
-      {
-        "code": "MT",
-        "name": "Mato Grosso"
-      },
-      {
-        "code": "MS",
-        "name": "Mato Grosso do Sul"
-      },
-      {
-        "code": "MG",
-        "name": "Minas Gerais"
-      },
-      {
-        "code": "MG/BH",
-        "name": "Minas Gerais / Belo Horizonte"
-      },
-      {
-        "code": "PA",
-        "name": "Pará"
-      },
-      {
-        "code": "PB",
-        "name": "Paraíba"
-      },
-      {
-        "code": "PR",
-        "name": "Paraná"
-      },
-      {
-        "code": "PR/CU",
-        "name": "Paraná / Curitiba"
-      },
-      {
-        "code": "PE",
-        "name": "Pernambuco"
-      },
-      {
-        "code": "PE/RE",
-        "name": "Pernambuco / Recife"
-      },
-      {
-        "code": "PI",
-        "name": "Piauí"
-      },
-      {
-        "code": "RJ",
-        "name": "Rio de Janeiro"
-      },
-      {
-        "code": "RJ/RJ",
-        "name": "Rio de Janeiro / Rio de Janeiro"
-      },
-      {
-        "code": "RN",
-        "name": "Rio Grande do Norte"
-      },
-      {
-        "code": "RS",
-        "name": "Rio Grande do Sul"
-      },
-      {
-        "code": "RO",
-        "name": "Rondônia"
-      },
-      {
-        "code": "RR",
-        "name": "Roraima"
-      },
-      {
-        "code": "SC",
-        "name": "Santa Catarina"
-      },
-      {
-        "code": "SP",
-        "name": "São Paulo"
-      },
-      {
-        "code": "SP/SP",
-        "name": "São Paulo / São Paulo"
-      },
-      {
-        "code": "SE",
-        "name": "Sergipe"
-      },
-      {
-        "code": "TO",
-        "name": "Tocantins"
-      }
-    ]
-  },
-  {
-    "code": "VG",
-    "name": "British Virgin Islands",
-    "regions": []
-  },
-  {
-    "code": "BN",
-    "name": "Brunei",
-    "regions": []
-  },
-  {
-    "code": "BG",
-    "name": "Bulgaria",
-    "regions": []
-  },
-  {
-    "code": "BF",
-    "name": "Burkina Faso",
-    "regions": []
-  },
-  {
-    "code": "BI",
-    "name": "Burundi",
-    "regions": []
-  },
-  {
-    "code": "CM",
-    "name": "Cameroon",
-    "regions": []
-  },
-  {
-    "code": "CA",
-    "name": "Canada",
-    "regions": [
-      {
-        "code": "AB",
-        "name": "Alberta"
-      },
-      {
-        "code": "BC",
-        "name": "British Columbia"
-      },
-      {
-        "code": "MB",
-        "name": "Manitoba"
-      },
-      {
-        "code": "NB",
-        "name": "New Brunswick"
-      },
-      {
-        "code": "NL",
-        "name": "Newfoundland and Labrador"
-      },
-      {
-        "code": "NT",
-        "name": "Northwest Territories"
-      },
-      {
-        "code": "NS",
-        "name": "Nova Scotia"
-      },
-      {
-        "code": "NU",
-        "name": "Nunavut"
-      },
-      {
-        "code": "ON",
-        "name": "Ontario"
-      },
-      {
-        "code": "PE",
-        "name": "Prince Edward Island"
-      },
-      {
-        "code": "QC",
-        "name": "Quebec"
-      },
-      {
-        "code": "SK",
-        "name": "Saskatchewan"
-      },
-      {
-        "code": "YT",
-        "name": "Yukon"
-      }
-    ]
-  },
-  {
-    "code": "IC",
-    "name": "Canary Islands",
-    "regions": [
-      {
-        "code": "EH",
-        "name": "El Hierro"
-      },
-      {
-        "code": "FU",
-        "name": "Fuerteventura"
-      },
-      {
-        "code": "GC",
-        "name": "Gran Canaria"
-      },
-      {
-        "code": "LG",
-        "name": "La Gomera"
-      },
-      {
-        "code": "LP",
-        "name": "La Palma"
-      },
-      {
-        "code": "LA",
-        "name": "Lanzarote"
-      },
-      {
-        "code": "TE",
-        "name": "Tenerife"
-      }
-    ]
-  },
-  {
-    "code": "CV",
-    "name": "Cape Verde",
-    "regions": [
-      {
-        "code": "S",
-        "name": "Sotavento Islands"
-      },
-      {
-        "code": "S/PR",
-        "name": "Sotavento Islands / Praia"
-      }
-    ]
-  },
-  {
-    "code": "BQ",
-    "name": "Caribbean Netherlands",
-    "regions": [
-      {
-        "code": "BO",
-        "name": "Bonaire"
-      },
-      {
-        "code": "SA",
-        "name": "Saba"
-      },
-      {
-        "code": "SE",
-        "name": "Sint Eustatius"
-      }
-    ]
-  },
-  {
-    "code": "KY",
-    "name": "Cayman Islands",
-    "regions": []
-  },
-  {
-    "code": "CF",
-    "name": "Central African Republic",
-    "regions": []
-  },
-  {
-    "code": "TD",
-    "name": "Chad",
-    "regions": []
-  },
-  {
-    "code": "CL",
-    "name": "Chile",
-    "regions": [
-      {
-        "code": "AP",
-        "name": "Arica y Parinacota"
-      },
-      {
-        "code": "BI",
-        "name": "Biobío"
-      },
-      {
-        "code": "BI/CH",
-        "name": "Biobío / Chillán y Chillán Viejo"
-      },
-      {
-        "code": "NU",
-        "name": "Ñuble"
-      },
-      {
-        "code": "NU/CH",
-        "name": "Ñuble / Chillán y Chillán Viejo"
-      },
-      {
-        "code": "TA",
-        "name": "Tarapacá"
-      }
-    ]
-  },
-  {
-    "code": "CN",
-    "name": "China",
-    "regions": []
-  },
-  {
-    "code": "CX",
-    "name": "Christmas Island",
-    "regions": []
-  },
-  {
-    "code": "CC",
-    "name": "Cocos (Keeling) Islands",
-    "regions": []
-  },
-  {
-    "code": "CO",
-    "name": "Colombia",
-    "regions": []
-  },
-  {
-    "code": "KM",
-    "name": "Comoros",
-    "regions": []
-  },
-  {
-    "code": "CK",
-    "name": "Cook Islands",
-    "regions": [
-      {
-        "code": "Aitutaki",
-        "name": "Aitutaki"
-      },
-      {
-        "code": "Atiu",
-        "name": "Atiu"
-      },
-      {
-        "code": "Mangaia",
-        "name": "Mangaia"
-      },
-      {
-        "code": "Manihiki",
-        "name": "Manihiki"
-      },
-      {
-        "code": "Mitiaro",
-        "name": "Mitiaro"
-      },
-      {
-        "code": "Palmerston",
-        "name": "Palmerston"
-      },
-      {
-        "code": "Penrhyn",
-        "name": "Penrhyn"
-      },
-      {
-        "code": "Pukapuka",
-        "name": "Pukapuka"
-      },
-      {
-        "code": "Rakahanga",
-        "name": "Rakahanga"
-      },
-      {
-        "code": "Rarotonga",
-        "name": "Rarotonga"
-      }
-    ]
-  },
-  {
-    "code": "CR",
-    "name": "Costa Rica",
-    "regions": []
-  },
-  {
-    "code": "HR",
-    "name": "Croatia",
-    "regions": [
-      {
-        "code": "19",
-        "name": "Dubrovnik-Neretva"
-      },
-      {
-        "code": "17",
-        "name": "Split-Dalmatia"
-      }
-    ]
-  },
-  {
-    "code": "CU",
-    "name": "Cuba",
-    "regions": []
-  },
-  {
-    "code": "CW",
-    "name": "Curaçao",
-    "regions": []
-  },
-  {
-    "code": "CY",
-    "name": "Cyprus",
-    "regions": []
-  },
-  {
-    "code": "CZ",
-    "name": "Czech Republic",
-    "regions": []
-  },
-  {
-    "code": "CD",
-    "name": "Democratic Republic of the Congo",
-    "regions": []
-  },
-  {
-    "code": "DK",
-    "name": "Denmark",
-    "regions": []
-  },
-  {
-    "code": "DJ",
-    "name": "Djibouti",
-    "regions": []
-  },
-  {
-    "code": "DM",
-    "name": "Dominica",
-    "regions": []
-  },
-  {
-    "code": "DO",
-    "name": "Dominican Republic",
-    "regions": []
-  },
-  {
-    "code": "EC",
-    "name": "Ecuador",
-    "regions": [
-      {
-        "code": "P",
-        "name": "Pichincha"
-      },
-      {
-        "code": "P/QU",
-        "name": "Pichincha / Quito"
-      }
-    ]
-  },
-  {
-    "code": "EG",
-    "name": "Egypt",
-    "regions": []
-  },
-  {
-    "code": "SV",
-    "name": "El Salvador",
-    "regions": [
-      {
-        "code": "SS",
-        "name": "San Salvador"
-      }
-    ]
-  },
-  {
-    "code": "ER",
-    "name": "Eritrea",
-    "regions": []
-  },
-  {
-    "code": "EE",
-    "name": "Estonia",
-    "regions": []
-  },
-  {
-    "code": "ET",
-    "name": "Ethiopia",
-    "regions": []
-  },
-  {
-    "code": "FO",
-    "name": "Faroe Islands",
-    "regions": []
-  },
-  {
-    "code": "FJ",
-    "name": "Fiji",
-    "regions": []
-  },
-  {
-    "code": "FI",
-    "name": "Finland",
-    "regions": []
-  },
-  {
-    "code": "FR",
-    "name": "France",
-    "regions": [
-      {
-        "code": "67",
-        "name": "Département Bas-Rhin"
-      },
-      {
-        "code": "GP",
-        "name": "Département et région d'outre-mer Guadeloupe"
-      },
-      {
-        "code": "GF",
-        "name": "Département et région d'outre-mer Guyane"
-      },
-      {
-        "code": "RE",
-        "name": "Département et région d'outre-mer La Réunion"
-      },
-      {
-        "code": "MQ",
-        "name": "Département et région d'outre-mer Martinique"
-      },
-      {
-        "code": "YT",
-        "name": "Département et région d'outre-mer Mayotte"
-      },
-      {
-        "code": "BL",
-        "name": "Département et région d'outre-mer Saint Barthélemy"
-      },
-      {
-        "code": "MF",
-        "name": "Département et région d'outre-mer Saint Martin"
-      },
-      {
-        "code": "68",
-        "name": "Département Haut-Rhin"
-      },
-      {
-        "code": "57",
-        "name": "Département Moselle"
-      }
-    ]
-  },
-  {
-    "code": "GF",
-    "name": "French Guiana",
-    "regions": []
-  },
-  {
-    "code": "PF",
-    "name": "French Polynesia",
-    "regions": []
-  },
-  {
-    "code": "GA",
-    "name": "Gabon",
-    "regions": []
-  },
-  {
-    "code": "GE",
-    "name": "Georgia",
-    "regions": []
-  },
-  {
-    "code": "DE",
-    "name": "Germany",
-    "regions": [
-      {
-        "code": "BW",
-        "name": "Baden-Württemberg"
-      },
-      {
-        "code": "BY",
-        "name": "Bayern"
-      },
-      {
-        "code": "BY/KATH",
-        "name": "Bayern / Predominantly catholic communities"
-      },
-      {
-        "code": "BY/EVANG",
-        "name": "Bayern / Predominantly protestant communities"
-      },
-      {
-        "code": "BY/A",
-        "name": "Bayern / Stadt Augsburg"
-      },
-      {
-        "code": "BE",
-        "name": "Berlin"
-      },
-      {
-        "code": "BB",
-        "name": "Brandenburg"
-      },
-      {
-        "code": "HB",
-        "name": "Hansestadt Bremen"
-      },
-      {
-        "code": "HH",
-        "name": "Hansestadt Hamburg"
-      },
-      {
-        "code": "HE",
-        "name": "Hessen"
-      },
-      {
-        "code": "MV",
-        "name": "Mecklenburg-Vorpommern"
-      },
-      {
-        "code": "NI",
-        "name": "Niedersachsen"
-      },
-      {
-        "code": "NW",
-        "name": "Nordrhein-Westfalen"
-      },
-      {
-        "code": "RP",
-        "name": "Rheinland-Pfalz"
-      },
-      {
-        "code": "SL",
-        "name": "Saarland"
-      },
-      {
-        "code": "SN",
-        "name": "Sachsen"
-      },
-      {
-        "code": "SN/BZ",
-        "name": "Sachsen / Landkreis Bautzen"
-      },
-      {
-        "code": "ST",
-        "name": "Sachsen-Anhalt"
-      },
-      {
-        "code": "SH",
-        "name": "Schleswig-Holstein"
-      },
-      {
-        "code": "TH",
-        "name": "Thüringen"
-      },
-      {
-        "code": "TH/EIC",
-        "name": "Thüringen / Landkreis Eichfeld"
-      },
-      {
-        "code": "TH/UH",
-        "name": "Thüringen / Unstrut-Hainich-Kreis"
-      },
-      {
-        "code": "TH/WAK",
-        "name": "Thüringen / Wartburgkreis"
-      }
-    ]
-  },
-  {
-    "code": "GH",
-    "name": "Ghana",
-    "regions": []
-  },
-  {
-    "code": "GI",
-    "name": "Gibraltar",
-    "regions": []
-  },
-  {
-    "code": "GR",
-    "name": "Greece",
-    "regions": []
-  },
-  {
-    "code": "GL",
-    "name": "Greenland",
-    "regions": []
-  },
-  {
-    "code": "GD",
-    "name": "Grenada",
-    "regions": []
-  },
-  {
-    "code": "GP",
-    "name": "Guadeloupe",
-    "regions": []
-  },
-  {
-    "code": "GU",
-    "name": "Guam",
-    "regions": []
-  },
-  {
-    "code": "GT",
-    "name": "Guatemala",
-    "regions": [
-      {
-        "code": "1",
-        "name": "Guatemala"
-      },
-      {
-        "code": "1/114",
-        "name": "Guatemala / Amatitlán"
-      },
-      {
-        "code": "1/106",
-        "name": "Guatemala / Chinautla"
-      },
-      {
-        "code": "1/113",
-        "name": "Guatemala / Fraijanes"
-      },
-      {
-        "code": "1/101",
-        "name": "Guatemala / Guatemala"
-      },
-      {
-        "code": "1/108",
-        "name": "Guatemala / Mixco"
-      },
-      {
-        "code": "1/105",
-        "name": "Guatemala / Palencia"
-      },
-      {
-        "code": "1/104",
-        "name": "Guatemala / San José del Golfo"
-      },
-      {
-        "code": "1/103",
-        "name": "Guatemala / San José Pinula"
-      },
-      {
-        "code": "1/110",
-        "name": "Guatemala / San Juan Sacatepéquez"
-      },
-      {
-        "code": "1/117",
-        "name": "Guatemala / San Miguel Petapa"
-      },
-      {
-        "code": "1/107",
-        "name": "Guatemala / San Pedro Ayampuc"
-      },
-      {
-        "code": "1/109",
-        "name": "Guatemala / San Pedro Sacatepéquez"
-      },
-      {
-        "code": "1/112",
-        "name": "Guatemala / San Pedro y San Pablo"
-      },
-      {
-        "code": "1/111",
-        "name": "Guatemala / San Raimundo"
-      },
-      {
-        "code": "1/102",
-        "name": "Guatemala / Santa Catarina Pinula"
-      },
-      {
-        "code": "1/116",
-        "name": "Guatemala / Villa Canales"
-      },
-      {
-        "code": "1/115",
-        "name": "Guatemala / Villa Nueva"
-      }
-    ]
-  },
-  {
-    "code": "GG",
-    "name": "Guernsey",
-    "regions": []
-  },
-  {
-    "code": "GN",
-    "name": "Guinea",
-    "regions": []
-  },
-  {
-    "code": "GW",
-    "name": "Guinea-Bissau",
-    "regions": []
-  },
-  {
-    "code": "GY",
-    "name": "Guyana",
-    "regions": []
-  },
-  {
-    "code": "HT",
-    "name": "Haiti",
-    "regions": []
-  },
-  {
-    "code": "HN",
-    "name": "Honduras",
-    "regions": []
-  },
-  {
-    "code": "HK",
-    "name": "Hong Kong",
-    "regions": []
-  },
-  {
-    "code": "HU",
-    "name": "Hungary",
-    "regions": []
-  },
-  {
-    "code": "IS",
-    "name": "Iceland",
-    "regions": []
-  },
-  {
-    "code": "IN",
-    "name": "India",
-    "regions": [
-      {
-        "code": "AN",
-        "name": "Andaman and Nicobar Islands"
-      },
-      {
-        "code": "AP",
-        "name": "Andhra Pradesh"
-      },
-      {
-        "code": "AR",
-        "name": "Arunachal Pradesh"
-      },
-      {
+        "name": "Albania",
+        "regions": []
+    },
+    {
+        "code": "DZ",
+        "name": "Algeria",
+        "regions": []
+    },
+    {
         "code": "AS",
-        "name": "Assam"
-      },
-      {
-        "code": "BR",
-        "name": "Bihar"
-      },
-      {
-        "code": "CH",
-        "name": "Chandigarh"
-      },
-      {
-        "code": "CT",
-        "name": "Chhattisgarh"
-      },
-      {
-        "code": "DN",
-        "name": "Dadra and Nagar Haveli"
-      },
-      {
-        "code": "DD",
-        "name": "Daman and Diu"
-      },
-      {
-        "code": "DL",
-        "name": "Delhi"
-      },
-      {
-        "code": "GA",
-        "name": "Goa"
-      },
-      {
-        "code": "GJ",
-        "name": "Gujarat"
-      },
-      {
-        "code": "HR",
-        "name": "Haryana"
-      },
-      {
-        "code": "HP",
-        "name": "Himachal Pradesh"
-      },
-      {
-        "code": "JK",
-        "name": "Jammu and Kashmir"
-      },
-      {
-        "code": "KA",
-        "name": "Karnataka"
-      },
-      {
-        "code": "KL",
-        "name": "Kerala"
-      },
-      {
-        "code": "LD",
-        "name": "Lakshadweep"
-      },
-      {
-        "code": "MP",
-        "name": "Madhya Pradesh"
-      },
-      {
-        "code": "MH",
-        "name": "Maharashtra"
-      },
-      {
-        "code": "MN",
-        "name": "Manipur"
-      },
-      {
-        "code": "ML",
-        "name": "Meghalaya"
-      },
-      {
-        "code": "MZ",
-        "name": "Mizoram"
-      },
-      {
-        "code": "NL",
-        "name": "Nagaland"
-      },
-      {
-        "code": "OR",
-        "name": "Odisha"
-      },
-      {
-        "code": "PY",
-        "name": "Puducherry"
-      },
-      {
-        "code": "PB",
-        "name": "Punjab"
-      },
-      {
-        "code": "RJ",
-        "name": "Rajasthan"
-      },
-      {
-        "code": "SK",
-        "name": "Sikkim"
-      },
-      {
-        "code": "TN",
-        "name": "Tamil Nadu"
-      },
-      {
-        "code": "TG",
-        "name": "Telangana"
-      },
-      {
-        "code": "TR",
-        "name": "Tripura"
-      },
-      {
-        "code": "UP",
-        "name": "Uttar Pradesh"
-      },
-      {
-        "code": "UT",
-        "name": "Uttarakhand"
-      },
-      {
-        "code": "WB",
-        "name": "West Bengal"
-      }
-    ]
-  },
-  {
-    "code": "ID",
-    "name": "Indonesia",
-    "regions": []
-  },
-  {
-    "code": "IR",
-    "name": "Iran",
-    "regions": []
-  },
-  {
-    "code": "IE",
-    "name": "Ireland",
-    "regions": []
-  },
-  {
-    "code": "IM",
-    "name": "Isle of Man",
-    "regions": []
-  },
-  {
-    "code": "IL",
-    "name": "Israel",
-    "regions": []
-  },
-  {
-    "code": "IT",
-    "name": "Italia",
-    "regions": [
-      {
-        "code": "62",
-        "name": "Lazio"
-      },
-      {
-        "code": "62/RM",
-        "name": "Lazio / Rome"
-      },
-      {
-        "code": "25",
-        "name": "Lombardy"
-      },
-      {
-        "code": "25/MI",
-        "name": "Lombardy / Milan"
-      },
-      {
-        "code": "21",
-        "name": "Piedmont"
-      },
-      {
-        "code": "21/TO",
-        "name": "Piedmont / Turin"
-      },
-      {
-        "code": "82",
-        "name": "Sicily"
-      },
-      {
-        "code": "82/PA",
-        "name": "Sicily / Palermo"
-      },
-      {
-        "code": "32",
-        "name": "Südtirol"
-      },
-      {
-        "code": "52",
-        "name": "Tuscany"
-      },
-      {
-        "code": "52/FI",
-        "name": "Tuscany / Florence"
-      }
-    ]
-  },
-  {
-    "code": "JM",
-    "name": "Jamaica",
-    "regions": []
-  },
-  {
-    "code": "JP",
-    "name": "Japan",
-    "regions": []
-  },
-  {
-    "code": "JE",
-    "name": "Jersey",
-    "regions": []
-  },
-  {
-    "code": "KZ",
-    "name": "Kazakhstan",
-    "regions": []
-  },
-  {
-    "code": "KE",
-    "name": "Kenya",
-    "regions": []
-  },
-  {
-    "code": "MA",
-    "name": "Kingdom of Morocco",
-    "regions": []
-  },
-  {
-    "code": "XK",
-    "name": "Kosovo",
-    "regions": []
-  },
-  {
-    "code": "LV",
-    "name": "Latvia",
-    "regions": []
-  },
-  {
-    "code": "LS",
-    "name": "Lesotho",
-    "regions": []
-  },
-  {
-    "code": "LR",
-    "name": "Liberia",
-    "regions": []
-  },
-  {
-    "code": "LY",
-    "name": "Libya",
-    "regions": []
-  },
-  {
-    "code": "LI",
-    "name": "Liechtenstein",
-    "regions": []
-  },
-  {
-    "code": "LT",
-    "name": "Lithuania",
-    "regions": []
-  },
-  {
-    "code": "LU",
-    "name": "Luxembourg",
-    "regions": []
-  },
-  {
-    "code": "MK",
-    "name": "Macedonia",
-    "regions": []
-  },
-  {
-    "code": "MG",
-    "name": "Madagascar",
-    "regions": []
-  },
-  {
-    "code": "MW",
-    "name": "Malawi",
-    "regions": []
-  },
-  {
-    "code": "MY",
-    "name": "Malaysia",
-    "regions": [
-      {
-        "code": "01",
-        "name": "Johor"
-      },
-      {
-        "code": "02",
-        "name": "Kedah"
-      },
-      {
-        "code": "03",
-        "name": "Kelantan"
-      },
-      {
-        "code": "14",
-        "name": "Kuala Lumpur"
-      },
-      {
-        "code": "15",
-        "name": "Labuan"
-      },
-      {
-        "code": "04",
-        "name": "Malacca"
-      },
-      {
-        "code": "05",
-        "name": "Negeri Sembilan"
-      },
-      {
-        "code": "06",
-        "name": "Pahang"
-      },
-      {
-        "code": "07",
-        "name": "Penang"
-      },
-      {
-        "code": "08",
-        "name": "Perak"
-      },
-      {
-        "code": "09",
-        "name": "Perlis"
-      },
-      {
-        "code": "16",
-        "name": "Putrajaya"
-      },
-      {
-        "code": "12",
-        "name": "Sabah"
-      },
-      {
-        "code": "13",
-        "name": "Sarawak"
-      },
-      {
-        "code": "10",
-        "name": "Selangor"
-      },
-      {
-        "code": "11",
-        "name": "Terengganu"
-      }
-    ]
-  },
-  {
-    "code": "MT",
-    "name": "Malta",
-    "regions": []
-  },
-  {
-    "code": "MQ",
-    "name": "Martinique",
-    "regions": []
-  },
-  {
-    "code": "MR",
-    "name": "Mauritania",
-    "regions": []
-  },
-  {
-    "code": "MU",
-    "name": "Mauritius",
-    "regions": []
-  },
-  {
-    "code": "YT",
-    "name": "Mayotte",
-    "regions": []
-  },
-  {
-    "code": "MX",
-    "name": "Mexico",
-    "regions": []
-  },
-  {
-    "code": "MD",
-    "name": "Moldova",
-    "regions": [
-      {
-        "code": "CA",
-        "name": "Cahul"
-      },
-      {
-        "code": "CU",
-        "name": "Chișinău"
-      }
-    ]
-  },
-  {
-    "code": "MC",
-    "name": "Monaco",
-    "regions": []
-  },
-  {
-    "code": "ME",
-    "name": "Montenegro",
-    "regions": []
-  },
-  {
-    "code": "MS",
-    "name": "Montserrat",
-    "regions": []
-  },
-  {
-    "code": "MZ",
-    "name": "Mozambique",
-    "regions": []
-  },
-  {
-    "code": "NA",
-    "name": "Namibia",
-    "regions": []
-  },
-  {
-    "code": "NL",
-    "name": "Netherlands",
-    "regions": [
-      {
-        "code": "GR",
-        "name": "Groningen"
-      },
-      {
-        "code": "GR/GRN",
-        "name": "Groningen / Groningen"
-      },
-      {
-        "code": "NH",
-        "name": "North Holland"
-      },
-      {
-        "code": "NH/ALK",
-        "name": "North Holland / Alkmaar"
-      },
-      {
-        "code": "ZH",
-        "name": "South Holland"
-      },
-      {
-        "code": "ZH/BRL",
-        "name": "South Holland / Brielle"
-      },
-      {
-        "code": "ZH/LDN",
-        "name": "South Holland / Leiden"
-      }
-    ]
-  },
-  {
-    "code": "NC",
-    "name": "New Caledonia",
-    "regions": []
-  },
-  {
-    "code": "NZ",
-    "name": "New Zealand",
-    "regions": [
-      {
-        "code": "AUK",
-        "name": "Auckland Province"
-      },
-      {
-        "code": "BOP",
-        "name": "Bay of Plenty"
-      },
-      {
-        "code": "CAN",
-        "name": "Canterbury"
-      },
-      {
-        "code": "CAN/Timaru",
-        "name": "Canterbury / Timaru District"
-      },
-      {
-        "code": "CIT",
-        "name": "Chatham Islands"
-      },
-      {
-        "code": "GIS",
-        "name": "Gisborne"
-      },
-      {
-        "code": "HKB",
-        "name": "Hawke's Bay"
-      },
-      {
-        "code": "MWT",
-        "name": "Manawatu-Wanganui"
-      },
-      {
-        "code": "MBH",
-        "name": "Marlborough"
-      },
-      {
-        "code": "NSN",
-        "name": "Nelson"
-      },
-      {
-        "code": "NTL",
-        "name": "Northland"
-      },
-      {
-        "code": "OTA",
-        "name": "Otago Province"
-      },
-      {
-        "code": "STL",
-        "name": "Southland"
-      },
-      {
-        "code": "TKI",
-        "name": "Taranaki"
-      },
-      {
-        "code": "TAS",
-        "name": "Tasman"
-      },
-      {
-        "code": "WKO",
-        "name": "Waikato"
-      },
-      {
-        "code": "WGN",
-        "name": "Wellington Province"
-      },
-      {
-        "code": "WTC",
-        "name": "Westland"
-      },
-      {
-        "code": "WTC/Buller",
-        "name": "Westland / Buller district"
-      }
-    ]
-  },
-  {
-    "code": "NI",
-    "name": "Nicaragua",
-    "regions": []
-  },
-  {
-    "code": "NG",
-    "name": "Nigeria",
-    "regions": []
-  },
-  {
-    "code": "NF",
-    "name": "Norfolk Island",
-    "regions": []
-  },
-  {
-    "code": "NO",
-    "name": "Norway",
-    "regions": []
-  },
-  {
-    "code": "PK",
-    "name": "Pakistan",
-    "regions": [
-      {
-        "code": "JK",
-        "name": "Azad Kashmir"
-      },
-      {
-        "code": "BA",
-        "name": "Balochistan"
-      },
-      {
-        "code": "GB",
-        "name": "Gilgit-Baltistan"
-      },
-      {
-        "code": "IS",
-        "name": "Islamabad"
-      },
-      {
-        "code": "KP",
-        "name": "Khyber Pakhtunkhwa"
-      },
-      {
-        "code": "PB",
-        "name": "Punjab"
-      },
-      {
-        "code": "SD",
-        "name": "Sindh"
-      }
-    ]
-  },
-  {
-    "code": "PA",
-    "name": "Panama",
-    "regions": []
-  },
-  {
-    "code": "PY",
-    "name": "Paraguay",
-    "regions": []
-  },
-  {
-    "code": "BD",
-    "name": "People's Republic of Bangladesh",
-    "regions": []
-  },
-  {
-    "code": "PE",
-    "name": "Peru",
-    "regions": [
-      {
-        "code": "CUS",
-        "name": "Cuzco"
-      }
-    ]
-  },
-  {
-    "code": "PH",
-    "name": "Philippines",
-    "regions": []
-  },
-  {
-    "code": "PL",
-    "name": "Poland",
-    "regions": []
-  },
-  {
-    "code": "PT",
-    "name": "Portugal",
-    "regions": []
-  },
-  {
-    "code": "PR",
-    "name": "Puerto Rico",
-    "regions": []
-  },
-  {
-    "code": "CI",
-    "name": "Republic of Côte d'Ivoire",
-    "regions": []
-  },
-  {
-    "code": "GQ",
-    "name": "Republic of Equatorial Guinea",
-    "regions": []
-  },
-  {
-    "code": "ML",
-    "name": "Republic of Mali",
-    "regions": []
-  },
-  {
-    "code": "CG",
-    "name": "Republic of the Congo",
-    "regions": []
-  },
-  {
-    "code": "NE",
-    "name": "Republic of the Niger",
-    "regions": []
-  },
-  {
-    "code": "RE",
-    "name": "Réunion",
-    "regions": []
-  },
-  {
-    "code": "RO",
-    "name": "Romania",
-    "regions": []
-  },
-  {
-    "code": "RU",
-    "name": "Russia",
-    "regions": [
-      {
-        "code": "AL",
-        "name": "Altai Republic"
-      },
-      {
-        "code": "BEL",
-        "name": "Belgorod Oblast"
-      },
-      {
-        "code": "BRY",
-        "name": "Bryansk Oblast"
-      },
-      {
-        "code": "CE",
-        "name": "Chechen Republic"
-      },
-      {
-        "code": "CU",
-        "name": "Chuvash Republic"
-      },
-      {
-        "code": "IRK",
-        "name": "Irkutsk Oblast"
-      },
-      {
-        "code": "KB",
-        "name": "Kabardino-Balkar Republic"
-      },
-      {
-        "code": "KC",
-        "name": "Karachay-Cherkess Republic"
-      },
-      {
-        "code": "KDA",
-        "name": "Krasnodar Krai"
-      },
-      {
-        "code": "OMS",
-        "name": "Omsk Oblast"
-      },
-      {
-        "code": "PNZ",
-        "name": "Penza Oblast"
-      },
-      {
+        "name": "American Samoa",
+        "regions": []
+    },
+    {
         "code": "AD",
-        "name": "Republic of Adygea"
-      },
-      {
-        "code": "BA",
-        "name": "Republic of Bashkortostan"
-      },
-      {
-        "code": "BU",
-        "name": "Republic of Buryatia"
-      },
-      {
-        "code": "CR",
-        "name": "Republic of Crimea"
-      },
-      {
-        "code": "DA",
-        "name": "Republic of Dagestan"
-      },
-      {
-        "code": "IN",
-        "name": "Republic of Ingushetia"
-      },
-      {
-        "code": "KL",
-        "name": "Republic of Kalmykia"
-      },
-      {
-        "code": "KR",
-        "name": "Republic of Karelia"
-      },
-      {
-        "code": "KO",
-        "name": "Republic of Komi"
-      },
-      {
-        "code": "MR",
-        "name": "Republic of Mordovia"
-      },
-      {
-        "code": "NO",
-        "name": "Republic of North Ossetia-Alania"
-      },
-      {
-        "code": "TA",
-        "name": "Republic of Tatarstan"
-      },
-      {
-        "code": "TY",
-        "name": "Republic of Tuva"
-      },
-      {
-        "code": "SA",
-        "name": "Sakha (Yakutia) Republic"
-      },
-      {
-        "code": "SAR",
-        "name": "Saratov Oblast"
-      },
-      {
-        "code": "SEV",
-        "name": "Sevastopol"
-      },
-      {
-        "code": "STA",
-        "name": "Stavropol Krai"
-      },
-      {
-        "code": "ZAB",
-        "name": "Zabaykalsky Krai"
-      }
-    ]
-  },
-  {
-    "code": "RW",
-    "name": "Rwanda",
-    "regions": []
-  },
-  {
-    "code": "SM",
-    "name": "San Marino",
-    "regions": []
-  },
-  {
-    "code": "ST",
-    "name": "São Tomé & Príncipe",
-    "regions": []
-  },
-  {
-    "code": "SA",
-    "name": "Saudi Arabia",
-    "regions": []
-  },
-  {
-    "code": "SN",
-    "name": "Senegal",
-    "regions": []
-  },
-  {
-    "code": "RS",
-    "name": "Serbia",
-    "regions": []
-  },
-  {
-    "code": "SC",
-    "name": "Seychelles",
-    "regions": []
-  },
-  {
-    "code": "SL",
-    "name": "Sierra Leone",
-    "regions": []
-  },
-  {
-    "code": "SG",
-    "name": "Singapore",
-    "regions": []
-  },
-  {
-    "code": "SX",
-    "name": "Sint Maarten",
-    "regions": []
-  },
-  {
-    "code": "SK",
-    "name": "Slovakia",
-    "regions": []
-  },
-  {
-    "code": "SI",
-    "name": "Slovenia",
-    "regions": []
-  },
-  {
-    "code": "SO",
-    "name": "Somalia",
-    "regions": [
-      {
-        "code": "AW",
-        "name": "Awdal"
-      },
-      {
-        "code": "SA",
-        "name": "Sanaag"
-      },
-      {
-        "code": "SO",
-        "name": "Sool"
-      },
-      {
-        "code": "TO",
-        "name": "Togdheer"
-      },
-      {
-        "code": "WO",
-        "name": "Woqooyi Galbeed"
-      }
-    ]
-  },
-  {
-    "code": "ZA",
-    "name": "South Africa",
-    "regions": []
-  },
-  {
-    "code": "KR",
-    "name": "South Korea",
-    "regions": []
-  },
-  {
-    "code": "SS",
-    "name": "South Sudan",
-    "regions": []
-  },
-  {
-    "code": "ES",
-    "name": "Spain",
-    "regions": [
-      {
-        "code": "AN",
-        "name": "Andalucía"
-      },
-      {
-        "code": "AR",
-        "name": "Aragón"
-      },
-      {
-        "code": "AS",
-        "name": "Asturias"
-      },
-      {
-        "code": "IB",
-        "name": "Balearic Islands"
-      },
-      {
-        "code": "PV",
-        "name": "Basque Country"
-      },
-      {
-        "code": "CN",
-        "name": "Canary Islands"
-      },
-      {
-        "code": "CN/EH",
-        "name": "Canary Islands / El Hierro"
-      },
-      {
-        "code": "CN/FU",
-        "name": "Canary Islands / Fuerteventura"
-      },
-      {
-        "code": "CN/GC",
-        "name": "Canary Islands / Gran Canaria"
-      },
-      {
-        "code": "CN/LG",
-        "name": "Canary Islands / La Gomera"
-      },
-      {
-        "code": "CN/LP",
-        "name": "Canary Islands / La Palma"
-      },
-      {
-        "code": "CN/LA",
-        "name": "Canary Islands / Lanzarote"
-      },
-      {
-        "code": "CN/TE",
-        "name": "Canary Islands / Tenerife"
-      },
-      {
-        "code": "CB",
-        "name": "Cantabria"
-      },
-      {
-        "code": "CL",
-        "name": "Castile and León"
-      },
-      {
-        "code": "CM",
-        "name": "Castile-La Mancha"
-      },
-      {
-        "code": "CT",
-        "name": "Catalonia"
-      },
-      {
-        "code": "CT/B",
-        "name": "Catalonia / Barcelona"
-      },
-      {
-        "code": "CE",
-        "name": "Ciudad de Ceuta"
-      },
-      {
-        "code": "ML",
-        "name": "Ciudad de Melilla"
-      },
-      {
-        "code": "MD",
-        "name": "Comunidad de Madrid"
-      },
-      {
-        "code": "EX",
-        "name": "Extremadura"
-      },
-      {
-        "code": "GA",
-        "name": "Galicia"
-      },
-      {
-        "code": "RI",
-        "name": "La Rioja"
-      },
-      {
-        "code": "MC",
-        "name": "Murcia Region"
-      },
-      {
-        "code": "NC",
-        "name": "Navarra Chartered Community"
-      },
-      {
-        "code": "VC",
-        "name": "Valencian Community"
-      }
-    ]
-  },
-  {
-    "code": "LK",
-    "name": "Sri Lanka",
-    "regions": []
-  },
-  {
-    "code": "BL",
-    "name": "St. Barths",
-    "regions": []
-  },
-  {
-    "code": "SH",
-    "name": "St. Helena",
-    "regions": [
-      {
-        "code": "AC",
-        "name": "Ascension Island"
-      },
-      {
-        "code": "HL",
-        "name": "Saint Helena"
-      },
-      {
-        "code": "TA",
-        "name": "Tristan da Cunha"
-      }
-    ]
-  },
-  {
-    "code": "KN",
-    "name": "St. Kitts & Nevis",
-    "regions": []
-  },
-  {
-    "code": "LC",
-    "name": "St. Lucia",
-    "regions": []
-  },
-  {
-    "code": "MF",
-    "name": "St. Martin",
-    "regions": []
-  },
-  {
-    "code": "PM",
-    "name": "St. Pierre & Miquelon",
-    "regions": []
-  },
-  {
-    "code": "VC",
-    "name": "St. Vincent & Grenadines",
-    "regions": []
-  },
-  {
-    "code": "SD",
-    "name": "Sudan",
-    "regions": []
-  },
-  {
-    "code": "SR",
-    "name": "Suriname",
-    "regions": []
-  },
-  {
-    "code": "SJ",
-    "name": "Svalbard & Jan Mayen",
-    "regions": []
-  },
-  {
-    "code": "SZ",
-    "name": "Swaziland",
-    "regions": []
-  },
-  {
-    "code": "SE",
-    "name": "Sweden",
-    "regions": []
-  },
-  {
-    "code": "CH",
-    "name": "Switzerland",
-    "regions": [
-      {
-        "code": "AG",
-        "name": "Canton of Aargau"
-      },
-      {
+        "name": "Andorra",
+        "regions": [
+            {
+                "code": "07",
+                "name": "Andorra la Vella"
+            },
+            {
+                "code": "03",
+                "name": "Encamp"
+            }
+        ]
+    },
+    {
+        "code": "AO",
+        "name": "Angola",
+        "regions": []
+    },
+    {
         "code": "AI",
-        "name": "Canton of Appenzell Inner-Rhodes"
-      },
-      {
+        "name": "Anguilla",
+        "regions": []
+    },
+    {
+        "code": "AG",
+        "name": "Antigua & Barbuda",
+        "regions": [
+            {
+                "code": "10",
+                "name": "Barbuda"
+            }
+        ]
+    },
+    {
         "code": "AR",
-        "name": "Canton of Appenzell Outer Rhodes"
-      },
-      {
-        "code": "BS",
-        "name": "Canton of Basel-City"
-      },
-      {
-        "code": "BL",
-        "name": "Canton of Basel-Country"
-      },
-      {
-        "code": "BE",
-        "name": "Canton of Bern"
-      },
-      {
-        "code": "FR",
-        "name": "Canton of Fribourg"
-      },
-      {
-        "code": "GE",
-        "name": "Canton of Geneva"
-      },
-      {
-        "code": "GL",
-        "name": "Canton of Glarus"
-      },
-      {
-        "code": "GR",
-        "name": "Canton of Grisons"
-      },
-      {
-        "code": "JU",
-        "name": "Canton of Jura"
-      },
-      {
-        "code": "LU",
-        "name": "Canton of Lucerne"
-      },
-      {
-        "code": "NE",
-        "name": "Canton of Neuchâtel"
-      },
-      {
-        "code": "NW",
-        "name": "Canton of Nidwalden"
-      },
-      {
-        "code": "OW",
-        "name": "Canton of Obwalden"
-      },
-      {
-        "code": "SH",
-        "name": "Canton of Schaffhausen"
-      },
-      {
-        "code": "SZ",
-        "name": "Canton of Schwyz"
-      },
-      {
-        "code": "SO",
-        "name": "Canton of Solothurn"
-      },
-      {
-        "code": "SG",
-        "name": "Canton of St. Gallen"
-      },
-      {
-        "code": "TG",
-        "name": "Canton of Thurgau"
-      },
-      {
-        "code": "TI",
-        "name": "Canton of Ticino"
-      },
-      {
-        "code": "UR",
-        "name": "Canton of Uri"
-      },
-      {
-        "code": "VS",
-        "name": "Canton of Valais"
-      },
-      {
-        "code": "VD",
-        "name": "Canton of Vaud"
-      },
-      {
-        "code": "ZG",
-        "name": "Canton of Zug"
-      },
-      {
-        "code": "ZH",
-        "name": "Canton of Zürich"
-      }
-    ]
-  },
-  {
-    "code": "TW",
-    "name": "Taiwan",
-    "regions": []
-  },
-  {
-    "code": "TZ",
-    "name": "Tanzania",
-    "regions": []
-  },
-  {
-    "code": "TH",
-    "name": "Thailand",
-    "regions": []
-  },
-  {
-    "code": "GM",
-    "name": "The Gambia",
-    "regions": []
-  },
-  {
-    "code": "TG",
-    "name": "Togolese Republic",
-    "regions": []
-  },
-  {
-    "code": "TO",
-    "name": "Tonga",
-    "regions": []
-  },
-  {
-    "code": "TT",
-    "name": "Trinidad & Tobago",
-    "regions": []
-  },
-  {
-    "code": "TN",
-    "name": "Tunisia",
-    "regions": []
-  },
-  {
-    "code": "TR",
-    "name": "Turkey",
-    "regions": []
-  },
-  {
-    "code": "TC",
-    "name": "Turks & Caicos Islands",
-    "regions": []
-  },
-  {
-    "code": "VI",
-    "name": "U.S. Virgin Islands",
-    "regions": []
-  },
-  {
-    "code": "UG",
-    "name": "Uganda",
-    "regions": []
-  },
-  {
-    "code": "UA",
-    "name": "Ukraine",
-    "regions": []
-  },
-  {
-    "code": "AE",
-    "name": "United Arab Emirates",
-    "regions": []
-  },
-  {
-    "code": "GB",
-    "name": "United Kingdom",
-    "regions": [
-      {
-        "code": "ALD",
-        "name": "Alderney"
-      },
-      {
-        "code": "ENG",
-        "name": "England"
-      },
-      {
-        "code": "NIR",
-        "name": "Northern Ireland"
-      },
-      {
-        "code": "SCT",
-        "name": "Scotland"
-      },
-      {
-        "code": "WLS",
-        "name": "Wales"
-      }
-    ]
-  },
-  {
-    "code": "US",
-    "name": "United States of America",
-    "regions": [
-      {
-        "code": "AL",
-        "name": "Alabama"
-      },
-      {
-        "code": "AK",
-        "name": "Alaska"
-      },
-      {
+        "name": "Argentina",
+        "regions": []
+    },
+    {
+        "code": "AM",
+        "name": "Armenia",
+        "regions": []
+    },
+    {
+        "code": "AW",
+        "name": "Aruba",
+        "regions": []
+    },
+    {
+        "code": "AU",
+        "name": "Australia",
+        "regions": [
+            {
+                "code": "ACT",
+                "name": "Australian Capital Territory"
+            },
+            {
+                "code": "NSW",
+                "name": "New South Wales"
+            },
+            {
+                "code": "NT",
+                "name": "Northern Territory"
+            },
+            {
+                "code": "QLD",
+                "name": "Queensland"
+            },
+            {
+                "code": "SA",
+                "name": "South Australia"
+            },
+            {
+                "code": "TAS",
+                "name": "Tasmania"
+            },
+            {
+                "code": "VIC",
+                "name": "Victoria"
+            },
+            {
+                "code": "WA",
+                "name": "Western Australia"
+            }
+        ]
+    },
+    {
+        "code": "AT",
+        "name": "Austria",
+        "regions": [
+            {
+                "code": "1",
+                "name": "Burgenland"
+            },
+            {
+                "code": "2",
+                "name": "Carinthia"
+            },
+            {
+                "code": "3",
+                "name": "Lower Austria"
+            },
+            {
+                "code": "5",
+                "name": "Salzburg"
+            },
+            {
+                "code": "6",
+                "name": "Styria"
+            },
+            {
+                "code": "7",
+                "name": "Tyrol"
+            },
+            {
+                "code": "4",
+                "name": "Upper Austria"
+            },
+            {
+                "code": "9",
+                "name": "Vienna"
+            },
+            {
+                "code": "8",
+                "name": "Vorarlberg"
+            }
+        ]
+    },
+    {
         "code": "AZ",
-        "name": "Arizona"
-      },
-      {
-        "code": "AR",
-        "name": "Arkansas"
-      },
-      {
+        "name": "Azerbaijan",
+        "regions": []
+    },
+    {
+        "code": "BS",
+        "name": "Bahamas",
+        "regions": []
+    },
+    {
+        "code": "BH",
+        "name": "Bahrain",
+        "regions": []
+    },
+    {
+        "code": "BB",
+        "name": "Barbados",
+        "regions": []
+    },
+    {
+        "code": "BY",
+        "name": "Belarus",
+        "regions": []
+    },
+    {
+        "code": "BE",
+        "name": "Belgium",
+        "regions": [
+            {
+                "code": "BRU",
+                "name": "Bruxelles"
+            },
+            {
+                "code": "WAL",
+                "name": "Communauté française"
+            },
+            {
+                "code": "DE",
+                "name": "Deutschsprachige Gemeinschaft"
+            },
+            {
+                "code": "VLG",
+                "name": "Vlaamse Gemeenschap"
+            }
+        ]
+    },
+    {
+        "code": "BZ",
+        "name": "Belize",
+        "regions": []
+    },
+    {
+        "code": "BJ",
+        "name": "Benin",
+        "regions": []
+    },
+    {
+        "code": "BM",
+        "name": "Bermuda",
+        "regions": []
+    },
+    {
+        "code": "BO",
+        "name": "Bolivia",
+        "regions": [
+            {
+                "code": "B",
+                "name": "Beni"
+            },
+            {
+                "code": "H",
+                "name": "Chuquisaca"
+            },
+            {
+                "code": "C",
+                "name": "Cochabamba"
+            },
+            {
+                "code": "L",
+                "name": "La Paz"
+            },
+            {
+                "code": "O",
+                "name": "Oruro"
+            },
+            {
+                "code": "N",
+                "name": "Pando"
+            },
+            {
+                "code": "P",
+                "name": "Potosí"
+            },
+            {
+                "code": "S",
+                "name": "Santa Cruz"
+            },
+            {
+                "code": "T",
+                "name": "Tarija"
+            }
+        ]
+    },
+    {
+        "code": "BA",
+        "name": "Bosnia and Herzegovina",
+        "regions": [
+            {
+                "code": "BRC",
+                "name": "Brčko District"
+            },
+            {
+                "code": "BIH",
+                "name": "Federation of Bosnia and Herzegovina"
+            },
+            {
+                "code": "BIH/W",
+                "name": "Federation of Bosnia and Herzegovina / Western Herzegovina"
+            },
+            {
+                "code": "SRP",
+                "name": "Republika Srpska"
+            }
+        ]
+    },
+    {
+        "code": "BW",
+        "name": "Botswana",
+        "regions": []
+    },
+    {
+        "code": "BR",
+        "name": "Brazil",
+        "regions": [
+            {
+                "code": "AC",
+                "name": "Acre"
+            },
+            {
+                "code": "AL",
+                "name": "Alagoas"
+            },
+            {
+                "code": "AP",
+                "name": "Amapá"
+            },
+            {
+                "code": "AM",
+                "name": "Amazonas"
+            },
+            {
+                "code": "BA",
+                "name": "Bahia"
+            },
+            {
+                "code": "CE",
+                "name": "Ceará"
+            },
+            {
+                "code": "DF",
+                "name": "Distrito Federal"
+            },
+            {
+                "code": "ES",
+                "name": "Espírito Santo"
+            },
+            {
+                "code": "GO",
+                "name": "Goiás"
+            },
+            {
+                "code": "GO/GOIANIA",
+                "name": "Goiás / Goiânia"
+            },
+            {
+                "code": "MA",
+                "name": "Maranhão"
+            },
+            {
+                "code": "MT",
+                "name": "Mato Grosso"
+            },
+            {
+                "code": "MS",
+                "name": "Mato Grosso do Sul"
+            },
+            {
+                "code": "MG",
+                "name": "Minas Gerais"
+            },
+            {
+                "code": "MG/BH",
+                "name": "Minas Gerais / Belo Horizonte"
+            },
+            {
+                "code": "PA",
+                "name": "Pará"
+            },
+            {
+                "code": "PB",
+                "name": "Paraíba"
+            },
+            {
+                "code": "PR",
+                "name": "Paraná"
+            },
+            {
+                "code": "PR/CU",
+                "name": "Paraná / Curitiba"
+            },
+            {
+                "code": "PE",
+                "name": "Pernambuco"
+            },
+            {
+                "code": "PE/RE",
+                "name": "Pernambuco / Recife"
+            },
+            {
+                "code": "PI",
+                "name": "Piauí"
+            },
+            {
+                "code": "RJ",
+                "name": "Rio de Janeiro"
+            },
+            {
+                "code": "RJ/RJ",
+                "name": "Rio de Janeiro / Rio de Janeiro"
+            },
+            {
+                "code": "RN",
+                "name": "Rio Grande do Norte"
+            },
+            {
+                "code": "RS",
+                "name": "Rio Grande do Sul"
+            },
+            {
+                "code": "RO",
+                "name": "Rondônia"
+            },
+            {
+                "code": "RR",
+                "name": "Roraima"
+            },
+            {
+                "code": "SC",
+                "name": "Santa Catarina"
+            },
+            {
+                "code": "SP",
+                "name": "São Paulo"
+            },
+            {
+                "code": "SP/SP",
+                "name": "São Paulo / São Paulo"
+            },
+            {
+                "code": "SE",
+                "name": "Sergipe"
+            },
+            {
+                "code": "TO",
+                "name": "Tocantins"
+            }
+        ]
+    },
+    {
+        "code": "VG",
+        "name": "British Virgin Islands",
+        "regions": []
+    },
+    {
+        "code": "BN",
+        "name": "Brunei",
+        "regions": []
+    },
+    {
+        "code": "BG",
+        "name": "Bulgaria",
+        "regions": []
+    },
+    {
+        "code": "BF",
+        "name": "Burkina Faso",
+        "regions": []
+    },
+    {
+        "code": "BI",
+        "name": "Burundi",
+        "regions": []
+    },
+    {
+        "code": "CM",
+        "name": "Cameroon",
+        "regions": []
+    },
+    {
         "code": "CA",
-        "name": "California"
-      },
-      {
-        "code": "CA/LA",
-        "name": "California / Los Angeles"
-      },
-      {
-        "code": "CO",
-        "name": "Colorado"
-      },
-      {
-        "code": "CT",
-        "name": "Connecticut"
-      },
-      {
-        "code": "DE",
-        "name": "Delaware"
-      },
-      {
-        "code": "DC",
-        "name": "District of Columbia"
-      },
-      {
-        "code": "FL",
-        "name": "Florida"
-      },
-      {
-        "code": "GA",
-        "name": "Georgia"
-      },
-      {
-        "code": "HI",
-        "name": "Hawaii"
-      },
-      {
-        "code": "ID",
-        "name": "Idaho"
-      },
-      {
-        "code": "IL",
-        "name": "Illinois"
-      },
-      {
-        "code": "IN",
-        "name": "Indiana"
-      },
-      {
-        "code": "IA",
-        "name": "Iowa"
-      },
-      {
-        "code": "KS",
-        "name": "Kansas"
-      },
-      {
+        "name": "Canada",
+        "regions": [
+            {
+                "code": "AB",
+                "name": "Alberta"
+            },
+            {
+                "code": "BC",
+                "name": "British Columbia"
+            },
+            {
+                "code": "MB",
+                "name": "Manitoba"
+            },
+            {
+                "code": "NB",
+                "name": "New Brunswick"
+            },
+            {
+                "code": "NL",
+                "name": "Newfoundland and Labrador"
+            },
+            {
+                "code": "NT",
+                "name": "Northwest Territories"
+            },
+            {
+                "code": "NS",
+                "name": "Nova Scotia"
+            },
+            {
+                "code": "NU",
+                "name": "Nunavut"
+            },
+            {
+                "code": "ON",
+                "name": "Ontario"
+            },
+            {
+                "code": "PE",
+                "name": "Prince Edward Island"
+            },
+            {
+                "code": "QC",
+                "name": "Quebec"
+            },
+            {
+                "code": "SK",
+                "name": "Saskatchewan"
+            },
+            {
+                "code": "YT",
+                "name": "Yukon"
+            }
+        ]
+    },
+    {
+        "code": "IC",
+        "name": "Canary Islands",
+        "regions": [
+            {
+                "code": "EH",
+                "name": "El Hierro"
+            },
+            {
+                "code": "FU",
+                "name": "Fuerteventura"
+            },
+            {
+                "code": "GC",
+                "name": "Gran Canaria"
+            },
+            {
+                "code": "LG",
+                "name": "La Gomera"
+            },
+            {
+                "code": "LP",
+                "name": "La Palma"
+            },
+            {
+                "code": "LA",
+                "name": "Lanzarote"
+            },
+            {
+                "code": "TE",
+                "name": "Tenerife"
+            }
+        ]
+    },
+    {
+        "code": "CV",
+        "name": "Cape Verde",
+        "regions": [
+            {
+                "code": "S",
+                "name": "Sotavento Islands"
+            },
+            {
+                "code": "S/PR",
+                "name": "Sotavento Islands / Praia"
+            }
+        ]
+    },
+    {
+        "code": "BQ",
+        "name": "Caribbean Netherlands",
+        "regions": [
+            {
+                "code": "BO",
+                "name": "Bonaire"
+            },
+            {
+                "code": "SA",
+                "name": "Saba"
+            },
+            {
+                "code": "SE",
+                "name": "Sint Eustatius"
+            }
+        ]
+    },
+    {
         "code": "KY",
-        "name": "Kentucky"
-      },
-      {
-        "code": "LA",
-        "name": "Louisiana"
-      },
-      {
-        "code": "LA/NO",
-        "name": "Louisiana / New Orleans"
-      },
-      {
-        "code": "ME",
-        "name": "Maine"
-      },
-      {
-        "code": "MD",
-        "name": "Maryland"
-      },
-      {
+        "name": "Cayman Islands",
+        "regions": []
+    },
+    {
+        "code": "CF",
+        "name": "Central African Republic",
+        "regions": []
+    },
+    {
+        "code": "TD",
+        "name": "Chad",
+        "regions": []
+    },
+    {
+        "code": "CL",
+        "name": "Chile",
+        "regions": [
+            {
+                "code": "AP",
+                "name": "Arica y Parinacota"
+            },
+            {
+                "code": "BI",
+                "name": "Biobío"
+            },
+            {
+                "code": "BI/CH",
+                "name": "Biobío / Chillán y Chillán Viejo"
+            },
+            {
+                "code": "NU",
+                "name": "Ñuble"
+            },
+            {
+                "code": "NU/CH",
+                "name": "Ñuble / Chillán y Chillán Viejo"
+            },
+            {
+                "code": "TA",
+                "name": "Tarapacá"
+            }
+        ]
+    },
+    {
+        "code": "CN",
+        "name": "China",
+        "regions": []
+    },
+    {
+        "code": "CX",
+        "name": "Christmas Island",
+        "regions": []
+    },
+    {
+        "code": "CC",
+        "name": "Cocos (Keeling) Islands",
+        "regions": []
+    },
+    {
+        "code": "CO",
+        "name": "Colombia",
+        "regions": []
+    },
+    {
+        "code": "KM",
+        "name": "Comoros",
+        "regions": []
+    },
+    {
+        "code": "CK",
+        "name": "Cook Islands",
+        "regions": [
+            {
+                "code": "Aitutaki",
+                "name": "Aitutaki"
+            },
+            {
+                "code": "Atiu",
+                "name": "Atiu"
+            },
+            {
+                "code": "Mangaia",
+                "name": "Mangaia"
+            },
+            {
+                "code": "Manihiki",
+                "name": "Manihiki"
+            },
+            {
+                "code": "Mitiaro",
+                "name": "Mitiaro"
+            },
+            {
+                "code": "Palmerston",
+                "name": "Palmerston"
+            },
+            {
+                "code": "Penrhyn",
+                "name": "Penrhyn"
+            },
+            {
+                "code": "Pukapuka",
+                "name": "Pukapuka"
+            },
+            {
+                "code": "Rakahanga",
+                "name": "Rakahanga"
+            },
+            {
+                "code": "Rarotonga",
+                "name": "Rarotonga"
+            }
+        ]
+    },
+    {
+        "code": "CR",
+        "name": "Costa Rica",
+        "regions": []
+    },
+    {
+        "code": "HR",
+        "name": "Croatia",
+        "regions": [
+            {
+                "code": "19",
+                "name": "Dubrovnik-Neretva"
+            },
+            {
+                "code": "17",
+                "name": "Split-Dalmatia"
+            }
+        ]
+    },
+    {
+        "code": "CU",
+        "name": "Cuba",
+        "regions": []
+    },
+    {
+        "code": "CW",
+        "name": "Curaçao",
+        "regions": []
+    },
+    {
+        "code": "CY",
+        "name": "Cyprus",
+        "regions": []
+    },
+    {
+        "code": "CZ",
+        "name": "Czech Republic",
+        "regions": []
+    },
+    {
+        "code": "CD",
+        "name": "Democratic Republic of the Congo",
+        "regions": []
+    },
+    {
+        "code": "DK",
+        "name": "Denmark",
+        "regions": []
+    },
+    {
+        "code": "DJ",
+        "name": "Djibouti",
+        "regions": []
+    },
+    {
+        "code": "DM",
+        "name": "Dominica",
+        "regions": []
+    },
+    {
+        "code": "DO",
+        "name": "Dominican Republic",
+        "regions": []
+    },
+    {
+        "code": "EC",
+        "name": "Ecuador",
+        "regions": [
+            {
+                "code": "P",
+                "name": "Pichincha"
+            },
+            {
+                "code": "P/QU",
+                "name": "Pichincha / Quito"
+            }
+        ]
+    },
+    {
+        "code": "EG",
+        "name": "Egypt",
+        "regions": []
+    },
+    {
+        "code": "SV",
+        "name": "El Salvador",
+        "regions": [
+            {
+                "code": "SS",
+                "name": "San Salvador"
+            }
+        ]
+    },
+    {
+        "code": "ER",
+        "name": "Eritrea",
+        "regions": []
+    },
+    {
+        "code": "EE",
+        "name": "Estonia",
+        "regions": []
+    },
+    {
+        "code": "ET",
+        "name": "Ethiopia",
+        "regions": []
+    },
+    {
+        "code": "FO",
+        "name": "Faroe Islands",
+        "regions": []
+    },
+    {
+        "code": "FJ",
+        "name": "Fiji",
+        "regions": []
+    },
+    {
+        "code": "FI",
+        "name": "Finland",
+        "regions": []
+    },
+    {
+        "code": "FR",
+        "name": "France",
+        "regions": [
+            {
+                "code": "67",
+                "name": "Département Bas-Rhin"
+            },
+            {
+                "code": "GP",
+                "name": "Département et région d'outre-mer Guadeloupe"
+            },
+            {
+                "code": "GF",
+                "name": "Département et région d'outre-mer Guyane"
+            },
+            {
+                "code": "RE",
+                "name": "Département et région d'outre-mer La Réunion"
+            },
+            {
+                "code": "MQ",
+                "name": "Département et région d'outre-mer Martinique"
+            },
+            {
+                "code": "YT",
+                "name": "Département et région d'outre-mer Mayotte"
+            },
+            {
+                "code": "BL",
+                "name": "Département et région d'outre-mer Saint Barthélemy"
+            },
+            {
+                "code": "MF",
+                "name": "Département et région d'outre-mer Saint Martin"
+            },
+            {
+                "code": "68",
+                "name": "Département Haut-Rhin"
+            },
+            {
+                "code": "57",
+                "name": "Département Moselle"
+            }
+        ]
+    },
+    {
+        "code": "GF",
+        "name": "French Guiana",
+        "regions": []
+    },
+    {
+        "code": "PF",
+        "name": "French Polynesia",
+        "regions": []
+    },
+    {
+        "code": "GA",
+        "name": "Gabon",
+        "regions": []
+    },
+    {
+        "code": "GE",
+        "name": "Georgia",
+        "regions": []
+    },
+    {
+        "code": "DE",
+        "name": "Germany",
+        "regions": [
+            {
+                "code": "BW",
+                "name": "Baden-Württemberg"
+            },
+            {
+                "code": "BY",
+                "name": "Bayern"
+            },
+            {
+                "code": "BY/KATH",
+                "name": "Bayern / Predominantly catholic communities"
+            },
+            {
+                "code": "BY/EVANG",
+                "name": "Bayern / Predominantly protestant communities"
+            },
+            {
+                "code": "BY/A",
+                "name": "Bayern / Stadt Augsburg"
+            },
+            {
+                "code": "BE",
+                "name": "Berlin"
+            },
+            {
+                "code": "BB",
+                "name": "Brandenburg"
+            },
+            {
+                "code": "HB",
+                "name": "Hansestadt Bremen"
+            },
+            {
+                "code": "HH",
+                "name": "Hansestadt Hamburg"
+            },
+            {
+                "code": "HE",
+                "name": "Hessen"
+            },
+            {
+                "code": "MV",
+                "name": "Mecklenburg-Vorpommern"
+            },
+            {
+                "code": "NI",
+                "name": "Niedersachsen"
+            },
+            {
+                "code": "NW",
+                "name": "Nordrhein-Westfalen"
+            },
+            {
+                "code": "RP",
+                "name": "Rheinland-Pfalz"
+            },
+            {
+                "code": "SL",
+                "name": "Saarland"
+            },
+            {
+                "code": "SN",
+                "name": "Sachsen"
+            },
+            {
+                "code": "SN/BZ",
+                "name": "Sachsen / Landkreis Bautzen"
+            },
+            {
+                "code": "ST",
+                "name": "Sachsen-Anhalt"
+            },
+            {
+                "code": "SH",
+                "name": "Schleswig-Holstein"
+            },
+            {
+                "code": "TH",
+                "name": "Thüringen"
+            },
+            {
+                "code": "TH/EIC",
+                "name": "Thüringen / Landkreis Eichfeld"
+            },
+            {
+                "code": "TH/UH",
+                "name": "Thüringen / Unstrut-Hainich-Kreis"
+            },
+            {
+                "code": "TH/WAK",
+                "name": "Thüringen / Wartburgkreis"
+            }
+        ]
+    },
+    {
+        "code": "GH",
+        "name": "Ghana",
+        "regions": []
+    },
+    {
+        "code": "GI",
+        "name": "Gibraltar",
+        "regions": []
+    },
+    {
+        "code": "GR",
+        "name": "Greece",
+        "regions": []
+    },
+    {
+        "code": "GL",
+        "name": "Greenland",
+        "regions": []
+    },
+    {
+        "code": "GD",
+        "name": "Grenada",
+        "regions": []
+    },
+    {
+        "code": "GP",
+        "name": "Guadeloupe",
+        "regions": []
+    },
+    {
+        "code": "GU",
+        "name": "Guam",
+        "regions": []
+    },
+    {
+        "code": "GT",
+        "name": "Guatemala",
+        "regions": [
+            {
+                "code": "1",
+                "name": "Guatemala"
+            },
+            {
+                "code": "1/114",
+                "name": "Guatemala / Amatitlán"
+            },
+            {
+                "code": "1/106",
+                "name": "Guatemala / Chinautla"
+            },
+            {
+                "code": "1/113",
+                "name": "Guatemala / Fraijanes"
+            },
+            {
+                "code": "1/101",
+                "name": "Guatemala / Guatemala"
+            },
+            {
+                "code": "1/108",
+                "name": "Guatemala / Mixco"
+            },
+            {
+                "code": "1/105",
+                "name": "Guatemala / Palencia"
+            },
+            {
+                "code": "1/104",
+                "name": "Guatemala / San José del Golfo"
+            },
+            {
+                "code": "1/103",
+                "name": "Guatemala / San José Pinula"
+            },
+            {
+                "code": "1/110",
+                "name": "Guatemala / San Juan Sacatepéquez"
+            },
+            {
+                "code": "1/117",
+                "name": "Guatemala / San Miguel Petapa"
+            },
+            {
+                "code": "1/107",
+                "name": "Guatemala / San Pedro Ayampuc"
+            },
+            {
+                "code": "1/109",
+                "name": "Guatemala / San Pedro Sacatepéquez"
+            },
+            {
+                "code": "1/112",
+                "name": "Guatemala / San Pedro y San Pablo"
+            },
+            {
+                "code": "1/111",
+                "name": "Guatemala / San Raimundo"
+            },
+            {
+                "code": "1/102",
+                "name": "Guatemala / Santa Catarina Pinula"
+            },
+            {
+                "code": "1/116",
+                "name": "Guatemala / Villa Canales"
+            },
+            {
+                "code": "1/115",
+                "name": "Guatemala / Villa Nueva"
+            }
+        ]
+    },
+    {
+        "code": "GG",
+        "name": "Guernsey",
+        "regions": []
+    },
+    {
+        "code": "GN",
+        "name": "Guinea",
+        "regions": []
+    },
+    {
+        "code": "GW",
+        "name": "Guinea-Bissau",
+        "regions": []
+    },
+    {
+        "code": "GY",
+        "name": "Guyana",
+        "regions": []
+    },
+    {
+        "code": "HT",
+        "name": "Haiti",
+        "regions": []
+    },
+    {
+        "code": "HN",
+        "name": "Honduras",
+        "regions": []
+    },
+    {
+        "code": "HK",
+        "name": "Hong Kong",
+        "regions": []
+    },
+    {
+        "code": "HU",
+        "name": "Hungary",
+        "regions": []
+    },
+    {
+        "code": "IS",
+        "name": "Iceland",
+        "regions": []
+    },
+    {
+        "code": "IN",
+        "name": "India",
+        "regions": [
+            {
+                "code": "AN",
+                "name": "Andaman and Nicobar Islands"
+            },
+            {
+                "code": "AP",
+                "name": "Andhra Pradesh"
+            },
+            {
+                "code": "AR",
+                "name": "Arunachal Pradesh"
+            },
+            {
+                "code": "AS",
+                "name": "Assam"
+            },
+            {
+                "code": "BR",
+                "name": "Bihar"
+            },
+            {
+                "code": "CH",
+                "name": "Chandigarh"
+            },
+            {
+                "code": "CT",
+                "name": "Chhattisgarh"
+            },
+            {
+                "code": "DN",
+                "name": "Dadra and Nagar Haveli"
+            },
+            {
+                "code": "DD",
+                "name": "Daman and Diu"
+            },
+            {
+                "code": "DL",
+                "name": "Delhi"
+            },
+            {
+                "code": "GA",
+                "name": "Goa"
+            },
+            {
+                "code": "GJ",
+                "name": "Gujarat"
+            },
+            {
+                "code": "HR",
+                "name": "Haryana"
+            },
+            {
+                "code": "HP",
+                "name": "Himachal Pradesh"
+            },
+            {
+                "code": "JK",
+                "name": "Jammu and Kashmir"
+            },
+            {
+                "code": "KA",
+                "name": "Karnataka"
+            },
+            {
+                "code": "KL",
+                "name": "Kerala"
+            },
+            {
+                "code": "LD",
+                "name": "Lakshadweep"
+            },
+            {
+                "code": "MP",
+                "name": "Madhya Pradesh"
+            },
+            {
+                "code": "MH",
+                "name": "Maharashtra"
+            },
+            {
+                "code": "MN",
+                "name": "Manipur"
+            },
+            {
+                "code": "ML",
+                "name": "Meghalaya"
+            },
+            {
+                "code": "MZ",
+                "name": "Mizoram"
+            },
+            {
+                "code": "NL",
+                "name": "Nagaland"
+            },
+            {
+                "code": "OR",
+                "name": "Odisha"
+            },
+            {
+                "code": "PY",
+                "name": "Puducherry"
+            },
+            {
+                "code": "PB",
+                "name": "Punjab"
+            },
+            {
+                "code": "RJ",
+                "name": "Rajasthan"
+            },
+            {
+                "code": "SK",
+                "name": "Sikkim"
+            },
+            {
+                "code": "TN",
+                "name": "Tamil Nadu"
+            },
+            {
+                "code": "TG",
+                "name": "Telangana"
+            },
+            {
+                "code": "TR",
+                "name": "Tripura"
+            },
+            {
+                "code": "UP",
+                "name": "Uttar Pradesh"
+            },
+            {
+                "code": "UT",
+                "name": "Uttarakhand"
+            },
+            {
+                "code": "WB",
+                "name": "West Bengal"
+            }
+        ]
+    },
+    {
+        "code": "ID",
+        "name": "Indonesia",
+        "regions": []
+    },
+    {
+        "code": "IR",
+        "name": "Iran",
+        "regions": []
+    },
+    {
+        "code": "IE",
+        "name": "Ireland",
+        "regions": []
+    },
+    {
+        "code": "IM",
+        "name": "Isle of Man",
+        "regions": []
+    },
+    {
+        "code": "IL",
+        "name": "Israel",
+        "regions": []
+    },
+    {
+        "code": "IT",
+        "name": "Italia",
+        "regions": [
+            {
+                "code": "62",
+                "name": "Lazio"
+            },
+            {
+                "code": "62/RM",
+                "name": "Lazio / Rome"
+            },
+            {
+                "code": "25",
+                "name": "Lombardy"
+            },
+            {
+                "code": "25/MI",
+                "name": "Lombardy / Milan"
+            },
+            {
+                "code": "21",
+                "name": "Piedmont"
+            },
+            {
+                "code": "21/TO",
+                "name": "Piedmont / Turin"
+            },
+            {
+                "code": "82",
+                "name": "Sicily"
+            },
+            {
+                "code": "82/PA",
+                "name": "Sicily / Palermo"
+            },
+            {
+                "code": "32",
+                "name": "Südtirol"
+            },
+            {
+                "code": "52",
+                "name": "Tuscany"
+            },
+            {
+                "code": "52/FI",
+                "name": "Tuscany / Florence"
+            }
+        ]
+    },
+    {
+        "code": "JM",
+        "name": "Jamaica",
+        "regions": []
+    },
+    {
+        "code": "JP",
+        "name": "Japan",
+        "regions": []
+    },
+    {
+        "code": "JE",
+        "name": "Jersey",
+        "regions": []
+    },
+    {
+        "code": "KZ",
+        "name": "Kazakhstan",
+        "regions": []
+    },
+    {
+        "code": "KE",
+        "name": "Kenya",
+        "regions": []
+    },
+    {
         "code": "MA",
-        "name": "Massachusetts"
-      },
-      {
-        "code": "MI",
-        "name": "Michigan"
-      },
-      {
-        "code": "MN",
-        "name": "Minnesota"
-      },
-      {
-        "code": "MS",
-        "name": "Mississippi"
-      },
-      {
-        "code": "MO",
-        "name": "Missouri"
-      },
-      {
+        "name": "Kingdom of Morocco",
+        "regions": []
+    },
+    {
+        "code": "XK",
+        "name": "Kosovo",
+        "regions": []
+    },
+    {
+        "code": "LV",
+        "name": "Latvia",
+        "regions": []
+    },
+    {
+        "code": "LS",
+        "name": "Lesotho",
+        "regions": []
+    },
+    {
+        "code": "LR",
+        "name": "Liberia",
+        "regions": []
+    },
+    {
+        "code": "LY",
+        "name": "Libya",
+        "regions": []
+    },
+    {
+        "code": "LI",
+        "name": "Liechtenstein",
+        "regions": []
+    },
+    {
+        "code": "LT",
+        "name": "Lithuania",
+        "regions": []
+    },
+    {
+        "code": "LU",
+        "name": "Luxembourg",
+        "regions": []
+    },
+    {
+        "code": "MK",
+        "name": "Macedonia",
+        "regions": []
+    },
+    {
+        "code": "MG",
+        "name": "Madagascar",
+        "regions": []
+    },
+    {
+        "code": "MW",
+        "name": "Malawi",
+        "regions": []
+    },
+    {
+        "code": "MY",
+        "name": "Malaysia",
+        "regions": [
+            {
+                "code": "01",
+                "name": "Johor"
+            },
+            {
+                "code": "02",
+                "name": "Kedah"
+            },
+            {
+                "code": "03",
+                "name": "Kelantan"
+            },
+            {
+                "code": "14",
+                "name": "Kuala Lumpur"
+            },
+            {
+                "code": "15",
+                "name": "Labuan"
+            },
+            {
+                "code": "04",
+                "name": "Malacca"
+            },
+            {
+                "code": "05",
+                "name": "Negeri Sembilan"
+            },
+            {
+                "code": "06",
+                "name": "Pahang"
+            },
+            {
+                "code": "07",
+                "name": "Penang"
+            },
+            {
+                "code": "08",
+                "name": "Perak"
+            },
+            {
+                "code": "09",
+                "name": "Perlis"
+            },
+            {
+                "code": "16",
+                "name": "Putrajaya"
+            },
+            {
+                "code": "12",
+                "name": "Sabah"
+            },
+            {
+                "code": "13",
+                "name": "Sarawak"
+            },
+            {
+                "code": "10",
+                "name": "Selangor"
+            },
+            {
+                "code": "11",
+                "name": "Terengganu"
+            }
+        ]
+    },
+    {
         "code": "MT",
-        "name": "Montana"
-      },
-      {
-        "code": "NE",
-        "name": "Nebraska"
-      },
-      {
-        "code": "NV",
-        "name": "Nevada"
-      },
-      {
-        "code": "NH",
-        "name": "New Hampshire"
-      },
-      {
-        "code": "NJ",
-        "name": "New Jersey"
-      },
-      {
-        "code": "NM",
-        "name": "New Mexico"
-      },
-      {
-        "code": "NY",
-        "name": "New York"
-      },
-      {
+        "name": "Malta",
+        "regions": []
+    },
+    {
+        "code": "MQ",
+        "name": "Martinique",
+        "regions": []
+    },
+    {
+        "code": "MR",
+        "name": "Mauritania",
+        "regions": []
+    },
+    {
+        "code": "MU",
+        "name": "Mauritius",
+        "regions": []
+    },
+    {
+        "code": "YT",
+        "name": "Mayotte",
+        "regions": []
+    },
+    {
+        "code": "MX",
+        "name": "Mexico",
+        "regions": []
+    },
+    {
+        "code": "MD",
+        "name": "Moldova",
+        "regions": [
+            {
+                "code": "CA",
+                "name": "Cahul"
+            },
+            {
+                "code": "CU",
+                "name": "Chișinău"
+            }
+        ]
+    },
+    {
+        "code": "MC",
+        "name": "Monaco",
+        "regions": []
+    },
+    {
+        "code": "ME",
+        "name": "Montenegro",
+        "regions": []
+    },
+    {
+        "code": "MS",
+        "name": "Montserrat",
+        "regions": []
+    },
+    {
+        "code": "MZ",
+        "name": "Mozambique",
+        "regions": []
+    },
+    {
+        "code": "NA",
+        "name": "Namibia",
+        "regions": []
+    },
+    {
+        "code": "NL",
+        "name": "Netherlands",
+        "regions": [
+            {
+                "code": "GR",
+                "name": "Groningen"
+            },
+            {
+                "code": "GR/GRN",
+                "name": "Groningen / Groningen"
+            },
+            {
+                "code": "NH",
+                "name": "North Holland"
+            },
+            {
+                "code": "NH/ALK",
+                "name": "North Holland / Alkmaar"
+            },
+            {
+                "code": "ZH",
+                "name": "South Holland"
+            },
+            {
+                "code": "ZH/BRL",
+                "name": "South Holland / Brielle"
+            },
+            {
+                "code": "ZH/LDN",
+                "name": "South Holland / Leiden"
+            }
+        ]
+    },
+    {
         "code": "NC",
-        "name": "North Carolina"
-      },
-      {
-        "code": "ND",
-        "name": "North Dakota"
-      },
-      {
-        "code": "OH",
-        "name": "Ohio"
-      },
-      {
-        "code": "OK",
-        "name": "Oklahoma"
-      },
-      {
-        "code": "OR",
-        "name": "Oregon"
-      },
-      {
+        "name": "New Caledonia",
+        "regions": []
+    },
+    {
+        "code": "NZ",
+        "name": "New Zealand",
+        "regions": [
+            {
+                "code": "AUK",
+                "name": "Auckland Province"
+            },
+            {
+                "code": "BOP",
+                "name": "Bay of Plenty"
+            },
+            {
+                "code": "CAN",
+                "name": "Canterbury"
+            },
+            {
+                "code": "CAN/Timaru",
+                "name": "Canterbury / Timaru District"
+            },
+            {
+                "code": "CIT",
+                "name": "Chatham Islands"
+            },
+            {
+                "code": "GIS",
+                "name": "Gisborne"
+            },
+            {
+                "code": "HKB",
+                "name": "Hawke's Bay"
+            },
+            {
+                "code": "MWT",
+                "name": "Manawatu-Wanganui"
+            },
+            {
+                "code": "MBH",
+                "name": "Marlborough"
+            },
+            {
+                "code": "NSN",
+                "name": "Nelson"
+            },
+            {
+                "code": "NTL",
+                "name": "Northland"
+            },
+            {
+                "code": "OTA",
+                "name": "Otago Province"
+            },
+            {
+                "code": "STL",
+                "name": "Southland"
+            },
+            {
+                "code": "TKI",
+                "name": "Taranaki"
+            },
+            {
+                "code": "TAS",
+                "name": "Tasman"
+            },
+            {
+                "code": "WKO",
+                "name": "Waikato"
+            },
+            {
+                "code": "WGN",
+                "name": "Wellington Province"
+            },
+            {
+                "code": "WTC",
+                "name": "Westland"
+            },
+            {
+                "code": "WTC/Buller",
+                "name": "Westland / Buller district"
+            }
+        ]
+    },
+    {
+        "code": "NI",
+        "name": "Nicaragua",
+        "regions": []
+    },
+    {
+        "code": "NG",
+        "name": "Nigeria",
+        "regions": []
+    },
+    {
+        "code": "NF",
+        "name": "Norfolk Island",
+        "regions": []
+    },
+    {
+        "code": "NO",
+        "name": "Norway",
+        "regions": []
+    },
+    {
+        "code": "PK",
+        "name": "Pakistan",
+        "regions": [
+            {
+                "code": "JK",
+                "name": "Azad Kashmir"
+            },
+            {
+                "code": "BA",
+                "name": "Balochistan"
+            },
+            {
+                "code": "GB",
+                "name": "Gilgit-Baltistan"
+            },
+            {
+                "code": "IS",
+                "name": "Islamabad"
+            },
+            {
+                "code": "KP",
+                "name": "Khyber Pakhtunkhwa"
+            },
+            {
+                "code": "PB",
+                "name": "Punjab"
+            },
+            {
+                "code": "SD",
+                "name": "Sindh"
+            }
+        ]
+    },
+    {
         "code": "PA",
-        "name": "Pennsylvania"
-      },
-      {
-        "code": "RI",
-        "name": "Rhode Island"
-      },
-      {
+        "name": "Panama",
+        "regions": []
+    },
+    {
+        "code": "PY",
+        "name": "Paraguay",
+        "regions": []
+    },
+    {
+        "code": "BD",
+        "name": "People's Republic of Bangladesh",
+        "regions": []
+    },
+    {
+        "code": "PE",
+        "name": "Peru",
+        "regions": [
+            {
+                "code": "CUS",
+                "name": "Cuzco"
+            }
+        ]
+    },
+    {
+        "code": "PH",
+        "name": "Philippines",
+        "regions": []
+    },
+    {
+        "code": "PL",
+        "name": "Poland",
+        "regions": []
+    },
+    {
+        "code": "PT",
+        "name": "Portugal",
+        "regions": []
+    },
+    {
+        "code": "PR",
+        "name": "Puerto Rico",
+        "regions": []
+    },
+    {
+        "code": "CI",
+        "name": "Republic of Côte d'Ivoire",
+        "regions": []
+    },
+    {
+        "code": "GQ",
+        "name": "Republic of Equatorial Guinea",
+        "regions": []
+    },
+    {
+        "code": "ML",
+        "name": "Republic of Mali",
+        "regions": []
+    },
+    {
+        "code": "CG",
+        "name": "Republic of the Congo",
+        "regions": []
+    },
+    {
+        "code": "NE",
+        "name": "Republic of the Niger",
+        "regions": []
+    },
+    {
+        "code": "RE",
+        "name": "Réunion",
+        "regions": []
+    },
+    {
+        "code": "RO",
+        "name": "Romania",
+        "regions": []
+    },
+    {
+        "code": "RU",
+        "name": "Russia",
+        "regions": [
+            {
+                "code": "AL",
+                "name": "Altai Republic"
+            },
+            {
+                "code": "BEL",
+                "name": "Belgorod Oblast"
+            },
+            {
+                "code": "BRY",
+                "name": "Bryansk Oblast"
+            },
+            {
+                "code": "CE",
+                "name": "Chechen Republic"
+            },
+            {
+                "code": "CU",
+                "name": "Chuvash Republic"
+            },
+            {
+                "code": "IRK",
+                "name": "Irkutsk Oblast"
+            },
+            {
+                "code": "KB",
+                "name": "Kabardino-Balkar Republic"
+            },
+            {
+                "code": "KC",
+                "name": "Karachay-Cherkess Republic"
+            },
+            {
+                "code": "KDA",
+                "name": "Krasnodar Krai"
+            },
+            {
+                "code": "OMS",
+                "name": "Omsk Oblast"
+            },
+            {
+                "code": "PNZ",
+                "name": "Penza Oblast"
+            },
+            {
+                "code": "AD",
+                "name": "Republic of Adygea"
+            },
+            {
+                "code": "BA",
+                "name": "Republic of Bashkortostan"
+            },
+            {
+                "code": "BU",
+                "name": "Republic of Buryatia"
+            },
+            {
+                "code": "CR",
+                "name": "Republic of Crimea"
+            },
+            {
+                "code": "DA",
+                "name": "Republic of Dagestan"
+            },
+            {
+                "code": "IN",
+                "name": "Republic of Ingushetia"
+            },
+            {
+                "code": "KL",
+                "name": "Republic of Kalmykia"
+            },
+            {
+                "code": "KR",
+                "name": "Republic of Karelia"
+            },
+            {
+                "code": "KO",
+                "name": "Republic of Komi"
+            },
+            {
+                "code": "MR",
+                "name": "Republic of Mordovia"
+            },
+            {
+                "code": "NO",
+                "name": "Republic of North Ossetia-Alania"
+            },
+            {
+                "code": "TA",
+                "name": "Republic of Tatarstan"
+            },
+            {
+                "code": "TY",
+                "name": "Republic of Tuva"
+            },
+            {
+                "code": "SA",
+                "name": "Sakha (Yakutia) Republic"
+            },
+            {
+                "code": "SAR",
+                "name": "Saratov Oblast"
+            },
+            {
+                "code": "SEV",
+                "name": "Sevastopol"
+            },
+            {
+                "code": "STA",
+                "name": "Stavropol Krai"
+            },
+            {
+                "code": "ZAB",
+                "name": "Zabaykalsky Krai"
+            }
+        ]
+    },
+    {
+        "code": "RW",
+        "name": "Rwanda",
+        "regions": []
+    },
+    {
+        "code": "SM",
+        "name": "San Marino",
+        "regions": []
+    },
+    {
+        "code": "ST",
+        "name": "São Tomé & Príncipe",
+        "regions": []
+    },
+    {
+        "code": "SA",
+        "name": "Saudi Arabia",
+        "regions": []
+    },
+    {
+        "code": "SN",
+        "name": "Senegal",
+        "regions": []
+    },
+    {
+        "code": "RS",
+        "name": "Serbia",
+        "regions": []
+    },
+    {
         "code": "SC",
-        "name": "South Carolina"
-      },
-      {
+        "name": "Seychelles",
+        "regions": []
+    },
+    {
+        "code": "SL",
+        "name": "Sierra Leone",
+        "regions": []
+    },
+    {
+        "code": "SG",
+        "name": "Singapore",
+        "regions": []
+    },
+    {
+        "code": "SX",
+        "name": "Sint Maarten",
+        "regions": []
+    },
+    {
+        "code": "SK",
+        "name": "Slovakia",
+        "regions": []
+    },
+    {
+        "code": "SI",
+        "name": "Slovenia",
+        "regions": []
+    },
+    {
+        "code": "SO",
+        "name": "Somalia",
+        "regions": [
+            {
+                "code": "AW",
+                "name": "Awdal"
+            },
+            {
+                "code": "SA",
+                "name": "Sanaag"
+            },
+            {
+                "code": "SO",
+                "name": "Sool"
+            },
+            {
+                "code": "TO",
+                "name": "Togdheer"
+            },
+            {
+                "code": "WO",
+                "name": "Woqooyi Galbeed"
+            }
+        ]
+    },
+    {
+        "code": "ZA",
+        "name": "South Africa",
+        "regions": []
+    },
+    {
+        "code": "KR",
+        "name": "South Korea",
+        "regions": []
+    },
+    {
+        "code": "SS",
+        "name": "South Sudan",
+        "regions": []
+    },
+    {
+        "code": "ES",
+        "name": "Spain",
+        "regions": [
+            {
+                "code": "AN",
+                "name": "Andalucía"
+            },
+            {
+                "code": "AR",
+                "name": "Aragón"
+            },
+            {
+                "code": "AS",
+                "name": "Asturias"
+            },
+            {
+                "code": "IB",
+                "name": "Balearic Islands"
+            },
+            {
+                "code": "PV",
+                "name": "Basque Country"
+            },
+            {
+                "code": "CN",
+                "name": "Canary Islands"
+            },
+            {
+                "code": "CN/EH",
+                "name": "Canary Islands / El Hierro"
+            },
+            {
+                "code": "CN/FU",
+                "name": "Canary Islands / Fuerteventura"
+            },
+            {
+                "code": "CN/GC",
+                "name": "Canary Islands / Gran Canaria"
+            },
+            {
+                "code": "CN/LG",
+                "name": "Canary Islands / La Gomera"
+            },
+            {
+                "code": "CN/LP",
+                "name": "Canary Islands / La Palma"
+            },
+            {
+                "code": "CN/LA",
+                "name": "Canary Islands / Lanzarote"
+            },
+            {
+                "code": "CN/TE",
+                "name": "Canary Islands / Tenerife"
+            },
+            {
+                "code": "CB",
+                "name": "Cantabria"
+            },
+            {
+                "code": "CL",
+                "name": "Castile and León"
+            },
+            {
+                "code": "CM",
+                "name": "Castile-La Mancha"
+            },
+            {
+                "code": "CT",
+                "name": "Catalonia"
+            },
+            {
+                "code": "CT/B",
+                "name": "Catalonia / Barcelona"
+            },
+            {
+                "code": "CE",
+                "name": "Ciudad de Ceuta"
+            },
+            {
+                "code": "ML",
+                "name": "Ciudad de Melilla"
+            },
+            {
+                "code": "MD",
+                "name": "Comunidad de Madrid"
+            },
+            {
+                "code": "EX",
+                "name": "Extremadura"
+            },
+            {
+                "code": "GA",
+                "name": "Galicia"
+            },
+            {
+                "code": "RI",
+                "name": "La Rioja"
+            },
+            {
+                "code": "MC",
+                "name": "Murcia Region"
+            },
+            {
+                "code": "NC",
+                "name": "Navarra Chartered Community"
+            },
+            {
+                "code": "VC",
+                "name": "Valencian Community"
+            }
+        ]
+    },
+    {
+        "code": "LK",
+        "name": "Sri Lanka",
+        "regions": []
+    },
+    {
+        "code": "BL",
+        "name": "St. Barths",
+        "regions": []
+    },
+    {
+        "code": "SH",
+        "name": "St. Helena",
+        "regions": [
+            {
+                "code": "AC",
+                "name": "Ascension Island"
+            },
+            {
+                "code": "HL",
+                "name": "Saint Helena"
+            },
+            {
+                "code": "TA",
+                "name": "Tristan da Cunha"
+            }
+        ]
+    },
+    {
+        "code": "KN",
+        "name": "St. Kitts & Nevis",
+        "regions": []
+    },
+    {
+        "code": "LC",
+        "name": "St. Lucia",
+        "regions": []
+    },
+    {
+        "code": "MF",
+        "name": "St. Martin",
+        "regions": []
+    },
+    {
+        "code": "PM",
+        "name": "St. Pierre & Miquelon",
+        "regions": []
+    },
+    {
+        "code": "VC",
+        "name": "St. Vincent & Grenadines",
+        "regions": []
+    },
+    {
         "code": "SD",
-        "name": "South Dakota"
-      },
-      {
+        "name": "Sudan",
+        "regions": []
+    },
+    {
+        "code": "SR",
+        "name": "Suriname",
+        "regions": []
+    },
+    {
+        "code": "SJ",
+        "name": "Svalbard & Jan Mayen",
+        "regions": []
+    },
+    {
+        "code": "SZ",
+        "name": "Swaziland",
+        "regions": []
+    },
+    {
+        "code": "SE",
+        "name": "Sweden",
+        "regions": []
+    },
+    {
+        "code": "CH",
+        "name": "Switzerland",
+        "regions": [
+            {
+                "code": "AG",
+                "name": "Canton of Aargau"
+            },
+            {
+                "code": "AI",
+                "name": "Canton of Appenzell Inner-Rhodes"
+            },
+            {
+                "code": "AR",
+                "name": "Canton of Appenzell Outer Rhodes"
+            },
+            {
+                "code": "BS",
+                "name": "Canton of Basel-City"
+            },
+            {
+                "code": "BL",
+                "name": "Canton of Basel-Country"
+            },
+            {
+                "code": "BE",
+                "name": "Canton of Bern"
+            },
+            {
+                "code": "FR",
+                "name": "Canton of Fribourg"
+            },
+            {
+                "code": "GE",
+                "name": "Canton of Geneva"
+            },
+            {
+                "code": "GL",
+                "name": "Canton of Glarus"
+            },
+            {
+                "code": "GR",
+                "name": "Canton of Grisons"
+            },
+            {
+                "code": "JU",
+                "name": "Canton of Jura"
+            },
+            {
+                "code": "LU",
+                "name": "Canton of Lucerne"
+            },
+            {
+                "code": "NE",
+                "name": "Canton of Neuchâtel"
+            },
+            {
+                "code": "NW",
+                "name": "Canton of Nidwalden"
+            },
+            {
+                "code": "OW",
+                "name": "Canton of Obwalden"
+            },
+            {
+                "code": "SH",
+                "name": "Canton of Schaffhausen"
+            },
+            {
+                "code": "SZ",
+                "name": "Canton of Schwyz"
+            },
+            {
+                "code": "SO",
+                "name": "Canton of Solothurn"
+            },
+            {
+                "code": "SG",
+                "name": "Canton of St. Gallen"
+            },
+            {
+                "code": "TG",
+                "name": "Canton of Thurgau"
+            },
+            {
+                "code": "TI",
+                "name": "Canton of Ticino"
+            },
+            {
+                "code": "UR",
+                "name": "Canton of Uri"
+            },
+            {
+                "code": "VS",
+                "name": "Canton of Valais"
+            },
+            {
+                "code": "VD",
+                "name": "Canton of Vaud"
+            },
+            {
+                "code": "ZG",
+                "name": "Canton of Zug"
+            },
+            {
+                "code": "ZH",
+                "name": "Canton of Zürich"
+            }
+        ]
+    },
+    {
+        "code": "TW",
+        "name": "Taiwan",
+        "regions": []
+    },
+    {
+        "code": "TZ",
+        "name": "Tanzania",
+        "regions": []
+    },
+    {
+        "code": "TH",
+        "name": "Thailand",
+        "regions": []
+    },
+    {
+        "code": "GM",
+        "name": "The Gambia",
+        "regions": []
+    },
+    {
+        "code": "TG",
+        "name": "Togolese Republic",
+        "regions": []
+    },
+    {
+        "code": "TO",
+        "name": "Tonga",
+        "regions": []
+    },
+    {
+        "code": "TT",
+        "name": "Trinidad & Tobago",
+        "regions": []
+    },
+    {
         "code": "TN",
-        "name": "Tennessee"
-      },
-      {
-        "code": "TX",
-        "name": "Texas"
-      },
-      {
-        "code": "UT",
-        "name": "Utah"
-      },
-      {
-        "code": "VT",
-        "name": "Vermont"
-      },
-      {
+        "name": "Tunisia",
+        "regions": []
+    },
+    {
+        "code": "TR",
+        "name": "Turkey",
+        "regions": []
+    },
+    {
+        "code": "TC",
+        "name": "Turks & Caicos Islands",
+        "regions": []
+    },
+    {
+        "code": "VI",
+        "name": "U.S. Virgin Islands",
+        "regions": []
+    },
+    {
+        "code": "UG",
+        "name": "Uganda",
+        "regions": []
+    },
+    {
+        "code": "UA",
+        "name": "Ukraine",
+        "regions": []
+    },
+    {
+        "code": "AE",
+        "name": "United Arab Emirates",
+        "regions": []
+    },
+    {
+        "code": "GB",
+        "name": "United Kingdom",
+        "regions": [
+            {
+                "code": "ALD",
+                "name": "Alderney"
+            },
+            {
+                "code": "ENG",
+                "name": "England"
+            },
+            {
+                "code": "NIR",
+                "name": "Northern Ireland"
+            },
+            {
+                "code": "SCT",
+                "name": "Scotland"
+            },
+            {
+                "code": "WLS",
+                "name": "Wales"
+            }
+        ]
+    },
+    {
+        "code": "US",
+        "name": "United States of America",
+        "regions": [
+            {
+                "code": "AL",
+                "name": "Alabama"
+            },
+            {
+                "code": "AK",
+                "name": "Alaska"
+            },
+            {
+                "code": "AZ",
+                "name": "Arizona"
+            },
+            {
+                "code": "AR",
+                "name": "Arkansas"
+            },
+            {
+                "code": "CA",
+                "name": "California"
+            },
+            {
+                "code": "CA/LA",
+                "name": "California / Los Angeles"
+            },
+            {
+                "code": "CO",
+                "name": "Colorado"
+            },
+            {
+                "code": "CT",
+                "name": "Connecticut"
+            },
+            {
+                "code": "DE",
+                "name": "Delaware"
+            },
+            {
+                "code": "DC",
+                "name": "District of Columbia"
+            },
+            {
+                "code": "FL",
+                "name": "Florida"
+            },
+            {
+                "code": "GA",
+                "name": "Georgia"
+            },
+            {
+                "code": "HI",
+                "name": "Hawaii"
+            },
+            {
+                "code": "ID",
+                "name": "Idaho"
+            },
+            {
+                "code": "IL",
+                "name": "Illinois"
+            },
+            {
+                "code": "IN",
+                "name": "Indiana"
+            },
+            {
+                "code": "IA",
+                "name": "Iowa"
+            },
+            {
+                "code": "KS",
+                "name": "Kansas"
+            },
+            {
+                "code": "KY",
+                "name": "Kentucky"
+            },
+            {
+                "code": "LA",
+                "name": "Louisiana"
+            },
+            {
+                "code": "LA/NO",
+                "name": "Louisiana / New Orleans"
+            },
+            {
+                "code": "ME",
+                "name": "Maine"
+            },
+            {
+                "code": "MD",
+                "name": "Maryland"
+            },
+            {
+                "code": "MA",
+                "name": "Massachusetts"
+            },
+            {
+                "code": "MI",
+                "name": "Michigan"
+            },
+            {
+                "code": "MN",
+                "name": "Minnesota"
+            },
+            {
+                "code": "MS",
+                "name": "Mississippi"
+            },
+            {
+                "code": "MO",
+                "name": "Missouri"
+            },
+            {
+                "code": "MT",
+                "name": "Montana"
+            },
+            {
+                "code": "NE",
+                "name": "Nebraska"
+            },
+            {
+                "code": "NV",
+                "name": "Nevada"
+            },
+            {
+                "code": "NH",
+                "name": "New Hampshire"
+            },
+            {
+                "code": "NJ",
+                "name": "New Jersey"
+            },
+            {
+                "code": "NM",
+                "name": "New Mexico"
+            },
+            {
+                "code": "NY",
+                "name": "New York"
+            },
+            {
+                "code": "NC",
+                "name": "North Carolina"
+            },
+            {
+                "code": "ND",
+                "name": "North Dakota"
+            },
+            {
+                "code": "OH",
+                "name": "Ohio"
+            },
+            {
+                "code": "OK",
+                "name": "Oklahoma"
+            },
+            {
+                "code": "OR",
+                "name": "Oregon"
+            },
+            {
+                "code": "PA",
+                "name": "Pennsylvania"
+            },
+            {
+                "code": "RI",
+                "name": "Rhode Island"
+            },
+            {
+                "code": "SC",
+                "name": "South Carolina"
+            },
+            {
+                "code": "SD",
+                "name": "South Dakota"
+            },
+            {
+                "code": "TN",
+                "name": "Tennessee"
+            },
+            {
+                "code": "TX",
+                "name": "Texas"
+            },
+            {
+                "code": "UT",
+                "name": "Utah"
+            },
+            {
+                "code": "VT",
+                "name": "Vermont"
+            },
+            {
+                "code": "VA",
+                "name": "Virginia"
+            },
+            {
+                "code": "WA",
+                "name": "Washington"
+            },
+            {
+                "code": "WV",
+                "name": "West Virginia"
+            },
+            {
+                "code": "WI",
+                "name": "Wisconsin"
+            },
+            {
+                "code": "WY",
+                "name": "Wyoming"
+            }
+        ]
+    },
+    {
+        "code": "UY",
+        "name": "Uruguay",
+        "regions": []
+    },
+    {
+        "code": "UZ",
+        "name": "Uzbekistan",
+        "regions": []
+    },
+    {
+        "code": "VU",
+        "name": "Vanuatu",
+        "regions": []
+    },
+    {
         "code": "VA",
-        "name": "Virginia"
-      },
-      {
-        "code": "WA",
-        "name": "Washington"
-      },
-      {
-        "code": "WV",
-        "name": "West Virginia"
-      },
-      {
-        "code": "WI",
-        "name": "Wisconsin"
-      },
-      {
-        "code": "WY",
-        "name": "Wyoming"
-      }
-    ]
-  },
-  {
-    "code": "UY",
-    "name": "Uruguay",
-    "regions": []
-  },
-  {
-    "code": "UZ",
-    "name": "Uzbekistan",
-    "regions": []
-  },
-  {
-    "code": "VU",
-    "name": "Vanuatu",
-    "regions": []
-  },
-  {
-    "code": "VA",
-    "name": "Vatican City",
-    "regions": []
-  },
-  {
-    "code": "VE",
-    "name": "Venezuela",
-    "regions": [
-      {
-        "code": "B",
-        "name": "Anzoátegui"
-      },
-      {
-        "code": "G",
-        "name": "Carabobo"
-      },
-      {
-        "code": "K",
-        "name": "Lara"
-      },
-      {
-        "code": "K/BA",
-        "name": "Lara / Barquisimeto"
-      },
-      {
-        "code": "M",
-        "name": "Miranda"
-      },
-      {
-        "code": "N",
-        "name": "Monagas"
-      },
-      {
-        "code": "S",
-        "name": "Táchira"
-      },
-      {
-        "code": "V",
-        "name": "Zulia"
-      }
-    ]
-  },
-  {
-    "code": "VN",
-    "name": "Vietnam",
-    "regions": []
-  },
-  {
-    "code": "WF",
-    "name": "Wallis and Futuna",
-    "regions": []
-  },
-  {
-    "code": "EH",
-    "name": "Western Sahara",
-    "regions": []
-  },
-  {
-    "code": "ZM",
-    "name": "Zambia",
-    "regions": []
-  },
-  {
-    "code": "ZW",
-    "name": "Zimbabwe",
-    "regions": []
-  }
+        "name": "Vatican City",
+        "regions": []
+    },
+    {
+        "code": "VE",
+        "name": "Venezuela",
+        "regions": [
+            {
+                "code": "B",
+                "name": "Anzoátegui"
+            },
+            {
+                "code": "G",
+                "name": "Carabobo"
+            },
+            {
+                "code": "K",
+                "name": "Lara"
+            },
+            {
+                "code": "K/BA",
+                "name": "Lara / Barquisimeto"
+            },
+            {
+                "code": "M",
+                "name": "Miranda"
+            },
+            {
+                "code": "N",
+                "name": "Monagas"
+            },
+            {
+                "code": "S",
+                "name": "Táchira"
+            },
+            {
+                "code": "V",
+                "name": "Zulia"
+            }
+        ]
+    },
+    {
+        "code": "VN",
+        "name": "Vietnam",
+        "regions": []
+    },
+    {
+        "code": "WF",
+        "name": "Wallis and Futuna",
+        "regions": []
+    },
+    {
+        "code": "EH",
+        "name": "Western Sahara",
+        "regions": []
+    },
+    {
+        "code": "ZM",
+        "name": "Zambia",
+        "regions": []
+    },
+    {
+        "code": "ZW",
+        "name": "Zimbabwe",
+        "regions": []
+    }
 ]

@@ -139,22 +139,25 @@ describe("property action menu dialogs", () => {
         ["Update property value", "Record a valuation", "Cancel"],
         ["Modify", "Edit property", "Close"],
         ["Archive", "Archive Home", "Cancel"],
-    ] as const)("keeps %s open after the menu unmounts and restores focus on dismissal", async (action, title, close) => {
-        expect(trigger().querySelector("button")).toBeNull();
-        await openAction(action);
-        const dialog = element('[role="dialog"]');
-        expect(dialog.querySelector("h2")?.textContent).toBe(title);
-        await vi.waitFor(() => {
-            expect(dialog.contains(document.activeElement)).toBe(true);
-        });
-        expect(save).not.toHaveBeenCalled();
-        await dismiss(close);
-        await openAction(action, true);
-        expect(
-            element('[role="dialog"]').querySelector("h2")?.textContent,
-        ).toBe(title);
-        await dismiss(close);
-    });
+    ] as const)(
+        "keeps %s open after the menu unmounts and restores focus on dismissal",
+        async (action, title, close) => {
+            expect(trigger().querySelector("button")).toBeNull();
+            await openAction(action);
+            const dialog = element('[role="dialog"]');
+            expect(dialog.querySelector("h2")?.textContent).toBe(title);
+            await vi.waitFor(() => {
+                expect(dialog.contains(document.activeElement)).toBe(true);
+            });
+            expect(save).not.toHaveBeenCalled();
+            await dismiss(close);
+            await openAction(action, true);
+            expect(
+                element('[role="dialog"]').querySelector("h2")?.textContent,
+            ).toBe(title);
+            await dismiss(close);
+        },
+    );
 
     it("keeps form values and the retry key after a failed save, then closes on success", async () => {
         save.mockRejectedValueOnce(new Error("Please try again"));
