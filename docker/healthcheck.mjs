@@ -2,7 +2,7 @@ const secret = process.env.SECRET_HEALTHCHECK_AUTH_KEY;
 if (!secret) process.exit(1);
 try {
     const response = await fetch(
-        `http://127.0.0.1:${process.env.PORT ?? "3000"}/healthz`,
+        `http://127.0.0.1:${process.env.PORT ?? "3000"}/health`,
         {
             redirect: "manual",
             headers: { authorization: `Bearer ${secret}` },

@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/style/noDescendingSpecificity: These styles are intentionally nested by Kumo components */
 @import "./kumo-binding.css";
 
 /* 

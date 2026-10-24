@@ -340,6 +340,7 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
                 <InlineDialogPanel>
                     <div className="grid place-items-center rounded-lg border bg-muted/40 p-3">
                         {result ? (
+                            // biome-ignore lint/performance/noImgElement: Preview URLs can be transient object or presigned URLs outside Next image optimization.
                             <img
                                 src={result.url}
                                 alt={`Captured area from page ${result.pageIndex + 1}`}
@@ -983,6 +984,7 @@ function SignatureUploadZone({
                 )}
             >
                 {previewUrl ? (
+                    // biome-ignore lint/performance/noImgElement: Preview URLs can be transient object or presigned URLs outside Next image optimization.
                     <img
                         src={previewUrl}
                         alt="Uploaded signature"

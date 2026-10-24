@@ -1361,6 +1361,7 @@ function PDFViewerThumbnails({
                         )}
                         style={{ top: meta.top, height: meta.wrapperHeight }}
                     >
+                        {/** biome-ignore lint/a11y/useFocusableInteractive:  This is a focusable interactive element */}
                         <div
                             id={`${thumbnailListboxId}-page-${pageNumber}`}
                             role="option"
@@ -1385,6 +1386,15 @@ function PDFViewerThumbnails({
                                       ? "toggle"
                                       : "replace";
                                 onSelectPage(pageNumber, mode);
+                            }}
+                            onKeyDown={(event) => {
+                                if (
+                                    event.key === "Enter" ||
+                                    event.key === " "
+                                ) {
+                                    event.preventDefault();
+                                    onSelectPage(pageNumber, "replace");
+                                }
                             }}
                         >
                             <span
@@ -1641,9 +1651,9 @@ function PDFViewerTextSelectionLayer({
     if (!rects.length) return null;
     return (
         <>
-            {rects.map((rect, index) => (
+            {rects.map((rect) => (
                 <div
-                    key={`${index}-${rect.origin.x}-${rect.origin.y}`}
+                    key={`${documentId}-${pageIndex}-${rect.origin.x}-${rect.origin.y}`}
                     className="pointer-events-none absolute"
                     style={{
                         background: TEXT_SELECTION_BACKGROUND,

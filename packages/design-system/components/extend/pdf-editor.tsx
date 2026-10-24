@@ -5260,6 +5260,7 @@ function PdfEditorShell({
                         fullscreenState.isFullscreen && "h-full max-h-full",
                     )}
                 >
+                    {/** biome-ignore lint/a11y/noStaticElementInteractions: This is a dynamic element */}
                     <div
                         ref={setRootElement}
                         tabIndex={-1}

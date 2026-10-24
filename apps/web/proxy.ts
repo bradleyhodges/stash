@@ -18,7 +18,6 @@ const PUBLIC_CACHE_PATH_PREFIXES = [
     "/auth",
     "/api/auth/callback",
     "/health",
-    "/healthz",
     "/monitoring",
     "/error-pages",
     "/not-found",
@@ -118,7 +117,7 @@ export const proxy: NextProxy = async (request, event) => {
     const [noseconeResponse, authResult] = await Promise.all([
         securityHeaders(),
         // Readiness authenticates its own service token in the route handler.
-        request.nextUrl.pathname === "/healthz"
+        request.nextUrl.pathname === "/health"
             ? undefined
             : runAuthMiddleware(request, event),
     ]);

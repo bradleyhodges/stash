@@ -17,7 +17,6 @@ import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
 import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
 import { InstanceConfigProvider } from "@/app/context/instance-config";
-import { MaintenanceProvider } from "@/app/hooks/useMaintenanceMode";
 import { WhatsNewAutoOpen } from "../settings/application/whats-new";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";

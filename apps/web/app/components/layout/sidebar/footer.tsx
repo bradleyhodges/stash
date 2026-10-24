@@ -16,10 +16,7 @@ export const SidebarFooter = () => {
 
     return (
         <BaseSidebarFooter className="border-none">
-            <WhatsNewReopen
-                open={whatsNewOpen}
-                onOpenChange={setWhatsNewOpen}
-            >
+            <WhatsNewReopen open={whatsNewOpen} onOpenChange={setWhatsNewOpen}>
                 <Link
                     role="button"
                     tabIndex={0}

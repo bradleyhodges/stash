@@ -34,7 +34,7 @@ describe("proxy authentication responses", () => {
             NextResponse.redirect("https://stash.test/auth"),
         );
         const response = await proxy(
-            new NextRequest("https://stash.test/healthz"),
+            new NextRequest("https://stash.test/health"),
             event,
         );
         expect(auth).not.toHaveBeenCalled();
