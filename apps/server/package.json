@@ -19,8 +19,8 @@
     "dependencies": {
         "@repo/auth": "workspace:*",
         "@repo/database": "workspace:*",
-        "@repo/network": "workspace:*",
         "@repo/design-system": "workspace:*",
+        "@repo/network": "workspace:*",
         "@repo/next-config": "workspace:*",
         "@repo/notifications": "workspace:*",
         "@repo/observability": "workspace:*",

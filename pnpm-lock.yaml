@@ -700,7 +700,7 @@ importers:
         specifier: ^0.13.11
         version: 0.13.11(arktype@2.2.8)(typescript@7.0.2)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
       date-holidays:
-        specifier: 3.37.0
+        specifier: ^3.37.0
         version: 3.37.0
       dotenv:
         specifier: ^18.0.8
@@ -715,7 +715,7 @@ importers:
         specifier: ^3.4.9
         version: 3.4.9(patch_hash=8b724788c2464ca085758ee9600cef0999d06b9292fba7e7396a4df3a6dfdc45)
       rrule:
-        specifier: 2.8.1
+        specifier: ^2.8.1
         version: 2.8.1
       server-only:
         specifier: ^0.0.1
@@ -746,7 +746,7 @@ importers:
   packages/dayjs:
     dependencies:
       dayjs:
-        specifier: 1.11.23
+        specifier: ^1.11.23
         version: 1.11.23
       dayjs-greet:
         specifier: ^1.1.2
