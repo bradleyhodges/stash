@@ -28,6 +28,9 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             )}
             suppressHydrationWarning
         >
+            <head>
+                <base href="/" />
+            </head>
             <body
                 className={cn(
                     "relative size-full bg-kumo-base",

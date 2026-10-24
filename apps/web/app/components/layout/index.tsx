@@ -24,6 +24,7 @@ import { HeaderUser } from "./header/user";
 import { SidebarFooter } from "./sidebar/footer";
 import { SidebarNavigation } from "./sidebar/navigation";
 import { SidebarState } from "./sidebar/sidebar-state";
+import { SkipLink } from "./skip-link";
 
 export const AuthenticatedLayout = async ({
     children,
@@ -43,9 +44,7 @@ export const AuthenticatedLayout = async ({
                 timeFormat: config.time_format,
             }}
         >
-            <a href="#main-content" className="skip-link">
-                Skip to main content
-            </a>
+            <SkipLink />
             <NextTopLoader
                 color="var(--color-primary)"
                 height={3}
