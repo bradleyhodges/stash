@@ -12,9 +12,8 @@ import { Input } from "@repo/design-system/components/input";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Label } from "@repo/design-system/components/label";
 import { Spinner } from "@repo/design-system/components/spinner";
-import { useLocalStorage } from "@uidotdev/usehooks";
 import { cn } from "cn";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -29,10 +28,7 @@ export const LoginForm = ({
 }: React.ComponentProps<"form"> & {
     callbackUrl: string;
 }) => {
-    const [savedUsername, saveUsername] = useLocalStorage<string | null>(
-        "savedUsername",
-        null,
-    );
+    const [savedUsername, saveUsername] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const form = useForm<z.infer<typeof signInSchema>>({
         defaultValues: {
@@ -106,6 +102,13 @@ export const LoginForm = ({
             });
         }
     });
+
+    useEffect(() => {
+        localStorage.setItem("savedUsername", savedUsername ?? "");
+    }, [savedUsername]);
+    useEffect(() => {
+        saveUsername(localStorage.getItem("savedUsername") ?? null);
+    }, []);
 
     return (
         <form

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
     accountHealth,
     filterAccounts,
@@ -37,6 +37,7 @@ export function AccountsContent({
     const allCollapsed =
         groups.length > 0 &&
         groups.every(([name]) => collapsedGroups.has(name));
+
     const reset = () => {
         setFilters(initialFilters);
         setCollapsed([]);
@@ -47,6 +48,7 @@ export function AccountsContent({
             {missingRecord && (
                 <Notice>The linked account is no longer available.</Notice>
             )}
+
             {!query.data ? (
                 <LoadState
                     error={query.error}
@@ -82,8 +84,15 @@ export function AccountsContent({
                             },
                         ]}
                     />
-                    <Section>
+
+                    <Notice>
+                        Balances are read from your saved bank-feed data.
+                        Refreshing this page does not start a new bank sync.
+                    </Notice>
+
+                    <Section className="mb-2">
                         {sectionHeader}
+
                         <SectionContent className="space-y-0 p-0!">
                             <FormFilters
                                 accounts={accounts}
@@ -103,6 +112,7 @@ export function AccountsContent({
                                     )
                                 }
                             />
+
                             <AccountsList
                                 groups={groups}
                                 hasAccounts={accounts.length > 0}
@@ -119,21 +129,17 @@ export function AccountsContent({
                                 }
                                 onReset={reset}
                             />
-                            <CollectionFooter
-                                {...query.data.pagination.accounts}
-                                onPage={(next) => {
-                                    setPage(next);
-                                    reset();
-                                }}
-                                visible={visible}
-                            />
                         </SectionContent>
                     </Section>
 
-                    <Notice>
-                        Balances are read from your saved bank-feed data.
-                        Refreshing this page does not start a new bank sync.
-                    </Notice>
+                    <CollectionFooter
+                        {...query.data.pagination.accounts}
+                        onPage={(next) => {
+                            setPage(next);
+                            reset();
+                        }}
+                        visible={visible}
+                    />
                 </>
             )}
         </>

@@ -55,7 +55,7 @@ export function FormFilters({
                     icon={
                         <IconFilter2
                             stroke={2}
-                            className="absolute top-2.5 left-3 z-5 size-4 opacity-60"
+                            className="absolute top-2.5 left-3 z-15 size-4 text-gray-500 opacity-60"
                         />
                     }
                     className="z-10 pl-9"

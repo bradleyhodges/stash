@@ -35,8 +35,9 @@ export function AccountGroup({
             Math.max(max, new Date(account.observedAt ?? "").getTime()),
         0,
     );
+
     return (
-        <div className="w-full last:data-[slot=table]:mb-0">
+        <div className="group/account-group w-full last:data-[slot=table]:mb-0!">
             <div className="w-full" data-slot="trigger">
                 <button
                     type="button"
@@ -55,9 +56,11 @@ export function AccountGroup({
                                 )?.institutionLogo
                             }
                         />
+
                         <span className="font-medium text-base">
                             {institution}
                         </span>
+
                         <Badge
                             className={cn(
                                 "flex items-center gap-1.5",
@@ -76,11 +79,13 @@ export function AccountGroup({
                                     )}
                                 />
                             </span>
+
                             <span className="font-medium text-xs leading-none">
                                 {allFresh ? "Connected" : "Out of sync"}
                             </span>
                         </Badge>
                     </div>
+
                     <div className="ml-auto flex items-center justify-end gap-3">
                         <span className="font-normal text-base text-kumo-subtle">
                             Last updated:{" "}
@@ -88,6 +93,7 @@ export function AccountGroup({
                                 dayjs().to(dayjs(mostRecentObservedAt)),
                             )}
                         </span>
+
                         <IconChevronDown
                             className={cn(
                                 "size-5 shrink-0 text-kumo-subtle transition-transform duration-200",
@@ -98,10 +104,11 @@ export function AccountGroup({
                     </div>
                 </button>
             </div>
+
             {!collapsed ? (
                 <div
                     data-slot="table"
-                    className="mt-1 mb-6 w-full rounded-lg border border-kumo-line bg-kumo-tint/50 [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                    className="mt-1 mb-6 w-full rounded-lg border border-kumo-line bg-kumo-tint/50 [--cols:var(--cols-narrow)] group-last/account-group:mb-0! xl:[--cols:var(--cols-wide)]"
                     style={
                         {
                             "--cols-wide":
@@ -118,6 +125,7 @@ export function AccountGroup({
                         <span className="hidden xl:block">Account status</span>
                         <span className="pr-5 text-right">Balance</span>
                     </div>
+
                     <div className="w-full rounded-lg border border-kumo-line bg-kumo-base">
                         {accounts.map((account) => (
                             <AccountRow

@@ -21,6 +21,7 @@ export function AccountsList({
 }: AccountsListProps) {
     const { user } = useUser();
     const collapsedGroups = new Set(collapsed);
+
     if (!groups.length) {
         return (
             <EmptyState
@@ -44,6 +45,7 @@ export function AccountsList({
             />
         );
     }
+
     return (
         <div className="p-1">
             <div className="flex w-full flex-col">

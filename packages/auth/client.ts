@@ -1,3 +1,3 @@
 "use client";
 
-export { signIn } from "next-auth/react";
+export { signIn, useSession } from "next-auth/react";

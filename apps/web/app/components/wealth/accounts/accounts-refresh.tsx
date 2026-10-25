@@ -6,6 +6,7 @@ import { useAccounts } from "./accounts-provider";
 
 export function AccountsRefresh() {
     const { query } = useAccounts();
+
     return (
         <Button
             variant="secondary"
