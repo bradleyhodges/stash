@@ -73,12 +73,6 @@
     --text-color-kumo-subtle: #a5aec1;
 }
 
-:root,
-:root[data-mode="dark"] {
-    --color-kumo-brand: #114df7;
-    --color-kumo-brand-hover: #0d3dcc;
-}
-
 /** ============= Other Styles ============= **/
 
 @theme inline {
@@ -125,8 +119,8 @@
     --radius-xl: calc(var(--radius) + 4px);
     --color-kumo-brand: light-dark(#114df7, #114df7);
     --color-kumo-brand-hover: light-dark(
-        var(--color-blue-700, oklch(48.8% 0.243 264.376)),
-        var(--color-blue-700, oklch(48.8% 0.243 264.376))
+        var(--color-primary-700, oklch(48.8% 0.243 264.376)),
+        var(--color-primary-400, oklch(48.8% 0.243 264.376))
     );
     --sidebar-nav-width: 310px !important;
     --sidebar-width: 310px !important;
@@ -277,10 +271,9 @@
     --color-surface-secondary: #fafafa;
     /* --color-kumo-elevated: #ffffff; */
 
-    --color-kumo-brand: light-dark(#114df7, #114df7);
-    --color-kumo-brand-hover: light-dark(
-        var(--color-blue-700, oklch(48.8% 0.243 264.376)),
-        var(--color-blue-700, oklch(48.8% 0.243 264.376))
+    --color-kumo-brand: light-dark(
+        var(--color-primary),
+        var(--color-primary-400)
     );
     --color-link-primary: #086fff;
     --color-link-primary-hover: rgb(20, 71, 230);

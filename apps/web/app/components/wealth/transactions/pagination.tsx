@@ -17,7 +17,6 @@ import {
 } from "@tabler/icons-react";
 import { useId } from "react";
 
-/** Server pagination: counts describe every matching record, not just the loaded page. */
 export function TransactionPagination({
     page,
     limit,
@@ -41,15 +40,17 @@ export function TransactionPagination({
         value: String(value),
         label: String(value),
     }));
+
     return (
         <nav
             aria-label="Transaction pagination"
-            className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm"
+            className="flex flex-wrap items-center justify-between gap-4 px-6 py-2 text-sm"
         >
             <div className="flex items-center gap-3">
-                <label htmlFor={id}>
+                <label htmlFor={id} className="w-fit shrink-0">
                     {grouped ? "Entries" : "Rows"} per page
                 </label>
+
                 <Select
                     items={sizes}
                     value={String(limit)}
@@ -61,6 +62,7 @@ export function TransactionPagination({
                     <SelectTrigger id={id} className="w-20">
                         <SelectValue />
                     </SelectTrigger>
+
                     <SelectContent>
                         <SelectGroup>
                             {sizes.map((size) => (
@@ -72,6 +74,7 @@ export function TransactionPagination({
                     </SelectContent>
                 </Select>
             </div>
+
             <div className="flex items-center gap-6">
                 <p
                     role="status"
@@ -84,6 +87,7 @@ export function TransactionPagination({
                     {total.toLocaleString("en-AU")}
                     {grouped && " entries"}
                 </p>
+
                 <div className="flex gap-1">
                     <Button
                         type="button"
@@ -93,8 +97,12 @@ export function TransactionPagination({
                         disabled={busy || page <= 1}
                         onClick={() => onPage(1)}
                     >
-                        <IconChevronsLeft aria-hidden="true" />
+                        <IconChevronsLeft
+                            aria-hidden="true"
+                            className="size-5"
+                        />
                     </Button>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -103,8 +111,12 @@ export function TransactionPagination({
                         disabled={busy || page <= 1}
                         onClick={() => onPage(page - 1)}
                     >
-                        <IconChevronLeft aria-hidden="true" />
+                        <IconChevronLeft
+                            aria-hidden="true"
+                            className="size-5"
+                        />
                     </Button>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -113,8 +125,12 @@ export function TransactionPagination({
                         disabled={busy || page >= last}
                         onClick={() => onPage(page + 1)}
                     >
-                        <IconChevronRight aria-hidden="true" />
+                        <IconChevronRight
+                            aria-hidden="true"
+                            className="size-5"
+                        />
                     </Button>
+
                     <Button
                         type="button"
                         variant="secondary"
@@ -123,7 +139,10 @@ export function TransactionPagination({
                         disabled={busy || page >= last}
                         onClick={() => onPage(last)}
                     >
-                        <IconChevronsRight aria-hidden="true" />
+                        <IconChevronsRight
+                            aria-hidden="true"
+                            className="size-5"
+                        />
                     </Button>
                 </div>
             </div>

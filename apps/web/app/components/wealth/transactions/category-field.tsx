@@ -1,4 +1,5 @@
 "use client";
+
 import {
     Select,
     SelectContent,
@@ -11,7 +12,6 @@ import {
 import type { TransactionCategory } from "@/lib/transactions/types";
 import { Field } from "../forms/field";
 
-/** All category editors use the same database catalogue, including its display groups. */
 export function TransactionCategoryField({
     categories,
     value,
@@ -44,6 +44,7 @@ export function TransactionCategoryField({
               : !value && previousValue
                 ? `Choose a shared category to replace “${previousValue}”.`
                 : undefined;
+
     return (
         <Field
             label="Category"
@@ -72,22 +73,24 @@ export function TransactionCategoryField({
                 >
                     <SelectTrigger
                         {...control}
-                        className="h-11! w-full min-w-0 text-base!"
+                        className="w-full min-w-0 bg-white font-medium text-base data-placeholder:text-muted-foreground"
                     >
                         <SelectValue placeholder="Choose a category" />
                     </SelectTrigger>
+
                     <SelectContent position="popper">
                         {retained && (
                             <SelectGroup>
                                 <SelectLabel>Saved category</SelectLabel>
                                 <SelectItem
                                     value={retained}
-                                    className="min-h-10 px-3 text-[15px]"
+                                    className="*:[span]:last:gap- relative flex min-h-6 w-full cursor-pointer select-none items-center gap-2 rounded-sm px-3 py-1.5 font-medium text-base outline-hidden transition-colors focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 *:[span]:last:flex *:[span]:last:items-center"
                                 >
                                     {retained}
                                 </SelectItem>
                             </SelectGroup>
                         )}
+
                         {Array.from(groups, ([group, entries]) => (
                             <SelectGroup key={group}>
                                 <SelectLabel>{group}</SelectLabel>
@@ -95,7 +98,7 @@ export function TransactionCategoryField({
                                     <SelectItem
                                         key={category.id}
                                         value={category.name}
-                                        className="min-h-10 px-3 text-[15px]"
+                                        className="*:[span]:last:gap- relative flex min-h-6 w-full cursor-pointer select-none items-center gap-2 rounded-sm px-3 py-1.5 font-medium text-base outline-hidden transition-colors focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 *:[span]:last:flex *:[span]:last:items-center"
                                     >
                                         {category.name}
                                     </SelectItem>

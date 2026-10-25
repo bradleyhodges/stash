@@ -14,7 +14,7 @@ type BankLogoProps = {
     iconClassName?: string;
     useDomainIcon?: boolean;
     style?: React.CSSProperties;
-};
+} & React.HTMLAttributes<HTMLSpanElement>;
 
 /** Bank logos share the Brandfetch-first flow, with provider images and a glyph as fallbacks. */
 export function BankLogo({
@@ -24,6 +24,7 @@ export function BankLogo({
     iconClassName,
     useDomainIcon = true,
     style,
+    ...props
 }: BankLogoProps) {
     const { brandfetchClientId } = useInstanceIdentity();
     const candidates = getLogoCandidates(
@@ -41,6 +42,7 @@ export function BankLogo({
             )}
             style={style}
             data-slot="bank-logo"
+            {...props}
         >
             <IconBuildingBank
                 className={cn("size-4 text-gray-500", iconClassName)}

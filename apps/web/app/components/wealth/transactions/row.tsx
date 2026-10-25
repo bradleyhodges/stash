@@ -22,12 +22,16 @@ export function TransactionRow({
 }) {
     const id = md5(JSON.stringify([row.connectionId, row.accountId, row.id]));
     const incoming = row.transfer?.direction === "incoming";
+
     return (
         <div
             id={`transaction-${id}`}
             className="group grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-4 py-3 text-base text-body transition-colors last:border-0 target:bg-info-soft focus-within:bg-primary/5 hover:bg-primary/5 xl:gap-6 xl:py-1"
         >
-            <span className="col-start-1 row-start-3 text-kumo-subtle text-xs xl:col-start-auto xl:row-start-auto xl:text-base">
+            <span
+                className="col-start-1 row-start-3 text-kumo-subtle text-xs xl:col-start-auto xl:row-start-auto xl:text-base"
+                data-slot="date-cell"
+            >
                 {row.status !== "pending" ? (
                     <time
                         dateTime={row.date?.slice(0, 10)}
@@ -39,25 +43,34 @@ export function TransactionRow({
                     "—"
                 )}
             </span>
+
             <TransactionMerchantCell transaction={row} />
-            <span className="col-start-1 row-start-2 truncate text-kumo-subtle text-xs xl:col-start-auto xl:row-start-auto xl:text-base">
+
+            <span
+                className="col-start-1 row-start-2 truncate text-kumo-subtle text-xs xl:col-start-auto xl:row-start-auto xl:text-base"
+                data-slot="account-cell"
+            >
                 <Link
                     href={`/accounts#account-${row.accountId}`}
                     prefetch={false}
                     scroll={false}
                     title={row.accountName}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-sm text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-sm text-kumo-subtle transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 group-hover:text-foreground"
                 >
                     <BankLogo
                         src={row.accountLogo}
-                        containerClassName="size-5 rounded-full"
+                        containerClassName="size-5 rounded-full opacity-70 group-hover:opacity-100 transition-opacity duration-150"
                         className="size-4 rounded-full"
                         iconClassName="size-3"
                     />
                     <span className="truncate">{row.accountName}</span>
                 </Link>
             </span>
-            <span className="col-start-1 row-start-4 xl:col-start-auto xl:row-start-auto">
+
+            <span
+                className="col-start-1 row-start-4 xl:col-start-auto xl:row-start-auto"
+                data-slot="category-cell"
+            >
                 <Badge className="gap-1.5 bg-muted text-foreground">
                     {row.categoryColour && (
                         <span
@@ -69,8 +82,13 @@ export function TransactionRow({
                     {row.transfer || row.isTransfer ? "Transfer" : row.category}
                 </Badge>
             </span>
+
             <TransactionAmounts transaction={row} />
-            <span className="col-start-3 row-span-4 row-start-1 xl:col-start-auto xl:row-span-1 xl:row-start-auto">
+
+            <span
+                className="col-start-3 row-span-4 row-start-1 xl:col-start-auto xl:row-span-1 xl:row-start-auto"
+                data-slot="review-cell"
+            >
                 <ReviewTransaction categories={categories} transaction={row} />
             </span>
         </div>
@@ -84,6 +102,7 @@ function TransactionAmounts({
 }) {
     const isDebit = (row.amount ?? 0) < 0;
     const isZero = (row.amount ?? 0) === 0;
+
     return (
         <>
             <span
@@ -98,6 +117,7 @@ function TransactionAmounts({
             >
                 {isDebit && money(row.amount, row.currency)}
             </span>
+
             <span
                 className={cn(
                     "col-start-2 row-span-3 row-start-2 text-right font-medium tabular-nums xl:col-start-auto xl:row-span-1 xl:row-start-auto xl:text-left",

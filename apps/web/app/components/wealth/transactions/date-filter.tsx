@@ -13,8 +13,14 @@ import {
     PopoverTitle,
     PopoverTrigger,
 } from "@repo/design-system/components/popover";
+import {
+    getTimeZoneOffset,
+    useTimeZone,
+} from "@repo/design-system/components/time/timezone-provider";
+import { Separator } from "@repo/design-system/components/ui/separator";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconCalendar, IconCheck } from "@tabler/icons-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
     type DateSelection,
     datePresets,
@@ -26,8 +32,10 @@ import {
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 
-const calendarDay = (value: string) =>
-    value ? new Date(`${filterDay(value)}T12:00:00`) : undefined;
+const calendarDay = (value: string, timeZoneOffset: string) =>
+    value
+        ? new Date(`${filterDay(value)}T12:00:00${timeZoneOffset}`)
+        : undefined;
 const dayText = (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
@@ -38,10 +46,14 @@ export function TransactionDateFilter({
     value: DateSelection;
     onApply: (value: DateSelection) => void;
 }) {
+    const { viewerZone } = useTimeZone();
+    const timeZoneOffset = useMemo(() => {
+        return getTimeZoneOffset(viewerZone);
+    }, [viewerZone]);
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(value);
     const [month, setMonth] = useState(
-        () => calendarDay(value.to) ?? new Date(),
+        () => calendarDay(value.to, timeZoneOffset) ?? new Date(),
     );
     const valid =
         transactionDate.safeParse(draft.from).success &&
@@ -51,41 +63,66 @@ export function TransactionDateFilter({
         onApply(next);
         setOpen(false);
     };
+
     return (
         <Popover
             open={open}
             onOpenChange={(next) => {
                 if (next) {
                     setDraft(value);
-                    setMonth(calendarDay(value.to || value.from) ?? new Date());
+                    setMonth(
+                        calendarDay(value.to || value.from, timeZoneOffset) ??
+                            new Date(),
+                    );
                 }
                 setOpen(next);
             }}
         >
             <PopoverTrigger
-                render={<Button variant="secondary" icon={<IconCalendar />} />}
+                render={
+                    <Button
+                        variant="secondary"
+                        icon={
+                            <IconCalendar
+                                stroke={2}
+                                className="size-4 opacity-60"
+                            />
+                        }
+                        className={cn(
+                            "min-w-0 text-base data-placeholder:text-muted-foreground",
+                            rangeLabel(value) !== "All time"
+                                ? "bg-primary/5 text-primary! ring-primary/20"
+                                : "bg-white font-medium!",
+                        )}
+                    />
+                }
             >
                 {rangeLabel(value)}
             </PopoverTrigger>
+
             <PopoverContent
                 align="end"
-                className="max-h-(--available-height) w-[min(36rem,calc(100vw-2rem))] gap-0 overflow-y-auto p-0"
+                className="max-h-(--available-height) w-[min(29.5rem,calc(100vw-2rem))] gap-0 overflow-y-auto p-0"
             >
                 <div className="flex items-center justify-between border-b px-4 py-3">
-                    <PopoverTitle>Date range</PopoverTitle>
+                    <PopoverTitle className="font-semibold">
+                        Date range
+                    </PopoverTitle>
+
                     <span className="text-muted-foreground text-xs">
-                        Perth time (AWST)
+                        {viewerZone} ({timeZoneOffset})
                     </span>
                 </div>
-                <div className="grid sm:grid-cols-[1fr_12rem]">
-                    <div className="order-2 flex justify-center border-t p-2 sm:order-1 sm:border-t-0 sm:border-r">
+
+                <div className="grid w-full shrink-0 sm:grid-cols-[1fr_12rem]">
+                    <div className="order-2 flex h-86 max-w-70 justify-center border-t sm:order-1 sm:border-t-0 sm:border-r">
                         <Calendar
                             mode="range"
                             month={month}
                             onMonthChange={setMonth}
                             selected={{
-                                from: calendarDay(draft.from),
-                                to: calendarDay(draft.to),
+                                from: calendarDay(draft.from, timeZoneOffset),
+                                to: calendarDay(draft.to, timeZoneOffset),
                             }}
                             onSelect={(range) => {
                                 setDraft({
@@ -102,26 +139,35 @@ export function TransactionDateFilter({
                             }
                         />
                     </div>
+
                     <div
-                        className="order-1 grid grid-cols-2 gap-1 p-3 sm:order-2 sm:flex sm:flex-col"
+                        className="order-1 grid grid-cols-2 gap-1 p-1 sm:order-2 sm:flex sm:flex-col"
                         role="group"
                         aria-label="Preset date ranges"
                     >
+                        <span
+                            aria-hidden="true"
+                            className="mb-0 w-full px-2 py-1 font-medium text-muted-foreground text-xs! data-[variant=label]:text-sm data-[variant=legend]:text-base"
+                        >
+                            Preset range
+                        </span>
+
                         {datePresets.map((preset) => (
                             <Button
                                 key={preset.id}
                                 variant={
                                     draft.preset === preset.id
-                                        ? "secondary"
+                                        ? "primary"
                                         : "ghost"
                                 }
-                                className="justify-between"
+                                className="w-full justify-between"
                                 aria-pressed={draft.preset === preset.id}
                                 onClick={() => {
                                     const next = presetRange(preset.id);
                                     setDraft(next);
                                     setMonth(
-                                        calendarDay(next.to) ?? new Date(),
+                                        calendarDay(next.to, timeZoneOffset) ??
+                                            new Date(),
                                     );
                                 }}
                             >
@@ -131,8 +177,28 @@ export function TransactionDateFilter({
                                 )}
                             </Button>
                         ))}
+
+                        <Separator />
+
+                        <Button
+                            variant={
+                                rangeLabel(value) === "All time" &&
+                                !draft.preset
+                                    ? "primary"
+                                    : "ghost"
+                            }
+                            className="w-full justify-between"
+                            onClick={() => apply({ from: "", to: "" })}
+                        >
+                            All time
+                            {rangeLabel(value) === "All time" &&
+                                !draft.preset && (
+                                    <IconCheck className="size-4" />
+                                )}
+                        </Button>
                     </div>
                 </div>
+
                 <div className="flex flex-col gap-3 border-y p-4">
                     <FormGrid>
                         <Field
@@ -146,6 +212,7 @@ export function TransactionDateFilter({
                                 })
                             }
                         />
+
                         <Field
                             label="End"
                             type="datetime-local"
@@ -158,26 +225,15 @@ export function TransactionDateFilter({
                             }
                         />
                     </FormGrid>
+
                     {!valid && (
-                        <p
-                            role="status"
-                            className="text-muted-foreground text-xs"
-                        >
-                            Choose a start and end, with the end after the
-                            start.
+                        <p role="status" className="text-destructive text-xs">
+                            Start date must be before the end date.
                         </p>
                     )}
-                    <p className="text-muted-foreground text-xs">
-                        Bank records without a time are matched by calendar day.
-                    </p>
                 </div>
-                <div className="flex justify-between p-3">
-                    <Button
-                        variant="ghost"
-                        onClick={() => apply({ from: "", to: "" })}
-                    >
-                        All time
-                    </Button>
+
+                <div className="flex justify-end p-3">
                     <div className="flex gap-2">
                         <Button
                             variant="secondary"
@@ -185,6 +241,7 @@ export function TransactionDateFilter({
                         >
                             Cancel
                         </Button>
+
                         <Button
                             variant="primary"
                             disabled={!valid}

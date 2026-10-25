@@ -97,6 +97,7 @@ export function transferPresentation(
     const source = outgoing ? own : counterpart;
     const destination = counterpart ?? (outgoing ? own : undefined);
     const prefix = outgoing && counterpart ? "Transfer to" : "Transfer from";
+
     return {
         label: outgoing
             ? counterpart

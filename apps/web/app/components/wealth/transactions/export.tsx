@@ -1,4 +1,5 @@
 "use client";
+
 import {
     type TransactionSelection,
     transactionQueryParams,
@@ -25,12 +26,15 @@ export function TransactionExport({
     disabled?: boolean;
 }) {
     const [pending, setPending] = useState(false);
+
     const download = async (format: TransactionExportFormat) => {
         if (pending) return;
         setPending(true);
+
         try {
             const params = transactionQueryParams(filters);
             params.set("format", format);
+
             const response = await fetch(`/api/transactions/export?${params}`, {
                 cache: "no-store",
                 signal: AbortSignal.timeout(120_000),
@@ -39,6 +43,7 @@ export function TransactionExport({
                 const body = await response.json();
                 throw new Error(body.error || "Unable to export transactions");
             }
+
             const blob = await response.blob();
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
@@ -47,6 +52,7 @@ export function TransactionExport({
             document.body.append(link);
             link.click();
             link.remove();
+
             // Give the browser time to begin consuming the download before revocation.
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (error) {
@@ -59,6 +65,7 @@ export function TransactionExport({
             setPending(false);
         }
     };
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -66,24 +73,34 @@ export function TransactionExport({
                 render={
                     <Button
                         variant="secondary"
-                        icon={<IconDownload />}
                         loading={pending}
+                        icon={
+                            <IconDownload
+                                stroke={2}
+                                className="size-4 opacity-60"
+                            />
+                        }
+                        className="min-w-0 bg-white font-medium! text-base data-placeholder:text-muted-foreground"
                     />
                 }
             >
                 {pending ? "Exporting…" : "Export"}
             </DropdownMenuTrigger>
+
             <DropdownMenuContent align="end" className="min-w-56">
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>
                         All matching transactions
                     </DropdownMenuLabel>
+
                     <DropdownMenuItem onClick={() => void download("csv")}>
                         CSV spreadsheet (.csv)
                     </DropdownMenuItem>
+
                     <DropdownMenuItem onClick={() => void download("json")}>
                         JSON (.json)
                     </DropdownMenuItem>
+
                     <DropdownMenuItem onClick={() => void download("txt")}>
                         Tab-separated text (.txt)
                     </DropdownMenuItem>

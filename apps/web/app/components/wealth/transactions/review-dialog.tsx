@@ -71,7 +71,7 @@ export function ReviewTransaction({
                     shape="square"
                     aria-label={`Review ${row.merchant || row.description}`}
                     icon={<IconPencil className="size-4" />}
-                    className="size-10 shrink-0 grow-0 hover:bg-kumo-tint hover:text-primary dark:hover:text-blue-300"
+                    className="size-10 shrink-0 grow-0 hover:bg-primary/10 hover:text-primary dark:hover:text-blue-300"
                 />
             }
             onSubmit={(form) =>
@@ -105,6 +105,7 @@ export function ReviewTransaction({
                     maxLength={1000}
                 />
             </FormGrid>
+
             {isBillCharge({ ...row, isTransfer }) && !row.transfer && (
                 <BudgetItemField
                     transaction={row}
@@ -112,9 +113,10 @@ export function ReviewTransaction({
                     onChange={setBudgetItemId}
                 />
             )}
+
             <label
                 htmlFor={`${checkboxId}-1`}
-                className="flex items-center gap-2 text-sm"
+                className="flex cursor-pointer items-center gap-2 text-sm"
             >
                 <Checkbox
                     id={`${checkboxId}-1`}
@@ -127,10 +129,12 @@ export function ReviewTransaction({
                 />
                 This is a transfer between my accounts
             </label>
+
             <p className="text-kumo-subtle text-sm">
                 Your changes are kept separately from the bank record and take
                 priority over rules.
             </p>
+
             <div className="flex flex-col items-start gap-1">
                 <RuleDialog
                     categories={categories}
@@ -148,6 +152,7 @@ export function ReviewTransaction({
                         </button>
                     }
                 />
+
                 {isBillCharge(row) && !isTransfer && (
                     <TransactionBillLink transaction={row} />
                 )}

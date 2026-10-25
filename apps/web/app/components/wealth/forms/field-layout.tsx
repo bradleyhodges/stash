@@ -58,8 +58,9 @@ export function FieldLayout({
                 containerClassName,
             )}
             data-orientation={orientation}
+            key={`${id}-${label}-component`}
         >
-            <AnimatePresence>
+            <AnimatePresence key={`${id}-${label}-animate`}>
                 <motion.div
                     layout
                     className={cn(
@@ -70,6 +71,7 @@ export function FieldLayout({
                             : "items-center",
                     )}
                     data-slot="field-layout"
+                    key={`${id}-${label}-field-layout`}
                 >
                     <div className="flex items-center gap-1" key="label">
                         <label
@@ -104,9 +106,9 @@ export function FieldLayout({
                 {horizontal ? (
                     <motion.div
                         className="w-full min-w-0 space-y-1 sm:max-w-lg"
-                        key="children"
                         layout="position"
                         data-slot="field-children"
+                        key={`${id}-${label}-field-children`}
                     >
                         {children}
                     </motion.div>

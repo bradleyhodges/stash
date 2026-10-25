@@ -6,10 +6,14 @@ export function AccountLabel({
     name,
     logo,
     className,
+    containerClassName,
+    labelClassName,
 }: {
     name: string;
     logo?: string | null;
     className?: string;
+    containerClassName?: string;
+    labelClassName?: string;
 }) {
     return (
         <span
@@ -20,11 +24,15 @@ export function AccountLabel({
         >
             <BankLogo
                 src={logo}
-                containerClassName="size-5 rounded-full"
+                containerClassName={cn(
+                    "size-5 rounded-full",
+                    containerClassName,
+                )}
                 className="size-4 rounded-full"
                 iconClassName="size-3"
             />
-            <span className="truncate" title={name}>
+
+            <span className={cn("truncate", labelClassName)} title={name}>
                 {name}
             </span>
         </span>

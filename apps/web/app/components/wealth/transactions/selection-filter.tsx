@@ -6,9 +6,10 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import {
     Popover,
     PopoverContent,
-    PopoverTitle,
     PopoverTrigger,
 } from "@repo/design-system/components/popover";
+import { ScrollArea } from "@repo/design-system/components/scroll-area";
+import { cn } from "@repo/design-system/lib/utils";
 import { IconFilter } from "@tabler/icons-react";
 import { type ReactNode, useId, useState } from "react";
 import { Field } from "../forms/field";
@@ -47,6 +48,7 @@ export function TransactionSelectionFilter({
         const key = option.group ?? label;
         groups.set(key, [...(groups.get(key) ?? []), option]);
     }
+
     return (
         <Popover
             open={open}
@@ -60,35 +62,55 @@ export function TransactionSelectionFilter({
         >
             <PopoverTrigger
                 disabled={disabled}
-                render={<Button variant="secondary" icon={<IconFilter />} />}
+                render={
+                    <Button
+                        variant="secondary"
+                        icon={
+                            <IconFilter
+                                stroke={2}
+                                className="size-4 opacity-60"
+                            />
+                        }
+                        className={cn(
+                            "min-w-0 text-base data-placeholder:text-muted-foreground",
+                            value.length > 0
+                                ? "bg-primary/5 text-primary! ring-primary/20"
+                                : "bg-white font-medium!",
+                        )}
+                    />
+                }
             >
                 {value.length
                     ? `${label} · ${value.length}`
                     : `All ${label.toLowerCase()}`}
             </PopoverTrigger>
+
             <PopoverContent
                 align="start"
-                className="max-h-(--available-height) w-[min(22rem,calc(100vw-2rem))] gap-3"
+                className="max-h-(--available-height) w-[min(22rem,calc(100vw-2rem))] gap-0 p-1"
             >
-                <PopoverTitle>{label}</PopoverTitle>
                 <Field
                     label={`Search ${label.toLowerCase()}`}
                     type="search"
                     value={search}
+                    showLabel={false}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder={`Find ${label.toLowerCase()}…`}
                 />
-                <div className="flex max-h-64 flex-col gap-4 overflow-y-auto overscroll-contain">
+
+                <ScrollArea className="relative mt-2 flex h-60 flex-col gap-4">
                     {[...groups].map(([group, entries]) => (
-                        <FieldSet key={group} className="gap-1">
-                            <FieldLegend className="mb-1 text-muted-foreground text-xs!">
+                        <FieldSet key={group} className="relative gap-1">
+                            <FieldLegend className="mb-0 w-full px-2 py-1.5 text-muted-foreground text-xs!">
                                 {group}
                             </FieldLegend>
+
                             {entries.map((option) => (
                                 <label
                                     key={option.value}
                                     htmlFor={`${id}-${option.value}`}
-                                    className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-1 hover:bg-muted"
+                                    className="relative flex min-h-6 w-full cursor-pointer select-none items-center gap-3 rounded-md px-3 py-1.5 font-medium text-base outline-hidden transition-colors hover:bg-muted focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                                    data-haptic="selection"
                                 >
                                     <Checkbox
                                         id={`${id}-${option.value}`}
@@ -110,6 +132,7 @@ export function TransactionSelectionFilter({
                                             )
                                         }
                                     />
+
                                     <span className="text-sm">
                                         {option.content ?? option.label}
                                     </span>
@@ -117,22 +140,30 @@ export function TransactionSelectionFilter({
                             ))}
                         </FieldSet>
                     ))}
+
                     {!filtered.length && (
                         <p className="py-4 text-muted-foreground text-sm">
                             No matching {label.toLowerCase()}.
                         </p>
                     )}
-                </div>
-                <div className="flex items-center justify-between border-t pt-3">
-                    <Button variant="ghost" onClick={() => setDraft([])}>
+                </ScrollArea>
+
+                <div className="flex items-center justify-between border-t pt-1">
+                    <Button
+                        variant="secondary"
+                        className="h-8! text-sm!"
+                        onClick={() => setDraft([])}
+                    >
                         Clear selection
                     </Button>
+
                     <Button
                         variant="primary"
                         onClick={() => {
                             onApply(draft);
                             setOpen(false);
                         }}
+                        className="h-8! text-sm!"
                     >
                         Apply{draft.length ? ` (${draft.length})` : ""}
                     </Button>

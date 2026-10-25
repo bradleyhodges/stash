@@ -35,14 +35,16 @@ export function TransactionFilters({
     const [searchReset, setSearchReset] = useState(0);
     const apply = (next: Partial<TransactionFilterState>) =>
         onChange({ ...value, ...next, page: 1 });
+
     return (
-        <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-4 rounded-t-lg bg-white p-2 sm:p-3">
+            <div className="flex min-w-0 flex-1 basis-full flex-wrap gap-1.5 xl:basis-auto">
                 <TransactionSearch
                     key={`${value.search}:${searchReset}`}
                     initialValue={value.search}
                     onApply={(search) => apply({ search })}
                 />
+
                 <TransactionSelectionFilter
                     label="Accounts"
                     options={(data?.accounts ?? []).map((account) => ({
@@ -65,6 +67,7 @@ export function TransactionFilters({
                     onApply={(accounts) => apply({ accounts, account: "" })}
                     disabled={!data}
                 />
+
                 <TransactionSelectionFilter
                     label="Categories"
                     options={[
@@ -83,31 +86,32 @@ export function TransactionFilters({
                     onApply={(categories) => apply({ categories })}
                     disabled={!data}
                 />
+
                 <TransactionDateFilter
                     value={value}
                     onApply={(range) =>
                         apply({ ...range, preset: range.preset })
                     }
                 />
-                <TransactionExport filters={value} disabled={!data || busy} />
             </div>
-            <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 text-muted-foreground text-sm">
-                <span role="status">
+
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 border-l border-l-kumo-line pl-4 text-muted-foreground text-sm">
+                {/* <span role="status">
                     {busy
                         ? "Updating transactions…"
                         : data
                           ? `${data.total.toLocaleString("en-AU")} matching transactions`
                           : "Loading transactions…"}
-                </span>
+                </span> */}
+
                 {(value.accounts.length > 0 ||
                     value.categories.length > 0 ||
                     value.search ||
                     value.from ||
                     value.to) && (
                     <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={<IconX />}
+                        variant="tertiary"
+                        icon={<IconX className="size-4" stroke={2} />}
                         onClick={() => {
                             setSearchReset((current) => current + 1);
                             apply({
@@ -120,16 +124,18 @@ export function TransactionFilters({
                                 preset: undefined,
                             });
                         }}
+                        className="min-w-0 bg-white font-semibold! text-base data-placeholder:text-muted-foreground"
                     >
                         Clear filters
                     </Button>
                 )}
+
+                <TransactionExport filters={value} disabled={!data || busy} />
             </div>
         </div>
     );
 }
 
-/** A new applied search replaces its draft; account/date changes keep an unfinished search intact. */
 function TransactionSearch({
     initialValue,
     onApply,
@@ -143,7 +149,7 @@ function TransactionSearch({
             className="flex min-w-60 flex-1 items-end gap-2"
             onSubmit={() => onApply(search.trim())}
         >
-            <div className="min-w-0 flex-1">
+            <div className="relative min-w-0 flex-1">
                 <Field
                     label="Search transactions"
                     name="search"
@@ -152,15 +158,27 @@ function TransactionSearch({
                     onChange={(event) => setSearch(event.target.value)}
                     maxLength={100}
                     placeholder="Merchant or description…"
+                    showLabel={false}
+                    className="relative"
+                    controlFooter={
+                        <div
+                            className="absolute top-0.5 right-0.5 z-20 h-8 w-11 border-l border-l-kumo-line ring-0 transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
+                            data-slot="end-children"
+                        >
+                            <Button
+                                type="submit"
+                                variant="secondary"
+                                aria-label="Search transactions"
+                                icon={
+                                    <IconSearch className="size-4" stroke={2} />
+                                }
+                                shape="square"
+                                className="group flex h-8 w-11 items-center justify-center rounded-r-[9px] rounded-l-none border-0 bg-transparent! p-0 pr-1 shadow-none ring-0 not-disabled:hover:bg-gray-50! not-disabled:hover:text-primary!"
+                            />
+                        </div>
+                    }
                 />
             </div>
-            <Button
-                type="submit"
-                variant="secondary"
-                aria-label="Search transactions"
-                icon={<IconSearch />}
-                shape="square"
-            />
         </ValidatedForm>
     );
 }

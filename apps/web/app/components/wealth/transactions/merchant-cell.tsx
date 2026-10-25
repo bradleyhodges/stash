@@ -23,9 +23,13 @@ export function TransactionMerchantCell({
         row.presentation?.kind !== "transfer"
             ? () => setMerchantOpen(true)
             : undefined;
+
     return (
         <>
-            <div className="col-span-2 col-start-1 row-start-1 flex min-w-0 flex-col xl:col-span-1 xl:col-start-auto xl:row-start-auto">
+            <div
+                className="col-span-2 col-start-1 row-start-1 flex min-w-0 flex-col xl:col-span-1 xl:col-start-auto xl:row-start-auto"
+                data-slot="merchant-cell"
+            >
                 <div className="flex max-w-sm items-center gap-1.5">
                     {row.transfer?.direction === "incoming" && (
                         <IconCornerDownRight
@@ -34,12 +38,14 @@ export function TransactionMerchantCell({
                             className="size-4 shrink-0 text-kumo-subtle"
                         />
                     )}
+
                     {row.transfer ? (
                         <BankLogo
                             src={row.accountLogo}
                             containerClassName="size-8 rounded-full"
                             className="size-6 rounded-full"
                             iconClassName="size-4"
+                            data-slot="bank-logo"
                         />
                     ) : showMerchant ? (
                         <button
@@ -48,18 +54,32 @@ export function TransactionMerchantCell({
                             aria-label={`About ${row.merchant}`}
                             className="relative shrink-0 rounded-full before:absolute before:-inset-1 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
                         >
-                            <MerchantLogo transaction={row} />
+                            <MerchantLogo
+                                transaction={row}
+                                data-slot="merchant-logo"
+                            />
                         </button>
                     ) : (
-                        <MerchantLogo transaction={row} />
+                        <MerchantLogo
+                            transaction={row}
+                            data-slot="merchant-logo"
+                        />
                     )}
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                        <div className="flex flex-row items-center gap-0.5">
+
+                    <div
+                        className="flex min-w-0 flex-col gap-0"
+                        data-slot="merchant-content"
+                    >
+                        <div
+                            className="flex h-5.5 flex-row items-center gap-0.5"
+                            data-slot="merchant-title"
+                        >
                             <TransactionTitle
                                 transaction={row}
                                 fallback={description}
                                 onMerchantOpen={showMerchant}
                             />
+
                             {row.status !== "posted" && (
                                 <Status tone="warning">
                                     {row.status.replace(/\b\w/g, (char) =>
@@ -68,19 +88,25 @@ export function TransactionMerchantCell({
                                 </Status>
                             )}
                         </div>
-                        {(row.presentation || row.merchant) && (
-                            <span
-                                className="truncate text-kumo-subtle text-xs"
-                                title={row.description}
-                            >
-                                {row.presentation
-                                    ? row.description
-                                    : description}
-                            </span>
-                        )}
+
+                        {(row.presentation || row.merchant) &&
+                            (
+                                row.presentation?.label ?? row.description
+                            )?.replace("Pending - ", "") !== row.merchant && (
+                                <span
+                                    className="truncate text-kumo-subtle text-xs"
+                                    title={row.description}
+                                    data-slot="merchant-description"
+                                >
+                                    {row.presentation
+                                        ? row.description
+                                        : description}
+                                </span>
+                            )}
                     </div>
                 </div>
             </div>
+
             {merchantOpen && (
                 <MerchantDialog
                     transaction={row}

@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Transaction } from "@/lib/transactions/types";
 import { AccountLabel } from "../shared/account-label";
 
-/** Keep the bank's exact description available while linking the named source. */
 export function TransactionTitle({
     transaction,
     fallback,
@@ -13,8 +12,13 @@ export function TransactionTitle({
     onMerchantOpen?: () => void;
 }) {
     const link = transaction.presentation?.link;
+
     return (
-        <span className="truncate font-medium" title={transaction.description}>
+        <span
+            className="inline-flex h-[inherit] items-center gap-1 truncate text-ellipsis font-medium"
+            title={transaction.description}
+            data-slot="transaction-title"
+        >
             {link ? (
                 <>
                     {onMerchantOpen ? (
@@ -22,7 +26,7 @@ export function TransactionTitle({
                             type="button"
                             onClick={onMerchantOpen}
                             aria-label={`About ${transaction.merchant}`}
-                            className="rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                            className="rounded-sm text-left font-medium focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
                         >
                             {link.prefix}
                         </button>
@@ -31,13 +35,18 @@ export function TransactionTitle({
                     )}{" "}
                     <Link
                         href={link.href}
-                        prefetch={false}
-                        className="rounded-sm underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 dark:hover:text-blue-300"
+                        prefetch
+                        target="_blank"
+                        className="truncate rounded-sm font-medium leading-none underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 dark:hover:text-blue-300"
                     >
                         {link.type === "account" ? (
-                            <AccountLabel name={link.name} logo={link.logo} />
+                            <AccountLabel
+                                name={link.name}
+                                logo={link.logo}
+                                className="ml-1 gap-1"
+                            />
                         ) : (
-                            link.name
+                            <span className="truncate">{link.name}</span>
                         )}
                     </Link>
                 </>
@@ -45,7 +54,7 @@ export function TransactionTitle({
                 <button
                     type="button"
                     onClick={onMerchantOpen}
-                    className="max-w-full truncate rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                    className="max-w-full truncate rounded-sm text-left font-medium focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
                 >
                     {transaction.presentation?.label ||
                         transaction.merchant ||
@@ -53,10 +62,12 @@ export function TransactionTitle({
                         "Transaction"}
                 </button>
             ) : (
-                transaction.presentation?.label ||
-                transaction.merchant ||
-                fallback ||
-                "Transaction"
+                <span className="truncate">
+                    {transaction.presentation?.label ||
+                        transaction.merchant ||
+                        fallback ||
+                        "Transaction"}
+                </span>
             )}
         </span>
     );

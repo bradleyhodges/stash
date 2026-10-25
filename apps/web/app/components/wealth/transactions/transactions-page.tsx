@@ -9,17 +9,12 @@ import {
     HelpCalloutTrigger,
 } from "../shared/help-callout";
 import { SectionHeader, SectionTitle } from "../shared/section";
-import { TextLink } from "../shared/text-link";
 import { Workspace } from "../shared/workspace";
 import { TransactionsContent } from "./transactions-content";
 
 export function TransactionsPage() {
     return (
-        <Workspace
-            refined
-            title="Transactions"
-            actions={<TextLink href="/rules">Manage rules</TextLink>}
-        >
+        <Workspace title="Transactions">
             <TransactionsContent
                 filterHeader={
                     <SectionHeader>
@@ -28,6 +23,7 @@ export function TransactionsPage() {
                                 <SectionTitle>
                                     Explore your activity
                                 </SectionTitle>
+
                                 <HelpCallout>
                                     <HelpCalloutTrigger aria-label="About exploring your activity" />
                                     <HelpCalloutContent>

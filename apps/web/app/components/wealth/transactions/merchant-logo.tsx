@@ -11,12 +11,13 @@ export function MerchantLogo({
     className,
     containerClassName,
     iconClassName,
+    ...props
 }: {
     transaction: Transaction;
     className?: string;
     containerClassName?: string;
     iconClassName?: string;
-}) {
+} & React.HTMLAttributes<HTMLSpanElement>) {
     if (transaction.presentation?.kind === "transfer")
         return (
             <BankLogo
@@ -30,8 +31,10 @@ export function MerchantLogo({
                     "relative size-full shrink-0 grow-0 rounded-full bg-white object-cover transition-opacity duration-150 motion-reduce:transition-none",
                     className,
                 )}
+                {...props}
             />
         );
+
     return (
         <BusinessLogo
             sources={[
@@ -54,6 +57,7 @@ export function MerchantLogo({
                     />
                 ) : undefined
             }
+            {...props}
         />
     );
 }

@@ -41,6 +41,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         stroke="var(--color-kumo-line)"
                         strokeDasharray="3 5"
                     />
+
                     <XAxis
                         dataKey="date"
                         axisLine={false}
@@ -53,6 +54,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         }}
                         dy={8}
                     />
+
                     <YAxis
                         axisLine={false}
                         tickLine={false}
@@ -63,11 +65,12 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                             fill: "var(--color-kumo-subtle)",
                         }}
                     />
+
                     <Tooltip
                         isAnimationActive={false}
                         cursor={{
-                            fill: "var(--color-kumo-tint)",
-                            opacity: 0.6,
+                            fill: "var(--color-primary)",
+                            opacity: 0.15,
                         }}
                         content={({ active, payload }) => {
                             const point = payload?.[0]?.payload as
@@ -98,18 +101,18 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                     <Bar
                         dataKey="inflow"
                         name="Money in"
-                        fill="#0d9488"
+                        fill="oklch(62.7% 0.194 149.214)"
                         radius={[3, 3, 0, 0]}
                         maxBarSize={22}
-                        isAnimationActive={false}
+                        isAnimationActive={true}
                     />
                     <Bar
                         dataKey="outflow"
                         name="Money out"
-                        fill="#114df7"
+                        fill="oklch(86.9% 0.022 252.894)"
                         radius={[3, 3, 0, 0]}
                         maxBarSize={22}
-                        isAnimationActive={false}
+                        isAnimationActive={true}
                     />
                 </BarChart>
             </ResponsiveContainer>
@@ -168,6 +171,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
         if (node?.kind === "shortfall") return "#d97706";
         return "#114df7";
     };
+
     return (
         <div
             className="hidden min-w-0 md:block"

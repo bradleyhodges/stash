@@ -7,7 +7,11 @@ import {
     type TransactionSelection,
     transactionQueryParams,
 } from "@repo/database/transactions/filters";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    type UseQueryOptions,
+    useQuery,
+    useQueryClient,
+} from "@tanstack/react-query";
 import { useCsrf } from "@/app/context/csrf-provider";
 import { cashFlowFilters } from "./schemas";
 import type {
@@ -25,15 +29,17 @@ async function load<T>(url: string, signal: AbortSignal): Promise<T> {
 }
 export function useTransactions(
     filters: TransactionSelection & { page?: number; limit?: number } = {},
+    options?: UseQueryOptions<TransactionState>,
 ) {
     const params = transactionQueryParams(filters);
-    return useQuery({
+    return useQuery<TransactionState>({
         queryKey: ["transactions", params.toString()],
         queryFn: ({ signal }) =>
             load<TransactionState>(`/api/transactions?${params}`, signal),
         staleTime: 30_000,
         placeholderData: (previous) => previous,
         retry: false,
+        ...options,
     });
 }
 export function useSuggestions() {

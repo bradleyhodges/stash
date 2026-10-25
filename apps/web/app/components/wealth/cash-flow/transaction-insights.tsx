@@ -4,6 +4,7 @@ import {
     type CashFlowFilters,
     cashFlowFilters,
 } from "@repo/database/transactions/cash-flow";
+import { IconBomb } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useCashFlow } from "@/lib/transactions/client";
 import { EmptyState } from "../shared/empty-state";
@@ -24,16 +25,28 @@ export function TransactionInsights({
 }) {
     const query = useCashFlow(filters);
     const flow = query.data;
+
     if (!cashFlowFilters.safeParse(filters).success)
         return (
-            <p className="rounded-xl border border-kumo-line px-4 py-3 text-kumo-subtle text-sm">
-                For cash-flow charts, apply a start and end date spanning up to
-                366 days. The transaction list can still show a wider period.
+            <p className="flex items-center justify-center rounded-xl border border-kumo-line/60 bg-accent/30 px-8 py-12 text-kumo-subtle text-sm">
+                <div className="flex flex-col items-center justify-center gap-1.5">
+                    <IconBomb stroke={2} className="size-7 opacity-50" />
+                    <p className="font-semibold text-[14px]">
+                        Whoa there, cowboy! That's a lot of data
+                    </p>
+                    <p className="max-w-sm text-pretty text-center text-sm opacity-80">
+                        Charts are available for selections of up to 365 days.
+                        If you want the stats, you'll need to narrow your
+                        search.
+                    </p>
+                </div>
             </p>
         );
+
     return (
         <Section>
             {sectionHeader}
+
             <SectionContent>
                 {flow && query.error && (
                     <FlowLoadState
@@ -41,6 +54,7 @@ export function TransactionInsights({
                         retry={() => void query.refetch()}
                     />
                 )}
+
                 {!flow ? (
                     <FlowLoadState
                         error={query.error}
@@ -60,11 +74,11 @@ export function TransactionInsights({
                         key={JSON.stringify(filters)}
                     >
                         <FlowTotals flow={flow} />
+
                         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
                             <FlowTrend flow={flow} />
                             <FlowSpending flow={flow} />
                         </div>
-                        <FlowCoverage flow={flow} />
                     </div>
                 )}
             </SectionContent>

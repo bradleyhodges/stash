@@ -1,5 +1,6 @@
 "use client";
 
+import dayjs from "@repo/dayjs";
 import {
     createContext,
     type ReactNode,
@@ -41,6 +42,22 @@ const FALLBACK: TimeZoneContextValue = {
     canonicalZone: CANONICAL_ZONE,
     locale: DEFAULT_LOCALE,
     resolved: false,
+};
+
+export const getTimeZoneOffset = (timeZone: string) => {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        timeZoneName: "longOffset",
+    });
+
+    const offsetPart = formatter
+        .formatToParts(new Date())
+        .find((part) => part.type === "timeZoneName");
+
+    if (!offsetPart) return "Z";
+
+    const offset = offsetPart.value.replace("GMT", "");
+    return offset || "Z";
 };
 
 const TimeZoneContext = createContext<TimeZoneContextValue>(FALLBACK);

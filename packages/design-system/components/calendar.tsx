@@ -1,4 +1,9 @@
 "use client";
+import {
+    IconChevronDown,
+    IconChevronLeft,
+    IconChevronRight,
+} from "@tabler/icons-react";
 import type { ComponentProps } from "react";
 import { DayButton, type RootProps } from "react-day-picker";
 import { cn } from "../lib/utils";
@@ -21,13 +26,96 @@ export function Calendar({
         <BaseCalendar
             {...props}
             classNames={{
-                range_start: "relative rounded-l-(--cell-radius) bg-muted",
-                range_end: "relative rounded-r-(--cell-radius) bg-muted",
+                button_previous: cn(
+                    "inline-flex size-9 items-center justify-center gap-2 whitespace-nowrap rounded-md p-0 font-medium text-muted-foreground/80 text-sm outline-none transition-all hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                    classNames?.button_previous,
+                ),
+                button_next: cn(
+                    "inline-flex size-9 items-center justify-center gap-2 whitespace-nowrap rounded-md p-0 font-medium text-muted-foreground/80 text-sm outline-none transition-all hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                    classNames?.button_next,
+                ),
+                caption_label: cn(
+                    "flex cursor-pointer flex-row items-center justify-center gap-1 font-medium text-sm",
+                    classNames?.caption_label,
+                ),
+                day: cn("group size-9 px-0 py-px text-sm", classNames?.day),
+                day_button: cn(
+                    "relative flex size-9 items-center justify-center whitespace-nowrap rounded-md p-0 text-foreground outline-none hover:not-in-data-selected:bg-accent hover:not-in-data-selected:text-foreground focus-visible:z-10 focus-visible:ring-[3px] focus-visible:ring-ring/50 group-[.range-middle]:rounded-none group-[.range-end:not(.range-start)]:rounded-s-none group-[.range-start:not(.range-end)]:rounded-e-none group-[[data-selected]:not(.range-middle)]:duration-150 group-data-selected:group-data-outside:text-primary-foreground group-data-disabled:pointer-events-none group-data-selected:bg-primary group-data-disabled:text-foreground/30 group-data-outside:text-foreground/30 group-data-selected:text-primary-foreground group-data-disabled:line-through group-[.range-middle]:group-data-selected:bg-accent group-[.range-middle]:group-data-selected:text-foreground group-[[data-selected]:not(.range-middle)]:[transition-property:color,background-color,border-radius,box-shadow]",
+                    classNames?.day_button,
+                ),
+                hidden: cn("invisible", classNames?.hidden),
+                month: cn("w-full", classNames?.month),
+                month_caption: cn(
+                    "relative z-20 mx-10 mb-1 flex h-9 items-center justify-center",
+                    classNames?.month_caption,
+                ),
+                months: cn(
+                    "relative flex flex-col gap-4 sm:flex-row",
+                    classNames?.months,
+                ),
+                nav: cn(
+                    "absolute top-0 z-10 flex w-full justify-between",
+                    classNames?.nav,
+                ),
+                outside: cn(
+                    "text-muted-foreground data-selected:bg-accent/50 data-selected:text-muted-foreground",
+                    classNames?.outside,
+                ),
+                range_middle: cn("range-middle", classNames?.range_middle),
+                range_start: cn(
+                    "range-start relative rounded-l-(--cell-radius)! bg-muted",
+                    classNames?.range_start,
+                ),
+                range_end: cn(
+                    "range-end relative rounded-r-(--cell-radius)! bg-muted",
+                    classNames?.range_end,
+                ),
+                today: cn(
+                    "*:after:pointer-events-none *:after:absolute *:after:start-1/2 *:after:bottom-1 *:after:z-10 *:after:size-[3px] *:after:-translate-x-1/2 *:after:rounded-full *:after:bg-primary *:after:transition-colors [&[data-disabled]>*]:after:bg-foreground/30 [&[data-selected]:not(.range-middle)>*]:after:bg-background",
+                    classNames?.today,
+                ),
+                week_number: cn(
+                    "size-9 p-0 font-medium text-muted-foreground/80 text-xs",
+                    classNames?.week_number,
+                ),
+                weekday: cn(
+                    "w-9 p-0 font-semibold text-muted-foreground/80 text-xs",
+                    classNames?.weekday,
+                ),
                 ...classNames,
             }}
             components={{
                 Root: CalendarRoot,
                 DayButton: CalendarDayButton,
+                Chevron: ({ className, orientation, ...props }) => {
+                    if (orientation === "left") {
+                        return (
+                            <IconChevronLeft
+                                stroke={2}
+                                className={cn("size-4 fill-none!", className)}
+                                {...props}
+                            />
+                        );
+                    }
+
+                    if (orientation === "right") {
+                        return (
+                            <IconChevronRight
+                                stroke={2}
+                                className={cn("size-4 fill-none!", className)}
+                                {...props}
+                            />
+                        );
+                    }
+
+                    return (
+                        <IconChevronDown
+                            stroke={2}
+                            className={cn("size-4 fill-none!", className)}
+                            {...props}
+                        />
+                    );
+                },
                 ...components,
             }}
         />
