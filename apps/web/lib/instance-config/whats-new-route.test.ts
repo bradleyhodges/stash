@@ -86,8 +86,5 @@ it("reports failures without exposing database details", async () => {
         expect(response.status).toBe(503);
         expect(await response.text()).not.toContain("secret");
     }
-    expect(mocks.report).toHaveBeenCalledWith(
-            "whats_new",
-            expect.anything(),
-        );
+    expect(mocks.report).toHaveBeenCalledWith("whats_new", expect.anything());
 });

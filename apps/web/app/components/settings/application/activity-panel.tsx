@@ -5,11 +5,7 @@ import type { AdminSettingsState } from "@repo/notifications/store";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import styles from "../../wealth/shared/workspace-motion.module.css";
 import { DeliveryHistory } from "../shared/delivery-history";
-import {
-    ConfigSectionContent,
-    ConfigSectionFields,
-    ConfigSubsectionHeader,
-} from "./config-section";
+import { ConfigSubsectionHeader } from "./config-section";
 import type { ApplicationSections } from "./sections";
 
 export function ActivityPanel({

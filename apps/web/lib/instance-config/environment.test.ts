@@ -72,7 +72,7 @@ it("does not expose internal errors", async () => {
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("private details");
     expect(mocks.report).toHaveBeenCalledWith(
-            "instance_environment",
-            expect.anything(),
-        );
+        "instance_environment",
+        expect.anything(),
+    );
 });

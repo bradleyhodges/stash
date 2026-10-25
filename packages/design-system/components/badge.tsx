@@ -14,6 +14,8 @@ export function Badge({
             className={cn(
                 badgeVariants({ variant }),
                 variant === "destructive" && "text-red-700!",
+                variant === "outline" &&
+                    "border border-kumo-line bg-white! dark:bg-slate-900!",
                 className,
             )}
             {...props}

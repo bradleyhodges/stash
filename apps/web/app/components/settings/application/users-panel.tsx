@@ -1,9 +1,18 @@
+import { Badge } from "@repo/design-system/components/badge";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from "@repo/design-system/components/tooltip";
+import { cn } from "@repo/design-system/lib/utils";
 import type { AdminSettingsState } from "@repo/notifications/store";
+import { IconCrownFilled, IconDeviceFloppy } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { SelectField } from "../../wealth/forms/select-field";
-import { Section, SectionContent } from "../../wealth/shared/section";
+import styles from "../../wealth/shared/workspace-motion.module.css";
 import type { SettingsAction } from "../shared/use-settings-action";
+import { ConfigSubsectionHeader } from "./config-section";
 
 export function UsersPanel({
     state,
@@ -25,117 +34,181 @@ export function UsersPanel({
     heading: ReactNode;
 }) {
     return (
-        <Section>
-            {heading}
-            <SectionContent>
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-150 text-left text-sm">
-                        <thead>
-                            <tr className="text-kumo-subtle text-sm">
-                                <th className="pb-3">Person</th>
-                                <th className="pb-3">Role</th>
-                                <th className="pb-3 text-right">Action</th>
-                            </tr>
-                        </thead>
+        <div
+            className={cn("mt-0! space-y-4 p-0!", styles.section)}
+            data-slot="panel"
+        >
+            <ConfigSubsectionHeader title="People and permissions" />
 
-                        <tbody>
-                            {state.users.map((user) => (
-                                <tr
-                                    key={user.id}
-                                    className="border-kumo-line border-t"
-                                >
-                                    <td className="py-4">
-                                        <strong className="font-medium">
-                                            {user.name ?? user.username}
-                                        </strong>
+            <ol
+                data-slot="table"
+                aria-label="Application log entries"
+                className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                style={
+                    {
+                        "--cols-wide":
+                            "minmax(260px,50%) minmax(260px,50%) minmax(140px,30%) minmax(100px,180px)",
+                        "--row-h": "3rem",
+                        "--cols-narrow": "minmax(0,1fr) auto",
+                    } as React.CSSProperties
+                }
+            >
+                <li
+                    data-slot="header"
+                    className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6"
+                >
+                    <span>User</span>
+                    <span className="hidden lg:block">Email</span>
+                    <span>Role</span>
+                    <span className="text-right">Action</span>
+                </li>
+
+                <div className="w-full divide-y divide-kumo-line rounded-lg border-kumo-line border-t bg-accent text-sm">
+                    {state.users.map((user) => (
+                        <li
+                            key={user.id}
+                            className="relative isolate grid min-h-(--row-h,3rem) w-full scroll-mt-6 grid-cols-(--cols) items-center gap-2 bg-white px-4 py-2 text-base transition-colors xl:gap-6"
+                        >
+                            <span>
+                                <strong className="font-medium">
+                                    {user.name ?? user.username}
+                                </strong>
+                                {user.isCurrentUser && (
+                                    <Badge variant="outline" className="ml-2">
+                                        <IconCrownFilled
+                                            stroke={2}
+                                            className="text-yellow-600 dark:text-yellow-500"
+                                        />
+                                        You
+                                    </Badge>
+                                )}
+                            </span>
+
+                            <span className="hidden text-kumo-subtle text-sm lg:block">
+                                {user.email}
+                            </span>
+
+                            <span>
+                                {user.isCurrentUser ? (
+                                    (roles[user.id] ?? user.role) ===
+                                    "admin" ? (
+                                        "Admin"
+                                    ) : (
+                                        "User"
+                                    )
+                                ) : (
+                                    <Tooltip>
+                                        <TooltipTrigger delay={0}>
+                                            <SelectField
+                                                showLabel={false}
+                                                label={`Role for ${user.username}`}
+                                                value={
+                                                    roles[user.id] ?? user.role
+                                                }
+                                                disabled={user.isCurrentUser}
+                                                onValueChange={(value) => {
+                                                    if (
+                                                        value === "admin" ||
+                                                        value === "user"
+                                                    )
+                                                        onRoleChange(
+                                                            user.id,
+                                                            value,
+                                                        );
+                                                }}
+                                            >
+                                                <option value="user">
+                                                    User
+                                                </option>
+                                                <option value="admin">
+                                                    Admin
+                                                </option>
+                                            </SelectField>
+                                        </TooltipTrigger>
+
                                         {user.isCurrentUser && (
-                                            <span className="ml-2 text-kumo-subtle text-xs">
-                                                (you)
-                                            </span>
+                                            <TooltipContent className="px-2 py-1 text-xs">
+                                                You cannot update your own role
+                                            </TooltipContent>
                                         )}
-                                        <p className="mt-1 text-kumo-subtle text-sm">
-                                            {user.email}
-                                        </p>
-                                    </td>
+                                    </Tooltip>
+                                )}
+                            </span>
 
-                                    <td className="w-44 py-4">
-                                        <SelectField
-                                            label={`Role for ${user.username}`}
-                                            value={roles[user.id] ?? user.role}
-                                            // Self-demotion would lock this administrator out of settings.
-                                            disabled={user.isCurrentUser}
-                                            hint={
-                                                user.isCurrentUser
-                                                    ? "Another administrator must change your role"
-                                                    : undefined
-                                            }
-                                            onValueChange={(value) => {
-                                                if (
-                                                    value === "admin" ||
-                                                    value === "user"
-                                                )
-                                                    onRoleChange(
-                                                        user.id,
-                                                        value,
-                                                    );
-                                            }}
+                            <span className="flex flex-row items-center justify-end gap-2 text-right">
+                                {!user.isCurrentUser && (
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            delay={user.isCurrentUser ? 0 : 400}
                                         >
-                                            <option value="user">User</option>
-                                            <option value="admin">Admin</option>
-                                        </SelectField>
-                                    </td>
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                disabled={
+                                                    busy ||
+                                                    user.isCurrentUser ||
+                                                    !roles[user.id] ||
+                                                    roles[user.id] === user.role
+                                                }
+                                                onClick={() =>
+                                                    action(
+                                                        {
+                                                            action: "role",
+                                                            userId: user.id,
+                                                            role: roles[
+                                                                user.id
+                                                            ],
+                                                        },
+                                                        "Role updated.",
+                                                    )
+                                                }
+                                            >
+                                                <IconDeviceFloppy
+                                                    className="size-4"
+                                                    stroke={2}
+                                                />
+                                            </Button>
+                                        </TooltipTrigger>
 
-                                    <td className="py-4 text-right">
-                                        <Button
-                                            type="button"
-                                            variant="secondary"
-                                            disabled={
-                                                busy ||
-                                                user.isCurrentUser ||
-                                                !roles[user.id] ||
-                                                roles[user.id] === user.role
-                                            }
-                                            onClick={() =>
-                                                action(
-                                                    {
-                                                        action: "role",
-                                                        userId: user.id,
-                                                        role: roles[user.id],
-                                                    },
-                                                    "Role updated.",
-                                                )
-                                            }
-                                        >
-                                            Update role
-                                        </Button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                                        <TooltipContent className="px-2 py-1 text-xs">
+                                            {user.isCurrentUser
+                                                ? "You cannot update your own role"
+                                                : "Update role"}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                )}
+                            </span>
+                        </li>
+                    ))}
                 </div>
-                <div className="flex items-center justify-between text-kumo-subtle text-sm">
-                    <span>
-                        {state.userCount} people · Page {page}
-                    </span>
-                    <div className="flex gap-2">
-                        <Button
-                            variant="ghost"
-                            disabled={page === 1}
-                            onClick={() => onPage(page - 1)}
-                        >
-                            Previous
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            disabled={page * 50 >= state.userCount}
-                            onClick={() => onPage(page + 1)}
-                        >
-                            Next
-                        </Button>
-                    </div>
+            </ol>
+
+            <div className="mt-4 flex items-center justify-between text-kumo-subtle text-sm">
+                <span>
+                    {state.userCount}{" "}
+                    {state.userCount === 1 ? "person" : "people"}
+                </span>
+
+                <div className="flex flex-row items-center justify-end gap-2">
+                    <span className="mr-3 font-medium">Page {page}</span>
+
+                    <Button
+                        variant="secondary"
+                        disabled={page === 1}
+                        onClick={() => onPage(page - 1)}
+                    >
+                        Previous
+                    </Button>
+
+                    <Button
+                        variant="secondary"
+                        disabled={page * 50 >= state.userCount}
+                        onClick={() => onPage(page + 1)}
+                    >
+                        Next
+                    </Button>
                 </div>
-            </SectionContent>
-        </Section>
+            </div>
+        </div>
     );
 }
