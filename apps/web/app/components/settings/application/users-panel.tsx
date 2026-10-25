@@ -37,6 +37,7 @@ export function UsersPanel({
                                 <th className="pb-3 text-right">Action</th>
                             </tr>
                         </thead>
+
                         <tbody>
                             {state.users.map((user) => (
                                 <tr
@@ -47,14 +48,27 @@ export function UsersPanel({
                                         <strong className="font-medium">
                                             {user.name ?? user.username}
                                         </strong>
+                                        {user.isCurrentUser && (
+                                            <span className="ml-2 text-kumo-subtle text-xs">
+                                                (you)
+                                            </span>
+                                        )}
                                         <p className="mt-1 text-kumo-subtle text-sm">
                                             {user.email}
                                         </p>
                                     </td>
+
                                     <td className="w-44 py-4">
                                         <SelectField
                                             label={`Role for ${user.username}`}
                                             value={roles[user.id] ?? user.role}
+                                            // Self-demotion would lock this administrator out of settings.
+                                            disabled={user.isCurrentUser}
+                                            hint={
+                                                user.isCurrentUser
+                                                    ? "Another administrator must change your role"
+                                                    : undefined
+                                            }
                                             onValueChange={(value) => {
                                                 if (
                                                     value === "admin" ||
@@ -70,12 +84,14 @@ export function UsersPanel({
                                             <option value="admin">Admin</option>
                                         </SelectField>
                                     </td>
+
                                     <td className="py-4 text-right">
                                         <Button
                                             type="button"
                                             variant="secondary"
                                             disabled={
                                                 busy ||
+                                                user.isCurrentUser ||
                                                 !roles[user.id] ||
                                                 roles[user.id] === user.role
                                             }

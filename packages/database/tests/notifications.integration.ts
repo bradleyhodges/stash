@@ -77,14 +77,24 @@ async function main() {
                             userId: user,
                             role: "user",
                         }),
-                    /Keep at least one administrator/,
+                    /cannot remove your own administrator role/,
                 );
                 await adminInTransaction(sql, user, {
                     action: "role",
                     userId: other,
                     role: "admin",
                 });
-                await adminInTransaction(sql, user, {
+                // Another administrator exists, but self-demotion is still refused.
+                await assert.rejects(
+                    () =>
+                        adminInTransaction(sql, user, {
+                            action: "role",
+                            userId: user,
+                            role: "user",
+                        }),
+                    /cannot remove your own administrator role/,
+                );
+                await adminInTransaction(sql, other, {
                     action: "role",
                     userId: user,
                     role: "user",
