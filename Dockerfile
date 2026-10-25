@@ -20,6 +20,23 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN cd apps/web && STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000 AUTH_SECRET=build-only-not-a-deployment-secret-000000 DATABASE_URL=postgresql://build:build@127.0.0.1:1/build node node_modules/next/dist/bin/next build
 RUN cd apps/api && STASH_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000 AUTH_SECRET=build-only-not-a-deployment-secret-000000 DATABASE_URL=postgresql://build:build@127.0.0.1:1/build node node_modules/next/dist/bin/next build
 
+# Version info comes last: APP_COMMIT changes every build, and every instruction after it misses the cache
+ARG APP_VERSION=0.0.0
+ARG APP_TAG=
+ARG APP_COMMIT=
+ARG APP_BUILD_DATE=
+ARG CACHE_BUST
+
+# Write build info to JSON file - can't be overridden by compose ENV vars
+RUN echo "Build: ${APP_VERSION} (${APP_COMMIT}) - ${CACHE_BUST:-nocache}" && \
+    printf '{"version":"%s","tag":"%s","commit":"%s","buildDate":"%s"}\n' \
+      "${APP_VERSION}" "${APP_TAG}" "${APP_COMMIT}" "${APP_BUILD_DATE}" > /app/.build-info.json
+
+ENV APP_VERSION=${APP_VERSION}
+ENV APP_TAG=${APP_TAG}
+ENV APP_COMMIT=${APP_COMMIT}
+ENV APP_BUILD_DATE=${APP_BUILD_DATE}
+
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

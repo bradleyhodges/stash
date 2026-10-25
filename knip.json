@@ -27,6 +27,15 @@
             "enumMembers",
             "namespaceMembers"
         ],
+        "apps/server/src/{constants,lib,utils}/**": [
+            "exports",
+            "nsExports",
+            "types",
+            "nsTypes",
+            "enumMembers",
+            "namespaceMembers"
+        ],
+        "apps/server/src/{serverState.ts,index.ts}": ["exports", "nsExports"],
         "packages/design-system/**": ["dependencies"]
     },
     "ignoreDependencies": [

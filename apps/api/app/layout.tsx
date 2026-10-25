@@ -6,7 +6,7 @@ type RootLayoutProperties = {
 };
 
 export const metadata: Metadata = {
-    metadataBase: new URL("http://localhost:7588"),
+    metadataBase: new URL("http://localhost:6352"),
 };
 
 const RootLayout = ({ children }: RootLayoutProperties) => (
