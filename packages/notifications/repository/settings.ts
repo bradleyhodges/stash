@@ -43,6 +43,12 @@ export async function adminInTransaction(
         ).length
     )
         throw new NotificationError("Administrator access required", 403);
+    // Self-demotion would lock the acting administrator out of these settings.
+    if (change.userId === actor && change.role !== "admin")
+        throw new NotificationError(
+            "You cannot remove your own administrator role. Ask another administrator to change it",
+            409,
+        );
     if (
         (
             await sql`select id from stash.application_audit where actor=${actor} and created_at>now()-interval '1 minute' limit 30`

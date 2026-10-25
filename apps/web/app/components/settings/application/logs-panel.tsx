@@ -159,7 +159,7 @@ export function LogsPanel() {
                             style={
                                 {
                                     "--cols-wide":
-                                        "minmax(220px,1.8fr) 100px minmax(260px,100%)",
+                                        "minmax(220px,1.8fr) 100px minmax(80px,120px) minmax(260px,100%)",
                                     "--row-h": "3rem",
                                     "--cols-narrow": "minmax(0,1fr) auto",
                                 } as React.CSSProperties
@@ -171,6 +171,9 @@ export function LogsPanel() {
                             >
                                 <span>Timestamp</span>
                                 <span>Level</span>
+                                <span className="hidden lg:block">
+                                    Operation
+                                </span>
                                 <span>Message</span>
                             </li>
 
@@ -230,10 +233,10 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                 ease: "easeInOut",
             }}
         >
-            <Collapsible>
+            <Collapsible className="group">
                 <CollapsibleTrigger
                     className={cn(
-                        "group relative isolate grid min-h-(--row-h,3rem) w-full scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 font-mono text-xs transition-colors xl:gap-6",
+                        "relative isolate grid min-h-(--row-h,3rem) w-full scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 font-mono text-xs transition-colors hover:bg-accent/60 xl:gap-6",
                         font.GeistMono.className,
                     )}
                 >
@@ -250,15 +253,14 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                         <LogEntryLevelBadge level={entry.level} />
                     </span>
 
-                    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-normal">
-                        <span>{entry.message}</span>
-                        {entry.details.operation && (
-                            <span className="text-kumo-subtle">
-                                {entry.details.operation}
-                            </span>
-                        )}
+                    <span className="hidden items-center gap-1 text-left font-normal leading-none lg:block">
+                        {entry.details.operation}
+                    </span>
+
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-4 truncate text-ellipsis font-normal">
+                        <span className="flex-inline">{entry.message}</span>
                         {entry.details.error && (
-                            <span className="w-full truncate text-left text-kumo-danger">
+                            <span className="flex-inline truncate text-left text-kumo-danger opacity-50 transition-opacity group-hover:opacity-100 group-data-open:opacity-100">
                                 {entry.details.error.name}:{" "}
                                 {entry.details.error.message}
                             </span>
@@ -266,27 +268,40 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                     </div>
                 </CollapsibleTrigger>
 
-                <CollapsibleContent className="p-1">
-                    <CodeBlock>
-                        <CodeBlockActions>
-                            <CodeBlockDownloadButton value={output} />
-                            <CodeBlockCopyButton value={output} />
-                        </CodeBlockActions>
+                <AnimatePresence>
+                    <CollapsibleContent className="p-1">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95, height: 0 }}
+                            animate={{ opacity: 1, scale: 1, height: "auto" }}
+                            exit={{ opacity: 0, scale: 0.95, height: 0 }}
+                            transition={{
+                                duration: 0.2,
+                                ease: "easeInOut",
+                            }}
+                            className="origin-top"
+                        >
+                            <CodeBlock>
+                                <CodeBlockActions>
+                                    <CodeBlockDownloadButton value={output} />
+                                    <CodeBlockCopyButton value={output} />
+                                </CodeBlockActions>
 
-                        <CodeBlockContent lineNumbers>
-                            {lines.map((line, index) => (
-                                <CodeBlockLine
-                                    key={
-                                        // biome-ignore lint/suspicious/noArrayIndexKey: The index is the line number, so this is a safe and reliable key
-                                        index
-                                    }
-                                >
-                                    {line}
-                                </CodeBlockLine>
-                            ))}
-                        </CodeBlockContent>
-                    </CodeBlock>
-                </CollapsibleContent>
+                                <CodeBlockContent lineNumbers>
+                                    {lines.map((line, index) => (
+                                        <CodeBlockLine
+                                            key={
+                                                // biome-ignore lint/suspicious/noArrayIndexKey: The index is the line number, so this is a safe and reliable key
+                                                index
+                                            }
+                                        >
+                                            {line}
+                                        </CodeBlockLine>
+                                    ))}
+                                </CodeBlockContent>
+                            </CodeBlock>
+                        </motion.div>
+                    </CollapsibleContent>
+                </AnimatePresence>
             </Collapsible>
         </motion.li>
     );

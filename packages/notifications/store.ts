@@ -242,6 +242,7 @@ export async function readAdminSettings(userId: string, page = 1) {
         encryptionReady: encryptionReady(),
         users: people.map((u) => ({
             ...u,
+            isCurrentUser: u.id === userId,
             role: (roles ?? []).some(
                 (r) => r.user === u.id && r.role === "admin",
             )
