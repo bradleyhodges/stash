@@ -1,50 +1,96 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
-import { Timestamp } from "@repo/design-system/components/time";
+import { Badge } from "@repo/design-system/components/badge";
 import {
-    Section,
-    SectionContent,
-    SectionHeader,
-} from "../../wealth/shared/section";
-import { SectionHeading } from "../shared/section-heading";
+    CodeBlock,
+    CodeBlockActions,
+    CodeBlockContent,
+    CodeBlockCopyButton,
+    CodeBlockDownloadButton,
+    CodeBlockLine,
+} from "@repo/design-system/components/code-block";
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@repo/design-system/components/collapsible";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { ScrollArea } from "@repo/design-system/components/scroll-area";
+import { Spinner } from "@repo/design-system/components/spinner";
+import { Timestamp } from "@repo/design-system/components/time";
+import { font } from "@repo/design-system/fonts";
+import { useHighlightedCode } from "@repo/design-system/hooks/use-highlighted-code";
+import { cn } from "@repo/design-system/lib/utils";
+import type { ApplicationLogEntry } from "@repo/observability/log-record";
+import {
+    IconAlertTriangle,
+    IconPlayerPauseFilled,
+    IconPlayerPlayFilled,
+    IconRefresh,
+} from "@tabler/icons-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useMemo } from "react";
+import styles from "../../wealth/shared/workspace-motion.module.css";
+import { ConfigSectionContent, ConfigSubsectionHeader } from "./config-section";
 import { useApplicationLogs } from "./use-application-logs";
-
-const levels = {
-    error: "Error",
-    warn: "Warning",
-    info: "Info",
-    debug: "Debug",
-} as const;
 
 export function LogsPanel() {
     const logs = useApplicationLogs();
 
-    return (
-        <Section>
-            <SectionHeader>
-                <SectionHeading
-                    label="Application logs"
-                    explanation="Server events from the application log file. New entries appear automatically while this tab is open."
-                >
-                    Application logs
-                </SectionHeading>
-            </SectionHeader>
+    const logsReady = useMemo(
+        () => logs.status === "empty" || logs.status === "ready",
+        [logs.status],
+    );
 
-            <SectionContent>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p role="status" className="text-kumo-subtle text-sm">
-                        {logs.paused
-                            ? "Updates paused"
-                            : logs.status === "loading"
-                              ? "Loading logs…"
-                              : logs.status === "ready" ||
-                                  logs.status === "empty"
-                                ? "Following new entries"
-                                : logs.status === "unavailable"
-                                  ? "Log storage unavailable"
-                                  : logs.message}
+    return (
+        <div
+            className={cn("mt-0! space-y-4 p-0!", styles.section)}
+            data-slot="panel"
+        >
+            <ConfigSubsectionHeader title="Application logs" />
+
+            <ConfigSectionContent>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+                    <p role="status" className="text-kumo-subtle text-xs">
+                        {logs.paused ? (
+                            "Updates paused"
+                        ) : logs.status === "reconnecting" ? (
+                            <div className="flex flex-row items-center gap-2 rounded-full border border-kumo-line px-2 py-1 text-xs leading-none">
+                                <div className="relative h-1 w-6 overflow-hidden rounded-full bg-gray-100 shadow-inner dark:bg-gray-800">
+                                    <div
+                                        className="absolute h-full animate-stretch-bounce rounded-full bg-primary"
+                                        style={{ width: "20px" }}
+                                    />
+                                </div>
+                                <span>Connection lost. Reconnecting…</span>
+                            </div>
+                        ) : logs.status === "loading" ? (
+                            <div className="flex flex-row items-center gap-2">
+                                <Spinner className="size-4" />
+                                <span>Loading logs…</span>
+                            </div>
+                        ) : logsReady ? (
+                            <div className="flex flex-row items-center gap-2">
+                                <span className="relative flex size-2">
+                                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-green-600 opacity-75"></span>
+                                    <span className="relative inline-flex size-full rounded-full bg-green-500"></span>
+                                </span>
+
+                                <span>Streaming logs live</span>
+                            </div>
+                        ) : logs.status === "unavailable" ? (
+                            <div className="flex flex-row items-center gap-2">
+                                <IconAlertTriangle
+                                    stroke={2}
+                                    className="size-4 text-amber-600"
+                                />
+                                <span>Log storage unavailable</span>
+                            </div>
+                        ) : (
+                            logs.message
+                        )}
                     </p>
+
                     <div className="flex gap-2">
                         {logs.status === "reconnecting" ||
                         logs.status === "unavailable" ? (
@@ -53,18 +99,32 @@ export function LogsPanel() {
                                 variant="secondary"
                                 onClick={logs.retry}
                             >
-                                Try again
+                                <IconRefresh stroke={2} className="size-4" />
+                                Refresh
                             </Button>
                         ) : null}
+
                         {logs.status !== "denied" && (
                             <Button
                                 type="button"
                                 variant="secondary"
                                 onClick={() => logs.setPaused(!logs.paused)}
+                                disabled={
+                                    logs.status === "reconnecting" ||
+                                    logs.status === "unavailable"
+                                }
                             >
-                                {logs.paused
-                                    ? "Resume updates"
-                                    : "Pause updates"}
+                                {logs.paused ? (
+                                    <>
+                                        <IconPlayerPlayFilled className="size-4" />
+                                        Follow live
+                                    </>
+                                ) : (
+                                    <>
+                                        <IconPlayerPauseFilled className="size-4" />
+                                        Pause updates
+                                    </>
+                                )}
                             </Button>
                         )}
                     </div>
@@ -84,54 +144,201 @@ export function LogsPanel() {
                     </p>
                 )}
 
-                {!logs.entries.length &&
-                    (logs.status === "empty" || logs.status === "ready") && (
-                        <p className="py-6 text-kumo-subtle text-sm">
-                            No server events have been recorded yet.
-                        </p>
-                    )}
+                {!logs.entries.length && logsReady && (
+                    <p className="py-6 text-kumo-subtle text-sm">
+                        No server events have been recorded yet.
+                    </p>
+                )}
 
                 {logs.entries.length > 0 && (
-                    <>
-                        <p className="text-kumo-subtle text-sm tabular-nums">
-                            Showing the latest {logs.entries.length} entries, up
-                            to 500. Newest first.
-                        </p>
+                    <ScrollArea>
                         <ol
+                            data-slot="table"
                             aria-label="Application log entries"
-                            className="max-h-144 divide-y divide-kumo-line overflow-y-auto rounded-lg border border-kumo-line px-4"
+                            className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                            style={
+                                {
+                                    "--cols-wide":
+                                        "minmax(220px,1.8fr) 100px minmax(260px,100%)",
+                                    "--row-h": "3rem",
+                                    "--cols-narrow": "minmax(0,1fr) auto",
+                                } as React.CSSProperties
+                            }
                         >
-                            {[...logs.entries].reverse().map((entry) => (
-                                <li
-                                    key={entry.id}
-                                    className="space-y-1 py-3 text-sm"
-                                >
-                                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                                        <span className="font-medium">
-                                            {entry.message}
-                                        </span>
-                                        <Timestamp
-                                            value={entry.timestamp}
-                                            preset="dateTimeSeconds"
-                                            tooltip={false}
-                                            className="text-kumo-subtle tabular-nums"
-                                        />
-                                    </div>
-                                    <p className="wrap-break-word text-kumo-subtle">
-                                        {levels[entry.level]}
-                                        {Object.entries(entry.details)
-                                            .map(
-                                                ([key, value]) =>
-                                                    ` · ${key}: ${value}`,
-                                            )
-                                            .join("")}
-                                    </p>
-                                </li>
-                            ))}
+                            <li
+                                data-slot="header"
+                                className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-kumo-subtle text-sm xl:gap-6"
+                            >
+                                <span>Timestamp</span>
+                                <span>Level</span>
+                                <span>Message</span>
+                            </li>
+
+                            <div className="w-full divide-y divide-kumo-line rounded-lg border-kumo-line border-t bg-accent text-sm">
+                                <AnimatePresence>
+                                    {logsReady && !logs.paused && (
+                                        <motion.li
+                                            initial={{ opacity: 0, height: 0 }}
+                                            animate={{
+                                                opacity: 1,
+                                                height: "2.5rem",
+                                            }}
+                                            exit={{ opacity: 0, height: 0 }}
+                                            transition={{
+                                                duration: 0.2,
+                                                ease: "easeInOut",
+                                            }}
+                                            className="flex flex-row items-center justify-center gap-2 space-y-1 bg-accent/10 px-4 py-3 text-xs"
+                                        >
+                                            <Spinner className="size-4 text-gray-400" />
+                                            <span className="text-gray-600 leading-none">
+                                                Waiting for new log entries…
+                                            </span>
+                                        </motion.li>
+                                    )}
+
+                                    {[...logs.entries]
+                                        .reverse()
+                                        .map((entry) => (
+                                            <LogEntryRow
+                                                key={entry.id}
+                                                entry={entry}
+                                            />
+                                        ))}
+                                </AnimatePresence>
+                            </div>
                         </ol>
-                    </>
+                    </ScrollArea>
                 )}
-            </SectionContent>
-        </Section>
+            </ConfigSectionContent>
+        </div>
+    );
+}
+
+function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
+    const lines = useHighlightedCode(JSON.stringify(entry, null, 2), "json");
+    const output = useMemo(() => JSON.stringify(entry, null, 4), [entry]);
+
+    return (
+        <motion.li
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="w-full bg-white dark:bg-slate-900"
+            transition={{
+                duration: 0.2,
+                ease: "easeInOut",
+            }}
+        >
+            <Collapsible>
+                <CollapsibleTrigger
+                    className={cn(
+                        "group relative isolate grid min-h-(--row-h,3rem) w-full scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 font-mono text-xs transition-colors xl:gap-6",
+                        font.GeistMono.className,
+                    )}
+                >
+                    <span className="flex items-center gap-1 font-medium leading-none">
+                        <Timestamp
+                            value={entry.timestamp}
+                            preset="dateTimeSeconds"
+                            showZone={false}
+                            className="text-kumo-subtle tabular-nums"
+                        />
+                    </span>
+
+                    <span className="flex items-center gap-1 font-medium leading-none">
+                        <LogEntryLevelBadge level={entry.level} />
+                    </span>
+
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-normal">
+                        <span>{entry.message}</span>
+                    </div>
+                </CollapsibleTrigger>
+
+                <CollapsibleContent className="p-1">
+                    <CodeBlock>
+                        <CodeBlockActions>
+                            <CodeBlockDownloadButton value={output} />
+                            <CodeBlockCopyButton value={output} />
+                        </CodeBlockActions>
+
+                        <CodeBlockContent lineNumbers>
+                            {lines.map((line, index) => (
+                                <CodeBlockLine
+                                    key={
+                                        // biome-ignore lint/suspicious/noArrayIndexKey: The index is the line number, so this is a safe and reliable key
+                                        index
+                                    }
+                                >
+                                    {line}
+                                </CodeBlockLine>
+                            ))}
+                        </CodeBlockContent>
+                    </CodeBlock>
+                </CollapsibleContent>
+            </Collapsible>
+        </motion.li>
+    );
+}
+
+function LogEntryLevelBadge({
+    level,
+}: {
+    level: ApplicationLogEntry["level"];
+}) {
+    const className = cn(
+        "rounded-sm border font-normal text-[11px]!",
+        font.inter.className,
+    );
+
+    if (level === "error") {
+        return (
+            <Badge
+                variant="destructive"
+                className={cn(className, "border-red-200 dark:border-red-800")}
+            >
+                {level}
+            </Badge>
+        );
+    }
+
+    if (level === "warn") {
+        return (
+            <Badge
+                className={cn(
+                    className,
+                    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
+                )}
+            >
+                {level}
+            </Badge>
+        );
+    }
+
+    if (level === "info") {
+        return (
+            <Badge
+                className={cn(
+                    className,
+                    "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300",
+                )}
+            >
+                {level}
+            </Badge>
+        );
+    }
+
+    if (level === "debug") {
+        return (
+            <Badge variant="secondary" className={className}>
+                {level}
+            </Badge>
+        );
+    }
+
+    return (
+        <Badge variant="outline" className={className}>
+            {level}
+        </Badge>
     );
 }

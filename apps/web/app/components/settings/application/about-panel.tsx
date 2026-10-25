@@ -1,6 +1,8 @@
 import type { InstanceConfigState } from "@repo/database/instance-config";
+import { cn } from "@repo/design-system/lib/utils";
 import Link from "@/lib/link";
 import { FieldLayout } from "../../wealth/forms/field-layout";
+import styles from "../../wealth/shared/workspace-motion.module.css";
 import { AboutReleases } from "./about-releases";
 import { AboutVars } from "./about-vars";
 import {
@@ -9,11 +11,13 @@ import {
     ConfigSubsectionHeader,
 } from "./config-section";
 import { VersionStatus } from "./version-status";
-import { WhatsNewReopen } from "./whats-new/reopen";
 
 export function AboutPanel({ config }: { config: InstanceConfigState }) {
     return (
-        <>
+        <div
+            className={cn("mt-0! space-y-4 p-0!", styles.section)}
+            data-slot="panel"
+        >
             <ConfigSubsectionHeader title="About Stash" />
 
             <ConfigSectionContent>
@@ -51,9 +55,8 @@ export function AboutPanel({ config }: { config: InstanceConfigState }) {
                 </ConfigSectionFields>
 
                 <ConfigSubsectionHeader title="Releases" />
-                <WhatsNewReopen />
                 <AboutReleases />
             </ConfigSectionContent>
-        </>
+        </div>
     );
 }

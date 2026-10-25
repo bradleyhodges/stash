@@ -588,3 +588,30 @@ html {
     top: 32%;
     width: 104%;
 }
+
+@keyframes stretchBounce {
+    0% {
+        left: 0;
+        width: 8px;
+    }
+    10% {
+        left: 0;
+        width: 60%; /* Stretches forward out of the left end */
+    }
+    50% {
+        left: calc(100% - 8px);
+        width: 8px; /* Collapses into a dot at the right end */
+    }
+    60% {
+        left: 40%;
+        width: 60%; /* Stretches forward back to the left */
+    }
+    100% {
+        left: 0;
+        width: 8px; /* Collapses back into a dot at the start */
+    }
+}
+
+.animate-stretch-bounce {
+    animation: stretchBounce 1.4s cubic-bezier(0.5, 1, 0.89, 1) infinite 0.4s;
+}

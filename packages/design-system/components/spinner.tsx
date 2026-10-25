@@ -20,7 +20,7 @@ const Spinner = ({
             stroke="currentColor"
             viewBox="0 0 24 24"
             xmlns="http://www.w3.org/2000/svg"
-            className={cn("text-slate-500", className)}
+            className={cn("m-0 text-slate-500", className)}
             preserveAspectRatio="xMidYMid meet"
             style={{
                 // Force crisp edges on supported browsers

@@ -24,6 +24,7 @@ export function Button({
             : variant === "default" || variant === "destructive"
               ? "medium"
               : "light";
+
     return (
         <BaseButton
             variant={variant}
