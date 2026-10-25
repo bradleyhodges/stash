@@ -5,10 +5,29 @@ The web server writes structured Winston events to stdout and, when enabled,
 administrator-only endpoint. It does not query or write application logs in the
 database. Existing settings audit and notification delivery records are separate.
 
-Only known event names and operational fields are recorded. Do not add request
-bodies, URLs, SQL messages, raw exceptions, credentials, account identifiers or
-financial values to the logging contract. The browser reader also validates this
-contract before returning any file content.
+Each record has a known event name plus `details` that locate the failure:
+
+- `operation`, `method`, `status`, `path`, `route`, `routeType` and `source`.
+- `error`: name, message, `code`, the source-mapped `stack`, the `cause` chain,
+  aggregated `errors`, and for PostgreSQL/Drizzle errors the failing `query`,
+  its `parameters` and the server's `detail`, `hint`, `position`, `where`,
+  `schema`, `table`, `column`, `constraint` and `routine`.
+- `context`: the inputs the caller passes, such as the user ID and the command.
+
+Report a failure with the caught error, for example
+`reportWealthFailure("command", error, { userId, command })`, or pass
+`safeErrorDetails(error)` to `applicationLogger()`. Never discard the error.
+
+The log contract redacts values under credential-shaped keys (passwords, tokens,
+secrets, API keys, cookies, authorisation headers, card numbers), connection
+string credentials, bearer/basic tokens and JWTs. Strings, arrays and nesting are
+bounded, and a record is capped at 48 KiB by dropping the cause chain, then the
+context. The reader applies the same contract before returning file content.
+These details are visible only to administrators; API responses stay generic.
+
+Production builds emit server source maps (`experimental.serverSourceMaps`) and
+the container runs Node with `--enable-source-maps`, so stack frames name source
+files and lines rather than compiled chunks.
 
 ## Ubuntu and Docker
 
@@ -38,7 +57,7 @@ threshold by one bounded record. Rotated files are `application1.log`,
 outside the documented limits falls back to the defaults.
 
 The log viewer checks the signed-in user's current administrator role on every
-request. It reads at most 64 KiB / 100 entries per response and retains at most 500
+request. It reads at most 256 KiB / 100 entries per response and retains at most 500
 entries in the browser. It follows rotation, resets when its cursor has expired,
 pauses in a hidden tab, cancels on unmount, and retries interrupted requests with a
 bounded delay. It never accepts a filename from a browser request.

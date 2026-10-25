@@ -97,5 +97,8 @@ it("returns an observable safe failure instead of a fabricated paid status", asy
     expect(await response.text()).not.toContain(
         "private database query details",
     );
-    expect(mocks.report).toHaveBeenCalledWith("rental_payment_status");
+    expect(mocks.report).toHaveBeenCalledWith(
+        "rental_payment_status",
+        expect.anything(),
+    );
 });

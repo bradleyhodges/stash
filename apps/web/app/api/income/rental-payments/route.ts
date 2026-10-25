@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("rental_payment_status");
+        reportWealthFailure("rental_payment_status", error);
         return NextResponse.json(
             {
                 error: "Rent payment status is temporarily unavailable. Try again shortly.",

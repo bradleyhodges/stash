@@ -51,5 +51,8 @@ it("reports failures without exposing configuration", async () => {
     const response = await GET(request());
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("private details");
-    expect(mocks.report).toHaveBeenCalledWith("payment_day");
+    expect(mocks.report).toHaveBeenCalledWith(
+            "payment_day",
+            expect.anything(),
+        );
 });

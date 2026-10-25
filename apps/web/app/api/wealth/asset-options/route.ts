@@ -26,7 +26,7 @@ export async function GET() {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("asset_options");
+        reportWealthFailure("asset_options", error);
         return NextResponse.json(
             {
                 error: "Expense budgets could not be loaded. Existing links have not been changed.",

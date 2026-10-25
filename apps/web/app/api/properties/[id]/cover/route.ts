@@ -34,7 +34,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("property_cover_request");
+    reportWealthFailure("property_cover_request", error);
     return NextResponse.json(
         {
             error: "The cover photo could not be updated or loaded. Please try again.",

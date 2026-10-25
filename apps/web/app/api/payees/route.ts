@@ -26,7 +26,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("payees");
+    reportWealthFailure("payees", error);
     return NextResponse.json(
         {
             error: "Your payees are temporarily unavailable. Try again shortly.",

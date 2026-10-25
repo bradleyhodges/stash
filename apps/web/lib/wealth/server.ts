@@ -14,6 +14,7 @@ import { readWealth } from "@repo/database/wealth/read";
 import type { WealthReadScope } from "@repo/database/wealth/scopes";
 import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
+import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
 import { wealthStateSchema } from "./schemas";
 import { WealthAccessError } from "./security";
@@ -34,8 +35,8 @@ export async function requireWealthUser(): Promise<string> {
             sql`select id from ${userInStash} where id = ${id} limit 1`,
             AbortSignal.timeout(10_000),
         );
-    } catch {
-        reportWealthFailure("resolve_user");
+    } catch (error) {
+        reportWealthFailure("resolve_user", error, { userId: id });
         throw new WealthAccessError(
             "Financial data is temporarily unavailable",
             503,
@@ -46,12 +47,37 @@ export async function requireWealthUser(): Promise<string> {
     return data.id;
 }
 
-/** Diagnostics deliberately omit SQL messages, request bodies, identifiers and financial values. */
-export function reportWealthFailure(operation: string, code?: string): void {
-    applicationLogger().error("wealth.failed", { operation, code });
-    captureSentryException(new Error(`Wealth ${operation} failed`), {
-        tags: { feature: "wealth", operation, code: code ?? "unknown" },
+/**
+ * Records the failure with its error, stack, SQL statement and parameters for
+ * administrators. Credential-shaped values are redacted by the log contract.
+ */
+export function reportWealthFailure(
+    operation: string,
+    error?: unknown,
+    context?: Record<string, unknown>,
+): void {
+    const details = safeErrorDetails(error);
+    applicationLogger().error("wealth.failed", {
+        ...details,
+        operation,
+        context,
     });
+    captureSentryException(
+        error instanceof Error
+            ? error
+            : new Error(`Wealth ${operation} failed`),
+        {
+            tags: {
+                feature: "wealth",
+                operation,
+                code: details.code ?? "unknown",
+            },
+            ...(error instanceof Error || error === undefined
+                ? {}
+                : { extra: { error: details.error } }),
+            ...(context ? { contexts: { wealth: context } } : {}),
+        },
+    );
 }
 
 export async function readWealthState(
@@ -64,7 +90,7 @@ export async function readWealthState(
     try {
         data = publicWealthState(await readWealth(userId, page, limit, scope));
     } catch (error) {
-        reportWealthFailure("read");
+        reportWealthFailure("read", error, { userId, page, limit, scope });
         throw new WealthAccessError(
             error instanceof DomainError
                 ? error.message
@@ -74,7 +100,12 @@ export async function readWealthState(
     }
     const parsed = wealthStateSchema.safeParse(data);
     if (!parsed.success) {
-        reportWealthFailure("validate_response");
+        reportWealthFailure("validate_response", parsed.error, {
+            userId,
+            page,
+            limit,
+            scope,
+        });
         throw new WealthAccessError(
             "Financial records need attention before they can be displayed",
             503,
@@ -109,7 +140,10 @@ export async function executeWealthCommand(
                 "Check the amounts and required fields",
                 400,
             );
-        reportWealthFailure("command", code);
+        reportWealthFailure("command", error, {
+            userId,
+            command,
+        });
         throw new WealthAccessError(
             "Your update could not be completed. Retry using the same request",
             503,

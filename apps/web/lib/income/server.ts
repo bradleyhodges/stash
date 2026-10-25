@@ -49,7 +49,7 @@ async function incomeOperation<T>(
                 "Check the income fields and amounts",
                 400,
             );
-        reportWealthFailure(name, code);
+        reportWealthFailure(name, error);
         throw new WealthAccessError(
             "Income is temporarily unavailable. Retry the same request",
             503,
@@ -66,7 +66,11 @@ export async function readIncomeState(
             await readState(user, page, limit),
         );
         if (!parsed.success) {
-            reportWealthFailure("income_state_response");
+            reportWealthFailure("income_state_response", parsed.error, {
+                user,
+                page,
+                limit,
+            });
             throw new WealthAccessError(
                 "Income settings need attention before they can be displayed",
                 503,
@@ -84,7 +88,10 @@ export async function readIncomeReceipts(
             await readReceipts(user, query),
         );
         if (!parsed.success) {
-            reportWealthFailure("income_receipt_response");
+            reportWealthFailure("income_receipt_response", parsed.error, {
+                user,
+                query,
+            });
             throw new WealthAccessError(
                 "Income receipts could not be verified",
                 503,

@@ -23,7 +23,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("preferences");
+    reportWealthFailure("preferences", error);
     return NextResponse.json(
         {
             error: "Your preferences are temporarily unavailable. Try again shortly.",

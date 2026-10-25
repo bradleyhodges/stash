@@ -1,4 +1,5 @@
 import "server-only";
+
 import { createHash } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
@@ -10,7 +11,8 @@ import {
 } from "./log-config";
 import { type ApplicationLogPage, parseLogEntry } from "./log-record";
 
-const readBytes = 64 * 1024;
+// Error records carry stacks and SQL, so a chunk must hold several of the largest.
+const readBytes = 256 * 1024;
 const rowLimit = 100;
 interface Cursor {
     file: string;

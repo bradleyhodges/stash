@@ -3,6 +3,8 @@ import * as Sentry from "@sentry/nextjs";
 
 export const register = async () => {
     if (process.env.NEXT_RUNTIME === "nodejs") {
+        // Map logged stack frames from server chunks back to source files and lines.
+        process.setSourceMapsEnabled?.(true);
         const { applicationLogger } = await import(
             "@repo/observability/server"
         );
@@ -29,10 +31,16 @@ export const onRequestError: typeof Sentry.captureRequestError = async (
                 import("@repo/observability/log-record"),
             ],
         );
+        const [error, request, context] = args;
         applicationLogger().error("request.failed", {
-            ...safeErrorDetails(args[0]),
+            ...safeErrorDetails(error),
             operation: "request",
-            method: args[1].method,
+            method: request.method,
+            // Query strings can carry tokens; the route and stack locate the failure.
+            path: request.path.split("?")[0],
+            route: context.routePath,
+            routeType: context.routeType,
+            source: context.routerKind,
         });
     }
     return Sentry.captureRequestError(...args);

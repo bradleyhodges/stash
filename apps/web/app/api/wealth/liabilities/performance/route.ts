@@ -39,7 +39,7 @@ export async function GET() {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("liability_performance");
+        reportWealthFailure("liability_performance", error);
         return NextResponse.json(
             {
                 error: "Loan history and forecasts could not be loaded. Try again shortly.",

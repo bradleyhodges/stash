@@ -36,7 +36,7 @@ USER root
 RUN mkdir -p /data/storage && chown node:node /data/storage
 USER node
 ENV STASH_STORAGE_DIR=/data/storage
-CMD ["node", "apps/web/server.js"]
+CMD ["node", "--enable-source-maps", "apps/web/server.js"]
 
 FROM runtime AS api
 COPY --from=builder --chown=node:node /app/apps/api/.next/standalone /app

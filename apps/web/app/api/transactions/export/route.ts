@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("transactions_export");
+        reportWealthFailure("transactions_export", error);
         return NextResponse.json(
             { error: "Unable to export transactions. Please try again." },
             { status: 503, headers },

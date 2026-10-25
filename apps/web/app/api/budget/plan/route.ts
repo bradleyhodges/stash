@@ -48,7 +48,7 @@ export async function GET(request: Request) {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("budget_plan");
+        reportWealthFailure("budget_plan", error);
         return NextResponse.json(
             {
                 error: "Your plan could not be loaded. Your information has not changed.",
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("budget_allocation");
+        reportWealthFailure("budget_allocation", error);
         return NextResponse.json(
             {
                 error: "Your allocation could not be saved. Retry using the same request.",

@@ -18,6 +18,8 @@ const nextConfig: NextConfig = withLogging({
     experimental: {
         ...(config.experimental ?? {}),
         useTypeScriptCli: true,
+        // Lets logged server stacks resolve to source files and lines in production.
+        serverSourceMaps: true,
     },
     images: {
         ...config.images,

@@ -136,6 +136,6 @@ describe("payee API", () => {
         );
         expect(failure.status).toBe(503);
         expect(await failure.text()).not.toContain("private SQL");
-        expect(mocks.report).toHaveBeenCalledWith("payees");
+        expect(mocks.report).toHaveBeenCalledWith("payees", expect.anything());
     });
 });

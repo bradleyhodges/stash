@@ -63,18 +63,20 @@ afterEach(async () => {
 });
 
 describe("application file logs", () => {
-    it("drops credentials, identifiers, financial values and arbitrary error text", () => {
+    it("keeps known fields and redacts credentials in context", () => {
         expect(
             safeLogDetails({
                 operation: "read",
                 code: "23505",
                 token: "secret",
-                userId: "private",
-                amount: 100,
                 errorType: "Error",
                 method: "GET",
                 status: 503,
-                nested: { password: "secret" },
+                context: {
+                    userId: "user-1",
+                    amount: 100,
+                    nested: { password: "secret", apiKey: "secret" },
+                },
             }),
         ).toEqual({
             operation: "read",
@@ -82,18 +84,97 @@ describe("application file logs", () => {
             errorType: "Error",
             method: "GET",
             status: 503,
+            context: {
+                userId: "user-1",
+                amount: 100,
+                nested: { password: "[redacted]", apiKey: "[redacted]" },
+            },
         });
         expect(
             safeLogDetails({
-                operation: "secret",
-                code: "private-token",
+                operation: "has spaces",
                 method: "secret",
                 status: Infinity,
             }),
         ).toEqual({});
-        expect(safeErrorDetails(new Error("account number and SQL"))).toEqual({
-            errorType: "Error",
+        expect(
+            JSON.stringify(
+                safeLogDetails({
+                    context: {
+                        url: "postgres://stash:hunter2@db:5432/stash",
+                        header: "Bearer abc.def.ghi",
+                    },
+                }),
+            ),
+        ).not.toMatch(/hunter2|abc\.def/);
+    });
+    it("captures message, stack, cause and SQL diagnostics from database errors", () => {
+        const cause = new Error("connection reset");
+        const error = Object.assign(
+            new Error('column "nickname" does not exist', { cause }),
+            {
+                name: "PostgresError",
+                code: "42703",
+                severity: "ERROR",
+                position: "8",
+                routine: "errorMissingColumn",
+                table_name: "account",
+                hint: 'Perhaps you meant "nick_name".',
+            },
+        );
+        // Postgres.js attaches the statement and parameters as non-enumerable properties.
+        Object.defineProperties(error, {
+            query: { value: "select nickname from account where id = $1" },
+            parameters: { value: ["account-1"] },
         });
+        const details = safeErrorDetails(error);
+        expect(details).toMatchObject({
+            errorType: "PostgresError",
+            code: "42703",
+            error: {
+                name: "PostgresError",
+                message: 'column "nickname" does not exist',
+                severity: "ERROR",
+                position: "8",
+                routine: "errorMissingColumn",
+                table: "account",
+                hint: 'Perhaps you meant "nick_name".',
+                query: "select nickname from account where id = $1",
+                parameters: ["account-1"],
+                cause: { name: "Error", message: "connection reset" },
+            },
+        });
+        expect(details.error?.stack).toContain("application-logs.test.ts");
+        // Records read back from disk keep every diagnostic field.
+        expect(
+            parseLogEntry(
+                {
+                    ...JSON.parse(record()),
+                    details: JSON.parse(
+                        JSON.stringify(safeLogDetails(details)),
+                    ),
+                },
+                "row",
+            )?.details,
+        ).toEqual(safeLogDetails(details));
+    });
+    it("bounds oversized records to fit a single reader chunk", () => {
+        const details = safeLogDetails({
+            ...safeErrorDetails(
+                Object.assign(new Error("x".repeat(10_000)), {
+                    parameters: Array.from({ length: 200 }, () =>
+                        "y".repeat(5_000),
+                    ),
+                }),
+            ),
+            context: {
+                rows: Array.from({ length: 50 }, () => "z".repeat(3_000)),
+            },
+        });
+        expect(JSON.stringify(details).length).toBeLessThanOrEqual(48 * 1024);
+        expect(details.error?.message).toContain("more characters");
+    });
+    it("rejects foreign events", () => {
         expect(
             parseLogEntry(
                 { ...JSON.parse(record()), password: "private" },

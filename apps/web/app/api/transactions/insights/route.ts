@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("cash_flow_request");
+        reportWealthFailure("cash_flow_request", error);
         return NextResponse.json(
             {
                 error: "Cash flow is temporarily unavailable. Please try again.",

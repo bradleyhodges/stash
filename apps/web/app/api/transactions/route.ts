@@ -33,7 +33,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("transactions_request");
+    reportWealthFailure("transactions_request", error);
     return NextResponse.json(
         { error: "Transactions are temporarily unavailable" },
         { status: 503, headers },

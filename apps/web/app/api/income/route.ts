@@ -26,7 +26,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("income_request");
+    reportWealthFailure("income_request", error);
     return NextResponse.json(
         { error: "Income is temporarily unavailable" },
         { status: 503, headers },

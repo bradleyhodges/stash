@@ -47,8 +47,8 @@ async function cleanup(path: string | null) {
     if (!path) return;
     try {
         await propertyStorage().remove(path);
-    } catch {
-        reportWealthFailure("property_cover_cleanup");
+    } catch (error) {
+        reportWealthFailure("property_cover_cleanup", error, { path });
     }
 }
 

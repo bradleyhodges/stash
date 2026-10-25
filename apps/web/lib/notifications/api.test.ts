@@ -226,7 +226,10 @@ describe("notification API boundaries", () => {
         );
         expect(response.status).toBe(503);
         expect(await response.text()).not.toContain("private-provider-secret");
-        expect(mocks.report).toHaveBeenCalledWith("notifications");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "notifications",
+            expect.anything(),
+        );
     });
     it.each([
         [400, "Add a push contact address"],
@@ -262,7 +265,10 @@ describe("notification API boundaries", () => {
                 error: "Notification settings are temporarily unavailable",
             });
             expect(response.headers.get("cache-control")).toContain("no-store");
-            expect(mocks.report).toHaveBeenCalledWith("notifications");
+            expect(mocks.report).toHaveBeenCalledWith(
+                "notifications",
+                expect.anything(),
+            );
         },
     );
 });

@@ -310,6 +310,10 @@ describe("private property covers", () => {
         const { storage } = fixture();
         storage.remove.mockRejectedValue(new Error("cleanup unavailable"));
         await savePropertyCover("owner", homeId, await request());
-        expect(mocks.report).toHaveBeenCalledWith("property_cover_cleanup");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "property_cover_cleanup",
+            expect.anything(),
+            expect.any(Object),
+        );
     });
 });

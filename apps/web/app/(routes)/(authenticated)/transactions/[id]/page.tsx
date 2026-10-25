@@ -46,7 +46,7 @@ export default async function Page({
         };
     } catch (error) {
         if (error instanceof DomainError && error.status === 404) notFound();
-        reportWealthFailure("transaction_detail");
+        reportWealthFailure("transaction_detail", error);
         return (
             <Workspace title="Unable to load this transaction">
                 <p>Try opening it again shortly.</p>

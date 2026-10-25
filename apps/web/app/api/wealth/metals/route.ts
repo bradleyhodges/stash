@@ -16,7 +16,7 @@ export async function GET() {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("metal_prices");
+        reportWealthFailure("metal_prices", error);
         return NextResponse.json(
             { error: "Metal prices are temporarily unavailable" },
             { status: 503, headers },

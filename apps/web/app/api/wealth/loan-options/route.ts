@@ -21,7 +21,7 @@ export async function GET() {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("loan_options");
+        reportWealthFailure("loan_options", error);
         return NextResponse.json(
             {
                 error: "Loan choices could not be loaded. Existing links have been kept.",

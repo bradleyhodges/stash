@@ -142,5 +142,8 @@ it("reports failures without exposing database details", async () => {
     const response = await GET();
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("secret");
-    expect(mocks.report).toHaveBeenCalledWith("liability_performance");
+    expect(mocks.report).toHaveBeenCalledWith(
+        "liability_performance",
+        expect.anything(),
+    );
 });

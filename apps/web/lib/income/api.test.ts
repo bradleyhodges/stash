@@ -120,6 +120,9 @@ describe("income HTTP boundary", () => {
         expect(JSON.stringify(await response.json())).not.toContain(
             "raw secret",
         );
-        expect(mocks.report).toHaveBeenCalledWith("income_request");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "income_request",
+            expect.anything(),
+        );
     });
 });

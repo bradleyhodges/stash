@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
                     headers,
                 },
             );
-        reportWealthFailure("stripe_request");
+        reportWealthFailure("stripe_request", error);
         return NextResponse.json(
             {
                 error: "Unable to access the saved Stripe connection. Check the encryption configuration or replace its key",

@@ -67,8 +67,8 @@ const timeout = () => AbortSignal.timeout(15_000);
 async function checked<T>(query: Promise<T>, operation: string): Promise<T> {
     try {
         return await query;
-    } catch {
-        reportWealthFailure(`transactions_${operation}`);
+    } catch (error) {
+        reportWealthFailure(`transactions_${operation}`, error);
         throw new WealthAccessError(
             "Your transaction information could not be updated or loaded. Please try again",
             503,
@@ -202,7 +202,11 @@ function lookupBatches(values: string[]): string[][] {
         if (size > LOOKUP_BYTES) {
             reportWealthFailure(
                 "transactions_lookup_bounds",
-                "reference_too_long",
+                Object.assign(
+                    new Error("Lookup reference exceeds the request limit"),
+                    { code: "reference_too_long" },
+                ),
+                { bytes: size, limit: LOOKUP_BYTES },
             );
             throw new WealthAccessError(
                 "Your transaction information could not be updated or loaded. Please try again",
@@ -801,14 +805,10 @@ export async function updateTransactions(
         if (error instanceof WealthAccessError) throw error;
         if (error instanceof DomainError)
             throw new WealthAccessError(error.message, error.status);
-        const code =
-            error &&
-            typeof error === "object" &&
-            "code" in error &&
-            typeof error.code === "string"
-                ? error.code
-                : undefined;
-        reportWealthFailure("transactions_update", code);
+        reportWealthFailure("transactions_update", error, {
+            userId,
+            command,
+        });
         throw new WealthAccessError(
             "Your transaction update could not be completed. Please try again",
             503,

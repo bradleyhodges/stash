@@ -68,6 +68,9 @@ describe("cash-flow HTTP boundary", () => {
         expect(await response.text()).not.toContain(
             "private database internals",
         );
-        expect(mocks.report).toHaveBeenCalledWith("cash_flow_request");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "cash_flow_request",
+            expect.anything(),
+        );
     });
 });

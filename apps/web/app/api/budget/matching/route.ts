@@ -25,7 +25,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("budget_matching");
+    reportWealthFailure("budget_matching", error);
     return NextResponse.json(
         {
             error: "Bill matching is temporarily unavailable. Retry using the same request.",

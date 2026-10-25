@@ -98,5 +98,5 @@ it("reports read and save failures without leaking diagnostics", async () => {
         expect(response.status).toBe(503);
         expect(await response.text()).not.toContain("secret");
     }
-    expect(mocks.report).toHaveBeenCalledWith("preferences");
+    expect(mocks.report).toHaveBeenCalledWith("preferences", expect.anything());
 });

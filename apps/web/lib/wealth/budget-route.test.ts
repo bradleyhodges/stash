@@ -67,7 +67,10 @@ describe("budget plan API", () => {
         const response = await GET(request());
         expect(response.status).toBe(503);
         expect(await response.text()).not.toContain("sensitive");
-        expect(mocks.report).toHaveBeenCalledWith("budget_plan");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "budget_plan",
+            expect.anything(),
+        );
     });
 });
 
@@ -225,6 +228,9 @@ describe("budget allocation mutations", () => {
         const response = await POST(post());
         expect(response.status).toBe(503);
         expect(await response.text()).not.toContain("secret");
-        expect(mocks.report).toHaveBeenCalledWith("budget_allocation");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "budget_allocation",
+            expect.anything(),
+        );
     });
 });

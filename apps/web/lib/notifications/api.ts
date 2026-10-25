@@ -39,7 +39,7 @@ export function notificationFailure(error: unknown) {
             { error: error.message },
             { status: error.status, headers: privateHeaders },
         );
-    reportWealthFailure("notifications");
+    reportWealthFailure("notifications", error);
     return NextResponse.json(
         { error: "Notification settings are temporarily unavailable" },
         { status: 503, headers: privateHeaders },

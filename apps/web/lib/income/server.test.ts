@@ -87,7 +87,10 @@ describe("income repository boundary", () => {
         await expect(readIncomeState("owner")).rejects.toMatchObject({
             status: 503,
         });
-        expect(mocks.report).toHaveBeenCalledWith("income_state", "XX000");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "income_state",
+            expect.objectContaining({ code: "XX000" }),
+        );
     });
     it("rejects unverified response amounts", async () => {
         mocks.receipts.mockResolvedValue({
@@ -104,6 +107,10 @@ describe("income repository boundary", () => {
                 limit: 100,
             }),
         ).rejects.toMatchObject({ status: 503 });
-        expect(mocks.report).toHaveBeenCalledWith("income_receipt_response");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "income_receipt_response",
+            expect.anything(),
+            expect.any(Object),
+        );
     });
 });

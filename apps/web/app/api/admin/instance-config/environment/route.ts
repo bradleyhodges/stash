@@ -20,7 +20,7 @@ export async function GET() {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("instance_environment");
+        reportWealthFailure("instance_environment", error);
         return NextResponse.json(
             {
                 error: "Server environment information is temporarily unavailable",

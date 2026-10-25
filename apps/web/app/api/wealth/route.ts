@@ -27,7 +27,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("request");
+    reportWealthFailure("request", error);
     return NextResponse.json(
         { error: "Financial data is temporarily unavailable" },
         { status: 503, headers },

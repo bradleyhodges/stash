@@ -31,7 +31,7 @@ export async function GET(request: Request) {
                 { error: error.message },
                 { status: error.status, headers },
             );
-        reportWealthFailure("payment_day");
+        reportWealthFailure("payment_day", error);
         return NextResponse.json(
             { error: "Holiday information is temporarily unavailable" },
             { status: 503, headers },

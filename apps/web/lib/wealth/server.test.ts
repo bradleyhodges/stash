@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
     client: vi.fn(),
     one: vi.fn(),
     report: vi.fn(),
+    log: vi.fn(),
     write: vi.fn(),
 }));
 vi.mock("@repo/database/wealth/write", () => ({ writeWealth: mocks.write }));
@@ -18,6 +19,9 @@ vi.mock("@repo/database/drizzle/query", async (original) => ({
 }));
 vi.mock("@repo/observability/error", () => ({
     captureSentryException: mocks.report,
+}));
+vi.mock("@repo/observability/server", () => ({
+    applicationLogger: () => ({ error: mocks.log }),
 }));
 const { executeWealthCommand, requireWealthUser } = await import("./server");
 const { DomainError } = await import("@repo/database/query");
@@ -49,7 +53,7 @@ describe("wealth authenticated owner", () => {
             message: "Financial data is temporarily unavailable",
         });
     });
-    it("shapes known errors and excludes raw SQL details from diagnostics", async () => {
+    it("shapes known errors and records database diagnostics for administrators", async () => {
         const command = {
             action: "snapshot.create",
             requestId: "66b60f01-2c29-481b-826f-92b91f701b30",
@@ -65,19 +69,36 @@ describe("wealth authenticated owner", () => {
             message: "Principal exceeds the remaining balance",
         });
         expect(mocks.report).not.toHaveBeenCalled();
-        mocks.write.mockRejectedValue({
-            code: "XX000",
-            message: "secret SQL data",
+        expect(mocks.log).not.toHaveBeenCalled();
+        const failure = Object.assign(new Error("relation does not exist"), {
+            code: "42P01",
         });
-        await expect(
-            executeWealthCommand("owner", command),
-        ).rejects.toMatchObject({ status: 503 });
-        expect(mocks.report.mock.calls[0]?.[0]?.message).toBe(
-            "Wealth command failed",
+        Object.defineProperties(failure, {
+            query: { value: "select * from missing where id = $1" },
+            parameters: { value: ["owner"] },
+        });
+        mocks.write.mockRejectedValue(failure);
+        const rejection = await executeWealthCommand("owner", command).catch(
+            (error: unknown) => error,
         );
-        expect(JSON.stringify(mocks.report.mock.calls)).not.toContain(
-            "secret SQL data",
+        expect(rejection).toMatchObject({ status: 503 });
+        // The browser receives a generic message; the administrator log keeps the cause.
+        expect(JSON.stringify(rejection)).not.toContain("relation");
+        expect(mocks.log).toHaveBeenCalledWith(
+            "wealth.failed",
+            expect.objectContaining({
+                operation: "command",
+                code: "42P01",
+                error: expect.objectContaining({
+                    message: "relation does not exist",
+                    query: "select * from missing where id = $1",
+                    parameters: ["owner"],
+                    stack: expect.stringContaining("server.test.ts"),
+                }),
+                context: { userId: "owner", command },
+            }),
         );
+        expect(mocks.report.mock.calls[0]?.[0]).toBe(failure);
     });
     it("decodes the account ID for owned writes and encodes the resulting ID", async () => {
         const id = "01M4QMYT73B7FANB0FQAXJ26CM";

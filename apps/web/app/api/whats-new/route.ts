@@ -25,7 +25,7 @@ function failure(error: unknown) {
             { error: error.message },
             { status: error.status, headers },
         );
-    reportWealthFailure("whats_new");
+    reportWealthFailure("whats_new", error);
     return NextResponse.json(
         { error: "Release notes state is temporarily unavailable" },
         { status: 503, headers },

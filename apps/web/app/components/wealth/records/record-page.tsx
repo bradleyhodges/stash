@@ -39,7 +39,7 @@ export async function RecordPage({
         if (error instanceof DomainError && error.status === 404) notFound();
         if (error instanceof WealthAccessError && error.status === 401)
             redirect("/auth");
-        reportWealthFailure("record_detail");
+        reportWealthFailure("record_detail", error);
         return (
             <Workspace title="Unable to load this record">
                 <p>

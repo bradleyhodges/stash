@@ -250,8 +250,19 @@ function LogEntryRow({ entry }: { entry: ApplicationLogEntry }) {
                         <LogEntryLevelBadge level={entry.level} />
                     </span>
 
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-normal">
+                    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-normal">
                         <span>{entry.message}</span>
+                        {entry.details.operation && (
+                            <span className="text-kumo-subtle">
+                                {entry.details.operation}
+                            </span>
+                        )}
+                        {entry.details.error && (
+                            <span className="w-full truncate text-left text-kumo-danger">
+                                {entry.details.error.name}:{" "}
+                                {entry.details.error.message}
+                            </span>
+                        )}
                     </div>
                 </CollapsibleTrigger>
 

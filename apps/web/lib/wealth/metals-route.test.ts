@@ -60,6 +60,9 @@ describe("cached metal prices", () => {
         const response = await GET();
         expect(response.status).toBe(503);
         expect(await response.text()).not.toContain("sensitive");
-        expect(mocks.report).toHaveBeenCalledWith("metal_prices");
+        expect(mocks.report).toHaveBeenCalledWith(
+            "metal_prices",
+            expect.anything(),
+        );
     });
 });
