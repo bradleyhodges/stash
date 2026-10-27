@@ -1,10 +1,10 @@
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
+import { MeshGradient } from "@/app/components/setup/background/gradient";
+import { Grid01 } from "@/app/components/setup/background/grid";
 import { Greeting } from "./(components)/greeting";
-import { Grid01 } from "./(components)/grid";
 import { RandomQuote } from "./(components)/random-quote";
 import { LoginForm } from "./(components)/sign-in";
-import { MeshGradient } from "./(components)/spotlight-background";
 import { StashLogo, StashLogoMobile } from "./(components)/stash-logo";
 
 export const metadata: Metadata = createMetadata({

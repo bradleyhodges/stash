@@ -1,3 +1,4 @@
+import { Input as InputPrimitive } from "@base-ui/react/input";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import type * as React from "react";
@@ -13,6 +14,14 @@ export type InputProps = React.ComponentProps<"input"> & {
     endChildren?: React.ReactNode;
 };
 
+export const inputClassNames = cn(
+    "peer relative flex w-full min-w-0 text-black shadow-xs outline-none transition-[color,border-color,box-shadow,background-color] selection:bg-primary selection:text-primary-foreground file:inline-flex file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-slate-300/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
+    "border border-gray-300/80 not-disabled:hover:bg-gray-50 disabled:bg-gray-200/50! disabled:text-kumo-default/70!",
+    "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+    "h-[36px] rounded-lg px-3.5 py-1 text-[16px] transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-slate-300 md:text-sm",
+    font.inter.className,
+);
+
 function Input({
     placeholders,
     className,
@@ -25,17 +34,7 @@ function Input({
     ...props
 }: InputProps) {
     const classNames = cn(
-        rejectClassNames
-            ? undefined
-            : cn(
-                  "peer relative flex w-full min-w-0 text-black shadow-xs outline-none transition-[color,border-color,box-shadow,background-color] selection:bg-primary selection:text-primary-foreground file:inline-flex file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-slate-300/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
-                  "border border-gray-300/80 not-disabled:hover:bg-gray-50 disabled:bg-gray-200/50! disabled:text-kumo-default/70!",
-                  "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
-                  "h-[36px] rounded-lg px-3.5 py-1 transition-[border-color,box-shadow,background-color] duration-200",
-                  font.inter.className,
-              ),
-        "text-[16px] placeholder:text-slate-300 md:text-sm",
-        font.inter.className,
+        rejectClassNames ? undefined : inputClassNames,
         className,
     );
 
@@ -51,13 +50,23 @@ function Input({
                 data-slot="input-container"
             >
                 <VanishingInputPlaceholder placeholders={placeholders}>
-                    <BaseInput
-                        type={type}
-                        data-slot="input"
-                        className={cn("h-[inherit]", classNames)}
-                        placeholder=" "
-                        {...props}
-                    />
+                    {rejectClassNames ? (
+                        <InputPrimitive
+                            type={type}
+                            data-slot="input"
+                            className={cn("h-[inherit]", classNames)}
+                            placeholder=" "
+                            {...props}
+                        />
+                    ) : (
+                        <BaseInput
+                            type={type}
+                            data-slot="input"
+                            className={cn("h-[inherit]", classNames)}
+                            placeholder=" "
+                            {...props}
+                        />
+                    )}
                     {endChildren}
                 </VanishingInputPlaceholder>
 
@@ -80,12 +89,22 @@ function Input({
 
     return (
         <VanishingInputPlaceholder placeholders={placeholders}>
-            <BaseInput
-                type={type}
-                className={classNames}
-                placeholder=" "
-                {...props}
-            />
+            {rejectClassNames ? (
+                <InputPrimitive
+                    type={type}
+                    data-slot="input"
+                    className={cn("h-[inherit]", classNames)}
+                    placeholder=" "
+                    {...props}
+                />
+            ) : (
+                <BaseInput
+                    type={type}
+                    className={classNames}
+                    placeholder=" "
+                    {...props}
+                />
+            )}
             {endChildren}
         </VanishingInputPlaceholder>
     );

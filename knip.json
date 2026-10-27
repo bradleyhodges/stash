@@ -11,7 +11,7 @@
             "namespaceMembers",
             "duplicates"
         ],
-        "apps/web/app/{components,hooks,state,providers,hooks,context,conf}/**": [
+        "apps/web/app/{components,hooks,state,providers,hooks,context,conf,schemas,actions}/**": [
             "exports",
             "nsExports",
             "types",
@@ -27,7 +27,7 @@
             "enumMembers",
             "namespaceMembers"
         ],
-        "apps/server/src/{constants,lib,utils}/**": [
+        "apps/server/src/{constants,lib,utils,services}/**": [
             "exports",
             "nsExports",
             "types",

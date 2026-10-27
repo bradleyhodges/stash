@@ -35,7 +35,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             <body
                 className={cn(
                     "relative size-full bg-kumo-base",
-                    font.Alliance.className,
+                    font.inter.className,
                 )}
             >
                 <CsrfProvider csrfToken={csrfToken}>

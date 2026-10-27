@@ -5,6 +5,7 @@
 @import "@repo/design-system/styles/globals.css";
 @import "@repo/design-system/components/kumo/styles/kumo.css";
 @import "./interaction.css";
+@import "animate.css";
 
 @source "../lib/**/*.{ts,tsx}";
 @source "./**/*.{ts,tsx}";
@@ -218,6 +219,25 @@
     .animate-ping-1\/2 {
         @apply animate-ping;
         animation: 2s cubic-bezier(0, 0, 0.2, 1) infinite ping;
+    }
+
+    .drop-shadow-logo {
+        filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2))
+            drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1))
+            drop-shadow(0 10px 15px rgba(0, 0, 0, 0.06))
+            drop-shadow(
+                0 4px 4px
+                    color-mix(
+                        in oklab,
+                        color-mix(
+                                in oklab,
+                                var(--color-slate-950) 8%,
+                                transparent
+                            )
+                            var(--tw-drop-shadow-alpha),
+                        transparent
+                    )
+            );
     }
 }
 

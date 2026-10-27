@@ -38,6 +38,7 @@ export function SelectItem({
 
 export function SelectContent({
     position,
+    className,
     ...props
 }: React.ComponentProps<typeof BaseSelectContent> & {
     position?: "popper" | "item-aligned";
@@ -45,6 +46,7 @@ export function SelectContent({
     return (
         <BaseSelectContent
             alignItemWithTrigger={position !== "popper"}
+            className={cn("min-w-fit p-1", className)}
             {...props}
         />
     );
@@ -62,14 +64,6 @@ export function SelectTrigger({
     arrowClassName?: string;
     containerClassName?: string;
 }) {
-    // if (!appearance && !arrowClassName && !containerClassName) {
-    //     return (
-    //         <BaseSelectTrigger className={cn("h-9", className)} {...props}>
-    //             {children}
-    //         </BaseSelectTrigger>
-    //     );
-    // }
-
     return (
         <div
             data-slot="input-container"
@@ -79,6 +73,7 @@ export function SelectTrigger({
                 className={cn(
                     "peer group/select-trigger relative z-20 h-[inherit] w-full border border-gray-300/80 text-black transition-[border-color,box-shadow,background-color] duration-200 data-placeholder:text-slate-400 [&>svg:last-child]:hidden",
                     "rounded-lg px-3.5 py-0 text-[16px] placeholder:text-sm md:text-base",
+                    "w-full min-w-0 bg-white font-medium text-base data-placeholder:text-muted-foreground",
                     className,
                 )}
                 {...props}

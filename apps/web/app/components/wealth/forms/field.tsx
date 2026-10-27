@@ -27,7 +27,7 @@ type FieldControl = {
     onInput: (event: InputEvent<HTMLElement>) => void;
     onBlur: (event: FocusEvent<HTMLElement>) => void;
 };
-type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
+export type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     onValueChange?: (value: string) => void;
     label: string;
     hint?: string | ReactNode;
@@ -97,6 +97,7 @@ export function Field({
     suppressErrorMessage = false,
     controlFooter,
     advanced = false,
+    rejectClassNames = false,
     ...props
 }: FieldProps) {
     const generatedId = useId();
@@ -157,6 +158,9 @@ export function Field({
                 <Input
                     placeholders={placeholders}
                     className={cn("keeper-ignore h-9 bg-white", className)}
+                    data-1p-ignore
+                    data-bwignore="true"
+                    autoComplete="off"
                     {...props}
                     {...control}
                     ref={attachInput}
@@ -170,9 +174,7 @@ export function Field({
                         control.onBlur(event);
                         props.onBlur?.(event);
                     }}
-                    data-1p-ignore
-                    data-bwignore="true"
-                    autoComplete="off"
+                    rejectClassNames={rejectClassNames}
                 />
             )}
 

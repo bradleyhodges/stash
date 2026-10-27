@@ -3,10 +3,10 @@
     "portless": "web.stash",
     "private": true,
     "scripts": {
-        "dev": "portless run next dev --turbo --port 6351",
+        "dev": "portless run next dev --turbo",
         "prebuild": "pnpm --workspace-root run images:optimize -- --scope apps/web",
         "build": "next build",
-        "start": "next start",
+        "start": "next start --port 6351",
         "analyze": "ANALYZE=true npm run build",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false",
@@ -20,6 +20,7 @@
         "@dnd-kit/dom": "^0.5.1",
         "@dnd-kit/helpers": "^0.5.1",
         "@dnd-kit/react": "^0.5.1",
+        "@hookform/resolvers": "^6.0.0",
         "@maskito/core": "^5.6.0",
         "@maskito/kit": "^5.6.0",
         "@maskito/react": "^5.6.0",
@@ -40,6 +41,7 @@
         "@tabler/icons-react": "^3.49.0",
         "@tanstack/react-query": "^5.104.3",
         "@uidotdev/usehooks": "^2.4.1",
+        "animate.css": "^4.1.1",
         "cn": "^0.5.0",
         "cnfast": "^0.2.0",
         "currency-codes-ts": "^3.0.0",
@@ -72,7 +74,9 @@
         "text-truncate-scroll": "^1.3.5",
         "url-lib": "^3.0.3",
         "web-haptics": "^0.0.6",
-        "zod": "^4.6.7"
+        "zod": "^4.6.7",
+        "zustand": "^5.0.15",
+        "zxcvbn": "^4.4.2"
     },
     "devDependencies": {
         "@repo/typescript-config": "workspace:^",
@@ -81,6 +85,7 @@
         "@types/node": "^26.6.5",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",
+        "@types/zxcvbn": "^4.4.5",
         "jsdom": "^30.1.3",
         "tailwindcss": "^4.3.3",
         "typescript": "^7.0.2",

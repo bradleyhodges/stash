@@ -21,6 +21,7 @@ const PUBLIC_CACHE_PATH_PREFIXES = [
     "/monitoring",
     "/error-pages",
     "/not-found",
+    "/setup",
 ];
 
 const shouldApplyPrivateNoStore = (pathname: string) =>
