@@ -1,4 +1,5 @@
 import type { Agent as HttpsAgent } from "node:https";
+import { Dispatcher1Wrapper } from "undici";
 import { NetworkDispatcher } from "./dispatcher";
 import { type DnsDependencies, NetworkDns } from "./dns";
 import { NetworkHttpsAgent } from "./https-agent";
@@ -43,6 +44,7 @@ function abortable<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
 class NetworkRuntime {
     readonly dns: NetworkDns;
     readonly dispatcher: NetworkDispatcher;
+    private readonly fetchDispatcher: Dispatcher1Wrapper;
     private leases = 0;
     private sdkOperations = 0;
     private retiring = false;
@@ -59,6 +61,9 @@ class NetworkRuntime {
         this.dispatcher = new NetworkDispatcher(policy, this.dns, () =>
             this.maybeClose(),
         );
+        // Node's native fetch still uses v1 handlers; keep its instrumentation
+        // while adapting callbacks and backpressure to the installed Undici API.
+        this.fetchDispatcher = new Dispatcher1Wrapper(this.dispatcher);
         this.drained = new Promise((resolve, reject) => {
             this.resolveDrained = resolve;
             this.rejectDrained = reject;
@@ -80,10 +85,10 @@ class NetworkRuntime {
             signal.throwIfAborted();
             // Native fetch keeps Next's instrumentation and native Request/Response objects.
             // Supplying a dispatcher changes socket lookup, never URL/Host/TLS identity.
-            const options: RequestInit & { dispatcher: NetworkDispatcher } = {
+            const options: RequestInit & { dispatcher: Dispatcher1Wrapper } = {
                 ...init,
                 signal,
-                dispatcher: this.dispatcher,
+                dispatcher: this.fetchDispatcher,
             };
             return await globalThis.fetch(input, options);
         } finally {

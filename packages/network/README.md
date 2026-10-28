@@ -66,10 +66,12 @@ These settings apply only to callers using this package. Database drivers, SMTP,
 browser requests, SDKs with their own transports, and Cloudflare Workers retain
 their existing networking behavior.
 
-Undici 6 is an explicit production dependency because Node's fetch accepts a
+Undici 8 is an explicit production dependency because Node's fetch accepts a
 dispatcher but does not expose constructors for private pools and custom DNS.
-This major supports the repository's Node 20 minimum. A bounded pool dispatcher is
-used because Undici 6's default Agent retains all previously seen origins.
+The installed release requires Node 22.19 or newer. Its public `Dispatcher1Wrapper`
+adapts Node's native fetch handlers to the current dispatcher callbacks, including
+cancellation and backpressure. The bounded dispatcher preserves each handler's
+receiver and releases request accounting once on completion, error, or upgrade.
 
 Run `pnpm --filter @repo/network test` and `pnpm --filter @repo/network typecheck`.
 Tests use local UDP DNS and HTTP servers without changing machine DNS or contacting
