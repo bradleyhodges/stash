@@ -6,7 +6,7 @@
         "dev": "portless run next dev --turbo",
         "prebuild": "pnpm --workspace-root run images:optimize -- --scope apps/web",
         "build": "next build",
-        "start": "next start --port 6351",
+        "start": "next start --port 6350",
         "analyze": "ANALYZE=true npm run build",
         "clean": "git clean -xdf .cache .turbo dist node_modules",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false",
