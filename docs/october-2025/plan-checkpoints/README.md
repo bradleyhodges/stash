@@ -24,7 +24,7 @@ The user explicitly authorizes autonomous implementation, package installation, 
 
 - [x] 00: Inspect source plan, existing scaffold, migration/setup boundaries; record design and recovery ledger.
 - [x] 01: Fastify core foundation: `/_core` routing, raw Next delegation, startup migrations, readiness/maintenance/recovery, secure errors/origins, bounded shutdown. Validate injected routes, real proxy streams, failed/recovered initialization, and core typecheck/build.
-- [ ] 02: Internal job runtime: migrate all `apps/api` jobs and tests, persist scheduling/admin commands/results, prevent overlaps, handle errors/timeouts/shutdown, retain manual execution and enablement. Validate existing domain suites and scheduler behavior.
+- [x] 02: Internal job runtime: migrate all `apps/api` jobs and tests, persist scheduling/admin commands/results, prevent overlaps, handle errors/timeouts/shutdown, retain manual execution and enablement. Validate existing domain suites and scheduler behavior.
 - [ ] 03: Local backup service: compression, consistent dump/archive, encryption/recovery key, rotation, schedules, admin list/create/download and restore documentation. Test round-trip, interrupted writes, locking, retention, traversal, and permissions.
 - [ ] 04: Pro activation and entitlement worker: inspect live schema, add versioned migrations and atomic activation/auth functions, implement revocation checks and data API worker with bounded inputs. Test concurrency, reuse, revoked keys, ownership, and dataset contracts.
 - [ ] 05: Instance Pro service: durable stable identity/credentials, activation, hourly checks, one-minute heartbeat, provider selection and cached/outage behavior. Test restart identity and secret redaction.
@@ -36,8 +36,8 @@ The user explicitly authorizes autonomous implementation, package installation, 
 
 ## Validation ledger
 
-Stage 01 and the process supervisor are implemented, tested, and reviewed; see 01-runtime-foundations.md. Backup encryption helpers are reviewed; the full backup service remains in progress. Pro worker source is committed in its separate repository and undergoing review; no live migration or deployment has occurred. Initial web unit failures were repaired with focused regression checks; the full suite must be repeated during final validation.
+Stage 01 and the process supervisor are implemented, tested, and reviewed; see 01-runtime-foundations.md. Backup helpers/controller are reviewed and committed; full integration remains in progress. Pro activation/remote/heartbeat worker source is committed and independently reviewed in its separate repository; no live migration or deployment has occurred. Initial web unit failures were repaired with focused regression checks; the full suite must be repeated during final validation.
 
 ## Current work
 
-Stage 02 internal jobs and stage 03 local backups are in progress. Stage 04 worker source is committed and undergoing independent review. The global goal remains active until every included requirement is implemented and verified to the extent the environment allows.
+Stage 02 internal jobs and Jobs settings UI are implemented/reviewed (7a8aedd, 8b85fdb, 43076ed). Stage 03 local controller is committed/reviewed (78a7a4a); maintenance and administrator integration are in progress. Stages 04/06 worker source is committed/reviewed (see 04-pro-workers.md); live configuration/deployment remains. Stage 05 Pro service source is committed/reviewed (682e23a), with remote transport, independent health monitoring and settings UI in progress. Parent is wiring services/admin routes; core_foundation owns maintenance/supervisor; pro_contract_audit owns root Pro transport; jobs_inventory owns Backups/Pro settings UI. The global goal remains active until every included requirement is implemented and verified to the extent the environment allows.
