@@ -40,7 +40,10 @@ const api = vi.hoisted(() => ({
     configRefetch: vi.fn(),
 }));
 vi.mock("@repo/design-system/fonts", () => ({
-    font: { inter: { className: "font-inter" } },
+    font: {
+        inter: { className: "font-inter" },
+        figtree: { className: "font-figtree" },
+    },
 }));
 vi.mock("@/lib/notifications/client", () => ({
     useNotificationSettings: api.user,
@@ -430,6 +433,15 @@ describe("notification preferences", () => {
 });
 
 describe("application settings", () => {
+    it("registers separate service tabs without rendering a legacy product-key field", async () => {
+        await render(<ApplicationPage />);
+        expect(button("Backups")).toBeTruthy();
+        expect(button("Stash Pro")).toBeTruthy();
+        expect(
+            container.querySelector('input[name="stash_pro_product_key"]'),
+        ).toBeNull();
+        expect(container.querySelector('input[name="productKey"]')).toBeNull();
+    });
     it("shows the default date and time formats and submits only changed formats", async () => {
         await render(<ApplicationPage />);
         expect(config.values.date_format).toBe("DD/MM/YYYY");
@@ -495,10 +507,9 @@ describe("application settings", () => {
             container.querySelector('input[name="stash_api_key"]'),
         ).toBeNull();
         expect(
-            field("Stash Pro product key")
-                .closest("[data-form-tab]")
-                ?.getAttribute("data-form-tab"),
-        ).toBe("general");
+            container.querySelector('input[name="stash_pro_product_key"]'),
+        ).toBeNull();
+        expect(button("Stash Pro")).toBeTruthy();
     });
     it("submits explicit false flags when disabling services without replacing credentials", async () => {
         storedConfig = {

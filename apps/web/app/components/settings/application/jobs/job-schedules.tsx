@@ -1,6 +1,7 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
+import Link from "next/link";
 import type { JobSchedule } from "@/lib/jobs/model";
 
 export function JobSchedules({
@@ -70,24 +71,35 @@ export function JobSchedules({
                         </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-start gap-2">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            aria-label={`Run ${schedule.label} now`}
-                            disabled={busy || unconfirmed}
-                            onClick={() => run(schedule.id)}
-                        >
-                            Run now
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            aria-label={`Edit ${schedule.label} schedule`}
-                            disabled={busy}
-                            onClick={() => edit(schedule.id)}
-                        >
-                            Edit schedule
-                        </Button>
+                        {schedule.id === "backups" ? (
+                            <Link
+                                href="/settings/application#backups"
+                                className="text-primary text-sm underline underline-offset-4"
+                            >
+                                Manage backups
+                            </Link>
+                        ) : (
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    aria-label={`Run ${schedule.label} now`}
+                                    disabled={busy || unconfirmed}
+                                    onClick={() => run(schedule.id)}
+                                >
+                                    Run now
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    aria-label={`Edit ${schedule.label} schedule`}
+                                    disabled={busy}
+                                    onClick={() => edit(schedule.id)}
+                                >
+                                    Edit schedule
+                                </Button>
+                            </>
+                        )}
                     </div>
                 </li>
             ))}

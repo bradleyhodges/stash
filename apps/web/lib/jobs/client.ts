@@ -9,13 +9,14 @@ import { activeRun, type JobsPage } from "./model";
 export const jobsQueryKey = ["application-jobs"] as const;
 
 /** Fetch 25 history records; only the latest page follows live job progress. */
-export function useJobs(cursor: string | null, enabled = true) {
+export function useJobs(cursor: string | null, enabled = true, jobId?: string) {
     return useQuery({
-        queryKey: [...jobsQueryKey, cursor],
+        queryKey: [...jobsQueryKey, cursor, ...(jobId ? [jobId] : [])],
         enabled,
         queryFn: async ({ signal }) => {
             const params = new URLSearchParams({ limit: "25" });
             if (cursor) params.set("cursor", cursor);
+            if (jobId) params.set("jobId", jobId);
             return settingsResponse<JobsPage>(
                 await fetch(`/_core/admin/jobs?${params}`, {
                     signal,

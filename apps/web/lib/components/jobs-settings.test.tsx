@@ -398,3 +398,40 @@ it("clears protected data on a rejected mutation and after leaving Jobs", async 
     root = undefined;
     expect(client.getQueryData(["application-jobs", "older"])).toBeUndefined();
 });
+
+it("routes backup creation and scheduling through Backups while retaining history and cancellation", async () => {
+    const backupJob = { ...job, id: "backups", label: "Backups" };
+    const request = vi.fn(async (_url: string, options?: RequestInit) =>
+        response(
+            options?.method === "POST"
+                ? { runId }
+                : {
+                      ...page,
+                      schedules: [backupJob],
+                      runs: [{ ...run, job_id: "backups" }],
+                  },
+        ),
+    );
+    vi.stubGlobal("fetch", request);
+    await render();
+    await loaded();
+    expect(
+        container.querySelector('[aria-label="Run Backups now"]'),
+    ).toBeNull();
+    expect(
+        container.querySelector('[aria-label="Edit Backups schedule"]'),
+    ).toBeNull();
+    const link = [...container.querySelectorAll("a")].find(
+        (node) => node.textContent === "Manage backups",
+    );
+    expect(link?.getAttribute("href")).toBe("/settings/application#backups");
+    expect(container.textContent).toContain("Running");
+    await click("Cancel run");
+    const post = request.mock.calls.find(
+        ([, options]) => options?.method === "POST",
+    );
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+        action: "cancel",
+        runId,
+    });
+});

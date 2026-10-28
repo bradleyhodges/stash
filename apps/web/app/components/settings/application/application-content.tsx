@@ -24,6 +24,8 @@ export function ApplicationContent({
             "network",
             "providers",
             "jobs",
+            "backups",
+            "pro",
             "users",
             "activity",
             "logs",

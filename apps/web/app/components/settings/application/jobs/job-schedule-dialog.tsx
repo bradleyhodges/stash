@@ -32,12 +32,14 @@ export function JobScheduleDialog({
     save,
     reload,
     close,
+    canEnable = true,
 }: {
     job: JobSchedule;
     busy: boolean;
     save: (command: JobCommand) => Promise<unknown>;
     reload: () => Promise<JobSchedule>;
     close: () => void;
+    canEnable?: boolean;
 }) {
     const [snapshot, setSnapshot] = useState(job);
     const [draft, setDraft] = useState<Partial<ScheduleDraft>>({});
@@ -61,7 +63,13 @@ export function JobScheduleDialog({
         });
     }
     async function submit() {
-        if (inFlight.current || disabled || stale || !Object.keys(draft).length)
+        if (
+            inFlight.current ||
+            disabled ||
+            stale ||
+            (values.enabled && !canEnable) ||
+            !Object.keys(draft).length
+        )
             return;
         inFlight.current = true;
         setError("");
@@ -134,8 +142,14 @@ export function JobScheduleDialog({
                     description="Turning this off stops new scheduled runs. Queued and running work can be cancelled separately."
                     checked={values.enabled}
                     onChange={(value) => change("enabled", value)}
-                    disabled={disabled}
+                    disabled={disabled || (!canEnable && !values.enabled)}
                 />
+                {!canEnable && (
+                    <p className="text-kumo-subtle text-sm">
+                        Download the recovery key before enabling encrypted
+                        backups. You can still turn this schedule off.
+                    </p>
+                )}
                 <SelectField
                     label="Schedule preset"
                     value={
@@ -217,7 +231,10 @@ export function JobScheduleDialog({
                         variant="primary"
                         loading={busy}
                         disabled={
-                            disabled || stale || !Object.keys(draft).length
+                            disabled ||
+                            stale ||
+                            (values.enabled && !canEnable) ||
+                            !Object.keys(draft).length
                         }
                     >
                         Save schedule

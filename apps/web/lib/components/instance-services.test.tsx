@@ -1,0 +1,614 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { BackupsPanel } from "@/app/components/settings/application/backups/backups-panel";
+import { ProPanel } from "@/app/components/settings/application/pro/pro-panel";
+
+vi.mock("@/app/context/csrf-provider", () => ({
+    useCsrf: () => ({ csrfToken: "service-csrf" }),
+}));
+vi.mock("@repo/design-system/components/time", () => ({
+    Timestamp: ({ value }: { value: string }) => <time>{value}</time>,
+}));
+const date = "2026-10-28T10:00:00Z";
+const productKey = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+const pro = {
+    state: "active",
+    instanceId: "instance_1234567890",
+    features: ["market_data", "remote_backups", "uptime_monitoring"],
+    subscriptionStatus: "active",
+    lastConfirmedAt: date,
+    lastCheckedAt: date,
+    retryAt: null,
+    issue: null,
+};
+const settings = {
+    version: 1,
+    revision: 1,
+    encryption: true,
+    remote: false,
+    environmentKeys: [],
+    recoveryKeyId: null,
+};
+const backups = { settings, backups: [] };
+const job = {
+    id: "backups",
+    label: "Backups",
+    description: "Create a backup.",
+    enabled: false,
+    schedule: "0 3 * * *",
+    timezone: "UTC",
+    version: 1,
+    next_run_at: date,
+    updated_at: date,
+    timeoutMs: 1_800_000,
+};
+const jobs = { schedules: [job], runs: [], nextCursor: null };
+const response = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), {
+        status,
+        headers: { "Content-Type": "application/json" },
+    });
+let client: QueryClient;
+let root: Root | undefined;
+let container: HTMLDivElement;
+afterEach(async () => {
+    await act(async () => root?.unmount());
+    root = undefined;
+    client?.clear();
+    container?.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+async function render(node: ReactNode) {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () =>
+        root?.render(
+            <QueryClientProvider client={client}>{node}</QueryClientProvider>,
+        ),
+    );
+}
+async function remount(node: ReactNode) {
+    await act(async () => root?.unmount());
+    root = createRoot(container);
+    await act(async () =>
+        root?.render(
+            <QueryClientProvider client={client}>{node}</QueryClientProvider>,
+        ),
+    );
+}
+function button(label: string) {
+    const found = [...document.querySelectorAll("button")].find(
+        (node) => node.textContent?.trim() === label,
+    );
+    expect(found, `button ${label}`).toBeTruthy();
+    return found as HTMLButtonElement;
+}
+async function click(label: string) {
+    await act(async () => button(label).click());
+}
+async function visible(text: string) {
+    await act(async () => {
+        await vi.waitFor(() =>
+            expect(document.body.textContent).toContain(text),
+        );
+    });
+}
+async function input(name: string, value: string) {
+    const node = document.querySelector<HTMLInputElement>(
+        `input[name="${name}"]`,
+    );
+    expect(node).toBeTruthy();
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+        )?.set?.call(node, value);
+        node?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+}
+function checkbox(label: string) {
+    const element = [...document.querySelectorAll("label")].find((node) =>
+        node.textContent?.startsWith(label),
+    );
+    const control =
+        element?.querySelector<HTMLButtonElement>('[role="checkbox"]');
+    expect(control).toBeTruthy();
+    return control as HTMLButtonElement;
+}
+function cached() {
+    return JSON.stringify({
+        queries: client
+            .getQueryCache()
+            .getAll()
+            .map((query) => query.state),
+        mutations: client
+            .getMutationCache()
+            .getAll()
+            .map((mutation) => mutation.state),
+    });
+}
+
+it("keeps confirmed Pro features during a licensing issue and requires an explicit pending replacement", async () => {
+    const issue = {
+        ...pro,
+        state: "issue",
+        issue: { code: "license_revoked", retryable: false, since: date },
+    };
+    const request = vi.fn(async (_url: string, options?: RequestInit) => {
+        if (options?.method === "POST")
+            return response(
+                {
+                    error: "private provider payload",
+                    code: "activation_pending",
+                },
+                409,
+            );
+        return response(issue);
+    });
+    vi.stubGlobal("fetch", request);
+    await render(<ProPanel />);
+    await visible("Remote backups");
+    expect(container.textContent).toContain("last confirmed");
+    await input("productKey", productKey);
+    await click("Activate Stash Pro");
+    expect(container.textContent).not.toContain("private provider payload");
+    expect(container.textContent).toContain("revoking or reissuing");
+    expect(
+        request.mock.calls.filter(([, options]) => options?.method === "POST"),
+    ).toHaveLength(1);
+    request.mockImplementation(async () => response(pro));
+    await click("Replace pending activation");
+    const calls = request.mock.calls.filter(
+        ([, options]) => options?.method === "POST",
+    );
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ productKey });
+    expect(JSON.parse(String(calls[1][1]?.body))).toEqual({
+        productKey,
+        replacePending: true,
+    });
+    expect(calls[1][1]?.headers).toMatchObject({
+        "x-portal-csrf-token": "service-csrf",
+    });
+    expect(
+        document.querySelector<HTMLInputElement>('input[name="productKey"]')
+            ?.value,
+    ).toBe("");
+    expect(cached()).not.toContain(productKey);
+});
+
+it("retains a masked activation draft after CSRF failure and removes it when access is revoked", async () => {
+    let revoked = false;
+    const request = vi.fn(async (_url: string, options?: RequestInit) =>
+        options?.method === "POST"
+            ? response(
+                  {
+                      error: "raw key",
+                      ...(revoked ? {} : { code: "csrf_invalid" }),
+                  },
+                  403,
+              )
+            : response(pro),
+    );
+    vi.stubGlobal("fetch", request);
+    await render(<ProPanel />);
+    await visible("Remote backups");
+    await input("productKey", productKey);
+    await click("Activate Stash Pro");
+    expect(
+        document.querySelector<HTMLInputElement>('input[name="productKey"]')
+            ?.type,
+    ).toBe("password");
+    expect(
+        document.querySelector<HTMLInputElement>('input[name="productKey"]')
+            ?.value,
+    ).toBe(productKey);
+    expect(container.textContent).toContain("security token");
+    expect(cached()).not.toContain(productKey);
+    revoked = true;
+    await click("Activate Stash Pro");
+    expect(container.textContent).toContain(
+        "administrator access is no longer available",
+    );
+    expect(document.querySelector('input[name="productKey"]')).toBeNull();
+    expect(client.getQueryData(["instance-services", "pro"])).toBeUndefined();
+});
+
+it("downloads the recovery key without caching secret material before queuing an encrypted backup", async () => {
+    let keyReady = false;
+    const create = vi.fn(() => "blob:recovery");
+    const revoke = vi.fn();
+    vi.stubGlobal(
+        "URL",
+        class extends URL {
+            static createObjectURL = create;
+            static revokeObjectURL = revoke;
+        },
+    );
+    const download = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(() => undefined);
+    const request = vi.fn(async (url: string, _options?: RequestInit) => {
+        if (url.endsWith("/recovery-key")) {
+            keyReady = true;
+            return response({
+                version: 1,
+                id: "a".repeat(64),
+                key: "b".repeat(64),
+                createdAt: date,
+            });
+        }
+        if (url.endsWith("/commands"))
+            return response({ runId: "01JAAAAAAAAAAAAAAAAAAAAAAA" }, 202);
+        if (url.includes("/jobs?")) return response(jobs);
+        if (url.endsWith("/pro")) return response(pro);
+        return response({
+            ...backups,
+            settings: {
+                ...settings,
+                recoveryKeyId: keyReady ? "a".repeat(64) : null,
+            },
+        });
+    });
+    vi.stubGlobal("fetch", request);
+    await render(<BackupsPanel />);
+    await visible("Create backup");
+    expect(button("Create backup").disabled).toBe(true);
+    await click("Edit backup schedule");
+    expect(
+        checkbox("Scheduled runs enabled").getAttribute("aria-disabled"),
+    ).toBe("true");
+    await click("Cancel");
+    await click("Generate and download recovery key");
+    await visible("Recovery key download started");
+    expect(download).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledOnce();
+    expect(cached()).not.toContain("b".repeat(64));
+    expect(document.body.textContent).not.toContain("b".repeat(64));
+    expect(button("Create backup").disabled).toBe(false);
+    await click("Create backup");
+    const call = request.mock.calls.find(([url]) => url.endsWith("/commands"));
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+        action: "run",
+        jobId: "backups",
+    });
+    expect(call?.[1]?.headers).toMatchObject({
+        "x-portal-csrf-token": "service-csrf",
+    });
+    await act(async () => root?.unmount());
+    root = undefined;
+    expect(revoke).toHaveBeenCalledWith("blob:recovery");
+    expect(
+        client.getQueryData(["application-jobs", null, "backups"]),
+    ).toBeUndefined();
+});
+
+it("preserves backup drafts on revision conflict and honors environment overrides and confirmed remote features", async () => {
+    let revision = 1;
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "PATCH") {
+            revision = 2;
+            return response({ code: "settings_conflict" }, 409);
+        }
+        if (url.endsWith("/pro"))
+            return response({
+                ...pro,
+                state: "issue",
+                issue: {
+                    code: "license_revoked",
+                    retryable: false,
+                    since: date,
+                },
+            });
+        if (url.includes("/jobs?")) return response(jobs);
+        return response({
+            ...backups,
+            settings: {
+                ...settings,
+                revision,
+                encryption: false,
+                environmentKeys: ["encryption"],
+            },
+        });
+    });
+    vi.stubGlobal("fetch", request);
+    await render(<BackupsPanel />);
+    await visible("Encrypt backups");
+    expect(checkbox("Encrypt backups").getAttribute("aria-disabled")).toBe(
+        "true",
+    );
+    expect(container.textContent).toContain(
+        "original application encryption key",
+    );
+    expect(checkbox("Remote backups").getAttribute("aria-disabled")).not.toBe(
+        "true",
+    );
+    await act(async () => checkbox("Remote backups").click());
+    await click("Save backup settings");
+    expect(button("Save backup settings").disabled).toBe(true);
+    await click("Reload and keep draft");
+    expect(checkbox("Remote backups").getAttribute("aria-checked")).toBe(
+        "true",
+    );
+    expect(button("Save backup settings").disabled).toBe(false);
+    const call = request.mock.calls.find(
+        ([, options]) => options?.method === "PATCH",
+    );
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+        revision: 1,
+        changes: { remote: true },
+    });
+});
+
+it("blocks unconfirmed remote features and shows retained archive downloads and partial outcomes honestly", async () => {
+    const id = "1793181600000-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const record = {
+        version: 1,
+        id,
+        createdAt: date,
+        sequence: 1,
+        size: 4096,
+        sha256: "c".repeat(64),
+        encryption: "aes-256-gcm",
+        recoveryKeyId: "a".repeat(64),
+        appVersion: "1.0.0",
+        sourceCommit: null,
+        postgresVersion: "17",
+    };
+    const partial = {
+        id: "01JAAAAAAAAAAAAAAAAAAAAAAA",
+        job_id: "backups",
+        trigger: "manual",
+        status: "partial",
+        requested_at: date,
+        started_at: date,
+        finished_at: date,
+        scheduled_for: null,
+        counts: { succeeded: 1, failed: 1 },
+        error_code: "provider_unavailable",
+        cancel_requested_at: null,
+    };
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) =>
+            response(
+                url.endsWith("/pro")
+                    ? {
+                          ...pro,
+                          state: "unconfigured",
+                          features: [],
+                          lastConfirmedAt: null,
+                      }
+                    : url.includes("/jobs?")
+                      ? { ...jobs, runs: [partial] }
+                      : {
+                            settings: {
+                                ...settings,
+                                recoveryKeyId: "a".repeat(64),
+                            },
+                            backups: [record],
+                        },
+            ),
+        ),
+    );
+    await render(<BackupsPanel />);
+    await visible("Partially completed");
+    expect(checkbox("Remote backups").getAttribute("aria-disabled")).toBe(
+        "true",
+    );
+    expect(container.textContent).toContain("The provider was unavailable");
+    const link = container.querySelector<HTMLAnchorElement>("a[download]");
+    expect(link?.getAttribute("href")).toBe(
+        `/_core/admin/backups/${id}/download`,
+    );
+    expect(container.textContent).toContain("Encrypted");
+});
+
+it("recovers from an initial service error without displaying backend text", async () => {
+    let fail = true;
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+            fail
+                ? response({ error: "secret path /data/application" }, 503)
+                : response(pro),
+        ),
+    );
+    await render(<ProPanel />);
+    await visible("Stash Pro could not be loaded");
+    expect(container.textContent).not.toContain("/data/application");
+    fail = false;
+    await click("Try again");
+    await visible("Remote backups");
+});
+
+it("does not restore Pro data when a late activation response arrives after administrator revocation", async () => {
+    let finish: ((response: Response) => void) | undefined;
+    let denied = false;
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, options?: RequestInit) => {
+            if (options?.method === "POST")
+                return new Promise<Response>((resolve) => {
+                    finish = resolve;
+                });
+            return denied ? response({ code: "denied" }, 403) : response(pro);
+        }),
+    );
+    await render(<ProPanel />);
+    await visible("Remote backups");
+    await input("productKey", productKey);
+    await click("Activate Stash Pro");
+    denied = true;
+    await act(async () => {
+        await client.invalidateQueries({
+            queryKey: ["instance-services", "pro"],
+        });
+    });
+    await visible("administrator access is no longer available");
+    await act(async () =>
+        finish?.(
+            response({ ...pro, credential: "never-cache-this", productKey }),
+        ),
+    );
+    expect(client.getQueryData(["instance-services", "pro"])).toBeUndefined();
+    expect(cached()).not.toContain(productKey);
+    expect(container.querySelector('input[name="productKey"]')).toBeNull();
+});
+
+it("keeps the same backup command identifier after a lost response and strips unknown public DTO fields", async () => {
+    const request = vi.fn(async (url: string, _options?: RequestInit) => {
+        if (url.endsWith("/commands"))
+            throw new TypeError("private transport error");
+        if (url.endsWith("/pro"))
+            return response({ ...pro, credential: "secret-credential" });
+        if (url.includes("/jobs?")) return response(jobs);
+        return response({
+            settings: {
+                ...settings,
+                encryption: false,
+                recoveryKeyId: "a".repeat(64),
+                key: "hidden-key",
+            },
+            backups: [],
+        });
+    });
+    vi.stubGlobal("fetch", request);
+    await render(<BackupsPanel />);
+    await visible("Create backup");
+    await click("Create backup");
+    await visible("could not be confirmed");
+    expect(container.textContent).not.toContain("private transport error");
+    expect(cached()).not.toContain("secret-credential");
+    expect(cached()).not.toContain("hidden-key");
+    await click("Retry backup request");
+    const commands = request.mock.calls.filter(([url]) =>
+        url.endsWith("/commands"),
+    );
+    expect(commands).toHaveLength(2);
+    expect(commands[0][1]?.body).toBe(commands[1][1]?.body);
+});
+
+it.each(["url", "anchor"])(
+    "keeps encrypted creation blocked after a failed %s download and tab remount",
+    async (failure) => {
+        let generated = false;
+        vi.stubGlobal(
+            "URL",
+            class extends URL {
+                static createObjectURL() {
+                    if (failure === "url")
+                        throw new Error("private download failure");
+                    return "blob:recovery";
+                }
+                static revokeObjectURL() {}
+            },
+        );
+        vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+            () => {
+                throw new Error("private download failure");
+            },
+        );
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (url: string) => {
+                if (url.endsWith("/recovery-key")) {
+                    generated = true;
+                    return response({
+                        version: 1,
+                        id: "a".repeat(64),
+                        key: "b".repeat(64),
+                        createdAt: date,
+                    });
+                }
+                if (url.endsWith("/pro")) return response(pro);
+                if (url.includes("/jobs?")) return response(jobs);
+                return response({
+                    ...backups,
+                    settings: {
+                        ...settings,
+                        recoveryKeyId: generated ? "a".repeat(64) : null,
+                    },
+                });
+            }),
+        );
+        await render(<BackupsPanel />);
+        await visible("Create backup");
+        await click("Generate and download recovery key");
+        await visible("could not be downloaded");
+        await act(async () => {
+            await client.invalidateQueries({
+                queryKey: ["instance-services", "backups"],
+            });
+        });
+        await visible("Download recovery key");
+        expect(button("Create backup").disabled).toBe(true);
+        expect(container.textContent).not.toContain("private download failure");
+        expect(cached()).not.toContain("b".repeat(64));
+        await remount(<BackupsPanel />);
+        await visible("Download recovery key");
+        expect(button("Create backup").disabled).toBe(true);
+        await click("Edit backup schedule");
+        expect(
+            checkbox("Scheduled runs enabled").getAttribute("aria-disabled"),
+        ).toBe("true");
+    },
+);
+
+it("requires a fresh download for an existing key on each visit and only accepts the matching key", async () => {
+    let currentKeyId = "a".repeat(64);
+    vi.stubGlobal(
+        "URL",
+        class extends URL {
+            static createObjectURL() {
+                return "blob:recovery";
+            }
+            static revokeObjectURL() {}
+        },
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+        () => undefined,
+    );
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+            if (url.endsWith("/recovery-key"))
+                return response({
+                    version: 1,
+                    id: currentKeyId,
+                    key: "b".repeat(64),
+                    createdAt: date,
+                });
+            if (url.endsWith("/pro")) return response(pro);
+            if (url.includes("/jobs?")) return response(jobs);
+            return response({
+                ...backups,
+                settings: { ...settings, recoveryKeyId: currentKeyId },
+            });
+        }),
+    );
+    await render(<BackupsPanel />);
+    await visible("Download recovery key");
+    expect(button("Create backup").disabled).toBe(true);
+    await click("Download recovery key");
+    await visible("Recovery key download started");
+    expect(button("Create backup").disabled).toBe(false);
+    currentKeyId = "c".repeat(64);
+    await click("Refresh backups");
+    await act(async () => {
+        await vi.waitFor(() =>
+            expect(button("Create backup").disabled).toBe(true),
+        );
+    });
+    await click("Download recovery key");
+    expect(button("Create backup").disabled).toBe(false);
+    await remount(<BackupsPanel />);
+    await visible("Download recovery key");
+    expect(button("Create backup").disabled).toBe(true);
+    expect(cached()).not.toContain("b".repeat(64));
+});

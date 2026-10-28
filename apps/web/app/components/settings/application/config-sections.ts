@@ -82,11 +82,6 @@ export const configSections: Record<
                     placeholder: "eg. https://stash.yourdomain.com",
                 },
                 {
-                    key: "stash_pro_product_key",
-                    label: "Stash Pro product key",
-                    kind: "stashProductKey",
-                },
-                {
                     key: "currency",
                     label: "Default currency",
                     kind: "currency",

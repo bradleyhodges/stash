@@ -9,11 +9,13 @@ import { Workspace } from "../../wealth/shared/workspace";
 import { useSettingsAction } from "../shared/use-settings-action";
 import { AboutPanel } from "./about-panel";
 import { ActivityPanel } from "./activity-panel";
+import { BackupsPanel } from "./backups/backups-panel";
 import { configTabs } from "./config-sections";
 import { InstanceConfigForm } from "./instance-config-form";
 import { IntegrationsPanel } from "./integrations-panel";
 import { JobsPanel } from "./jobs/jobs-panel";
 import { LogsPanel } from "./logs-panel";
+import { ProPanel } from "./pro/pro-panel";
 import type { ApplicationSections } from "./sections";
 import { UsersPanel } from "./users-panel";
 
@@ -59,6 +61,8 @@ export function SettingsForm({
                             items={[
                                 ...configTabs,
                                 { value: "jobs", label: "Jobs" },
+                                { value: "backups", label: "Backups" },
+                                { value: "pro", label: "Stash Pro" },
                                 { value: "users", label: "Users" },
                                 { value: "activity", label: "Activity" },
                                 { value: "logs", label: "Application logs" },
@@ -132,6 +136,14 @@ export function SettingsForm({
 
                     <TabsContent value="logs">
                         {tab === "logs" && <LogsPanel />}
+                    </TabsContent>
+
+                    <TabsContent value="backups">
+                        {tab === "backups" && <BackupsPanel />}
+                    </TabsContent>
+
+                    <TabsContent value="pro">
+                        {tab === "pro" && <ProPanel />}
                     </TabsContent>
 
                     <TabsContent value="about">

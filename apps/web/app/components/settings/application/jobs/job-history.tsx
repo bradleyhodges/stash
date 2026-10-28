@@ -19,7 +19,7 @@ export function JobHistory({
     runs: JobRun[];
     schedules: JobSchedule[];
     busy: boolean;
-    cancel: (run: JobRun) => void;
+    cancel?: (run: JobRun) => void;
 }) {
     return (
         <ol
@@ -102,7 +102,7 @@ export function JobHistory({
                             </p>
                         )}
                     </div>
-                    {activeRun(run) && !run.cancel_requested_at && (
+                    {cancel && activeRun(run) && !run.cancel_requested_at && (
                         <Button
                             type="button"
                             variant="secondary"
