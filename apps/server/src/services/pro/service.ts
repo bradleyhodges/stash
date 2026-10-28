@@ -1,3 +1,4 @@
+import type { BackupRecord } from "../backups/contracts.js";
 import { createProClient } from "./client.js";
 import type {
     ActivationRequest,
@@ -11,6 +12,7 @@ import type {
 import { metadataSchema, productKeySchema } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
+import { createRemoteBackupTransport, type RemoteOptions } from "./remote.js";
 import {
     type Credentials,
     createProStateStore,
@@ -30,7 +32,7 @@ export interface ProStatus {
     retryAt: string | null;
     issue: ProIssue | null;
 }
-export interface ProServiceOptions {
+export interface ProServiceOptions extends RemoteOptions {
     /** Absolute persistent application-state root, normally /data/application. */
     dataDirectory: string;
     metadata: (signal: AbortSignal) => Promise<ProMetadata>;
@@ -68,16 +70,23 @@ function status(state: ProState | null): ProStatus {
 export function createProService(options: ProServiceOptions) {
     const store = createProStateStore(options.dataDirectory);
     const client = createProClient(options);
+    const remote = createRemoteBackupTransport(client, options);
     const clock = options.clock ?? Date.now;
     const random = options.random ?? Math.random;
     const shutdown = new AbortController();
     const operations = new Set<Promise<unknown>>();
+    const writers = new Set<Promise<unknown>>();
+    let paused = 0,
+        writeEpoch = new AbortController();
     function run<T>(
         task: (signal: AbortSignal) => Promise<T>,
         signal?: AbortSignal,
+        readOnly = false,
     ): Promise<T> {
+        if (!readOnly && paused) return Promise.reject(new ProError("busy"));
         const combined = AbortSignal.any([
             shutdown.signal,
+            ...(!readOnly ? [writeEpoch.signal] : []),
             ...(signal ? [signal] : []),
         ]);
         const operation = Promise.resolve().then(() => {
@@ -85,8 +94,12 @@ export function createProService(options: ProServiceOptions) {
             return task(combined);
         });
         operations.add(operation);
+        if (!readOnly) writers.add(operation);
         void operation
-            .finally(() => operations.delete(operation))
+            .finally(() => {
+                operations.delete(operation);
+                writers.delete(operation);
+            })
             .catch(() => {});
         return operation;
     }
@@ -169,7 +182,69 @@ export function createProService(options: ProServiceOptions) {
         }
     }
     const service = {
-        getStatus: () => run(async () => status(await store.read())),
+        getStatus: () =>
+            run(async () => status(await store.read()), undefined, true),
+        /** Gate new mutations/transfers and drain prior state writers; reads remain available. */
+        async pause(settings: { signal?: AbortSignal } = {}) {
+            cancelled(settings.signal);
+            paused++;
+            writeEpoch.abort();
+            let released = false;
+            const release = () => {
+                if (released) return;
+                released = true;
+                paused--;
+                if (!paused) writeEpoch = new AbortController();
+            };
+            try {
+                await withDeadline(
+                    async () => {
+                        await Promise.allSettled([...writers]);
+                    },
+                    settings.signal,
+                    45000,
+                );
+                return release;
+            } catch (error) {
+                release();
+                throw error;
+            }
+        },
+        uploadBackup: (
+            backup: BackupRecord,
+            path: string,
+            signal?: AbortSignal,
+        ) =>
+            run(async (operationSignal) => {
+                const state = await store.read();
+                if (!state?.active) throw new ProError("not_activated");
+                await remote.upload(
+                    backup,
+                    path,
+                    auth(state, state.active),
+                    state.active.confirmed.instanceId,
+                    operationSignal,
+                );
+            }, signal),
+        getRemoteBackup: (signal?: AbortSignal) =>
+            run(async (operationSignal) => {
+                const state = await store.read();
+                if (!state?.active) throw new ProError("not_activated");
+                return remote.current(
+                    auth(state, state.active),
+                    operationSignal,
+                );
+            }, signal),
+        downloadRemote: (destination: string, signal?: AbortSignal) =>
+            run(async (operationSignal) => {
+                const state = await store.read();
+                if (!state?.active) throw new ProError("not_activated");
+                return remote.download(
+                    auth(state, state.active),
+                    destination,
+                    operationSignal,
+                );
+            }, signal),
         activate: (
             productKey: string,
             signal?: AbortSignal,
@@ -266,11 +341,17 @@ export function createProService(options: ProServiceOptions) {
                                 state.heartbeatRetryAt - clock(),
                             );
                         try {
-                            const healthy = await withDeadline(
-                                options.health,
-                                lockSignal,
-                                options.timeoutMs,
-                            );
+                            let healthy = false;
+                            try {
+                                healthy =
+                                    (await withDeadline(
+                                        options.health,
+                                        lockSignal,
+                                        options.timeoutMs,
+                                    )) === true;
+                            } catch {
+                                cancelled(lockSignal);
+                            }
                             const receipt = await client.heartbeat(
                                 auth(state, state.active),
                                 healthy,

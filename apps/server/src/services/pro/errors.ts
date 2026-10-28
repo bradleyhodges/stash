@@ -1,4 +1,10 @@
 const messages = {
+    backup_conflict:
+        "Another remote backup is pending or its metadata changed.",
+    upload_expired: "The remote backup upload reservation expired.",
+    upload_incomplete: "The remote backup upload has not finished.",
+    verification_failed: "The remote backup did not pass verification.",
+    backup_invalid: "The local backup archive could not be read safely.",
     invalid_request: "The Pro request is invalid.",
     invalid_credentials: "The saved Pro identity could not be verified.",
     invalid_license: "The product key or subscription could not be verified.",
@@ -11,7 +17,7 @@ const messages = {
     service_unavailable: "The Pro service is temporarily unavailable.",
     service_unconfigured: "The Pro service is not configured.",
     invalid_response: "The Pro service returned an invalid response.",
-    data_unavailable: "The requested market observation is unavailable.",
+    data_unavailable: "The requested data is unavailable.",
     not_found: "The Pro endpoint is unavailable.",
     method_not_allowed: "The Pro endpoint does not accept this request.",
     payload_too_large: "The Pro request exceeds its size limit.",
@@ -29,6 +35,7 @@ export const proErrorCodes = Object.keys(messages) as [
     ...ProErrorCode[],
 ];
 const transient = new Set<ProErrorCode>([
+    "upload_incomplete",
     "rate_limited",
     "request_timeout",
     "service_unavailable",

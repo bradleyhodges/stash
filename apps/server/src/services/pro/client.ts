@@ -13,8 +13,21 @@ import {
 } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, type ProErrorCode } from "./errors.js";
+import {
+    downloadGrant,
+    type RemoteReserveRequest,
+    remoteCurrent,
+    remoteId,
+    remoteReservation,
+    remoteReserveRequest,
+    remoteStatus,
+} from "./remote-contracts.js";
 
 const remoteCodes = z.enum([
+    "backup_conflict",
+    "upload_expired",
+    "upload_incomplete",
+    "verification_failed",
     "invalid_request",
     "request_timeout",
     "invalid_credentials",
@@ -46,7 +59,13 @@ const statusCodes: Record<number, readonly ProErrorCode[]> = {
     404: ["not_found", "data_unavailable"],
     405: ["method_not_allowed"],
     408: ["request_timeout"],
-    409: ["activation_conflict"],
+    409: [
+        "activation_conflict",
+        "backup_conflict",
+        "upload_expired",
+        "upload_incomplete",
+        "verification_failed",
+    ],
     413: ["payload_too_large"],
     415: ["unsupported_media_type"],
     429: ["rate_limited"],
@@ -77,6 +96,7 @@ export function createProClient(
         schema: z.ZodType<T>,
         init: RequestInit,
         signal?: AbortSignal,
+        statuses: readonly number[] = [200],
     ): Promise<T> {
         cancelled(signal);
         const controller = new AbortController();
@@ -84,18 +104,20 @@ export function createProClient(
         const abort = () => controller.abort();
         signal?.addEventListener("abort", abort, { once: true });
         let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+        let response: Response | undefined;
         try {
-            const response = await send(url, {
+            response = await send(url, {
                 ...init,
                 signal: controller.signal,
                 redirect: "error",
                 cache: "no-store",
             });
             if (
-                !response.headers
+                response.headers
                     .get("content-type")
-                    ?.toLowerCase()
-                    .startsWith("application/json") ||
+                    ?.split(";")[0]
+                    ?.trim()
+                    .toLowerCase() !== "application/json" ||
                 !response.body
             )
                 throw new ProError("invalid_response");
@@ -138,7 +160,7 @@ export function createProClient(
             } catch {
                 throw new ProError("invalid_response");
             }
-            if (response.status !== 200) {
+            if (!statuses.includes(response.status)) {
                 const error = errorSchema.safeParse(value);
                 if (
                     !error.success ||
@@ -171,6 +193,7 @@ export function createProClient(
             signal?.removeEventListener("abort", abort);
             controller.abort();
             void reader?.cancel().catch(() => {});
+            if (!reader) void response?.body?.cancel().catch(() => {});
         }
     }
     function request<T>(
@@ -178,9 +201,11 @@ export function createProClient(
         schema: z.ZodType<T>,
         init: RequestInit,
         signal?: AbortSignal,
+        statuses: readonly number[] = [200],
     ): Promise<T> {
         return withDeadline(
-            (deadlineSignal) => transfer(url, schema, init, deadlineSignal),
+            (deadlineSignal) =>
+                transfer(url, schema, init, deadlineSignal, statuses),
             signal,
             timeoutMs,
         );
@@ -196,6 +221,84 @@ export function createProClient(
         };
     }
     return {
+        reserveBackup: (
+            auth: InstanceAuth,
+            input: RemoteReserveRequest,
+            signal?: AbortSignal,
+        ) =>
+            request(
+                "https://entitlements.usestash.net/v1/backups/reserve",
+                remoteReservation,
+                {
+                    method: "POST",
+                    headers: {
+                        ...headers(auth),
+                        "content-type": "application/json",
+                    },
+                    body: JSON.stringify(
+                        parse(remoteReserveRequest, input, "invalid_request"),
+                    ),
+                },
+                signal,
+            ),
+        completeBackup: async (
+            auth: InstanceAuth,
+            id: string,
+            signal?: AbortSignal,
+        ) => {
+            const result = await request(
+                `https://entitlements.usestash.net/v1/backups/${parse(remoteId, id, "invalid_request")}/complete`,
+                remoteStatus,
+                {
+                    method: "POST",
+                    headers: {
+                        ...headers(auth),
+                        "content-type": "application/json",
+                    },
+                    body: JSON.stringify({ apiVersion: "1" }),
+                },
+                signal,
+                [200, 202],
+            );
+            if (result.backupId !== id || result.status === "pending")
+                throw new ProError("invalid_response");
+            return result;
+        },
+        backupStatus: async (
+            auth: InstanceAuth,
+            id: string,
+            signal?: AbortSignal,
+        ) => {
+            const result = await request(
+                `https://entitlements.usestash.net/v1/backups/${parse(remoteId, id, "invalid_request")}`,
+                remoteStatus,
+                { headers: headers(auth) },
+                signal,
+            );
+            if (result.backupId !== id) throw new ProError("invalid_response");
+            return result;
+        },
+        currentBackup: (auth: InstanceAuth, signal?: AbortSignal) =>
+            request(
+                "https://entitlements.usestash.net/v1/backups/current",
+                remoteCurrent,
+                { headers: headers(auth) },
+                signal,
+            ),
+        downloadBackup: (auth: InstanceAuth, signal?: AbortSignal) =>
+            request(
+                "https://entitlements.usestash.net/v1/backups/current/download",
+                downloadGrant,
+                {
+                    method: "POST",
+                    headers: {
+                        ...headers(auth),
+                        "content-type": "application/json",
+                    },
+                    body: JSON.stringify({ apiVersion: "1" }),
+                },
+                signal,
+            ),
         activate: (input: ActivationRequest, signal?: AbortSignal) =>
             request(
                 "https://activation.usestash.net/v1/activate",
@@ -273,3 +376,4 @@ export function createProClient(
         },
     };
 }
+export type ProClient = ReturnType<typeof createProClient>;
