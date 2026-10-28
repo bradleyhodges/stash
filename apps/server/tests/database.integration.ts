@@ -208,3 +208,48 @@ test("packaged migrations upgrade saved and legacy credentials using only compil
         await admin.end();
     }
 });
+
+test("setup admission limits leave database probe capacity available", async () => {
+    assert.ok(process.env.DATABASE_URL);
+    const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    const name = `stash_core_capacity_${randomBytes(8).toString("hex")}`;
+    await admin.connect();
+    await admin.query(`CREATE DATABASE "${name}"`);
+    const url = new URL(process.env.DATABASE_URL);
+    url.pathname = `/${name}`;
+    const client = new pg.Client({ connectionString: url.href });
+    const dependencies = createDatabaseDependencies({
+        ...process.env,
+        DATABASE_URL: url.href,
+        MIGRATION_DATABASE_URL: url.href,
+    });
+    const signal = new AbortController().signal;
+    try {
+        await dependencies.migrate(signal);
+        await client.connect();
+        await client.query("BEGIN");
+        await client.query(
+            "LOCK TABLE stash.user_role IN ACCESS EXCLUSIVE MODE",
+        );
+        const reads = Promise.allSettled(
+            Array.from({ length: 20 }, () =>
+                dependencies.hasAdministrator(signal),
+            ),
+        );
+        try {
+            await dependencies.probe(signal);
+            await assert.rejects(dependencies.hasAdministrator(signal), {
+                code: "CORE_DATABASE_BUSY",
+            });
+        } finally {
+            await client.query("ROLLBACK");
+            const results = await reads;
+            assert.ok(results.every((result) => result.status === "fulfilled"));
+        }
+    } finally {
+        await dependencies.close();
+        await client.end();
+        await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+        await admin.end();
+    }
+});

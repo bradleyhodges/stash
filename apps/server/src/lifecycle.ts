@@ -1,3 +1,5 @@
+import { type SafeDiagnostic, safeDiagnostic } from "./diagnostics.js";
+
 export interface RuntimeDependencies {
     probe(signal: AbortSignal): Promise<void>;
     migrate(signal: AbortSignal): Promise<void>;
@@ -21,7 +23,10 @@ interface LifecycleOptions {
 export function createLifecycle(
     dependencies: RuntimeDependencies,
     options: LifecycleOptions,
-    report: (phase: RuntimeState["phase"]) => void = () => {},
+    report: (
+        phase: RuntimeState["phase"],
+        diagnostic: SafeDiagnostic,
+    ) => void = () => {},
 ) {
     const state: RuntimeState = { ready: false, phase: "starting" };
     const abort = new AbortController();
@@ -44,7 +49,7 @@ export function createLifecycle(
             }
             state.ready = true;
             state.phase = "ready";
-        } catch {
+        } catch (error) {
             if (abort.signal.aborted) return;
             state.ready = false;
             migrated = false;
@@ -58,7 +63,7 @@ export function createLifecycle(
                           options.connectivityRetryMs,
                       )
                     : options.connectivityRetryMs;
-            report(failure);
+            report(failure, safeDiagnostic(error));
         } finally {
             if (!abort.signal.aborted) {
                 timer = setTimeout(() => {

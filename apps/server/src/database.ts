@@ -2,22 +2,31 @@ import { connectionSettings } from "@repo/database/connection-settings";
 import { migrateDatabase } from "@repo/database/scripts/migrations.mjs";
 import pg from "pg";
 import type { Environment } from "./config.js";
+import { DatabaseBusyError } from "./diagnostics.js";
 import type { RuntimeDependencies } from "./lifecycle.js";
 
 /** Dedicated, cancellable sessions keep migration ownership separate from public reads. */
 export function createDatabaseDependencies(
     env: Environment = process.env,
 ): RuntimeDependencies {
-    const clients = new Map<pg.Client, () => Promise<void>>();
+    const clients = new Map<
+        pg.Client,
+        { end: () => Promise<void>; control: boolean }
+    >();
     let closed = false;
     async function session<T>(
         signal: AbortSignal,
-        migration: boolean,
+        purpose: "probe" | "migration" | "setup",
         operation: (client: pg.Client) => Promise<T>,
     ): Promise<T> {
         signal.throwIfAborted();
-        if (closed || clients.size >= 20)
-            throw new Error("Database unavailable");
+        if (closed) throw new Error("Database unavailable");
+        const control = purpose !== "setup";
+        const used = [...clients.values()].filter(
+            (client) => client.control === control,
+        ).length;
+        if (used >= (control ? 2 : 20)) throw new DatabaseBusyError();
+        const migration = purpose === "migration";
         const settings = connectionSettings(
             migration
                 ? {
@@ -50,7 +59,7 @@ export function createDatabaseDependencies(
             ending ??= client.end();
             return ending;
         };
-        clients.set(client, end);
+        clients.set(client, { end, control });
         const cancel = () => {
             void end().catch(() => {});
         };
@@ -72,12 +81,12 @@ export function createDatabaseDependencies(
     }
     return {
         probe: (signal) =>
-            session(signal, false, async (client) => {
+            session(signal, "probe", async (client) => {
                 await client.query("SELECT 1");
             }),
-        migrate: (signal) => session(signal, true, migrateDatabase),
+        migrate: (signal) => session(signal, "migration", migrateDatabase),
         hasAdministrator: (signal) =>
-            session(signal, false, async (client) => {
+            session(signal, "setup", async (client) => {
                 const result = await client.query<{ configured: boolean }>(
                     "SELECT EXISTS (SELECT 1 FROM stash.user_role WHERE role = 'admin') AS configured",
                 );
@@ -87,7 +96,7 @@ export function createDatabaseDependencies(
             }),
         async close() {
             closed = true;
-            await Promise.all([...clients.values()].map((end) => end()));
+            await Promise.all([...clients.values()].map(({ end }) => end()));
         },
     };
 }

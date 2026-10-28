@@ -231,6 +231,57 @@ test("setup status queries actual admin existence and failures reveal no interna
     }
 });
 
+test("concurrent setup reads share one database lookup", async () => {
+    let calls = 0;
+    let release: (() => void) | undefined;
+    const pending = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const app = await fixture(true, {
+        hasAdministrator: async () => {
+            calls++;
+            await pending;
+            return true;
+        },
+    });
+    try {
+        const requests = Array.from({ length: 30 }, () =>
+            app.server.inject("/_core/setup/status"),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        assert.equal(calls, 1);
+        release?.();
+        for (const response of await Promise.all(requests))
+            assert.deepEqual(response.json(), { configured: true });
+    } finally {
+        release?.();
+        await app.close();
+    }
+});
+
+test("local setup admission pressure does not mark a healthy database unavailable", async () => {
+    const app = await fixture(true, {
+        hasAdministrator: async () => {
+            throw Object.assign(new Error("Local admission limit"), {
+                code: "CORE_DATABASE_BUSY",
+            });
+        },
+    });
+    try {
+        assert.equal(
+            (await app.server.inject("/_core/setup/status")).statusCode,
+            503,
+        );
+        assert.equal(
+            (await app.server.inject("/_core/health/ready")).statusCode,
+            200,
+        );
+        assert.equal((await app.server.inject("/dashboard")).statusCode, 207);
+    } finally {
+        await app.close();
+    }
+});
+
 test("real HTTP proxy preserves raw contentless chunks, cookies, status and path without trusting forwarded spoofing", async () => {
     const app = await fixture();
     try {

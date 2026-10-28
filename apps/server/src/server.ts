@@ -1,4 +1,5 @@
 import { posix } from "node:path";
+import type { Duplex } from "node:stream";
 import Fastify, {
     type FastifyPluginAsync,
     type FastifyServerOptions,
@@ -6,6 +7,7 @@ import Fastify, {
     type preHandlerHookHandler,
 } from "fastify";
 import type { RuntimeConfig } from "./config.js";
+import { safeDiagnostic } from "./diagnostics.js";
 import {
     isCrossSiteCookieWrite,
     requestHost,
@@ -62,11 +64,14 @@ export async function buildServer({
         connectionTimeout: config.proxyIdleTimeoutMs + 1000,
         forceCloseConnections: "idle",
     });
-    const lifecycle = createLifecycle(dependencies, config, (phase) =>
-        server.log.warn(
-            { event: "core_dependency_unavailable", phase },
-            "Core is unavailable",
-        ),
+    const lifecycle = createLifecycle(
+        dependencies,
+        config,
+        (phase, diagnostic) =>
+            server.log.warn(
+                { event: "core_dependency_unavailable", phase, ...diagnostic },
+                "Core is unavailable",
+            ),
     );
     const proxy = createNextProxy(
         config.nextOrigin,
@@ -134,19 +139,26 @@ export async function buildServer({
             .code(lifecycle.state.ready ? 200 : 503)
             .send({ status: lifecycle.state.ready ? "ready" : "unavailable" }),
     );
+    let setupLookup: Promise<boolean> | undefined;
     server.get("/_core/setup/status", async (_request, reply) => {
         try {
-            return {
-                configured: await dependencies.hasAdministrator(
-                    lifecycle.signal,
-                ),
-            };
+            setupLookup ??= Promise.resolve()
+                .then(() => dependencies.hasAdministrator(lifecycle.signal))
+                .catch((error: unknown) => {
+                    const diagnostic = safeDiagnostic(error);
+                    if (diagnostic.category !== "admission_busy")
+                        lifecycle.markUnavailable();
+                    server.log.warn(
+                        { event: "setup_status_failed", ...diagnostic },
+                        "Setup status unavailable",
+                    );
+                    throw error;
+                })
+                .finally(() => {
+                    setupLookup = undefined;
+                });
+            return { configured: await setupLookup };
         } catch {
-            lifecycle.markUnavailable();
-            server.log.warn(
-                { event: "setup_status_failed" },
-                "Setup status unavailable",
-            );
             return reply.code(503).send(unavailable);
         }
     });
@@ -179,7 +191,12 @@ export async function buildServer({
             },
             { prefix: "/_core/admin" },
         );
+    const upgradeSockets = new Set<Duplex>();
     server.server.on("upgrade", (request, socket, head) => {
+        // Node transfers error and lifetime ownership before this event, including rejected upgrades.
+        upgradeSockets.add(socket);
+        socket.on("error", () => socket.destroy());
+        socket.once("close", () => upgradeSockets.delete(socket));
         let path: string;
         try {
             path = pathname(request.url ?? "/");
@@ -194,7 +211,10 @@ export async function buildServer({
             !path.startsWith("/_next/") ||
             request.headers.upgrade?.toLowerCase() !== "websocket"
         ) {
-            socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+            socket.end(
+                "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n",
+                () => socket.destroy(),
+            );
             return;
         }
         const host = requestHost(request, trustProxy) ?? "localhost";
@@ -230,6 +250,7 @@ export async function buildServer({
         proxy.drain();
         shutdownDeadline = setTimeout(() => {
             proxy.close();
+            for (const socket of upgradeSockets) socket.destroy();
             server.server.closeAllConnections();
         }, config.shutdownTimeoutMs);
         shutdownDeadline.unref();
@@ -237,6 +258,7 @@ export async function buildServer({
     server.addHook("onClose", async () => {
         clearTimeout(shutdownDeadline);
         proxy.close();
+        for (const socket of upgradeSockets) socket.destroy();
         await lifecycle.close(
             Math.max(
                 1,

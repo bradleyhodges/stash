@@ -150,3 +150,57 @@ test("reconnection revalidates schema through migrations before declaring readin
 });
 
 export { dependencies, until };
+
+test("initialization reports bounded actionable diagnostics without exposing error text", async () => {
+    for (const [error, expected] of [
+        [
+            Object.assign(new Error("secret SQL postgres://private"), {
+                code: "42501",
+            }),
+            { category: "permission_denied", code: "42501" },
+        ],
+        [
+            Object.assign(new Error("secret path"), {
+                code: "ERR_MODULE_NOT_FOUND",
+            }),
+            { category: "dependency_missing", code: "ERR_MODULE_NOT_FOUND" },
+        ],
+        [
+            new Error("Migration checksum changed: 0003-instance-config.sql"),
+            { category: "checksum_mismatch" },
+        ],
+        [
+            new Error("Credential migration requires STASH_ENCRYPTION_KEY"),
+            { category: "encryption_key_missing" },
+        ],
+        [
+            new Error("secret SQL postgres://private"),
+            { category: "dependency_failure" },
+        ],
+        [
+            Object.assign(new Error("secret SQL"), { code: "secret-password" }),
+            { category: "dependency_failure" },
+        ],
+    ] as const) {
+        let diagnostic: unknown;
+        const lifecycle = createLifecycle(
+            dependencies({
+                migrate: async () => {
+                    throw error;
+                },
+            }),
+            options,
+            (_phase, detail) => {
+                diagnostic = detail;
+            },
+        );
+        lifecycle.start();
+        await lifecycle.waitForAttempt();
+        await lifecycle.close();
+        assert.deepEqual(diagnostic, expected);
+        assert.doesNotMatch(
+            JSON.stringify(diagnostic),
+            /secret|SQL|private|postgres/,
+        );
+    }
+});

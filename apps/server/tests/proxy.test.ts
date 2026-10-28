@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { createServer, request } from "node:http";
 import { type AddressInfo, connect } from "node:net";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { readConfig } from "../src/config.js";
 import { buildServer } from "../src/server.js";
 
@@ -11,6 +14,23 @@ const dependencies = {
     hasAdministrator: async () => false,
     close: async () => {},
 };
+
+test("rejected and pending websocket handshakes survive TCP resets and half-open peers", async () => {
+    for (const mode of ["rejected", "pending", "half-open"]) {
+        await promisify(execFile)(
+            process.execPath,
+            [
+                "--import",
+                "tsx",
+                fileURLToPath(
+                    new URL("./fixtures/upgrade-reset.mjs", import.meta.url),
+                ),
+                mode,
+            ],
+            { windowsHide: true, timeout: 3000 },
+        );
+    }
+});
 
 test("idle upstreams time out safely and client disconnects cancel the upstream response", async () => {
     let upstreamClosed: (() => void) | undefined;
