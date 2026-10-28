@@ -122,6 +122,7 @@ function validPath(name: string): void {
     if (
         name !== "manifest.json" &&
         name !== "database.dump" &&
+        name !== "instance.json" &&
         !(parts.length > 1 && ["storage", "application"].includes(parts[0]))
     )
         throw new Error("Unknown backup entry path");
@@ -188,6 +189,7 @@ export async function createArchive(options: {
     destination: string;
     manifest: BackupManifest;
     databaseDump: string;
+    instanceMetadata?: string;
     directories: readonly { path: string; prefix: "storage" | "application" }[];
     limits?: Partial<ArchiveLimits>;
     signal?: AbortSignal;
@@ -289,6 +291,8 @@ export async function createArchive(options: {
             ),
         );
         await addFile(options.databaseDump, "database.dump");
+        if (options.instanceMetadata)
+            await addFile(options.instanceMetadata, "instance.json");
         for (const directory of options.directories) {
             for await (const file of directoryFiles(
                 directory.path,

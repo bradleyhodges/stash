@@ -6,7 +6,7 @@
 
 Spec and security/quality review approved after fixing cancellation masking a failed plaintext cleanup. Nine tests cover binary/empty archives, nonce uniqueness, key/header/ciphertext/tag tampering, truncation, no-overwrite, pre-cancel/in-flight cancellation, missing input, and injected cleanup failure. Parent and reviewer ran the focused suite; parent typecheck and scoped Biome passed.
 
-The complete service is not yet implemented. Remaining: streaming tar/compression and safe extraction, consistent PostgreSQL dump, persisted configuration/recovery key, atomic publication/last-five rotation, scheduler adapter, authorized list/create/download, restore workflow and documentation, remote integration.
+This was the first completed layer. The following sections record subsequent archive, database and controller work; final service integration is still in progress.
 
 Do not mark stage 03 complete based on the crypto helper alone. Recovery key must be separately downloadable and excluded from archive payloads. Restore must validate an archive completely before any database or application-data mutation.
 
@@ -20,4 +20,18 @@ Independent spec/security-quality review approved these helpers after fixing unc
 
 Tar-stream is justified as a maintained streaming archive parser/generator instead of a custom format/parser. Proper-lockfile is shared with the Pro service for cross-process state serialization; package/lockfile ownership is with the jobs foundation integration commit.
 
-Current parent work: `private-files.ts` and `service.test.ts` are incomplete service work; the service test intentionally starts red until `service.ts` exists. Do not include these in the completed helper commit. Remaining: local controller/settings/recovery key/rotation, maintenance snapshot coordination, job and admin routes, upload/restore orchestration and UI, remote transport.
+Archive/database helper commit: `4d9af4e`. Maintenance coordination, job/admin adapters, upload/restore orchestration, settings UI and remote transport are separate integration work.
+
+## Completed local controller (after helper commit 4d9af4e)
+
+`service.ts`, `contracts.ts`, `private-files.ts` and `service.test.ts` now implement settings with optimistic revision/environment overrides, private durable recovery keys, serialized backup publication, last-five rotation ordered by a persistent sequence rather than wall-clock time, safe downloads and validated restore staging. Failed remote upload preserves the local archive and returns a partial outcome. Shutdown cancels work and closes downloads/staging.
+
+Review found cancellation at the end of validation could orphan restore staging, and shutdown could miss a download still opening its file. Both deterministic regressions failed before repair and now pass. Thirteen controller tests pass on Windows; twelve also passed in a bundled Linux container before the subsequent instance-key/crash-cleanup additions. Independent re-review approved with no remaining P1/P2 findings. Parent and reviewer ran 13 controller checks and 11 archive checks (one Windows symlink skip); typecheck and scoped Biome passed.
+
+Full backups now include `instance.json` containing the original STASH_ENCRYPTION_KEY inside the archive, because encrypted database credentials cannot be recovered with a newly generated deployment key. The separate backup recovery key remains outside the archive. This avoids requiring users to have separately saved an old deployment secret. Restore integration must read/validate this material, preserve authoritative environment configuration, and either safely re-encrypt credential columns or require the archived application key before committing a restored database. No database restore mutation is currently exposed.
+
+The snapshot callback now receives a capture-specific AbortSignal and `{runId}`. The backup job will pass its durable run ID so maintenance can drain other jobs without waiting for itself. Core_foundation is implementing the maintenance gate, scheduler/lifecycle pause and supervised Next pause/restart over private IPC. Parent must wire this callback; never use the tests' direct-call snapshot stub in production.
+
+The next exclusive writer removes abandoned creation staging after a crashed writer. Validated restore staging still needs a bounded lifecycle when exposed by HTTP. Remaining: integrate maintenance and job/admin adapters, archive upload and transactional restore orchestration, generated key downloads/settings panels, remote transport, and final full native round-trip through the integrated service. Stage 03 remains unfinished until those adapters and workflows are connected.
+
+Administrator adapters are being implemented separately in `services/routes.ts`, backup job definition and shared database administration authorization. Focused route checks and isolated SQL audit/rate-limit checks passed; these adapters are not included in the controller review/commit.

@@ -1,0 +1,320 @@
+import assert from "node:assert/strict";
+import fsPromises, {
+    mkdir,
+    mkdtemp,
+    readdir,
+    readFile,
+    rm,
+    writeFile,
+} from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createBackupService } from "../../src/services/backups/service.js";
+
+async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
+    const root = await mkdtemp(join(tmpdir(), "stash-backup-service-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const applicationDirectory = join(root, "application"),
+        storageDirectory = join(root, "storage"),
+        directory = join(root, "backups");
+    await mkdir(applicationDirectory);
+    await mkdir(storageDirectory);
+    await writeFile(join(storageDirectory, "logo.webp"), "image");
+    let time = Date.parse("2026-10-28T10:00:00Z");
+    const options = {
+        directory,
+        applicationDirectory,
+        storageDirectory,
+        encryptionKey: () => "a1".repeat(32),
+        clock: () => time++,
+        manifest: async () => ({
+            appVersion: "1.0.0",
+            sourceCommit: null,
+            postgresVersion: "18.0",
+        }),
+        snapshot: async <T>(
+            operation: (signal: AbortSignal) => Promise<T>,
+            signal: AbortSignal,
+        ) => operation(signal),
+        dump: async (output: string) => {
+            await writeFile(output, "PGDMP-fixture");
+        },
+        validateDump: async () => {},
+    };
+    const service = createBackupService(options);
+    t.after(() => service.close());
+    return { root, directory, service, options };
+}
+
+test("encryption defaults on and cannot create an encrypted backup without a generated recovery key", async (t) => {
+    const f = await fixture(t);
+    assert.equal((await f.service.settings()).encryption, true);
+    await assert.rejects(f.service.create(), /recovery key/i);
+    assert.deepEqual(await f.service.list(), []);
+    const key = await f.service.recoveryKey();
+    assert.equal(key.key.length, 64);
+    assert.deepEqual(await f.service.recoveryKey(), key);
+    const result = await f.service.create();
+    assert.equal(result.backup.encryption, "aes-256-gcm");
+    assert.equal(
+        JSON.stringify(await f.service.list()).includes(key.key),
+        false,
+    );
+    const prepared = await f.service.prepareRestore(result.backup.id, key.key);
+    assert.equal(
+        await readFile(join(prepared.directory, "storage/logo.webp"), "utf8"),
+        "image",
+    );
+    assert.equal(
+        (await readdir(prepared.directory)).includes("recovery.json"),
+        false,
+    );
+    assert.deepEqual(
+        JSON.parse(
+            await readFile(join(prepared.directory, "instance.json"), "utf8"),
+        ),
+        { version: 1, encryptionKey: "a1".repeat(32) },
+    );
+    await prepared.dispose();
+    assert.equal(
+        JSON.stringify(await f.service.list()).includes("a1".repeat(32)),
+        false,
+    );
+});
+
+test("five successful local backups survive rotation; old IDs cannot be downloaded", async (t) => {
+    const f = await fixture(t);
+    const settings = await f.service.settings();
+    await f.service.updateSettings(settings.revision, { encryption: false });
+    const ids: string[] = [];
+    for (let count = 0; count < 6; count++)
+        ids.push((await f.service.create()).backup.id);
+    const list = await f.service.list();
+    assert.equal(list.length, 5);
+    assert.deepEqual(
+        list.map((item) => item.id),
+        ids.slice(1).reverse(),
+    );
+    await assert.rejects(f.service.download(ids[0]));
+    await assert.rejects(f.service.download("../../outside"));
+    const download = await f.service.download(ids[5]);
+    const chunks = [];
+    for await (const chunk of download.stream) chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).length, download.metadata.size);
+});
+
+test("failed new backups preserve the previous complete archives", async (t) => {
+    const f = await fixture(t);
+    await f.service.recoveryKey();
+    const good = await f.service.create();
+    const broken = createBackupService({
+        ...f.options,
+        dump: async (output: string) => {
+            await writeFile(output, "partial");
+            throw new Error("provider-secret");
+        },
+    });
+    t.after(() => broken.close());
+    await assert.rejects(broken.create());
+    assert.deepEqual(
+        (await f.service.list()).map((item) => item.id),
+        [good.backup.id],
+    );
+    assert.deepEqual(await readdir(join(f.directory, "work")), []);
+});
+
+test("cross-instance writer locks prevent overlapping backups and settings changes", async (t) => {
+    const f = await fixture(t);
+    await f.service.recoveryKey();
+    let release!: () => void, started!: () => void;
+    const entered = new Promise<void>((resolve) => {
+        started = resolve;
+    });
+    const waiting = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const slow = createBackupService({
+        ...f.options,
+        dump: async (output: string) => {
+            started();
+            await waiting;
+            await writeFile(output, "PGDMP-fixture");
+        },
+    });
+    t.after(() => slow.close());
+    const creating = slow.create();
+    await entered;
+    try {
+        await assert.rejects(f.service.create());
+        await assert.rejects(
+            f.service.updateSettings(1, { encryption: false }),
+        );
+    } finally {
+        release();
+    }
+    await creating;
+});
+
+test("settings reject stale updates and remote failure preserves a local backup", async (t) => {
+    const f = await fixture(t);
+    await f.service.updateSettings(1, { encryption: false, remote: true });
+    await assert.rejects(
+        f.service.updateSettings(1, { encryption: true }),
+        /changed/,
+    );
+    const result = await f.service.create();
+    assert.equal(result.remote, "failed");
+    assert.equal((await f.service.list()).length, 1);
+});
+
+test("wrong restore keys leave no staging contents and shutdown cancels work", async (t) => {
+    const f = await fixture(t);
+    await f.service.recoveryKey();
+    const result = await f.service.create();
+    await assert.rejects(
+        f.service.prepareRestore(result.backup.id, "0".repeat(64)),
+    );
+    assert.deepEqual(await readdir(join(f.directory, "work")), []);
+    await f.service.close();
+    await assert.rejects(f.service.create());
+});
+
+test("shutdown aborts an active dump, waits for cleanup and releases the writer lock", async (t) => {
+    const f = await fixture(t);
+    await f.service.recoveryKey();
+    let started!: () => void;
+    const entered = new Promise<void>((resolve) => {
+        started = resolve;
+    });
+    const slow = createBackupService({
+        ...f.options,
+        dump: async (output: string, _working: string, signal: AbortSignal) => {
+            await writeFile(output, "partial");
+            started();
+            await new Promise<void>((_resolve, reject) =>
+                signal.addEventListener("abort", () => reject(signal.reason), {
+                    once: true,
+                }),
+            );
+        },
+    });
+    const rejected = assert.rejects(slow.create());
+    await entered;
+    await slow.close();
+    await rejected;
+    assert.deepEqual(await readdir(join(f.directory, "work")), []);
+    assert.equal((await f.service.create()).backup.encryption, "aes-256-gcm");
+});
+
+test("restart preserves key material and retention follows creation order despite clock changes", async (t) => {
+    const f = await fixture(t);
+    const key = await f.service.recoveryKey();
+    const ids = [(await f.service.create()).backup.id];
+    const restarted = createBackupService({
+        ...f.options,
+        clock: () => Date.parse("2025-01-01T00:00:00Z"),
+    });
+    t.after(() => restarted.close());
+    assert.deepEqual(await restarted.recoveryKey(), key);
+    for (let index = 0; index < 5; index++)
+        ids.push((await restarted.create()).backup.id);
+    assert.deepEqual(
+        (await restarted.list()).map((item) => item.id),
+        ids.slice(1).reverse(),
+    );
+});
+
+test("explicit false environment overrides remain authoritative and cannot be edited", async (t) => {
+    const f = await fixture(t);
+    const managed = createBackupService({
+        ...f.options,
+        overrides: { encryption: false, remote: false },
+    });
+    t.after(() => managed.close());
+    assert.equal((await managed.settings()).encryption, false);
+    await assert.rejects(
+        managed.updateSettings(1, { encryption: true }),
+        /environment/,
+    );
+    assert.equal((await managed.create()).backup.encryption, "none");
+});
+
+test("editing an unmanaged setting does not persist temporary environment overrides", async (t) => {
+    const f = await fixture(t);
+    const managed = createBackupService({
+        ...f.options,
+        overrides: { encryption: false },
+    });
+    t.after(() => managed.close());
+    await managed.updateSettings(1, { remote: true });
+    assert.equal((await managed.settings()).encryption, false);
+    assert.equal((await f.service.settings()).encryption, true);
+});
+
+test("cancellation at the end of restore validation removes all plaintext staging", async (t) => {
+    const f = await fixture(t);
+    await f.service.recoveryKey();
+    const backup = await f.service.create();
+    const key = await f.service.recoveryKey();
+    const controller = new AbortController();
+    const cancelled = createBackupService({
+        ...f.options,
+        validateDump: async () => {
+            controller.abort();
+        },
+    });
+    t.after(() => cancelled.close());
+    await assert.rejects(
+        cancelled.prepareRestore(backup.backup.id, key.key, controller.signal),
+    );
+    assert.deepEqual(await readdir(join(f.directory, "work")), []);
+});
+
+test("shutdown cannot return a live stream from a download still opening its file", async (t) => {
+    const f = await fixture(t);
+    await f.service.updateSettings(1, { encryption: false });
+    const backup = await f.service.create();
+    let entered!: () => void, release!: () => void;
+    const started = new Promise<void>((resolve) => {
+        entered = resolve;
+    });
+    const blocked = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const original = fsPromises.open;
+    t.mock.method(
+        fsPromises,
+        "open",
+        async (...args: Parameters<typeof original>) => {
+            if (args[0].toString().endsWith("archive.stash")) {
+                entered();
+                await blocked;
+            }
+            return original(...args);
+        },
+    );
+    syncBuiltinESMExports();
+    t.after(() => {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+    });
+    const download = f.service.download(backup.backup.id);
+    await started;
+    const closing = f.service.close();
+    const rejected = assert.rejects(download);
+    release();
+    await rejected;
+    await closing;
+});
+
+test("the next exclusive writer removes a crashed creation's private staging", async (t) => {
+    const f = await fixture(t);
+    await f.service.recoveryKey();
+    const abandoned = join(f.directory, "work", "create-aB0123");
+    await mkdir(abandoned);
+    await writeFile(join(abandoned, "database.dump"), "partial-sensitive-data");
+    await f.service.create();
+    assert.deepEqual(await readdir(join(f.directory, "work")), []);
+});

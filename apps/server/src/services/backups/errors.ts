@@ -1,0 +1,26 @@
+const failures = {
+    settings_conflict: {
+        status: 409,
+        message: "Backup settings have changed. Refresh and try again.",
+    },
+    environment_managed: {
+        status: 409,
+        message: "This backup setting is managed by the environment.",
+    },
+    recovery_key_required: {
+        status: 409,
+        message:
+            "Generate and download a recovery key before creating encrypted backups.",
+    },
+    not_found: { status: 404, message: "This backup is no longer available." },
+} as const;
+
+/** Fixed public messages; filesystem paths and cryptographic errors never cross the API. */
+export class BackupError extends Error {
+    readonly status: number;
+    constructor(readonly code: keyof typeof failures) {
+        super(failures[code].message);
+        this.name = "BackupError";
+        this.status = failures[code].status;
+    }
+}
