@@ -1,0 +1,275 @@
+import { z } from "zod";
+import {
+    type ActivationRequest,
+    activationSchema,
+    authSchema,
+    entitlementSchema,
+    heartbeatRequestSchema,
+    heartbeatResponseSchema,
+    type InstanceAuth,
+    type MarketQuery,
+    marketQuerySchema,
+    marketSchema,
+} from "./contracts.js";
+import { withDeadline } from "./deadline.js";
+import { cancelled, ProError, type ProErrorCode } from "./errors.js";
+
+const remoteCodes = z.enum([
+    "invalid_request",
+    "request_timeout",
+    "invalid_credentials",
+    "invalid_license",
+    "license_revoked",
+    "activation_conflict",
+    "payload_too_large",
+    "unsupported_media_type",
+    "rate_limited",
+    "not_found",
+    "data_unavailable",
+    "method_not_allowed",
+    "service_unconfigured",
+    "service_unavailable",
+]);
+const errorSchema = z.strictObject({
+    apiVersion: z.literal("1"),
+    error: z.strictObject({
+        code: remoteCodes,
+        message: z.string().max(1000),
+        retryable: z.boolean(),
+    }),
+    requestId: z.string().max(200),
+});
+const statusCodes: Record<number, readonly ProErrorCode[]> = {
+    400: ["invalid_request"],
+    401: ["invalid_credentials"],
+    403: ["invalid_license", "license_revoked"],
+    404: ["not_found", "data_unavailable"],
+    405: ["method_not_allowed"],
+    408: ["request_timeout"],
+    409: ["activation_conflict"],
+    413: ["payload_too_large"],
+    415: ["unsupported_media_type"],
+    429: ["rate_limited"],
+    503: ["service_unconfigured", "service_unavailable"],
+};
+
+function parse<T>(
+    schema: z.ZodType<T>,
+    value: unknown,
+    code: "invalid_request" | "invalid_response",
+): T {
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) throw new ProError(code);
+    return parsed.data;
+}
+
+/** Fixed-origin, bounded, uncached client. Injection changes transport, never credential destinations. */
+export function createProClient(
+    options: { fetch?: typeof fetch; timeoutMs?: number } = {},
+) {
+    const send = options.fetch ?? fetch;
+    const timeoutMs = options.timeoutMs ?? 10_000;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000)
+        throw new ProError("invalid_request");
+
+    async function transfer<T>(
+        url: string,
+        schema: z.ZodType<T>,
+        init: RequestInit,
+        signal?: AbortSignal,
+    ): Promise<T> {
+        cancelled(signal);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), timeoutMs);
+        const abort = () => controller.abort();
+        signal?.addEventListener("abort", abort, { once: true });
+        let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+        try {
+            const response = await send(url, {
+                ...init,
+                signal: controller.signal,
+                redirect: "error",
+                cache: "no-store",
+            });
+            if (
+                !response.headers
+                    .get("content-type")
+                    ?.toLowerCase()
+                    .startsWith("application/json") ||
+                !response.body
+            )
+                throw new ProError("invalid_response");
+            const length = response.headers.get("content-length");
+            if (
+                length &&
+                (!/^\d+$/.test(length) || Number(length) > 1024 * 1024)
+            )
+                throw new ProError("invalid_response");
+            reader = response.body.getReader();
+            const chunks: Uint8Array[] = [];
+            let size = 0;
+            const stop = () => {
+                void reader?.cancel().catch(() => {});
+            };
+            controller.signal.addEventListener("abort", stop, { once: true });
+            try {
+                while (true) {
+                    if (controller.signal.aborted)
+                        throw new ProError("request_timeout");
+                    const part = await reader.read();
+                    if (controller.signal.aborted)
+                        throw new ProError("request_timeout");
+                    if (part.done) break;
+                    size += part.value.byteLength;
+                    if (size > 1024 * 1024)
+                        throw new ProError("invalid_response");
+                    chunks.push(part.value);
+                }
+            } finally {
+                controller.signal.removeEventListener("abort", stop);
+            }
+            let value: unknown;
+            try {
+                value = JSON.parse(
+                    new TextDecoder("utf-8", { fatal: true }).decode(
+                        Buffer.concat(chunks),
+                    ),
+                );
+            } catch {
+                throw new ProError("invalid_response");
+            }
+            if (response.status !== 200) {
+                const error = errorSchema.safeParse(value);
+                if (
+                    !error.success ||
+                    !statusCodes[response.status]?.includes(
+                        error.data.error.code,
+                    )
+                )
+                    throw new ProError("service_unavailable");
+                const retry = response.headers.get("retry-after");
+                const minimum = response.status === 429 ? 60_000 : 30_000;
+                const delay =
+                    retry && /^\d+$/.test(retry)
+                        ? Math.min(
+                              86400_000,
+                              Math.max(minimum, Number(retry) * 1000),
+                          )
+                        : minimum;
+                throw new ProError(error.data.error.code, delay);
+            }
+            return parse(schema, value, "invalid_response");
+        } catch (error) {
+            if (signal?.aborted) throw new ProError("cancelled");
+            if (controller.signal.aborted)
+                throw new ProError("request_timeout");
+            throw error instanceof ProError
+                ? error
+                : new ProError("service_unavailable");
+        } finally {
+            clearTimeout(timeout);
+            signal?.removeEventListener("abort", abort);
+            controller.abort();
+            void reader?.cancel().catch(() => {});
+        }
+    }
+    function request<T>(
+        url: string,
+        schema: z.ZodType<T>,
+        init: RequestInit,
+        signal?: AbortSignal,
+    ): Promise<T> {
+        return withDeadline(
+            (deadlineSignal) => transfer(url, schema, init, deadlineSignal),
+            signal,
+            timeoutMs,
+        );
+    }
+    function headers(auth: InstanceAuth) {
+        const valid = parse(authSchema, auth, "invalid_request");
+        return {
+            authorization: `Bearer ${valid.credential}`,
+            "x-stash-fingerprint": valid.fingerprint,
+            "x-stash-fingerprint-version": "1",
+            "cache-control": "no-store",
+            accept: "application/json",
+        };
+    }
+    return {
+        activate: (input: ActivationRequest, signal?: AbortSignal) =>
+            request(
+                "https://activation.usestash.net/v1/activate",
+                entitlementSchema,
+                {
+                    method: "POST",
+                    headers: {
+                        "content-type": "application/json",
+                        "cache-control": "no-store",
+                        accept: "application/json",
+                    },
+                    body: JSON.stringify(
+                        parse(activationSchema, input, "invalid_request"),
+                    ),
+                },
+                signal,
+            ),
+        entitlement: (auth: InstanceAuth, signal?: AbortSignal) =>
+            request(
+                "https://entitlements.usestash.net/v1/entitlement",
+                entitlementSchema,
+                { headers: headers(auth) },
+                signal,
+            ),
+        heartbeat: (
+            auth: InstanceAuth,
+            healthy: boolean,
+            signal?: AbortSignal,
+        ) =>
+            request(
+                "https://heartbeat.usestash.net/v1/heartbeat",
+                heartbeatResponseSchema,
+                {
+                    method: "POST",
+                    headers: {
+                        ...headers(auth),
+                        "content-type": "application/json",
+                    },
+                    body: JSON.stringify(
+                        parse(
+                            heartbeatRequestSchema,
+                            { apiVersion: "1", healthy },
+                            "invalid_request",
+                        ),
+                    ),
+                },
+                signal,
+            ),
+        async market(
+            auth: InstanceAuth,
+            query: MarketQuery,
+            signal?: AbortSignal,
+        ) {
+            const valid = parse(marketQuerySchema, query, "invalid_request");
+            const path =
+                valid.kind === "fx"
+                    ? `/v1/fx?from=${valid.from}&to=${valid.to}`
+                    : `/v1/${valid.kind === "metal" ? "metals" : "crypto"}/${valid.symbol}`;
+            const result = await request(
+                `https://entitlements.usestash.net${path}`,
+                marketSchema,
+                { headers: headers(auth) },
+                signal,
+            );
+            if (
+                result.kind !== valid.kind ||
+                (valid.kind === "fx"
+                    ? result.kind !== "fx" ||
+                      result.from !== valid.from ||
+                      result.to !== valid.to
+                    : result.kind === "fx" || result.symbol !== valid.symbol)
+            )
+                throw new ProError("invalid_response");
+            return result;
+        },
+    };
+}
