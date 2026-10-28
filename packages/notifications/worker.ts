@@ -203,6 +203,13 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
                 signal,
             );
             if (payments.length) {
+                const destination: { label: string; path: Payload["path"] } =
+                    payments.some(
+                        (payment) =>
+                            payment.entry.showInBillsCalendar === false,
+                    )
+                        ? { label: "Budget", path: "/budget" }
+                        : { label: "Bills", path: "/bills" };
                 const location = await getInstanceConfig();
                 const affected = [
                     ...new Set(payments.map((payment) => payment.date)),
@@ -216,9 +223,9 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
                     {
                         title: "Payments coming up",
                         body: affected
-                            ? `A planned payment on ${affected.date} falls on a weekend or public/bank holiday. The next business day is ${affected.nextBusinessDay}. Bank processing may vary. Open Bills for details.`
-                            : "You have planned payments coming up. Check Bills for dates and amounts.",
-                        path: "/bills",
+                            ? `A planned payment on ${affected.date} falls on a weekend or public/bank holiday. The next business day is ${affected.nextBusinessDay}. Bank processing may vary. Open ${destination.label} for details.`
+                            : `You have planned payments coming up. Check ${destination.label} for dates and amounts.`,
+                        path: destination.path,
                     },
                     billChannels,
                     signal,
