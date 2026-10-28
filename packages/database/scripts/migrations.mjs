@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { migrateInstanceConfig } from "./instance-config-migration.mjs";
+import { migrateProProductKey } from "./pro-product-key-migration.mjs";
 
 const baselineUrl = new URL("../drizzle/bootstrap/schema.sql", import.meta.url);
 const migrations = [
@@ -19,7 +20,30 @@ const migrations = [
     ),
     new URL("../drizzle/bootstrap/0008-whats-new.sql", import.meta.url),
     new URL("../drizzle/bootstrap/0009-internal-jobs.sql", import.meta.url),
+    new URL(
+        "../drizzle/bootstrap/0010-pro-product-key-secret.sql",
+        import.meta.url,
+    ),
 ];
+
+// Each companion is part of its migration's immutable checksum. Keep the
+// SQL + newline + canonical helper bytes format used by the original 0003.
+const companions = new Map([
+    [
+        "0003-instance-config.sql",
+        {
+            source: new URL("./instance-config-migration.mjs", import.meta.url),
+            apply: migrateInstanceConfig,
+        },
+    ],
+    [
+        "0010-pro-product-key-secret.sql",
+        {
+            source: new URL("./pro-product-key-migration.mjs", import.meta.url),
+            apply: migrateProProductKey,
+        },
+    ],
+]);
 
 /** Serialize deployment migrations and roll back the entire change on failure. */
 export async function migrateDatabase(client) {
@@ -50,10 +74,10 @@ export async function migrateDatabase(client) {
         for (const url of migrations) {
             const name = url.pathname.split("/").at(-1);
             const source = (await readFile(url, "utf8")).replace(/\r\n/g, "\n");
-            const checksumSource =
-                name === "0003-instance-config.sql"
-                    ? `${source}\n${(await readFile(new URL("./instance-config-migration.mjs", import.meta.url), "utf8")).replace(/\r\n/g, "\n")}`
-                    : source;
+            const companion = companions.get(name);
+            const checksumSource = companion
+                ? `${source}\n${(await readFile(companion.source, "utf8")).replace(/\r\n/g, "\n")}`
+                : source;
             const hash = createHash("sha256")
                 .update(checksumSource)
                 .digest("hex");
@@ -76,9 +100,7 @@ export async function migrateDatabase(client) {
                 continue;
             }
             await client.query(source);
-            if (name === "0003-instance-config.sql") {
-                await migrateInstanceConfig(client);
-            }
+            if (companion) await companion.apply(client);
             await client.query(
                 "INSERT INTO stash.schema_migration(name,sha256) VALUES($1,$2)",
                 [name, hash],

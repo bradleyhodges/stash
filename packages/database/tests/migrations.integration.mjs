@@ -44,6 +44,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0007-recurrence-exceptions.sql",
                 "0008-whats-new.sql",
                 "0009-internal-jobs.sql",
+                "0010-pro-product-key-secret.sql",
             ],
         );
         assert.deepEqual(
@@ -582,6 +583,208 @@ async function assertSecret(envelope, purpose, value) {
     assert.notEqual(envelope, value);
     assert.deepEqual(JSON.parse(decrypt(envelope)), { purpose, value });
 }
+
+const productKeyMigration = "0010-pro-product-key-secret.sql";
+const productKeyPurpose = "instance-config:stash_pro_product_key";
+
+async function beforeProductKeyNormalization(database, value) {
+    await migrateDatabase(database);
+    await database.query("DELETE FROM stash.schema_migration WHERE name=$1", [
+        productKeyMigration,
+    ]);
+    await database.query(
+        "UPDATE stash.instance_config SET stash_pro_product_key=$1,version=17",
+        [value],
+    );
+    return (
+        await database.query(
+            "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+        )
+    ).rows[0].sha256;
+}
+
+test("product key forward migration seals plaintext without changing historical checksums or effective environment precedence", async () => {
+    await isolatedDatabase(async (database) => {
+        const plaintext = "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY";
+        const historicalChecksum = await beforeProductKeyNormalization(
+            database,
+            plaintext,
+        );
+        const previousOverride = process.env.STASH_STASH_PRO_PRODUCT_KEY;
+        process.env.STASH_STASH_PRO_PRODUCT_KEY = "";
+        try {
+            await migrateDatabase(database);
+        } finally {
+            if (previousOverride === undefined)
+                delete process.env.STASH_STASH_PRO_PRODUCT_KEY;
+            else process.env.STASH_STASH_PRO_PRODUCT_KEY = previousOverride;
+        }
+        const row = (
+            await database.query(
+                "SELECT stash_pro_product_key,version FROM stash.instance_config",
+            )
+        ).rows[0];
+        await assertSecret(
+            row.stash_pro_product_key,
+            productKeyPurpose,
+            plaintext,
+        );
+        assert.equal(row.version, 17);
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT stash_pro_product_key,version FROM stash.instance_config",
+                )
+            ).rows[0],
+            row,
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
+                )
+            ).rows[0].sha256,
+            historicalChecksum,
+        );
+        const canonical = async (path) =>
+            (await readFile(new URL(path, import.meta.url), "utf8")).replace(
+                /\r\n/g,
+                "\n",
+            );
+        const source = await canonical(
+            `../drizzle/bootstrap/${productKeyMigration}`,
+        );
+        const helper = await canonical(
+            "../scripts/pro-product-key-migration.mjs",
+        );
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT sha256 FROM stash.schema_migration WHERE name=$1",
+                    [productKeyMigration],
+                )
+            ).rows[0].sha256,
+            createHash("sha256").update(`${source}\n${helper}`).digest("hex"),
+        );
+    });
+});
+
+test("product key normalization preserves authenticated envelopes and empty storage without requiring a key for empty values", async () => {
+    await isolatedDatabase(async (database) => {
+        const { encrypt } = await import("@repo/crypto");
+        const sealed = encrypt(
+            JSON.stringify({
+                purpose: productKeyPurpose,
+                value: "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY",
+            }),
+        );
+        for (const value of [sealed, "", null]) {
+            await beforeProductKeyNormalization(database, value);
+            const encryptionKey = process.env.STASH_ENCRYPTION_KEY;
+            try {
+                if (!value) delete process.env.STASH_ENCRYPTION_KEY;
+                await migrateDatabase(database);
+            } finally {
+                process.env.STASH_ENCRYPTION_KEY = encryptionKey;
+            }
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT stash_pro_product_key FROM stash.instance_config",
+                    )
+                ).rows[0].stash_pro_product_key,
+                value,
+            );
+        }
+    });
+});
+
+test("product key normalization fails closed and rolls back for corrupt or foreign envelopes and missing encryption keys", async () => {
+    await isolatedDatabase(async (database) => {
+        const { encrypt } = await import("@repo/crypto");
+        const tampered = encrypt(
+            JSON.stringify({
+                purpose: productKeyPurpose,
+                value: "private-key",
+            }),
+        ).split(".");
+        tampered[2] = Buffer.alloc(16).toString("base64url");
+        for (const value of [
+            "v1.invalid-envelope-do-not-log",
+            "v2.unsupported-envelope",
+            tampered.join("."),
+            encrypt(
+                JSON.stringify({
+                    purpose: "instance-config:redbark_api_key",
+                    value: "private-value",
+                }),
+            ),
+            encrypt(JSON.stringify({ purpose: productKeyPurpose, value: 42 })),
+            encrypt("null"),
+        ]) {
+            await beforeProductKeyNormalization(database, value);
+            await assert.rejects(migrateDatabase(database), (error) => {
+                assert.equal(
+                    error.message,
+                    "Saved Pro product key failed authentication",
+                );
+                assert.ok(!error.message.includes(value));
+                return true;
+            });
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT stash_pro_product_key FROM stash.instance_config",
+                    )
+                ).rows[0].stash_pro_product_key,
+                value,
+            );
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT count(*)::int count FROM stash.schema_migration WHERE name=$1",
+                        [productKeyMigration],
+                    )
+                ).rows[0].count,
+                0,
+            );
+            // Repair the fixture before asking the runner to create the next pre-upgrade snapshot.
+            await database.query(
+                "UPDATE stash.instance_config SET stash_pro_product_key=null",
+            );
+        }
+        await beforeProductKeyNormalization(database, "private-plaintext");
+        const encryptionKey = process.env.STASH_ENCRYPTION_KEY;
+        try {
+            delete process.env.STASH_ENCRYPTION_KEY;
+            await assert.rejects(
+                migrateDatabase(database),
+                /Pro product key migration requires STASH_ENCRYPTION_KEY/,
+            );
+            assert.equal(
+                (
+                    await database.query(
+                        "SELECT stash_pro_product_key FROM stash.instance_config",
+                    )
+                ).rows[0].stash_pro_product_key,
+                "private-plaintext",
+            );
+        } finally {
+            process.env.STASH_ENCRYPTION_KEY = encryptionKey;
+        }
+        await migrateDatabase(database);
+        await assertSecret(
+            (
+                await database.query(
+                    "SELECT stash_pro_product_key FROM stash.instance_config",
+                )
+            ).rows[0].stash_pro_product_key,
+            productKeyPurpose,
+            "private-plaintext",
+        );
+    });
+});
 
 test("legacy configuration, currency, notifications, and Stripe credentials are preserved with authenticated encryption", async () => {
     await isolatedDatabase(async (database) => {

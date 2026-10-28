@@ -90,7 +90,7 @@ test("core migrates an isolated PostgreSQL database and reads first-admin state"
                     "SELECT count(*)::int AS count FROM stash.schema_migration",
                 )
             ).rows[0].count,
-            9,
+            10,
         );
     } finally {
         if (child && child.exitCode === null) {

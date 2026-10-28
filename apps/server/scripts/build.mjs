@@ -36,7 +36,11 @@ await Promise.all([
         new URL("dist/database/drizzle/bootstrap", root),
         { recursive: true },
     ),
-    ...["migrations.mjs", "instance-config-migration.mjs"].map((name) =>
+    ...[
+        "migrations.mjs",
+        "instance-config-migration.mjs",
+        "pro-product-key-migration.mjs",
+    ].map((name) =>
         cp(
             new URL(`../../packages/database/scripts/${name}`, root),
             new URL(`dist/database/scripts/${name}`, root),
