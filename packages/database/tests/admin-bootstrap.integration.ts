@@ -28,6 +28,8 @@ test("fresh installation provisions one administrator with a verifiable password
             username: "first-admin",
             email: "admin@example.invalid",
             password: "long-test-password-123",
+            country: "AU",
+            region: "WA",
         };
         await bootstrapAdministrator(input);
         const result = await db.query(

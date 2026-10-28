@@ -1,7 +1,7 @@
 import "server-only";
 import { validHolidayLocation } from "@repo/database/instance-config/location";
 import { DomainError } from "@repo/database/query";
-import { inTransaction } from "@repo/database/transaction";
+import { inTransaction, type Transaction } from "@repo/database/transaction";
 import { z } from "zod";
 import { hashPassword } from "./crypto";
 
@@ -19,7 +19,10 @@ const inputSchema = z.object({
 });
 
 /** Provision only the first administrator, without taking over existing accounts. */
-export async function bootstrapAdministrator(input: unknown): Promise<void> {
+export async function bootstrapAdministrator(
+    input: unknown,
+    configure?: (transaction: Transaction, actor: string) => Promise<void>,
+): Promise<void> {
     const parsed = inputSchema.safeParse(input);
     if (!parsed.success)
         throw new DomainError(
@@ -54,5 +57,7 @@ export async function bootstrapAdministrator(input: unknown): Promise<void> {
                 "Run database migrations before creating an administrator",
                 503,
             );
+        // First-run profile/configuration must commit with the account, or neither does.
+        await configure?.(tx, users[0].id);
     });
 }

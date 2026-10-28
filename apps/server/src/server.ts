@@ -30,6 +30,7 @@ interface ServerOptions {
     dependencies: RuntimeDependencies;
     logger?: FastifyServerOptions["logger"];
     admin?: { authorize: onRequestHookHandler; routes: FastifyPluginAsync };
+    setup?: FastifyPluginAsync;
     background?: {
         stop(): void;
         close(): Promise<void>;
@@ -87,6 +88,7 @@ export async function buildServer({
     dependencies,
     logger,
     admin,
+    setup,
     background,
     webControl,
     staticRoots = {
@@ -258,28 +260,29 @@ export async function buildServer({
             .send({ status: ready() ? "ready" : "unavailable" }),
     );
     let setupLookup: Promise<boolean> | undefined;
-    server.get("/_core/setup/status", async (_request, reply) => {
-        try {
-            setupLookup ??= Promise.resolve()
-                .then(() => dependencies.hasAdministrator(lifecycle.signal))
-                .catch((error: unknown) => {
-                    const diagnostic = safeDiagnostic(error);
-                    if (diagnostic.category !== "admission_busy")
-                        lifecycle.markUnavailable();
-                    server.log.warn(
-                        { event: "setup_status_failed", ...diagnostic },
-                        "Setup status unavailable",
-                    );
-                    throw error;
-                })
-                .finally(() => {
-                    setupLookup = undefined;
-                });
-            return { configured: await setupLookup };
-        } catch {
-            return reply.code(503).send(unavailable);
-        }
-    });
+    if (!setup)
+        server.get("/_core/setup/status", async (_request, reply) => {
+            try {
+                setupLookup ??= Promise.resolve()
+                    .then(() => dependencies.hasAdministrator(lifecycle.signal))
+                    .catch((error: unknown) => {
+                        const diagnostic = safeDiagnostic(error);
+                        if (diagnostic.category !== "admission_busy")
+                            lifecycle.markUnavailable();
+                        server.log.warn(
+                            { event: "setup_status_failed", ...diagnostic },
+                            "Setup status unavailable",
+                        );
+                        throw error;
+                    })
+                    .finally(() => {
+                        setupLookup = undefined;
+                    });
+                return { configured: await setupLookup };
+            } catch {
+                return reply.code(503).send(unavailable);
+            }
+        });
     server.setNotFoundHandler(async (_request, reply) =>
         reply.code(404).send({ error: "Not found" }),
     );
@@ -311,6 +314,7 @@ export async function buildServer({
             },
             { prefix: "/_core/admin" },
         );
+    if (setup) await server.register(setup, { prefix: "/_core/setup" });
     const upgradeSockets = new Set<Duplex>();
     server.server.on("upgrade", (request, socket, head) => {
         // Node transfers error and lifetime ownership before this event, including rejected upgrades.

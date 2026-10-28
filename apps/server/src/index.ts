@@ -30,6 +30,8 @@ import { assertBackupCommandReady } from "./services/backups/jobs.js";
 import type { BackupServiceOptions } from "./services/backups/service.js";
 import { createInstanceServices } from "./services/composition.js";
 import { serviceRoutes } from "./services/routes.js";
+import { setupRoutes } from "./setup/routes.js";
+import { createSetupService } from "./setup/service.js";
 
 /** Start the public service; the container supervisor owns the separate Next process. */
 export async function start() {
@@ -92,6 +94,14 @@ export async function start() {
             },
         },
         background,
+        setup: setupRoutes({
+            service: createSetupService({ pro: services.pro }),
+            origin:
+                process.env.STASH_INSTANCE_URL ??
+                process.env.STASH_PUBLIC_ORIGIN ??
+                process.env.NEXTAUTH_URL ??
+                "",
+        }),
         admin: {
             authorize: boundary.authorize,
             routes: async (scope) => {

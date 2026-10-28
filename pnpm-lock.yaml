@@ -435,6 +435,9 @@ importers:
       '@repo/redbark':
         specifier: workspace:*
         version: link:../../packages/redbark
+      '@repo/setup':
+        specifier: workspace:*
+        version: link:../../packages/setup
       '@repo/txn-merchant':
         specifier: workspace:*
         version: link:../../packages/txn-merchant

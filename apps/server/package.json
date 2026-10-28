@@ -20,6 +20,7 @@
         "@repo/network": "workspace:*",
         "@repo/notifications": "workspace:*",
         "@repo/redbark": "workspace:*",
+        "@repo/setup": "workspace:*",
         "@repo/txn-merchant": "workspace:*",
         "cron": "4.4.0",
         "dotenv": "^18.0.8",
