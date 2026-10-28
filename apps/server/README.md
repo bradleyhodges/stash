@@ -46,7 +46,7 @@ Trust a reverse proxy only when that proxy removes client-supplied forwarded hea
 
 ## Runtime packaging and lifecycle
 
-The build emits `dist/index.js`, source map and license notices. It bundles the shared connection-settings helper and copies `dist/database/scripts` plus `dist/database/drizzle/bootstrap` unchanged. Keep the entire `dist` directory and production dependencies together. This avoids importing a migration CLI and preserves the source used in migration checksums.
+The build emits `dist/index.js`, source map and license notices. It bundles the shared connection-settings helper and copies `dist/database/scripts` plus `dist/database/drizzle/bootstrap` unchanged. The migration's dynamic crypto dependency is compiled with its complete dependency graph into `dist/database/node_modules/@repo/crypto`, with a `react-server` export condition. Keep the entire `dist` directory, including that nested package, and production dependencies together. This avoids importing a migration CLI and preserves the source used in migration checksums.
 
 `buildServer` has injectable dependencies and a per-instance lifecycle. Importing either it or the built entry point does not listen or initialize PostgreSQL. `start` listens first, then starts a sequential initializer; no retry can overlap another initializer. Shutdown stops initialization and readiness, drains current web responses within the grace period, then closes proxy sockets and database sessions. Stuck work is forcibly closed at the deadline.
 

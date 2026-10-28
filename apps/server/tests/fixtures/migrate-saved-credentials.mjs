@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import pg from "pg";
+import { migrateDatabase } from "../../dist/database/scripts/migrations.mjs";
+
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+try {
+    await client.connect();
+    await migrateDatabase(client);
+    const require = createRequire(new URL("../../dist/database/scripts/migrations.mjs", import.meta.url));
+    const { decrypt } = await import(pathToFileURL(require.resolve("@repo/crypto")).href);
+    const { rows: [row] } = await client.query("SELECT stash_api_key, notify_email_resend_api_key FROM stash.instance_config");
+    for (const [column, plaintext] of [["stash_api_key", "synthetic-saved-key"], ["notify_email_resend_api_key", "synthetic-legacy-key"]]) {
+        assert.match(row[column], /^v1\./);
+        assert.deepEqual(JSON.parse(decrypt(row[column])), { purpose: `instance-config:${column}`, value: plaintext });
+    }
+    await migrateDatabase(client);
+    assert.deepEqual((await client.query("SELECT stash_api_key, notify_email_resend_api_key FROM stash.instance_config")).rows[0], row);
+    assert.equal((await client.query("SELECT count(*)::int AS count FROM stash.schema_migration")).rows[0].count, 8);
+} finally {
+    await client.end();
+}
