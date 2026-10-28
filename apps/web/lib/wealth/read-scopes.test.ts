@@ -95,6 +95,8 @@ async function fixture(failedTable?: string) {
                 currency: "AUD",
                 frequency: "month",
                 next_due: date,
+                additional_dates: [],
+                excluded_dates: [],
             },
         ],
         wealth_goal: [
