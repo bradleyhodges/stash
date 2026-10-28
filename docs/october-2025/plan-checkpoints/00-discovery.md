@@ -17,6 +17,7 @@ Parent branch: `codex/october-platform`; plan ledger commit: `15c63e0`.
 
 - `pnpm --filter @repo/database test:migrations`: **passed, 8 tests**. Tests create isolated temporary databases and clean them up; no user database schema/data was modified.
 - `pnpm --filter web typecheck`: **failed before implementation**. `packages/network/dispatcher.ts` references removed `Dispatcher.DispatchHandlers` with Undici 8; `packages/design-system/components/ui/autocomplete.tsx` passes unsupported `scrollbarGutter`/`scrollFade` props. Resolve compatibility with the actual installed APIs before final validation; do not suppress errors.
+- `pnpm --filter web exec vitest run --maxWorkers=2`: **1512 passed, 8 failed, 24 skipped** before implementation. Six failures in `lib/notifications/bill-reminders.test.ts` receive no enqueue; two wealth read contract tests receive null recurrence arrays. Log: Windows Temp `stash-october-baseline-web-tests.log`. Investigate causes rather than weakening assertions.
 - Docker Desktop was stopped. Started it hidden; `docker version --format '{{.Server.Version}}'` now returns `29.9.1` for context `desktop-linux`.
 - Native PostgreSQL 18 client tools `pg_dump` and `psql` are installed. Database integration tests can reach the configured local database.
 
