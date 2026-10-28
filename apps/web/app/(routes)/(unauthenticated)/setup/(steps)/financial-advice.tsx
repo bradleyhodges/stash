@@ -73,7 +73,7 @@ export const FinancialAdviceStep = () => {
                     aria-hidden={true}
                 />
                 <p
-                    className="absolute right-0 bottom-0 left-0 z-10 w-full py-3 text-center font-semibold text-shadow-lg text-shadow-slate-950/10 text-sm text-white"
+                    className="absolute right-0 bottom-0 left-0 z-10 w-full py-3 text-center text-sm font-semibold text-white text-shadow-lg text-shadow-slate-950/10"
                     aria-hidden={true}
                 >
                     Yep, in a damn open source project.. sigh..
@@ -105,7 +105,7 @@ export const FinancialAdviceStep = () => {
                     </SetupSubHeading>
                 </div>
 
-                <div className="relative rounded-xl border border-kumo-line bg-accent/20">
+                <div className="border-kumo-line bg-accent/20 relative rounded-xl border">
                     <ScrollArea onScrollCapture={handleScroll} className="h-64">
                         <TermsContent />
                     </ScrollArea>

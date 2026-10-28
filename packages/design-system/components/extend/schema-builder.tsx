@@ -220,8 +220,7 @@ const TYPE_LABELS: Record<
     "array-object": "Array<object>",
 };
 type SchemaBuilderTypeStyleKey =
-    | SchemaBuilderFieldType
-    | `array-${SchemaBuilderArrayItemType}`;
+    SchemaBuilderFieldType | `array-${SchemaBuilderArrayItemType}`;
 const TYPE_STYLES: Record<
     SchemaBuilderTypeStyleKey,
     {
@@ -870,7 +869,7 @@ function SchemaTypeBadge({
     return (
         <span
             className={cn(
-                "inline-flex min-w-0 shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-medium text-xs",
+                "inline-flex min-w-0 shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
                 style.badge,
                 className,
             )}
@@ -1090,7 +1089,7 @@ function InlineTextInput({
     return (
         <input
             className={cn(
-                "h-9 w-full min-w-0 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/60 focus:bg-background",
+                "placeholder:text-muted-foreground/60 focus:bg-background h-9 w-full min-w-0 bg-transparent px-3 text-sm outline-none",
                 className,
             )}
             onInput={handleInput}
@@ -1140,10 +1139,10 @@ function EnumEditor({
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
         >
-            <div className="overflow-visible rounded-lg border bg-background">
+            <div className="bg-background overflow-visible rounded-lg border">
                 <table className="w-full table-fixed border-collapse text-sm">
                     <thead>
-                        <tr className="border-b bg-muted/55 text-muted-foreground text-xs">
+                        <tr className="bg-muted/55 text-muted-foreground border-b text-xs">
                             <th className="w-[34%] px-3 py-2 text-left font-medium">
                                 Value
                             </th>
@@ -1169,7 +1168,7 @@ function EnumEditor({
                                 <td colSpan={2} className="p-0">
                                     <button
                                         type="button"
-                                        className="flex h-9 w-full items-center justify-center gap-2 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground"
+                                        className="text-muted-foreground hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground flex h-9 w-full items-center justify-center gap-2 text-sm transition-colors outline-none"
                                         onClick={() =>
                                             onChange([
                                                 ...values,
@@ -1228,7 +1227,7 @@ const SortableEnumRow = React.memo(function SortableEnumRow({
                 <button
                     type="button"
                     className={cn(
-                        "absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-sm outline-none transition-[opacity,color,box-shadow] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing group-hover/enum-row:opacity-100",
+                        "bg-background text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border opacity-0 shadow-sm transition-[opacity,color,box-shadow] outline-none group-hover/enum-row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 active:cursor-grabbing",
                         isDragging && "opacity-100",
                     )}
                     aria-label={`Drag enum value ${value.value || "empty value"}`}
@@ -1412,11 +1411,11 @@ function SchemaBuilderTable({
     return (
         <div
             ref={setNodeRef}
-            className="overflow-visible rounded-lg border bg-background"
+            className="bg-background overflow-visible rounded-lg border"
         >
             <table className="w-full table-fixed border-collapse text-sm">
                 <thead>
-                    <tr className="border-b bg-muted/55 text-muted-foreground text-xs">
+                    <tr className="bg-muted/55 text-muted-foreground border-b text-xs">
                         <th className="w-[24%] px-3 py-2 text-left font-medium sm:w-[27%]">
                             Property key
                         </th>
@@ -1465,7 +1464,7 @@ function SchemaBuilderTable({
                         <td colSpan={3} className="p-0">
                             <button
                                 type="button"
-                                className="flex h-9 w-full items-center justify-center gap-2 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground"
+                                className="text-muted-foreground hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground flex h-9 w-full items-center justify-center gap-2 text-sm transition-colors outline-none"
                                 onClick={addProperty}
                             >
                                 <IconPlus className="size-4" />
@@ -1537,7 +1536,7 @@ const SortablePropertyRows = React.memo(function SortablePropertyRows({
                     <button
                         type="button"
                         className={cn(
-                            "absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-sm outline-none transition-[opacity,color,box-shadow] hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing group-hover/property-row:opacity-100",
+                            "bg-background text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border opacity-0 shadow-sm transition-[opacity,color,box-shadow] outline-none group-hover/property-row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 active:cursor-grabbing",
                             isDragging && "opacity-100",
                         )}
                         aria-label={`Drag ${property.key || "property"}`}
@@ -1581,7 +1580,7 @@ const SortablePropertyRows = React.memo(function SortablePropertyRows({
                 </td>
             </tr>
             {hasNestedEditor ? (
-                <tr className="border-b bg-muted/20">
+                <tr className="bg-muted/20 border-b">
                     <td colSpan={3} className="p-0">
                         <Collapsible
                             open={isNestedEditorOpen}
@@ -1589,9 +1588,9 @@ const SortablePropertyRows = React.memo(function SortablePropertyRows({
                                 onNestedEditorOpenChange(property.id, open)
                             }
                         >
-                            <div className="group/collapsible-trigger-row flex h-8 w-full items-center transition-colors focus-within:bg-muted/55 hover:bg-muted/55">
+                            <div className="group/collapsible-trigger-row focus-within:bg-muted/55 hover:bg-muted/55 flex h-8 w-full items-center transition-colors">
                                 <CollapsibleTrigger
-                                    className="flex h-full min-w-0 flex-1 items-center gap-2 px-3 text-left font-medium text-muted-foreground text-xs outline-none transition-colors focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset group-hover/collapsible-trigger-row:text-foreground"
+                                    className="text-muted-foreground focus-visible:text-foreground focus-visible:ring-ring group-hover/collapsible-trigger-row:text-foreground flex h-full min-w-0 flex-1 items-center gap-2 px-3 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
                                     type="button"
                                 >
                                     <IconChevronDown
@@ -1656,8 +1655,8 @@ function SchemaPropertyDropPreviewRows({
             <tr className="h-0">
                 <td colSpan={3} className="p-0">
                     <div className="relative z-20 h-0 overflow-visible">
-                        <div className="absolute inset-x-2 top-0 h-px -translate-y-1/2 bg-primary" />
-                        <div className="absolute top-0 left-2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
+                        <div className="bg-primary absolute inset-x-2 top-0 h-px -translate-y-1/2" />
+                        <div className="bg-primary absolute top-0 left-2 size-1.5 -translate-y-1/2 rounded-full" />
                     </div>
                 </td>
             </tr>
@@ -1675,7 +1674,7 @@ function SchemaPropertyDragOverlay({
 }) {
     const hasNestedEditor = propertyHasNestedEditor(property);
     return (
-        <div className="w-[min(680px,calc(100vw-2rem))] overflow-hidden rounded-lg border bg-background text-sm shadow-lg">
+        <div className="bg-background w-[min(680px,calc(100vw-2rem))] overflow-hidden rounded-lg border text-sm shadow-lg">
             <SchemaPropertySummary
                 property={property}
                 typeBadge={<SchemaTypeBadge type={getTypeStyleKey(property)} />}
@@ -1683,8 +1682,8 @@ function SchemaPropertyDragOverlay({
                 hasNestedEditor={hasNestedEditor}
             />
             {hasNestedEditor ? (
-                <div className="border-t bg-muted/20">
-                    <div className="flex h-8 items-center gap-2 px-3 font-medium text-muted-foreground text-xs">
+                <div className="bg-muted/20 border-t">
+                    <div className="text-muted-foreground flex h-8 items-center gap-2 px-3 text-xs font-medium">
                         <IconChevronDown
                             className={cn(
                                 "size-3.5 shrink-0",
@@ -1753,8 +1752,8 @@ function NestedEditorPreview({
 }
 function EnumValuesPreview({ values }: { values: SchemaBuilderEnumValue[] }) {
     return (
-        <div className="overflow-hidden rounded-lg border bg-background">
-            <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] border-b bg-muted/55 font-medium text-muted-foreground text-xs">
+        <div className="bg-background overflow-hidden rounded-lg border">
+            <div className="bg-muted/55 text-muted-foreground grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] border-b text-xs font-medium">
                 <div className="px-3 py-2">Value</div>
                 <div className="border-l px-3 py-2">Description</div>
             </div>
@@ -1768,7 +1767,7 @@ function EnumValuesPreview({ values }: { values: SchemaBuilderEnumValue[] }) {
                             {value.value || "value"}
                         </span>
                     </div>
-                    <div className="min-w-0 border-l px-3 py-2 text-muted-foreground">
+                    <div className="text-muted-foreground min-w-0 border-l px-3 py-2">
                         <span className="block truncate">
                             {value.description || "Description"}
                         </span>
@@ -1786,8 +1785,8 @@ function SchemaPropertiesPreview({
     nestedEditorOpenByPropertyId: Record<string, boolean>;
 }) {
     return (
-        <div className="overflow-hidden rounded-lg border bg-background">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.25fr)] border-b bg-muted/55 font-medium text-muted-foreground text-xs">
+        <div className="bg-background overflow-hidden rounded-lg border">
+            <div className="bg-muted/55 text-muted-foreground grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.25fr)] border-b text-xs font-medium">
                 <div className="px-3 py-2">Property key</div>
                 <div className="border-l px-3 py-2">Type</div>
                 <div className="border-l px-3 py-2">Description</div>
@@ -1809,8 +1808,8 @@ function SchemaPropertiesPreview({
                             hasNestedEditor={hasNestedEditor}
                         />
                         {hasNestedEditor ? (
-                            <div className="border-t bg-muted/20">
-                                <div className="flex h-7 items-center gap-2 px-3 font-medium text-muted-foreground text-xs">
+                            <div className="bg-muted/20 border-t">
+                                <div className="text-muted-foreground flex h-7 items-center gap-2 px-3 text-xs font-medium">
                                     <IconChevronDown
                                         className={cn(
                                             "size-3.5 shrink-0",
@@ -1861,7 +1860,7 @@ export const SchemaJsonView = React.memo(function SchemaJsonView({
     return (
         <div
             data-rehype-pretty-code-figure
-            className="relative m-0! h-full overflow-hidden rounded-none! bg-code text-code-foreground"
+            className="bg-code text-code-foreground relative m-0! h-full overflow-hidden rounded-none!"
         >
             <WorkerPoolContextProvider
                 poolOptions={CODE_WORKER_POOL_OPTIONS}
@@ -1981,7 +1980,7 @@ export function SchemaBuilderPanel({
         <Tabs
             value={activeTab}
             onValueChange={handleTabChange}
-            className={cn("flex h-140 flex-col gap-0 bg-background", className)}
+            className={cn("bg-background flex h-140 flex-col gap-0", className)}
         >
             <div className="flex min-h-12 items-center justify-between gap-3 border-b px-3">
                 <TabsList className="h-8 sm:h-7">

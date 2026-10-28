@@ -143,7 +143,7 @@ export function TagInput({
                 customTagRenderer={(tag, active) => (
                     <span
                         key={tag.id}
-                        className={`relative inline-flex h-7 max-w-full items-center rounded-md border border-input bg-background ps-2 pe-7 font-medium text-xs ${active ? "ring-2 ring-ring" : ""}`}
+                        className={`border-input bg-background relative inline-flex h-7 max-w-full items-center rounded-md border ps-2 pe-7 text-xs font-medium ${active ? "ring-ring ring-2" : ""}`}
                     >
                         <span className="truncate" title={tag.text}>
                             {tag.text}
@@ -152,7 +152,7 @@ export function TagInput({
                             type="button"
                             aria-label={`Remove ${tag.text}`}
                             disabled={disabled}
-                            className="absolute -inset-e-px -inset-y-px flex size-7 items-center justify-center rounded-e-md p-0 text-muted-foreground/80 outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none"
+                            className="text-muted-foreground/80 hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 absolute -inset-y-px -inset-e-px flex size-7 items-center justify-center rounded-e-md p-0 transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:pointer-events-none"
                             onClick={() => {
                                 focusAfterRemoval.current = true;
                                 onValueChange(

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+
 import type { NextApiRequest, NextApiResponse } from "next";
 import NextAuth, { type NextAuthOptions } from "next-auth";
 import { encode, getToken } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
+
 import {
     authMiddlewareRedirect,
     authOptionsForOrigin,
@@ -44,6 +46,7 @@ async function authRequest(
         statusCode: 200,
         status(value: number) {
             this.statusCode = value;
+
             return this;
         },
         getHeader(name: string) {
@@ -51,14 +54,17 @@ async function authRequest(
         },
         setHeader(name: string, value: string | string[] | number) {
             headers.set(name.toLowerCase(), value);
+
             return this;
         },
         json(value: unknown) {
             responseBody = value;
+
             return this;
         },
         send(value: unknown) {
             responseBody = value;
+
             return this;
         },
         end() {
@@ -87,12 +93,14 @@ async function authRequest(
         cookies.map((cookie) => {
             const value = cookie.split(";", 1)[0];
             const index = value.indexOf("=");
+
             return [
                 value.slice(0, index),
                 decodeURIComponent(value.slice(index + 1)),
             ];
         }),
     );
+
     return {
         status: response.statusCode,
         body: responseBody as Record<string, unknown>,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, mock, test } from "node:test";
+
 import { DomainError } from "../../../../../../packages/database/query.ts";
 
 let scenario;
@@ -11,9 +12,8 @@ const snapshotUrl = new URL(
     "../../../../../../packages/database/wealth/snapshots.ts",
     import.meta.url,
 );
-const { wealthToday } = await import(
-    "../../../../../../packages/database/wealth/reporting-date.ts"
-);
+const { wealthToday } =
+    await import("../../../../../../packages/database/wealth/reporting-date.ts");
 
 mock.module(transactionUrl, {
     exports: {
@@ -26,6 +26,7 @@ mock.module(transactionUrl, {
                 if (query.includes('select u.id from stash."user"')) {
                     scenario.afterSelection?.();
                     const owner = scenario.owners.shift();
+
                     return owner ? [{ id: owner }] : [];
                 }
                 if (query.includes("advisory_xact_lock")) {
@@ -33,6 +34,7 @@ mock.module(transactionUrl, {
                 }
                 if (query.includes("insert into stash.wealth_snapshot_job")) {
                     scenario.jobs.push(values);
+
                     return [];
                 }
                 throw new Error(`Unexpected query: ${query}`);
@@ -41,6 +43,7 @@ mock.module(transactionUrl, {
                 try {
                     const result = await capture(sql);
                     scenario.savepointsCommitted++;
+
                     return result;
                 } catch (error) {
                     scenario.savepointsRolledBack++;
@@ -50,6 +53,7 @@ mock.module(transactionUrl, {
             try {
                 const result = await work(sql);
                 scenario.committed++;
+
                 return result;
             } catch (error) {
                 scenario.rolledBack++;
@@ -65,14 +69,14 @@ mock.module(snapshotUrl, {
             scenario.captures.push({ user, date, options });
             scenario.duringCapture?.();
             if (scenario.failures[user]) throw scenario.failures[user];
+
             return "snapshot-id";
         },
     },
 });
 
-const { captureDailySnapshots } = await import(
-    "../../../../../../packages/database/wealth/jobs.ts"
-);
+const { captureDailySnapshots } =
+    await import("../../../../../../packages/database/wealth/jobs.ts");
 after(() => mock.reset());
 afterEach(() => mock.timers.reset());
 
@@ -91,6 +95,7 @@ function setup(overrides = {}) {
         savepointsRolledBack: 0,
         ...overrides,
     };
+
     return scenario;
 }
 

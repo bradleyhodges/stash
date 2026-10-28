@@ -43,7 +43,7 @@ export function UsersPanel({
             <ol
                 data-slot="table"
                 aria-label="Application log entries"
-                className="m-0! w-full rounded-lg border border-kumo-line bg-kumo-tint/50 text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                className="border-kumo-line bg-kumo-tint/50 m-0! w-full rounded-lg border text-sm [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                 style={
                     {
                         "--cols-wide":
@@ -55,7 +55,7 @@ export function UsersPanel({
             >
                 <li
                     data-slot="header"
-                    className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6"
+                    className="text-kumo-subtle m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold xl:gap-6"
                 >
                     <span>User</span>
                     <span className="hidden lg:block">Email</span>
@@ -63,7 +63,7 @@ export function UsersPanel({
                     <span className="text-right">Action</span>
                 </li>
 
-                <div className="w-full divide-y divide-kumo-line rounded-lg border-kumo-line border-t bg-accent text-sm">
+                <div className="divide-kumo-line border-kumo-line bg-accent w-full divide-y rounded-lg border-t text-sm">
                     {state.users.map((user) => (
                         <li
                             key={user.id}
@@ -84,7 +84,7 @@ export function UsersPanel({
                                 )}
                             </span>
 
-                            <span className="hidden text-kumo-subtle text-sm lg:block">
+                            <span className="text-kumo-subtle hidden text-sm lg:block">
                                 {user.email}
                             </span>
 
@@ -183,7 +183,7 @@ export function UsersPanel({
                 </div>
             </ol>
 
-            <div className="mt-4 flex items-center justify-between text-kumo-subtle text-sm">
+            <div className="text-kumo-subtle mt-4 flex items-center justify-between text-sm">
                 <span>
                     {state.userCount}{" "}
                     {state.userCount === 1 ? "person" : "people"}

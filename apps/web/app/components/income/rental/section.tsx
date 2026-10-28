@@ -40,7 +40,7 @@ export function RentalSection({
     );
     return (
         <section className="space-y-6">
-            <header className="flex flex-wrap items-center justify-between gap-3 [&_h2]:font-bold [&_h2]:text-lg">
+            <header className="flex flex-wrap items-center justify-between gap-3 [&_h2]:text-lg [&_h2]:font-bold">
                 {heading}
                 <RentalForm state={state} />
             </header>
@@ -76,11 +76,11 @@ export function RentalSection({
                                 <TextLink
                                     href={recordHref("rental", rental.id)}
                                     prefetch={false}
-                                    className="wrap-break-word text-foreground"
+                                    className="text-foreground wrap-break-word"
                                 >
                                     {rental.name}
                                 </TextLink>
-                                <p className="mt-1 text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle mt-1 text-xs">
                                     From {dateLabel(rental.startDate)}
                                     {rental.endDate &&
                                         ` to ${dateLabel(rental.endDate)}`}
@@ -109,7 +109,7 @@ export function RentalSection({
                                             rental.propertyId,
                                         )}
                                         prefetch={false}
-                                        className="wrap-break-word font-normal"
+                                        className="font-normal wrap-break-word"
                                     >
                                         {rental.propertyName}
                                     </TextLink>
@@ -121,7 +121,7 @@ export function RentalSection({
                                     <span className="font-medium">
                                         {money(rental.amount, rental.currency)}
                                     </span>
-                                    <span className="mt-1 block text-kumo-subtle text-xs">
+                                    <span className="text-kumo-subtle mt-1 block text-xs">
                                         {rentFrequencies[rental.frequency]}
                                     </span>
                                 </RecordListValue>

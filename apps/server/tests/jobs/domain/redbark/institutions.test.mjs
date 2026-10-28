@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { pageCommit } from "../../../../src/jobs/redbark/page.ts";
 import { job } from "../../../../src/jobs/redbark/planner.ts";
 

@@ -24,7 +24,7 @@ export function BudgetBulkActions() {
         <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
             <p
                 role="status"
-                className="mr-2 basis-full text-kumo-subtle text-sm sm:basis-auto"
+                className="text-kumo-subtle mr-2 basis-full text-sm sm:basis-auto"
             >
                 {count
                     ? `${count} selected`
@@ -118,7 +118,7 @@ export function BudgetBulkActions() {
             {linked && (
                 <p
                     id="budget-bulk-delete-help"
-                    className="basis-full text-kumo-subtle text-xs"
+                    className="text-kumo-subtle basis-full text-xs"
                 >
                     Linked income and loans can be moved or prioritised here.
                     Delete them on their source page.

@@ -1,5 +1,6 @@
 import type { JobCommand } from "@repo/database/jobs/schema";
 import { JobAccessError } from "@repo/database/jobs/types";
+
 import type { JobDefinition } from "../../jobs/types.js";
 import type { BackupResult } from "./contracts.js";
 
@@ -44,6 +45,7 @@ export function createBackupJob(service: {
         enabled: false,
         async run({ signal, runId }) {
             const result = await service.create(signal, { runId });
+
             return result.warnings.length
                 ? {
                       status: "partial",

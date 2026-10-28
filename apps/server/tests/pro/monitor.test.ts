@@ -17,6 +17,7 @@ test("independent monitor uses fixed schedules without overlap and drains on pau
         set: (run: () => void, ms: number) => {
             const id = ++nextId;
             timers.set(id, { due: now + ms, run });
+
             return id;
         },
         clear: (id: unknown) => {

@@ -99,7 +99,7 @@ export function TaxFields({ employment }: { employment?: Employment }) {
                                 setFrequency(value as PayFrequency)
                             }
                             required
-                            className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
+                            className="text-muted-foreground hover:text-foreground w-fit rounded-s-none shadow-none"
                         />
                     </MoneyField>
                 )}

@@ -10,6 +10,7 @@ function integer(
     if (value === undefined) return fallback;
     if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > maximum)
         throw new Error(`Invalid ${key}`);
+
     return Number(value);
 }
 
@@ -36,6 +37,7 @@ export function readConfig(env: Environment = process.env) {
     const port = integer(env, "PORT", 6350, 65535);
     if (Number(nextOrigin.port || 80) === port)
         throw new Error("NEXT_ORIGIN must use a different port");
+
     return {
         port,
         host: env.HOST ?? "0.0.0.0",

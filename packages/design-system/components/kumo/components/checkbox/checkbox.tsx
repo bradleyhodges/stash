@@ -254,10 +254,10 @@ export function CheckboxBase({
             disabled={disabled}
             onCheckedChange={onCheckedChange}
             className={cn(
-                "relative flex h-4 w-4 items-center justify-center rounded-sm border-0 bg-kumo-base ring after:absolute after:-inset-x-3 after:-inset-y-2 focus:outline-none",
+                "bg-kumo-base relative flex h-4 w-4 items-center justify-center rounded-sm border-0 ring after:absolute after:-inset-x-3 after:-inset-y-2 focus:outline-none",
                 variant === "error" ? "ring-kumo-danger" : "ring-kumo-hairline",
                 !disabled &&
-                    "hover:ring-kumo-hairline focus:ring-2 focus:ring-kumo-focus focus-visible:ring-2 focus-visible:ring-kumo-brand",
+                    "hover:ring-kumo-hairline focus:ring-kumo-focus focus-visible:ring-kumo-brand focus:ring-2 focus-visible:ring-2",
                 "data-checked:bg-kumo-contrast data-indeterminate:bg-kumo-contrast data-checked:ring-kumo-contrast data-indeterminate:ring-kumo-contrast",
                 disabled && "cursor-not-allowed opacity-50",
                 className,
@@ -266,7 +266,7 @@ export function CheckboxBase({
         >
             <BaseCheckbox.Indicator
                 keepMounted
-                className="flex items-center justify-center text-kumo-inverse data-unchecked:invisible"
+                className="text-kumo-inverse flex items-center justify-center data-unchecked:invisible"
                 render={(renderProps, state) => {
                     const { ref: _indicatorRef, ...indicatorProps } =
                         renderProps;
@@ -353,18 +353,18 @@ export function CheckboxItem({
                 aria-labelledby={labelId}
                 onCheckedChange={onCheckedChange}
                 className={cn(
-                    "peer relative flex h-4 w-4 items-center justify-center rounded-sm border-0 bg-kumo-base ring after:absolute after:-inset-x-3 after:-inset-y-2",
+                    "peer bg-kumo-base relative flex h-4 w-4 items-center justify-center rounded-sm border-0 ring after:absolute after:-inset-x-3 after:-inset-y-2",
                     variant === "error"
                         ? "ring-kumo-danger"
                         : "ring-kumo-hairline",
                     !disabled &&
-                        "hover:ring-kumo-hairline focus:ring-2 focus:ring-kumo-focus focus-visible:ring-2 focus-visible:ring-kumo-brand group-hover:ring-kumo-hairline",
+                        "hover:ring-kumo-hairline focus:ring-kumo-focus focus-visible:ring-kumo-brand group-hover:ring-kumo-hairline focus:ring-2 focus-visible:ring-2",
                     "data-checked:bg-kumo-contrast data-indeterminate:bg-kumo-contrast data-checked:ring-kumo-contrast data-indeterminate:ring-kumo-contrast",
                 )}
             >
                 <BaseCheckbox.Indicator
                     keepMounted
-                    className="flex items-center justify-center text-kumo-inverse data-unchecked:invisible"
+                    className="text-kumo-inverse flex items-center justify-center data-unchecked:invisible"
                     render={(renderProps, state) => {
                         const { ref: _indicatorRef, ...indicatorProps } =
                             renderProps;
@@ -381,7 +381,7 @@ export function CheckboxItem({
                     }}
                 />
             </BaseCheckbox.Root>
-            <span id={labelId} className="text-base text-kumo-default">
+            <span id={labelId} className="text-kumo-default text-base">
                 {label}
             </span>
         </div>
@@ -394,7 +394,7 @@ CheckboxItem.displayName = "Checkbox.Item";
 export function CheckboxLegend({ children, className }: CheckboxLegendProps) {
     return (
         <Fieldset.Legend
-            className={cn("font-medium text-base text-kumo-default", className)}
+            className={cn("text-kumo-default text-base font-medium", className)}
         >
             {children}
         </Fieldset.Legend>
@@ -430,7 +430,7 @@ export function CheckboxGroup({
             >
                 <Fieldset.Root className={cn("flex flex-col gap-4", className)}>
                     {legend && (
-                        <Fieldset.Legend className="font-medium text-base text-kumo-default">
+                        <Fieldset.Legend className="text-kumo-default text-base font-medium">
                             {legend}
                         </Fieldset.Legend>
                     )}

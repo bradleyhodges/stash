@@ -6,11 +6,11 @@ export function FlowTrend({ flow }: { flow: CashFlow }) {
         <div className="min-w-0">
             <div className="mb-3 flex flex-wrap justify-between gap-3">
                 <div>
-                    <h3 className="font-medium text-sm">
+                    <h3 className="text-sm font-medium">
                         In and out over time
                     </h3>
 
-                    <p className="mt-1 text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle mt-1 text-sm">
                         {flow.interval === "day"
                             ? "Daily"
                             : flow.interval === "week"

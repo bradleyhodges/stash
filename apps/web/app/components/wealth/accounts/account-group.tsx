@@ -43,7 +43,7 @@ export function AccountGroup({
                     type="button"
                     aria-expanded={!collapsed}
                     onClick={onToggle}
-                    className="group flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-3 text-left transition-colors hover:border-primary/10 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary"
+                    className="group hover:border-primary/10 hover:bg-primary/5 focus-visible:outline-primary flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-3 text-left transition-colors focus-visible:outline-2"
                 >
                     <div className="flex items-center gap-3">
                         <BankLogo
@@ -57,7 +57,7 @@ export function AccountGroup({
                             }
                         />
 
-                        <span className="font-medium text-base">
+                        <span className="text-base font-medium">
                             {institution}
                         </span>
 
@@ -80,14 +80,14 @@ export function AccountGroup({
                                 />
                             </span>
 
-                            <span className="font-medium text-xs leading-none">
+                            <span className="text-xs leading-none font-medium">
                                 {allFresh ? "Connected" : "Out of sync"}
                             </span>
                         </Badge>
                     </div>
 
                     <div className="ml-auto flex items-center justify-end gap-3">
-                        <span className="font-normal text-base text-kumo-subtle">
+                        <span className="text-kumo-subtle text-base font-normal">
                             Last updated:{" "}
                             {shortRelativeSuffix(
                                 dayjs().to(dayjs(mostRecentObservedAt)),
@@ -96,7 +96,7 @@ export function AccountGroup({
 
                         <IconChevronDown
                             className={cn(
-                                "size-5 shrink-0 text-kumo-subtle transition-transform duration-200",
+                                "text-kumo-subtle size-5 shrink-0 transition-transform duration-200",
                                 collapsed && "-rotate-90",
                             )}
                             aria-hidden="true"
@@ -108,7 +108,7 @@ export function AccountGroup({
             {!collapsed ? (
                 <div
                     data-slot="table"
-                    className="mt-1 mb-6 w-full rounded-lg border border-kumo-line bg-kumo-tint/50 [--cols:var(--cols-narrow)] group-last/account-group:mb-0! xl:[--cols:var(--cols-wide)]"
+                    className="border-kumo-line bg-kumo-tint/50 mt-1 mb-6 w-full rounded-lg border [--cols:var(--cols-narrow)] group-last/account-group:mb-0! xl:[--cols:var(--cols-wide)]"
                     style={
                         {
                             "--cols-wide":
@@ -118,7 +118,7 @@ export function AccountGroup({
                         } as CSSProperties
                     }
                 >
-                    <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 py-2.5 pr-14 pl-4 font-semibold text-base text-kumo-subtle xl:gap-6">
+                    <div className="text-kumo-subtle m-px grid w-full grid-cols-(--cols) items-center gap-2 py-2.5 pr-14 pl-4 text-base font-semibold xl:gap-6">
                         <span>Account</span>
                         <span className="hidden xl:block">Number</span>
                         <span className="hidden xl:block">Type</span>
@@ -126,7 +126,7 @@ export function AccountGroup({
                         <span className="pr-5 text-right">Balance</span>
                     </div>
 
-                    <div className="w-full rounded-lg border border-kumo-line bg-kumo-base">
+                    <div className="border-kumo-line bg-kumo-base w-full rounded-lg border">
                         {accounts.map((account) => (
                             <AccountRow
                                 key={account.id}

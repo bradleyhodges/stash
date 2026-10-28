@@ -52,12 +52,12 @@ export default function Component() {
             />
             <p
                 aria-live="polite"
-                className="mt-2 text-muted-foreground text-xs"
+                className="text-muted-foreground mt-2 text-xs"
                 role="region"
             >
                 Built with{" "}
                 <a
-                    className="underline hover:text-foreground"
+                    className="hover:text-foreground underline"
                     href="https://github.com/JaleelB/emblor"
                     rel="noreferrer noopener nofollow"
                     target="_blank"

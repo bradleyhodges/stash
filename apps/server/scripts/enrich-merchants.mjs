@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+
 import { merchantCommand } from "@repo/database/merchants/write";
 import { transactionClient } from "@repo/database/transaction";
+
 import {
     createProviders,
     EnrichmentError,
@@ -14,9 +16,8 @@ process.loadEnvFile(
     fileURLToPath(new URL("../../../packages/database/.env", import.meta.url)),
 );
 const { getInstanceConfig } = await import("@repo/database/instance-config");
-const { configuredFetch, closeConfiguredNetwork } = await import(
-    "@repo/network"
-);
+const { configuredFetch, closeConfiguredNetwork } =
+    await import("@repo/network");
 const instance = await getInstanceConfig();
 const rounds = Number(
     process.argv.find((arg) => arg.startsWith("--rounds="))?.split("=")[1] ?? 1,

@@ -3,7 +3,7 @@ import { money } from "@/lib/wealth/format";
 
 export function FlowTotals({ flow }: { flow: CashFlow }) {
     return (
-        <dl className="grid grid-cols-1 gap-4 border-kumo-line border-b pb-5 sm:grid-cols-3 sm:gap-6">
+        <dl className="border-kumo-line grid grid-cols-1 gap-4 border-b pb-5 sm:grid-cols-3 sm:gap-6">
             {[
                 {
                     label: "Money in",
@@ -36,11 +36,11 @@ export function FlowTotals({ flow }: { flow: CashFlow }) {
                 <div key={item.label}>
                     <dt className="text-kumo-subtle text-sm">{item.label}</dt>
                     <dd
-                        className={`mt-1 font-semibold text-2xl tabular-nums tracking-tight ${item.colour}`}
+                        className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${item.colour}`}
                     >
                         {money(item.value)}
                     </dd>
-                    <dd className="mt-1 text-kumo-subtle text-sm">
+                    <dd className="text-kumo-subtle mt-1 text-sm">
                         {item.detail}
                     </dd>
                 </div>

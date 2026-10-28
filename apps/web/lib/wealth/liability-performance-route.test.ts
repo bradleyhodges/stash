@@ -22,9 +22,8 @@ vi.mock("@/lib/wealth/server", () => ({
 vi.mock("@repo/database/wealth/liability-performance-read", () => ({
     readLiabilityPerformanceInputs: mocks.read,
 }));
-const { GET } = await import(
-    "../../app/api/wealth/liabilities/performance/route"
-);
+const { GET } =
+    await import("../../app/api/wealth/liabilities/performance/route");
 beforeEach(() => {
     vi.resetAllMocks();
     mocks.user.mockResolvedValue("owner");

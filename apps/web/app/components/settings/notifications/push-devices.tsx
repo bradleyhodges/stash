@@ -33,7 +33,7 @@ export function PushDevices({
                     ? "Update this browser"
                     : "Enable on this browser"}
             </Button>
-            <div className="divide-y divide-kumo-line">
+            <div className="divide-kumo-line divide-y">
                 {devices?.map((device) => (
                     <div
                         key={device.id}
@@ -42,11 +42,11 @@ export function PushDevices({
                         <div className="text-sm">
                             {device.label}
                             {device.endpoint_hash === push.currentHash && (
-                                <span className="ml-2 text-primary text-sm">
+                                <span className="text-primary ml-2 text-sm">
                                     This browser
                                 </span>
                             )}
-                            <p className="mt-1 text-kumo-subtle text-sm">
+                            <p className="text-kumo-subtle mt-1 text-sm">
                                 Added{" "}
                                 <Timestamp
                                     value={device.created_at}

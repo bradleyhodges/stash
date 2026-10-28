@@ -319,10 +319,7 @@ export type PDFEditorPageOverlayProps = {
     rotation: number;
 };
 export type PDFEditorZoomLevel =
-    | number
-    | "fit-page"
-    | "fit-width"
-    | "automatic";
+    number | "fit-page" | "fit-width" | "automatic";
 export type PDFEditorToast = {
     message: string;
     tone: PdfEditorNoticeTone;
@@ -629,7 +626,7 @@ function SelectionMenuShell({
         <div {...menuWrapperProps}>
             <div
                 data-slot="pdf-editor-selection-menu"
-                className="flex items-center gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+                className="bg-popover text-popover-foreground flex items-center gap-0.5 rounded-lg border p-1 shadow-lg"
                 style={{
                     position: "absolute",
                     left: 0,
@@ -1050,7 +1047,7 @@ function PdfEditorGroupMenu({
             placement={placement}
             menuWrapperProps={menuWrapperProps}
         >
-            <span className="px-1.5 text-muted-foreground text-xs">
+            <span className="text-muted-foreground px-1.5 text-xs">
                 {context.annotations.length} selected
             </span>
             <MenuButton
@@ -1178,7 +1175,7 @@ function PdfEditorPageControl({
         [numPages, onPageChange],
     );
     return (
-        <div className="flex items-center whitespace-nowrap text-primary text-sm">
+        <div className="text-primary flex items-center text-sm whitespace-nowrap">
             <span>Page</span>
             {isEditing ? (
                 <Input
@@ -1471,7 +1468,7 @@ function PdfEditorSearchControl({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 truncate text-muted-foreground text-xs">
+                        <div className="text-muted-foreground min-w-0 truncate text-xs">
                             {resultLabel}
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
@@ -1528,7 +1525,7 @@ function PdfEditorModeSwitch({
         <div
             role="group"
             aria-label="Editor mode"
-            className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
+            className="bg-muted flex shrink-0 items-center gap-0.5 rounded-lg p-0.5"
         >
             {options.map((option) => {
                 const Glyph = option.glyph;
@@ -1669,7 +1666,7 @@ function PdfEditorDocumentStatus({
         <div
             data-slot="pdf-editor-document-status"
             data-state={state}
-            className="grid min-h-0 flex-1 place-items-center p-6 text-center text-muted-foreground text-sm"
+            className="text-muted-foreground grid min-h-0 flex-1 place-items-center p-6 text-center text-sm"
         >
             {state === "loading" ? (
                 <InlineSpinner className="size-4" />
@@ -2843,8 +2840,7 @@ type usePdfEditorPageRendererProps = {
     documentId: string;
     currentZoom: number;
     renderPageOverlay:
-        | ((props: PDFEditorPageOverlayProps) => React.ReactNode)
-        | undefined;
+        ((props: PDFEditorPageOverlayProps) => React.ReactNode) | undefined;
 };
 function usePdfEditorPageRenderer({
     documentId,
@@ -2858,7 +2854,7 @@ function usePdfEditorPageRenderer({
                     documentId={documentId}
                     pageIndex={page.pageIndex}
                     data-pdf-editor-page={page.pageNumber}
-                    className="relative select-none border border-transparent bg-transparent shadow-xs selection:bg-transparent selection:text-inherit"
+                    className="relative border border-transparent bg-transparent shadow-xs select-none selection:bg-transparent selection:text-inherit"
                     style={{ backgroundColor: "transparent" }}
                 >
                     <div
@@ -3543,8 +3539,7 @@ type usePdfEditorEventsProps = {
     onActivePageChange: ((pageNumber: number) => void) | undefined;
     onAnnotationEvent: ((event: AnnotationEvent) => void) | undefined;
     onAnnotationsChange:
-        | ((items: AnnotationTransferItem[]) => void)
-        | undefined;
+        ((items: AnnotationTransferItem[]) => void) | undefined;
     onFormValuesChange: ((values: Record<string, string>) => void) | undefined;
     onRedactionsApplied: (() => void) | undefined;
     annotation:
@@ -4235,7 +4230,7 @@ function PdfFormsModeCommands({
             <div
                 role="group"
                 aria-label="Form mode"
-                className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
+                className="bg-muted flex shrink-0 items-center gap-0.5 rounded-lg p-0.5"
             >
                 <Button
                     type="button"
@@ -4557,7 +4552,7 @@ function PdfViewModeCommands({
                     className="w-33"
                     aria-label="Page layout"
                 >
-                    <BookOpenGlyph className="size-4 text-muted-foreground" />
+                    <BookOpenGlyph className="text-muted-foreground size-4" />
                     <SelectValue placeholder="Layout" />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -4895,7 +4890,7 @@ function PdfEditorToolbar({
                 <div
                     data-slot="pdf-editor-toolbar"
                     className={cn(
-                        "flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2",
+                        "bg-background flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2",
                         compactToolbar && "gap-0 px-0 py-0",
                     )}
                 >
@@ -5042,7 +5037,7 @@ function PdfEditorToolbar({
                 </div>
                 <div
                     data-slot="pdf-editor-ribbon"
-                    className="flex min-h-10 items-center gap-1 border-b bg-muted/30 px-3 py-1.5"
+                    className="bg-muted/30 flex min-h-10 items-center gap-1 border-b px-3 py-1.5"
                 >
                     <PdfEditorModeSwitch
                         mode={mode}
@@ -5252,7 +5247,7 @@ function PdfEditorShell({
                         fullscreenState.isFullscreen ? "" : undefined
                     }
                     className={cn(
-                        "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
+                        "bg-background flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden",
                         className,
                         // The fullscreen plugin auto-mounts a wrapper around the EmbedPDF
                         // tree; when that wrapper is fullscreen, fill it instead of the
@@ -5340,7 +5335,7 @@ function PdfEditorShell({
 
                         <div
                             ref={shellRef}
-                            className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
+                            className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden"
                         >
                             <EditorDocumentWorkspace
                                 leftInline={leftInline}

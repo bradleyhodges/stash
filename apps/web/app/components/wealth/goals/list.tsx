@@ -50,7 +50,7 @@ export function GoalsList({
             <SectionHeader>{heading}</SectionHeader>
             <SectionContent className="space-y-0 p-0 sm:p-0">
                 {goals.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-3 border-kumo-line border-b p-4">
+                    <div className="border-kumo-line flex flex-wrap items-center gap-3 border-b p-4">
                         <Field
                             name="goalSearch"
                             label="Search savings goals"
@@ -63,7 +63,7 @@ export function GoalsList({
                             className="pl-9"
                             icon={
                                 <IconSearch
-                                    className="pointer-events-none absolute top-2.5 left-3 size-4 text-kumo-subtle"
+                                    className="text-kumo-subtle pointer-events-none absolute top-2.5 left-3 size-4"
                                     aria-hidden="true"
                                 />
                             }

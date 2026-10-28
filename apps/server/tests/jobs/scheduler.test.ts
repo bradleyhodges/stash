@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import type {
     JobClaim,
     JobCompletion,
     JobStore,
 } from "@repo/database/jobs/types";
+
 import { createJobRuntime } from "../../src/jobs/scheduler.js";
 import type { JobDefinition, JobResult } from "../../src/jobs/types.js";
 
@@ -28,10 +30,12 @@ test("snapshot pause drains other work, excludes its own run, and keeps leases a
             const index = claims.findIndex(
                 (claim) => !excluded.includes(claim.group),
             );
+
             return index < 0 ? null : (claims.splice(index, 1)[0] ?? null);
         },
         renew: async () => {
             renewalCount++;
+
             return { owned: true, cancelRequested: false };
         },
         finish: async () => true,
@@ -64,6 +68,7 @@ test("snapshot pause drains other work, excludes its own run, and keeps leases a
                         signal,
                     });
                     entered.resolve();
+
                     return { status: "completed" };
                 },
             },
@@ -90,6 +95,7 @@ function deferred<T>() {
     const promise = new Promise<T>((done) => {
         resolve = done;
     });
+
     return { promise, resolve };
 }
 function fixture(
@@ -116,11 +122,13 @@ function fixture(
         dispatch: async () => {},
         claim: async (_owner, excluded) => {
             claims++;
+
             return excluded.includes("shared") ? null : (queue.shift() ?? null);
         },
         renew: async () => ({ owned, cancelRequested }),
         finish: async (_claim, result) => {
             completed.push(result);
+
             return owned;
         },
         prune: async () => {
@@ -144,6 +152,7 @@ function fixture(
         heartbeatMs: 5,
         pollMs: 1000,
     });
+
     return {
         runtime,
         completed,
@@ -180,6 +189,7 @@ test("timeout aborts but retains group ownership until ignored-abort work settle
         async (context) => {
             calls++;
             signal = context.signal;
+
             return held.promise;
         },
         { timeoutMs: 10 },
@@ -206,6 +216,7 @@ test("persisted cancellation and lease loss abort runners with honest outcomes",
                         once: true,
                     }),
                 );
+
                 return { status: "completed" };
             });
             await f.runtime.tick();
@@ -227,6 +238,7 @@ test("shutdown drains underlying work and prevents new claims", async () => {
     let signal: AbortSignal | undefined;
     const f = fixture(async (context) => {
         signal = context.signal;
+
         return held.promise;
     });
     await f.runtime.tick();
@@ -256,11 +268,13 @@ test("a claim completing during shutdown is released without invoking the runner
         prune: async () => {},
         claim: async () => {
             selected.resolve();
+
             return claim.promise;
         },
         renew: async () => ({ owned: true, cancelRequested: false }),
         finish: async (_claim, result) => {
             completed = result;
+
             return true;
         },
     };
@@ -278,6 +292,7 @@ test("a claim completing during shutdown is released without invoking the runner
                 timeoutMs: 1000,
                 run: async () => {
                     invoked = true;
+
                     return { status: "completed" };
                 },
             },

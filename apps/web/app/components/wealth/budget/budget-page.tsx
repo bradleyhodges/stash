@@ -51,7 +51,7 @@ export async function BudgetPage() {
                     defaultValue="overview"
                     className="relative w-full flex-1"
                 >
-                    <div className="relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border">
+                    <div className="before:bg-border relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px">
                         <TabsList
                             variant="line"
                             className="h-[unset]! w-fit items-end justify-start"

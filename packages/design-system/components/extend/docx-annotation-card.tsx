@@ -11,12 +11,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import type * as React from "react";
 
 type AnnotationBadgeVariant =
-    | "outline"
-    | "secondary"
-    | "success"
-    | "error"
-    | "warning"
-    | "info";
+    "outline" | "secondary" | "success" | "error" | "warning" | "info";
 function trackedChangeBadgeVariant(
     kind: DocxTrackedChangeCardRenderProps["change"]["kind"],
 ): AnnotationBadgeVariant {
@@ -89,7 +84,7 @@ function DocxAnnotationCard({
         >
             <div className="flex min-w-0 items-start justify-between gap-2">
                 <div
-                    className="min-w-0 font-medium text-[11px] leading-tight"
+                    className="min-w-0 text-[11px] leading-tight font-medium"
                     style={{ color: mutedTextColor }}
                 >
                     <div className="truncate">{meta}</div>
@@ -121,13 +116,13 @@ function DocxAnnotationCard({
             </div>
             {anchorText ? (
                 <div
-                    className="rounded-md px-2 py-1 text-[11px] italic leading-snug"
+                    className="rounded-md px-2 py-1 text-[11px] leading-snug italic"
                     style={anchorStyle}
                 >
                     {anchorText}
                 </div>
             ) : null}
-            <div className="wrap-break-word text-xs leading-snug">
+            <div className="text-xs leading-snug wrap-break-word">
                 {snippet}
             </div>
         </Card>

@@ -757,8 +757,8 @@ function BudgetMatchingFields({
         <>
             {" "}
             {(item.budget?.direction ?? entry?.direction) === "expense" && (
-                <div className="space-y-2 border-kumo-line border-t pt-4">
-                    <p className="flex items-center gap-1 font-semibold text-[#32373d] text-sm">
+                <div className="border-kumo-line space-y-2 border-t pt-4">
+                    <p className="flex items-center gap-1 text-sm font-semibold text-[#32373d]">
                         Automatic bill matching{" "}
                         <InfoPopover title="Automatic bill matching">
                             Stash can automatically match future transactions to
@@ -776,7 +776,7 @@ function BudgetMatchingFields({
 
                     <div className="flex flex-row items-center gap-2">
                         {rules.isPending ? (
-                            <p className="flex flex-row items-center gap-2 text-kumo-subtle text-xs">
+                            <p className="text-kumo-subtle flex flex-row items-center gap-2 text-xs">
                                 <Spinner className="size-4" />
                                 Loading matching rules…
                             </p>
@@ -981,8 +981,8 @@ function budgetItemDraftChanged(
         Boolean(item && JSON.stringify(item) !== initial) ||
         Boolean(
             localRule &&
-                JSON.stringify(billRuleInput(localRule)) !==
-                    JSON.stringify(existingRule && billRuleInput(existingRule)),
+            JSON.stringify(billRuleInput(localRule)) !==
+                JSON.stringify(existingRule && billRuleInput(existingRule)),
         )
     );
 }

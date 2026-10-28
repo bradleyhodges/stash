@@ -18,9 +18,9 @@ export function TradeFields({
     return (
         <fieldset
             key={trade.id}
-            className="space-y-3 border border-kumo-line p-4"
+            className="border-kumo-line space-y-3 border p-4"
         >
-            <legend className="px-1 text-kumo-subtle text-sm">
+            <legend className="text-kumo-subtle px-1 text-sm">
                 Trade {index + 1}
             </legend>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">

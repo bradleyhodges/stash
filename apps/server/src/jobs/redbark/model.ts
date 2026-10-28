@@ -52,11 +52,13 @@ export class ConsumerError extends Error {
 export function object(value: unknown): ObjectValue {
     if (!value || typeof value !== "object" || Array.isArray(value))
         throw new ConsumerError("invalid_payload");
+
     return value as ObjectValue;
 }
 export function text(value: unknown): string {
     if (typeof value !== "string" || !value)
         throw new ConsumerError("invalid_identifier");
+
     return value;
 }
 
@@ -75,5 +77,6 @@ export function sanitize(value: unknown): unknown {
             ]),
         );
     }
+
     return value;
 }

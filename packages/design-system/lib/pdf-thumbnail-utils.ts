@@ -25,9 +25,10 @@ function thumbnailDataUrl(blob: Blob): Promise<string> {
 }
 
 export function loadSharedPdfEngine() {
-    sharedEnginePromise ??= import(
-        "@embedpdf/engines/pdfium-worker-engine"
-    ).then(({ createPdfiumEngine }) => createPdfiumEngine(PDFIUM_WASM_URL, {}));
+    sharedEnginePromise ??=
+        import("@embedpdf/engines/pdfium-worker-engine").then(
+            ({ createPdfiumEngine }) => createPdfiumEngine(PDFIUM_WASM_URL, {}),
+        );
 
     return sharedEnginePromise;
 }

@@ -51,7 +51,7 @@ export function AllLoansPaydownEstimationChart({
                         />
                     </div>
                 ) : (
-                    <p className="py-8 text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle py-8 text-sm">
                         Add a loan balance to see repayment progress.
                     </p>
                 )}
@@ -61,7 +61,7 @@ export function AllLoansPaydownEstimationChart({
                         loan.status === "not-repaying" ||
                         loan.status === "beyond-horizon",
                 ) && (
-                    <p className="mt-2 text-kumo-subtle text-xs">
+                    <p className="text-kumo-subtle mt-2 text-xs">
                         Loans without a payoff date show the next 12 months.
                         Review their repayment assumptions below.
                     </p>

@@ -42,10 +42,10 @@ export function TradesTable({
                     {rows.map((trade) => (
                         <RecordListItem key={trade.id}>
                             <div className="col-span-2 min-w-0 xl:col-auto">
-                                <p className="wrap-break-word font-medium text-sm">
+                                <p className="text-sm font-medium wrap-break-word">
                                     {trade.holdingName}
                                 </p>
-                                <p className="mt-1 text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle mt-1 text-xs">
                                     {dateLabel(trade.date)} · {trade.currency}
                                 </p>
                             </div>

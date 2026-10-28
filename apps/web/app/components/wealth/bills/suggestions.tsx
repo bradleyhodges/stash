@@ -26,17 +26,17 @@ export function BillsSuggestions({
                 ) : (
                     <>
                         {query.data.suggestions.length ? (
-                            <div className="divide-y divide-kumo-line">
+                            <div className="divide-kumo-line divide-y">
                                 {query.data.suggestions.map((row) => (
                                     <div
                                         key={row.key}
                                         className="flex flex-wrap items-center justify-between gap-4 py-4"
                                     >
                                         <div>
-                                            <div className="font-medium text-sm">
+                                            <div className="text-sm font-medium">
                                                 {row.name}
                                             </div>
-                                            <div className="mt-1 text-kumo-subtle text-sm">
+                                            <div className="text-kumo-subtle mt-1 text-sm">
                                                 {row.occurrences} similar{" "}
                                                 {row.direction === "income"
                                                     ? "deposits"
@@ -55,7 +55,7 @@ export function BillsSuggestions({
                                                     row.currency,
                                                 )}{" "}
                                                 / {row.frequency}
-                                                <div className="mt-1 text-kumo-subtle text-sm">
+                                                <div className="text-kumo-subtle mt-1 text-sm">
                                                     Next estimated{" "}
                                                     {dateLabel(row.nextDue)}
                                                 </div>

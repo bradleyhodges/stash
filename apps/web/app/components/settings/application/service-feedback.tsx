@@ -12,7 +12,7 @@ export function ServiceFeedback({
             {error ? (
                 <p
                     role="alert"
-                    className="mt-3 text-red-700 text-sm dark:text-red-400"
+                    className="mt-3 text-sm text-red-700 dark:text-red-400"
                 >
                     {serviceMessage(
                         error,
@@ -21,7 +21,7 @@ export function ServiceFeedback({
                 </p>
             ) : null}
             {message && (
-                <p role="status" className="mt-3 text-primary text-sm">
+                <p role="status" className="text-primary mt-3 text-sm">
                     {message}
                 </p>
             )}

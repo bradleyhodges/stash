@@ -69,7 +69,7 @@ export function ChannelPanel({
             <Section>
                 <SectionHeader>
                     {heading}
-                    <span className="rounded-md border border-kumo-line px-2 py-1 text-sm">
+                    <span className="border-kumo-line rounded-md border px-2 py-1 text-sm">
                         {state.providers[channel]
                             ? "Available"
                             : "Not enabled by admin"}

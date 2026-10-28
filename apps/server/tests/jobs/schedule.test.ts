@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { nextOccurrence } from "../../src/jobs/schedule.js";
 
 test("uses five-field schedules and preserves the selected timezone", () => {

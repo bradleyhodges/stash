@@ -70,7 +70,7 @@ export function PayeeInput({
                 {query.isFetching && (
                     <p
                         role="status"
-                        className="px-3 py-2 text-kumo-subtle text-sm"
+                        className="text-kumo-subtle px-3 py-2 text-sm"
                     >
                         Loading payees…
                     </p>
@@ -78,21 +78,21 @@ export function PayeeInput({
                 {query.error && (
                     <p
                         role="status"
-                        className="px-3 py-2 text-kumo-subtle text-sm"
+                        className="text-kumo-subtle px-3 py-2 text-sm"
                     >
                         Suggestions are unavailable. You can still enter a payee
                         name.
                     </p>
                 )}
                 {!query.isFetching && !query.error && !payees.length && (
-                    <p className="px-3 py-2 text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle px-3 py-2 text-sm">
                         {value.trim()
                             ? "This payee will be added when you save your budget."
                             : "Enter a name to add your first payee."}
                     </p>
                 )}
                 {query.data?.pagination.hasMore && (
-                    <p className="px-3 py-2 text-kumo-subtle text-xs">
+                    <p className="text-kumo-subtle px-3 py-2 text-xs">
                         Keep typing to narrow the matches.
                     </p>
                 )}

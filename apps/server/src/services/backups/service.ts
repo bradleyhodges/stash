@@ -12,6 +12,7 @@ import {
     unlink,
 } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
+
 import {
     type BackupManifest,
     createArchive,
@@ -19,11 +20,11 @@ import {
 } from "./archive.js";
 import { decryptArchive, encryptArchive } from "./archive-crypto.js";
 import {
+    backupId,
     type BackupRecord,
     type BackupResult,
-    type BackupSettings,
-    backupId,
     backupSchema,
+    type BackupSettings,
     instanceSecretsSchema,
     recoverySchema,
     settingsPatchSchema,
@@ -98,6 +99,7 @@ async function regularFile(path: string) {
         await file.close();
         throw new Error("Backup file changed while opening");
     }
+
     return file;
 }
 
@@ -111,6 +113,7 @@ async function hashFile(path: string, signal: AbortSignal): Promise<string> {
         }))
             digest.update(chunk);
         signal.throwIfAborted();
+
         return digest.digest("hex");
     } finally {
         await file.close();
@@ -151,14 +154,17 @@ export function createBackupService(options: BackupServiceOptions) {
         ]);
         const pending = Promise.resolve().then(() => {
             combined.throwIfAborted();
+
             return operation(combined);
         });
         operations.add(pending);
         void pending.finally(() => operations.delete(pending)).catch(() => {});
+
         return pending;
     }
     async function storedSettings() {
         await initialize();
+
         return settingsSchema.parse(
             (await readPrivateJson(settingsPath)) ?? defaultSettings,
         );
@@ -176,6 +182,7 @@ export function createBackupService(options: BackupServiceOptions) {
                 .digest("hex") !== key.id
         )
             throw new Error("Backup recovery key is invalid");
+
         return key;
     }
     async function record(id: string) {
@@ -196,6 +203,7 @@ export function createBackupService(options: BackupServiceOptions) {
             await readPrivateJson(join(directory, "metadata.json")),
         );
         if (item.id !== id) throw new Error("Invalid backup metadata");
+
         return item;
     }
     async function list() {
@@ -208,6 +216,7 @@ export function createBackupService(options: BackupServiceOptions) {
             if (!backupId.safeParse(entry.name).success) continue;
             result.push(await record(entry.name));
         }
+
         return result.sort(
             (a, b) => b.sequence - a.sequence || b.id.localeCompare(a.id),
         );
@@ -239,10 +248,12 @@ export function createBackupService(options: BackupServiceOptions) {
             await removeWorking(join(work, entry.name));
         }
     }
+
     return {
         settings: () =>
             run(async () => {
                 const current = await settings();
+
                 return {
                     ...current,
                     environmentKeys: Object.keys(overrides),
@@ -278,6 +289,7 @@ export function createBackupService(options: BackupServiceOptions) {
                             });
                             locked.throwIfAborted();
                             await writePrivateJson(settingsPath, next);
+
                             return { ...next, ...overrides };
                         },
                     ),
@@ -304,6 +316,7 @@ export function createBackupService(options: BackupServiceOptions) {
                             });
                             locked.throwIfAborted();
                             await writePrivateJson(keyPath, key);
+
                             return key;
                         },
                     ),
@@ -420,8 +433,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                 throw error;
                             }
                             const warnings: (
-                                | "retention_failed"
-                                | "remote_failed"
+                                "retention_failed" | "remote_failed"
                             )[] = [];
                             let remote: BackupResult["remote"] =
                                 "not_requested";
@@ -454,6 +466,7 @@ export function createBackupService(options: BackupServiceOptions) {
                             } catch {
                                 warnings.push("retention_failed");
                             }
+
                             return {
                                 backup,
                                 remote,
@@ -475,6 +488,7 @@ export function createBackupService(options: BackupServiceOptions) {
                     const stream = file.createReadStream({ autoClose: true });
                     streams.add(stream);
                     stream.once("close", () => streams.delete(stream));
+
                     return {
                         metadata,
                         stream,
@@ -538,6 +552,7 @@ export function createBackupService(options: BackupServiceOptions) {
                                     join(directory, "instance.json"),
                                 ),
                             );
+
                             return {
                                 staging,
                                 directory,
@@ -551,6 +566,7 @@ export function createBackupService(options: BackupServiceOptions) {
                     );
                     combined.throwIfAborted();
                     prepared.add(result.staging);
+
                     return {
                         directory: result.directory,
                         manifest: result.manifest,
@@ -571,6 +587,7 @@ export function createBackupService(options: BackupServiceOptions) {
                         new Promise<void>((done) => {
                             if (stream.closed) {
                                 done();
+
                                 return;
                             }
                             stream.once("close", done);

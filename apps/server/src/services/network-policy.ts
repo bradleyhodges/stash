@@ -1,9 +1,11 @@
 import { isAbsolute, join } from "node:path";
+
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { createNetworkClient } from "@repo/network/client";
 import type { DnsDependencies } from "@repo/network/dns";
-import { type NetworkSettings, networkPolicy } from "@repo/network/settings";
+import { networkPolicy, type NetworkSettings } from "@repo/network/settings";
 import { z } from "zod";
+
 import type { Environment } from "../config.js";
 import {
     privateDirectory,
@@ -69,6 +71,7 @@ function validate(value: unknown): NetworkSettings {
     } catch {
         throw new ProError("service_unconfigured");
     }
+
     return parsed.data;
 }
 
@@ -91,6 +94,7 @@ function effective(
             result[key] = Number(raw);
         } else result[key] = raw;
     }
+
     return validate(result);
 }
 
@@ -98,6 +102,7 @@ function unavailable(error: unknown): boolean {
     if (error instanceof ProError) return error.code === "request_timeout";
     if (error instanceof AggregateError)
         return error.errors.length > 0 && error.errors.every(unavailable);
+
     return (
         error instanceof Error &&
         "code" in error &&
@@ -118,6 +123,7 @@ async function loadDatabaseSettings(): Promise<unknown> {
             is_network_api_request_timeout_secs
         from stash.instance_config where singleton`;
     if (!row) throw new ProError("service_unconfigured");
+
     // Existing instance configuration treats legacy NULL fields as their schema defaults.
     return Object.fromEntries(
         settingsKeys.map((key) => {
@@ -128,6 +134,7 @@ async function loadDatabaseSettings(): Promise<unknown> {
                 /^-?\d+$/.test(value)
             )
                 value = Number(value);
+
             return [key, value];
         }),
     );
@@ -165,6 +172,7 @@ export function createProNetwork(options: Options) {
             .finally(() => {
                 pendingSource = undefined;
             });
+
         return pendingSource;
     }
     function load() {
@@ -174,6 +182,7 @@ export function createProNetwork(options: Options) {
         const operation = (async () => {
             try {
                 await privateDirectory(options.dataDirectory);
+
                 return await withBackupLock(
                     directory,
                     signal,
@@ -200,6 +209,7 @@ export function createProNetwork(options: Options) {
                             if (!unavailable(error)) throw error;
                             if (!saved)
                                 throw new ProError("service_unconfigured");
+
                             return effective(saved, environment);
                         }
                         const resolved = effective(stored, environment);
@@ -210,6 +220,7 @@ export function createProNetwork(options: Options) {
                                 settings: stored,
                             });
                         cancelled(lockSignal);
+
                         return resolved;
                     },
                 );
@@ -223,9 +234,11 @@ export function createProNetwork(options: Options) {
         void operation
             .finally(() => operations.delete(operation))
             .catch(() => {});
+
         return operation;
     }
     const client = createNetworkClient(load, options.dns);
+
     return {
         fetch: client.fetch,
         /** Gate and drain policy writers, including loaders whose original caller already canceled. */
@@ -248,6 +261,7 @@ export function createProNetwork(options: Options) {
                     settings.signal,
                     45000,
                 );
+
                 return release;
             } catch (error) {
                 release();

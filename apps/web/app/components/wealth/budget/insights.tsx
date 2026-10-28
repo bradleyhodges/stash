@@ -32,28 +32,28 @@ export function BudgetInsights({
             <Section>
                 <SectionHeader>{balanceHeading}</SectionHeader>
                 <SectionContent>
-                    <div className="grid grid-cols-2 gap-5 border-kumo-line border-b pb-5">
+                    <div className="border-kumo-line grid grid-cols-2 gap-5 border-b pb-5">
                         <div>
-                            <span className="flex items-center gap-1.5 text-kumo-subtle text-sm">
+                            <span className="text-kumo-subtle flex items-center gap-1.5 text-sm">
                                 <IconArrowDownLeft
                                     className="size-4 text-emerald-600"
                                     aria-hidden="true"
                                 />
                                 Income
                             </span>
-                            <p className="mt-2 font-semibold text-xl tabular-nums">
+                            <p className="mt-2 text-xl font-semibold tabular-nums">
                                 {money(income)}
                             </p>
                         </div>
                         <div>
-                            <span className="flex items-center gap-1.5 text-kumo-subtle text-sm">
+                            <span className="text-kumo-subtle flex items-center gap-1.5 text-sm">
                                 <IconArrowUpRight
-                                    className="size-4 text-primary dark:text-blue-400"
+                                    className="text-primary size-4 dark:text-blue-400"
                                     aria-hidden="true"
                                 />
                                 Planned spending
                             </span>
-                            <p className="mt-2 font-semibold text-xl tabular-nums">
+                            <p className="mt-2 text-xl font-semibold tabular-nums">
                                 {money(spending)}
                             </p>
                         </div>
@@ -74,7 +74,7 @@ export function BudgetInsights({
                                     : "Left to allocate"}
                             </p>
                             <p
-                                className={`mt-1 font-semibold text-2xl tabular-nums ${surplus === null || surplus < 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
+                                className={`mt-1 text-2xl font-semibold tabular-nums ${surplus === null || surplus < 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}
                             >
                                 {surplus === null
                                     ? "Complete your plan"
@@ -113,7 +113,7 @@ export function BudgetInsights({
                             entry.direction === "expense" &&
                             entry.source === "budget",
                     ) && (
-                        <p className="rounded-lg bg-primary/5 p-3 text-sm leading-6">
+                        <p className="bg-primary/5 rounded-lg p-3 text-sm leading-6">
                             Add groceries, utilities, insurance and other
                             everyday costs in Budget items before treating the
                             remainder as savings.

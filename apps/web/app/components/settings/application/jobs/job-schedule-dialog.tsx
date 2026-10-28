@@ -193,7 +193,7 @@ export function JobScheduleDialog({
                     hint="Use UTC or a timezone such as Australia/Perth. Daylight saving follows the selected timezone."
                 />
                 {stale && (
-                    <div className="space-y-2 rounded-lg border border-kumo-line p-3">
+                    <div className="border-kumo-line space-y-2 rounded-lg border p-3">
                         <p className="text-sm">
                             Settings have changed. Load the latest version and
                             review your draft before saving. Your edited fields
@@ -212,7 +212,7 @@ export function JobScheduleDialog({
                 {error && (
                     <p
                         role="alert"
-                        className="text-red-700 text-sm dark:text-red-400"
+                        className="text-sm text-red-700 dark:text-red-400"
                     >
                         {error}
                     </p>

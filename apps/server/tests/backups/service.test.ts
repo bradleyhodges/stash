@@ -11,6 +11,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { createBackupService } from "../../src/services/backups/service.js";
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
@@ -45,6 +46,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     };
     const service = createBackupService(options);
     t.after(() => service.close());
+
     return { root, directory, service, options };
 }
 
@@ -292,6 +294,7 @@ test("shutdown cannot return a live stream from a download still opening its fil
                 entered();
                 await blocked;
             }
+
             return original(...args);
         },
     );

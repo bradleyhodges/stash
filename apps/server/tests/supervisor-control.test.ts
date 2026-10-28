@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
+
 import { MaintenanceError } from "../src/maintenance.js";
 import { createSupervisorControl } from "../src/supervisor-control.js";
 
@@ -26,6 +27,7 @@ test("private IPC accepts only matching acknowledgments and cleans pending reque
                     state: value.action === "pause" ? "paused" : "running",
                 });
             });
+
             return true;
         },
     });
@@ -41,6 +43,7 @@ test("external Next and disconnected IPC reject safely, and callers can cancel w
         connected: true,
         send(_value: unknown, callback: (error: Error | null) => void) {
             callback(null);
+
             return true;
         },
     });

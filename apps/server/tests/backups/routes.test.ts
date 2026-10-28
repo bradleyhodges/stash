@@ -3,9 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { JobAccessError } from "@repo/database/jobs/types";
 import Fastify from "fastify";
 import { encode } from "next-auth/jwt";
+
 import { createAdministratorBoundary } from "../../src/lib/admin.js";
 import {
     assertBackupCommandReady,
@@ -72,6 +74,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
                 activate: async (_key, signal) => {
                     signal?.throwIfAborted();
                     if (activationError) throw activationError;
+
                     return status;
                 },
             },
@@ -211,6 +214,7 @@ test("backup job propagates its identity to the maintenance barrier and preserve
         create: async (actual, context) => {
             assert.equal(actual, signal);
             assert.equal(context?.runId, "backup-run");
+
             return {
                 backup: {
                     version: 1,

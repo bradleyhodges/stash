@@ -45,7 +45,7 @@ export function RulesTable({
                             <span className="wrap-break-word whitespace-normal">
                                 {formatRuleConditions(rule)}
                             </span>
-                            <div className="mt-1 text-kumo-subtle text-sm">
+                            <div className="text-kumo-subtle mt-1 text-sm">
                                 {rule.direction === "any"
                                     ? "Money in or out"
                                     : rule.direction}

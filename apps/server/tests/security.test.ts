@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { readConfig } from "../src/config.js";
 import { trustProxyFromEnv } from "../src/lib/cors.js";
 import { buildServer } from "../src/server.js";

@@ -14,11 +14,7 @@ import {
 } from "./zone";
 
 export type ConversionRole =
-    | "viewer"
-    | "account"
-    | "source"
-    | "canonical"
-    | "utc";
+    "viewer" | "account" | "source" | "canonical" | "utc";
 
 export type ConversionContext = {
     epochMs: number;

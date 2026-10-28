@@ -21,7 +21,7 @@ export function TaxAssumptions({
                 {state.result?.status === "unsupported" && (
                     <div
                         role="status"
-                        className="space-y-2 text-kumo-subtle text-sm"
+                        className="text-kumo-subtle space-y-2 text-sm"
                     >
                         {state.result.reasons.map((reason) => (
                             <p key={reason}>{reason}</p>
@@ -29,7 +29,7 @@ export function TaxAssumptions({
                     </div>
                 )}
                 {state.estimate && state.estimate.warnings.length > 0 && (
-                    <ul className="list-disc space-y-2 pl-5 text-kumo-subtle text-sm leading-5">
+                    <ul className="text-kumo-subtle list-disc space-y-2 pl-5 text-sm leading-5">
                         {state.estimate.warnings.map((warning) => (
                             <li key={warning}>{warning}</li>
                         ))}

@@ -129,12 +129,12 @@ export function IntegrationsPanel({
             className={cn("mt-0! space-y-4 p-0!", styles.section)}
             data-slot="panel"
         >
-            <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
-                <h1 className="flex items-center gap-2.5 font-bold text-xl! leading-tight tracking-tight sm:text-[1.3rem]!">
+            <div className="bg-accent flex min-w-0 flex-col gap-1 rounded-2xl p-10 lg:mb-8 xl:-mx-10">
+                <h1 className="flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
                     Integrations
                 </h1>
 
-                <p className="max-w-3xl text-base text-kumo-subtle leading-5 dark:text-kumo-subtle">
+                <p className="text-kumo-subtle dark:text-kumo-subtle max-w-3xl text-base leading-5">
                     Configure the external services that Stash uses to enrich
                     your wealth data and show you relevant insights.
                 </p>
@@ -205,12 +205,12 @@ function IntegrationCard({
         >
             <section
                 aria-labelledby={`integration-${integration.id}-title`}
-                className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-kumo-line bg-kumo-base"
+                className="border-kumo-line bg-kumo-base flex min-w-0 flex-col overflow-hidden rounded-xl border"
             >
                 <div className="flex-1 space-y-3 p-7 pb-9">
                     <Avatar
                         aria-hidden="true"
-                        className="after:hidden! mb-5 flex size-8 items-center justify-center font-semibold text-kumo-default shadow-none"
+                        className="text-kumo-default mb-5 flex size-8 items-center justify-center font-semibold shadow-none after:hidden!"
                     >
                         <AvatarImage
                             src={integration.icon.light}
@@ -229,14 +229,14 @@ function IntegrationCard({
                         <h2
                             id={`integration-${integration.id}-title`}
                             className={cn(
-                                "font-bold text-gray-800 text-xl! dark:text-white/90",
+                                "text-xl! font-bold text-gray-800 dark:text-white/90",
                                 font.figtree.className,
                             )}
                         >
                             {integration.name}
                         </h2>
 
-                        <p className="max-w-xs text-gray-500 text-sm leading-5 dark:text-gray-400">
+                        <p className="max-w-xs text-sm leading-5 text-gray-500 dark:text-gray-400">
                             {integration.description}
                         </p>
                     </div>
@@ -244,7 +244,7 @@ function IntegrationCard({
                     {overridden && (
                         <p
                             id={environmentId}
-                            className="wrap-anywhere wrap-break-word text-kumo-subtle text-xs"
+                            className="text-kumo-subtle text-xs wrap-anywhere wrap-break-word"
                         >
                             Managed by{" "}
                             {configEnvironmentName(integration.enabledKey)} on
@@ -256,7 +256,7 @@ function IntegrationCard({
                         <div className="space-y-2">
                             <p
                                 role="alert"
-                                className="text-red-700 text-sm dark:text-red-400"
+                                className="text-sm text-red-700 dark:text-red-400"
                             >
                                 {error.message}
                             </p>
@@ -276,7 +276,7 @@ function IntegrationCard({
                     )}
                 </div>
 
-                <div className="flex items-center justify-between gap-4 border-kumo-line border-t bg-kumo-tint px-5 py-3">
+                <div className="border-kumo-line bg-kumo-tint flex items-center justify-between gap-4 border-t px-5 py-3">
                     <div className="flex flex-row items-center gap-4">
                         <DialogTrigger
                             render={
@@ -294,7 +294,7 @@ function IntegrationCard({
                         {integration.fieldKeys.length > 0 &&
                             state.values[integration.enabledKey] === true &&
                             !configured && (
-                                <p className="flex flex-row items-center gap-1 font-medium text-red-700 text-xs">
+                                <p className="flex flex-row items-center gap-1 text-xs font-medium text-red-700">
                                     <IconAlertTriangle
                                         stroke={2}
                                         className="size-3.5"
@@ -311,9 +311,9 @@ function IntegrationCard({
                             {saving && (
                                 <span
                                     role="status"
-                                    className="flex flex-row items-center gap-1 text-kumo-subtle text-xs"
+                                    className="text-kumo-subtle flex flex-row items-center gap-1 text-xs"
                                 >
-                                    <Spinner className="size-3 text-kumo-subtle" />
+                                    <Spinner className="text-kumo-subtle size-3" />
                                     Saving…
                                 </span>
                             )}

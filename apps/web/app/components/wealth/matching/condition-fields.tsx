@@ -74,9 +74,9 @@ export function MatchingConditionFields({
 
     return (
         <fieldset className="space-y-3">
-            <legend className="mb-1 flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm">
+            <legend className="mb-1 flex flex-row items-center gap-0.5 text-sm font-semibold text-[#32373d]">
                 Match conditions for future payments
-                <span className="font-semibold text-base text-red-600 leading-none dark:text-red-300">
+                <span className="text-base leading-none font-semibold text-red-600 dark:text-red-300">
                     *
                 </span>
             </legend>
@@ -91,7 +91,7 @@ export function MatchingConditionFields({
             {choices.map((choice) => (
                 <div
                     key={choice.key}
-                    className="rounded-lg border border-kumo-line p-3"
+                    className="border-kumo-line rounded-lg border p-3"
                 >
                     <label
                         htmlFor={`${id}-${choice.key}`}
@@ -124,10 +124,10 @@ export function MatchingConditionFields({
                             }
                         />
                         <span className="min-w-0">
-                            <span className="block font-medium text-sm">
+                            <span className="block text-sm font-medium">
                                 {choice.label}
                             </span>
-                            <span className="block text-kumo-subtle text-xs">
+                            <span className="text-kumo-subtle block text-xs">
                                 {choice.summary}
                             </span>
                         </span>
@@ -270,7 +270,7 @@ function MatchingConditionInputs({
                         />
                     </FormGrid>
                     {!value.rule.seedTransactions.length && (
-                        <p className="mt-2 text-kumo-subtle text-xs">
+                        <p className="text-kumo-subtle mt-2 text-xs">
                             Choose a past payment to establish the last charge.
                         </p>
                     )}

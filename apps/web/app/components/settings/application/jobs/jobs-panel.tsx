@@ -134,7 +134,7 @@ export function JobsPanel() {
             />
             <ConfigSectionContent>
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                    <p className="max-w-3xl text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle max-w-3xl text-sm">
                         Manual runs work even when scheduling is off.
                         Integration settings and provider limits still apply.
                     </p>
@@ -159,7 +159,7 @@ export function JobsPanel() {
                         role="alert"
                         className="mt-3 flex flex-wrap items-center gap-3"
                     >
-                        <p className="text-red-700 text-sm dark:text-red-400">
+                        <p className="text-sm text-red-700 dark:text-red-400">
                             {error}
                         </p>
                         {retryCommand && (
@@ -174,7 +174,7 @@ export function JobsPanel() {
                     </div>
                 )}
                 {message && (
-                    <p role="status" className="mt-3 text-primary text-sm">
+                    <p role="status" className="text-primary mt-3 text-sm">
                         {message}
                     </p>
                 )}

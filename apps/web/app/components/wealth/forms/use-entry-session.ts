@@ -58,12 +58,11 @@ export function useEntrySession({
         !dismissed.current &&
         Boolean(
             dirty ||
-                (trackFormChanges &&
-                    ([...appForm.fields.keys()].some(
-                        (name) => appForm.methods.getFieldState(name).isDirty,
-                    ) ||
-                        (form.current &&
-                            formChanged.current?.(appForm.fields)))),
+            (trackFormChanges &&
+                ([...appForm.fields.keys()].some(
+                    (name) => appForm.methods.getFieldState(name).isDirty,
+                ) ||
+                    (form.current && formChanged.current?.(appForm.fields)))),
         );
     const begin = useCallback(() => {
         dismissed.current = false;

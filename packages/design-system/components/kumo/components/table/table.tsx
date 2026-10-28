@@ -301,11 +301,11 @@ const TableResizeHandle = Object.assign(
                     "flex items-center justify-center", // Center the handle
                     "cursor-col-resize touch-none select-none", // Prevent selection and touch events
                     "absolute top-0 right-0", // Position the handle
-                    "m-0 bg-kumo-base p-0", // Override the stratus button styles
-                    "focus-visible:ring-2 focus-visible:ring-kumo-brand", // Consistent keyboard focus styling
+                    "bg-kumo-base m-0 p-0", // Override the stratus button styles
+                    "focus-visible:ring-kumo-brand focus-visible:ring-2", // Consistent keyboard focus styling
                 )}
             >
-                <span className="h-5 w-0.5 rounded bg-kumo-hairline" />
+                <span className="bg-kumo-hairline h-5 w-0.5 rounded" />
             </button>
         );
     },

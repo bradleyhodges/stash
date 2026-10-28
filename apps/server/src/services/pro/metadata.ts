@@ -1,5 +1,6 @@
 import { access } from "node:fs/promises";
 import { platform, release } from "node:os";
+
 import { metadataSchema, type ProMetadata } from "./contracts.js";
 import { cancelled, ProError } from "./errors.js";
 
@@ -31,6 +32,7 @@ export function createMetadataProvider(options: {
         });
         cancelled(signal);
         if (!value.success) throw new ProError("invalid_request");
+
         return value.data;
     };
 }

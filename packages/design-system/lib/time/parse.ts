@@ -14,12 +14,7 @@ export type TemporalKind = "date" | "floating" | "instant";
 export type DateLike = { toDate: () => Date };
 
 export type TemporalInput =
-    | string
-    | number
-    | Date
-    | DateLike
-    | null
-    | undefined;
+    string | number | Date | DateLike | null | undefined;
 
 export type ParsedTemporal = {
     epochMs: number;

@@ -24,7 +24,7 @@ export function JobHistory({
     return (
         <ol
             aria-label="Job run history"
-            className="divide-y divide-kumo-line rounded-lg border border-kumo-line"
+            className="divide-kumo-line border-kumo-line divide-y rounded-lg border"
         >
             {runs.map((run) => (
                 <li
@@ -33,7 +33,7 @@ export function JobHistory({
                 >
                     <div className="min-w-0 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-medium text-sm">
+                            <h3 className="text-sm font-medium">
                                 {schedules.find((job) => job.id === run.job_id)
                                     ?.label ?? "Unavailable job"}
                             </h3>
@@ -54,7 +54,7 @@ export function JobHistory({
                                     : "Scheduled"}
                             </span>
                         </div>
-                        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-kumo-subtle text-xs">
+                        <dl className="text-kumo-subtle flex flex-wrap gap-x-5 gap-y-1 text-xs">
                             <div>
                                 <dt className="inline">Requested </dt>
                                 <dd className="inline">

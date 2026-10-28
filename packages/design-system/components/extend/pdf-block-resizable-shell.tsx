@@ -256,7 +256,7 @@ function PdfBlockResizableShellLayout({
             ref={containerRef}
             className={cn(
                 heightClassName,
-                "relative min-h-105 overflow-hidden bg-background",
+                "bg-background relative min-h-105 overflow-hidden",
                 className,
             )}
         >

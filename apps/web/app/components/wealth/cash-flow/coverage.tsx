@@ -8,7 +8,7 @@ export function FlowCoverage({ flow }: { flow: CashFlow }) {
         (source) => source.name === "Other credits",
     );
     return (
-        <div className="space-y-2 border-kumo-line border-t pt-4 text-kumo-subtle text-sm leading-5">
+        <div className="border-kumo-line text-kumo-subtle space-y-2 border-t pt-4 text-sm leading-5">
             <p>
                 {flow.count.toLocaleString()} included transactions ·{" "}
                 {dateLabel(flow.from)}–{dateLabel(flow.to)} · AUD · Perth dates.{" "}

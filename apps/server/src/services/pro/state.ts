@@ -9,8 +9,10 @@ import {
     rm,
 } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
+
 import lockfile from "proper-lockfile";
 import { z } from "zod";
+
 import { entitlementSchema, hexSecret } from "./contracts.js";
 import { cancelled, ProError, proErrorCodes } from "./errors.js";
 
@@ -88,6 +90,7 @@ async function initialState(): Promise<ProState> {
             /* Optional mounted host identity; the persisted install ID is the fallback. */
         }
     }
+
     return {
         version: 1,
         identity: {
@@ -131,6 +134,7 @@ export function createProStateStore(dataDirectory: string) {
                 JSON.parse(await readFile(path, "utf8")),
             );
             if (!state.success) throw new ProError("storage_unavailable");
+
             return state.data;
         } catch (error) {
             if (
@@ -229,7 +233,9 @@ export function createProStateStore(dataDirectory: string) {
             }
         }
         if (!outcome.ok) throw outcome.error;
+
         return outcome.value;
     }
+
     return { read, locked };
 }

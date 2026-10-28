@@ -41,7 +41,7 @@ export function ApplicationContent({
             <div className="flex size-full items-center justify-center">
                 <p role="status" className="flex flex-col items-center gap-3">
                     <Spinner className="size-8 text-gray-500" weight={2} />
-                    <span className="font-medium text-base text-gray-500">
+                    <span className="text-base font-medium text-gray-500">
                         Loading application settings…
                     </span>
                 </p>

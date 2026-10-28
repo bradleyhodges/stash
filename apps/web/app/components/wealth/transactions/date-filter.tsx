@@ -89,7 +89,7 @@ export function TransactionDateFilter({
                             />
                         }
                         className={cn(
-                            "min-w-0 text-base data-placeholder:text-muted-foreground",
+                            "data-placeholder:text-muted-foreground min-w-0 text-base",
                             rangeLabel(value) !== "All time"
                                 ? "bg-primary/5 text-primary! ring-primary/20"
                                 : "bg-white font-medium!",
@@ -147,7 +147,7 @@ export function TransactionDateFilter({
                     >
                         <span
                             aria-hidden="true"
-                            className="mb-0 w-full px-2 py-1 font-medium text-muted-foreground text-xs! data-[variant=label]:text-sm data-[variant=legend]:text-base"
+                            className="text-muted-foreground mb-0 w-full px-2 py-1 text-xs! font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base"
                         >
                             Preset range
                         </span>

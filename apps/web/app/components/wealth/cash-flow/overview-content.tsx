@@ -48,8 +48,8 @@ export function OverviewFlowContent() {
                     <div className="md:hidden">
                         <FlowDetails flow={flow} />
                     </div>
-                    <Collapsible className="hidden rounded-lg bg-kumo-tint/40 p-3 text-sm md:block">
-                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left font-medium focus-visible:outline-2 focus-visible:outline-primary">
+                    <Collapsible className="bg-kumo-tint/40 hidden rounded-lg p-3 text-sm md:block">
+                        <CollapsibleTrigger className="focus-visible:outline-primary min-h-10 w-full cursor-pointer rounded text-left font-medium focus-visible:outline-2">
                             View exact amounts
                         </CollapsibleTrigger>
                         <CollapsibleContent keepMounted>

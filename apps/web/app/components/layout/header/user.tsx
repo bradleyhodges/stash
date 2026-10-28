@@ -43,7 +43,7 @@ export const HeaderUser = () => {
                             shape="square"
                             size="base"
                             variant="ghost"
-                            className="relative rounded-full border-primary/30 bg-white p-0 shadow-md transition-colors hover:bg-kumo-tint"
+                            className="border-primary/30 hover:bg-kumo-tint relative rounded-full bg-white p-0 shadow-md transition-colors"
                         >
                             <Avatar className="relative z-10 size-9 rounded-full">
                                 <AvatarImage
@@ -53,7 +53,7 @@ export const HeaderUser = () => {
 
                                 <AvatarFallback
                                     className={cn(
-                                        "rounded-full bg-primary/10 font-bold text-base text-primary",
+                                        "bg-primary/10 text-primary rounded-full text-base font-bold",
                                         font.figtree.className,
                                     )}
                                 >
@@ -70,11 +70,11 @@ export const HeaderUser = () => {
                 >
                     <DropdownMenuGroup>
                         <DropdownMenuLabel className="flex min-w-0 flex-col gap-1 px-3 py-2">
-                            <span className="truncate font-medium text-kumo-default text-sm">
+                            <span className="text-kumo-default truncate text-sm font-medium">
                                 {user?.user?.name}{" "}
                             </span>
 
-                            <span className="truncate font-normal text-kumo-subtle text-xs">
+                            <span className="text-kumo-subtle truncate text-xs font-normal">
                                 {user?.user?.email}
                             </span>
                         </DropdownMenuLabel>

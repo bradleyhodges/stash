@@ -301,7 +301,7 @@ function PaymentChoices({
                 icon={
                     <IconSearch
                         aria-hidden="true"
-                        className="absolute top-3.5 left-3 z-10 size-4 text-kumo-subtle"
+                        className="text-kumo-subtle absolute top-3.5 left-3 z-10 size-4"
                     />
                 }
             />
@@ -309,10 +309,10 @@ function PaymentChoices({
             <AnimatePresence mode="popLayout">
                 {query.isPending ? (
                     <p
-                        className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
+                        className="text-kumo-subtle flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 text-sm font-semibold"
                         role="status"
                     >
-                        <Spinner className="size-4 text-kumo-subtle" />
+                        <Spinner className="text-kumo-subtle size-4" />
                         Loading transactions…
                     </p>
                 ) : (
@@ -320,7 +320,7 @@ function PaymentChoices({
                         {savedChoices}
 
                         {prior.length > 0 && (
-                            <h3 className="flex flex-row items-center gap-2 font-semibold text-[#32373d] text-sm!">
+                            <h3 className="flex flex-row items-center gap-2 text-sm! font-semibold text-[#32373d]">
                                 <IconTagPlus stroke={2} className="size-4" />
                                 <span>Select more payments</span>
                             </h3>
@@ -336,9 +336,9 @@ function PaymentChoices({
                             sentinel={sentinel}
                         />
 
-                        <div className="flex items-center justify-between gap-2 text-kumo-subtle text-xs">
+                        <div className="text-kumo-subtle flex items-center justify-between gap-2 text-xs">
                             {selected.length > 0 ? (
-                                <span className="flex flex-row items-center gap-1 text-kumo-subtle text-xs">
+                                <span className="text-kumo-subtle flex flex-row items-center gap-1 text-xs">
                                     <IconInfoCircle
                                         stroke={2}
                                         className="size-4"
@@ -393,17 +393,17 @@ function PaymentResults({
     return (
         <div
             ref={viewport}
-            className="max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
+            className="border-kumo-line max-h-80 overflow-y-auto overscroll-contain rounded-lg border"
             aria-label="Past payments"
             role="region"
             aria-busy={query.isFetching}
         >
             {query.isPending && (
                 <p
-                    className="flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 font-semibold text-kumo-subtle text-sm"
+                    className="text-kumo-subtle flex size-full min-h-30 flex-col items-center justify-center gap-2.5 p-5 text-sm font-semibold"
                     role="status"
                 >
-                    <Spinner className="size-4 text-kumo-subtle" />
+                    <Spinner className="text-kumo-subtle size-4" />
                     Loading transactions…
                 </p>
             )}
@@ -412,13 +412,13 @@ function PaymentResults({
                 <div className="flex size-full flex-col items-center justify-center gap-1 px-4 py-8">
                     <IconCactus
                         stroke={2}
-                        className="size-8 text-kumo-subtle/60"
+                        className="text-kumo-subtle/60 size-8"
                     />
-                    <p className="font-bold text-base">
+                    <p className="text-base font-bold">
                         She's not out there...
                     </p>
 
-                    <p className="max-w-xs text-center text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle max-w-xs text-center text-sm">
                         We couldn't find any expenses that match that merchant
                         or description. Try something else maybe?
                     </p>
@@ -472,7 +472,7 @@ function PaymentResults({
                     >
                         {query.isFetching || query.isFetchingNextPage ? (
                             <>
-                                <Spinner className="size-4 text-kumo-subtle" />
+                                <Spinner className="text-kumo-subtle size-4" />
                                 Loading more…
                             </>
                         ) : (

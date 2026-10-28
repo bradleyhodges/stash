@@ -7,20 +7,11 @@ import {
 import { boundedInteger, boundedNumber, roundMoney } from "./validation";
 
 export type IncomePeriod =
-    | "annual"
-    | "monthly"
-    | "fortnightly"
-    | "weekly"
-    | "daily"
-    | "hourly";
+    "annual" | "monthly" | "fortnightly" | "weekly" | "daily" | "hourly";
 export type TaxCategory = "resident" | "foreign-resident" | "working-holiday";
 export type SeniorStatus = "none" | "single" | "couple" | "illness-separated";
 export type BonusPeriod =
-    | "annual"
-    | "quarterly"
-    | "monthly"
-    | "fortnightly"
-    | "weekly";
+    "annual" | "quarterly" | "monthly" | "fortnightly" | "weekly";
 
 export interface OvertimeIncome {
     id: string;
@@ -514,8 +505,7 @@ export interface TaxPlanningEstimate {
     warnings: string[];
 }
 export type TaxPlanningResult =
-    | TaxPlanningEstimate
-    | { status: "unsupported"; reasons: string[] };
+    TaxPlanningEstimate | { status: "unsupported"; reasons: string[] };
 
 function validateInput(input: TaxPlanningInput) {
     for (const [key, value] of Object.entries(input)) {

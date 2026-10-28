@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
+
 import { createProClient } from "../../src/services/pro/client.js";
 import { ProError } from "../../src/services/pro/errors.js";
 
@@ -28,6 +29,7 @@ test("licensed requests use fixed HTTPS origins, secret headers, explicit units 
     const client = createProClient({
         fetch: async (url, init) => {
             calls.push({ url: String(url), init });
+
             return json(quote);
         },
     });
@@ -51,6 +53,7 @@ test("mismatched market output, invalid dates and oversized/secret error bodies 
     const client = createProClient({
         fetch: async () => {
             calls++;
+
             return json({ ...quote, symbol: "XAG" });
         },
     });
@@ -128,6 +131,7 @@ test("an injected transport ignoring abort cannot block the request deadline", a
         timeoutMs: 20,
         fetch: async () => {
             await gate;
+
             return json(quote);
         },
     });
@@ -164,6 +168,7 @@ test("heartbeat contract sends only version and health and validates receipt", a
                 new Headers(init?.headers).get("x-stash-fingerprint"),
                 auth.fingerprint,
             );
+
             return json({
                 apiVersion: "1",
                 receivedAt: "2026-10-28T00:00:00Z",

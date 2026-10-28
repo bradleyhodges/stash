@@ -11,7 +11,7 @@ export const SetupHeading = ({
     return (
         <h1
             className={cn(
-                "font-bold text-2xl",
+                "text-2xl font-bold",
                 font.figtree.className,
                 className,
             )}
@@ -28,5 +28,5 @@ export const SetupSubHeading = ({
     children: React.ReactNode;
     className?: string;
 }) => {
-    return <p className={cn("font-[350] text-base", className)}>{children}</p>;
+    return <p className={cn("text-base font-[350]", className)}>{children}</p>;
 };

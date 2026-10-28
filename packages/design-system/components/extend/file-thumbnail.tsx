@@ -27,10 +27,10 @@ export function FileThumbnailLoadingOverlay() {
     return (
         <div
             aria-hidden="true"
-            className="absolute inset-0 z-10 overflow-hidden bg-muted"
+            className="bg-muted absolute inset-0 z-10 overflow-hidden"
         >
-            <div className="absolute inset-0 bg-muted" />
-            <div className="absolute inset-0 animate-pulse bg-background/55 motion-reduce:animate-none" />
+            <div className="bg-muted absolute inset-0" />
+            <div className="bg-background/55 absolute inset-0 animate-pulse motion-reduce:animate-none" />
         </div>
     );
 }
@@ -58,13 +58,13 @@ export function FileThumbnail({
     return (
         <div
             className={cx(
-                "group overflow-hidden rounded-lg border bg-background text-foreground",
+                "group bg-background text-foreground overflow-hidden rounded-lg border",
                 className,
             )}
         >
             <div
                 className={cx(
-                    "contain-[layout_paint] relative aspect-square overflow-hidden bg-muted",
+                    "bg-muted relative aspect-square overflow-hidden contain-[layout_paint]",
                     previewClassName,
                 )}
                 style={
@@ -87,7 +87,7 @@ export function FileThumbnail({
                             "absolute inset-0 block size-full object-cover transition-[opacity,filter] duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                             showLoading
                                 ? "opacity-0 blur-sm"
-                                : "opacity-100 blur-0",
+                                : "blur-0 opacity-100",
                         )}
                         onLoad={(event) => {
                             markImageLoaded(
@@ -104,7 +104,7 @@ export function FileThumbnail({
                             "absolute inset-0 size-full transition-[opacity,filter] duration-160 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                             showLoading
                                 ? "opacity-0 blur-sm"
-                                : "opacity-100 blur-0",
+                                : "blur-0 opacity-100",
                         )}
                     >
                         {previewContent}
@@ -113,7 +113,7 @@ export function FileThumbnail({
                 {showLoading ? <FileThumbnailLoadingOverlay /> : null}
                 {showFallback ? (
                     <div
-                        className="absolute inset-0 bg-muted"
+                        className="bg-muted absolute inset-0"
                         aria-hidden="true"
                     />
                 ) : null}
@@ -149,9 +149,9 @@ function useThumbnailImage({
     );
     const isImageLoading = Boolean(
         previewImageUrl &&
-            loadedPreviewImageUrl !== previewImageUrl &&
-            !imageFailed &&
-            !revealedPreviewImageUrls.has(previewImageUrl),
+        loadedPreviewImageUrl !== previewImageUrl &&
+        !imageFailed &&
+        !revealedPreviewImageUrls.has(previewImageUrl),
     );
     const showLoading = isLoading || isImageLoading;
     const hasPreviewContent = Boolean(previewContent);

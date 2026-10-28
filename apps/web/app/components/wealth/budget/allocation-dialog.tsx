@@ -152,7 +152,7 @@ function AllocationFields({
                     ]}
                 />
                 {mode === "remainder" ? (
-                    <p className="self-center text-kumo-subtle text-sm leading-6">
+                    <p className="text-kumo-subtle self-center text-sm leading-6">
                         Receives income left after planned costs and other
                         savings allocations. Only one allocation can use the
                         remainder.

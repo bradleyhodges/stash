@@ -26,7 +26,7 @@ export function GoalProgressCard({
               : "blue";
     return (
         <article className={styles.card}>
-            <div className="flex items-start justify-between gap-3 border-kumo-line border-b bg-kumo-tint/30 p-4">
+            <div className="border-kumo-line bg-kumo-tint/30 flex items-start justify-between gap-3 border-b p-4">
                 <div className="min-w-0 space-y-2">
                     <ToneBadge tone={tone}>
                         {progress.status === "complete" ? (
@@ -46,7 +46,7 @@ export function GoalProgressCard({
                               ? "Past target date"
                               : "In progress"}
                     </ToneBadge>
-                    <h3 className="wrap-break-word font-semibold leading-6">
+                    <h3 className="leading-6 font-semibold wrap-break-word">
                         {goal.name}
                     </h3>
                 </div>
@@ -57,10 +57,10 @@ export function GoalProgressCard({
                     <p className="text-kumo-subtle text-sm">
                         Set aside · {goal.currency}
                     </p>
-                    <p className="mt-1 font-semibold text-2xl tabular-nums tracking-tight">
+                    <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
                         {money(goal.savedAmount, goal.currency)}
                     </p>
-                    <p className="mt-1 text-kumo-subtle text-sm tabular-nums">
+                    <p className="text-kumo-subtle mt-1 text-sm tabular-nums">
                         of {money(goal.targetAmount, goal.currency)}
                     </p>
                 </div>
@@ -82,7 +82,7 @@ export function GoalProgressCard({
                     </div>
                 </div>
                 {funding}
-                <p className="flex items-center gap-1.5 border-kumo-line border-t pt-3 text-kumo-subtle text-sm">
+                <p className="border-kumo-line text-kumo-subtle flex items-center gap-1.5 border-t pt-3 text-sm">
                     <IconCalendar className="size-3.5" aria-hidden="true" />
                     {goal.targetDate
                         ? `Target ${dateLabel(goal.targetDate)}`

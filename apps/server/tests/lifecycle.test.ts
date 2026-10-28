@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { createLifecycle, type RuntimeDependencies } from "../src/lifecycle.js";
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 5));

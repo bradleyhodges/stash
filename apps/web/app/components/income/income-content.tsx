@@ -144,7 +144,7 @@ export function IncomeContent({
                                     {["employment", "rental"].includes(key) &&
                                         state && (
                                             <Badge
-                                                className="min-w-5 bg-gray-200/90 px-1 font-semibold text-gray-700 transition-opacity group-data-active/tabs-trigger:bg-primary/10 group-data-active/tabs-trigger:text-primary/70 group-data-[state=inactive]/tabs-trigger:opacity-50"
+                                                className="group-data-active/tabs-trigger:bg-primary/10 group-data-active/tabs-trigger:text-primary/70 min-w-5 bg-gray-200/90 px-1 font-semibold text-gray-700 transition-opacity group-data-[state=inactive]/tabs-trigger:opacity-50"
                                                 variant="secondary"
                                                 data-slot="badge"
                                             >

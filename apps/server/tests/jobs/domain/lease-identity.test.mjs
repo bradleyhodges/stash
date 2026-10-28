@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, mock, test } from "node:test";
+
 import { z } from "zod/v4";
 
 const runId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
@@ -31,6 +32,7 @@ mock.module(moduleUrl("database/transaction.ts"), {
                     /insert into stash.redbark_consumer_lease/,
                 );
                 redbarkOwners.push(owner);
+
                 return [];
             }),
     },
@@ -50,6 +52,7 @@ mock.module(moduleUrl("database/merchants/claim.ts"), {
     exports: {
         claimMerchant: async (_sql, owner) => {
             merchantOwners.push(owner);
+
             return null;
         },
         prepareBackfill: async () => {},

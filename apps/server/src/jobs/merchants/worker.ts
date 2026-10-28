@@ -1,4 +1,5 @@
 import type { MerchantCooldown } from "@repo/database/merchants/cooldowns";
+
 import {
     type Candidate,
     type createProviders,
@@ -205,6 +206,7 @@ export async function enrich(
     if (failed?.status === "rejected") throw failed.reason;
     const cooldowns = (await store.call("cooldowns")) as MerchantCooldown[];
     if (cooldowns.length) result.stopReason ??= "provider_insufficient_quota";
+
     return {
         ...result,
         cooldowns,

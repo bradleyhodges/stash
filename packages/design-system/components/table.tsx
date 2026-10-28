@@ -19,7 +19,7 @@ export function TableHeader({
         <BaseTableHeader
             data-slot="table-header"
             className={cn(
-                "[&_tr>th:first-child]:pl-4! [&_tr>th:last-child]:pr-4! [&_tr]:border-b",
+                "[&_tr]:border-b [&_tr>th:first-child]:pl-4! [&_tr>th:last-child]:pr-4!",
                 className,
             )}
             {...props}
@@ -35,7 +35,7 @@ export function TableFooter({
         <BaseTableFooter
             data-slot="table-footer"
             className={cn(
-                "border-t bg-kumo-muted/50 font-medium [&>tr]:last:border-b-0",
+                "bg-kumo-muted/50 border-t font-medium [&>tr]:last:border-b-0",
                 className,
             )}
             {...props}
@@ -48,7 +48,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
         <BaseTableRow
             data-slot="table-row"
             className={cn(
-                "border-b transition-colors hover:bg-kumo-muted/50 has-aria-expanded:bg-kumo-muted/50 data-[state=selected]:bg-kumo-muted [&_td:first-child]:pl-4 [&_td:last-child]:pr-4",
+                "hover:bg-kumo-muted/50 has-aria-expanded:bg-kumo-muted/50 data-[state=selected]:bg-kumo-muted border-b transition-colors [&_td:first-child]:pl-4 [&_td:last-child]:pr-4",
                 className,
             )}
             {...props}
@@ -77,7 +77,7 @@ export function TableCell({
             <BaseTableCell
                 data-slot="table-cell"
                 className={cn(
-                    "whitespace-nowrap p-0 align-middle has-[[role=checkbox]]:pr-0 [&>a]:block [&>a]:w-full [&>a]:p-2 first:[&>a]:pl-4 last:[&>a]:pr-4 *:[[role=checkbox]]:translate-y-0.5",
+                    "p-0 align-middle whitespace-nowrap has-[[role=checkbox]]:pr-0 *:[[role=checkbox]]:translate-y-0.5 [&>a]:block [&>a]:w-full [&>a]:p-2 first:[&>a]:pl-4 last:[&>a]:pr-4",
                     className,
                 )}
                 {...props}
@@ -98,7 +98,7 @@ export function TableCell({
         <BaseTableCell
             data-slot="table-cell"
             className={cn(
-                "whitespace-nowrap p-2 align-middle has-[[role=checkbox]]:pr-0 *:[[role=checkbox]]:translate-y-0.5",
+                "p-2 align-middle whitespace-nowrap has-[[role=checkbox]]:pr-0 *:[[role=checkbox]]:translate-y-0.5",
                 className,
             )}
             onClick={onClick}

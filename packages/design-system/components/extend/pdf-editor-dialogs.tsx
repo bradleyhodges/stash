@@ -338,7 +338,7 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
                     </DialogDescription>
                 </DialogHeader>
                 <InlineDialogPanel>
-                    <div className="grid place-items-center rounded-lg border bg-muted/40 p-3">
+                    <div className="bg-muted/40 grid place-items-center rounded-lg border p-3">
                         {result ? (
                             // biome-ignore lint/performance/noImgElement: Preview URLs can be transient object or presigned URLs outside Next image optimization.
                             <img
@@ -991,7 +991,7 @@ function SignatureUploadZone({
                         className="max-h-[90%] max-w-[90%] object-contain"
                     />
                 ) : (
-                    <span className="px-4 text-center text-muted-foreground text-xs">
+                    <span className="text-muted-foreground px-4 text-center text-xs">
                         {placeholder}
                     </span>
                 )}
@@ -1030,7 +1030,7 @@ function SignaturePad({
                     }}
                     strokeColor={color}
                     strokeWidth={3}
-                    className="h-full w-full rounded-md border border-input bg-white"
+                    className="border-input h-full w-full rounded-md border bg-white"
                 />
             ) : null}
             {tab === "type" ? (
@@ -1043,7 +1043,7 @@ function SignaturePad({
                     fontSize={40}
                     color={color}
                     placeholder={placeholder}
-                    className="h-full w-full rounded-md border border-input bg-white px-3 py-2 text-3xl text-slate-950 outline-none dark:bg-white dark:text-slate-950"
+                    className="border-input h-full w-full rounded-md border bg-white px-3 py-2 text-3xl text-slate-950 outline-none dark:bg-white dark:text-slate-950"
                 />
             ) : null}
             {tab === "upload" ? (
@@ -1154,14 +1154,14 @@ export function PdfEditorSignatureDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <InlineDialogPanel className="space-y-4">
-                    <div className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
+                    <div className="bg-muted flex items-center gap-1 rounded-lg p-0.5">
                         {tabs.map((item) => (
                             <button
                                 key={item.id}
                                 type="button"
                                 onClick={() => handleTabChange(item.id)}
                                 className={cn(
-                                    "flex-1 rounded-md px-3 py-1.5 font-medium text-sm transition-colors",
+                                    "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                                     tab === item.id
                                         ? "bg-background text-foreground shadow-sm"
                                         : "text-muted-foreground hover:text-foreground",
@@ -1175,7 +1175,7 @@ export function PdfEditorSignatureDialog({
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-3">
                             {supportsInitials ? (
-                                <div className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
+                                <div className="bg-muted flex items-center gap-1 rounded-lg p-0.5">
                                     {(["signature", "initials"] as const).map(
                                         (target) => (
                                             <button
@@ -1188,7 +1188,7 @@ export function PdfEditorSignatureDialog({
                                                     setActiveTarget(target)
                                                 }
                                                 className={cn(
-                                                    "rounded-md px-3 py-1 font-medium text-xs transition-colors",
+                                                    "rounded-md px-3 py-1 text-xs font-medium transition-colors",
                                                     activeTarget === target
                                                         ? "bg-background text-foreground shadow-sm"
                                                         : "text-muted-foreground hover:text-foreground",
@@ -1577,7 +1577,7 @@ export function PdfEditorLinkDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <InlineDialogPanel className="space-y-4">
-                    <div className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
+                    <div className="bg-muted flex items-center gap-1 rounded-lg p-0.5">
                         {(
                             [
                                 ["url", "Web address"],
@@ -1589,7 +1589,7 @@ export function PdfEditorLinkDialog({
                                 type="button"
                                 onClick={() => setTab(id)}
                                 className={cn(
-                                    "flex-1 rounded-md px-3 py-1.5 font-medium text-sm transition-colors",
+                                    "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                                     tab === id
                                         ? "bg-background text-foreground shadow-sm"
                                         : "text-muted-foreground hover:text-foreground",
@@ -1739,7 +1739,7 @@ export function PdfEditorPasswordPrompt({
         return (
             <div className="grid h-full place-items-center p-6">
                 <div className="max-w-sm space-y-2 text-center">
-                    <div className="font-medium text-foreground text-sm">
+                    <div className="text-foreground text-sm font-medium">
                         The document could not be opened
                     </div>
                     <div className="text-muted-foreground text-sm">
@@ -1751,13 +1751,13 @@ export function PdfEditorPasswordPrompt({
     }
     return (
         <div className="grid h-full place-items-center p-6">
-            <div className="w-full max-w-sm space-y-4 rounded-xl border bg-background p-5 shadow-sm">
+            <div className="bg-background w-full max-w-sm space-y-4 rounded-xl border p-5 shadow-sm">
                 <div className="flex items-start gap-3">
-                    <div className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                    <div className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-full">
                         <LockGlyph className="size-4" />
                     </div>
                     <div className="space-y-1">
-                        <div className="font-medium text-foreground text-sm">
+                        <div className="text-foreground text-sm font-medium">
                             Password required
                         </div>
                         <div className="text-muted-foreground text-xs">
@@ -2010,7 +2010,7 @@ function PdfOwnerPermissionsStatus({
                     </Badge>
                 ) : null}
             </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground text-xs">
+            <div className="text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                 {PERMISSION_OPTIONS.map((option) => {
                     const allowed = permissions.hasPermission(option.flag);
                     return (

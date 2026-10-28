@@ -10,7 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import type { NetworkSettings } from "@repo/network/settings";
+
 import { createProNetwork } from "../src/services/network-policy.js";
 import { createProService } from "../src/services/pro/service.js";
 
@@ -72,6 +74,7 @@ test("an active Pro heartbeat reaches HTTP with healthy false during database ou
                 "https://heartbeat.usestash.net/v1/heartbeat",
             );
             pulses.push(JSON.parse(String(init.body)).healthy);
+
             return Response.json({
                 apiVersion: "1",
                 receivedAt: new Date().toISOString(),
@@ -84,6 +87,7 @@ test("an active Pro heartbeat reaches HTTP with healthy false during database ou
         loadSettings: async () => {
             reads++;
             if (!databaseAvailable) throw offline();
+
             return settings;
         },
     };
@@ -94,6 +98,7 @@ test("an active Pro heartbeat reaches HTTP with healthy false during database ou
         fetch: network.fetch,
         health: async () => {
             if (!databaseAvailable) throw offline();
+
             return true;
         },
     });
@@ -155,6 +160,7 @@ test("policy updates and explicit false, zero and empty environment overrides co
     ): Promise<string[] | RecordWithTtl[]>;
     async function resolve4(_hostname: string, options?: ResolveOptions) {
         customQueries++;
+
         return options?.ttl
             ? [{ address: "127.0.0.1", ttl: 60 }]
             : ["127.0.0.1"];
@@ -165,12 +171,14 @@ test("policy updates and explicit false, zero and empty environment overrides co
         env,
         loadSettings: async () => {
             if (!available) throw offline();
+
             return current;
         },
         dns: {
             resolver: { resolve4, resolve6: async () => [], cancel: () => {} },
             systemLookup: async () => {
                 systemQueries++;
+
                 return [{ address: "127.0.0.1", family: 4 }];
             },
         },
@@ -231,6 +239,7 @@ test("missing, malformed and invalid policy never fall back to an unvalidated de
         requests = 0;
     t.mock.method(globalThis, "fetch", async () => {
         requests++;
+
         return Response.json({ ok: true });
     });
     const network = createProNetwork({
@@ -238,6 +247,7 @@ test("missing, malformed and invalid policy never fall back to an unvalidated de
         env: {},
         loadSettings: async () => {
             if (fail) throw fail;
+
             return value;
         },
     });
@@ -299,6 +309,7 @@ test("slow database reads reuse the saved policy and pause drains writers withou
         configurationTimeoutMs: 25,
         loadSettings: async () => {
             reads++;
+
             return pending ?? settings;
         },
     });

@@ -43,10 +43,10 @@ export function DistributionsTable({
                     {rows.map((item) => (
                         <RecordListItem key={item.id}>
                             <div className="col-span-2 min-w-0 xl:col-auto">
-                                <p className="wrap-break-word font-medium text-sm">
+                                <p className="text-sm font-medium wrap-break-word">
                                     {item.holdingName}
                                 </p>
-                                <p className="mt-1 text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle mt-1 text-xs">
                                     {dateLabel(item.date)} · {item.currency}
                                 </p>
                             </div>

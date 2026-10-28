@@ -19,6 +19,7 @@ mock.module(transactionUrl, {
                 scenario.failures.push(requestId);
             });
             scenario.events.push("commit");
+
             return result;
         },
     },
@@ -27,6 +28,7 @@ mock.module(repositoryUrl, {
     exports: {
         claimMetalRequest: async (_sql, metal) => {
             scenario.events.push(`claim:${metal}`);
+
             return scenario.skip.includes(metal)
                 ? null
                 : { id: `request-${metal}`, currency: "AUD" };
@@ -39,9 +41,8 @@ mock.module(repositoryUrl, {
     },
 });
 
-const { syncMetalPrices } = await import(
-    "../../../../../../packages/database/wealth/metals/jobs.ts"
-);
+const { syncMetalPrices } =
+    await import("../../../../../../packages/database/wealth/metals/jobs.ts");
 after(() => mock.reset());
 
 function setup(overrides = {}) {
@@ -53,6 +54,7 @@ function setup(overrides = {}) {
         persistenceFailure: null,
         ...overrides,
     };
+
     return scenario;
 }
 
@@ -83,6 +85,7 @@ test("only claimed metals fetch after their reservation commits", async () => {
             assert.equal(currency, "AUD");
             assert.equal(receivedSignal, signal);
             assert.deepEqual(state.events.slice(-2), ["claim:XAG", "commit"]);
+
             return { metal, currency };
         },
     });
@@ -106,6 +109,7 @@ test("a failed provider response is recorded while remaining metals continue", a
         readPrice: async (metal, currency) => {
             calls.push(metal);
             if (metal === "XAU") throw new Error("Fixture provider failure");
+
             return { metal, currency };
         },
     });

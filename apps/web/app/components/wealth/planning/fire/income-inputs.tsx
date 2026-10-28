@@ -28,7 +28,7 @@ export function IncomeInputs({ state }: { state: FireScenarioState }) {
                 <option value="manual">Enter a scenario</option>
             </SelectField>
             {cashFlowSource === "plan" ? (
-                <div className="space-y-3 rounded-xl border border-kumo-line bg-kumo-tint/30 p-4 text-sm">
+                <div className="border-kumo-line bg-kumo-tint/30 space-y-3 rounded-xl border p-4 text-sm">
                     <div className="flex justify-between gap-4">
                         <span>Annual take-home income & rent</span>
                         <span className="font-medium tabular-nums">

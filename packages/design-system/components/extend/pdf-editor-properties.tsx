@@ -406,7 +406,7 @@ function PropertySwitch({
             <span className="min-w-0">
                 <span className="block text-sm leading-4">{label}</span>
                 {description ? (
-                    <span className="block text-muted-foreground text-xs">
+                    <span className="text-muted-foreground block text-xs">
                         {description}
                     </span>
                 ) : null}
@@ -440,7 +440,7 @@ function ColorControl({
         <div className="space-y-1.5">
             <div className="flex items-center justify-between">
                 <PdfEditorFieldLabel>{label}</PdfEditorFieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-muted-foreground text-[11px] tabular-nums">
                     {isTransparent ? "None" : current}
                 </span>
             </div>
@@ -495,7 +495,7 @@ function SliderControl({
         <div className="space-y-1.5">
             <div className="flex items-center justify-between">
                 <PdfEditorFieldLabel>{label}</PdfEditorFieldLabel>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-muted-foreground text-[11px] tabular-nums">
                     {format(draft)}
                 </span>
             </div>
@@ -507,7 +507,7 @@ function SliderControl({
                 value={draft}
                 aria-label={label}
                 onChange={(event) => update(Number(event.target.value))}
-                className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-muted accent-primary"
+                className="bg-muted accent-primary h-1.5 w-full cursor-pointer appearance-none rounded-full"
             />
         </div>
     );
@@ -570,7 +570,7 @@ function StrokeStylePreview({
         <svg
             aria-hidden="true"
             viewBox="0 0 56 12"
-            className="h-6! w-24! shrink-0 text-foreground"
+            className="text-foreground h-6! w-24! shrink-0"
         >
             <path
                 d={value.startsWith("cloudy") ? path : "M1 6H55"}
@@ -895,7 +895,7 @@ function LineEndingPreview({ value }: { value: PdfAnnotationLineEnding }) {
         <svg
             aria-hidden="true"
             viewBox="0 0 72 16"
-            className="h-6! w-24! shrink-0 text-foreground"
+            className="text-foreground h-6! w-24! shrink-0"
         >
             <path
                 d={`M2 8H${lineEndX}`}
@@ -1618,7 +1618,7 @@ function WidgetProperties({
                             <PropertySwitch
                                 checked={Boolean(
                                     field.flag &
-                                        PDF_FORM_FIELD_FLAG.TEXT_MULTIPLINE,
+                                    PDF_FORM_FIELD_FLAG.TEXT_MULTIPLINE,
                                 )}
                                 onCheckedChange={(checked) =>
                                     toggleFlag(
@@ -1646,7 +1646,7 @@ function WidgetProperties({
                         <PropertySwitch
                             checked={Boolean(
                                 field.flag &
-                                    PDF_FORM_FIELD_FLAG.CHOICE_MULTL_SELECT,
+                                PDF_FORM_FIELD_FLAG.CHOICE_MULTL_SELECT,
                             )}
                             onCheckedChange={(checked) =>
                                 toggleFlag(
@@ -1792,7 +1792,7 @@ function NoteEditor({
                     if (draft !== value) onChange(draft);
                 }}
                 className={cn(
-                    "w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                    "border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring w-full resize-y rounded-lg border px-2.5 py-2 text-sm outline-none focus-visible:ring-2 disabled:opacity-60",
                 )}
             />
         </PdfEditorSection>
@@ -2084,7 +2084,7 @@ function PdfPropertiesHeading({
 }: PdfPropertiesHeadingProps) {
     return (
         <div>
-            <div className="font-medium text-foreground text-sm">{title}</div>
+            <div className="text-foreground text-sm font-medium">{title}</div>
             <div className="text-muted-foreground text-xs">
                 {isEditing
                     ? structurallyLocked

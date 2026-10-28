@@ -2,10 +2,11 @@ import {
     Agent,
     type IncomingHttpHeaders,
     type IncomingMessage,
-    type ServerResponse,
     request as sendRequest,
+    type ServerResponse,
 } from "node:http";
 import type { Duplex } from "node:stream";
+
 import { waitUnlessAborted } from "./lib/abort.js";
 
 const hopHeaders = new Set([
@@ -24,6 +25,7 @@ function headersForHop(headers: IncomingHttpHeaders): IncomingHttpHeaders {
     for (const name of (headers.connection ?? "").split(","))
         delete result[name.trim().toLowerCase()];
     for (const name of hopHeaders) delete result[name];
+
     return result;
 }
 
@@ -43,6 +45,7 @@ function requestHeaders(req: IncomingMessage, peer: ForwardedPeer) {
     headers["x-forwarded-host"] = peer.host;
     headers["x-forwarded-proto"] = peer.protocol === "https" ? "https" : "http";
     headers["x-forwarded-for"] = peer.ip;
+
     return headers;
 }
 
@@ -85,6 +88,7 @@ export function createNextProxy(
                     maintenance: true,
                 }),
             );
+
             return;
         }
         const downstream = res.socket;
@@ -114,6 +118,7 @@ export function createNextProxy(
             if (res.destroyed) return;
             if (res.headersSent) {
                 res.destroy();
+
                 return;
             }
             res.writeHead(502, {
@@ -143,6 +148,7 @@ export function createNextProxy(
     ) {
         if (paused) {
             socket.destroy();
+
             return;
         }
         const headers = requestHeaders(req, peer);
@@ -183,6 +189,7 @@ export function createNextProxy(
                 (list, value, index, values) => {
                     if (index % 2 === 0)
                         list.push(`${value}: ${values[index + 1]}`);
+
                     return list;
                 },
                 [],
@@ -220,6 +227,7 @@ export function createNextProxy(
                     signal,
                 );
                 agent.destroy();
+
                 return resume;
             } catch (error) {
                 resume();

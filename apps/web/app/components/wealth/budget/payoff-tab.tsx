@@ -75,9 +75,9 @@ export function BudgetPayoffTab({
 
     return (
         <div className="space-y-5">
-            <div className="-mx-2 rounded-xl border border-kumo-line bg-muted/20 px-4 py-2.5">
+            <div className="border-kumo-line bg-muted/20 -mx-2 rounded-xl border px-4 py-2.5">
                 <span
-                    className="flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm"
+                    className="flex flex-row items-center gap-0.5 text-sm font-semibold text-[#32373d]"
                     aria-hidden={true}
                 >
                     Extra each month
@@ -105,7 +105,7 @@ export function BudgetPayoffTab({
                         className="w-50 w-full"
                     />
 
-                    <div className="w-full min-w-32 max-w-[80%] pt-4">
+                    <div className="w-full max-w-[80%] min-w-32 pt-4">
                         <Slider
                             aria-label="Slider with ticks"
                             defaultValue={
@@ -128,7 +128,7 @@ export function BudgetPayoffTab({
 
                         <span
                             aria-hidden="true"
-                            className="mt-2 flex w-full items-center justify-between gap-1 px-2.5 font-medium text-muted-foreground text-xs"
+                            className="text-muted-foreground mt-2 flex w-full items-center justify-between gap-1 px-2.5 text-xs font-medium"
                         >
                             {[...Array(10 + 1)]
                                 .map((_, i) => i)
@@ -139,7 +139,7 @@ export function BudgetPayoffTab({
                                     >
                                         <span
                                             className={cn(
-                                                "h-1 w-px bg-muted-foreground/70",
+                                                "bg-muted-foreground/70 h-1 w-px",
                                                 i % 5 !== 0 && "h-0.5",
                                             )}
                                         />
@@ -251,7 +251,7 @@ function PayoffResults({
             {" "}
             <PayoffLoanDetails loan={loan} currency={currency} />
             {comparison.issue ? (
-                <p className="rounded-md bg-muted p-3 text-sm">
+                <p className="bg-muted rounded-md p-3 text-sm">
                     {comparison.issue}
                 </p>
             ) : (
@@ -526,10 +526,10 @@ function PayoffSuggestions({
                 loan.balance > 0 &&
                 comparison.suggestionBase > 0 && (
                     <section
-                        className="space-y-2 border-kumo-line border-t pt-4"
+                        className="border-kumo-line space-y-2 border-t pt-4"
                         aria-label="Payment comparisons"
                     >
-                        <p className="font-medium text-sm">
+                        <p className="text-sm font-medium">
                             Try a higher payment
                         </p>
                         <p className="text-kumo-subtle text-xs">
@@ -627,8 +627,8 @@ function PayoffAssumptions({
     currency: string;
 }) {
     return (
-        <details className="border-kumo-line border-t pt-3 text-kumo-subtle text-xs leading-relaxed">
-            <summary className="cursor-pointer py-1 font-medium text-foreground">
+        <details className="border-kumo-line text-kumo-subtle border-t pt-3 text-xs leading-relaxed">
+            <summary className="text-foreground cursor-pointer py-1 font-medium">
                 Loan details & estimate assumptions
             </summary>
             <div className="space-y-2 pt-2">
@@ -685,7 +685,7 @@ function PayoffLoanDetails({
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
             <span className="text-kumo-subtle">
                 Remaining balance{" "}
-                <strong className="ml-1 font-medium text-foreground tabular-nums">
+                <strong className="text-foreground ml-1 font-medium tabular-nums">
                     {money(loan.balance, currency)}
                 </strong>
             </span>

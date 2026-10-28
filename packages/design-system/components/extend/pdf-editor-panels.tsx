@@ -261,7 +261,7 @@ export function PdfEditorThumbnailsPanel({
                                         meta.width + imagePadding * 2 + 16,
                                 }}
                                 className={cn(
-                                    "flex h-full w-full cursor-default select-none flex-col items-center justify-between rounded-md px-2 text-xs outline-none transition-shadow hover:bg-sidebar-accent",
+                                    "hover:bg-sidebar-accent flex h-full w-full cursor-default flex-col items-center justify-between rounded-md px-2 text-xs transition-shadow outline-none select-none",
                                     isActive
                                         ? cn(
                                               "bg-sidebar-accent text-foreground",
@@ -423,14 +423,14 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
         return (
             <div key={id}>
                 <div
-                    className="group flex cursor-default items-center gap-1 rounded-md py-1 pr-2 text-sm hover:bg-sidebar-accent"
+                    className="group hover:bg-sidebar-accent flex cursor-default items-center gap-1 rounded-md py-1 pr-2 text-sm"
                     style={{ paddingLeft: level * 12 + 4 }}
                 >
                     {hasChildren ? (
                         <button
                             type="button"
                             aria-label={isExpanded ? "Collapse" : "Expand"}
-                            className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
+                            className="text-muted-foreground hover:text-foreground grid size-5 shrink-0 place-items-center rounded"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 setExpanded((previous) => {
@@ -452,7 +452,7 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
                     )}
                     <button
                         type="button"
-                        className="min-w-0 flex-1 truncate text-left text-foreground/90 outline-none"
+                        className="text-foreground/90 min-w-0 flex-1 truncate text-left outline-none"
                         onClick={() => navigate(item)}
                     >
                         {item.title || "Untitled"}
@@ -623,14 +623,14 @@ export function PdfEditorAttachmentsPanel({
                                 key={`${item.index}-${item.name}`}
                                 className="flex items-center gap-2 rounded-lg border px-2.5 py-2"
                             >
-                                <div className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+                                <div className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-md">
                                     <PaperclipGlyph className="size-4" />
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <div className="truncate font-medium text-sm">
+                                    <div className="truncate text-sm font-medium">
                                         {item.name}
                                     </div>
-                                    <div className="truncate text-muted-foreground text-xs">
+                                    <div className="text-muted-foreground truncate text-xs">
                                         {[
                                             item.mimeType,
                                             formatBytes(item.size),
@@ -807,7 +807,7 @@ export function PdfEditorPagesPanel({
                 deleteSelected={deleteSelected}
                 appendFile={appendFile}
             />
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 text-muted-foreground text-xs">
+            <div className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 text-xs">
                 <span>
                     {hasSelection
                         ? `${selectedIndices.length} of ${pages.length} selected`
@@ -848,10 +848,10 @@ export function PdfEditorPagesPanel({
                                 type="button"
                                 aria-pressed={isSelected}
                                 className={cn(
-                                    "group flex min-w-0 flex-col items-center gap-1.5 rounded-lg border p-1.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                                    "group focus-visible:ring-ring focus-visible:ring-offset-background flex min-w-0 flex-col items-center gap-1.5 rounded-lg border p-1.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
                                     isSelected
                                         ? "border-primary bg-primary/5"
-                                        : "border-transparent hover:bg-sidebar-accent",
+                                        : "hover:bg-sidebar-accent border-transparent",
                                     isActive && !isSelected && "border-border",
                                 )}
                                 onClick={(event) => {
@@ -866,7 +866,7 @@ export function PdfEditorPagesPanel({
                                 }}
                                 onDoubleClick={() => scrollToPage(pageNumber)}
                             >
-                                <span className="grid w-full place-items-center rounded-md border border-border/60 bg-muted/30 p-1">
+                                <span className="border-border/60 bg-muted/30 grid w-full place-items-center rounded-md border p-1">
                                     <span
                                         className="grid w-full place-items-center overflow-hidden rounded-sm bg-white shadow-xs"
                                         style={{
@@ -936,7 +936,7 @@ function CommentComposer({
                     }
                     if (event.key === "Escape") onCancel?.();
                 }}
-                className="w-full resize-none rounded-md border border-input bg-background px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring w-full resize-none rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
             />
             <div className="flex justify-end gap-1">
                 {onCancel ? (
@@ -1014,15 +1014,15 @@ function CommentCard({
                 }
             }}
             className={cn(
-                "rounded-lg border bg-background p-3 text-left shadow-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                "bg-background focus-visible:ring-ring rounded-lg border p-3 text-left shadow-xs transition-colors outline-none focus-visible:ring-2",
                 isSelected
-                    ? "border-primary ring-1 ring-primary/40"
+                    ? "border-primary ring-primary/40 ring-1"
                     : "hover:bg-accent/40",
             )}
         >
             <div className="flex items-start gap-2">
                 <span
-                    className="grid size-7 shrink-0 place-items-center rounded-full bg-muted"
+                    className="bg-muted grid size-7 shrink-0 place-items-center rounded-full"
                     style={meta.color ? { color: meta.color } : undefined}
                 >
                     <Glyph className="size-3.5" />
@@ -1037,7 +1037,7 @@ function CommentCard({
                         onDelete={onDelete}
                     />
                     {quotedText ? (
-                        <blockquote className="mt-1.5 line-clamp-3 border-l-2 pl-2 text-muted-foreground text-xs italic">
+                        <blockquote className="text-muted-foreground mt-1.5 line-clamp-3 border-l-2 pl-2 text-xs italic">
                             {quotedText}
                         </blockquote>
                     ) : null}
@@ -1069,11 +1069,11 @@ function CommentCard({
                             />
                         </div>
                     ) : contents ? (
-                        <p className="mt-1.5 whitespace-pre-wrap text-sm">
+                        <p className="mt-1.5 text-sm whitespace-pre-wrap">
                             {contents}
                         </p>
                     ) : (
-                        <p className="mt-1.5 text-muted-foreground text-xs">
+                        <p className="text-muted-foreground mt-1.5 text-xs">
                             No comment yet.
                         </p>
                     )}
@@ -1084,9 +1084,9 @@ function CommentCard({
                     {replies.map((reply) => (
                         <div key={reply.object.id} className="text-sm">
                             <div className="flex items-center justify-between gap-2">
-                                <span className="font-medium text-xs">
+                                <span className="text-xs font-medium">
                                     {reply.object.author || "Guest"}
-                                    <span className="ml-1.5 font-normal text-muted-foreground">
+                                    <span className="text-muted-foreground ml-1.5 font-normal">
                                         {formatRelativeDate(
                                             reply.object.modified ??
                                                 reply.object.created,
@@ -1197,7 +1197,7 @@ export function PdfEditorCommentsPanel({ documentId }: { documentId: string }) {
             <div className="space-y-5">
                 {pageNumbers.map((pageIndex) => (
                     <div key={pageIndex} className="space-y-2">
-                        <div className="font-medium text-muted-foreground text-xs">
+                        <div className="text-muted-foreground text-xs font-medium">
                             Page {pageIndex + 1}
                         </div>
                         <div className="space-y-2">
@@ -1402,9 +1402,9 @@ export function PdfEditorRedactionsPanel({
                                         }
                                     }}
                                     className={cn(
-                                        "flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                        "focus-visible:ring-ring flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left outline-none focus-visible:ring-2",
                                         isSelected
-                                            ? "border-primary ring-1 ring-primary/40"
+                                            ? "border-primary ring-primary/40 ring-1"
                                             : "hover:bg-accent/40",
                                     )}
                                 >
@@ -1418,16 +1418,16 @@ export function PdfEditorRedactionsPanel({
                                         <Glyph className="size-3.5" />
                                     </span>
                                     <div className="min-w-0 flex-1">
-                                        <div className="font-medium text-sm">
+                                        <div className="text-sm font-medium">
                                             {item.kind === "text"
                                                 ? "Text"
                                                 : "Area"}
-                                            <span className="ml-1.5 font-normal text-muted-foreground text-xs">
+                                            <span className="text-muted-foreground ml-1.5 text-xs font-normal">
                                                 page {pageNumber}
                                             </span>
                                         </div>
                                         {item.kind === "text" && item.text ? (
-                                            <div className="truncate text-muted-foreground text-xs italic">
+                                            <div className="text-muted-foreground truncate text-xs italic">
                                                 “{item.text}”
                                             </div>
                                         ) : null}
@@ -1690,9 +1690,9 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                             !permissions.canModifyAnnotations
                                         }
                                         className={cn(
-                                            "flex aspect-square w-full items-center justify-center rounded-lg border p-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                                            "focus-visible:ring-ring flex aspect-square w-full items-center justify-center rounded-lg border p-2 transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                                             isActive
-                                                ? "border-primary bg-primary/5 ring-1 ring-primary/40"
+                                                ? "border-primary bg-primary/5 ring-primary/40 ring-1"
                                                 : "hover:bg-accent/50",
                                         )}
                                         onClick={() =>
@@ -1714,7 +1714,7 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                         <button
                                             type="button"
                                             aria-label="Remove stamp"
-                                            className="absolute top-1 right-1 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+                                            className="bg-background text-muted-foreground hover:text-foreground absolute top-1 right-1 grid size-5 place-items-center rounded-full border opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                                             onClick={() =>
                                                 stampCapability
                                                     ?.removeStampFromLibrary(
@@ -1741,9 +1741,9 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                 </PdfEditorScrollArea>
             )}
             {activeStamp ? (
-                <div className="shrink-0 border-t px-3 py-2 text-muted-foreground text-xs">
+                <div className="text-muted-foreground shrink-0 border-t px-3 py-2 text-xs">
                     Click a page to place{" "}
-                    <span className="font-medium text-foreground">
+                    <span className="text-foreground font-medium">
                         {activeStamp.stamp.subject}
                     </span>
                     .
@@ -1811,7 +1811,7 @@ export function PdfEditorSignaturesPanel({
                                 className="space-y-2 rounded-lg border p-2.5"
                             >
                                 <div className="flex items-center justify-between">
-                                    <span className="font-medium text-[11px] text-muted-foreground">
+                                    <span className="text-muted-foreground text-[11px] font-medium">
                                         Saved{" "}
                                         {formatRelativeDate(
                                             new Date(entry.createdAt),
@@ -1836,12 +1836,12 @@ export function PdfEditorSignaturesPanel({
                                             SignatureFieldKind.Signature,
                                         )}
                                         className={cn(
-                                            "flex h-16 min-w-0 flex-2 items-center justify-center rounded-md border border-dashed bg-white outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                                            "focus-visible:ring-ring flex h-16 min-w-0 flex-2 items-center justify-center rounded-md border border-dashed bg-white transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                                             isActive(
                                                 entry.id,
                                                 SignatureFieldKind.Signature,
                                             )
-                                                ? "border-primary ring-1 ring-primary/40"
+                                                ? "border-primary ring-primary/40 ring-1"
                                                 : "hover:border-muted-foreground/60",
                                         )}
                                         onClick={() =>
@@ -1866,12 +1866,12 @@ export function PdfEditorSignaturesPanel({
                                                 SignatureFieldKind.Initials,
                                             )}
                                             className={cn(
-                                                "flex h-16 min-w-0 flex-1 items-center justify-center rounded-md border border-dashed bg-white outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                                                "focus-visible:ring-ring flex h-16 min-w-0 flex-1 items-center justify-center rounded-md border border-dashed bg-white transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                                                 isActive(
                                                     entry.id,
                                                     SignatureFieldKind.Initials,
                                                 )
-                                                    ? "border-primary ring-1 ring-primary/40"
+                                                    ? "border-primary ring-primary/40 ring-1"
                                                     : "hover:border-muted-foreground/60",
                                             )}
                                             onClick={() =>
@@ -1898,7 +1898,7 @@ export function PdfEditorSignaturesPanel({
                 </PdfEditorScrollArea>
             )}
             {activePlacement ? (
-                <div className="shrink-0 border-t px-3 py-2 text-muted-foreground text-xs">
+                <div className="text-muted-foreground shrink-0 border-t px-3 py-2 text-xs">
                     Click a page to place your{" "}
                     {activePlacement.kind === SignatureFieldKind.Initials
                         ? "initials"
@@ -2016,7 +2016,7 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
                         className="flex cursor-pointer items-center justify-between gap-4 py-1"
                     >
                         <span className="flex min-w-0 flex-col gap-0.5">
-                            <span className="font-medium text-sm">
+                            <span className="text-sm font-medium">
                                 Design mode
                             </span>
                             <span className="text-muted-foreground text-xs">
@@ -2098,12 +2098,12 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
                             <button
                                 key={field.name}
                                 type="button"
-                                className="flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+                                className="hover:bg-accent/40 focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left outline-none focus-visible:ring-2"
                                 onClick={() => focusField(field)}
                             >
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5">
-                                        <span className="truncate font-medium text-sm">
+                                        <span className="truncate text-sm font-medium">
                                             {field.name}
                                         </span>
                                         {field.readOnly ? (
@@ -2115,7 +2115,7 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
                                             </Badge>
                                         ) : null}
                                     </div>
-                                    <div className="truncate text-muted-foreground text-xs">
+                                    <div className="text-muted-foreground truncate text-xs">
                                         {getFormFieldTypeLabel(field.type)}
                                         {field.value ? ` · ${field.value}` : ""}
                                     </div>
@@ -2410,10 +2410,10 @@ function PdfCommentHeading({
     return (
         <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-                <div className="truncate font-medium text-sm">
+                <div className="truncate text-sm font-medium">
                     {annotation.object.author || "Guest"}
                 </div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-muted-foreground text-[11px]">
                     {meta.label} · page {annotation.object.pageIndex + 1}
                     {annotation.object.modified || annotation.object.created
                         ? ` · ${formatRelativeDate(annotation.object.modified ?? annotation.object.created)}`

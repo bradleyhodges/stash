@@ -13,10 +13,12 @@
  */
 
 import { pathToFileURL } from "node:url";
+
 import { authorizeServiceAction } from "@repo/database/administration";
 import { createJobStore } from "@repo/database/jobs";
 import { closeDatabase } from "@repo/database/transaction";
 import { config as loadEnvironment } from "dotenv";
+
 import { readConfig } from "./config.js";
 import { createDatabaseDependencies } from "./database.js";
 import { createDomainJobs } from "./jobs/domain.js";
@@ -70,9 +72,8 @@ export async function start() {
         dependencies: {
             ...dependencies,
             close: async () => {
-                const { closeConfiguredNetwork } = await import(
-                    "@repo/network"
-                );
+                const { closeConfiguredNetwork } =
+                    await import("@repo/network");
                 const failures: unknown[] = [];
                 for (const close of [
                     services.close,
@@ -153,6 +154,7 @@ export async function start() {
     };
     process.on("SIGTERM", shutdown);
     process.on("SIGINT", shutdown);
+
     return app;
 }
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { job } from "../../../../src/jobs/redbark/planner.ts";
 import { consume } from "../../../../src/jobs/redbark/worker.ts";
 
@@ -28,6 +29,7 @@ test("large unpaginated responses checkpoint in bounded batches with fenced revi
                 commits.push(data);
                 completed = data.complete;
             }
+
             return {};
         },
     };

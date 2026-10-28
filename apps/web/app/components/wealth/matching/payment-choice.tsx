@@ -31,7 +31,7 @@ export function PaymentChoice({
     return (
         <label
             htmlFor={id}
-            className="flex min-h-16 cursor-pointer items-center gap-5 border-kumo-line/60 border-b px-4 py-3 last:border-b-0 hover:bg-kumo-tint/40"
+            className="border-kumo-line/60 hover:bg-kumo-tint/40 flex min-h-16 cursor-pointer items-center gap-5 border-b px-4 py-3 last:border-b-0"
         >
             <Checkbox
                 id={id}
@@ -42,17 +42,17 @@ export function PaymentChoice({
             />
 
             <span className="min-w-0 flex-1">
-                <span className="block h-4 truncate font-semibold text-sm">
+                <span className="block h-4 truncate text-sm font-semibold">
                     {merchant}
                 </span>
 
                 {!merchantDescriptionSame && (
-                    <span className="block h-4 truncate text-kumo-subtle text-xs">
+                    <span className="text-kumo-subtle block h-4 truncate text-xs">
                         {row.description}
                     </span>
                 )}
 
-                <span className="flex h-4 flex-row items-center gap-2 text-kumo-subtle text-xs">
+                <span className="text-kumo-subtle flex h-4 flex-row items-center gap-2 text-xs">
                     <span className="leading-none">
                         <Timestamp
                             value={row.date?.slice(0, 10)}

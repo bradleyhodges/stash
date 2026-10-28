@@ -9,6 +9,7 @@ export function buildInfo(env: Environment = process.env) {
         typeof __STASH_SOURCE_COMMIT__ === "undefined"
             ? env.STASH_SOURCE_COMMIT
             : __STASH_SOURCE_COMMIT__;
+
     return {
         version,
         commit:

@@ -72,7 +72,7 @@ export function AccountsGlance({
                                                     <p className="font-medium">
                                                         {account.name}
                                                     </p>
-                                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                                    <p className="text-kumo-subtle mt-1 text-sm">
                                                         {account.institution ??
                                                             "Institution not supplied"}{" "}
                                                         ·{" "}

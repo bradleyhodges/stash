@@ -153,7 +153,7 @@ export function IntegrationDialog({
         <AppFormProvider form={form}>
             <form
                 noValidate
-                className="space-y-5 [&+[data-slot='dialog-close']]:text-white! [&+[data-slot='dialog-close']]:hover:bg-gray-800/80! [&_label_[data-slot=badge]]:text-gray-600"
+                className="space-y-5 [&_label_[data-slot=badge]]:text-gray-600 [&+[data-slot='dialog-close']]:text-white! [&+[data-slot='dialog-close']]:hover:bg-gray-800/80!"
                 onSubmit={form.methods.handleSubmit(submit, () =>
                     focusFormError(form),
                 )}
@@ -172,7 +172,7 @@ export function IntegrationDialog({
                         />
                     </div>
 
-                    <DialogTitle className="font-bold text-lg">
+                    <DialogTitle className="text-lg font-bold">
                         Configure {integration.name} integration
                     </DialogTitle>
 
@@ -183,7 +183,7 @@ export function IntegrationDialog({
                     )}
                 </DialogHeader>
 
-                <div className="-mx-5 space-y-4 border-kumo-line border-y bg-kumo-tint/10 px-6 pt-6 pb-8">
+                <div className="border-kumo-line bg-kumo-tint/10 -mx-5 space-y-4 border-y px-6 pt-6 pb-8">
                     {fields.map((definition) => (
                         <ConfigField
                             key={definition.key}
@@ -199,7 +199,7 @@ export function IntegrationDialog({
                     {integration.id === "stripe" && (
                         <Link
                             href="/income"
-                            className="font-medium text-primary underline underline-offset-4"
+                            className="text-primary font-medium underline underline-offset-4"
                         >
                             Manage Stripe accounts in Income
                         </Link>
@@ -207,7 +207,7 @@ export function IntegrationDialog({
                 </div>
 
                 {stale && (
-                    <div className="space-y-2 rounded-lg border border-kumo-line p-3">
+                    <div className="border-kumo-line space-y-2 rounded-lg border p-3">
                         <p className="text-sm">
                             Settings have changed. Load the latest version and
                             review your draft before saving.
@@ -226,7 +226,7 @@ export function IntegrationDialog({
                 {error && (
                     <p
                         role="alert"
-                        className="text-red-700 text-sm dark:text-red-400"
+                        className="text-sm text-red-700 dark:text-red-400"
                     >
                         {error}
                     </p>

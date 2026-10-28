@@ -46,6 +46,7 @@ export function safeDiagnostic(error: unknown): SafeDiagnostic {
         Object.hasOwn(codes, error.code)
     ) {
         const code = error.code as keyof typeof codes;
+
         return { category: codes[code], code };
     }
     const message = error instanceof Error ? error.message : "";
@@ -78,6 +79,7 @@ export function safeDiagnostic(error: unknown): SafeDiagnostic {
         ].includes(message)
     )
         return { category: "database_configuration_invalid" };
+
     return { category: "dependency_failure" };
 }
 

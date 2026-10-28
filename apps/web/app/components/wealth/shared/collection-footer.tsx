@@ -25,7 +25,7 @@ export function CollectionFooter({
         return (
             <p
                 data-collection-footer
-                className="flex items-center gap-2 px-4 py-2.5 text-kumo-subtle text-xs! tabular-nums leading-none"
+                className="text-kumo-subtle flex items-center gap-2 px-4 py-2.5 text-xs! leading-none tabular-nums"
             >
                 {total} {total === 1 ? "record" : "records"}
                 {visible !== undefined && visible !== total && (
@@ -42,7 +42,7 @@ export function CollectionFooter({
             <p
                 aria-live="polite"
                 aria-atomic="true"
-                className="flex items-center gap-2 text-kumo-subtle tabular-nums"
+                className="text-kumo-subtle flex items-center gap-2 tabular-nums"
             >
                 Page {page} · {total} records
                 {visible !== undefined && visible !== total && (

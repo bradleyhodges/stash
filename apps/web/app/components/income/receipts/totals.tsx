@@ -39,7 +39,7 @@ export function ReceiptTotals({
                             },
                         ]}
                     />
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-kumo-subtle text-sm">
+                    <div className="text-kumo-subtle flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                         <span>
                             {total.count} payments included in these totals
                         </span>

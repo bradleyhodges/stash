@@ -74,7 +74,7 @@ export function BudgetGridRow({
             id={`budget-${entry.sourceId}`}
             data-budget-item={entry.id}
             className={cn(
-                "peer/row border-kumo-line/60 border-b bg-background text-sm hover:bg-kumo-tint/20",
+                "peer/row border-kumo-line/60 bg-background hover:bg-kumo-tint/20 border-b text-sm",
                 isDragging && "relative z-10 shadow-md",
                 editor.selectedKeys.has(entry.id) &&
                     "bg-blue-50/60 dark:bg-blue-950/30",
@@ -174,13 +174,13 @@ function BudgetGridCell({
 
 function BudgetMerchantCell({ entry }: { entry: RoutedEntry }) {
     return entry.direction === "income" ? (
-        <span className="text-center text-kumo-subtle">—</span>
+        <span className="text-kumo-subtle text-center">—</span>
     ) : entry?.merchant ? (
         <span className="block max-w-40 truncate" title={entry.merchant}>
             {entry.merchant}
         </span>
     ) : (
-        <span className="block max-w-40 truncate text-kumo-subtle/50 text-xs">
+        <span className="text-kumo-subtle/50 block max-w-40 truncate text-xs">
             Not set
         </span>
     );
@@ -281,7 +281,7 @@ function BudgetAccountCell({
     account: AllocationPlan["accounts"][number] | undefined;
 }) {
     return account ? (
-        <span className="flex min-w-36 max-w-56 items-center gap-1">
+        <span className="flex max-w-56 min-w-36 items-center gap-1">
             <BankLogo
                 src={account.institutionLogo}
                 containerClassName="size-5 rounded-full"
@@ -293,17 +293,17 @@ function BudgetAccountCell({
             </span>
         </span>
     ) : (
-        <span className="whitespace-nowrap text-kumo-subtle">Not assigned</span>
+        <span className="text-kumo-subtle whitespace-nowrap">Not assigned</span>
     );
 }
 
 function BudgetPriorityCell({ entry }: { entry: RoutedEntry }) {
     return entry.direction === "income" ? (
-        <span className="text-center text-kumo-subtle">—</span>
+        <span className="text-kumo-subtle text-center">—</span>
     ) : (
         <Badge
             className={cn(
-                "flex items-center gap-1 whitespace-nowrap rounded-full border-2 font-medium text-xs",
+                "flex items-center gap-1 rounded-full border-2 text-xs font-medium whitespace-nowrap",
                 entry.priority === "essential" &&
                     "border-pink-100 bg-white text-pink-800 dark:bg-pink-950/80 dark:text-pink-300",
                 entry.priority === "important" &&
@@ -328,11 +328,11 @@ function BudgetStatusCell({
     status: string;
 }) {
     return entry.direction === "income" ? (
-        <span className="text-center text-kumo-subtle">—</span>
+        <span className="text-kumo-subtle text-center">—</span>
     ) : (
         <span
             className={cn(
-                "inline-flex items-center gap-1 whitespace-nowrap text-xs",
+                "inline-flex items-center gap-1 text-xs whitespace-nowrap",
                 status === "paid"
                     ? "text-emerald-700 dark:text-emerald-400"
                     : "text-kumo-subtle",
@@ -376,7 +376,7 @@ function BudgetEntryName({
                     disabled={!editor.editing || editor.saving}
                     aria-label={`Move ${entry.name}`}
                     className={cn(
-                        "ml-6 min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing",
+                        "text-kumo-subtle ml-6 min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing",
                         !editor.editing && "hidden",
                     )}
                     icon={<IconGripVertical className="size-4" />}
@@ -396,7 +396,7 @@ function BudgetEntryName({
                         !entry.active ||
                         entry.currency !== "AUD" ||
                         entry.direction === "income") && (
-                        <span className="block text-kumo-subtle text-xs">
+                        <span className="text-kumo-subtle block text-xs">
                             {entry.issue ??
                                 (!entry.active
                                     ? "Upcoming"

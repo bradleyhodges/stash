@@ -21,11 +21,11 @@ export function BudgetCalendarOptions({
 
     return (
         <fieldset className="space-y-4">
-            <legend className="mb-2 font-medium text-sm">
+            <legend className="mb-2 text-sm font-medium">
                 Calendar and reminders
             </legend>
 
-            <div className="-mx-2 flex flex-col gap-4 rounded-lg bg-accent px-4 py-3">
+            <div className="bg-accent -mx-2 flex flex-col gap-4 rounded-lg px-4 py-3">
                 <label
                     htmlFor={`${id}-calendar`}
                     className="flex h-5 min-h-0 cursor-pointer items-center gap-3 text-sm"

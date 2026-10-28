@@ -5,6 +5,7 @@ import { type AddressInfo, connect } from "node:net";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+
 import { readConfig } from "../src/config.js";
 import { buildServer } from "../src/server.js";
 

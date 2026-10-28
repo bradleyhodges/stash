@@ -65,7 +65,7 @@ export function DocumentViewerThumbnailSidebar({
             data-sidebar-mode={inline ? "inline" : "overlay"}
             data-sidebar-open={open ? "true" : "false"}
             className={cn(
-                "absolute inset-y-0 left-0 z-30 shrink-0 overflow-hidden border-r bg-sidebar shadow-lg",
+                "bg-sidebar absolute inset-y-0 left-0 z-30 shrink-0 overflow-hidden border-r shadow-lg",
                 widthClassName,
                 shouldAnimateSidebar
                     ? "transition-[translate,margin-left,border-color] duration-200 ease-out"
@@ -95,11 +95,11 @@ export function DocumentViewerSidebarSkeleton({
 }) {
     if (!inline) return null;
     return (
-        <div className={cn("w-40 shrink-0 border-r bg-sidebar p-4", className)}>
-            <div className="mx-auto h-28 w-20 overflow-hidden rounded-md bg-background shadow-xs">
-                <div className="h-full animate-pulse bg-muted" />
+        <div className={cn("bg-sidebar w-40 shrink-0 border-r p-4", className)}>
+            <div className="bg-background mx-auto h-28 w-20 overflow-hidden rounded-md shadow-xs">
+                <div className="bg-muted h-full animate-pulse" />
             </div>
-            <div className="mx-auto mt-3 h-3 w-10 rounded-full bg-muted" />
+            <div className="bg-muted mx-auto mt-3 h-3 w-10 rounded-full" />
         </div>
     );
 }

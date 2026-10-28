@@ -36,27 +36,27 @@ export function OptionalFields({
             onInvalidCapture={() => flushSync(() => setOpen(true))}
             className={cn(
                 motionStyles.disclosure,
-                "group rounded-lg border border-kumo-line",
+                "group border-kumo-line rounded-lg border",
                 className,
             )}
         >
             <CollapsibleTrigger
                 className={cn(
-                    "flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden",
+                    "focus-visible:outline-primary flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-2 [&::-webkit-details-marker]:hidden",
                     triggerClassName,
                 )}
             >
                 <span>
-                    <span className="block font-medium text-base">{title}</span>
+                    <span className="block text-base font-medium">{title}</span>
                     {description && (
-                        <span className="mt-1 block text-kumo-subtle text-sm leading-5">
+                        <span className="text-kumo-subtle mt-1 block text-sm leading-5">
                             {description}
                         </span>
                     )}
                 </span>
 
                 <IconChevronDown
-                    className="size-4 shrink-0 text-kumo-subtle group-data-open:rotate-180"
+                    className="text-kumo-subtle size-4 shrink-0 group-data-open:rotate-180"
                     aria-hidden="true"
                 />
             </CollapsibleTrigger>
@@ -64,7 +64,7 @@ export function OptionalFields({
             <CollapsibleContent
                 keepMounted
                 className={cn(
-                    "space-y-4 border-kumo-line border-t p-4",
+                    "border-kumo-line space-y-4 border-t p-4",
                     contentClassName,
                 )}
             >

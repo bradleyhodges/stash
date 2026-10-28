@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import Fastify from "fastify";
+
 import { setupRoutes } from "../../src/setup/routes.js";
 import { setupInput } from "./fixtures.js";
 
@@ -32,11 +34,13 @@ async function fixture() {
                           },
                 validateRedbark: async () => {
                     writes++;
+
                     return { valid: true };
                 },
                 provision: async () => {
                     writes++;
                     configured = true;
+
                     return { created: true, pro: "not_requested" };
                 },
             },
@@ -54,6 +58,7 @@ async function fixture() {
         cookie: cookie.split(";")[0],
         "x-stash-setup-token": status.json().csrfToken,
     };
+
     return {
         server,
         status,

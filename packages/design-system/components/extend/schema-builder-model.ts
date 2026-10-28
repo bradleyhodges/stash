@@ -1,15 +1,8 @@
 export type SchemaBuilderScalarType =
-    | "string"
-    | "number"
-    | "integer"
-    | "boolean"
-    | "null";
+    "string" | "number" | "integer" | "boolean" | "null";
 
 export type SchemaBuilderFieldType =
-    | SchemaBuilderScalarType
-    | "object"
-    | "array"
-    | "enum";
+    SchemaBuilderScalarType | "object" | "array" | "enum";
 
 export type SchemaBuilderArrayScalarType = Exclude<
     SchemaBuilderScalarType,
@@ -17,9 +10,7 @@ export type SchemaBuilderArrayScalarType = Exclude<
 >;
 
 export type SchemaBuilderArrayItemType =
-    | SchemaBuilderArrayScalarType
-    | "object"
-    | "enum";
+    SchemaBuilderArrayScalarType | "object" | "enum";
 
 export type SchemaBuilderEnumValue = {
     id: string;

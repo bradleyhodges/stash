@@ -47,7 +47,7 @@ export function AssetLoanSelector({
                     </span>
                 )}
             </div>
-            <div className="divide-y divide-kumo-line">
+            <div className="divide-kumo-line divide-y">
                 {[
                     ...selected.filter((id) => !available.has(id)),
                     ...loans.map((loan) => loan.id),
@@ -73,14 +73,14 @@ export function AssetLoanSelector({
                                             : ids.filter((item) => item !== id),
                                     )
                                 }
-                                className="size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-primary"
+                                className="focus-visible:outline-primary size-4 shrink-0 focus-visible:outline-2"
                             />
                             <span className="min-w-0 flex-1">
                                 <span className="flex items-center gap-2 font-medium">
                                     <BankLogo src={loan?.bankLogo} />
                                     {loan?.name ?? "Previously linked loan"}
                                 </span>
-                                <span className="mt-0.5 block text-muted-foreground text-sm">
+                                <span className="text-muted-foreground mt-0.5 block text-sm">
                                     {loan
                                         ? `${percent(loan.interestRate)} p.a. · ${loan.currency}`
                                         : "Details unavailable · kept unless you unlink it"}

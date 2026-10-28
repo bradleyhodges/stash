@@ -6,13 +6,7 @@ import { parseQuery, parseUrl } from "url-lib";
 
 export type GetUrlParamsNextParamsProp = {
     [k: string]:
-        | string
-        | number
-        | boolean
-        | object
-        | string[]
-        | null
-        | undefined;
+        string | number | boolean | object | string[] | null | undefined;
 };
 
 export const getUrlParams = cache(

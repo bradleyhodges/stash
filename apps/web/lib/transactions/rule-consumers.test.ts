@@ -24,9 +24,8 @@ vi.mock("@repo/database/income/read", () => ({
     ruleDto: (rule: unknown) => rule,
 }));
 const { readIncomeReceipts } = await import("@repo/database/income/receipts");
-const { spending, largePurchases } = await import(
-    "../../../../packages/notifications/repository/spending"
-);
+const { spending, largePurchases } =
+    await import("../../../../packages/notifications/repository/spending");
 
 type Row = Record<string, unknown>;
 function fixture(amount: number, nickname: string | null = null) {

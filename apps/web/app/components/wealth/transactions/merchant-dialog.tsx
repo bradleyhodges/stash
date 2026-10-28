@@ -38,7 +38,7 @@ export function MerchantDialog({
                             }}
                             containerClassName="size-12"
                         />
-                        <DialogTitle className="wrap-break-word min-w-0">
+                        <DialogTitle className="min-w-0 wrap-break-word">
                             {details.brand}
                         </DialogTitle>
                     </div>
@@ -55,7 +55,7 @@ export function MerchantDialog({
                     {details.domain && (
                         <Detail label="Website">
                             <a
-                                className="rounded underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                                className="focus-visible:outline-ring rounded underline underline-offset-4 focus-visible:outline-2"
                                 href={`https://${details.domain}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -67,7 +67,7 @@ export function MerchantDialog({
                     {details.help && (
                         <Detail label="Help">
                             <a
-                                className="rounded underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                                className="focus-visible:outline-ring rounded underline underline-offset-4 focus-visible:outline-2"
                                 href={details.help}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -107,7 +107,7 @@ function Detail({
     return (
         <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="wrap-break-word min-w-0">{children}</dd>
+            <dd className="min-w-0 wrap-break-word">{children}</dd>
         </div>
     );
 }

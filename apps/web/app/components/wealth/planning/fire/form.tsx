@@ -48,7 +48,7 @@ export function FireForm({
                 {saveMessage && (
                     <p
                         role="status"
-                        className="text-emerald-700 text-sm dark:text-emerald-400"
+                        className="text-sm text-emerald-700 dark:text-emerald-400"
                     >
                         {saveMessage}
                     </p>

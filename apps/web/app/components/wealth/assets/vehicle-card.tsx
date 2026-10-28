@@ -74,10 +74,10 @@ export function VehicleAssetCard({
         <Frame
             id={`${asset.kind}-${asset.id}`}
             tabIndex={-1}
-            className="@container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 target:ring-primary data-linked-record:ring-2 data-linked-record:ring-primary"
+            className="target:ring-primary data-linked-record:ring-primary @container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 data-linked-record:ring-2"
         >
             <FramePanel className="flex h-full flex-col overflow-hidden rounded-md p-0 shadow-none">
-                <div className="flex items-center gap-3 bg-kumo-tint/50 p-3">
+                <div className="bg-kumo-tint/50 flex items-center gap-3 p-3">
                     {asset.vehicle.image && (
                         <div className="h-14 w-22 rounded-xl p-2 lg:size-32 lg:h-22">
                             <VehicleImage
@@ -92,14 +92,14 @@ export function VehicleAssetCard({
                     <div className="min-w-0 flex-1">
                         <h3
                             className={cn(
-                                "wrap-break-word font-[650] text-[20px]!",
+                                "text-[20px]! font-[650] wrap-break-word",
                                 font.figtree.className,
                             )}
                         >
                             {asset.name}
                         </h3>
 
-                        <p className="wrap-break-word flex items-center gap-2 truncate text-ellipsis text-muted-foreground text-sm leading-5">
+                        <p className="text-muted-foreground flex items-center gap-2 truncate text-sm leading-5 wrap-break-word text-ellipsis">
                             {[
                                 asset.vehicle?.buildYear,
                                 asset.vehicle?.make,

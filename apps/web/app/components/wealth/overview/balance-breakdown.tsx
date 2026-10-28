@@ -45,7 +45,7 @@ export function BalanceBreakdown({
                     Assets + super − liabilities
                 </p>
                 <div
-                    className="flex h-3 overflow-hidden rounded-full bg-kumo-tint"
+                    className="bg-kumo-tint flex h-3 overflow-hidden rounded-full"
                     aria-hidden="true"
                 >
                     {owned > 0 && (
@@ -80,7 +80,7 @@ export function BalanceBreakdown({
                             key={item.label}
                             className="flex items-center justify-between gap-4"
                         >
-                            <dt className="flex items-center gap-2 text-kumo-subtle">
+                            <dt className="text-kumo-subtle flex items-center gap-2">
                                 <span
                                     className={`size-2 rounded-full ${item.color}`}
                                     aria-hidden="true"
@@ -93,7 +93,7 @@ export function BalanceBreakdown({
                         </div>
                     ))}
                 </dl>
-                <div className="flex items-center justify-between border-kumo-line border-t pt-4 text-sm">
+                <div className="border-kumo-line flex items-center justify-between border-t pt-4 text-sm">
                     <span className="font-medium">
                         {summary.incomplete ? "Known net worth" : "Net worth"}
                     </span>
@@ -101,7 +101,7 @@ export function BalanceBreakdown({
                         {money(summary.netWorth)}
                     </span>
                 </div>
-                <div className="-mx-2 border-kumo-line border-t pt-2">
+                <div className="border-kumo-line -mx-2 border-t pt-2">
                     {[
                         {
                             href: "/accounts",
@@ -125,22 +125,22 @@ export function BalanceBreakdown({
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`${styles.rowLink} group flex min-h-14 items-center gap-3 rounded-lg px-2 py-3 focus-visible:outline-2 focus-visible:outline-primary`}
+                            className={`${styles.rowLink} group focus-visible:outline-primary flex min-h-14 items-center gap-3 rounded-lg px-2 py-3 focus-visible:outline-2`}
                         >
                             <item.icon
-                                className="size-4 shrink-0 text-kumo-subtle"
+                                className="text-kumo-subtle size-4 shrink-0"
                                 aria-hidden="true"
                             />
                             <span className="min-w-0 flex-1">
-                                <span className="block font-medium text-sm group-hover:text-primary dark:group-hover:text-blue-300">
+                                <span className="group-hover:text-primary block text-sm font-medium dark:group-hover:text-blue-300">
                                     {item.title}
                                 </span>
-                                <span className="mt-0.5 block text-kumo-subtle text-sm">
+                                <span className="text-kumo-subtle mt-0.5 block text-sm">
                                     {item.detail}
                                 </span>
                             </span>
                             <IconArrowUpRight
-                                className="size-4 text-kumo-subtle"
+                                className="text-kumo-subtle size-4"
                                 aria-hidden="true"
                             />
                         </Link>

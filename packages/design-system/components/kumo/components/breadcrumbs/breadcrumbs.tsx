@@ -73,7 +73,7 @@ const Link = ({
     return (
         <LinkComponent
             to={href}
-            className="flex min-w-0 max-w-full items-center gap-1 text-kumo-subtle no-underline"
+            className="text-kumo-subtle flex max-w-full min-w-0 items-center gap-1 no-underline"
         >
             {!!icon && (
                 <span className="flex shrink-0 items-center">{icon}</span>
@@ -106,7 +106,7 @@ function Current({
 
     return (
         <div
-            className="flex min-w-0 max-w-full items-center gap-1 font-medium"
+            className="flex max-w-full min-w-0 items-center gap-1 font-medium"
             aria-current="page"
         >
             {icon && <span className="flex shrink-0 items-center">{icon}</span>}
@@ -118,7 +118,7 @@ function Current({
 function Separator() {
     return (
         <span
-            className="flex shrink-0 items-center text-kumo-inactive"
+            className="text-kumo-inactive flex shrink-0 items-center"
             aria-hidden="true"
         >
             <svg
@@ -144,7 +144,7 @@ function Separator() {
 function MobileEllipsis() {
     return (
         <span
-            className="flex shrink-0 items-center text-kumo-subtle"
+            className="text-kumo-subtle flex shrink-0 items-center"
             aria-hidden
         >
             ...
@@ -207,8 +207,7 @@ function Clipboard({ text }: { text: string }) {
  * ```
  */
 export interface BreadcrumbsProps
-    extends PropsWithChildren,
-        KumoBreadcrumbsVariantsProps {
+    extends PropsWithChildren, KumoBreadcrumbsVariantsProps {
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
 }

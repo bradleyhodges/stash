@@ -31,7 +31,7 @@ export function VersionStatus({ enabled }: { enabled: boolean }) {
             label="Installed version"
         >
             <div className="flex flex-row items-center gap-1">
-                <span className="monospace rounded-md bg-kumo-tint px-2 py-1 font-medium leading-none">
+                <span className="monospace bg-kumo-tint rounded-md px-2 py-1 leading-none font-medium">
                     {version.installedVersion}
                 </span>
 

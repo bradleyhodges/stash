@@ -87,13 +87,13 @@ export function BackupJobControls({
             {error && (
                 <p
                     role="alert"
-                    className="mt-3 text-red-700 text-sm dark:text-red-400"
+                    className="mt-3 text-sm text-red-700 dark:text-red-400"
                 >
                     {error}
                 </p>
             )}
             {message && (
-                <p role="status" className="mt-3 text-primary text-sm">
+                <p role="status" className="text-primary mt-3 text-sm">
                     {message}
                 </p>
             )}
@@ -105,13 +105,13 @@ export function BackupJobControls({
                     busy={busy}
                 />
             ) : (
-                <p className="py-4 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle py-4 text-sm">
                     No backup runs recorded yet.
                 </p>
             )}
             <Link
                 href="/settings/application#jobs"
-                className="mt-3 inline-block text-primary text-sm underline underline-offset-4"
+                className="text-primary mt-3 inline-block text-sm underline underline-offset-4"
             >
                 View all jobs and cancel queued or running work
             </Link>
@@ -165,13 +165,13 @@ function BackupScheduleSummary({
     return (
         <>
             {!keyReady && (
-                <p className="mb-3 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle mb-3 text-sm">
                     Download your recovery key before creating an encrypted
                     backup or enabling its schedule.
                 </p>
             )}
             {dirty && (
-                <p className="mb-3 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle mb-3 text-sm">
                     Save backup settings before creating a backup or editing its
                     schedule.
                 </p>
@@ -191,7 +191,7 @@ function BackupScheduleSummary({
                 </p>
             )}
             {job ? (
-                <p className="mb-3 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle mb-3 text-sm">
                     {job.enabled ? (
                         <>
                             Scheduled: <code>{job.schedule}</code> ·{" "}
@@ -209,7 +209,7 @@ function BackupScheduleSummary({
                     )}
                 </p>
             ) : (
-                <p className="mb-3 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle mb-3 text-sm">
                     {query.isPending
                         ? "Loading backup schedule…"
                         : "The backup job is not registered on this server."}

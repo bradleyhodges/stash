@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { createDomainJobs } from "../../../src/jobs/domain.ts";
 import { enrich } from "../../../src/jobs/merchants/worker.ts";
 
@@ -17,6 +18,7 @@ function harness(overrides = {}) {
             id,
             async (...args) => {
                 calls.push({ id, args });
+
                 return { status: "complete" };
             },
         ]),
@@ -31,6 +33,7 @@ function harness(overrides = {}) {
         runId: "run-fixture",
         signal: new AbortController().signal,
     };
+
     return {
         calls,
         reports,
@@ -178,6 +181,7 @@ test("merchant fallback limits never count a deferred stage as successful", asyn
                         if (action === "claim")
                             return candidates.shift() ?? null;
                         if (action === "cooldowns") return [];
+
                         return true;
                     },
                 },
@@ -185,6 +189,7 @@ test("merchant fallback limits never count a deferred stage as successful", asyn
                     canFallback: true,
                     fallback: async () => {
                         requests++;
+
                         return null;
                     },
                 },
@@ -192,6 +197,7 @@ test("merchant fallback limits never count a deferred stage as successful", asyn
                 4,
                 1,
             );
+
             return raw;
         },
     });

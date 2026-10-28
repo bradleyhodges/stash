@@ -46,11 +46,11 @@ export function SuperAccountsTable({
                                 <TextLink
                                     href={recordHref("super", account.id)}
                                     prefetch={false}
-                                    className="wrap-break-word text-foreground"
+                                    className="text-foreground wrap-break-word"
                                 >
                                     <AccountLabel name={account.name} />
                                 </TextLink>
-                                <p className="mt-1 text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle mt-1 text-xs">
                                     {account.currency}
                                 </p>
                             </div>

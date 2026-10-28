@@ -205,7 +205,7 @@ export function LinkButton({
             ref={ref}
             className={cn(
                 buttonVariants({ variant, size, shape }),
-                "no-underline! flex items-center",
+                "flex items-center no-underline!",
                 className,
             )}
             href={href}

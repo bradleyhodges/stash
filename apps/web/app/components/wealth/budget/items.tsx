@@ -128,7 +128,7 @@ export function BudgetItems({
                 {editor.error && (
                     <p
                         role="alert"
-                        className="rounded-md border border-red-600/20 bg-red-50 px-3 py-2 text-red-700 text-sm dark:bg-red-950/30 dark:text-red-300"
+                        className="rounded-md border border-red-600/20 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300"
                     >
                         {editor.error}
                     </p>
@@ -195,7 +195,7 @@ export function BudgetItems({
                     }}
                 >
                     <div
-                        className="relative max-w-full overflow-x-auto overflow-y-hidden rounded-lg border border-kumo-line"
+                        className="border-kumo-line relative max-w-full overflow-x-auto overflow-y-hidden rounded-lg border"
                         role="region"
                         aria-label="Budget table, scroll for more columns"
                     >
@@ -322,7 +322,7 @@ function BudgetTableHeader({
     sortBy: (column: NonNullable<BudgetSort>["column"]) => void;
 }) {
     return (
-        <thead className="items-center gap-2 bg-kumo-tint/50 px-3 py-2.5 font-semibold text-base text-kumo-subtle">
+        <thead className="bg-kumo-tint/50 text-kumo-subtle items-center gap-2 px-3 py-2.5 text-base font-semibold">
             <tr className="border-kumo-line border-b">
                 {editor.editing && (
                     <th scope="col" className="w-4 min-w-4 py-1 pl-3">
@@ -371,7 +371,7 @@ function BudgetTableHeader({
                             disabled={editor.editing}
                             onClick={() => sortBy(key)}
                             className={cn(
-                                "group flex min-h-10 items-center gap-1 whitespace-nowrap transition-colors hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-primary dark:hover:text-gray-200",
+                                "group focus-visible:outline-primary flex min-h-10 items-center gap-1 whitespace-nowrap transition-colors hover:text-gray-800 focus-visible:outline-2 dark:hover:text-gray-200",
                                 [
                                     "amount",
                                     "percent",
@@ -386,12 +386,12 @@ function BudgetTableHeader({
                                 !editor.editing &&
                                 (sort.direction === "asc" ? (
                                     <IconArrowUp
-                                        className="-my-0.5 size-3.5 text-primary"
+                                        className="text-primary -my-0.5 size-3.5"
                                         stroke={2.5}
                                     />
                                 ) : (
                                     <IconArrowDown
-                                        className="-my-0.5 size-3.5 text-primary"
+                                        className="text-primary -my-0.5 size-3.5"
                                         stroke={2.5}
                                     />
                                 ))}

@@ -14,6 +14,7 @@ mock.module(moduleUrl("database/instance-config/index.ts"), {
     exports: {
         getInstanceConfig: async () => {
             state.reads++;
+
             return state.config;
         },
     },
@@ -23,6 +24,7 @@ mock.module(moduleUrl("network/index.ts"), {
         closeConfiguredNetwork: async () => {},
         configuredFetch: async (url, init) => {
             state.requests.push({ url: String(url), init });
+
             return Response.json({
                 status: "completed",
                 output: [
@@ -65,6 +67,7 @@ mock.module(moduleUrl("database/merchants/write.ts"), {
                 };
             if (action === "claim") return state.jobs.shift() ?? null;
             if (action === "cooldowns") return [];
+
             return true;
         },
     },
@@ -73,6 +76,7 @@ mock.module(moduleUrl("database/wealth/metals/jobs.ts"), {
     exports: {
         syncMetalPrices: async () => {
             state.metalClaims++;
+
             return { updated: 3, failed: 0, status: "complete" };
         },
     },
@@ -81,9 +85,11 @@ mock.module(moduleUrl("database/stripe/store.ts"), {
     exports: {
         createStripeSyncStore: async () => {
             state.stripeStores++;
+
             return {
                 claim: async () => {
                     state.stripeClaims++;
+
                     return [];
                 },
             };

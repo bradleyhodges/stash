@@ -241,7 +241,7 @@ export function PdfEditorToolButton({
                 data-active={active ? "" : undefined}
                 className={cn(
                     active &&
-                        "bg-accent text-accent-foreground ring-1 ring-ring/40 ring-inset",
+                        "bg-accent text-accent-foreground ring-ring/40 ring-1 ring-inset",
                     className,
                 )}
                 {...props}
@@ -261,7 +261,7 @@ export function PdfEditorToolbarSeparator({
         <div
             aria-hidden="true"
             className={cn(
-                "mx-1 h-4 w-px shrink-0 self-center bg-border",
+                "bg-border mx-1 h-4 w-px shrink-0 self-center",
                 className,
             )}
         />
@@ -282,11 +282,11 @@ export function PdfEditorPanelHeader({
     return (
         <div className="flex shrink-0 items-start justify-between gap-2 border-b px-3 py-2.5">
             <div className="min-w-0">
-                <div className="truncate font-medium text-foreground text-sm">
+                <div className="text-foreground truncate text-sm font-medium">
                     {title}
                 </div>
                 {description ? (
-                    <div className="mt-0.5 text-muted-foreground text-xs">
+                    <div className="text-muted-foreground mt-0.5 text-xs">
                         {description}
                     </div>
                 ) : null}
@@ -328,13 +328,13 @@ export function PdfEditorEmptyState({
             )}
         >
             {Glyph ? (
-                <div className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
+                <div className="bg-muted text-muted-foreground grid size-10 place-items-center rounded-full">
                     <Glyph className="size-5" />
                 </div>
             ) : null}
-            <div className="font-medium text-foreground text-sm">{title}</div>
+            <div className="text-foreground text-sm font-medium">{title}</div>
             {description ? (
-                <div className="max-w-56 text-muted-foreground text-xs">
+                <div className="text-muted-foreground max-w-56 text-xs">
                     {description}
                 </div>
             ) : null}
@@ -359,7 +359,7 @@ export function PdfEditorSection({
             {title || actions ? (
                 <div className="flex items-center justify-between gap-2">
                     {title ? (
-                        <div className="font-medium text-muted-foreground text-xs">
+                        <div className="text-muted-foreground text-xs font-medium">
                             {title}
                         </div>
                     ) : (
@@ -386,7 +386,7 @@ export function PdfEditorFieldLabel({
         <label
             htmlFor={htmlFor}
             className={cn(
-                "block font-medium text-foreground text-xs",
+                "text-foreground block text-xs font-medium",
                 className,
             )}
         >
@@ -418,7 +418,7 @@ export function PdfEditorCheckbox({
             disabled={disabled}
             onClick={() => onCheckedChange(!checked)}
             className={cn(
-                "flex w-full items-start gap-2 rounded-md px-1 py-1 text-left text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+                "hover:bg-accent/60 focus-visible:ring-ring flex w-full items-start gap-2 rounded-md px-1 py-1 text-left text-sm outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50",
                 className,
             )}
         >
@@ -436,7 +436,7 @@ export function PdfEditorCheckbox({
             <span className="min-w-0">
                 <span className="block leading-4">{label}</span>
                 {description ? (
-                    <span className="block text-muted-foreground text-xs">
+                    <span className="text-muted-foreground block text-xs">
                         {description}
                     </span>
                 ) : null}
@@ -467,10 +467,10 @@ export function PdfEditorSwatch({
             aria-pressed={active}
             onClick={onClick}
             className={cn(
-                "relative shrink-0 rounded-full border border-black/10 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring dark:border-white/15",
+                "focus-visible:ring-ring relative shrink-0 rounded-full border border-black/10 transition-transform outline-none focus-visible:ring-2 dark:border-white/15",
                 size === "sm" ? "size-4" : "size-5",
                 active &&
-                    "ring-2 ring-ring ring-offset-2 ring-offset-background",
+                    "ring-ring ring-offset-background ring-2 ring-offset-2",
             )}
             style={
                 isTransparent

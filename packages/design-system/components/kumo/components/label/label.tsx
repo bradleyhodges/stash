@@ -76,7 +76,7 @@ export function Label({
         <>
             {children}
             {showOptional && (
-                <span className="font-normal text-kumo-subtle">(optional)</span>
+                <span className="text-kumo-subtle font-normal">(optional)</span>
             )}
             {tooltip && (
                 <Tooltip

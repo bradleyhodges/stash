@@ -74,7 +74,7 @@ function Input({
 
                 <div
                     className={cn(
-                        "pointer-events-none absolute -inset-px z-10 select-none bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-[aria-invalid=true]:opacity-100",
+                        "pointer-events-none absolute -inset-px z-10 bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-[aria-invalid=true]:opacity-100",
                         props["aria-invalid"] && "opacity-100",
                         resolvedAppearance === "auth"
                             ? "rounded-md"

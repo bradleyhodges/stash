@@ -1,7 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
+
 import { connectionSettings } from "@repo/database/connection-settings";
 import { migrateDatabase } from "@repo/database/scripts/migrations.mjs";
 import pg from "pg";
+
 import type { Environment } from "./config.js";
 import { DatabaseBusyError } from "./diagnostics.js";
 import type { RuntimeDependencies } from "./lifecycle.js";
@@ -60,6 +62,7 @@ export function createDatabaseDependencies(
         let ending: Promise<void> | undefined;
         const end = () => {
             ending ??= client.end();
+
             return ending;
         };
         clients.set(client, { end, control });
@@ -72,6 +75,7 @@ export function createDatabaseDependencies(
         try {
             await client.connect();
             signal.throwIfAborted();
+
             return await operation(client);
         } finally {
             signal.removeEventListener("abort", cancel);
@@ -82,6 +86,7 @@ export function createDatabaseDependencies(
             }
         }
     }
+
     return {
         probe: (signal) =>
             session(signal, "probe", async (client) => {
@@ -99,6 +104,7 @@ export function createDatabaseDependencies(
                     version.length > 80
                 )
                     throw new Error("Database version unavailable");
+
                 return version;
             }),
         migrate: (signal) => session(signal, "migration", migrateDatabase),
@@ -138,6 +144,7 @@ export function createDatabaseDependencies(
                 );
                 if (typeof result.rows[0]?.configured !== "boolean")
                     throw new Error("Setup status unavailable");
+
                 return result.rows[0].configured;
             }),
         async close() {

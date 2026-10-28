@@ -36,20 +36,20 @@ export function AssetsRow({
     );
 
     return (
-        <div className="relative border-b border-b-kumo-line/60 last:border-0">
+        <div className="border-b-kumo-line/60 relative border-b last:border-0">
             <div
                 className={cn(
-                    "group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base text-body transition-colors xl:gap-6",
+                    "group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base transition-colors xl:gap-6",
                     styles.row,
                 )}
             >
                 <span className="space-1.5 flex min-w-0 flex-col">
-                    <span className="wrap-break-word font-medium">
+                    <span className="font-medium wrap-break-word">
                         {asset.name}
                     </span>
                 </span>
 
-                <span className="flex items-center gap-1 font-medium leading-none">
+                <span className="flex items-center gap-1 leading-none font-medium">
                     {["gold", "silver", "platinum"].includes(
                         asset.other.type,
                     ) ? (
@@ -73,7 +73,7 @@ export function AssetsRow({
                 </span>
 
                 <AssetLoanIdentity asset={asset} linkedLoans={linkedLoans} />
-                <span className="hidden text-kumo-subtle xl:block">
+                <span className="text-kumo-subtle hidden xl:block">
                     {money(asset.purchaseValue, asset.currency)}
                 </span>
 
@@ -82,7 +82,7 @@ export function AssetsRow({
                         <span>{money(asset.currentValue, asset.currency)}</span>
                         <span
                             className={cn(
-                                "flex flex-wrap items-center gap-1 font-medium text-sm normal-nums",
+                                "flex flex-wrap items-center gap-1 text-sm font-medium normal-nums",
                                 changeColor,
                             )}
                         >
@@ -93,7 +93,7 @@ export function AssetsRow({
 
                     <span
                         className={cn(
-                            "flex flex-row items-center gap-0.5 rounded-full border py-0.5 pr-2 pl-1.5 font-semibold text-xs normal-nums",
+                            "flex flex-row items-center gap-0.5 rounded-full border py-0.5 pr-2 pl-1.5 text-xs font-semibold normal-nums",
                             changeColor,
                         )}
                     >
@@ -170,7 +170,7 @@ function AssetLoanIdentity({
                     </div>
                 ) : (
                     <div className="flex max-w-fit grow-0 items-center gap-2">
-                        <div className="relative h-7 w-auto shrink-0 grow-0 [data-slot='bank-logo']:not(:first-child):-ml-3.5">
+                        <div className="[data-slot='bank-logo']:not(:first-child):-ml-3.5 relative h-7 w-auto shrink-0 grow-0">
                             {asset?.liabilityIds?.map((liabilityId, index) => (
                                 <BankLogo
                                     key={liabilityId}
@@ -208,7 +208,7 @@ function AssetLoanIdentity({
                     </div>
                 )
             ) : (
-                <span className="inline-flex items-center gap-1 truncate text-ellipsis whitespace-nowrap text-kumo-subtle text-xs">
+                <span className="text-kumo-subtle inline-flex items-center gap-1 truncate text-xs text-ellipsis whitespace-nowrap">
                     No linked finance
                 </span>
             )}

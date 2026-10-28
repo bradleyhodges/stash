@@ -19,14 +19,14 @@ export function JobSchedules({
 }) {
     if (!schedules.length)
         return (
-            <p className="py-6 text-kumo-subtle text-sm">
+            <p className="text-kumo-subtle py-6 text-sm">
                 No jobs are registered on this server.
             </p>
         );
     return (
         <ul
             aria-label="Job schedules"
-            className="mt-6 divide-y divide-kumo-line"
+            className="divide-kumo-line mt-6 divide-y"
         >
             {schedules.map((schedule) => (
                 <li
@@ -35,7 +35,7 @@ export function JobSchedules({
                 >
                     <div className="min-w-0 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-medium text-sm">
+                            <h2 className="text-sm font-medium">
                                 {schedule.label}
                             </h2>
                             <Badge variant="secondary">
@@ -44,10 +44,10 @@ export function JobSchedules({
                                     : "Schedule off"}
                             </Badge>
                         </div>
-                        <p className="max-w-3xl text-kumo-subtle text-sm">
+                        <p className="text-kumo-subtle max-w-3xl text-sm">
                             {schedule.description}
                         </p>
-                        <p className="break-words text-sm">
+                        <p className="text-sm wrap-break-word">
                             <code className="font-mono">
                                 {schedule.schedule}
                             </code>

@@ -14,8 +14,8 @@ import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import { createRemoteBackupTransport, type RemoteOptions } from "./remote.js";
 import {
-    type Credentials,
     createProStateStore,
+    type Credentials,
     digest,
     newCredentials,
     type ProIssue,
@@ -48,6 +48,7 @@ export interface ProServiceOptions extends RemoteOptions {
 
 function status(state: ProState | null): ProStatus {
     const confirmed = state?.active?.confirmed;
+
     return {
         state: state?.issue
             ? "issue"
@@ -91,6 +92,7 @@ export function createProService(options: ProServiceOptions) {
         ]);
         const operation = Promise.resolve().then(() => {
             cancelled(combined);
+
             return task(combined);
         });
         operations.add(operation);
@@ -101,6 +103,7 @@ export function createProService(options: ProServiceOptions) {
                 writers.delete(operation);
             })
             .catch(() => {});
+
         return operation;
     }
     function auth(state: ProState, credentials: Credentials): InstanceAuth {
@@ -136,6 +139,7 @@ export function createProService(options: ProServiceOptions) {
             state.issueReported = false;
             state.retryAt = 0;
             await write();
+
             return status(state);
         } catch (raw) {
             const error = safeError(raw);
@@ -204,6 +208,7 @@ export function createProService(options: ProServiceOptions) {
                     settings.signal,
                     45000,
                 );
+
                 return release;
             } catch (error) {
                 release();
@@ -230,6 +235,7 @@ export function createProService(options: ProServiceOptions) {
             run(async (operationSignal) => {
                 const state = await store.read();
                 if (!state?.active) throw new ProError("not_activated");
+
                 return remote.current(
                     auth(state, state.active),
                     operationSignal,
@@ -239,6 +245,7 @@ export function createProService(options: ProServiceOptions) {
             run(async (operationSignal) => {
                 const state = await store.read();
                 if (!state?.active) throw new ProError("not_activated");
+
                 return remote.download(
                     auth(state, state.active),
                     destination,
@@ -253,6 +260,7 @@ export function createProService(options: ProServiceOptions) {
             run(async (operationSignal) => {
                 const parsed = productKeySchema.safeParse(productKey);
                 if (!parsed.success) throw new ProError("invalid_request");
+
                 return store.locked(async (state, write, lockSignal) => {
                     const keyHash = digest(parsed.data);
                     if (
@@ -271,6 +279,7 @@ export function createProService(options: ProServiceOptions) {
                     state.pending =
                         credentials === state.active ? null : credentials;
                     await write();
+
                     return checked(
                         state,
                         credentials,
@@ -291,6 +300,7 @@ export function createProService(options: ProServiceOptions) {
                                 productKey: parsed.data,
                                 metadata: metadata.data,
                             };
+
                             return client.activate(request, lockSignal);
                         },
                         lockSignal,
@@ -304,6 +314,7 @@ export function createProService(options: ProServiceOptions) {
                         readyToRetry(state);
                         const credentials = state.pending ?? state.active;
                         if (!credentials) throw new ProError("not_activated");
+
                         return checked(
                             state,
                             credentials,
@@ -322,6 +333,7 @@ export function createProService(options: ProServiceOptions) {
             run(async (operationSignal) => {
                 const state = await store.read();
                 if (!state?.active) throw new ProError("not_activated");
+
                 return client.market(
                     auth(state, state.active),
                     query,
@@ -361,6 +373,7 @@ export function createProService(options: ProServiceOptions) {
                                 state.heartbeatRetryAt = 0;
                                 await write();
                             }
+
                             return receipt;
                         } catch (raw) {
                             const error = safeError(raw);
@@ -384,6 +397,7 @@ export function createProService(options: ProServiceOptions) {
                 signal,
             );
             if (result.kind !== "fx") throw new ProError("invalid_response");
+
             return result;
         },
         async crypto(
@@ -396,6 +410,7 @@ export function createProService(options: ProServiceOptions) {
             );
             if (result.kind !== "crypto")
                 throw new ProError("invalid_response");
+
             return result;
         },
         async metal(
@@ -407,6 +422,7 @@ export function createProService(options: ProServiceOptions) {
                 signal,
             );
             if (result.kind !== "metal") throw new ProError("invalid_response");
+
             return result;
         },
         async close() {
@@ -414,6 +430,7 @@ export function createProService(options: ProServiceOptions) {
             await Promise.allSettled([...operations]);
         },
     };
+
     return service;
 }
 export type ProService = ReturnType<typeof createProService>;

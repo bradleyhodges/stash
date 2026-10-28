@@ -35,7 +35,7 @@ export function TransactionMerchantCell({
                         <IconCornerDownRight
                             data-transfer-arrow
                             aria-hidden="true"
-                            className="size-4 shrink-0 text-kumo-subtle"
+                            className="text-kumo-subtle size-4 shrink-0"
                         />
                     )}
 
@@ -52,7 +52,7 @@ export function TransactionMerchantCell({
                             type="button"
                             onClick={showMerchant}
                             aria-label={`About ${row.merchant}`}
-                            className="relative shrink-0 rounded-full before:absolute before:-inset-1 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                            className="focus-visible:outline-ring relative shrink-0 rounded-full before:absolute before:-inset-1 focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                             <MerchantLogo
                                 transaction={row}
@@ -94,7 +94,7 @@ export function TransactionMerchantCell({
                                 row.presentation?.label ?? row.description
                             )?.replace("Pending - ", "") !== row.merchant && (
                                 <span
-                                    className="truncate text-kumo-subtle text-xs"
+                                    className="text-kumo-subtle truncate text-xs"
                                     title={row.description}
                                     data-slot="merchant-description"
                                 >

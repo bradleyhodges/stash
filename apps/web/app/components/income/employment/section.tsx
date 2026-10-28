@@ -8,7 +8,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
     return (
         <section className="space-y-6">
             <div className="flex items-center justify-between gap-6">
-                <h2 className="flex w-full items-center gap-2.5 font-bold text-[18px]! leading-tight tracking-tight">
+                <h2 className="flex w-full items-center gap-2.5 text-[18px]! leading-tight font-bold tracking-tight">
                     <span>Your employment</span>
                 </h2>
 
@@ -20,7 +20,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                     {state.employments.length ? (
                         <div
                             data-slot="table"
-                            className="m-0! w-full rounded-lg bg-kumo-tint/50 [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                            className="bg-kumo-tint/50 m-0! w-full rounded-lg [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                             style={
                                 {
                                     "--cols-wide":
@@ -30,7 +30,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                                 } as React.CSSProperties
                             }
                         >
-                            <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 font-semibold text-base text-kumo-subtle xl:gap-6">
+                            <div className="text-kumo-subtle m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold xl:gap-6">
                                 <span>Employer</span>
                                 <span>Status</span>
                                 <span>Pay cycle</span>
@@ -41,7 +41,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                                 </span>
                             </div>
 
-                            <div className="w-full rounded-lg border border-kumo-line bg-kumo-base">
+                            <div className="border-kumo-line bg-kumo-base w-full rounded-lg border">
                                 {state.employments.map((row) => (
                                     <EmploymentRow
                                         key={`employment-${row.id}`}

@@ -52,7 +52,7 @@ export const Avatar = cache(
         return (
             <AvatarComponent
                 className={cn(
-                    "flex select-none items-center justify-center overflow-hidden rounded-full border border-slate-100 font-semibold shadow-md shadow-slate-950/10",
+                    "flex items-center justify-center overflow-hidden rounded-full border border-slate-100 font-semibold shadow-md shadow-slate-950/10 select-none",
                     font.EuclidCircularB.className,
                     AvatarSize[size],
                     className,

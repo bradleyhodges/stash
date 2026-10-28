@@ -110,7 +110,7 @@ export function PlanningChart({
                         return (
                             <div
                                 role="status"
-                                className="max-w-xs space-y-2 rounded-lg border border-kumo-line bg-background p-3 text-sm shadow-md"
+                                className="border-kumo-line bg-background max-w-xs space-y-2 rounded-lg border p-3 text-sm shadow-md"
                             >
                                 <p className="font-medium">
                                     {xLabel} {point.x}
@@ -135,16 +135,16 @@ export function PlanningChart({
                     }}
                 />
             </EvilAreaChart>
-            <figcaption className="flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground text-sm">
+            <figcaption className="text-muted-foreground flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 <span className="flex items-center gap-2">
-                    <span aria-hidden="true" className="h-0.5 w-5 bg-primary" />
+                    <span aria-hidden="true" className="bg-primary h-0.5 w-5" />
                     {label} · AUD
                 </span>
                 {secondaryLabel && (
                     <span className="flex items-center gap-2">
                         <span
                             aria-hidden="true"
-                            className="w-5 border-slate-500 border-t-2 border-dashed"
+                            className="w-5 border-t-2 border-dashed border-slate-500"
                         />
                         {secondaryLabel}
                     </span>
@@ -153,7 +153,7 @@ export function PlanningChart({
                     <span className="flex items-center gap-2">
                         <span
                             aria-hidden="true"
-                            className="w-5 border-amber-700 border-t border-dashed"
+                            className="w-5 border-t border-dashed border-amber-700"
                         />
                         Target {money(target)}
                     </span>

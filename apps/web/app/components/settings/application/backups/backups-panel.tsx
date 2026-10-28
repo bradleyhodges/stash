@@ -198,7 +198,7 @@ export function BackupsPanel() {
             />
             <ConfigSectionContent>
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                    <p className="max-w-3xl text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle max-w-3xl text-sm">
                         Each archive includes the database, files, application
                         credentials and original application encryption key.
                         Archive encryption protects all of them with a separate
@@ -225,7 +225,7 @@ export function BackupsPanel() {
                     </p>
                 )}
                 {pro.error && (
-                    <p role="status" className="mb-4 text-kumo-subtle text-sm">
+                    <p role="status" className="text-kumo-subtle mb-4 text-sm">
                         Pro status could not be refreshed. Any previously
                         confirmed remote-backup feature is retained.
                     </p>
@@ -239,7 +239,7 @@ export function BackupsPanel() {
                     onDirtyChange={setDirty}
                 />
                 <ConfigSubsectionHeader title="Recovery key" />
-                <p className="mb-3 max-w-3xl text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle mb-3 max-w-3xl text-sm">
                     Download and safely store this key during this visit before
                     creating or enabling encrypted backups. Restoring an
                     encrypted archive requires its matching recovery key.

@@ -2,6 +2,7 @@ import type { ServiceAction } from "@repo/database/administration";
 import { JobAccessError } from "@repo/database/jobs/types";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+
 import { backupId, settingsPatchSchema } from "./backups/contracts.js";
 import { BackupError } from "./backups/errors.js";
 import type { createBackupService } from "./backups/service.js";
@@ -57,10 +58,12 @@ function failure(error: unknown, reply: FastifyReply) {
                 "Retry-After",
                 Math.max(1, Math.ceil(error.retryAfterMs / 1000)),
             );
+
         return reply
             .code(status)
             .send({ error: error.message, code: error.code });
     }
+
     return reply
         .code(503)
         .send({ error: "Instance services are temporarily unavailable" });
@@ -99,6 +102,7 @@ export function serviceRoutes(
                         options.backups.settings(),
                         options.backups.list(),
                     ]);
+
                     return { settings, backups };
                 } catch (error) {
                     return failure(error, reply);
@@ -127,6 +131,7 @@ export function serviceRoutes(
                             "Activate Stash Pro before enabling remote backups",
                             409,
                         );
+
                     return await requestOperation(request, reply, (signal) =>
                         options.backups.updateSettings(
                             parsed.data.revision,
@@ -160,6 +165,7 @@ export function serviceRoutes(
                         reply,
                         (signal) => options.backups.recoveryKey(signal),
                     );
+
                     return reply
                         .type("application/json")
                         .header(
@@ -187,6 +193,7 @@ export function serviceRoutes(
                     const download = await options.backups.download(
                         parsed.data.id,
                     );
+
                     return reply
                         .type("application/octet-stream")
                         .header(
@@ -223,6 +230,7 @@ export function serviceRoutes(
                         options.actor(request),
                         "pro_activate",
                     );
+
                     return await requestOperation(request, reply, (signal) =>
                         options.pro.activate(parsed.data.productKey, signal, {
                             replacePending: parsed.data.replacePending,

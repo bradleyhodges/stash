@@ -9,11 +9,11 @@ import { TAX_PLANNING_SOURCES } from "@/lib/finance/tax-planning-sources";
 export function TaxSources() {
     return (
         <Collapsible className="border-kumo-line border-t pt-5">
-            <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary">
+            <CollapsibleTrigger className="focus-visible:outline-primary min-h-10 w-full cursor-pointer text-left text-sm font-medium focus-visible:outline-2">
                 Official sources & calculation version
             </CollapsibleTrigger>
             <CollapsibleContent keepMounted>
-                <div className="mt-4 space-y-3 text-kumo-subtle text-sm leading-6">
+                <div className="text-kumo-subtle mt-4 space-y-3 text-sm leading-6">
                     <p>
                         {TAX_PLANNING_VERSION} · rules reviewed 18 October 2026.
                         Supports 2025–26 and 2026–27. Medicare low-income

@@ -24,7 +24,7 @@ export function BudgetSelectionCheckbox({
             className={cn(
                 "mx-auto cursor-pointer bg-white",
                 mixed &&
-                    "border-primary bg-primary before:h-0.5 before:w-2 before:bg-primary-foreground [&_svg]:hidden",
+                    "border-primary bg-primary before:bg-primary-foreground before:h-0.5 before:w-2 [&_svg]:hidden",
             )}
         />
     );

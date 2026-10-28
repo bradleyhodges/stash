@@ -79,13 +79,13 @@ export function BillsPaymentDialog({
             }}
         >
             <div>
-                <p className="font-semibold text-2xl tabular-nums">
+                <p className="text-2xl font-semibold tabular-nums">
                     {money(entry.amount, entry.currency)}
                 </p>
                 <p className="mt-1 text-sm">
                     {dateLabel(occurrence.date)} · {status}
                 </p>
-                <p className="mt-2 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle mt-2 text-sm">
                     This schedule does not confirm that money has moved.
                 </p>
             </div>
@@ -114,7 +114,7 @@ export function BillsPaymentDialog({
                     </>
                 )}
             </dl>
-            <div className="space-y-3 border-kumo-line border-t pt-5">
+            <div className="border-kumo-line space-y-3 border-t pt-5">
                 <BudgetCalendarOptions
                     showInBillsCalendar={showInBillsCalendar}
                     notifyUpcomingPayments={notifyUpcomingPayments}

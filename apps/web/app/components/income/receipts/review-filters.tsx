@@ -23,7 +23,7 @@ export function ReviewFilters({
 }: ReviewFiltersProps) {
     return (
         <>
-            <div className="grid items-end gap-3 border-kumo-line border-t pt-4 sm:grid-cols-[minmax(180px,1fr)_220px]">
+            <div className="border-kumo-line grid items-end gap-3 border-t pt-4 sm:grid-cols-[minmax(180px,1fr)_220px]">
                 <Field
                     label="Search this page"
                     type="search"
@@ -43,7 +43,7 @@ export function ReviewFilters({
                     <option value="matched">Matched to income</option>
                 </SelectField>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-kumo-subtle text-sm">
+            <div className="text-kumo-subtle flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span role="status">
                     {visible} of {total} receipts on this page · Expand a
                     receipt to review it

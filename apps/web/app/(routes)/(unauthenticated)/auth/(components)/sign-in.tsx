@@ -123,7 +123,7 @@ export const LoginForm = ({
                 <Field className="gap-2">
                     <FieldLabel
                         htmlFor="username"
-                        className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                        className="dark:text-foreground flex items-center gap-0.5 text-sm font-semibold text-[#32373d]"
                         data-slot="field-label"
                     >
                         Username
@@ -157,7 +157,7 @@ export const LoginForm = ({
                 <Field className="gap-2">
                     <FieldLabel
                         htmlFor="password"
-                        className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                        className="dark:text-foreground flex items-center gap-0.5 text-sm font-semibold text-[#32373d]"
                         data-slot="field-label"
                     >
                         Password
@@ -210,7 +210,7 @@ export const LoginForm = ({
                         href="https://docs.usestash.net/forgot-password"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-auto inline-block shrink-0 font-semibold text-sm underline-offset-4 hover:underline"
+                        className="ml-auto inline-block shrink-0 text-sm font-semibold underline-offset-4 hover:underline"
                     >
                         Forgot your password?
                     </Link>

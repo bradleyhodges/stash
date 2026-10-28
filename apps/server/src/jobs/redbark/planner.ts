@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
+
 import type { Account, Input } from "@repo/redbark/types";
+
 import { providerDate } from "./dates.ts";
 import {
     ConsumerError,
     type Job,
-    type ObjectValue,
     object,
+    type ObjectValue,
     type ReadOperation,
     text,
 } from "./model.ts";
@@ -22,6 +24,7 @@ export function job<K extends ReadOperation>(
     const key = createHash("sha256")
         .update(JSON.stringify([operation, input, kind, scope]))
         .digest("hex");
+
     return { key, operation, input, kind, scope, reconcile, priority };
 }
 
@@ -77,6 +80,7 @@ function bankingStart(startedAt: string): string {
     // and caused every banking scan to fail with from_too_old. Leave a day
     // of headroom for queued work and clock differences.
     const historyMs = (7 * 365 - 1) * 86_400_000;
+
     return new Date(Date.parse(startedAt) - historyMs).toISOString();
 }
 
@@ -259,11 +263,7 @@ export function children(
                 airtable: "base",
                 ynab: "budget",
             }[text(row.type)] as
-                | "spreadsheet"
-                | "database"
-                | "base"
-                | "budget"
-                | undefined;
+                "spreadsheet" | "database" | "base" | "budget" | undefined;
             if (type)
                 result.push(
                     job(
@@ -300,6 +300,7 @@ export function children(
                 );
         }
     }
+
     return result;
 }
 
@@ -307,6 +308,7 @@ export function children(
 export function hasScope(profile: Account, required: string): boolean {
     if (required === "none" || profile.key === null) return true;
     const scopes: readonly string[] = profile.key.scopes;
+
     return (
         scopes.includes(required) ||
         (required.endsWith(":read") &&

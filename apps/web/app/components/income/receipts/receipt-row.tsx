@@ -38,17 +38,17 @@ export function ReceiptRow({
                         aria-expanded={expanded}
                         aria-controls={expanded ? id : undefined}
                         onClick={() => setExpanded(!expanded)}
-                        className="flex w-full items-center gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-primary"
+                        className="focus-visible:outline-primary flex w-full items-center gap-2 rounded text-left focus-visible:outline-2"
                     >
                         <IconChevronDown
                             aria-hidden="true"
-                            className={`size-4 shrink-0 text-kumo-subtle ${expanded ? "" : "-rotate-90"}`}
+                            className={`text-kumo-subtle size-4 shrink-0 ${expanded ? "" : "-rotate-90"}`}
                         />
                         <span className="min-w-0">
                             <span className="block max-w-64 truncate font-medium">
                                 {row.description || "Receipt"}
                             </span>
-                            <span className="mt-1 block text-kumo-subtle text-sm">
+                            <span className="text-kumo-subtle mt-1 block text-sm">
                                 {dateLabel(row.date.slice(0, 10))} ·{" "}
                                 {row.source.provider === "bank" ? (
                                     <AccountLabel
@@ -81,7 +81,7 @@ export function ReceiptRow({
                     id={id}
                     className="bg-kumo-tint/20 hover:bg-kumo-tint/20"
                 >
-                    <TableCell colSpan={4} className="whitespace-normal p-5">
+                    <TableCell colSpan={4} className="p-5 whitespace-normal">
                         <ReceiptDetails row={row} state={state} />
                     </TableCell>
                 </TableRow>

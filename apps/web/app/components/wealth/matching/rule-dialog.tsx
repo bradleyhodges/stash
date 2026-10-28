@@ -394,7 +394,7 @@ function BillRuleDraftFields({
             />
 
             <div>
-                <span className="mb-2 flex flex-row items-center gap-1 font-semibold text-[#32373d] text-sm">
+                <span className="mb-2 flex flex-row items-center gap-1 text-sm font-semibold text-[#32373d]">
                     Automatic bill matching{" "}
                     <Badge variant="secondary" className="text-gray-500">
                         Optional
@@ -456,7 +456,7 @@ function BillRuleDraftFields({
                             )}
                     </div>
 
-                    <span className="z-5 text-kumo-subtle text-xs">
+                    <span className="text-kumo-subtle z-5 text-xs">
                         {draft.rule.seedTransactions.length ? (
                             `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
                         ) : (

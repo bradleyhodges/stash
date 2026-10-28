@@ -41,7 +41,7 @@ export function FormFilters({
         .sort((a, b) => accountTypeLabel(a).localeCompare(accountTypeLabel(b)));
 
     return (
-        <div className="flex flex-wrap items-end gap-3 border-kumo-line border-b p-2 sm:p-3">
+        <div className="border-kumo-line flex flex-wrap items-end gap-3 border-b p-2 sm:p-3">
             <div className="flex min-w-0 flex-1 basis-full flex-wrap gap-3 xl:basis-auto">
                 <Field
                     label="Search accounts on this page"

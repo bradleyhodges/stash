@@ -49,5 +49,6 @@ export const verifyPassword = async (
             resolve(derivedKey);
         });
     });
+
     return crypto.timingSafeEqual(expectedKey, derivedKey);
 };

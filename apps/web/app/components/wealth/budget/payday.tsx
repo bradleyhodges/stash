@@ -63,7 +63,7 @@ export function BudgetPayday({
                                     {PLAN_FREQUENCIES[payday.income.frequency]}{" "}
                                     income
                                 </p>
-                                <p className="mt-1 font-semibold text-2xl tabular-nums">
+                                <p className="mt-1 text-2xl font-semibold tabular-nums">
                                     {money(payday.income.amount ?? 0)}
                                 </p>
                             </div>
@@ -103,13 +103,13 @@ export function BudgetPayday({
                             </p>
                         )}
                         {payday.issues.length > 0 && (
-                            <div className="space-y-1 rounded-lg bg-amber-500/10 p-3 text-amber-800 text-sm leading-6 dark:text-amber-200">
+                            <div className="space-y-1 rounded-lg bg-amber-500/10 p-3 text-sm leading-6 text-amber-800 dark:text-amber-200">
                                 {payday.issues.map((issue) => (
                                     <p key={issue}>{issue}</p>
                                 ))}
                             </div>
                         )}
-                        <div className="divide-y divide-kumo-line">
+                        <div className="divide-kumo-line divide-y">
                             {payday.destinations.map((destination) => (
                                 <div
                                     key={destination.accountId ?? "unassigned"}
@@ -117,7 +117,7 @@ export function BudgetPayday({
                                 >
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <IconArrowRight className="size-4 text-kumo-subtle" />
+                                            <IconArrowRight className="text-kumo-subtle size-4" />
                                             <p className="font-medium">
                                                 {destination.accountId ? (
                                                     <AccountLabel
@@ -154,7 +154,7 @@ export function BudgetPayday({
                                                       : "Transfer"}
                                             </ToneBadge>
                                         </div>
-                                        <p className="mt-2 pl-6 text-kumo-subtle text-sm">
+                                        <p className="text-kumo-subtle mt-2 pl-6 text-sm">
                                             {destination.items
                                                 .map(
                                                     (i) =>
@@ -188,7 +188,7 @@ export function BudgetPayday({
 
 function PaydayRemaining({ unallocated }: { unallocated: number | null }) {
     return (
-        <div className="flex flex-wrap justify-between gap-3 border-kumo-line border-t pt-4 text-sm">
+        <div className="border-kumo-line flex flex-wrap justify-between gap-3 border-t pt-4 text-sm">
             <span>
                 {unallocated === null
                     ? "Complete your funding setup"

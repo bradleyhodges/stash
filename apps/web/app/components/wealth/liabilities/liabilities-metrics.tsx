@@ -33,7 +33,7 @@ export function LiabilityMetrics() {
     if (!data)
         return (
             <div
-                className="rounded-lg border border-kumo-line p-5"
+                className="border-kumo-line rounded-lg border p-5"
                 role={query.error ? "alert" : "status"}
             >
                 <p className="text-kumo-subtle text-sm">
@@ -59,7 +59,7 @@ export function LiabilityMetrics() {
                     isFetching={query.isFetching}
                     retry={() => void query.refetch()}
                 />
-                <div className="rounded-lg border border-kumo-line p-5 text-kumo-subtle text-sm">
+                <div className="border-kumo-line text-kumo-subtle rounded-lg border p-5 text-sm">
                     Add your first liability to see balances, repayment history
                     and a payoff estimate.
                 </div>
@@ -104,7 +104,7 @@ export function LiabilityMetrics() {
 
             <Metrics className="grid grid-cols-1 items-stretch lg:grid lg:grid-cols-3">
                 <div className="flex min-w-0 flex-col">
-                    <div className="flex flex-col border-kumo-line border-b xl:flex-row">
+                    <div className="border-kumo-line flex flex-col border-b xl:flex-row">
                         <MetricsItem className="gap-3 border-b lg:px-6 lg:py-4 lg:pb-6 xl:w-1/2 xl:border-r xl:border-b-0">
                             <MetricsItemTitle
                                 label="Balance remaining"
@@ -139,7 +139,7 @@ export function LiabilityMetrics() {
                                         aria-label="Original principal cleared"
                                         className="h-3 w-full"
                                     />
-                                    <span className="shrink-0 font-semibold text-sm tabular-nums">
+                                    <span className="shrink-0 text-sm font-semibold tabular-nums">
                                         {percent(progress, 1)}
                                     </span>
                                 </>

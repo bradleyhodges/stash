@@ -22,7 +22,7 @@ export function Metrics({
         <dl
             className={cn(
                 styles.metrics,
-                "grid grid-cols-2 overflow-hidden rounded-lg border border-kumo-line bg-background lg:flex",
+                "border-kumo-line bg-background grid grid-cols-2 overflow-hidden rounded-lg border lg:flex",
                 className,
             )}
             {...props}
@@ -48,7 +48,7 @@ export const MetricsItem = ({
     return (
         <div
             className={cn(
-                "min-w-0 flex-1 border-kumo-line p-4 last:odd:col-span-2 even:border-l max-lg:nth-[n+3]:border-t lg:border-l lg:p-5 lg:first:border-l-0",
+                "border-kumo-line min-w-0 flex-1 p-4 last:odd:col-span-2 even:border-l max-lg:nth-[n+3]:border-t lg:border-l lg:p-5 lg:first:border-l-0",
                 className,
             )}
             {...props}
@@ -91,7 +91,7 @@ export const MetricsItemTitle = ({
     return (
         <dt
             className={cn(
-                "flex min-h-3 items-center gap-1 font-medium text-kumo-subtle text-sm",
+                "text-kumo-subtle flex min-h-3 items-center gap-1 text-sm font-medium",
                 className,
             )}
             {...props}
@@ -120,7 +120,7 @@ export const MetricsItemValue = ({
     return (
         <dd
             className={cn(
-                "mt-2 font-semibold text-2xl tabular-nums leading-tight tracking-tight",
+                "mt-2 text-2xl leading-tight font-semibold tracking-tight tabular-nums",
                 className,
             )}
             {...props}
@@ -141,7 +141,7 @@ const MetricsItemDetail = ({
 }) => {
     return (
         <p
-            className={cn("mt-1 text-kumo-subtle text-xs leading-5", className)}
+            className={cn("text-kumo-subtle mt-1 text-xs leading-5", className)}
             {...props}
         >
             {children ? children : detail}

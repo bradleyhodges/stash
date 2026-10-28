@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import type { RemoteBackup } from "../../src/services/pro/remote-contracts.js";
 import {
     downloadArchive,
@@ -106,6 +107,7 @@ test("real HTTP upload and download stream exact archive bytes without credentia
     assert.ok(address && typeof address !== "string");
     const send: typeof fetch = async (url, init) => {
         assert.equal(new URL(String(url)).protocol, "https:");
+
         return fetch(`http://127.0.0.1:${address.port}/`, init);
     };
     await uploadArchive(
@@ -166,6 +168,7 @@ test("stalled and cancellation-ignoring transports cannot keep file transfers al
         uploadArchive(
             async (_url, init) => {
                 seenSignal = init?.signal;
+
                 return new Promise<Response>(() => {});
             },
             new URL(uploadUrl),
@@ -234,6 +237,7 @@ test("an archive changed after capture fails its streamed checksum without publi
         uploadArchive(
             async (_url, init) => {
                 await new Response(init?.body).arrayBuffer();
+
                 return Response.json({
                     Key: `stash_backup/pro-v1/${id}.stash`,
                 });
@@ -268,6 +272,7 @@ test("download deadline releases its file even when provider cancellation never 
                     },
                     cancel() {
                         canceled = true;
+
                         return cancellation;
                     },
                 }),

@@ -62,7 +62,7 @@ export function PropertyCoverDialog({ asset }: { asset: Asset }) {
                 </p>
             )}
             {remove ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-sm">
+                <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm">
                     <p>The cover photo will be removed when you save.</p>
                     <Button
                         variant="secondary"

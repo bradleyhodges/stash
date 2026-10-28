@@ -18,9 +18,8 @@ vi.mock("@repo/database/storage/property-covers", () => ({
     propertyStorage: mocks.storage,
 }));
 vi.mock("./server", () => ({ reportWealthFailure: mocks.report }));
-const { normalizePropertyPhoto, readPropertyPhoto } = await import(
-    "./property-cover-image"
-);
+const { normalizePropertyPhoto, readPropertyPhoto } =
+    await import("./property-cover-image");
 const { readPropertyCover, savePropertyCover, removePropertyCover } =
     await import("./property-cover-server");
 const homeId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";

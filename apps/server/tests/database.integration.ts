@@ -7,7 +7,9 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+
 import pg from "pg";
+
 import { createDatabaseDependencies } from "../src/database.js";
 
 test("core migrates an isolated PostgreSQL database and reads first-admin state", async () => {

@@ -43,7 +43,7 @@ export const InitialStep = () => {
     return (
         <div className="flex flex-col">
             <div className="flex flex-col px-12 py-10">
-                <SetupHeading className="flex flex-row items-center gap-2 font-semibold text-[26px]">
+                <SetupHeading className="flex flex-row items-center gap-2 text-[26px] font-semibold">
                     Welcome!
                 </SetupHeading>
 
@@ -71,7 +71,7 @@ export const InitialStep = () => {
 
             <div className="flex flex-col">
                 <div className="relative flex flex-row items-center justify-center gap-2 before:absolute before:top-1/2 before:left-0 before:z-0 before:h-full before:h-px before:w-full before:bg-gray-200 before:content-['']">
-                    <span className="relative z-5 bg-white px-2 font-medium text-sm">
+                    <span className="relative z-5 bg-white px-2 text-sm font-medium">
                         or restore
                     </span>
                 </div>
@@ -95,14 +95,14 @@ export const InitialStep = () => {
                             <div className="flex flex-col items-start text-left">
                                 <p
                                     className={cn(
-                                        "font-medium text-base",
+                                        "text-base font-medium",
                                         font.figtree.className,
                                     )}
                                 >
                                     {option.title}
                                 </p>
 
-                                <p className="font-normal text-gray-500 text-sm">
+                                <p className="text-sm font-normal text-gray-500">
                                     {option.description}
                                 </p>
                             </div>

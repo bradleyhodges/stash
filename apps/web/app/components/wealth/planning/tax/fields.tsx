@@ -63,7 +63,7 @@ export function TaxDetails({
 }) {
     return (
         <details className="group border-kumo-line border-t pt-3">
-            <summary className="min-h-10 cursor-pointer py-2 font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary">
+            <summary className="focus-visible:outline-primary min-h-10 cursor-pointer py-2 text-sm font-medium focus-visible:outline-2">
                 {title}
             </summary>
             <div className="space-y-5 pt-4 pb-2">{children}</div>

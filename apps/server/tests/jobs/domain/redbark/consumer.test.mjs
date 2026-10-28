@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+
 import { RedbarkApiError } from "@repo/redbark";
+
 import { ConsumerError, sanitize } from "../../../../src/jobs/redbark/model.ts";
 import { operations } from "../../../../src/jobs/redbark/operations.ts";
 import {
@@ -437,13 +439,16 @@ function harness(specs, clientOverrides = {}, overrides = {}) {
                 head.state = data.state;
                 head.revision++;
                 if (data.complete) queue.shift();
+
                 return {};
             }
             if (action === "fail") {
                 queue.shift();
+
                 return { status: data.skip ? "skipped" : "failed" };
             }
             if (action === "finish") return { status: "succeeded" };
+
             return {};
         },
     };
@@ -452,6 +457,7 @@ function harness(specs, clientOverrides = {}, overrides = {}) {
         requestWithResponse: async () => ({ data: list([]), metadata: meta }),
         ...clientOverrides,
     };
+
     return {
         calls,
         queue,
@@ -531,6 +537,7 @@ test("ambiguous database commit ends worker without marking a saved page failed"
     h.options.store.call = async (action, data) => {
         if (action === "commit")
             throw new ConsumerError("database_operation_failed");
+
         return original(action, data);
     };
     await assert.rejects(consume(h.options), code("database_operation_failed"));

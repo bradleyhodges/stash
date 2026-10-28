@@ -17,7 +17,7 @@ export function ToneBadge({
 }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-xs ${toneStyles[tone].badge}`}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${toneStyles[tone].badge}`}
         >
             {children}
         </span>
@@ -44,7 +44,7 @@ export function ProgressTrack({
         <Progress
             value={bounded}
             className={cn(
-                "h-2 overflow-hidden rounded-full bg-kumo-tint **:data-[slot='progress-indicator']:rounded-full **:data-[slot='progress-indicator']:bg-(--indicator-fill) **:data-[slot='progress-track']:bg-(--track-fill)",
+                "bg-kumo-tint h-2 overflow-hidden rounded-full **:data-[slot='progress-indicator']:rounded-full **:data-[slot='progress-indicator']:bg-(--indicator-fill) **:data-[slot='progress-track']:bg-(--track-fill)",
                 className,
             )}
             style={

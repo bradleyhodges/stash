@@ -92,24 +92,24 @@ export function BudgetProgressTiles({
     return (
         <section
             aria-label="Monthly budget summary"
-            className="mt-7 mb-12 grid min-w-0 gap-px overflow-hidden rounded-xl border border-kumo-line bg-kumo-line md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]"
+            className="border-kumo-line bg-kumo-line mt-7 mb-12 grid min-w-0 gap-px overflow-hidden rounded-xl border md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]"
         >
-            <div className="divide-y divide-kumo-line bg-background">
+            <div className="divide-kumo-line bg-background divide-y">
                 <div className="flex gap-3.5 px-5 py-4">
                     <IconCurrencyDollar
                         aria-hidden="true"
                         className="mt-1 size-6 shrink-0 text-emerald-700 dark:text-emerald-400"
                     />
                     <div className="min-w-0 space-y-1">
-                        <p className="font-medium text-kumo-subtle text-xs">
+                        <p className="text-kumo-subtle text-xs font-medium">
                             Monthly income
                         </p>
-                        <p className="font-bold text-xl tabular-nums">
+                        <p className="text-xl font-bold tabular-nums">
                             {amount(plan.monthlyIncome)}
                         </p>
                         <Link
                             href="/income"
-                            className="inline-flex items-center gap-0 text-primary text-xs hover:[&>svg]:translate-x-1 hover:[&>svg]:scale-100 hover:[&>svg]:opacity-100"
+                            className="text-primary inline-flex items-center gap-0 text-xs hover:[&>svg]:translate-x-1 hover:[&>svg]:scale-100 hover:[&>svg]:opacity-100"
                         >
                             Configure income{" "}
                             <IconArrowRight
@@ -126,10 +126,10 @@ export function BudgetProgressTiles({
                         className="mt-1 size-6 shrink-0 text-blue-700 dark:text-blue-400"
                     />
                     <div className="min-w-0 flex-1 space-y-1">
-                        <p className="font-medium text-kumo-subtle text-xs">
+                        <p className="text-kumo-subtle text-xs font-medium">
                             Total budgeted
                         </p>
-                        <p className="font-bold text-xl tabular-nums">
+                        <p className="text-xl font-bold tabular-nums">
                             {amount(summary.allocated)}
                         </p>
                         <p className="text-kumo-subtle text-xs">
@@ -151,23 +151,23 @@ export function BudgetProgressTiles({
                 </div>
             </div>
 
-            <div className="flex gap-3.5 bg-background px-5 py-4">
+            <div className="bg-background flex gap-3.5 px-5 py-4">
                 <IconPercentage30
                     aria-hidden="true"
                     className="mt-1 size-6 shrink-0 text-indigo-700 dark:text-indigo-400"
                 />
                 <div className="min-w-0 space-y-1">
-                    <p className="font-medium text-kumo-subtle text-xs">
+                    <p className="text-kumo-subtle text-xs font-medium">
                         {overallocated ? "Over allocated" : "Left to allocate"}
                     </p>
                     <p
-                        className={`font-bold text-xl tabular-nums ${overallocated || incomplete ? "text-amber-700 dark:text-amber-300" : ""}`}
+                        className={`text-xl font-bold tabular-nums ${overallocated || incomplete ? "text-amber-700 dark:text-amber-300" : ""}`}
                     >
                         {incomplete
                             ? "Needs review"
                             : amount(Math.abs(summary.unallocated ?? 0))}
                     </p>
-                    <p className="max-w-48 text-kumo-subtle text-xs leading-5">
+                    <p className="text-kumo-subtle max-w-48 text-xs leading-5">
                         {incomplete
                             ? "Complete missing amounts and review savings allocations."
                             : "After planned spending and savings allocations."}
@@ -175,14 +175,14 @@ export function BudgetProgressTiles({
                 </div>
             </div>
 
-            <div className="min-w-0 bg-background p-5 md:col-span-2 xl:col-span-1">
-                <h2 className="font-semibold text-kumo-subtle text-sm">
+            <div className="bg-background min-w-0 p-5 md:col-span-2 xl:col-span-1">
+                <h2 className="text-kumo-subtle text-sm font-semibold">
                     Budget allocation
                 </h2>
                 {data.length ? (
                     <div className="mt-3 flex min-w-0 flex-col items-center gap-3 sm:flex-row">
                         <EChartsPieChart
-                            className="echarts size-40 shrink-0 [&_[data-slot='tooltip']>div]:min-w-48 [&_[data-slot='tooltip']_.tabular-nums]:before:content-['$']"
+                            className="echarts size-40 shrink-0 [&_[data-slot='tooltip']_.tabular-nums]:before:content-['$'] [&_[data-slot='tooltip']>div]:min-w-48"
                             data={data}
                             dataKey="value"
                             nameKey="key"
@@ -231,7 +231,7 @@ export function BudgetProgressTiles({
                                                     }
                                                 />
                                                 <span
-                                                    className="truncate text-kumo-subtle"
+                                                    className="text-kumo-subtle truncate"
                                                     title={row.name}
                                                 >
                                                     {row.name}
@@ -249,7 +249,7 @@ export function BudgetProgressTiles({
                         </ul>
                     </div>
                 ) : (
-                    <p className="mt-3 text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle mt-3 text-sm">
                         Add income and budget items to see your allocation.
                     </p>
                 )}

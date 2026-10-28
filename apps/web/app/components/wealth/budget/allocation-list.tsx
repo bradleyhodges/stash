@@ -41,7 +41,7 @@ export function BudgetSavings({
             </SectionHeader>
             <SectionContent>
                 {plan.allocations.length > 0 && (
-                    <div className="divide-y divide-kumo-line">
+                    <div className="divide-kumo-line divide-y">
                         {plan.allocations.map((allocation) => (
                             <div
                                 key={allocation.id}
@@ -57,7 +57,7 @@ export function BudgetSavings({
                                             <ToneBadge>Paused</ToneBadge>
                                         )}
                                     </p>
-                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                    <p className="text-kumo-subtle mt-1 text-sm">
                                         {allocation.accountId ? (
                                             <AccountLabel
                                                 name={
@@ -84,7 +84,7 @@ export function BudgetSavings({
                                             : ""}
                                     </p>
                                     {allocation.issue && (
-                                        <p className="mt-1 text-amber-700 text-sm dark:text-amber-300">
+                                        <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
                                             {allocation.issue}
                                         </p>
                                     )}
@@ -101,7 +101,7 @@ export function BudgetSavings({
                                             ? "Needs review"
                                             : money(allocation.monthlyAmount)}
                                     </p>
-                                    <p className="mt-1 text-kumo-subtle text-xs">
+                                    <p className="text-kumo-subtle mt-1 text-xs">
                                         {allocation.mode === "remainder"
                                             ? "Remaining income"
                                             : allocation.mode === "percent"
@@ -149,7 +149,7 @@ export function BudgetSavings({
                 )}
                 {suggestions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="mr-1 text-kumo-subtle text-sm">
+                        <span className="text-kumo-subtle mr-1 text-sm">
                             Start with
                         </span>
                         {suggestions.map((preset) => (

@@ -42,14 +42,14 @@ export function SelectedPayments({
         <section aria-labelledby={`${id}-title`} className="space-y-2">
             <h3
                 id={`${id}-title`}
-                className="flex flex-row items-center gap-1 font-semibold text-[#32373d] text-sm!"
+                className="flex flex-row items-center gap-1 text-sm! font-semibold text-[#32373d]"
             >
                 <IconTags stroke={2} className="size-5" />
                 <span>Previously selected payments</span>
             </h3>
 
             <div
-                className="max-h-64 overflow-y-auto overscroll-contain rounded-lg border border-kumo-line"
+                className="border-kumo-line max-h-64 overflow-y-auto overscroll-contain rounded-lg border"
                 aria-busy={pending}
             >
                 {identities.map((identity, index) => {
@@ -76,7 +76,7 @@ export function SelectedPayments({
                             key={key}
                             htmlFor={`${id}-${index}`}
                             className={cn(
-                                "flex cursor-pointer items-center gap-3 border-kumo-line/60 border-b px-6 py-3 last:border-b-0 hover:bg-kumo-tint/40",
+                                "border-kumo-line/60 hover:bg-kumo-tint/40 flex cursor-pointer items-center gap-3 border-b px-6 py-3 last:border-b-0",
                             )}
                         >
                             <Checkbox
@@ -94,10 +94,10 @@ export function SelectedPayments({
                             <span className="min-w-0 text-sm">
                                 {pending ? (
                                     <p
-                                        className="flex size-full flex-row justify-center gap-1 font-semibold text-kumo-subtle text-sm"
+                                        className="text-kumo-subtle flex size-full flex-row justify-center gap-1 text-sm font-semibold"
                                         role="status"
                                     >
-                                        <Spinner className="size-4 text-kumo-subtle" />
+                                        <Spinner className="text-kumo-subtle size-4" />
                                         Loading selected payment details…
                                     </p>
                                 ) : unavailable ? (
@@ -106,7 +106,7 @@ export function SelectedPayments({
                                     "Payment details could not be loaded"
                                 )}
                                 {unavailable && (
-                                    <span className="mt-1 block text-kumo-subtle text-xs">
+                                    <span className="text-kumo-subtle mt-1 block text-xs">
                                         This payment is no longer available.
                                         Deselect it to remove it from this rule.
                                     </span>

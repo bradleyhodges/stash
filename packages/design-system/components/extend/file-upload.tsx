@@ -129,11 +129,11 @@ function UploadIconCluster({
                 <Card
                     key={item.label}
                     className={cn(
-                        "absolute top-1/2 left-1/2 grid size-12 place-items-center rounded-xl bg-background text-muted-foreground transition-[transform,color,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] before:rounded-[calc(var(--radius-xl)-1px)]",
+                        "bg-background text-muted-foreground absolute top-1/2 left-1/2 grid size-12 place-items-center rounded-xl transition-[transform,color,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] before:rounded-[calc(var(--radius-xl)-1px)]",
                         "motion-reduce:transition-none",
                         index === 1 && "z-10",
                         isDragging &&
-                            "bg-popover not-dark:bg-clip-border text-foreground shadow-black/10 shadow-md dark:shadow-black/25",
+                            "bg-popover text-foreground shadow-md shadow-black/10 not-dark:bg-clip-border dark:shadow-black/25",
                     )}
                     style={{
                         transform: singleIcon
@@ -207,7 +207,7 @@ export function FileUpload({
             role="button"
             tabIndex={0}
             className={cn(
-                "relative flex min-h-64 cursor-pointer flex-col items-center justify-center gap-5 overflow-hidden rounded-[1.125rem] border border-dashed bg-background px-6 py-10 text-center transition-[border-color,background-color] duration-200 ease-out",
+                "bg-background relative flex min-h-64 cursor-pointer flex-col items-center justify-center gap-5 overflow-hidden rounded-[1.125rem] border border-dashed px-6 py-10 text-center transition-[border-color,background-color] duration-200 ease-out",
                 "motion-reduce:transition-none",
                 isDragging
                     ? "border-foreground/40 bg-accent/35"
@@ -245,7 +245,7 @@ export function FileUpload({
                 isDragging={isDragging}
             />
             <div className="space-y-1">
-                <div className="font-medium text-sm">{title}</div>
+                <div className="text-sm font-medium">{title}</div>
                 <div className="text-muted-foreground text-xs">
                     {description}
                 </div>
@@ -255,7 +255,7 @@ export function FileUpload({
                     </div>
                 ) : null}
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-muted-foreground text-xs">
+            <div className="bg-background text-muted-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs">
                 <IconUpload className="size-3.5" />
                 <span>{isDragging ? draggingLabel : browseLabel}</span>
             </div>
@@ -294,7 +294,7 @@ export function FileUpload({
                 dropzone
             )}
             {showFileList && files.length > 0 ? (
-                <div className="rounded-xl border bg-background">
+                <div className="bg-background rounded-xl border">
                     {files.map((file) => (
                         <div
                             key={file.id}
@@ -313,14 +313,14 @@ export function FileUpload({
                                 className="size-10 shrink-0 rounded-lg"
                             />
                             <div className="min-w-0 flex-1">
-                                <div className="truncate font-medium text-sm">
+                                <div className="truncate text-sm font-medium">
                                     {file.name}
                                 </div>
-                                <div className="truncate text-muted-foreground text-xs">
+                                <div className="text-muted-foreground truncate text-xs">
                                     {file.type} - {formatBytes(file.size)}
                                 </div>
                             </div>
-                            <div className="rounded-full bg-muted px-2 py-1 text-muted-foreground text-xs">
+                            <div className="bg-muted text-muted-foreground rounded-full px-2 py-1 text-xs">
                                 Ready
                             </div>
                         </div>

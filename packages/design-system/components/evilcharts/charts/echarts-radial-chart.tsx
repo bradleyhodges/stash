@@ -1185,7 +1185,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
 
     const renderLegend = (overlay: boolean) => (
         <div
-            className={`flex select-none flex-wrap items-center gap-3 px-4 ${legendJustify} ${
+            className={`flex flex-wrap items-center gap-3 px-4 select-none ${legendJustify} ${
                 overlay
                     ? "pointer-events-auto absolute inset-x-4 top-1/2 -translate-y-1/2"
                     : "py-2"

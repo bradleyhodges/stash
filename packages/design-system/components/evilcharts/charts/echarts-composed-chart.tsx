@@ -212,11 +212,7 @@ export type BarVariant =
     | "stripped";
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type ComposedAnimationType =
-    | "none"
-    | "left-to-right"
-    | "right-to-left"
-    | "center-out"
-    | "edges-in";
+    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 export type CurveType =
     | "linear"
     | "smooth"

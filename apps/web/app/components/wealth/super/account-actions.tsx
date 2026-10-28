@@ -35,7 +35,7 @@ export function SuperAccountActions({ account }: { account: SuperAccount }) {
                 >
                     <IconDots
                         aria-hidden="true"
-                        className="size-5 text-kumo-subtle"
+                        className="text-kumo-subtle size-5"
                     />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-52">

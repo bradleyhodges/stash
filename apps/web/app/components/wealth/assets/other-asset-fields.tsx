@@ -150,7 +150,7 @@ function OtherAssetValueFields({
             </FormGrid>
             {isMetal &&
                 (price ? (
-                    <div className="space-y-1 text-kumo-subtle text-sm">
+                    <div className="text-kumo-subtle space-y-1 text-sm">
                         <p>{metalPriceDateLabel(priceDate ?? null)}</p>
                         <p>
                             Updated daily from the metal price. This estimate
@@ -162,7 +162,7 @@ function OtherAssetValueFields({
                         Loading the latest daily metal price…
                     </p>
                 ) : (
-                    <div className="space-y-2 text-kumo-subtle text-sm">
+                    <div className="text-kumo-subtle space-y-2 text-sm">
                         <p>
                             {query.isError
                                 ? "Metal prices could not be loaded. Use a dated estimate for now; the latest available price will be checked when you save."

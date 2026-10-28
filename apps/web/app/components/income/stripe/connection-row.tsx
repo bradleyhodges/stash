@@ -42,13 +42,13 @@ export function StripeConnectionRow({
             className="flex flex-wrap items-center justify-between gap-4 py-4"
         >
             <div>
-                <div className="font-medium text-sm">
+                <div className="text-sm font-medium">
                     {row.name}
                     {!row.livemode && (
                         <span className="ml-2 text-amber-600">Test mode</span>
                     )}
                 </div>
-                <div className="mt-1 text-kumo-subtle text-sm">
+                <div className="text-kumo-subtle mt-1 text-sm">
                     {row.lastSuccessAt ? (
                         <>
                             Last completed sync{" "}

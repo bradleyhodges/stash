@@ -120,7 +120,7 @@ export function BillsCashflowChart({
             <MetricsItem className="flex flex-col gap-3 lg:px-6 lg:py-4">
                 <MetricsItemTitle label="Income and outgoings by month" />
                 <dd className="min-w-0 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-kumo-subtle text-xs">
+                    <div className="text-kumo-subtle flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs">
                         <p>
                             Last 3 months · This month · Next 12 months ·{" "}
                             {currency}
@@ -158,16 +158,16 @@ export function BillsCashflowChart({
                                     className="h-full w-full"
                                 />
                                 <div className="pointer-events-none absolute top-0 right-3 bottom-10 left-12">
-                                    <div className="absolute top-7 bottom-0 left-0 w-[18.75%] bg-foreground/3" />
-                                    <div className="absolute inset-y-0 left-[21.875%] border-kumo-subtle border-l border-dashed">
-                                        <span className="relative -left-1 inline-block whitespace-nowrap bg-background px-1 text-[10px] text-kumo-subtle">
+                                    <div className="bg-foreground/3 absolute top-7 bottom-0 left-0 w-[18.75%]" />
+                                    <div className="border-kumo-subtle absolute inset-y-0 left-[21.875%] border-l border-dashed">
+                                        <span className="bg-background text-kumo-subtle relative -left-1 inline-block px-1 text-[10px] whitespace-nowrap">
                                             This month
                                         </span>
                                     </div>
                                 </div>
                             </div>
                             <details className="text-sm">
-                                <summary className="min-h-11 w-fit cursor-pointer rounded-sm py-3 text-kumo-subtle underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                                <summary className="text-kumo-subtle focus-visible:outline-ring min-h-11 w-fit cursor-pointer rounded-sm py-3 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">
                                     View monthly amounts
                                 </summary>
                                 <div className="mt-2 overflow-x-auto">
@@ -178,7 +178,7 @@ export function BillsCashflowChart({
                                             payment confirmations.
                                         </caption>
                                         <thead>
-                                            <tr className="border-kumo-line border-b text-kumo-subtle">
+                                            <tr className="border-kumo-line text-kumo-subtle border-b">
                                                 <th
                                                     scope="col"
                                                     className="py-2 pr-3 font-medium"
@@ -214,7 +214,7 @@ export function BillsCashflowChart({
                                                             className={
                                                                 month.period ===
                                                                 "current"
-                                                                    ? "block text-kumo-subtle"
+                                                                    ? "text-kumo-subtle block"
                                                                     : "sr-only"
                                                             }
                                                         >
@@ -247,7 +247,7 @@ export function BillsCashflowChart({
                             </details>
                         </>
                     ) : (
-                        <p className="py-8 text-kumo-subtle text-sm">
+                        <p className="text-kumo-subtle py-8 text-sm">
                             No dated payments in {currency} are included in this
                             period. Check payment dates and calendar visibility
                             in Budget or the linked income and loan records.

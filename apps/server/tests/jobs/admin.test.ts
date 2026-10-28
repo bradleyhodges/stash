@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+
 import { JobAccessError } from "@repo/database/jobs/types";
 import Fastify from "fastify";
 import { encode } from "next-auth/jwt";
+
 import { jobRoutes } from "../../src/jobs/routes.js";
 import { createAdministratorBoundary } from "../../src/lib/admin.js";
 
@@ -33,6 +35,7 @@ test("job commands use signed cookie identity, live admin lookup, origin and CSR
                 }),
                 command: async (actor, input) => {
                     commands.push({ actor, input });
+
                     return { runId: "01J00000000000000000000000" };
                 },
             },

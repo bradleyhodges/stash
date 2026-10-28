@@ -44,8 +44,8 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
                     detailsId={detailsId}
                     onToggle={() => setExpanded((value) => !value)}
                 />
-                <TableCell className="whitespace-normal text-right align-top tabular-nums">
-                    <p className="whitespace-nowrap font-medium">
+                <TableCell className="text-right align-top whitespace-normal tabular-nums">
+                    <p className="font-medium whitespace-nowrap">
                         {money(
                             snapshot.assets +
                                 snapshot.super -
@@ -54,7 +54,7 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
                         )}
                     </p>
                     {qualification && (
-                        <p className="mt-1 max-w-64 text-kumo-subtle text-xs">
+                        <p className="text-kumo-subtle mt-1 max-w-64 text-xs">
                             {qualification}
                         </p>
                     )}
@@ -85,7 +85,7 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
                 <TableRow hidden={!expanded} className="hover:bg-transparent">
                     <TableCell
                         colSpan={5}
-                        className="whitespace-normal p-4 sm:p-5"
+                        className="p-4 whitespace-normal sm:p-5"
                     >
                         <div id={detailsId}>
                             {expanded && snapshot.details && (
@@ -148,9 +148,9 @@ function SnapshotCaptureLabel({
     onToggle: () => void;
 }) {
     return (
-        <TableCell className="whitespace-normal align-top">
+        <TableCell className="align-top whitespace-normal">
             <p>{dateLabel(snapshot.date)}</p>
-            <p className="mt-1 text-kumo-subtle text-xs">
+            <p className="text-kumo-subtle mt-1 text-xs">
                 {monthly
                     ? "Monthly snapshot"
                     : snapshot.captureKind === "daily"
@@ -164,7 +164,7 @@ function SnapshotCaptureLabel({
                     aria-controls={detailsId}
                     aria-label={`${expanded ? "Hide" : "View"} monthly breakdown for ${dateLabel(snapshot.date)}`}
                     onClick={onToggle}
-                    className="mt-1 flex min-h-10 items-center gap-1 rounded text-left font-medium text-kumo-link text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                    className="text-kumo-link focus-visible:outline-primary mt-1 flex min-h-10 items-center gap-1 rounded text-left text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2"
                 >
                     {expanded ? "Hide breakdown" : "View breakdown"}
                     <IconChevronDown
@@ -174,7 +174,7 @@ function SnapshotCaptureLabel({
                 </button>
             )}
             {monthly && !hasDetails && (
-                <p className="mt-1 text-kumo-subtle text-xs">
+                <p className="text-kumo-subtle mt-1 text-xs">
                     Breakdown not available
                 </p>
             )}

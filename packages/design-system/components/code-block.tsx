@@ -22,7 +22,7 @@ export function CodeBlockCopyButton({
         <BaseCodeBlockCopyButton
             data-haptic="light"
             className={cn(
-                "h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0! hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10!",
+                "hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10! h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0!",
                 className,
             )}
             {...props}
@@ -67,7 +67,7 @@ export function CodeBlockDownloadButton({
         <Button
             data-haptic="light"
             className={cn(
-                "h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0! hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10!",
+                "hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10! h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0!",
                 className,
             )}
             disabled={downloading}
@@ -83,7 +83,7 @@ export function CodeBlockDownloadButton({
             {...props}
         >
             {downloading ? (
-                <Spinner className="size-3 text-primary" />
+                <Spinner className="text-primary size-3" />
             ) : (
                 <IconDownload strokeWidth={3} className="size-3" />
             )}

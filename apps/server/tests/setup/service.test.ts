@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { setupInputSchema } from "@repo/setup/schema";
+
 import { SetupError } from "../../src/setup/errors.js";
 import { validateSetupRedbark } from "../../src/setup/redbark.js";
 import { createSetupService } from "../../src/setup/service.js";
@@ -33,6 +35,7 @@ test("Redbark validation normalizes once and checks required scopes and API enti
             new Headers(init?.headers).get("authorization"),
             `Bearer rbk_live_${"k".repeat(64)}`,
         );
+
         return Response.json(account);
     };
     assert.equal(
@@ -103,6 +106,7 @@ test("first-run service serializes setup and reports committed accounts when Pro
         validateRedbark: async () => {
             events.push("validate");
             await blocked;
+
             return "normalized-key";
         },
         provision: async (raw) => {

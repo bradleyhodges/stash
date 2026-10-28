@@ -26,7 +26,7 @@ function providerHeading(channel: Channel, explanation: string) {
             <SectionHeading label={title} explanation={explanation}>
                 {title}
             </SectionHeading>
-            <Icon className="size-5 text-kumo-subtle" />
+            <Icon className="text-kumo-subtle size-5" />
         </SectionHeader>
     );
 }

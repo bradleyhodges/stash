@@ -1,6 +1,8 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+
 import { connectionSettings } from "@repo/database/connection-settings";
+
 import type { Environment } from "../../config.js";
 import { runBackupProcess } from "./process.js";
 
@@ -24,6 +26,7 @@ function processEnvironment(): Record<string, string | undefined> {
     ]) {
         if (process.env[key] !== undefined) env[key] = process.env[key];
     }
+
     return env;
 }
 
@@ -105,6 +108,7 @@ export async function withDatabaseEnvironment<T>(
         );
     }
     if (!result.ok) throw result.error;
+
     return result.value;
 }
 

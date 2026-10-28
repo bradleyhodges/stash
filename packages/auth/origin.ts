@@ -13,6 +13,7 @@ export function configuredAuthOrigin(value: string): string {
     ) {
         throw new Error("Invalid configured authentication origin");
     }
+
     return url.origin;
 }
 
@@ -28,6 +29,7 @@ export function resolveAuthOrigin(
         return configuredAuthOrigin(request.origin);
     if (!directHost || /[\s/\\?#@]/u.test(directHost))
         throw new Error("Invalid request host");
+
     return configuredAuthOrigin(`${request.protocol}//${directHost}`);
 }
 
@@ -48,6 +50,7 @@ export function authSessionCookieForRequest(
     if (!secure || names.some((name) => matchesCookie(name, canonical)))
         return canonical;
     const legacy = authSessionCookieName(false);
+
     return names.some((name) => matchesCookie(name, legacy))
         ? legacy
         : canonical;
@@ -71,6 +74,7 @@ export function promoteSecureSessionCookies(
         if (!matchesCookie(name, legacy)) return cookie;
         sessionChanged = true;
         replaced.add(name);
+
         return `__Secure-${cookie}`;
     });
     if (!sessionChanged) return response;
@@ -82,6 +86,7 @@ export function promoteSecureSessionCookies(
             "set-cookie",
             `${name}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
         );
+
     return response;
 }
 
@@ -98,6 +103,7 @@ export function authRedirect(url: string, origin: string): string {
     } catch {
         // Invalid destinations return to the configured application origin.
     }
+
     return origin;
 }
 
@@ -107,6 +113,7 @@ function rebaseOrigin(destination: URL, origin: string): string {
     target.pathname = destination.pathname;
     target.search = destination.search;
     target.hash = destination.hash;
+
     return target.toString();
 }
 
@@ -136,6 +143,7 @@ export function authMiddlewareRedirect(
             target.searchParams.set("callbackUrl", origin);
         }
     }
+
     return rebaseOrigin(target, origin);
 }
 
@@ -147,6 +155,7 @@ export function authOptionsForOrigin(
 ): NextAuthOptions {
     const canonicalOrigin = configuredAuthOrigin(origin);
     const secure = canonicalOrigin.startsWith("https://");
+
     return {
         ...config,
         origin: canonicalOrigin,

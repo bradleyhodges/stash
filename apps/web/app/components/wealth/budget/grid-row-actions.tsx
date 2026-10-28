@@ -88,7 +88,7 @@ export function BudgetGridRowActions({ entry }: { entry: RoutedEntry }) {
                                         disabled
                                         closeOnClick={false}
                                         aria-describedby={archiveHelpId}
-                                        className="data-disabled:pointer-events-auto! cursor-not-allowed"
+                                        className="cursor-not-allowed data-disabled:pointer-events-auto!"
                                     />
                                 }
                             >

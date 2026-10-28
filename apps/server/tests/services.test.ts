@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { parse, resolve } from "node:path";
 import { test } from "node:test";
+
 import { buildInfo } from "../src/services/build-info.js";
 import { servicePaths } from "../src/services/paths.js";
 

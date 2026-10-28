@@ -31,7 +31,7 @@ export function VehicleImage({
             {failed === src ? (
                 <div
                     className={cn(
-                        "flex h-full items-center justify-center gap-2 text-muted-foreground text-sm",
+                        "text-muted-foreground flex h-full items-center justify-center gap-2 text-sm",
                         placeholderClassName,
                     )}
                 >

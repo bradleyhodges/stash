@@ -1,4 +1,2 @@
 export type HistoryCollection =
-    | "valuations"
-    | "liabilityPayments"
-    | "snapshots";
+    "valuations" | "liabilityPayments" | "snapshots";

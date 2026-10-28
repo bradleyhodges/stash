@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+
 import { waitUnlessAborted } from "./lib/abort.js";
 
 export type MaintenanceCode =
@@ -66,6 +67,7 @@ export function createMaintenance(options: Options) {
             finish = resolve;
         });
         work.add(pending);
+
         return () => {
             work.delete(pending);
             finish();
@@ -101,8 +103,7 @@ export function createMaintenance(options: Options) {
         let webAttempted = false;
         const pending = (async () => {
             let outcome:
-                | { ok: true; value: T }
-                | { ok: false; error: MaintenanceError };
+                { ok: true; value: T } | { ok: false; error: MaintenanceError };
             try {
                 releases.push(
                     await options.pauseJobs({ ...context, signal: combined }),
@@ -171,6 +172,7 @@ export function createMaintenance(options: Options) {
                 options.report?.(outcome.error.code);
                 throw outcome.error;
             }
+
             return outcome.value;
         })();
         running = pending;
@@ -179,6 +181,7 @@ export function createMaintenance(options: Options) {
                 if (running === pending) running = undefined;
             })
             .catch(() => {});
+
         return pending;
     }
     function stop() {
@@ -186,6 +189,7 @@ export function createMaintenance(options: Options) {
         state.phase = "stopping";
         stopping.abort();
     }
+
     return {
         state,
         enter,
@@ -207,6 +211,7 @@ export function createMaintenance(options: Options) {
                 await Promise.all([...work]);
                 options.web.close();
             })();
+
             return closing;
         },
     };

@@ -21,5 +21,6 @@ export function providerDate(value: string): string {
     );
     if (!Number.isFinite(timestamp))
         throw new ConsumerError("invalid_history_date");
+
     return new Date(timestamp).toISOString();
 }

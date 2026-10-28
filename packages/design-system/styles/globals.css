@@ -800,8 +800,14 @@
 
     .font-sans {
         font-family:
-            "Inter", var(--font-alliance), var(--font-fs-me), -apple-system,
-            BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
+            "Inter",
+            var(--font-alliance),
+            var(--font-fs-me),
+            -apple-system,
+            BlinkMacSystemFont,
+            "SF Pro Display",
+            Roboto,
+            sans-serif;
     }
 
     .typeset-app {

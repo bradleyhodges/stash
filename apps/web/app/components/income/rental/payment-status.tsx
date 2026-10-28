@@ -38,14 +38,14 @@ export function RentalPaymentDetails({
 }) {
     if (status.status === "setup_required")
         return (
-            <p className="mt-2 text-kumo-subtle text-xs">
+            <p className="text-kumo-subtle mt-2 text-xs">
                 Edit this agreement to choose a payment source and start
                 tracking rent.
             </p>
         );
     return (
         <details className="mt-2 text-xs">
-            <summary className="cursor-pointer rounded-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
+            <summary className="text-foreground cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2">
                 {status.status === "review"
                     ? "Matched payments need review"
                     : status.status === "overdue"
@@ -56,7 +56,7 @@ export function RentalPaymentDetails({
                           ? "Scheduled rent covered"
                           : "No rent due yet"}
             </summary>
-            <div className="mt-2 space-y-2 text-kumo-subtle">
+            <div className="text-kumo-subtle mt-2 space-y-2">
                 {status.reviewReason && (
                     <p>
                         {status.reviewReason} Missed-rent notifications are
@@ -123,7 +123,7 @@ export function RentalPaymentDetails({
                                           )}
                                 </span>
                                 {payment.description && (
-                                    <span className="wrap-break-word block">
+                                    <span className="block wrap-break-word">
                                         {payment.description}
                                     </span>
                                 )}

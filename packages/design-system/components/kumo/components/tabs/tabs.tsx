@@ -149,7 +149,7 @@ export function Tabs({
             {isSegmented && (
                 <div
                     className={cn(
-                        "absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 rounded-lg bg-kumo-recessed",
+                        "bg-kumo-recessed absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 rounded-lg",
                         isSm ? "h-6.5" : "h-9",
                     )}
                 />
@@ -206,11 +206,11 @@ export function Tabs({
                                     "data-[rendered=false]:scale-90 data-[rendered=false]:opacity-0",
                                     isSegmented &&
                                         cn(
-                                            "top-(--active-tab-top) h-(--active-tab-height) bg-kumo-base shadow-sm ring ring-kumo-line",
+                                            "bg-kumo-base ring-kumo-line top-(--active-tab-top) h-(--active-tab-height) shadow-sm ring",
                                             isSm ? "rounded" : "rounded-md",
                                         ),
                                     isUnderline &&
-                                        "bottom-0 h-0.5 bg-kumo-brand",
+                                        "bg-kumo-brand bottom-0 h-0.5",
                                     indicatorClassName,
                                 )}
                             />
@@ -263,16 +263,16 @@ function TabTrigger({
             value={tab.value}
             render={tab.render}
             className={cn(
-                "relative z-2 flex items-center whitespace-nowrap rounded bg-transparent focus:outline-none focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand",
+                "focus:ring-kumo-focus/50 focus-visible:ring-kumo-brand relative z-2 flex items-center rounded bg-transparent whitespace-nowrap focus:outline-none focus-visible:ring-2",
                 isOverflowing
                     ? "cursor-grab active:cursor-grabbing"
                     : "cursor-pointer",
                 isSm ? "text-xs" : "text-base",
                 isSegmented &&
-                    "my-0.5 rounded-md text-kumo-subtle hover:text-kumo-default focus-visible:ring-inset aria-selected:text-kumo-default",
+                    "text-kumo-subtle hover:text-kumo-default aria-selected:text-kumo-default my-0.5 rounded-md focus-visible:ring-inset",
                 isSegmented && (isSm ? "px-2" : "px-2.5"),
                 isUnderline &&
-                    "text-kumo-subtle hover:bg-kumo-tint hover:text-kumo-default aria-selected:font-medium aria-selected:text-kumo-default aria-selected:hover:bg-kumo-tint",
+                    "text-kumo-subtle hover:bg-kumo-tint hover:text-kumo-default aria-selected:text-kumo-default aria-selected:hover:bg-kumo-tint aria-selected:font-medium",
                 isUnderline && (isSm ? "px-1.5 py-2.5" : "px-2 py-3"),
                 tab.className,
             )}

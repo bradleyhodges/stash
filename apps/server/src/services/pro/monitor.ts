@@ -15,6 +15,7 @@ const timers: MonitorScheduler = {
     set(callback, delay) {
         const handle = setTimeout(callback, delay);
         handle.unref();
+
         return handle;
     },
     clear(handle) {
@@ -163,6 +164,7 @@ export function createProMonitor(
             };
             try {
                 await drain(settings.signal);
+
                 return release;
             } catch (error) {
                 release();
@@ -182,6 +184,7 @@ export function createProMonitor(
             lastIssue: lastIssue ? { ...lastIssue } : null,
         }),
     };
+
     return monitor;
 }
 export type ProMonitor = ReturnType<typeof createProMonitor>;

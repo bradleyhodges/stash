@@ -1,6 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
+
 import { RedbarkApiError, type RedbarkClient } from "@repo/redbark";
 import type { Account } from "@repo/redbark/types";
+
 import { ConsumerError, object, sanitize, type Task, text } from "./model.ts";
 import { operations } from "./operations.ts";
 import { pageCommit, requestInput } from "./page.ts";
@@ -48,6 +50,7 @@ export async function consume(options: WorkerOptions) {
                 const finish = await store.call("finish", {
                     account: profile.id,
                 });
+
                 return { ...finish, pages, failures };
             }
             const task = object(next.task) as unknown as Task;
@@ -175,6 +178,7 @@ export async function consume(options: WorkerOptions) {
                     throw new ConsumerError("credential_rejected");
             }
         }
+
         return { status: "pending", pages, failures };
     } finally {
         await store.call("release");

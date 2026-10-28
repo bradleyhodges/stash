@@ -222,7 +222,7 @@ export function InstanceConfigForm({
                 {visible && (
                     <>
                         {(conflict || state.version !== snapshot.version) && (
-                            <div className="space-y-3 rounded-lg border border-kumo-line p-4">
+                            <div className="border-kumo-line space-y-3 rounded-lg border p-4">
                                 <p className="text-sm">
                                     Settings have changed since this form was
                                     opened. Load the latest version before
@@ -249,7 +249,7 @@ export function InstanceConfigForm({
                             </div>
                         )}
                         {error && (
-                            <p role="alert" className="text-red-600 text-sm">
+                            <p role="alert" className="text-sm text-red-600">
                                 {error}
                             </p>
                         )}

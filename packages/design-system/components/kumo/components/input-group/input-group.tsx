@@ -194,8 +194,8 @@ const Root = Object.assign(
                                 // Use a clean 1px CSS border instead of ring+shadow from inputVariants
                                 // so the zone matches adjacent individual-mode buttons exactly.
                                 "shadow-none ring-0",
-                                "border border-kumo-line",
-                                "focus-within:ring-1 focus-within:ring-kumo-focus",
+                                "border-kumo-line border",
+                                "focus-within:ring-kumo-focus focus-within:ring-1",
                                 // Collapse double borders between zone and adjacent individual-mode button
                                 "not-first:border-l-0",
                                 // Inherit border-radius from the outer container on outer edges only;

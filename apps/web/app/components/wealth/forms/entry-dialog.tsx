@@ -133,10 +133,7 @@ export function EntryDialog({
     /** Let an in-progress interaction, such as sorting, consume Escape first. */
     escapeDismissDisabled?: boolean;
     buttonStyle?:
-        | "primary"
-        | "secondary"
-        | "destructive"
-        | "secondary-destructive";
+        "primary" | "secondary" | "destructive" | "secondary-destructive";
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
     onOpen?: () => void;
     /** Covers controlled state that is not represented by a form control. */
@@ -269,8 +266,8 @@ export function EntryDialog({
                         dialogClassName,
                     )}
                 >
-                    <DialogHeader className="shrink-0 border-kumo-line border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
-                        <DialogTitle className="font-semibold text-[16px]">
+                    <DialogHeader className="border-kumo-line shrink-0 border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+                        <DialogTitle className="text-[16px] font-semibold">
                             {title}
                         </DialogTitle>
 
@@ -305,7 +302,7 @@ export function EntryDialog({
                             dialogBody
                         )}
 
-                        <DialogFooter className="shrink-0 flex-row justify-end border-kumo-line border-t bg-kumo-tint/30 px-5 py-4 sm:px-6">
+                        <DialogFooter className="border-kumo-line bg-kumo-tint/30 shrink-0 flex-row justify-end border-t px-5 py-4 sm:px-6">
                             <Button
                                 ref={feedback.button}
                                 type="button"
@@ -329,7 +326,7 @@ export function EntryDialog({
                             >
                                 {pending ? (
                                     <>
-                                        <Spinner className="size-3 text-kumo-subtle" />
+                                        <Spinner className="text-kumo-subtle size-3" />
                                         <span>Saving…</span>
                                     </>
                                 ) : (

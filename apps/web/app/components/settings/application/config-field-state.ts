@@ -21,16 +21,16 @@ export function resolveConfigFieldState(
     const hidden = Boolean(
         (definition.hideIfKeyIsTrue &&
             checked(definition.hideIfKeyIsTrue) === true) ||
-            (definition.hideIfKeyIsFalse &&
-                checked(definition.hideIfKeyIsFalse) === false),
+        (definition.hideIfKeyIsFalse &&
+            checked(definition.hideIfKeyIsFalse) === false),
     );
     const required =
         !hidden &&
         Boolean(
             definition.required ||
-                definition.key === "instance_name" ||
-                (definition.requiredIfKeyIsTrue &&
-                    checked(definition.requiredIfKeyIsTrue) === true),
+            definition.key === "instance_name" ||
+            (definition.requiredIfKeyIsTrue &&
+                checked(definition.requiredIfKeyIsTrue) === true),
         );
     return { hidden, required };
 }

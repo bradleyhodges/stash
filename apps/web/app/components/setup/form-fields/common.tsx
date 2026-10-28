@@ -43,7 +43,7 @@ export const FieldLabel = ({
             htmlFor={id}
             data-slot="field-label"
             className={cn(
-                "flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground",
+                "dark:text-foreground flex items-center gap-0.5 text-sm font-semibold text-[#32373d]",
                 className,
             )}
         >

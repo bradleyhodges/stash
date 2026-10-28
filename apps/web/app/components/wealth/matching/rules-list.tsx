@@ -71,7 +71,7 @@ export function BillMatchingRulesList() {
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-2xl text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle max-w-2xl text-sm">
                     Link bank charges to budget items. All enabled conditions
                     must match, and transfers are excluded.
                 </p>
@@ -97,7 +97,7 @@ export function BillMatchingRulesList() {
                 </p>
             )}
             {query.data.rules.length ? (
-                <ul className="divide-y divide-kumo-line rounded-lg border border-kumo-line">
+                <ul className="divide-kumo-line border-kumo-line divide-y rounded-lg border">
                     {query.data.rules.map((rule) => {
                         const source = sources.find(
                             (source) => source.id === rule.sourceKey,
@@ -114,9 +114,9 @@ export function BillMatchingRulesList() {
                                 className="flex flex-wrap items-center gap-3 px-4 py-4"
                             >
                                 <div className="min-w-0 flex-1">
-                                    <p className="font-medium text-sm">
+                                    <p className="text-sm font-medium">
                                         {rule.name}
-                                        <span className="ml-2 font-normal text-kumo-subtle text-xs">
+                                        <span className="text-kumo-subtle ml-2 text-xs font-normal">
                                             {!available
                                                 ? "Needs review"
                                                 : rule.enabled
@@ -125,15 +125,15 @@ export function BillMatchingRulesList() {
                                         </span>
                                     </p>
                                     {!available && (
-                                        <p className="mt-1 text-amber-800 text-xs dark:text-amber-300">
+                                        <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
                                             {sourceIssue} Remove this rule to
                                             set up matching again.
                                         </p>
                                     )}
-                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                    <p className="text-kumo-subtle mt-1 text-sm">
                                         {describeRule(rule)}
                                     </p>
-                                    <p className="mt-1 text-kumo-subtle text-xs">
+                                    <p className="text-kumo-subtle mt-1 text-xs">
                                         Budget item:{" "}
                                         {source?.name ?? "Unavailable item"}
                                     </p>
@@ -180,9 +180,9 @@ export function BillMatchingRulesList() {
                     })}
                 </ul>
             ) : (
-                <div className="rounded-lg border border-kumo-line border-dashed px-6 py-10 text-center">
+                <div className="border-kumo-line rounded-lg border border-dashed px-6 py-10 text-center">
                     <p className="font-medium">Link your first bill</p>
-                    <p className="mt-2 text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle mt-2 text-sm">
                         Choose an expense and select past payments to build a
                         matching rule.
                     </p>

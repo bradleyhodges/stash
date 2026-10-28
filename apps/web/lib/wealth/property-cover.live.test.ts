@@ -15,9 +15,8 @@ it.skipIf(process.env.PROPERTY_PHOTO_LIVE_TEST !== "1")(
     async () => {
         process.loadEnvFile(".env");
         const client = await import("@repo/database/drizzle/client");
-        const { inTransaction, closeDatabase } = await import(
-            "@repo/database/transaction"
-        );
+        const { inTransaction, closeDatabase } =
+            await import("@repo/database/transaction");
         const { readPropertyCover, savePropertyCover, removePropertyCover } =
             await import("./property-cover-server");
         const root = await mkdtemp(join(tmpdir(), "stash-photo-test-"));

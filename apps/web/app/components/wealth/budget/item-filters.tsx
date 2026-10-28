@@ -94,7 +94,7 @@ export function BudgetFilters({
                 icon={
                     <IconSearch
                         aria-hidden="true"
-                        className="pointer-events-none absolute top-3 left-3 z-10 size-4 text-kumo-subtle"
+                        className="text-kumo-subtle pointer-events-none absolute top-3 left-3 z-10 size-4"
                     />
                 }
             />

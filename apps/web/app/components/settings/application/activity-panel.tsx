@@ -22,7 +22,7 @@ export function ActivityPanel({
                 data-slot="panel"
             >
                 <ConfigSubsectionHeader title="Notification processing" />
-                <div className="grid gap-4 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4 sm:grid-cols-3">
+                <div className="border-kumo-line bg-kumo-tint/30 grid gap-4 rounded-lg border p-4 sm:grid-cols-3">
                     <div>
                         <p className="text-kumo-subtle text-sm">Last run</p>
                         <p className="mt-1 font-medium">
@@ -75,10 +75,10 @@ export function ActivityPanel({
             >
                 <ConfigSubsectionHeader title="Settings activity" />
 
-                <SectionContent className="rounded-lg border border-kumo-line p-0!">
+                <SectionContent className="border-kumo-line rounded-lg border p-0!">
                     {state.audit?.length ? (
                         <ScrollArea className="h-72 w-full lg:h-96">
-                            <div className="divide-y divide-kumo-line">
+                            <div className="divide-kumo-line divide-y">
                                 {state.audit.map((row) => (
                                     <div
                                         key={row.id}
@@ -104,14 +104,14 @@ export function ActivityPanel({
                                             value={row.created_at}
                                             preset="dateTimeSeconds"
                                             showZone={false}
-                                            className="font-mono text-kumo-subtle text-sm"
+                                            className="text-kumo-subtle font-mono text-sm"
                                         />
                                     </div>
                                 ))}
                             </div>
                         </ScrollArea>
                     ) : (
-                        <p className="w-full py-10 text-center text-kumo-subtle text-sm">
+                        <p className="text-kumo-subtle w-full py-10 text-center text-sm">
                             No settings changes recorded yet.
                         </p>
                     )}

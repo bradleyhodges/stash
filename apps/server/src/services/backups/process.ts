@@ -98,13 +98,14 @@ export async function runBackupProcess(options: {
         );
         await Promise.all([ended, copied]);
         if (failure) throw failure;
+
         return { hasWarnings };
     } catch (error) {
         output.destroy();
         if (file) {
             await file.close();
             try {
-                await unlink(options.output as string);
+                await unlink(options.output!);
             } catch (cleanupError) {
                 throw new AggregateError(
                     [error, cleanupError],

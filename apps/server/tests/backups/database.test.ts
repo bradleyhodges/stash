@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { withDatabaseEnvironment } from "../../src/services/backups/database.js";
 
 test("PostgreSQL tooling receives credentials only through a private temporary password file", async (t) => {
@@ -19,19 +20,16 @@ test("PostgreSQL tooling receives credentials only through a private temporary p
             },
         },
         async (env) => {
-            assert.equal(new URL(env.PGDATABASE as string).password, "");
+            assert.equal(new URL(env.PGDATABASE!).password, "");
             assert.equal(env.PGPASSWORD, undefined);
             assert.equal(env.UNRELATED_SECRET, undefined);
             assert.equal(env.PGSSLMODE, "disable");
             assert.equal(
-                await readFile(env.PGPASSFILE as string, "utf8"),
+                await readFile(env.PGPASSFILE!, "utf8"),
                 "*:*:*:*:secret\\:with\\\\slashes\n",
             );
             if (process.platform !== "win32")
-                assert.equal(
-                    (await stat(env.PGPASSFILE as string)).mode & 0o777,
-                    0o600,
-                );
+                assert.equal((await stat(env.PGPASSFILE!)).mode & 0o777, 0o600);
         },
     );
     assert.deepEqual(await readdir(root), []);
@@ -53,7 +51,7 @@ test("TLS is verified and temporary certificate/password files are removed even 
             async (env) => {
                 assert.equal(env.PGSSLMODE, "verify-full");
                 assert.equal(
-                    await readFile(env.PGSSLROOTCERT as string, "utf8"),
+                    await readFile(env.PGSSLROOTCERT!, "utf8"),
                     "test\ncertificate",
                 );
                 throw new Error("operation failed");

@@ -88,8 +88,7 @@ export function IncomeRuleForm({
                         field === "customerId"
                             ? "exact"
                             : (fieldText(form, "match") as
-                                  | "exact"
-                                  | "contains"),
+                                  "exact" | "contains"),
                     pattern: fieldText(form, "pattern"),
                     connectionId: optionalText(form, "connectionId"),
                     accountId:

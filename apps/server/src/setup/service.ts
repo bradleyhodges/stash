@@ -1,4 +1,5 @@
 import { setupInputSchema } from "@repo/setup/schema";
+
 import type { createProService } from "../services/pro/service.js";
 import { SetupError } from "./errors.js";
 import {
@@ -26,6 +27,7 @@ export function createSetupService(options: Options) {
             .finally(() => {
                 checking = undefined;
             });
+
         return checking;
     };
     const validate = options.validateRedbark ?? validateSetupRedbark;
@@ -35,19 +37,21 @@ export function createSetupService(options: Options) {
         busy = true;
         try {
             if (!(await available())) throw new SetupError("configured", 409);
+
             return await operation();
         } finally {
             busy = false;
         }
     }
+
     return {
         available,
         async status() {
             if (!(await available())) return { configured: true as const };
-            const { getInstanceConfig } = await import(
-                "@repo/database/instance-config"
-            );
+            const { getInstanceConfig } =
+                await import("@repo/database/instance-config");
             const config = await getInstanceConfig();
+
             return {
                 configured: false as const,
                 defaults: {
@@ -69,6 +73,7 @@ export function createSetupService(options: Options) {
                 const normalized = await validate(key, signal);
                 if (managed !== undefined && normalized !== key)
                     throw new SetupError("redbark_invalid");
+
                 return { valid: true as const };
             });
         },
@@ -106,6 +111,7 @@ export function createSetupService(options: Options) {
                         pro = "needs_attention";
                     }
                 }
+
                 return { created: true as const, pro };
             });
         },

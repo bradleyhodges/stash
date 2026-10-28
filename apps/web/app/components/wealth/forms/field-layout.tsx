@@ -76,7 +76,7 @@ export function FieldLayout({
                     <div className="flex items-center gap-1" key="label">
                         <label
                             htmlFor={id}
-                            className="flex items-center gap-0.5 font-semibold text-[#32373d] text-sm dark:text-foreground"
+                            className="dark:text-foreground flex items-center gap-0.5 text-sm font-semibold text-[#32373d]"
                             data-slot="field-label"
                         >
                             {label}

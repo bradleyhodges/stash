@@ -104,7 +104,7 @@ export function LegendEntry({
         <button
             type="button"
             aria-pressed={selected}
-            className={`${className} rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+            className={`${className} focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2`}
             onClick={onToggle}
         >
             {children}
@@ -133,7 +133,7 @@ export function LegendOverlay({
     return (
         <div
             style={style}
-            className={`flex select-none items-center gap-4 ${legendJustify}`}
+            className={`flex items-center gap-4 select-none ${legendJustify}`}
         >
             {seriesKeys.map((key) => {
                 const item = config[key];

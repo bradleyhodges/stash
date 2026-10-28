@@ -45,7 +45,7 @@ export function GoalsController({
             <Section>
                 <SectionHeader>{savingsHeading}</SectionHeader>
                 <SectionContent>
-                    <p className="font-semibold text-2xl tabular-nums">
+                    <p className="text-2xl font-semibold tabular-nums">
                         {plan.error
                             ? "Plan unavailable"
                             : !plan.data

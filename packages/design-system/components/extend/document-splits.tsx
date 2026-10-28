@@ -224,7 +224,7 @@ function PageThumbnail({
                 previewClassName="h-full aspect-auto"
                 className="size-full rounded-[inherit] border-0 bg-transparent"
             />
-            <span className="absolute right-1 bottom-1 rounded bg-background/95 px-1.5 py-0.5 font-semibold text-[10px] text-foreground shadow-xs ring-1 ring-border/80">
+            <span className="bg-background/95 text-foreground ring-border/80 absolute right-1 bottom-1 rounded px-1.5 py-0.5 text-[10px] font-semibold shadow-xs ring-1">
                 {pageNumber}
             </span>
         </button>
@@ -246,28 +246,28 @@ function SplitGroupCard({
     onSelectPage: (pageNumber: number) => void;
 }) {
     return (
-        <section className="w-full rounded-lg border bg-background">
+        <section className="bg-background w-full rounded-lg border">
             <div className="flex items-center justify-between gap-3 border-b p-3">
                 <div className="flex min-w-0 items-center gap-2">
                     <button
                         type="button"
                         aria-label={`Reorder ${group.title}`}
-                        className="inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
+                        className="text-muted-foreground hover:bg-muted inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md active:cursor-grabbing"
                         {...dragHandleProps}
                     >
                         <IconGripVertical className="size-4" />
                     </button>
                     <div className="min-w-0">
-                        <div className="truncate font-medium text-sm">
+                        <div className="truncate text-sm font-medium">
                             {group.title}
                         </div>
-                        <div className="mt-1 text-muted-foreground text-xs">
+                        <div className="text-muted-foreground mt-1 text-xs">
                             {createPageRangeLabel(group.pages)}
                         </div>
                     </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                    <div className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
+                    <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">
                         {group.pages.length}
                     </div>
                     <Button
@@ -308,7 +308,7 @@ function SplitGroupCard({
                         </DocumentScrollArea>
                     </SortableContext>
                 ) : (
-                    <div className="grid h-26 place-items-center rounded-lg bg-muted/35 text-muted-foreground text-xs">
+                    <div className="bg-muted/35 text-muted-foreground grid h-26 place-items-center rounded-lg text-xs">
                         Drop pages here
                     </div>
                 )}
@@ -424,8 +424,7 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(
                     (event.active.data.current?.groupId as
-                        | string
-                        | undefined) ?? null,
+                        string | undefined) ?? null,
                 );
                 setActiveSplitGroupWidth(
                     event.active.rect.current.initial?.width,
@@ -553,12 +552,12 @@ export function DocumentSplits({
     return (
         <aside
             className={cn(
-                "flex h-full min-h-0 flex-col bg-muted/20",
+                "bg-muted/20 flex h-full min-h-0 flex-col",
                 withFrameDivider && "border-t md:border-t-0 md:border-l",
                 className,
             )}
         >
-            <div className="flex min-h-12 items-center justify-end gap-3 border-b bg-background px-3">
+            <div className="bg-background flex min-h-12 items-center justify-end gap-3 border-b px-3">
                 <Button
                     type="button"
                     variant="outline"
@@ -624,7 +623,7 @@ export function DocumentSplits({
                         <div
                             className={cn(
                                 THUMBNAIL_SURFACE_CLASS_NAME,
-                                "shadow-black/10 shadow-lg",
+                                "shadow-lg shadow-black/10",
                             )}
                             style={{
                                 width: THUMBNAIL_WIDTH,

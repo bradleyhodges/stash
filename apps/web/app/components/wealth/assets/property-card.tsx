@@ -23,10 +23,10 @@ export function PropertyAssetCard({
         <Frame
             id={`${asset.kind}-${asset.id}`}
             tabIndex={-1}
-            className="@container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 target:ring-primary data-linked-record:ring-2 data-linked-record:ring-primary"
+            className="target:ring-primary data-linked-record:ring-primary @container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 data-linked-record:ring-2"
         >
             <FramePanel className="flex h-full flex-col overflow-hidden rounded-md p-0 shadow-none">
-                <div className="group/cover relative h-48 w-full overflow-hidden bg-muted sm:h-56">
+                <div className="group/cover bg-muted relative h-48 w-full overflow-hidden sm:h-56">
                     {asset.coverPhotoUrl ? (
                         <PropertyCoverImage
                             src={asset.coverPhotoUrl}
@@ -35,7 +35,7 @@ export function PropertyAssetCard({
                     ) : (
                         <div className="flex size-full items-center justify-center">
                             <IconHome
-                                className="size-24 text-muted-foreground opacity-10"
+                                className="text-muted-foreground size-24 opacity-10"
                                 aria-hidden="true"
                                 strokeWidth={1}
                             />
@@ -44,11 +44,11 @@ export function PropertyAssetCard({
 
                     <div className="absolute inset-0 z-10 bg-linear-to-t from-black/60 via-black/10" />
 
-                    <div className="absolute inset-0 z-20 flex flex-col items-start justify-end gap-0.5 p-5 text-shadow-lg text-white">
+                    <div className="absolute inset-0 z-20 flex flex-col items-start justify-end gap-0.5 p-5 text-white text-shadow-lg">
                         <div className="flex flex-row items-center gap-2">
                             <h3
                                 className={cn(
-                                    "wrap-break-word font-semibold text-[20px]!",
+                                    "text-[20px]! font-semibold wrap-break-word",
                                     font.figtree.className,
                                 )}
                             >

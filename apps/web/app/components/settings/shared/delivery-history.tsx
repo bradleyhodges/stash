@@ -69,13 +69,13 @@ export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
                                     {labels[row.status] ?? row.status}
                                 </span>
                                 {row.error_code && (
-                                    <p className="mt-1 text-kumo-subtle text-sm leading-5">
+                                    <p className="text-kumo-subtle mt-1 text-sm leading-5">
                                         {reasons[row.error_code] ??
                                             "Delivery needs attention."}
                                     </p>
                                 )}
                             </td>
-                            <td className="py-3 text-kumo-subtle text-sm">
+                            <td className="text-kumo-subtle py-3 text-sm">
                                 <Timestamp
                                     value={row.created_at}
                                     preset="dateTimeSeconds"
@@ -87,7 +87,7 @@ export function DeliveryHistory({ rows }: { rows: DeliveryRow[] }) {
             </table>
         </div>
     ) : (
-        <p className="py-6 text-kumo-subtle text-sm">
+        <p className="text-kumo-subtle py-6 text-sm">
             No notifications yet. Your delivery history will appear here.
         </p>
     );

@@ -42,7 +42,7 @@ export function TransactionBillLink({
             trigger={
                 <button
                     type="button"
-                    className="min-h-11 rounded text-left text-primary text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-300"
+                    className="text-primary focus-visible:ring-ring min-h-11 rounded text-left text-sm hover:underline focus-visible:ring-2 dark:text-blue-300"
                 >
                     Match future payments to a budget item
                 </button>

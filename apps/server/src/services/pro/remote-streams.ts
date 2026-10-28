@@ -4,7 +4,9 @@ import { lstat, open, unlink } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+
 import { z } from "zod";
+
 import { syncDirectory } from "../backups/private-files.js";
 import { cancelled, ProError } from "./errors.js";
 import type { RemoteBackup } from "./remote-contracts.js";
@@ -40,6 +42,7 @@ export function validateSignedUrl(
             expiry > now + age + 5000
         )
             throw new Error();
+
         return parsed;
     } catch {
         throw new ProError("invalid_response");
@@ -52,6 +55,7 @@ async function abortable<T>(
     signal: AbortSignal,
 ): Promise<T> {
     cancelled(signal);
+
     return new Promise<T>((resolve, reject) => {
         const abort = () => reject(new ProError("cancelled"));
         signal.addEventListener("abort", abort, { once: true });
@@ -70,6 +74,7 @@ async function send(
     const operation = Promise.resolve()
         .then(() => {
             cancelled(signal);
+
             return fetcher(url, {
                 ...init,
                 signal,
@@ -82,8 +87,10 @@ async function send(
                 void response.body?.cancel().catch(() => {});
                 throw new ProError("cancelled");
             }
+
             return response;
         });
+
     return abortable(operation, signal);
 }
 async function smallJson(
@@ -118,6 +125,7 @@ async function smallJson(
             if (total > 65536) throw new ProError("invalid_response");
             chunks.push(part.value);
         }
+
         return JSON.parse(
             new TextDecoder("utf-8", { fatal: true }).decode(
                 Buffer.concat(chunks),
@@ -135,11 +143,13 @@ async function smallJson(
 function counter(expected: { size: number; sha256: string }) {
     let size = 0;
     const hash = createHash("sha256");
+
     return new Transform({
         transform(chunk: Buffer, _encoding, done) {
             size += chunk.length;
             if (size > expected.size) {
                 done(new ProError("backup_invalid"));
+
                 return;
             }
             hash.update(chunk);
@@ -157,6 +167,7 @@ function counter(expected: { size: number; sha256: string }) {
 function deadline(signal: AbortSignal, timeoutMs: number) {
     const controller = new AbortController(),
         timer = setTimeout(() => controller.abort(), timeoutMs);
+
     return {
         signal: AbortSignal.any([signal, controller.signal]),
         timedOut: () => controller.signal.aborted,

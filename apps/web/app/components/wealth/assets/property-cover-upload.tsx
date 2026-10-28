@@ -26,7 +26,7 @@ export function PropertyCoverUploadButton({
                 <div
                     role="group"
                     aria-label="Cover photo upload"
-                    className="relative flex min-h-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-input border-dashed p-4 transition-colors has-disabled:pointer-events-none has-[input:focus]:border-ring has-disabled:opacity-50 has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50"
+                    className="border-input has-[input:focus]:border-ring has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50 relative flex min-h-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed p-4 transition-colors has-disabled:pointer-events-none has-disabled:opacity-50 has-[input:focus]:ring-[3px]"
                     data-dragging={isDragging || undefined}
                     onDragEnter={(event) => {
                         event.preventDefault();
@@ -62,11 +62,11 @@ export function PropertyCoverUploadButton({
                     <div className="flex flex-col items-center justify-center px-4 py-3 text-center">
                         <div
                             aria-hidden="true"
-                            className="mb-2 flex size-11 shrink-0 items-center justify-center rounded-full border bg-background"
+                            className="bg-background mb-2 flex size-11 shrink-0 items-center justify-center rounded-full border"
                         >
                             <ImageIcon className="size-4 opacity-60" />
                         </div>
-                        <p className="mb-1.5 font-medium text-sm">
+                        <p className="mb-1.5 text-sm font-medium">
                             Drop your image here
                         </p>
                         <p className="text-muted-foreground text-xs">
@@ -97,7 +97,7 @@ export function PropertyCoverUploadButton({
                                     className="size-4 shrink-0 opacity-60"
                                 />
                                 <div className="min-w-0">
-                                    <p className="truncate font-medium text-[13px]">
+                                    <p className="truncate text-[13px] font-medium">
                                         {file.name}
                                     </p>
                                 </div>
@@ -105,7 +105,7 @@ export function PropertyCoverUploadButton({
                             <Button
                                 type="button"
                                 aria-label="Remove file"
-                                className="-me-2 size-8 text-muted-foreground/80 hover:bg-transparent hover:text-foreground"
+                                className="text-muted-foreground/80 hover:text-foreground -me-2 size-8 hover:bg-transparent"
                                 onClick={() => onChange(null)}
                                 variant="ghost"
                             >

@@ -48,11 +48,11 @@ export function NetWorthChart({
                         <p className="text-kumo-subtle text-sm">
                             Latest complete snapshot
                         </p>
-                        <p className="mt-1 font-semibold text-3xl tabular-nums tracking-tight">
+                        <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
                             {last ? money(last.value) : "Not recorded"}
                         </p>
                         {last && (
-                            <p className="mt-1 text-kumo-subtle text-sm">
+                            <p className="text-kumo-subtle mt-1 text-sm">
                                 {dateLabel(last.date)}
                             </p>
                         )}
@@ -60,7 +60,7 @@ export function NetWorthChart({
                     <div
                         role="group"
                         aria-label="History period"
-                        className="flex rounded-lg border border-kumo-line bg-kumo-tint/40 p-1"
+                        className="border-kumo-line bg-kumo-tint/40 flex rounded-lg border p-1"
                     >
                         {(
                             [
@@ -75,7 +75,7 @@ export function NetWorthChart({
                                 aria-pressed={range === value}
                                 aria-controls={id}
                                 onClick={() => setRange(value)}
-                                className={`min-h-10 min-w-12 rounded-md px-3 text-sm transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-primary motion-safe:active:scale-[0.96] ${range === value ? "bg-background font-semibold text-primary shadow-sm dark:text-blue-300" : "text-kumo-subtle hover:text-foreground"}`}
+                                className={`focus-visible:outline-primary min-h-10 min-w-12 rounded-md px-3 text-sm transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 motion-safe:active:scale-[0.96] ${range === value ? "bg-background text-primary font-semibold shadow-sm dark:text-blue-300" : "text-kumo-subtle hover:text-foreground"}`}
                             >
                                 {label}
                             </button>
@@ -136,7 +136,7 @@ export function NetWorthChart({
                                         )
                                             return null;
                                         return (
-                                            <div className="rounded-lg border border-kumo-line bg-background p-3 text-sm shadow-md">
+                                            <div className="border-kumo-line bg-background rounded-lg border p-3 text-sm shadow-md">
                                                 <p className="text-kumo-subtle">
                                                     {dateLabel(point.date)}
                                                 </p>
@@ -159,21 +159,21 @@ export function NetWorthChart({
                             />
                         </>
                     ) : (
-                        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-kumo-line border-dashed bg-kumo-tint/20 px-6 text-center">
+                        <div className="border-kumo-line bg-kumo-tint/20 flex min-h-64 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 text-center">
                             <span className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950 dark:text-blue-300">
                                 <IconChartLine
                                     className="size-6"
                                     aria-hidden="true"
                                 />
                             </span>
-                            <p className="font-medium text-sm">
+                            <p className="text-sm font-medium">
                                 {history.length
                                     ? "Your first saved total"
                                     : range === "all"
                                       ? "Your history is starting"
                                       : "No snapshots in this period"}
                             </p>
-                            <p className="max-w-sm text-kumo-subtle text-sm leading-5">
+                            <p className="text-kumo-subtle max-w-sm text-sm leading-5">
                                 {range === "all"
                                     ? "Stash saves your net worth automatically each day. A trend will appear once there are two complete dates."
                                     : "Try a longer period to see more of your recorded history."}
@@ -217,7 +217,7 @@ function NetWorthChange({
     lastDate?: string;
 }) {
     return (
-        <div className="flex flex-wrap items-center gap-2 border-kumo-line border-t pt-4 text-sm">
+        <div className="border-kumo-line flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
             <ToneBadge tone={(change ?? 0) < 0 ? "amber" : "green"}>
                 {(change ?? 0) < 0 ? (
                     <IconTrendingDown className="size-3.5" aria-hidden="true" />

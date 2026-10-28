@@ -32,7 +32,7 @@ const Spinner = ({
         >
             <title>{ariaLabel || "Loading..."}</title>
 
-            <g className="origin-center animate-spinner-part">
+            <g className="animate-spinner-part origin-center">
                 <circle
                     cx="12"
                     cy="12"

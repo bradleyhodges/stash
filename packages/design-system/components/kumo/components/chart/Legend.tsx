@@ -41,7 +41,7 @@ export function LargeItem({
             </div>
             <div className="flex items-baseline gap-0.5">
                 <span
-                    className={cn("font-medium text-lg leading-none", {
+                    className={cn("text-lg leading-none font-medium", {
                         "opacity-50": inactive,
                     })}
                 >
@@ -78,7 +78,7 @@ export function SmallItem({ color, value, name, inactive }: LegendItemProps) {
                 {name}
             </span>
             <span
-                className={cn("font-medium text-xs", {
+                className={cn("text-xs font-medium", {
                     "opacity-50": inactive,
                 })}
             >

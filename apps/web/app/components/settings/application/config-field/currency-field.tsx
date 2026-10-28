@@ -31,7 +31,7 @@ export const CurrencyField = ({
     return (
         <SelectField
             {...common}
-            className="**:data-[slot='separator']:inline-block **:data-[slot='selected-item']:gap-2 dark:text-foreground"
+            className="dark:text-foreground **:data-[slot='selected-item']:gap-2 **:data-[slot='separator']:inline-block"
             value={String(value)}
             onValueChange={(next) => onChange(key, next)}
             required={required}

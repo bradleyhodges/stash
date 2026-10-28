@@ -111,7 +111,7 @@ export function BackupSettingsEditor({
                 onChange={change}
             />
             {stale && (
-                <div className="space-y-2 rounded-lg border border-kumo-line p-3">
+                <div className="border-kumo-line space-y-2 rounded-lg border p-3">
                     <p className="text-sm">
                         Backup settings have changed. Load the latest version
                         and review your draft before saving.
@@ -128,7 +128,7 @@ export function BackupSettingsEditor({
             {error && (
                 <p
                     role="alert"
-                    className="text-red-700 text-sm dark:text-red-400"
+                    className="text-sm text-red-700 dark:text-red-400"
                 >
                     {error}
                 </p>

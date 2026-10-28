@@ -19,6 +19,7 @@ export function createBackgroundServices(
         // close awaits this promise and reports failure; stop is intentionally synchronous.
         void monitorStopping.catch(() => {});
     };
+
     return {
         start() {
             jobs.start();
@@ -42,6 +43,7 @@ export function createBackgroundServices(
                         "Background services could not close",
                     );
             })();
+
             return closing;
         },
         async pause(context: { excludeRunId?: string; signal: AbortSignal }) {
@@ -57,6 +59,7 @@ export function createBackgroundServices(
                 releases.push(await monitor.pause({ signal: context.signal }));
                 releases.push(await pro.pause({ signal: context.signal }));
                 context.signal.throwIfAborted();
+
                 return resume;
             } catch (error) {
                 resume();

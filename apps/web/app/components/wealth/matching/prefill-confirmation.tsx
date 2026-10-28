@@ -76,7 +76,7 @@ export function BillPrefillConfirmation({
                 {count === 1 ? "payment" : "payments"}. Only checked values will
                 replace your current bill details.
             </p>
-            <div className="divide-y divide-kumo-line">
+            <div className="divide-kumo-line divide-y">
                 {fields
                     .filter((field) => prefill[field.key] != null)
                     .map((field) => (
@@ -96,7 +96,7 @@ export function BillPrefillConfirmation({
                             <div className="min-w-0 flex-1 space-y-2">
                                 <label
                                     htmlFor={`${id}-${field.key}`}
-                                    className="block cursor-pointer font-medium text-sm"
+                                    className="block cursor-pointer text-sm font-medium"
                                 >
                                     {field.label}
                                 </label>
@@ -105,7 +105,7 @@ export function BillPrefillConfirmation({
                                         <dt className="text-kumo-subtle text-xs">
                                             Current
                                         </dt>
-                                        <dd className="wrap-break-word mt-1 tabular-nums">
+                                        <dd className="mt-1 wrap-break-word tabular-nums">
                                             {field.current}
                                         </dd>
                                     </div>
@@ -113,7 +113,7 @@ export function BillPrefillConfirmation({
                                         <dt className="text-kumo-subtle text-xs">
                                             Suggested
                                         </dt>
-                                        <dd className="wrap-break-word mt-1 font-medium tabular-nums">
+                                        <dd className="mt-1 font-medium wrap-break-word tabular-nums">
                                             {field.suggested}
                                         </dd>
                                     </div>

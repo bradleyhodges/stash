@@ -53,7 +53,7 @@ export function RentalForm({
                 <span className="flex items-center gap-2">
                     <IconBuildingEstate
                         aria-hidden="true"
-                        className="size-5 shrink-0 text-kumo-subtle"
+                        className="text-kumo-subtle size-5 shrink-0"
                     />
                     <span className="truncate">
                         {rental ? `Edit ${rental.name}` : "Add rental income"}

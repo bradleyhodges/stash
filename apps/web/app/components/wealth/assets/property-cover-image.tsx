@@ -14,9 +14,9 @@ export function PropertyCoverImage({
 }) {
     const [failed, setFailed] = useState<string | null>(null);
     return (
-        <div className="relative h-48 w-full overflow-hidden bg-muted sm:h-56">
+        <div className="bg-muted relative h-48 w-full overflow-hidden sm:h-56">
             {failed === src ? (
-                <div className="flex h-full items-center justify-center gap-2 text-muted-foreground text-sm">
+                <div className="text-muted-foreground flex h-full items-center justify-center gap-2 text-sm">
                     <IconPhoto className="size-5" aria-hidden="true" /> Photo
                     unavailable
                 </div>

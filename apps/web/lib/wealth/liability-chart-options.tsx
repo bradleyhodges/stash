@@ -279,7 +279,7 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
         const Component = () => {
             return (
                 <div className="flex max-w-97.5 flex-col gap-1 whitespace-normal">
-                    <p className="-m-2 mb-0 truncate rounded-sm bg-kumo-tint px-2.5 py-2 font-bold leading-none">
+                    <p className="bg-kumo-tint -m-2 mb-0 truncate rounded-sm px-2.5 py-2 leading-none font-bold">
                         {loan.name}
                     </p>
 

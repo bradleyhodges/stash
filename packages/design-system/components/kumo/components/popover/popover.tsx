@@ -167,8 +167,8 @@ function PopoverContent({
             >
                 <PopoverBase.Popup
                     className={cn(
-                        "flex origin-(--transform-origin) flex-col rounded-lg bg-kumo-base px-4 py-3 text-kumo-default text-sm",
-                        "shadow-kumo-tip-shadow shadow-lg outline outline-kumo-fill",
+                        "bg-kumo-base text-kumo-default flex origin-(--transform-origin) flex-col rounded-lg px-4 py-3 text-sm",
+                        "shadow-kumo-tip-shadow outline-kumo-fill shadow-lg outline",
                         "transition-[transform,scale,opacity] duration-150",
                         "data-starting-style:scale-90 data-starting-style:opacity-0",
                         "data-ending-style:scale-90 data-ending-style:opacity-0",
@@ -208,7 +208,7 @@ export type PopoverTitleProps = BasePopoverTitleProps;
 function PopoverTitle({ className, ...props }: PopoverTitleProps) {
     return (
         <PopoverBase.Title
-            className={cn("m-0 font-medium text-base leading-6", className)}
+            className={cn("m-0 text-base leading-6 font-medium", className)}
             {...props}
         />
     );
@@ -230,7 +230,7 @@ function PopoverDescription({ className, ...props }: PopoverDescriptionProps) {
     return (
         <PopoverBase.Description
             className={cn(
-                "m-0 text-base text-kumo-subtle leading-6",
+                "text-kumo-subtle m-0 text-base leading-6",
                 className,
             )}
             {...props}

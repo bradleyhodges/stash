@@ -39,9 +39,9 @@ const dateString = (time: number) => new Date(time).toISOString().slice(0, 10);
 function validDate(date: string | null | undefined): date is string {
     return Boolean(
         date &&
-            /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-            Number.isFinite(timestamp(date)) &&
-            dateString(timestamp(date)) === date,
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        Number.isFinite(timestamp(date)) &&
+        dateString(timestamp(date)) === date,
     );
 }
 

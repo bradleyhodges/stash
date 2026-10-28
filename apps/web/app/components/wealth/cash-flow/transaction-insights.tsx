@@ -28,13 +28,13 @@ export function TransactionInsights({
 
     if (!cashFlowFilters.safeParse(filters).success)
         return (
-            <p className="flex items-center justify-center rounded-xl border border-kumo-line/60 bg-accent/30 px-8 py-12 text-kumo-subtle text-sm">
+            <p className="border-kumo-line/60 bg-accent/30 text-kumo-subtle flex items-center justify-center rounded-xl border px-8 py-12 text-sm">
                 <div className="flex flex-col items-center justify-center gap-1.5">
                     <IconBomb stroke={2} className="size-7 opacity-50" />
-                    <p className="font-semibold text-[14px]">
+                    <p className="text-[14px] font-semibold">
                         Whoa there, cowboy! That's a lot of data
                     </p>
-                    <p className="max-w-sm text-pretty text-center text-sm opacity-80">
+                    <p className="max-w-sm text-center text-sm text-pretty opacity-80">
                         Charts are available for selections of up to 365 days.
                         If you want the stats, you'll need to narrow your
                         search.

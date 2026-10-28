@@ -110,7 +110,7 @@ function PositionedToasts({ position }: { position: ToastPosition }) {
                         className={cn(
                             "rounded-lg motion-reduce:transition-none",
                             top &&
-                                "transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)+(var(--toast-index)*var(--peek))+(var(--shrink)*var(--height))))_scale(var(--scale))] data-starting-style:transform-[translateY(-150%)] [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:transform-[translateY(-150%)] top-0 bottom-auto origin-top [--offset-y:calc(var(--toast-offset-y)+calc(var(--toast-index)*var(--gap))+var(--toast-swipe-movement-y))] after:top-auto after:bottom-full",
+                                "top-0 bottom-auto origin-top transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)+(var(--toast-index)*var(--peek))+(var(--shrink)*var(--height))))_scale(var(--scale))] [--offset-y:calc(var(--toast-offset-y)+calc(var(--toast-index)*var(--gap))+var(--toast-swipe-movement-y))] after:top-auto after:bottom-full data-starting-style:transform-[translateY(-150%)] [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:transform-[translateY(-150%)]",
                         )}
                     >
                         <ToastContent className="px-3.5 py-3">
@@ -167,9 +167,9 @@ function AnchoredToasts() {
                                     toast={item}
                                     data-slot="toast-popup"
                                     className={cn(
-                                        "relative rounded-lg border bg-popover text-popover-foreground shadow-lg transition-[scale,opacity] data-ending-style:scale-98 data-starting-style:scale-98 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+                                        "bg-popover text-popover-foreground relative rounded-lg border shadow-lg transition-[scale,opacity] data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none",
                                         tooltipStyle &&
-                                            "rounded-md text-xs shadow-black/5 shadow-md",
+                                            "rounded-md text-xs shadow-md shadow-black/5",
                                     )}
                                 >
                                     <ToastContent

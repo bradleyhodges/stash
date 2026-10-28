@@ -29,7 +29,7 @@ export function JobHistoryPanel({
     return (
         <>
             <ConfigSubsectionHeader title="Run history" />
-            <p className="mb-4 text-kumo-subtle text-sm">
+            <p className="text-kumo-subtle mb-4 text-sm">
                 Latest 25 runs per page, retained for 90 days. Cancellation asks
                 active work to stop; completed changes and sent messages cannot
                 be undone.
@@ -65,7 +65,7 @@ export function JobHistoryPanel({
                     cancel={cancel}
                 />
             ) : (
-                <p className="py-6 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle py-6 text-sm">
                     {page > 1
                         ? "These older runs are no longer available."
                         : "No runs recorded yet."}

@@ -25,7 +25,7 @@ export function BudgetItemField({
                         Budget items could not be loaded.{" "}
                         <button
                             type="button"
-                            className="rounded underline focus-visible:outline-2 focus-visible:outline-ring"
+                            className="focus-visible:outline-ring rounded underline focus-visible:outline-2"
                             onClick={() => void plan.refetch()}
                         >
                             Try again

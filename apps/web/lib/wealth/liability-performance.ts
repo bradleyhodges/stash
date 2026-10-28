@@ -91,9 +91,9 @@ const timestamp = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const validDate = (date: string | null | undefined): date is string =>
     Boolean(
         date &&
-            /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-            Number.isFinite(timestamp(date)) &&
-            new Date(timestamp(date)).toISOString().slice(0, 10) === date,
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        Number.isFinite(timestamp(date)) &&
+        new Date(timestamp(date)).toISOString().slice(0, 10) === date,
     );
 
 /** Month anniversaries clamp to month-end instead of rolling into the following month. */

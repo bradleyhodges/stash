@@ -15,12 +15,7 @@ import type { DateRange } from "react-day-picker";
 import { formatCustomRange } from "@/lib/dateFormat";
 
 export type TimeRangePeriod =
-    | "day"
-    | "week"
-    | "month"
-    | "year"
-    | "all"
-    | "custom";
+    "day" | "week" | "month" | "year" | "all" | "custom";
 
 export interface TimeRangeValue {
     period: TimeRangePeriod;

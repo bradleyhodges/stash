@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { ProError } from "../../src/services/pro/errors.js";
 import { createProJobs } from "../../src/services/pro/jobs.js";
 import { createMetadataProvider } from "../../src/services/pro/metadata.js";
@@ -57,6 +58,7 @@ test("runtime metadata uses real OS values and explicit source and database evid
         isDocker: true,
         postgresVersion: async (value) => {
             seen = value;
+
             return "18.0";
         },
     })(signal);

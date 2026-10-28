@@ -34,15 +34,15 @@ export function LiabilitiesRow({
               ? `Bank balance last updated ${dateLabel(loan.bankObservedAt)}.${loan.bankFreshness === "stale" || loan.bankFreshness === "unavailable" ? " The bank feed may be out of date." : ""}`
               : "Linked bank balance. The last update time is not recorded.";
     return (
-        <div className="relative border-b border-b-kumo-line/60 last:border-0">
+        <div className="border-b-kumo-line/60 relative border-b last:border-0">
             <div
                 className={cn(
-                    "group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base text-body transition-colors xl:gap-6",
+                    "group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base transition-colors xl:gap-6",
                     styles.row,
                 )}
             >
                 <span className="space-1.5 flex min-w-0 flex-col">
-                    <span className="wrap-break-word font-medium">
+                    <span className="font-medium wrap-break-word">
                         {loan.name}
                     </span>
                     <span className="text-kumo-subtle text-sm xl:hidden">
@@ -60,7 +60,7 @@ export function LiabilitiesRow({
                                     <button
                                         type="button"
                                         aria-label={balanceStatus}
-                                        className="-my-2 inline-flex size-6 shrink-0 grow-0 cursor-help items-center justify-center rounded-full text-kumo-subtle transition-colors hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2"
+                                        className="text-kumo-subtle hover:bg-kumo-tint -my-2 inline-flex size-6 shrink-0 grow-0 cursor-help items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                                     >
                                         <IconLink
                                             stroke={2.5}
@@ -77,11 +77,11 @@ export function LiabilitiesRow({
                     )}
                 </span>
 
-                <span className="hidden text-kumo-subtle xl:block">
+                <span className="text-kumo-subtle hidden xl:block">
                     {percent(loan.interestRate, 2)} p.a.
                 </span>
 
-                <span className="hidden font-medium text-kumo-subtle xl:block">
+                <span className="text-kumo-subtle hidden font-medium xl:block">
                     {money(loan.minimumPayment, loan.currency)}
                     <span className="text-xs">
                         {" / "}
@@ -124,7 +124,7 @@ export function LiabilitiesRow({
                             </span>
                         </Link>
                     ) : (
-                        <span className="inline-flex items-center gap-1 text-ellipsis whitespace-nowrap text-kumo-subtle text-xstruncate">
+                        <span className="text-kumo-subtle text-xstruncate inline-flex items-center gap-1 text-ellipsis whitespace-nowrap">
                             No linked account
                         </span>
                     )}

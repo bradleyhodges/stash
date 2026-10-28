@@ -15,4 +15,6 @@ module.exports = {
     bracketSameLine: false,
     arrowParens: "always",
     endOfLine: "lf",
+    printWidth: 80,
+    singleAttributePerLine: false,
 };

@@ -3,12 +3,10 @@ import { randomBytes } from "node:crypto";
 import test from "node:test";
 
 process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
-const { StripeReadError } = await import(
-    "../../../../../../packages/database/stripe/client.ts"
-);
-const { syncStripe } = await import(
-    "../../../../../../packages/database/stripe/sync.ts"
-);
+const { StripeReadError } =
+    await import("../../../../../../packages/database/stripe/client.ts");
+const { syncStripe } =
+    await import("../../../../../../packages/database/stripe/sync.ts");
 
 const claim = {
     id: "connection",
@@ -21,6 +19,7 @@ const claim = {
 };
 function store() {
     const calls = [];
+
     return {
         calls,
         claim: async () => [claim],
@@ -48,6 +47,7 @@ test("checkpoint follows each page and resume cursor while total work stays boun
             list: async (_from, _until, cursor) => {
                 assert.equal(cursor, i === 0 ? null : "txn_1");
                 i++;
+
                 return {
                     rows: [{ id: `txn_${i}` }],
                     cursor: `txn_${i}`,
@@ -84,6 +84,7 @@ test("pending refresh happens after new page is durable, with only one old entry
         reader: () => ({
             transaction: async (id) => {
                 assert.equal(db.calls[0][0], "checkpoint");
+
                 return { id, status: "available" };
             },
             list: async () => ({

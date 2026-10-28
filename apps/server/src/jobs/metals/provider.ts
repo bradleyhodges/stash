@@ -84,6 +84,7 @@ async function boundedJson(
                 throw new GoldApiError("goldapi_invalid_response");
             chunks.push(value);
         }
+
         return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
     } catch {
         await reader.cancel().catch(() => undefined);
@@ -101,6 +102,7 @@ export function createGoldApiReader(
 ): ReadMetalPrice {
     if (!key?.trim() || key.length > 1024 || /[\r\n]/.test(key))
         throw new GoldApiError("goldapi_not_configured");
+
     return async (metal, currency, signal) => {
         if (
             !["XAU", "XAG", "XPT"].includes(metal) ||
@@ -148,6 +150,7 @@ export function createGoldApiReader(
                     Math.max(0.0001, data.price_per_unit.gram * 0.001)
             )
                 throw new GoldApiError("goldapi_invalid_response");
+
             return {
                 metal,
                 currency,

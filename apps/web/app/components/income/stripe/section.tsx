@@ -58,7 +58,7 @@ export function StripeSection({
                         </Notice>
                     )
                 ) : (
-                    <div className="divide-y divide-kumo-line">
+                    <div className="divide-kumo-line divide-y">
                         {state.stripeConnections.map((row) => (
                             <StripeConnectionRow
                                 key={row.id}
@@ -69,7 +69,7 @@ export function StripeSection({
                         ))}
                     </div>
                 )}
-                <p className="mt-4 text-kumo-subtle text-sm leading-5">
+                <p className="text-kumo-subtle mt-4 text-sm leading-5">
                     Stripe payouts are transfers, not additional income. Keep
                     bank payout deposits marked as transfers in your bank rules.
                     Stripe fees, refunds and gross receipts remain separate.

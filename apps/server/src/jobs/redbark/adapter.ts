@@ -1,10 +1,13 @@
 import "server-only";
+
 import { randomUUID } from "node:crypto";
+
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { redbarkCommand } from "@repo/database/redbark/commands";
 import { configuredFetch } from "@repo/network";
 import { RedbarkClient } from "@repo/redbark";
 import { z } from "zod";
+
 import type { JobDefinition } from "../types.js";
 import { ConsumerError } from "./model.ts";
 import { createStore } from "./store.ts";
@@ -16,6 +19,7 @@ const configuration = z.object({
         .url()
         .refine((value) => {
             const url = new URL(value);
+
             return (
                 url.origin === "https://api.redbark.com" &&
                 /^\/v2\/?$/.test(url.pathname) &&
@@ -50,6 +54,7 @@ export async function runRedbark(
         maxRetries: 0,
         fetch: configuredFetch,
     });
+
     return consume({
         client,
         store: createStore(randomUUID(), redbarkCommand),

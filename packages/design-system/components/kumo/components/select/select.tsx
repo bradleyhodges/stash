@@ -405,7 +405,7 @@ export function Select<T, Multiple extends boolean | undefined = false>({
     // hover/focus coupling that a native <label> (from Field) would cause.
     const showOptional = required === false;
     const selectLabelNode = label ? (
-        <SelectBase.Label className="m-0 select-none font-medium text-base text-kumo-default">
+        <SelectBase.Label className="text-kumo-default m-0 text-base font-medium select-none">
             <Label
                 showOptional={showOptional}
                 tooltip={hideLabel ? undefined : labelTooltip}
@@ -437,7 +437,7 @@ export function Select<T, Multiple extends boolean | undefined = false>({
                 ) : (
                     <SelectBase.Value
                         placeholder={placeholder}
-                        className="min-w-0 truncate data-placeholder:text-kumo-placeholder"
+                        className="data-placeholder:text-kumo-placeholder min-w-0 truncate"
                     >
                         {valueChildrenFn}
                     </SelectBase.Value>
@@ -459,8 +459,8 @@ export function Select<T, Multiple extends boolean | undefined = false>({
                     <SelectBase.Popup
                         className={cn(
                             "flex flex-col",
-                            "max-h-(--available-height) bg-kumo-base text-kumo-default",
-                            "rounded-lg shadow-lg ring ring-kumo-line",
+                            "bg-kumo-base text-kumo-default max-h-(--available-height)",
+                            "ring-kumo-line rounded-lg shadow-lg ring",
                             "min-w-[calc(var(--anchor-width)+3px)] py-1.5",
                         )}
                     >
@@ -580,7 +580,7 @@ function Option<T>({ children, value, disabled, className }: OptionProps<T>) {
             disabled={disabled}
             className={cn(
                 "group mx-1.5 flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-base outline-none",
-                "focus-visible:z-50 focus-visible:ring-2 focus-visible:ring-kumo-brand focus-visible:ring-inset",
+                "focus-visible:ring-kumo-brand focus-visible:z-50 focus-visible:ring-2 focus-visible:ring-inset",
                 "data-highlighted:bg-kumo-tint",
                 "data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50",
                 className,
@@ -656,7 +656,7 @@ const GroupLabel = Object.assign(
         <SelectBase.GroupLabel
             ref={ref}
             className={cn(
-                "px-3.5 py-1.5 font-semibold text-kumo-subtle text-sm",
+                "text-kumo-subtle px-3.5 py-1.5 text-sm font-semibold",
                 className,
             )}
         >
@@ -687,7 +687,7 @@ const Separator = Object.assign(
     ({ className, ref }: SeparatorProps & { ref?: Ref<HTMLDivElement> }) => (
         <SelectBase.Separator
             ref={ref}
-            className={cn("-mx-1 my-1 h-px bg-kumo-hairline", className)}
+            className={cn("bg-kumo-hairline -mx-1 my-1 h-px", className)}
         />
     ),
     { displayName: "Select.Separator" },

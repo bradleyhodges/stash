@@ -133,7 +133,7 @@ function ChartTooltipContent({
     return (
         <div
             className={cn(
-                "grid min-w-32 items-start gap-1.5 border border-border/50 px-2.5 py-1.5 text-xs shadow-xl",
+                "border-border/50 grid min-w-32 items-start gap-1.5 border px-2.5 py-1.5 text-xs shadow-xl",
                 roundnessMap[roundness],
                 variantMap[variant],
                 className,
@@ -169,7 +169,7 @@ function ChartTooltipContent({
                         <div
                             key={key}
                             className={cn(
-                                "flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground",
+                                "[&>svg]:text-muted-foreground flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5",
                                 indicator === "dot" && "items-center",
                                 selected != null &&
                                     selected !== item.dataKey &&
@@ -232,7 +232,7 @@ function ChartTooltipContent({
                                             </span>
                                         </div>
                                         {item.value != null && (
-                                            <span className="font-medium font-mono text-foreground tabular-nums">
+                                            <span className="text-foreground font-mono font-medium tabular-nums">
                                                 {typeof item.value === "number"
                                                     ? item.value.toLocaleString()
                                                     : String(item.value)}

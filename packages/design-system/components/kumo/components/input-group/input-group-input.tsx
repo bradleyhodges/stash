@@ -80,19 +80,19 @@ export const Input = Object.assign(
                     isIndividual
                         ? [
                               // Own border replaces the container's shared ring
-                              "relative border border-kumo-line ring-0",
+                              "border-kumo-line relative border ring-0",
                               // Inherit border-radius only on outer edges; inner edges are flat
                               "first:rounded-l-[inherit] last:rounded-r-[inherit]",
                               // Collapse double borders between adjacent elements
                               "not-first:border-l-0",
                               // Hovered element renders above idle siblings to show full border
-                              "hover:z-1 hover:border-kumo-line",
+                              "hover:border-kumo-line hover:z-1",
                               // Focused element renders above hovered siblings for focus indicator
-                              "focus:z-2 focus:border-kumo-line focus:outline focus:-outline-offset-1",
+                              "focus:border-kumo-line focus:z-2 focus:outline focus:-outline-offset-1",
                           ].join(" ")
                         : // Container mode: kill all focus indicators — the container handles them
                           // z-[1] lifts the input above the invisible label overlay so cursor/selection work
-                          "relative z-1 shadow-none outline-none ring-0! focus:outline-none focus:ring-0!",
+                          "relative z-1 shadow-none ring-0! outline-none focus:ring-0! focus:outline-none",
                     props.className,
                 )}
             />

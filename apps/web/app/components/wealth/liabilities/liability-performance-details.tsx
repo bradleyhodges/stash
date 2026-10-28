@@ -131,7 +131,7 @@ function RateScenarios({ loan }: { loan: LoanPerformance }) {
                                     scenario.payoffDate,
                                 )}
                             </td>
-                            <td className="wrap-break-word py-2 tabular-nums">
+                            <td className="py-2 wrap-break-word tabular-nums">
                                 {money(scenario.futureInterest, loan.currency)}
                             </td>
                         </tr>
@@ -230,11 +230,11 @@ export function LiabilityPerformanceDetails({
             </p> */}
 
             <details className="group w-full">
-                <summary className="ml-auto w-fit cursor-pointer rounded-sm text-kumo-subtle/60 text-xs underline decoration-[#f5f5f5] underline-offset-4 transition-colors hover:text-kumo-subtle focus-visible:outline-2 focus-visible:outline-offset-4">
+                <summary className="text-kumo-subtle/60 hover:text-kumo-subtle ml-auto w-fit cursor-pointer rounded-sm text-xs underline decoration-[#f5f5f5] underline-offset-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
                     Loan estimates and assumptions
                 </summary>
 
-                <div className="mt-3 space-y-4 rounded-lg border border-kumo-line p-4">
+                <div className="border-kumo-line mt-3 space-y-4 rounded-lg border p-4">
                     <p className="text-kumo-subtle text-xs leading-5">
                         Calculated {dateLabel(asOf)}. The baseline holds each
                         current rate constant and uses dated repayments at the
@@ -253,7 +253,7 @@ export function LiabilityPerformanceDetails({
                         <section
                             key={loan.id}
                             aria-label={`${loan.name} estimate`}
-                            className="space-y-2 border-kumo-line border-t pt-3"
+                            className="border-kumo-line space-y-2 border-t pt-3"
                         >
                             <h3 className="font-medium">{loan.name}</h3>
                             <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-xs sm:grid-cols-3">
@@ -354,7 +354,7 @@ export function LiabilityPerformanceDetails({
                                 </p>
                             )}
                             {loan.issues.length > 0 && (
-                                <ul className="list-disc space-y-1 ps-4 text-kumo-subtle text-xs">
+                                <ul className="text-kumo-subtle list-disc space-y-1 ps-4 text-xs">
                                     {loan.issues.map((issue) => (
                                         <li key={issue}>{issue}</li>
                                     ))}

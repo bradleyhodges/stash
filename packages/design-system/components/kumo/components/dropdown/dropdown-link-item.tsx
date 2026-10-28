@@ -37,8 +37,8 @@ const DropdownMenuLinkItem = ({
         <DropdownMenuPrimitive.LinkItem
             ref={ref}
             className={cn(
-                "relative flex cursor-default select-none items-center rounded-md px-2 py-1.5 text-base outline-hidden",
-                "focus:text-kumo-default focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand data-disabled:pointer-events-none data-highlighted:bg-kumo-overlay data-disabled:opacity-50",
+                "relative flex cursor-default items-center rounded-md px-2 py-1.5 text-base outline-hidden select-none",
+                "focus:text-kumo-default focus:ring-kumo-focus/50 focus-visible:ring-kumo-brand data-highlighted:bg-kumo-overlay focus-visible:ring-2 data-disabled:pointer-events-none data-disabled:opacity-50",
                 "text-inherit no-underline",
                 inset && "pl-8",
                 dropdownVariants({ variant }),

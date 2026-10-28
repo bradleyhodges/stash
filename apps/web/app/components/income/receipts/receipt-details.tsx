@@ -22,7 +22,7 @@ export function ReceiptDetails({
     return (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(250px,0.8fr)]">
             <div className="min-w-0 space-y-3">
-                <p className="wrap-break-word font-medium">
+                <p className="font-medium wrap-break-word">
                     {row.description || "Receipt details"}
                 </p>
                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -43,7 +43,7 @@ export function ReceiptDetails({
                             <dt className="text-kumo-subtle">
                                 Stripe customer
                             </dt>
-                            <dd className="mt-1 break-all font-mono">
+                            <dd className="mt-1 font-mono break-all">
                                 {row.customerId}
                             </dd>
                         </div>
@@ -52,14 +52,14 @@ export function ReceiptDetails({
                         <dt className="text-kumo-subtle">
                             Transaction reference
                         </dt>
-                        <dd className="mt-1 break-all font-mono">
+                        <dd className="mt-1 font-mono break-all">
                             {row.source.transactionId}
                         </dd>
                     </div>
                 </dl>
                 {Object.keys(row.metadata).length > 0 && (
                     <Collapsible>
-                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left text-kumo-link text-sm">
+                        <CollapsibleTrigger className="text-kumo-link min-h-10 w-full cursor-pointer text-left text-sm">
                             Payment metadata
                         </CollapsibleTrigger>
                         <CollapsibleContent keepMounted>
@@ -70,7 +70,7 @@ export function ReceiptDetails({
                                             key={key}
                                             className="grid grid-cols-2 gap-3"
                                         >
-                                            <dt className="wrap-break-word text-kumo-subtle">
+                                            <dt className="text-kumo-subtle wrap-break-word">
                                                 {key}
                                             </dt>
                                             <dd className="wrap-break-word">
@@ -84,7 +84,7 @@ export function ReceiptDetails({
                     </Collapsible>
                 )}
             </div>
-            <div className="space-y-3 border-kumo-line lg:border-l lg:pl-5">
+            <div className="border-kumo-line space-y-3 lg:border-l lg:pl-5">
                 <h3 className="font-medium">Connect this payment</h3>
                 <p className="text-kumo-subtle text-sm leading-5">
                     {row.classification === "ambiguous"

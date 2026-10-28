@@ -20,7 +20,7 @@ import { LotsScenario } from "./scenario";
 export function LotsSection() {
     return (
         <Collapsible className="border-kumo-line border-t pt-5">
-            <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left font-medium text-sm focus-visible:outline-2 focus-visible:outline-primary">
+            <CollapsibleTrigger className="focus-visible:outline-primary min-h-10 w-full cursor-pointer text-left text-sm font-medium focus-visible:outline-2">
                 Explore realised gains with a FIFO scenario
             </CollapsibleTrigger>
             <CollapsibleContent keepMounted>

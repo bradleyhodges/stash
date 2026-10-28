@@ -50,11 +50,11 @@ export function LoanProjectionPreferences() {
             />
             <p
                 role="status"
-                className="flex flex-row items-center gap-1 text-kumo-subtle text-sm"
+                className="text-kumo-subtle flex flex-row items-center gap-1 text-sm"
             >
                 {pending ? (
                     <>
-                        <Spinner className="size-3 text-kumo-subtle" />
+                        <Spinner className="text-kumo-subtle size-3" />
                         <span>Saving…</span>
                     </>
                 ) : saved ? (
@@ -64,7 +64,7 @@ export function LoanProjectionPreferences() {
                 )}
             </p>
             {error && (
-                <p role="alert" className="mt-2 text-destructive text-sm">
+                <p role="alert" className="text-destructive mt-2 text-sm">
                     {error}
                 </p>
             )}

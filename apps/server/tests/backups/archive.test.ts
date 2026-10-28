@@ -17,7 +17,9 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 import { createGzip } from "node:zlib";
+
 import { type Header, pack } from "tar-stream";
+
 import {
     type BackupManifest,
     createArchive,
@@ -41,6 +43,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     await mkdir(storage);
     const databaseDump = join(directory, "database.dump");
     await writeFile(databaseDump, "PGDMP-test-fixture");
+
     return {
         directory,
         storage,
@@ -264,21 +267,25 @@ test("archive creation and extraction preserve existing destinations", async (t)
     assert.deepEqual(await readdir(f.stagingDirectory), ["keep"]);
 });
 
-test("creation fails closed for links and leaves no incomplete archive", {
-    skip: process.platform === "win32",
-}, async (t) => {
-    const f = await fixture(t);
-    await symlink(f.databaseDump, join(f.storage, "linked"));
-    await assert.rejects(
-        createArchive({
-            ...f,
-            manifest,
-            directories: [{ path: f.storage, prefix: "storage" }],
-        }),
-        /regular|link/,
-    );
-    await assert.rejects(stat(f.destination), { code: "ENOENT" });
-});
+test(
+    "creation fails closed for links and leaves no incomplete archive",
+    {
+        skip: process.platform === "win32",
+    },
+    async (t) => {
+        const f = await fixture(t);
+        await symlink(f.databaseDump, join(f.storage, "linked"));
+        await assert.rejects(
+            createArchive({
+                ...f,
+                manifest,
+                directories: [{ path: f.storage, prefix: "storage" }],
+            }),
+            /regular|link/,
+        );
+        await assert.rejects(stat(f.destination), { code: "ENOENT" });
+    },
+);
 
 test("cancelled and over-limit creation removes partial output", async (t) => {
     const f = await fixture(t);
@@ -347,6 +354,7 @@ test("cancellation stops traversal through empty directories immediately", async
         "opendir",
         async (...args: Parameters<typeof original>) => {
             if (++opened === 3) controller.abort();
+
             return original(...args);
         },
     );

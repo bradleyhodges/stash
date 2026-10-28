@@ -53,7 +53,7 @@ export function ToastProvider({
                 <div
                     key={item.id}
                     role={item.type === "error" ? "alert" : "status"}
-                    className="pointer-events-auto rounded-lg border bg-popover px-3 py-2 text-popover-foreground text-sm shadow-lg"
+                    className="bg-popover text-popover-foreground pointer-events-auto rounded-lg border px-3 py-2 text-sm shadow-lg"
                 >
                     {item.title}
                 </div>

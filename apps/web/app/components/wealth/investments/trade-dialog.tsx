@@ -31,7 +31,7 @@ export function TradeDialog({
                 <span className="flex items-center gap-2">
                     <IconArrowsExchange
                         aria-hidden="true"
-                        className="size-5 text-kumo-subtle"
+                        className="text-kumo-subtle size-5"
                     />
                     Record trade
                 </span>

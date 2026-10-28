@@ -180,11 +180,7 @@ const BRUSH_FILLER_OPACITY = 0; // selected-range wash — evil-brush draws none
 
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type LineAnimationType =
-    | "none"
-    | "left-to-right"
-    | "right-to-left"
-    | "center-out"
-    | "edges-in";
+    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 export type CurveType =
     | "linear"
     | "smooth"

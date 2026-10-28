@@ -1,8 +1,10 @@
 import "server-only";
+
 import { validHolidayLocation } from "@repo/database/instance-config/location";
 import { DomainError } from "@repo/database/query";
 import { inTransaction, type Transaction } from "@repo/database/transaction";
 import { z } from "zod";
+
 import { hashPassword } from "./crypto";
 
 const inputSchema = z.object({

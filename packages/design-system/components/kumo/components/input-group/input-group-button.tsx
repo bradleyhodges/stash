@@ -174,7 +174,7 @@ export const Button = Object.assign(
                     // Individual mode: each button owns its own border and focus indicator
                     options.isIndividual && [
                         // Own border replaces the container's shared ring; force full height
-                        "relative h-full! rounded-none border border-kumo-line ring-0",
+                        "border-kumo-line relative h-full! rounded-none border ring-0",
                         // Inherit border-radius only on outer edges; inner edges are flat
                         "first:rounded-l-[inherit] last:rounded-r-[inherit]",
                         // Collapse double borders between adjacent elements
@@ -182,9 +182,9 @@ export const Button = Object.assign(
                         // Hovered element renders above idle siblings to show full border
                         "hover:z-1",
                         // Focused element renders above hovered siblings for focus indicator
-                        "focus:z-2 focus:border-kumo-line focus:outline focus:-outline-offset-1",
+                        "focus:border-kumo-line focus:z-2 focus:outline focus:-outline-offset-1",
                         // Suppress the base Button's focus ring so only our outline shows
-                        "focus-visible:ring-2 focus-visible:ring-kumo-focus",
+                        "focus-visible:ring-kumo-focus focus-visible:ring-2",
                         // Match the group's disabled visual treatment
                         "disabled:bg-kumo-overlay disabled:text-kumo-inactive!",
                     ],

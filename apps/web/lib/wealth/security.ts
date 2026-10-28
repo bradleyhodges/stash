@@ -31,9 +31,8 @@ export async function validConfiguredWealthOrigin(
 ): Promise<boolean> {
     let configured: string;
     try {
-        const { getInstanceConfig } = await import(
-            "@repo/database/instance-config"
-        );
+        const { getInstanceConfig } =
+            await import("@repo/database/instance-config");
         const instance = await getInstanceConfig();
         configured =
             instance.instance_url ||

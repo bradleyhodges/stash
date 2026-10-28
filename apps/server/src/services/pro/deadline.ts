@@ -16,6 +16,7 @@ export async function withDeadline<T>(
         return await Promise.race([
             Promise.resolve().then(() => {
                 cancelled(controller.signal);
+
                 return task(controller.signal);
             }),
             new Promise<never>((_resolve, reject) => {

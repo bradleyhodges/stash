@@ -14,7 +14,7 @@ export function GoalFunding({
     const allocation = plan.allocations.find((a) => a.goalId === goal.id);
     const account = plan.accounts.find((a) => a.id === allocation?.accountId);
     return (
-        <div className="flex items-start justify-between gap-3 border-kumo-line border-t pt-4 text-sm">
+        <div className="border-kumo-line flex items-start justify-between gap-3 border-t pt-4 text-sm">
             <div>
                 <p className="font-medium">
                     {!allocation
@@ -25,7 +25,7 @@ export function GoalFunding({
                             ? "Contribution needs review"
                             : `${money(allocation.monthlyAmount)} planned each month`}
                 </p>
-                <p className="mt-1 text-kumo-subtle leading-5">
+                <p className="text-kumo-subtle mt-1 leading-5">
                     {allocation ? (
                         <>
                             {account ? (

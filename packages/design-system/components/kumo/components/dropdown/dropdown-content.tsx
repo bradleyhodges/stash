@@ -33,8 +33,8 @@ const DropdownMenuContent = ({
             >
                 <DropdownMenuPrimitive.Popup
                     className={cn(
-                        "overflow-hidden bg-kumo-control text-kumo-default",
-                        "rounded-lg shadow-lg ring ring-kumo-line",
+                        "bg-kumo-control text-kumo-default overflow-hidden",
+                        "ring-kumo-line rounded-lg shadow-lg ring",
                         "min-w-36 p-1.5",
                         "data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in",
                         "data-[side=bottom]:slide-in-from-top-2",

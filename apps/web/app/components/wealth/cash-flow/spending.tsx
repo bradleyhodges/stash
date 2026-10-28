@@ -15,8 +15,8 @@ import { FlowList } from "./details";
 export function FlowSpending({ flow }: { flow: CashFlow }) {
     return (
         <div className="min-w-0">
-            <h3 className="font-medium text-sm">What you spent on</h3>
-            <p className="mt-1 text-kumo-subtle text-sm">
+            <h3 className="text-sm font-medium">What you spent on</h3>
+            <p className="text-kumo-subtle mt-1 text-sm">
                 Largest categories · bank and reviewed labels
             </p>
             {flow.outflow > 0 ? (
@@ -48,7 +48,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                                     <span className="shrink-0 font-medium tabular-nums">
                                         {money(row.amount)}
                                     </span>
-                                    <span className="w-10 shrink-0 text-right text-kumo-subtle tabular-nums">
+                                    <span className="text-kumo-subtle w-10 shrink-0 text-right tabular-nums">
                                         {(row.amount / flow.outflow) * 100 < 1
                                             ? "<1"
                                             : Math.round(
@@ -63,7 +63,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                     </ol>
                     {flow.categories.length > 6 && (
                         <Collapsible className="mt-4 text-sm">
-                            <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
+                            <CollapsibleTrigger className="text-kumo-subtle focus-visible:outline-primary min-h-10 w-full cursor-pointer rounded text-left focus-visible:outline-2">
                                 View all {flow.categories.length} categories
                             </CollapsibleTrigger>
                             <CollapsibleContent keepMounted>
@@ -78,7 +78,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                     )}
                 </>
             ) : (
-                <p className="py-16 text-center text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle py-16 text-center text-sm">
                     No spending in this selection.
                 </p>
             )}

@@ -250,7 +250,7 @@ function ProRataHoursFields({
     if (employmentType === "full") return null;
     return (
         <div className="flex flex-col items-start justify-end gap-1">
-            <span className="flex flex-row items-center gap-0.5 font-semibold text-[#32373d] text-sm">
+            <span className="flex flex-row items-center gap-0.5 text-sm font-semibold text-[#32373d]">
                 Pro-rata / part-time hours
                 {!["part"].includes(employmentType) && (
                     <Badge variant="secondary" className="text-gray-500">
@@ -262,7 +262,7 @@ function ProRataHoursFields({
             <FormGrid
                 className={cn(
                     "flex! w-fit grow-0 flex-row items-center gap-1",
-                    "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+                    "peer border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 z-5 h-9.25! min-w-0 rounded-md border bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-3 md:text-sm",
                 )}
             >
                 <NumberField
@@ -312,7 +312,7 @@ function ProRataHoursFields({
                     <option value="day">days</option>
                 </SelectField>
 
-                <span className="px-2 font-semibold text-kumo-subtle text-sm">
+                <span className="text-kumo-subtle px-2 text-sm font-semibold">
                     per
                 </span>
 
@@ -349,7 +349,7 @@ function ProRataHoursFields({
             {proRataCasualFigure &&
                 proRataCasualUnit &&
                 proRataCasualPeriod && (
-                    <span className="mt-0.5 text-kumo-subtle text-xs">
+                    <span className="text-kumo-subtle mt-0.5 text-xs">
                         You work {proRataCasualFigure} {proRataCasualUnit}
                         {proRataCasualFigure === 1 ? "" : "s"} per{" "}
                         {proRataCasualPeriod}

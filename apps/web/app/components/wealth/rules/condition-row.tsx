@@ -59,7 +59,7 @@ export function ConditionRow({
             data-condition-row={row.id}
             data-group-start={startsGroup || undefined}
             className={cn(
-                "relative flex items-center gap-1 border-kumo-line border-x bg-kumo-tint/30 px-1 py-1.5 sm:gap-2 sm:px-2",
+                "border-kumo-line bg-kumo-tint/30 relative flex items-center gap-1 border-x px-1 py-1.5 sm:gap-2 sm:px-2",
                 startsGroup && "rounded-t-lg border-t pt-2",
                 endsGroup && "rounded-b-lg border-b pb-2",
                 startsGroup && index > 0 && "mt-3",
@@ -73,13 +73,13 @@ export function ConditionRow({
                 size="icon-sm"
                 aria-label={`Move condition ${index + 1}`}
                 disabled={count === 1}
-                className="shrink-0 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing"
+                className="text-kumo-subtle shrink-0 cursor-grab touch-none active:cursor-grabbing"
             >
                 <IconGripVertical aria-hidden="true" />
             </Button>
             <div className="w-18 shrink-0">
                 {index === 0 ? (
-                    <span className="block px-2 font-semibold text-kumo-subtle text-xs">
+                    <span className="text-kumo-subtle block px-2 text-xs font-semibold">
                         WHEN
                     </span>
                 ) : (
@@ -90,7 +90,7 @@ export function ConditionRow({
                         onValueChange={(join) =>
                             onChange({ join: join === "OR" ? "OR" : "AND" })
                         }
-                        className="h-10! min-h-10! px-2! font-semibold text-xs!"
+                        className="h-10! min-h-10! px-2! text-xs! font-semibold"
                     >
                         <option value="AND">AND</option>
                         <option value="OR">OR</option>
@@ -98,7 +98,7 @@ export function ConditionRow({
                 )}
             </div>
             <div className="min-w-0 flex-1">
-                <InputGroup className="h-11 bg-background">
+                <InputGroup className="bg-background h-11">
                     <InputGroupInput
                         ref={binding.ref}
                         aria-invalid={binding.error ? true : undefined}

@@ -1,5 +1,6 @@
 import { open, realpath } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve } from "node:path";
+
 import type { FastifyReply } from "fastify";
 
 const types: Record<string, string> = {
@@ -37,6 +38,7 @@ export async function maintenanceStatic(
         const info = await file.stat();
         if (!info.isFile()) {
             await file.close();
+
             return reply.code(404).send();
         }
         reply
@@ -45,11 +47,14 @@ export async function maintenanceStatic(
             .type(types[extname(target)] ?? "application/octet-stream");
         if (method === "HEAD") {
             await file.close();
+
             return reply.send();
         }
+
         return reply.send(file.createReadStream());
     } catch {
         await file?.close().catch(() => {});
+
         return reply.code(404).send();
     }
 }

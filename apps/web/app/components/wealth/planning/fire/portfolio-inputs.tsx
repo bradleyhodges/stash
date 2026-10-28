@@ -39,7 +39,7 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
                 />
             ) : (
                 <div className="space-y-1.5">
-                    <p className="font-medium text-sm">
+                    <p className="text-sm font-medium">
                         Tracked AUD investable assets
                     </p>
                     <p className="py-2 font-semibold tabular-nums">

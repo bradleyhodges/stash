@@ -19,8 +19,7 @@ interface State {
     rotated: boolean;
 }
 type Action =
-    | { page: ApplicationLogPage }
-    | { status: State["status"]; message: string };
+    { page: ApplicationLogPage } | { status: State["status"]; message: string };
 
 function update(state: State, action: Action): State {
     if (!("page" in action))

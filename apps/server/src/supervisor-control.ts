@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { EventEmitter } from "node:events";
+
 import { MaintenanceError, type WebControl } from "./maintenance.js";
 
 interface Channel extends EventEmitter {
@@ -61,6 +62,7 @@ export function createSupervisorControl(
             return Promise.reject(new MaintenanceError("unavailable"));
         if (signal.aborted)
             return Promise.reject(new MaintenanceError("cancelled"));
+
         return new Promise<void>((resolve, reject) => {
             const id = randomUUID();
             const abort = () => finish(new MaintenanceError("cancelled"));
@@ -90,6 +92,7 @@ export function createSupervisorControl(
             }
         });
     }
+
     return {
         supported,
         pause: (token, signal) => request("pause", token, signal),

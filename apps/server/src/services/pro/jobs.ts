@@ -26,6 +26,7 @@ export function createProJobs(service: ProJobService): JobDefinition[] {
             async run({ signal }): Promise<JobResult> {
                 try {
                     await task(signal);
+
                     return {
                         status: "completed",
                         counts: { processed: 1, succeeded: 1 },
@@ -42,6 +43,7 @@ export function createProJobs(service: ProJobService): JobDefinition[] {
                             counts: { deferred: 1 },
                             errorCode: "provider_unavailable",
                         };
+
                     return {
                         status: "failed",
                         counts: { failed: 1 },
@@ -51,6 +53,7 @@ export function createProJobs(service: ProJobService): JobDefinition[] {
             },
         };
     }
+
     return [
         define(
             "pro-entitlements",

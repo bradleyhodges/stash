@@ -6,11 +6,7 @@ import type * as echarts from "echarts/core";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type DotVariant =
-    | "none"
-    | "default"
-    | "border"
-    | "colored-border"
-    | "ping";
+    "none" | "default" | "border" | "colored-border" | "ping";
 
 // Dot marker paint — structurally assignable to BOTH the series-level and the
 // per-datum itemStyle (the per-datum variant forbids callback color paints, so

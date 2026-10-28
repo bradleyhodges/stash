@@ -21,7 +21,7 @@ export function Workspace({
     return (
         <div
             className={cn(
-                "relative mx-auto w-full min-w-0 max-w-360 space-y-6 px-4 py-6 sm:px-7 lg:py-12 lg:pb-32",
+                "relative mx-auto w-full max-w-360 min-w-0 space-y-6 px-4 py-6 sm:px-7 lg:py-12 lg:pb-32",
                 refined && styles.refined,
                 className,
             )}
@@ -30,7 +30,7 @@ export function Workspace({
             {title && (
                 <header className="flex flex-wrap items-center justify-between gap-4 lg:mb-10">
                     <div className="max-w-2xl">
-                        <h1 className="flex items-center gap-2.5 font-bold text-2xl leading-tight tracking-tight">
+                        <h1 className="flex items-center gap-2.5 text-2xl leading-tight font-bold tracking-tight">
                             {icon && (
                                 <span className="flex size-6 items-center justify-center">
                                     {icon}
@@ -40,7 +40,7 @@ export function Workspace({
                         </h1>
 
                         {description && (
-                            <p className="mt-1 text-pretty text-base text-kumo-subtle leading-5">
+                            <p className="text-kumo-subtle mt-1 text-base leading-5 text-pretty">
                                 {description}
                             </p>
                         )}

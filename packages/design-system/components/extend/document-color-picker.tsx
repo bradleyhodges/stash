@@ -129,11 +129,10 @@ function Checkerboard({
         />
     );
 }
-interface DraftInputProps
-    extends Omit<
-        React.InputHTMLAttributes<HTMLInputElement>,
-        "value" | "onChange"
-    > {
+interface DraftInputProps extends Omit<
+    React.InputHTMLAttributes<HTMLInputElement>,
+    "value" | "onChange"
+> {
     value: string;
     onCommitText: (text: string) => void;
     onStep?: (direction: 1 | -1, big: boolean) => void;
@@ -270,14 +269,14 @@ function ChannelGroup({
                     ))}
                     <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-1/3 w-px bg-input dark:bg-white/8"
+                        className="bg-input pointer-events-none absolute inset-y-0 left-1/3 w-px dark:bg-white/8"
                     />
                     <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-2/3 w-px bg-input dark:bg-white/8"
+                        className="bg-input pointer-events-none absolute inset-y-0 left-2/3 w-px dark:bg-white/8"
                     />
                 </div>
-                <div className="mt-1 grid h-4 grid-cols-3 items-center text-center font-medium text-muted-foreground text-xs">
+                <div className="text-muted-foreground mt-1 grid h-4 grid-cols-3 items-center text-center text-xs font-medium">
                     {channels.map((channel) => (
                         <span key={channel.key}>{channel.label}</span>
                     ))}
@@ -924,7 +923,7 @@ function InlineColorPopoverContent({
                 <InlinePopover.Popup
                     {...props}
                     className={cn(
-                        "rounded-xl border bg-popover text-popover-foreground shadow-md outline-none",
+                        "bg-popover text-popover-foreground rounded-xl border shadow-md outline-none",
                         className,
                         "p-3.5",
                     )}
@@ -949,8 +948,7 @@ type ColorPickerTriggerPopoverProps = {
     className: string | undefined;
     onTriggerMouseDown: React.MouseEventHandler<HTMLButtonElement> | undefined;
     onTriggerPointerDown:
-        | React.PointerEventHandler<HTMLButtonElement>
-        | undefined;
+        React.PointerEventHandler<HTMLButtonElement> | undefined;
     currentColor: string;
     triggerGroupRef: React.RefObject<HTMLDivElement | null>;
     cssColor: string;
@@ -1016,7 +1014,7 @@ function ColorPickerTriggerPopover({
                             <IconComponent className="size-4" />
                             <span
                                 aria-hidden="true"
-                                className="absolute right-1 bottom-1 h-1 w-4 rounded-full border border-background"
+                                className="border-background absolute right-1 bottom-1 h-1 w-4 rounded-full border"
                                 style={{ backgroundColor: currentColor }}
                             />
                         </>
@@ -1068,7 +1066,7 @@ function ColorPickerTriggerPopover({
                     </PopoverTrigger>
                     <DraftInput
                         aria-label={`${label} value`}
-                        className="h-full w-full min-w-0 grow border-0 bg-transparent px-[calc(--spacing(2.5)-1px)] text-base tabular-nums outline-none [transition:background-color_5000000s_ease-in-out_0s] placeholder:text-muted-foreground/72 focus:border-0 focus:ring-0"
+                        className="placeholder:text-muted-foreground/72 h-full w-full min-w-0 grow border-0 bg-transparent px-[calc(--spacing(2.5)-1px)] text-base tabular-nums outline-none [transition:background-color_5000000s_ease-in-out_0s] focus:border-0 focus:ring-0"
                         copyValue={() => cssColor}
                         disabled={disabled}
                         value={formatColorValue(format, parts)}
@@ -1273,7 +1271,7 @@ function ColorPickerControls({
                     >
                         <DraftInput
                             aria-label="Color value"
-                            className="h-full min-w-0 flex-1 rounded-[inherit] border-0 bg-transparent px-2 py-0 text-center text-sm tabular-nums leading-none outline-none focus:border-0 focus:ring-0"
+                            className="h-full min-w-0 flex-1 rounded-[inherit] border-0 bg-transparent px-2 py-0 text-center text-sm leading-none tabular-nums outline-none focus:border-0 focus:ring-0"
                             copyValue={() => cssColor}
                             value={formatColorValue(format, parts)}
                             onCommitText={commitText}

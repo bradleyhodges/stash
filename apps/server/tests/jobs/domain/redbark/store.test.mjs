@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { createStore } from "../../../../src/jobs/redbark/store.ts";
 
 test("ambiguous database transport failures are never retried as upstream failures", async () => {
@@ -12,6 +13,7 @@ test("ambiguous database transport failures are never retried as upstream failur
         (error) => {
             assert.equal(error.code, "database_operation_failed");
             assert.doesNotMatch(error.message, /sensitive/);
+
             return true;
         },
     );

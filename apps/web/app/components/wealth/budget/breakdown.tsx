@@ -169,7 +169,7 @@ export function BudgetBreakdown({
                                     </dt>
                                     <dd className="shrink-0 text-right font-medium tabular-nums">
                                         {money(row.amount)}
-                                        <span className="ml-2 font-normal text-kumo-subtle">
+                                        <span className="text-kumo-subtle ml-2 font-normal">
                                             {Math.round(
                                                 (row.amount / total) * 100,
                                             )}
@@ -181,7 +181,7 @@ export function BudgetBreakdown({
                         </dl>
                     </div>
                 ) : (
-                    <p className="py-8 text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle py-8 text-sm">
                         Your spending categories and savings destinations will
                         appear here as you build your plan.
                     </p>

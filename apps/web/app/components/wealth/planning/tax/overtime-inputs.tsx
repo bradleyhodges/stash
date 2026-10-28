@@ -18,7 +18,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
         <div className="space-y-5">
             {input.overtime.map((row, index) => (
                 <fieldset key={row.id} className="space-y-4">
-                    <legend className="mb-3 font-medium text-sm">
+                    <legend className="mb-3 text-sm font-medium">
                         Overtime {index + 1}
                     </legend>
                     <FormGrid>

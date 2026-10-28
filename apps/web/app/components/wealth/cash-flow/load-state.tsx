@@ -16,16 +16,16 @@ export function FlowLoadState({
         >
             <div
                 aria-hidden="true"
-                className="grid grid-cols-3 gap-6 border-kumo-line border-b pb-6"
+                className="border-kumo-line grid grid-cols-3 gap-6 border-b pb-6"
             >
                 {[1, 2, 3].map((key) => (
                     <div key={key} className="space-y-3">
-                        <div className="h-3 w-16 rounded bg-kumo-tint" />
-                        <div className="h-7 w-24 max-w-full rounded bg-kumo-tint" />
+                        <div className="bg-kumo-tint h-3 w-16 rounded" />
+                        <div className="bg-kumo-tint h-7 w-24 max-w-full rounded" />
                     </div>
                 ))}
             </div>
-            <div className="flex h-64 items-center justify-center rounded-xl bg-kumo-tint/30 text-kumo-subtle text-sm">
+            <div className="bg-kumo-tint/30 text-kumo-subtle flex h-64 items-center justify-center rounded-xl text-sm">
                 Loading cash flow…
             </div>
         </div>

@@ -7,9 +7,8 @@ const catalogue = vi.hoisted(() => vi.fn());
 vi.mock("@repo/database/transactions/categories", () => ({
     readTransactionCategories: catalogue,
 }));
-const { renderCategoryIcon, readBudgetCategoryIcons } = await import(
-    "./budget-category-icons"
-);
+const { renderCategoryIcon, readBudgetCategoryIcons } =
+    await import("./budget-category-icons");
 
 describe("budget category icons", () => {
     it.each([

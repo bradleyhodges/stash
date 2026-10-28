@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+
 import {
     createGoldApiReader,
     GoldApiError,
@@ -22,6 +23,7 @@ test("reads the requested pair with a fixed host and preserves the quote context
         assert.equal(init.redirect, "error");
         assert.equal(init.headers["x-access-token"], key);
         assert.ok(init.signal instanceof AbortSignal);
+
         return Response.json(payload);
     });
     const result = await read("XAU", "AUD", signal());
@@ -96,6 +98,7 @@ for (const [name, changes] of [
         let calls = 0;
         const read = createGoldApiReader(key, async () => {
             calls++;
+
             return Response.json(quote("XAU", changes));
         });
         await assert.rejects(
@@ -109,6 +112,7 @@ test("invalid pair cannot change the path or forward credentials", async () => {
     let calls = 0;
     const read = createGoldApiReader(key, async () => {
         calls++;
+
         return Response.json(quote());
     });
     for (const pair of [
@@ -143,12 +147,14 @@ test("provider errors expose only safe codes and never retry", async () => {
         let calls = 0;
         const read = createGoldApiReader(key, async () => {
             calls++;
+
             return new Response(`Provider message with ${key}`, { status });
         });
         await assert.rejects(read("XAU", "AUD", signal()), (error) => {
             assert.ok(code(expected)(error));
             assert.equal(String(error), `Error: ${expected}`);
             assert.equal(JSON.stringify(error).includes(key), false);
+
             return true;
         });
         assert.equal(calls, 1);
@@ -162,6 +168,7 @@ test("network failures discard raw error messages", async () => {
     await assert.rejects(read("XAU", "AUD", signal()), (error) => {
         assert.equal(String(error), "Error: goldapi_unavailable");
         assert.equal(error.cause, undefined);
+
         return true;
     });
 });
@@ -211,6 +218,7 @@ test("an already cancelled run spends no provider request", async () => {
     let calls = 0;
     const read = createGoldApiReader(key, async () => {
         calls++;
+
         return Response.json(quote());
     });
     await assert.rejects(

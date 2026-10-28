@@ -5,7 +5,7 @@
         local("Alliance No.1 ExtraBold Italic"),
         local("AllianceNo.1-ExtraBoldItalic"),
         url("AllianceNo1-ExtraBoldItalic.eot?#iefix")
-        format("embedded-opentype"),
+            format("embedded-opentype"),
         url("AllianceNo1-ExtraBoldItalic.woff2") format("woff2"),
         url("AllianceNo1-ExtraBoldItalic.woff") format("woff"),
         url("AllianceNo1-ExtraBoldItalic.ttf") format("truetype");
@@ -342,7 +342,7 @@
         local("Alliance No.2 ExtraBold Italic"),
         local("AllianceNo.2-ExtraBoldItalic"),
         url("AllianceNo2-ExtraBoldItalic.eot?#iefix")
-        format("embedded-opentype"),
+            format("embedded-opentype"),
         url("AllianceNo2-ExtraBoldItalic.woff2") format("woff2"),
         url("AllianceNo2-ExtraBoldItalic.woff") format("woff"),
         url("AllianceNo2-ExtraBoldItalic.ttf") format("truetype");

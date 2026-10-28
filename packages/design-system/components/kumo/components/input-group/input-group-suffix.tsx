@@ -29,7 +29,7 @@ export const Suffix = Object.assign(
                 ref={ref}
                 data-slot="input-group-suffix"
                 className={cn(
-                    "pointer-events-none flex min-w-0 grow select-none items-center text-kumo-subtle",
+                    "text-kumo-subtle pointer-events-none flex min-w-0 grow items-center select-none",
                     tokens.fontSize,
                     tokens.suffixPad,
                     className,

@@ -113,6 +113,7 @@ export function createLifecycle(
             };
             try {
                 await waitUnlessAborted(attempt, signal);
+
                 return resume;
             } catch (error) {
                 resume();
@@ -141,6 +142,7 @@ export function createLifecycle(
                     clearTimeout(timeout);
                 }
             })();
+
             return closing;
         },
     };

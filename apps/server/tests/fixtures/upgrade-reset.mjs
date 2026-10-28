@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { connect } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { readConfig } from "../../src/config.ts";
 import { buildServer } from "../../src/server.ts";
 

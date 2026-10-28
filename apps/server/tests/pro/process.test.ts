@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
 import { ProError } from "../../src/services/pro/errors.js";
 import { createProService } from "../../src/services/pro/service.js";
 
@@ -80,6 +81,7 @@ test("a killed process leaves recoverable activation proof and excludes competin
             assert.equal(sent.credential, before.pending.credential);
             assert.equal(sent.activationProof, before.pending.activationProof);
             assert.equal(sent.fingerprint, before.identity.fingerprint);
+
             return new Response(
                 JSON.stringify({
                     apiVersion: "1",

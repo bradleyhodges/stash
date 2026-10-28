@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { createMaintenance, MaintenanceError } from "../src/maintenance.js";
 
 function fixture(
@@ -21,18 +22,21 @@ function fixture(
         },
         pauseJobs: async () => {
             events.push("jobs:pause");
+
             return () => {
                 events.push("jobs:resume");
             };
         },
         pauseLifecycle: async () => {
             events.push("lifecycle:pause");
+
             return () => {
                 events.push("lifecycle:resume");
             };
         },
         pauseProxy: async () => {
             events.push("proxy:pause");
+
             return () => {
                 events.push("proxy:resume");
             };
@@ -45,6 +49,7 @@ function fixture(
         resumeMs: 200,
         ...overrides,
     });
+
     return { controller, events };
 }
 
@@ -56,6 +61,7 @@ test("snapshot gates admissions and drains active handlers before stopping web a
         async () => {
             captured = true;
             events.push("capture");
+
             return 42;
         },
         new AbortController().signal,

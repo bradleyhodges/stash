@@ -30,10 +30,10 @@ export const AboutReleases = () => {
 
     if (isPending || versionQuery.isPending)
         return (
-            <div className="flex min-h-42 w-full items-center justify-center rounded-xl border border-gray-300/20 bg-accent/50">
+            <div className="bg-accent/50 flex min-h-42 w-full items-center justify-center rounded-xl border border-gray-300/20">
                 <p role="status" className="flex flex-col items-center gap-3">
                     <Spinner className="size-6 text-gray-500" weight={2} />
-                    <span className="font-medium text-gray-500 text-sm">
+                    <span className="text-sm font-medium text-gray-500">
                         Fetching releases…
                     </span>
                 </p>
@@ -45,10 +45,10 @@ export const AboutReleases = () => {
             <div className="flex min-h-42 w-full items-center justify-center rounded-xl border border-red-500/20 bg-red-600/10">
                 <p role="alert" className="flex flex-col items-center gap-3">
                     <IconX className="size-6 text-red-500" />
-                    <span className="font-medium text-red-800 text-sm">
+                    <span className="text-sm font-medium text-red-800">
                         Failed to fetch releases
                     </span>
-                    <span className="text-red-800/80 text-xs">
+                    <span className="text-xs text-red-800/80">
                         {error?.message}
                     </span>
                 </p>
@@ -60,11 +60,11 @@ export const AboutReleases = () => {
             {data?.map((release) => (
                 <div
                     key={release.id}
-                    className="flex w-full flex-col space-y-3 rounded-md bg-gray-100 px-4 py-2 text-gray-900 ring-1 ring-gray-300/80 sm:flex-row sm:space-x-3 sm:space-y-0 dark:bg-gray-800 dark:text-gray-300 dark:shadow-md dark:ring-gray-700"
+                    className="flex w-full flex-col space-y-3 rounded-md bg-gray-100 px-4 py-2 text-gray-900 ring-1 ring-gray-300/80 sm:flex-row sm:space-y-0 sm:space-x-3 dark:bg-gray-800 dark:text-gray-300 dark:shadow-md dark:ring-gray-700"
                 >
                     <div className="flex w-full items-center justify-center space-x-2 truncate sm:justify-start">
-                        <span className="flex flex-row items-center truncate font-semibold text-lg">
-                            <span className="mr-2 w-24 shrink-0 whitespace-nowrap font-normal text-xs">
+                        <span className="flex flex-row items-center truncate text-lg font-semibold">
+                            <span className="mr-2 w-24 shrink-0 text-xs font-normal whitespace-nowrap">
                                 {dayjs(release.created_at).fromNow()}
                             </span>
                             Release {release.tag_name}

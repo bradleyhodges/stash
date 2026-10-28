@@ -464,7 +464,7 @@ function CsvSearchPopover({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 text-muted-foreground text-xs">
+                        <div className="text-muted-foreground min-w-0 text-xs">
                             <div className="truncate">
                                 {searchResults.length ? (
                                     <>
@@ -726,7 +726,7 @@ export function CsvViewer({ className, data, search = false }: CsvViewerProps) {
     return (
         <div
             className={cn(
-                "flex h-140 w-full flex-col overflow-hidden bg-background",
+                "bg-background flex h-140 w-full flex-col overflow-hidden",
                 className,
             )}
         >
@@ -857,7 +857,7 @@ function CsvViewerToolbar({
     searchContent: React.ReactNode;
 }) {
     return (
-        <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-b bg-background px-3 py-2">
+        <div className="bg-background flex min-h-12 flex-wrap items-center justify-end gap-2 border-b px-3 py-2">
             <TooltipProvider>
                 <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
                     <div className="flex flex-none items-center gap-1">
@@ -968,16 +968,16 @@ function CsvPreviewGrid({
 }) {
     if (parsed.error)
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-destructive text-sm">
+            <div className="text-destructive flex h-full items-center justify-center px-4 text-center text-sm">
                 {parsed.error}
             </div>
         );
     if (parsed.rows.length === 0)
         return (
-            <div className="grid h-full place-items-center bg-muted/30 p-4">
-                <div className="max-w-md rounded-lg border bg-background p-4 text-center text-sm shadow-xs">
+            <div className="bg-muted/30 grid h-full place-items-center p-4">
+                <div className="bg-background max-w-md rounded-lg border p-4 text-center text-sm shadow-xs">
                     <p className="font-medium">Upload a CSV to preview</p>
-                    <p className="mt-1 text-muted-foreground">
+                    <p className="text-muted-foreground mt-1">
                         Pass delimited text with the <code>data</code> prop or
                         upload a CSV file.
                     </p>
@@ -999,14 +999,14 @@ function CsvPreviewGrid({
         return (
             <div
                 role="alert"
-                className="grid h-full place-items-center bg-background p-4 text-destructive text-sm"
+                className="bg-background text-destructive grid h-full place-items-center p-4 text-sm"
             >
                 {gridLoadError}
             </div>
         );
     if (!glide)
         return (
-            <div className="grid h-full place-items-center bg-background">
+            <div className="bg-background grid h-full place-items-center">
                 <InlineSpinner className="size-4" />
             </div>
         );

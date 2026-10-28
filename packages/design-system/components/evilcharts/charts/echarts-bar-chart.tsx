@@ -194,11 +194,7 @@ export type BarVariant =
 export type StackType = "default" | "stacked" | "percent";
 export type BarLayout = "vertical" | "horizontal";
 export type BarAnimationType =
-    | "none"
-    | "left-to-right"
-    | "right-to-left"
-    | "center-out"
-    | "edges-in";
+    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
 // TooltipVariant, TooltipRoundness, LegendVariant, and ChartConfig now live in
 // the shared @/registry/ui/echarts/* modules and are imported + re-exported at
 // the top of this file.

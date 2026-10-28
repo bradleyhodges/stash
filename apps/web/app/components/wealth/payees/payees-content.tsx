@@ -100,17 +100,17 @@ function PayeeList({
     payees: NonNullable<ReturnType<typeof usePayees>["data"]>["payees"];
 }) {
     return (
-        <ul className="divide-y divide-kumo-line">
+        <ul className="divide-kumo-line divide-y">
             {payees.map((payee) => (
                 <li
                     key={payee.id}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5"
                 >
                     <div className="min-w-0 flex-1 basis-48">
-                        <p className="wrap-break-word font-medium">
+                        <p className="font-medium wrap-break-word">
                             {payee.name}
                         </p>
-                        <p className="mt-1 text-kumo-subtle text-sm">
+                        <p className="text-kumo-subtle mt-1 text-sm">
                             {payee.budgetItemCount}{" "}
                             {payee.budgetItemCount === 1
                                 ? "budget item"

@@ -421,7 +421,7 @@ function DocxPageNumberControl({
         [onPageChange, pageCount],
     );
     return (
-        <div className="flex items-center whitespace-nowrap text-primary text-sm">
+        <div className="text-primary flex items-center text-sm whitespace-nowrap">
             <span>Page</span>
             {isEditing ? (
                 <Input
@@ -524,7 +524,7 @@ function DocxToolbar({
         ? ZOOM_OPTIONS
         : [...ZOOM_OPTIONS, roundedZoom].sort((left, right) => left - right);
     return (
-        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2">
+        <div className="bg-background flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <TooltipProvider>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <ToolbarTooltip label="Toggle thumbnails">
@@ -844,10 +844,10 @@ function DocxThumbnailSidebarList({
         >
             {isLoadingDocument ? (
                 <div className="p-4">
-                    <div className="mx-auto h-28 w-20 overflow-hidden rounded-md bg-background shadow-xs">
-                        <div className="h-full animate-pulse bg-muted" />
+                    <div className="bg-background mx-auto h-28 w-20 overflow-hidden rounded-md shadow-xs">
+                        <div className="bg-muted h-full animate-pulse" />
                     </div>
-                    <div className="mx-auto mt-3 h-3 w-10 rounded-full bg-muted" />
+                    <div className="bg-muted mx-auto mt-3 h-3 w-10 rounded-full" />
                 </div>
             ) : visibleThumbnails.length ? (
                 <div
@@ -867,7 +867,7 @@ function DocxThumbnailSidebarList({
                                 ref={virtualizer.measureElement}
                                 data-index={virtualRow.index}
                                 className={cn(
-                                    "contain-[layout] absolute top-0 right-3 left-3 pb-3",
+                                    "absolute top-0 right-3 left-3 pb-3 contain-[layout]",
                                     thumbnail.pageNumber === activePage &&
                                         "z-10",
                                 )}
@@ -894,7 +894,7 @@ function DocxThumbnailSidebarList({
                                         thumbnail.pageNumber
                                     }
                                     className={cn(
-                                        "flex h-auto w-full cursor-default select-none flex-col items-center gap-2 rounded-md p-2 text-xs outline-none transition-shadow hover:bg-sidebar-accent",
+                                        "hover:bg-sidebar-accent flex h-auto w-full cursor-default flex-col items-center gap-2 rounded-md p-2 text-xs transition-shadow outline-none select-none",
                                         thumbnail.pageNumber === activePage &&
                                             "bg-sidebar-accent text-foreground",
                                         thumbnail.pageNumber !== activePage &&
@@ -1253,7 +1253,7 @@ function DocxViewerContent({
     return (
         <div
             className={cn(
-                "flex h-160 min-h-0 flex-col overflow-hidden bg-background",
+                "bg-background flex h-160 min-h-0 flex-col overflow-hidden",
                 className,
             )}
         >
@@ -1291,7 +1291,7 @@ function DocxViewerContent({
             ) : null}
             <div
                 ref={viewerShellRef}
-                className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
+                className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden"
             >
                 <DocumentViewerThumbnailSidebar
                     inline={sidebarInline}
@@ -1423,15 +1423,15 @@ function DocxViewerDocumentSurface({
         >
             {!url && !activeUploadedDocxFile ? (
                 <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                    <div className="max-w-md rounded-lg border bg-background p-4 text-sm shadow-xs">
+                    <div className="bg-background max-w-md rounded-lg border p-4 text-sm shadow-xs">
                         <div className="font-medium">
                             Upload a Word document to preview
                         </div>
-                        <div className="mt-1 text-muted-foreground">
+                        <div className="text-muted-foreground mt-1">
                             Pass a DOCX URL with the <code>src</code> prop or
                             upload a file.
                         </div>
-                        <div className="mt-1 text-muted-foreground">
+                        <div className="text-muted-foreground mt-1">
                             Legacy <code>.doc</code> support is limited and
                             experimental; convert to DOCX for best fidelity.
                         </div>
@@ -1449,11 +1449,11 @@ function DocxViewerDocumentSurface({
                 </div>
             ) : loadError ? (
                 <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                    <div className="max-w-md rounded-lg border bg-background p-4 text-destructive text-sm shadow-xs">
+                    <div className="bg-background text-destructive max-w-md rounded-lg border p-4 text-sm shadow-xs">
                         <div className="font-medium">
                             Unable to display DOCX
                         </div>
-                        <div className="mt-1 text-muted-foreground">
+                        <div className="text-muted-foreground mt-1">
                             {loadError}
                         </div>
                     </div>

@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+
 import { sanitizeJobResult } from "@repo/database/jobs/result";
 import type {
     JobClaim,
     JobCompletion,
     JobStore,
 } from "@repo/database/jobs/types";
+
 import { waitUnlessAborted } from "../lib/abort.js";
 import type { JobDefinition } from "./types.js";
 
@@ -167,6 +169,7 @@ export function createJobRuntime({
             .finally(() => {
                 ticking = undefined;
             });
+
         return ticking;
     }
     function schedule() {
@@ -181,6 +184,7 @@ export function createJobRuntime({
         clearTimeout(timer);
         for (const work of active.values()) work.abort();
     }
+
     return {
         tick,
         start() {
@@ -213,6 +217,7 @@ export function createJobRuntime({
                     ),
                     signal,
                 );
+
                 return resume;
             } catch (error) {
                 resume();
@@ -227,6 +232,7 @@ export function createJobRuntime({
                     [...active.values()].map((work) => work.done),
                 );
             })();
+
             return closing;
         },
     };

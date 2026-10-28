@@ -22,7 +22,7 @@ export function PlanningCheck({
             <Checkbox
                 id={id}
                 aria-label={label}
-                className="mt-1 size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-primary"
+                className="focus-visible:outline-primary mt-1 size-4 shrink-0 focus-visible:outline-2"
                 checked={checked}
                 disabled={disabled}
                 onCheckedChange={(checked) => onChange(checked)}

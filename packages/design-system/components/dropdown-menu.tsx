@@ -43,7 +43,7 @@ export const DropdownMenuCheckboxItem = ({
     return (
         <BaseDropdownMenuCheckboxItem
             className={cn(
-                "min-h-6 cursor-pointer px-3 py-1.5 font-medium text-base transition-all", // hover:bg-primary/10 hover:text-primary data-highlighted:bg-primary/10 data-highlighted:text-primary
+                "min-h-6 cursor-pointer px-3 py-1.5 text-base font-medium transition-all", // hover:bg-primary/10 hover:text-primary data-highlighted:bg-primary/10 data-highlighted:text-primary
                 className,
             )}
             {...props}

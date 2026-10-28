@@ -13,10 +13,7 @@ import type * as React from "react";
 export type PdfEditorMode = "view" | "annotate" | "sign" | "forms" | "redact";
 
 export type PdfEditorLeftPanel =
-    | "thumbnails"
-    | "outline"
-    | "attachments"
-    | "pages";
+    "thumbnails" | "outline" | "attachments" | "pages";
 
 export type PdfEditorRightPanel =
     | "properties"

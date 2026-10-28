@@ -10,7 +10,7 @@ export const Greeting = () => {
     return (
         <h1
             className={cn(
-                "mb-2 text-center font-bold text-[24px]! text-gray-800 lg:text-left dark:text-white/90",
+                "mb-2 text-center text-[24px]! font-bold text-gray-800 lg:text-left dark:text-white/90",
                 font.figtree.className,
             )}
         >

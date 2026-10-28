@@ -47,7 +47,7 @@ export const CheckboxField = ({
                 >
                     <div
                         className={cn(
-                            "pointer-events-none absolute -inset-px z-10 size-5 select-none rounded-sm bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] peer-[aria-invalid=true]:opacity-100",
+                            "pointer-events-none absolute -inset-px z-10 size-5 rounded-sm bg-red-600/80 opacity-0 backdrop-blur-sm transition-[opacity,background-color] select-none peer-[aria-invalid=true]:opacity-100",
                             fieldState.invalid && "opacity-100",
                         )}
                         aria-hidden={true}

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { chmod, lstat, mkdir, open, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+
 import lockfile from "proper-lockfile";
 
 /** Restrict each service-owned directory and reject symbolic-link replacements. */
@@ -50,6 +51,7 @@ export async function readPrivateJson(path: string): Promise<unknown | null> {
             }
             if (length > 32_768)
                 throw new Error("Backup metadata limit exceeded");
+
             return JSON.parse(buffer.subarray(0, length).toString("utf8"));
         } finally {
             await file.close();
@@ -150,5 +152,6 @@ export async function withBackupLock<T>(
         }
     }
     if (!outcome.ok) throw outcome.error;
+
     return outcome.value;
 }

@@ -93,10 +93,10 @@ export function RuleConditionEditor({
             className="flex min-w-0 flex-col gap-2"
             aria-describedby={`${id}-help`}
         >
-            <legend className="mb-2 w-full font-medium text-sm">
+            <legend className="mb-2 w-full text-sm font-medium">
                 <span className="flex items-center justify-between gap-2">
                     <span>Merchant or description contains</span>
-                    <span className="font-normal text-kumo-subtle text-xs">
+                    <span className="text-kumo-subtle text-xs font-normal">
                         {rows.length} / {MAX_RULE_CONDITIONS}
                     </span>
                 </span>
@@ -149,11 +149,11 @@ export function RuleConditionEditor({
                     " Drag phrases to regroup them; AND/OR joins stay in place. On a handle, press Space, then use arrow keys to move and Space to drop."}
             </p>
             {rows.length > 1 && (
-                <div className="rounded-lg border border-kumo-line bg-kumo-tint/30 px-3 py-2 text-xs leading-5">
+                <div className="border-kumo-line bg-kumo-tint/30 rounded-lg border px-3 py-2 text-xs leading-5">
                     <span className="font-medium">Matches: </span>
                     <output
                         aria-label="Rule expression"
-                        className="wrap-break-word text-kumo-subtle"
+                        className="text-kumo-subtle wrap-break-word"
                     >
                         {groups
                             .map((group) => {

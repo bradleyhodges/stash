@@ -48,13 +48,13 @@ export function SettingsForm({
     return (
         <>
             <Workspace className="py-6 lg:py-12 lg:pb-12">
-                <h1 className="flex items-center gap-2.5 font-bold text-2xl leading-tight tracking-tight">
+                <h1 className="flex items-center gap-2.5 text-2xl leading-tight font-bold tracking-tight">
                     Application settings
                 </h1>
             </Workspace>
 
             <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
-                <div className="relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border">
+                <div className="before:bg-border relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px">
                     <div className="mx-auto w-full max-w-360 px-4 sm:px-7">
                         <ViewTabsList
                             label="Application settings"
@@ -97,7 +97,7 @@ export function SettingsForm({
                     </TabsContent>
 
                     {feedback.error && (
-                        <p role="alert" className="text-red-600 text-sm">
+                        <p role="alert" className="text-sm text-red-600">
                             {feedback.error}
                         </p>
                     )}

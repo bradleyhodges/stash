@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+
 import { build } from "esbuild";
 
 test("compiled Pro service activates and reloads durable status under plain Node", async (t) => {

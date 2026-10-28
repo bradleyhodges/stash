@@ -57,9 +57,11 @@ export function trustProxyFromEnv(
         if (bits === undefined) proxies.addAddress(address, type);
         else proxies.addSubnet(address, bits, type);
     }
+
     return (address) => {
         const peer = unmapped(address);
         const family = isIP(peer);
+
         return !!family && proxies.check(peer, family === 6 ? "ipv6" : "ipv4");
     };
 }
@@ -82,6 +84,7 @@ export function requestHost(
         return forwarded.split(",").pop()?.trim();
     }
     const host = req.headers.host;
+
     return typeof host === "string" ? host : undefined;
 }
 
@@ -109,6 +112,7 @@ export function isTrustedOrigin(
 ): boolean {
     if (host && (origin === `http://${host}` || origin === `https://${host}`))
         return true;
+
     return origins.includes(origin);
 }
 
@@ -130,6 +134,7 @@ export function isCrossSiteCookieWrite(
     if (typeof origin === "string")
         return !isTrustedOrigin(origin, request.host, origins);
     const site = request.headers["sec-fetch-site"];
+
     return (
         typeof site === "string" && site !== "same-origin" && site !== "none"
     );

@@ -6,6 +6,7 @@ import {
 } from "@repo/database/instance-config/schema";
 import { transactionClient } from "@repo/database/transaction";
 import { type SetupInput, setupInputSchema } from "@repo/setup/schema";
+
 import { SetupError } from "./errors.js";
 
 /** Existing accounts close anonymous setup even when a legacy completion flag is unset. */
@@ -15,6 +16,7 @@ export async function isSetupAvailable(): Promise<boolean> {
             and not exists(select 1 from stash."user" limit 1) as available
         from stash.instance_config where singleton`;
     if (!row) throw new SetupError("unavailable", 503);
+
     return row.available;
 }
 
@@ -24,11 +26,12 @@ export async function setupRedbarkKey(
 ): Promise<string> {
     const overridden = process.env.STASH_REDBARK_API_KEY;
     if (overridden !== undefined || !input.redbarkApiKey.trim()) {
-        const { getInstanceConfig } = await import(
-            "@repo/database/instance-config"
-        );
+        const { getInstanceConfig } =
+            await import("@repo/database/instance-config");
+
         return (await getInstanceConfig()).redbark_api_key;
     }
+
     return input.redbarkApiKey;
 }
 

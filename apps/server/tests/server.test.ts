@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+
 import { readConfig } from "../src/config.js";
 import { buildServer } from "../src/server.js";
 
@@ -38,6 +39,7 @@ test("shutdown still closes instance resources after a background close failure"
     await assert.rejects(app.server.close(), (error: unknown) => {
         assert.ok(error instanceof AggregateError);
         assert.deepEqual(error.errors, [backgroundFailure, dependencyFailure]);
+
         return true;
     });
     assert.deepEqual(events, ["background", "dependencies"]);
@@ -72,6 +74,7 @@ async function fixture(ready = true, overrides = {}) {
         await app.lifecycle.waitForAttempt();
     }
     await app.server.listen({ host: "127.0.0.1", port: 0 });
+
     return {
         ...app,
         calls,
@@ -196,6 +199,7 @@ test("health is minimal; startup blocks dynamic web, mutations and setup reads w
     const app = await fixture(false, {
         hasAdministrator: async () => {
             setupReads++;
+
             return false;
         },
     });
@@ -236,6 +240,7 @@ test("setup status queries actual admin existence and failures reveal no interna
                 throw new Error(
                     "postgres://user:password@private/db SELECT secret",
                 );
+
             return mode === 1;
         },
     });
@@ -272,6 +277,7 @@ test("concurrent setup reads share one database lookup", async () => {
         hasAdministrator: async () => {
             calls++;
             await pending;
+
             return true;
         },
     });

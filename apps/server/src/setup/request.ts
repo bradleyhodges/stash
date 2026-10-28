@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+
 import { SetupError } from "./errors.js";
 
 /** Own the response lifetime: IncomingMessage.close also fires for a completed POST body. */
@@ -31,5 +32,6 @@ export function setupRequest(
     request.raw.once("aborted", abort);
     reply.raw.once("close", disconnected);
     if (request.raw.aborted || reply.raw.destroyed) abort();
+
     return { signal: controller.signal, cleanup };
 }

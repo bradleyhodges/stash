@@ -15,7 +15,7 @@ export function TransactionTitle({
 
     return (
         <span
-            className="inline-flex h-[inherit] items-center gap-1 truncate text-ellipsis font-medium"
+            className="inline-flex h-[inherit] items-center gap-1 truncate font-medium text-ellipsis"
             title={transaction.description}
             data-slot="transaction-title"
         >
@@ -26,7 +26,7 @@ export function TransactionTitle({
                             type="button"
                             onClick={onMerchantOpen}
                             aria-label={`About ${transaction.merchant}`}
-                            className="rounded-sm text-left font-medium focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                            className="focus-visible:outline-ring rounded-sm text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                             {link.prefix}
                         </button>
@@ -37,7 +37,7 @@ export function TransactionTitle({
                         href={link.href}
                         prefetch
                         target="_blank"
-                        className="truncate rounded-sm font-medium leading-none underline decoration-current/30 underline-offset-2 hover:text-primary hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 dark:hover:text-blue-300"
+                        className="hover:text-primary focus-visible:outline-ring truncate rounded-sm leading-none font-medium underline decoration-current/30 underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:text-blue-300"
                     >
                         {link.type === "account" ? (
                             <AccountLabel
@@ -54,7 +54,7 @@ export function TransactionTitle({
                 <button
                     type="button"
                     onClick={onMerchantOpen}
-                    className="max-w-full truncate rounded-sm text-left font-medium focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+                    className="focus-visible:outline-ring max-w-full truncate rounded-sm text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                     {transaction.presentation?.label ||
                         transaction.merchant ||

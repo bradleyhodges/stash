@@ -30,6 +30,7 @@ export function jobRoutes(
                 const parsed = jobHistorySchema.safeParse(request.query);
                 if (!parsed.success)
                     throw new JobAccessError("Check history filters");
+
                 return await store.read(actor(request), parsed.data);
             } catch (error) {
                 return failure(error, reply);
@@ -48,6 +49,7 @@ export function jobRoutes(
                         actor(request),
                         parsed.data,
                     );
+
                     return reply
                         .code(parsed.data.action === "configure" ? 200 : 202)
                         .send(result);

@@ -248,12 +248,7 @@ type BorderControlOption = {
     separatorBefore?: boolean;
 };
 type DocxFontToggleValue =
-    | "bold"
-    | "italic"
-    | "underline"
-    | "strike"
-    | "superscript"
-    | "subscript";
+    "bold" | "italic" | "underline" | "strike" | "superscript" | "subscript";
 const BORDER_CONTROL_OPTIONS: BorderControlOption[] = [
     { id: "bottom", label: "Bottom Border" },
     { id: "top", label: "Top Border" },
@@ -645,7 +640,7 @@ function ParagraphStylePreviewCard({
     const secondaryTextColor = documentTheme === "dark" ? "#9ca3af" : "#6b7280";
     return (
         <div className="w-65 p-3">
-            <p className="font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
+            <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
                 Style Preview
             </p>
             <div className="mt-2 rounded-sm border p-2.5" style={surfaceStyle}>
@@ -1153,7 +1148,7 @@ function DocxEditorContent({
     return (
         <div
             className={cn(
-                "flex h-180 min-h-0 flex-col overflow-hidden bg-background",
+                "bg-background flex h-180 min-h-0 flex-col overflow-hidden",
                 className,
             )}
         >
@@ -1189,7 +1184,7 @@ function DocxEditorContent({
             />
             <div
                 ref={viewerShellRef}
-                className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
+                className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden"
             >
                 {linkEditorOpen ? (
                     <DocxLinkEditor
@@ -1305,9 +1300,9 @@ function DocxEditorDocumentSurface({
         >
             {!url && !uploadedDocxFile ? (
                 <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                    <div className="max-w-md rounded-lg border bg-background p-4 text-sm shadow-xs">
+                    <div className="bg-background max-w-md rounded-lg border p-4 text-sm shadow-xs">
                         <div className="font-medium">Upload a DOCX to edit</div>
-                        <div className="mt-1 text-muted-foreground">
+                        <div className="text-muted-foreground mt-1">
                             Pass a DOCX URL with the <code>src</code> prop or
                             upload a file.
                         </div>
@@ -1325,9 +1320,9 @@ function DocxEditorDocumentSurface({
                 </div>
             ) : loadError ? (
                 <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                    <div className="max-w-md rounded-lg border bg-background p-4 text-destructive text-sm shadow-xs">
+                    <div className="bg-background text-destructive max-w-md rounded-lg border p-4 text-sm shadow-xs">
                         <div className="font-medium">Unable to edit DOCX</div>
-                        <div className="mt-1 text-muted-foreground">
+                        <div className="text-muted-foreground mt-1">
                             {loadError}
                         </div>
                     </div>
@@ -1384,10 +1379,10 @@ function DocxEditorThumbnailSidebar({
                 <div className="p-4">
                     {isLoadingDocument ? (
                         <>
-                            <div className="mx-auto h-28 w-20 overflow-hidden rounded-md bg-background shadow-xs">
-                                <div className="h-full animate-pulse bg-muted" />
+                            <div className="bg-background mx-auto h-28 w-20 overflow-hidden rounded-md shadow-xs">
+                                <div className="bg-muted h-full animate-pulse" />
                             </div>
-                            <div className="mx-auto mt-3 h-3 w-10 rounded-full bg-muted" />
+                            <div className="bg-muted mx-auto mt-3 h-3 w-10 rounded-full" />
                         </>
                     ) : (
                         <div className="flex flex-col items-center gap-3">
@@ -1400,7 +1395,7 @@ function DocxEditorThumbnailSidebar({
                                         variant="ghost"
                                         size="sm"
                                         className={cn(
-                                            "h-auto! w-full flex-col items-center gap-2 p-2 text-xs shadow-none hover:bg-sidebar-accent",
+                                            "hover:bg-sidebar-accent h-auto! w-full flex-col items-center gap-2 p-2 text-xs shadow-none",
                                             thumbnail.pageNumber ===
                                                 activePage &&
                                                 "bg-sidebar-accent text-foreground",
@@ -1548,7 +1543,7 @@ function DocxColumnsCommands({
                 <IconTable className="size-4" />
             </ToolbarIconButton>
             <ToolbarTooltip label="Section columns">
-                <div className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-muted-foreground text-xs">
+                <div className="text-muted-foreground flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-xs">
                     <IconColumns3 className="size-4" />
                     {activeColumns ? `${activeColumns.count} cols` : "1 col"}
                 </div>
@@ -1609,7 +1604,7 @@ function DocxBorderCommands({
                                     }
                                 }}
                             >
-                                <BorderOptionIcon className="size-4 text-muted-foreground" />
+                                <BorderOptionIcon className="text-muted-foreground size-4" />
                                 {option.label}
                             </DropdownMenuCheckboxItem>
                         </React.Fragment>
@@ -1628,12 +1623,7 @@ type DocxColorCommandsProps = {
     ) => void;
     editor: DocxEditorController;
     highlightColor:
-        | "#fff59d"
-        | "#bbf7d0"
-        | "#a5f3fc"
-        | "#f5d0fe"
-        | "#fecaca"
-        | "#bfdbfe";
+        "#fff59d" | "#bbf7d0" | "#a5f3fc" | "#f5d0fe" | "#fecaca" | "#bfdbfe";
     selectedRunStyle: import("@extend-ai/react-docx").TextStyle | undefined;
     onOpenLinkEditor: () => void;
 };
@@ -1672,7 +1662,7 @@ function DocxColorCommands({
                         >
                             <IconHighlight className="size-4" />
                             <span
-                                className="absolute right-1 bottom-1 h-1 w-4 rounded-full border border-background"
+                                className="border-background absolute right-1 bottom-1 h-1 w-4 rounded-full border"
                                 style={{
                                     backgroundColor: highlightColor,
                                 }}
@@ -1807,7 +1797,7 @@ function DocxParagraphStylePicker({
                             sideOffset={10}
                             alignOffset={-4}
                             data-slot="paragraph-style-preview-card"
-                            className="origin-(--transform-origin) rounded-lg border bg-popover not-dark:bg-clip-padding text-popover-foreground shadow-lg/5 outline-none transition-opacity duration-100 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:opacity-0 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]"
+                            className="bg-popover text-popover-foreground origin-(--transform-origin) rounded-lg border shadow-lg/5 transition-opacity duration-100 outline-none not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] data-ending-style:opacity-0 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]"
                         >
                             <ParagraphStylePreviewCard
                                 documentTheme={documentTheme}
@@ -1866,7 +1856,7 @@ function DocxDocumentCommands({
             >
                 <IconLayoutSidebar className="size-4" />
             </ToolbarIconButton>
-            <div className="min-w-28 whitespace-nowrap text-primary text-sm">
+            <div className="text-primary min-w-28 text-sm whitespace-nowrap">
                 Page {pageCount ? activePage : 1} of {pageCount || "-"}
             </div>
             <div className="min-w-0 flex-1" />
@@ -2048,8 +2038,7 @@ function useDocxEditorViewportNavigation({
 
 type DocxAlignmentCommandsProps = {
     selectedParagraph:
-        | import("@extend-ai/react-docx").ParagraphNode
-        | undefined;
+        import("@extend-ai/react-docx").ParagraphNode | undefined;
     canEdit: boolean;
     preserveTextSelection: (
         event: React.MouseEvent<HTMLElement> | React.PointerEvent<HTMLElement>,
@@ -2418,8 +2407,7 @@ function useDocxFontCommands({
     const preserveTextSelection = React.useCallback(
         (
             event:
-                | React.MouseEvent<HTMLElement>
-                | React.PointerEvent<HTMLElement>,
+                React.MouseEvent<HTMLElement> | React.PointerEvent<HTMLElement>,
         ) => event.preventDefault(),
         [],
     );
@@ -2531,7 +2519,7 @@ function DocxLinkEditor({
     editor,
 }: DocxLinkEditorProps) {
     return (
-        <div className="absolute top-3 left-1/2 z-50 flex w-[min(420px,calc(100%-2rem))] -translate-x-1/2 items-center gap-2 rounded-lg border bg-background p-2 shadow-lg">
+        <div className="bg-background absolute top-3 left-1/2 z-50 flex w-[min(420px,calc(100%-2rem))] -translate-x-1/2 items-center gap-2 rounded-lg border p-2 shadow-lg">
             <Input
                 value={linkDraft}
                 onChange={(event) => setLinkDraft(event.target.value)}

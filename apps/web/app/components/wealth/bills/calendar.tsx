@@ -61,7 +61,7 @@ export function BillsCalendar({
             </SectionHeader>
             <SectionContent>
                 <div className="hidden md:block">
-                    <div className="grid grid-cols-7 border-kumo-line border-b text-kumo-subtle text-sm">
+                    <div className="border-kumo-line text-kumo-subtle grid grid-cols-7 border-b text-sm">
                         {week.labels.map((day) => (
                             <div key={day} className="p-3">
                                 {day}
@@ -74,7 +74,7 @@ export function BillsCalendar({
                             .map((weekday) => (
                                 <div
                                     key={weekday}
-                                    className="min-h-28 border-kumo-line border-b bg-kumo-tint/20"
+                                    className="border-kumo-line bg-kumo-tint/20 min-h-28 border-b"
                                 />
                             ))}
                         {Array.from({ length: days }, (_, i) => {
@@ -82,7 +82,7 @@ export function BillsCalendar({
                             return (
                                 <div
                                     key={date}
-                                    className={`min-h-28 space-y-2 border-kumo-line border-r border-b p-3 ${date === currentDate ? "bg-primary/5" : ""}`}
+                                    className={`border-kumo-line min-h-28 space-y-2 border-r border-b p-3 ${date === currentDate ? "bg-primary/5" : ""}`}
                                 >
                                     <div
                                         aria-current={
@@ -103,7 +103,7 @@ export function BillsCalendar({
                                                 aria-haspopup="dialog"
                                                 aria-label={`View ${row.entry.name}, ${dateLabel(row.date)}`}
                                                 onClick={() => onSelect(row)}
-                                                className={`block min-h-11 w-full min-w-0 cursor-pointer border-l-2 pl-2 text-left text-sm leading-5 hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
+                                                className={`hover:bg-kumo-tint focus-visible:outline-primary block min-h-11 w-full min-w-0 cursor-pointer border-l-2 pl-2 text-left text-sm leading-5 focus-visible:outline-2 focus-visible:outline-offset-2 ${row.entry.direction === "income" ? "border-emerald-500" : "border-primary"}`}
                                             >
                                                 <span
                                                     className="block truncate font-medium"
@@ -137,13 +137,13 @@ export function BillsCalendar({
                                 aria-haspopup="dialog"
                                 aria-label={`View ${row.entry.name}, ${dateLabel(row.date)}`}
                                 onClick={() => onSelect(row)}
-                                className="flex min-h-11 w-full cursor-pointer justify-between gap-3 border-kumo-line border-b py-3 text-left text-sm hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
+                                className="border-kumo-line hover:bg-kumo-tint focus-visible:outline-primary flex min-h-11 w-full cursor-pointer justify-between gap-3 border-b py-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
                                 <span className="min-w-0">
-                                    <span className="wrap-break-word block font-medium">
+                                    <span className="block font-medium wrap-break-word">
                                         {row.entry.name}
                                     </span>
-                                    <span className="mt-1 block text-kumo-subtle">
+                                    <span className="text-kumo-subtle mt-1 block">
                                         {dateLabel(row.date)}
                                     </span>
                                 </span>

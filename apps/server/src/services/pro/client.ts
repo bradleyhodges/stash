@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import {
     type ActivationRequest,
     activationSchema,
@@ -15,10 +16,10 @@ import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, type ProErrorCode } from "./errors.js";
 import {
     downloadGrant,
-    type RemoteReserveRequest,
     remoteCurrent,
     remoteId,
     remoteReservation,
+    type RemoteReserveRequest,
     remoteReserveRequest,
     remoteStatus,
 } from "./remote-contracts.js";
@@ -79,6 +80,7 @@ function parse<T>(
 ): T {
     const parsed = schema.safeParse(value);
     if (!parsed.success) throw new ProError(code);
+
     return parsed.data;
 }
 
@@ -180,6 +182,7 @@ export function createProClient(
                         : minimum;
                 throw new ProError(error.data.error.code, delay);
             }
+
             return parse(schema, value, "invalid_response");
         } catch (error) {
             if (signal?.aborted) throw new ProError("cancelled");
@@ -212,6 +215,7 @@ export function createProClient(
     }
     function headers(auth: InstanceAuth) {
         const valid = parse(authSchema, auth, "invalid_request");
+
         return {
             authorization: `Bearer ${valid.credential}`,
             "x-stash-fingerprint": valid.fingerprint,
@@ -220,6 +224,7 @@ export function createProClient(
             accept: "application/json",
         };
     }
+
     return {
         reserveBackup: (
             auth: InstanceAuth,
@@ -262,6 +267,7 @@ export function createProClient(
             );
             if (result.backupId !== id || result.status === "pending")
                 throw new ProError("invalid_response");
+
             return result;
         },
         backupStatus: async (
@@ -276,6 +282,7 @@ export function createProClient(
                 signal,
             );
             if (result.backupId !== id) throw new ProError("invalid_response");
+
             return result;
         },
         currentBackup: (auth: InstanceAuth, signal?: AbortSignal) =>
@@ -372,6 +379,7 @@ export function createProClient(
                     : result.kind === "fx" || result.symbol !== valid.symbol)
             )
                 throw new ProError("invalid_response");
+
             return result;
         },
     };

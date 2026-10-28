@@ -65,7 +65,7 @@ export function ProActivation({
                 {invalid && (
                     <p
                         role="alert"
-                        className="text-red-700 text-sm dark:text-red-400"
+                        className="text-sm text-red-700 dark:text-red-400"
                     >
                         Enter a 25-character product key, with or without
                         hyphens.
@@ -81,7 +81,7 @@ export function ProActivation({
                 </Button>
             </form>
             {replacePending && (
-                <div className="mt-4 max-w-xl space-y-3 rounded-lg border border-kumo-line p-4">
+                <div className="border-kumo-line mt-4 max-w-xl space-y-3 rounded-lg border p-4">
                     <p className="text-sm">
                         A different activation is pending. Replacing an
                         activation already accepted by the service may require

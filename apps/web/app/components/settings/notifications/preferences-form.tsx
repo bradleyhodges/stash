@@ -151,7 +151,7 @@ export function PreferencesForm({
                         </SectionContent>
                     </Section>
                     {feedback.error && (
-                        <p role="alert" className="text-red-600 text-sm">
+                        <p role="alert" className="text-sm text-red-600">
                             {feedback.error}
                         </p>
                     )}
@@ -160,7 +160,7 @@ export function PreferencesForm({
                             {feedback.message}
                         </p>
                     )}
-                    <div className="flex items-center justify-end gap-3 border-kumo-line border-t pt-4">
+                    <div className="border-kumo-line flex items-center justify-end gap-3 border-t pt-4">
                         <Button
                             type="submit"
                             variant="primary"

@@ -13,19 +13,19 @@ export function BackupArchives({ records }: { records: BackupRecord[] }) {
     return (
         <>
             <ConfigSubsectionHeader title="Local backups" />
-            <p className="mb-4 text-kumo-subtle text-sm">
+            <p className="text-kumo-subtle mb-4 text-sm">
                 The latest five completed archives are kept locally. Run history
                 records upload and retention problems separately.
             </p>
             {records.length ? (
-                <ol className="divide-y divide-kumo-line rounded-lg border border-kumo-line">
+                <ol className="divide-kumo-line border-kumo-line divide-y rounded-lg border">
                     {records.map((record) => (
                         <li
                             key={record.id}
                             className="flex flex-wrap items-center justify-between gap-3 p-4"
                         >
                             <div className="space-y-1">
-                                <p className="font-medium text-sm">
+                                <p className="text-sm font-medium">
                                     <Timestamp
                                         value={record.createdAt}
                                         preset="dateTime"
@@ -50,7 +50,7 @@ export function BackupArchives({ records }: { records: BackupRecord[] }) {
                             <a
                                 href={`/_core/admin/backups/${encodeURIComponent(record.id)}/download`}
                                 download
-                                className="font-medium text-primary text-sm underline underline-offset-4"
+                                className="text-primary text-sm font-medium underline underline-offset-4"
                             >
                                 Download backup
                                 <span className="sr-only">
@@ -62,7 +62,7 @@ export function BackupArchives({ records }: { records: BackupRecord[] }) {
                     ))}
                 </ol>
             ) : (
-                <p className="py-6 text-kumo-subtle text-sm">
+                <p className="text-kumo-subtle py-6 text-sm">
                     No local backups yet.
                 </p>
             )}

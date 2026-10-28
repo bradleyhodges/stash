@@ -28,6 +28,7 @@ function booleanOverride(env: Environment, key: string): boolean | undefined {
     if (value === undefined) return undefined;
     if (value !== "true" && value !== "false")
         throw new Error(`Invalid ${key}`);
+
     return value === "true";
 }
 
@@ -47,6 +48,7 @@ export function createInstanceServices(options: Options) {
         metadata: (signal) => {
             if (env.NODE_ENV === "production" && !build.commit)
                 throw new ProError("service_unconfigured");
+
             return metadata(signal);
         },
         fetch: network.fetch,
@@ -60,6 +62,7 @@ export function createInstanceServices(options: Options) {
             try {
                 const releaseNetwork = await network.pause(settings);
                 let released = false;
+
                 return () => {
                     if (released) return;
                     released = true;
@@ -124,6 +127,7 @@ export function createInstanceServices(options: Options) {
             pro.uploadBackup(backup, path, signal),
     });
     const monitor = createProMonitor(pro);
+
     return {
         pro,
         monitor,

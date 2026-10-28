@@ -17,9 +17,9 @@ export function FamilyChildren({ state }: { state: FamilyBenefitsState }) {
             {household.children.map((child, index) => (
                 <fieldset
                     key={child.id}
-                    className="space-y-3 border-kumo-line border-t pt-3"
+                    className="border-kumo-line space-y-3 border-t pt-3"
                 >
-                    <legend className="font-medium text-sm">
+                    <legend className="text-sm font-medium">
                         Child {index + 1}
                     </legend>
                     <FormGrid>
@@ -172,9 +172,9 @@ export function FamilyMaintenance({ state }: { state: FamilyBenefitsState }) {
             {household.maintenanceCases?.map((item, index) => (
                 <fieldset
                     key={item.id}
-                    className="space-y-3 border-kumo-line border-t pt-3"
+                    className="border-kumo-line space-y-3 border-t pt-3"
                 >
-                    <legend className="font-medium text-sm">
+                    <legend className="text-sm font-medium">
                         Child-support case {index + 1}
                     </legend>
                     <FormGrid>

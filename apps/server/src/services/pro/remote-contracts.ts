@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { hexSecret } from "./contracts.js";
 
 export const MAX_REMOTE_BYTES = 536870912;

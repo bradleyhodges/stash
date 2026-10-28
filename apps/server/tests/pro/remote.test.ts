@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import type { BackupRecord } from "../../src/services/backups/contracts.js";
 import { createProService } from "../../src/services/pro/service.js";
 
@@ -123,6 +124,7 @@ test("remote backup persists reservation before IO and resumes a lost upload res
             );
             assert.equal(saved.request.requestId, body.requestId);
             logicalId = body.requestId;
+
             return json({
                 apiVersion: "1",
                 backupId: remoteId,
@@ -207,6 +209,7 @@ test("health failure still sends an unhealthy pulse and paused state keeps statu
         fetch: async (url, init) => {
             if (String(url).endsWith("/activate")) return json(entitlement);
             healthy = JSON.parse(String(init?.body)).healthy;
+
             return json({
                 apiVersion: "1",
                 receivedAt: new Date().toISOString(),
@@ -242,6 +245,7 @@ test("lost reservation responses reuse a durable request ID and recover without 
                 first = false;
                 throw new Error("lost response");
             }
+
             return json({
                 apiVersion: "1",
                 backupId: remoteId,
@@ -253,6 +257,7 @@ test("lost reservation responses reuse a durable request ID and recover without 
             String(url),
             `https://entitlements.usestash.net/v1/backups/${remoteId}`,
         );
+
         return json(complete());
     };
     const options = {
@@ -297,6 +302,7 @@ test("confirmed identity replacement supersedes an unfinished upload journal wit
                         )
                     )
                         activeInstance = replacementId;
+
                     return json({ ...entitlement, instanceId: activeInstance });
                 }
                 assert.notEqual(init?.method, "DELETE");
@@ -307,6 +313,7 @@ test("confirmed identity replacement supersedes an unfinished upload journal wit
                     });
                     if (activeInstance !== replacementId)
                         throw new Error("lost original reservation response");
+
                     return json({
                         apiVersion: "1",
                         backupId: remoteId,
@@ -318,6 +325,7 @@ test("confirmed identity replacement supersedes an unfinished upload journal wit
                     address,
                     `https://entitlements.usestash.net/v1/backups/${remoteId}`,
                 );
+
                 return json(complete());
             },
         });
@@ -369,6 +377,7 @@ test("quota, untrusted upload grants and verification failure preserve confirmed
                     ),
                 );
             assert.ok(String(url).endsWith("/complete"));
+
             return json({
                 ...complete("failed"),
                 failure: "verification_failed",
@@ -426,6 +435,7 @@ test("service pause aborts and drains an active upload while status remains avai
                 return remoteError("upload_incomplete", 409);
             uploadSignal = init?.signal;
             startUpload();
+
             return new Promise<Response>(() => {});
         },
     });
@@ -485,6 +495,7 @@ test("service close drains a download and removes its file without waiting for p
                     url: `https://povjzlybledcbjhiqwup.supabase.co/storage/v1/object/sign/stash_backup/pro-v1/${remoteId}.stash?token=header.payload.signature`,
                     expiresAt: new Date(Date.now() + 60000).toISOString(),
                 });
+
             return new Response(
                 new ReadableStream({
                     start(c) {
@@ -492,6 +503,7 @@ test("service close drains a download and removes its file without waiting for p
                     },
                     cancel() {
                         canceled = true;
+
                         return cancellation;
                     },
                 }),
@@ -571,6 +583,7 @@ test("current/download methods authenticate each boundary and reject changed gra
                 if (address.endsWith("/current"))
                     return json({ apiVersion: "1", backup: remote });
                 assert.ok(address.endsWith("/download"));
+
                 return json({
                     apiVersion: "1",
                     backupId: mismatch ? randomUUID() : remoteId,
@@ -580,6 +593,7 @@ test("current/download methods authenticate each boundary and reject changed gra
             }
             gets++;
             assert.equal(headers.get("Authorization"), null);
+
             return new Response(bytes, {
                 headers: {
                     "content-type": "application/octet-stream",

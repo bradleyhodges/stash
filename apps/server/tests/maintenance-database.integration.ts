@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import pg from "pg";
+
 import { createDatabaseDependencies } from "../src/database.js";
 
 test("snapshot database barrier stops only the supervisor's exact web sessions, including pending writes", async () => {

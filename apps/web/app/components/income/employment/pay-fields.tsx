@@ -58,7 +58,7 @@ export function PayFields({
                         onValueChange={(value) =>
                             setPayFrequency(value as PayFrequency)
                         }
-                        className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
+                        className="text-muted-foreground hover:text-foreground w-fit rounded-s-none shadow-none"
                     />
                 </MoneyField>
             </FormGrid>
@@ -100,7 +100,7 @@ export function PayFields({
 
             <p
                 id="pay-fields-hint"
-                className="-mt-3 text-kumo-subtle text-sm leading-5"
+                className="text-kumo-subtle -mt-3 text-sm leading-5"
             >
                 Anchors your pay cycle in the bills calendar. For twice-monthly
                 pay, set both pay days under Additional details. Take-home pay

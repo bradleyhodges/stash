@@ -20,6 +20,7 @@ import {
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
+
 import { extract, pack } from "tar-stream";
 
 export interface BackupManifest {
@@ -60,6 +61,7 @@ function limitsFor(value: Partial<ArchiveLimits> = {}): ArchiveLimits {
         )
             throw new Error("Invalid backup archive limit");
     }
+
     return limits;
 }
 
@@ -89,6 +91,7 @@ function parseManifest(value: unknown): BackupManifest {
     ) {
         throw new Error("Invalid or unsupported backup manifest");
     }
+
     return {
         format: 1,
         createdAt: data.createdAt,
@@ -131,6 +134,7 @@ function validPath(name: string): void {
 function counter(limits: ArchiveLimits) {
     const names = new Set<string>();
     let total = 0;
+
     return {
         add(name: string, size: number) {
             validPath(name);
@@ -407,6 +411,7 @@ export async function extractArchive(options: {
         if (pumpError) throw pumpError;
         if (!manifest || !database)
             throw new Error("Backup manifest or database dump is missing");
+
         return { manifest, files: counted.files, bytes: counted.bytes };
     } catch (error) {
         archive.destroy(

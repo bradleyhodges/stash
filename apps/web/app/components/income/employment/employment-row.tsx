@@ -19,12 +19,12 @@ export function EmploymentRow({
 } & React.HTMLAttributes<HTMLDivElement>) {
     return (
         <div
-            className="relative border-b border-b-kumo-line/60 last:border-0"
+            className="border-b-kumo-line/60 relative border-b last:border-0"
             {...props}
         >
             <div
                 className={cn(
-                    "group relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base text-body transition-colors xl:gap-6",
+                    "group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base transition-colors xl:gap-6",
                     styles.row,
                 )}
             >
@@ -33,18 +33,18 @@ export function EmploymentRow({
                         id={employment.employerId}
                         domain={employment.employer?.domain ?? employer?.domain}
                     />
-                    <div className="wrap-break-word flex flex-col gap-1 font-medium">
-                        <span className="truncate text-ellipsis leading-none">
+                    <div className="flex flex-col gap-1 font-medium wrap-break-word">
+                        <span className="truncate leading-none text-ellipsis">
                             {employment.employerName ?? "Employer not set"}
                         </span>
 
-                        <span className="truncate text-ellipsis font-normal text-kumo-subtle text-sm leading-none">
+                        <span className="text-kumo-subtle truncate text-sm leading-none font-normal text-ellipsis">
                             Since {dateLabel(employment.startDate)}
                         </span>
                     </div>
                 </span>
 
-                <span className="flex items-center gap-1 font-medium leading-none">
+                <span className="flex items-center gap-1 leading-none font-medium">
                     <EmploymentStatusBadge status={employment.status} />
                 </span>
 
@@ -52,13 +52,13 @@ export function EmploymentRow({
                     {payFrequencyLabel(employment.payFrequency)}
                 </span>
 
-                <span className="hidden text-kumo-subtle xl:block">
+                <span className="text-kumo-subtle hidden xl:block">
                     {employment.annualSalary === null
                         ? "Not set"
                         : money(employment.annualSalary, employment.currency)}
                 </span>
 
-                <span className="hidden text-kumo-subtle xl:block">
+                <span className="text-kumo-subtle hidden xl:block">
                     {employment.netPay === null
                         ? "Not set"
                         : money(employment.netPay, employment.currency)}

@@ -55,7 +55,7 @@ export function ToggleRow({
     return (
         <div
             className={cn(
-                "flex items-start justify-between gap-5 border-kumo-line border-b py-4 last:border-0",
+                "border-kumo-line flex items-start justify-between gap-5 border-b py-4 last:border-0",
                 containerClassName,
             )}
         >
@@ -63,7 +63,7 @@ export function ToggleRow({
                 <div className="flex items-center gap-1">
                     <label
                         htmlFor={checkboxId}
-                        className="flex cursor-pointer items-start gap-3 font-medium text-sm"
+                        className="flex cursor-pointer items-start gap-3 text-sm font-medium"
                     >
                         <Checkbox
                             id={checkboxId}
@@ -79,7 +79,7 @@ export function ToggleRow({
                             {advanced && (
                                 <Badge variant="destructive">Advanced</Badge>
                             )}
-                            <span className="mt-1 block max-w-xl font-normal text-kumo-subtle text-sm leading-5">
+                            <span className="text-kumo-subtle mt-1 block max-w-xl text-sm leading-5 font-normal">
                                 {description}
                             </span>
                         </span>

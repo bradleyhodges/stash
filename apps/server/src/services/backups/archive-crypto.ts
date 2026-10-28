@@ -19,6 +19,7 @@ const TAG_BYTES = 16;
 function secret(bytes: Uint8Array) {
     if (!(bytes instanceof Uint8Array) || bytes.byteLength !== 32)
         throw new Error("A backup recovery key must contain exactly 32 bytes");
+
     return createSecretKey(bytes);
 }
 

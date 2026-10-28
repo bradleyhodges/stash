@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - scripts/format-tailwind
 trustLockfile: true
 minimumReleaseAge: 10080
 blockExoticSubdeps: true
@@ -153,3 +154,5 @@ patchedDependencies:
 permissions:
   drizzle-kit:
     skills: true
+  unrs-resolver:
+    build: true

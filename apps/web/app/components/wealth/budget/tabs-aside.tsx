@@ -36,12 +36,12 @@ export function BudgetTabsAside() {
         return error ? null : (
             <div aria-hidden="true" className="flex items-center gap-8 py-2">
                 <div className="space-y-1">
-                    <div className="h-4 w-24 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                    <div className="h-6 w-16 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-4 w-24 rounded motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-6 w-16 rounded motion-safe:animate-pulse" />
                 </div>
                 <div className="space-y-1">
-                    <div className="h-4 w-20 rounded bg-kumo-tint motion-safe:animate-pulse" />
-                    <div className="h-6 w-36 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-4 w-20 rounded motion-safe:animate-pulse" />
+                    <div className="bg-kumo-tint h-6 w-36 rounded motion-safe:animate-pulse" />
                 </div>
             </div>
         );
@@ -69,7 +69,7 @@ export function BudgetTabsAside() {
                             children: (
                                 <span
                                     className={cn(
-                                        "font-bold text-lg tabular-nums",
+                                        "text-lg font-bold tabular-nums",
                                         font.figtree.className,
                                     )}
                                 >
@@ -92,7 +92,7 @@ export function BudgetTabsAside() {
                         <Fragment key={label}>
                             <div key={label} className="space-y-0.5">
                                 {showLabel && (
-                                    <p className="font-medium text-[#717c9d] text-sm">
+                                    <p className="text-sm font-medium text-[#717c9d]">
                                         {label}
                                     </p>
                                 )}
@@ -116,7 +116,7 @@ export function BudgetTabsAside() {
                                     <button
                                         type="button"
                                         className={cn(
-                                            "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 font-semibold text-[14px]",
+                                            "flex flex-row items-center gap-2 rounded-md border px-3 py-1.75 text-[14px] font-semibold",
                                             budgetOnTrackVsCurrentMonthSpending
                                                 ? "border-green-600/10 bg-green-500/5 text-emerald-600"
                                                 : "border-red-600/10 bg-red-500/5 text-red-700",
@@ -181,7 +181,7 @@ function BudgetAllocationIndicator({
                 <>
                     <p
                         className={cn(
-                            "flex items-center gap-1.5 font-bold text-lg tabular-nums",
+                            "flex items-center gap-1.5 text-lg font-bold tabular-nums",
                             font.figtree.className,
                             overallocated && "text-red-700 dark:text-red-400",
                         )}

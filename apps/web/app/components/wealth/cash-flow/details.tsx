@@ -10,14 +10,14 @@ export function FlowList({
 }) {
     return (
         <div>
-            <h3 className="mb-3 font-medium text-sm">{title}</h3>
+            <h3 className="mb-3 text-sm font-medium">{title}</h3>
             <dl className="space-y-3">
                 {rows.map((row) => (
                     <div
                         key={row.name}
                         className="flex items-start justify-between gap-4 text-sm"
                     >
-                        <dt className="min-w-0 text-kumo-subtle">{row.name}</dt>
+                        <dt className="text-kumo-subtle min-w-0">{row.name}</dt>
                         <dd className="shrink-0 font-medium tabular-nums">
                             {money(row.amount)}
                         </dd>

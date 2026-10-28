@@ -29,8 +29,7 @@ export const THEME_KEYS = Object.keys(THEMES) as ThemeKey[];
 
 // Require at least one theme key — identical constraint to the repo's ChartConfig.
 export type AtLeastOneThemeColor =
-    | { light: string[]; dark?: string[] }
-    | { light?: string[]; dark: string[] };
+    { light: string[]; dark?: string[] } | { light?: string[]; dark: string[] };
 
 export type ChartConfig = Record<
     string,

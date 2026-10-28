@@ -25,17 +25,17 @@ export function RulesSection({
             </SectionHeader>
             <SectionContent>
                 {state.rules.length ? (
-                    <div className="divide-y divide-kumo-line">
+                    <div className="divide-kumo-line divide-y">
                         {state.rules.map((row) => (
                             <div
                                 key={row.id}
                                 className="flex flex-wrap justify-between gap-4 py-4"
                             >
                                 <div>
-                                    <div className="font-medium text-sm">
+                                    <div className="text-sm font-medium">
                                         {row.name}
                                     </div>
-                                    <p className="mt-1 text-kumo-subtle text-sm">
+                                    <p className="text-kumo-subtle mt-1 text-sm">
                                         {row.provider === "bank"
                                             ? "Bank"
                                             : "Stripe"}{" "}

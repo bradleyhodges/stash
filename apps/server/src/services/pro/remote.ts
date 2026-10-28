@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import { z } from "zod";
+
 import { type BackupRecord, backupSchema } from "../backups/contracts.js";
 import {
     privateDirectory,
@@ -14,9 +16,9 @@ import type { InstanceAuth } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import {
-    type RemoteStatus,
     remoteId,
     remoteReserveRequest,
+    type RemoteStatus,
 } from "./remote-contracts.js";
 import {
     downloadArchive,
@@ -80,6 +82,7 @@ export function createRemoteBackupTransport(
         ((ms: number, signal: AbortSignal) => sleep(ms, undefined, { signal }));
     const fetcher = () => {
         if (!options.fetch) throw new ProError("service_unconfigured");
+
         return options.fetch;
     };
     async function locked<T>(
@@ -92,6 +95,7 @@ export function createRemoteBackupTransport(
     ) {
         try {
             await privateDirectory(root);
+
             return await withBackupLock(directory, signal, async (lockSignal) =>
                 run(
                     async () => {
@@ -100,6 +104,7 @@ export function createRemoteBackupTransport(
                         const parsed = stateSchema.safeParse(raw);
                         if (!parsed.success)
                             throw new ProError("storage_unavailable");
+
                         return parsed.data;
                     },
                     async (state) => {
@@ -345,6 +350,7 @@ export function createRemoteBackupTransport(
             }
         });
     }
+
     return {
         upload,
         async current(auth: InstanceAuth, signal: AbortSignal) {
@@ -378,6 +384,7 @@ export function createRemoteBackupTransport(
                     signal,
                     transferTimeout,
                 );
+
                 return current;
             } catch (error) {
                 if (signal.aborted) throw new ProError("cancelled");

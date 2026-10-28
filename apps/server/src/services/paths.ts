@@ -1,4 +1,5 @@
 import { isAbsolute, parse, relative, resolve, sep } from "node:path";
+
 import type { Environment } from "../config.js";
 
 /** Keep persistent state outside the application image and backup output outside captured roots. */
@@ -16,6 +17,7 @@ export function servicePaths(env: Environment = process.env) {
         const normalizedChild =
             process.platform === "win32" ? child.toLowerCase() : child;
         const fromParent = relative(normalizedParent, normalizedChild);
+
         return (
             fromParent === "" ||
             (!isAbsolute(fromParent) &&
@@ -40,5 +42,6 @@ export function servicePaths(env: Environment = process.env) {
         throw new Error(
             "Storage, application state and backups must use separate directories",
         );
+
     return { data, storage, application, backups };
 }

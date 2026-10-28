@@ -17,6 +17,7 @@ export function nextOccurrence(
             throw new Error("Invalid schedule");
         // Intl rejects numeric offsets and validates the same IANA zones shown by settings.
         new Intl.DateTimeFormat("en", { timeZone: timezone }).format(after);
+
         return new CronTime(schedule, timezone)
             .getNextDateFrom(after, timezone)
             .toJSDate();

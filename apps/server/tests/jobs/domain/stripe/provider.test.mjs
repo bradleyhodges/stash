@@ -3,12 +3,10 @@ import { randomBytes } from "node:crypto";
 import test from "node:test";
 
 process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
-const { createStripeReader } = await import(
-    "../../../../../../packages/database/stripe/client.ts"
-);
-const { decryptStripeKey, encryptStripeKey } = await import(
-    "../../../../../../packages/database/stripe/credentials.ts"
-);
+const { createStripeReader } =
+    await import("../../../../../../packages/database/stripe/client.ts");
+const { decryptStripeKey, encryptStripeKey } =
+    await import("../../../../../../packages/database/stripe/credentials.ts");
 const { encrypt } = await import("../../../../../../packages/crypto/index.ts");
 
 const key = `rk_test_${"x".repeat(32)}`;
@@ -79,6 +77,7 @@ test("uses read-only bounded versioned requests and drops sensitive charge field
     let seen;
     const reader = createStripeReader(key, async (url, init) => {
         seen = { url, init };
+
         return Response.json({ data: [row], has_more: true });
     });
     const result = await reader.list(0, 1800000000, null);
@@ -178,6 +177,7 @@ test("invalid cursor cannot change endpoint or forward credentials", async () =>
     let calls = 0;
     const reader = createStripeReader(key, async () => {
         calls++;
+
         return Response.json({});
     });
     await assert.rejects(reader.list(0, 1, "https://example.test"));

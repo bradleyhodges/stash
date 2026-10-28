@@ -1,11 +1,12 @@
 import type { ResponseMetadata } from "@repo/redbark";
 import type { Input } from "@repo/redbark/types";
+
 import { providerDate } from "./dates.ts";
 import {
     ConsumerError,
     type Job,
-    type ObjectValue,
     object,
+    type ObjectValue,
     type PageCommit,
     type ReadOperation,
     sanitize,
@@ -32,7 +33,8 @@ export function requestInput(task: Task): Input<ReadOperation> {
                 input.query[key] = providerDate(value);
         }
     }
-    return input as Input<ReadOperation>;
+
+    return input;
 }
 
 /** Keep the original collection/window filters, changing only the validated opaque token. */
@@ -50,6 +52,7 @@ export function nextToken(
         next.hash
     )
         throw new ConsumerError("unsafe_pagination_url");
+
     return text(next.searchParams.get("page"));
 }
 
@@ -60,6 +63,7 @@ export function splitWindow(window: Window): Window[] {
     if (!Number.isFinite(from) || !Number.isFinite(to) || to - from < 2)
         throw new ConsumerError("unsplittable_truncated_window");
     const middle = new Date(Math.floor(from + (to - from) / 2)).toISOString();
+
     return [
         { from: middle, to: window.to },
         { from: window.from, to: middle },
@@ -91,6 +95,7 @@ function resourceId(row: ObjectValue, spec: Job): string {
         ]);
     if (spec.kind === "balance" || spec.kind === "account_details")
         return text(row.account);
+
     return text(row.id);
 }
 
@@ -135,6 +140,7 @@ export function pageCommit(
     if (metadata.truncated) {
         if (!windows?.[0])
             throw new ConsumerError("unhandled_provider_truncation");
+
         return {
             records,
             children: discovered,
@@ -153,6 +159,7 @@ export function pageCommit(
             ...(task.state.page ? [task.state.page] : []),
         ];
         if (visited.includes(page)) throw new ConsumerError("pagination_loop");
+
         return {
             records,
             children: discovered,
@@ -161,6 +168,7 @@ export function pageCommit(
         };
     }
     const remaining = windows?.slice(1);
+
     return {
         records,
         children: discovered,

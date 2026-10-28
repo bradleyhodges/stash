@@ -9,7 +9,7 @@ const DropdownMenuSeparator = ({
 }: React.ComponentPropsWithRef<typeof DropdownMenuPrimitive.Separator>) => (
     <DropdownMenuPrimitive.Separator
         ref={ref}
-        className={cn("-mx-1 my-1 h-px bg-kumo-hairline", className)}
+        className={cn("bg-kumo-hairline -mx-1 my-1 h-px", className)}
         {...props}
     />
 );

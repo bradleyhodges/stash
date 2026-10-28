@@ -142,8 +142,7 @@ interface SalaryEstimate {
     monthlyTakeHome: number;
 }
 export type SalaryResult =
-    | SalaryEstimate
-    | { status: "unsupported"; reasons: string[] };
+    SalaryEstimate | { status: "unsupported"; reasons: string[] };
 
 /** Bounded annual liability estimate, not PAYG payroll withholding or a tax return calculation. */
 export function estimateResidentSalary(input: SalaryScenario): SalaryResult {

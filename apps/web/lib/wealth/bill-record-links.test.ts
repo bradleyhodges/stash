@@ -9,9 +9,8 @@ import { recordLink } from "@repo/database/records/links";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { readBillRulesInTransaction } = await import(
-    "@repo/database/budget-matching/read"
-);
+const { readBillRulesInTransaction } =
+    await import("@repo/database/budget-matching/read");
 
 const rule: BillMatchingRule = {
     id: "01M4QMYT73B7FANB0FQAXJ2601",

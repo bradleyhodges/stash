@@ -79,28 +79,26 @@ export function createBudgetDraft(
     plan: AllocationPlan,
     visibleColumns = plan.editor?.visibleColumns ?? DEFAULT_BUDGET_COLUMNS,
 ): BudgetDraft {
-    const items = plan.entries.map(
-        (entry): BudgetEditorItem => ({
-            sourceKey: entry.id,
-            category: entry.category,
-            merchant: entry.merchant,
-            payeeId: entry.payeeId ?? null,
-            description: entry.description ?? "",
-            tags: entry.tags ?? [],
-            accountId:
-                entry.source === "employment" || entry.source === "rental"
-                    ? null
-                    : entry.accountId,
-            fundingSourceKey: entry.fundingSourceKey,
-            priority: entry.priority ?? DEFAULT_BUDGET_PRIORITY,
-            ...(entry.source === "liability"
-                ? { extraMonthlyPayment: entry.extraMonthlyPayment ?? 0 }
-                : {}),
-            showInBillsCalendar: entry.showInBillsCalendar ?? true,
-            notifyUpcomingPayments: entry.notifyUpcomingPayments ?? false,
-            ...(entry.budget ? { budget: editableBudget(entry.budget) } : {}),
-        }),
-    );
+    const items = plan.entries.map((entry): BudgetEditorItem => ({
+        sourceKey: entry.id,
+        category: entry.category,
+        merchant: entry.merchant,
+        payeeId: entry.payeeId ?? null,
+        description: entry.description ?? "",
+        tags: entry.tags ?? [],
+        accountId:
+            entry.source === "employment" || entry.source === "rental"
+                ? null
+                : entry.accountId,
+        fundingSourceKey: entry.fundingSourceKey,
+        priority: entry.priority ?? DEFAULT_BUDGET_PRIORITY,
+        ...(entry.source === "liability"
+            ? { extraMonthlyPayment: entry.extraMonthlyPayment ?? 0 }
+            : {}),
+        showInBillsCalendar: entry.showInBillsCalendar ?? true,
+        notifyUpcomingPayments: entry.notifyUpcomingPayments ?? false,
+        ...(entry.budget ? { budget: editableBudget(entry.budget) } : {}),
+    }));
     const keys = new Set(items.map((item) => item.sourceKey));
     const draft = {
         base: plan,

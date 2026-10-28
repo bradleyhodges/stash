@@ -52,7 +52,7 @@ export function LoanDialog({
                 <div className="flex flex-row items-center gap-2">
                     <IconCreditCard
                         stroke={2}
-                        className="size-6 text-kumo-subtle"
+                        className="text-kumo-subtle size-6"
                     />
                     <span>
                         {loan ? `Editing ${loan.name}` : "Add new liability"}
@@ -113,9 +113,9 @@ export function LoanDialog({
                 selectedAccount={selectedAccount ?? null}
             />
 
-            <section className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-5 py-5 sm:px-6">
-                <h3 className="font-[650] text-[15px]">Balance tracking</h3>
-                <p className="mb-6 text-kumo-subtle text-xs">
+            <section className="border-kumo-line/50 bg-kumo-tint/30 rounded-lg border px-5 py-5 sm:px-6">
+                <h3 className="text-[15px] font-[650]">Balance tracking</h3>
+                <p className="text-kumo-subtle mb-6 text-xs">
                     Choose between manually recording repayments as you go, or
                     have Stash automatically update your loan every time your
                     linked account balance changes.

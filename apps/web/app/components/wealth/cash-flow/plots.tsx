@@ -74,11 +74,10 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         }}
                         content={({ active, payload }) => {
                             const point = payload?.[0]?.payload as
-                                | CashFlow["points"][number]
-                                | undefined;
+                                CashFlow["points"][number] | undefined;
                             if (!active || !point) return null;
                             return (
-                                <div className="rounded-xl border bg-background p-3 text-sm shadow-lg">
+                                <div className="bg-background rounded-xl border p-3 text-sm shadow-lg">
                                     <p className="mb-2 font-medium">
                                         {dateLabel(point.date)}
                                         {point.end !== point.date
@@ -145,7 +144,7 @@ export function SpendingRing({ flow }: { flow: CashFlow }) {
             </PieChart>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-kumo-subtle text-sm">Money out</span>
-                <strong className="mt-1 text-xl tabular-nums tracking-tight">
+                <strong className="mt-1 text-xl tracking-tight tabular-nums">
                     {compact(flow.outflow)}
                 </strong>
             </div>

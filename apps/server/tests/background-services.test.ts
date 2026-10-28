@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { createBackgroundServices } from "../src/services/background.js";
 
 test("failed service drain unwinds previous barriers and keeps the backup run exempt", async () => {
@@ -12,6 +13,7 @@ test("failed service drain unwinds previous barriers and keeps the backup run ex
             pause: async (context) => {
                 assert.equal(context.excludeRunId, "backup-run");
                 events.push("jobs:pause");
+
                 return () => {
                     events.push("jobs:resume");
                 };
@@ -23,6 +25,7 @@ test("failed service drain unwinds previous barriers and keeps the backup run ex
             close: async () => {},
             pause: async () => {
                 events.push("monitor:pause");
+
                 return () => {
                     events.push("monitor:resume");
                 };

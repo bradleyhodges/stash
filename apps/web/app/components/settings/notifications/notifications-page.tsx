@@ -64,10 +64,10 @@ export function NotificationsPage() {
             </SectionHeader>
         ),
         digestPreview: (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4 text-sm">
+            <div className="border-kumo-line bg-kumo-tint/30 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm">
                 <div>
                     <strong>Your monthly perspective</strong>
-                    <p className="mt-1 text-kumo-subtle text-sm">
+                    <p className="text-kumo-subtle mt-1 text-sm">
                         See the email with your cached data before opting in.
                         Previewing sends nothing.
                     </p>

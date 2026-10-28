@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type TestContext, test } from "node:test";
+import { test, type TestContext } from "node:test";
+
 import { ProError } from "../../src/services/pro/errors.js";
 import { createProService } from "../../src/services/pro/service.js";
 
@@ -55,6 +56,7 @@ async function fixture(t: TestContext, fetch: typeof globalThis.fetch) {
         clock: () => now,
         random: () => 0,
     };
+
     return {
         dataDirectory,
         options,
@@ -80,6 +82,7 @@ test("activation persists distinct secrets before IO, retries a lost response af
         assert.notEqual(request.credential, request.activationProof);
         assert.match(request.credential, /^[a-f0-9]{64}$/);
         if (fail) throw new Error("transport-secret");
+
         return json(entitlement);
     });
     await assert.rejects(
@@ -187,6 +190,7 @@ test("saved state corruption fails safely without generating replacement credent
     let calls = 0;
     const f = await fixture(t, async () => {
         calls++;
+
         return json(entitlement);
     });
     await f.service.activate(productKey);
@@ -256,6 +260,7 @@ test("shutdown cancels metadata collection and releases the durable state lock",
         metadata: async () => {
             started();
             await gate;
+
             return metadata;
         },
     });
@@ -290,6 +295,7 @@ test("an hourly check recovers a lost activation response using the persisted pe
     const f = await fixture(t, async (url) => {
         if (String(url).endsWith("activate") && activate)
             throw new Error("lost response");
+
         return json(entitlement);
     });
     await assert.rejects(f.service.activate(productKey), ProError);
@@ -328,6 +334,7 @@ test("heartbeat honors durable Retry-After without changing confirmed entitlemen
     const f = await fixture(t, async (url) => {
         if (String(url).includes("heartbeat.")) {
             calls++;
+
             return json(
                 {
                     apiVersion: "1",
@@ -342,6 +349,7 @@ test("heartbeat honors durable Retry-After without changing confirmed entitlemen
                 { "retry-after": "120" },
             );
         }
+
         return json(entitlement);
     });
     const options = { ...f.options, health: async () => false };
@@ -389,6 +397,7 @@ test("explicitly returning to the confirmed key clears a different pending ident
             assert.equal(credential, `Bearer ${confirmedCredential}`);
             assert.notEqual(credential, `Bearer ${abandonedCredential}`);
         }
+
         return json(entitlement);
     });
     await f.service.activate(productKey);

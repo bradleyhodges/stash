@@ -36,7 +36,7 @@ export function BackupSettingsFields({
             {!encryption && (
                 <p
                     role="status"
-                    className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 text-sm dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                    className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
                 >
                     Encryption is off. Anyone with the archive can access its
                     data, credentials and original application encryption key.

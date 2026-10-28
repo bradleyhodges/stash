@@ -18,7 +18,7 @@ export function Section({
             className={cn(styles.section, "min-w-0", className)}
             {...props}
         >
-            <Frame className="rounded-lg border border-kumo-line bg-kumo-tint p-0">
+            <Frame className="border-kumo-line bg-kumo-tint rounded-lg border p-0">
                 {children}
             </Frame>
         </section>
@@ -42,7 +42,7 @@ export function SectionHeader({
 
 export function SectionTitle({ className, ...props }: ComponentProps<"h2">) {
     return (
-        <h2 className={cn("font-semibold text-base", className)} {...props} />
+        <h2 className={cn("text-base font-semibold", className)} {...props} />
     );
 }
 
@@ -53,7 +53,7 @@ export function SectionDescription({
     return (
         <p
             className={cn(
-                "mt-1 max-w-3xl text-kumo-subtle text-xs leading-5",
+                "text-kumo-subtle mt-1 max-w-3xl text-xs leading-5",
                 className,
             )}
             {...props}
@@ -65,7 +65,7 @@ export function SectionContent({ className, ...props }: ComponentProps<"div">) {
     return (
         <FramePanel
             className={cn(
-                "min-w-0 space-y-4 rounded-lg border-0 border-kumo-line border-t p-4 shadow-none before:hidden sm:p-5",
+                "border-kumo-line min-w-0 space-y-4 rounded-lg border-0 border-t p-4 shadow-none before:hidden sm:p-5",
                 className,
             )}
             {...props}

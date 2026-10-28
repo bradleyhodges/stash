@@ -1,7 +1,9 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
 import { resolveAuthOrigin } from "@repo/auth/origin";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
+
 import { SetupError } from "./errors.js";
 import { setupRequest } from "./request.js";
 import type { createSetupService } from "./service.js";
@@ -32,6 +34,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
             const lifetime = lifetimes.get(request);
             if (!lifetime) throw new SetupError("unavailable", 503);
             lifetime.signal.throwIfAborted();
+
             return lifetime.signal;
         }
         function origin(request: FastifyRequest) {
@@ -47,6 +50,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
             )();
             if (!secret || secret.length < 32)
                 throw new SetupError("unavailable", 503);
+
             return createHmac("sha256", secret)
                 .update(`stash:setup:${origin(request)}:${value}`)
                 .digest("hex");
@@ -66,6 +70,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 clock() - Number(issued) >= lifetime
             )
                 return false;
+
             return timingSafeEqual(
                 Buffer.from(signature(`${issued}.${nonce}`, request)),
                 Buffer.from(supplied),
@@ -76,6 +81,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 .split(";")
                 .map((part) => part.trim())
                 .filter((part) => part.startsWith(`${cookieName}=`));
+
             return values.length === 1
                 ? values[0].slice(cookieName.length + 1)
                 : undefined;
@@ -95,6 +101,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                       ? new SetupError("invalid_input", clientStatus)
                       : new SetupError("unavailable", 503);
             if (setup.status === 429) reply.header("Retry-After", "60");
+
             return reply
                 .code(setup.status)
                 .send({ code: setup.code, error: setup.message });
@@ -169,6 +176,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 "Set-Cookie",
                 `${cookieName}=${token}; Path=/_core/setup; HttpOnly; SameSite=Strict; Max-Age=1800${origin(request).startsWith("https://") ? "; Secure" : ""}`,
             );
+
             return { ...status, csrfToken: token };
         });
         scope.post("/redbark", { bodyLimit: 16_384 }, async (request) => {
@@ -176,6 +184,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 .strictObject({ apiKey: z.string().max(8192) })
                 .safeParse(request.body);
             if (!parsed.success) throw new SetupError("invalid_input");
+
             return options.service.validateRedbark(
                 parsed.data.apiKey,
                 signal(request),
@@ -193,6 +202,7 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                     "Set-Cookie",
                     `${cookieName}=; Path=/_core/setup; HttpOnly; SameSite=Strict; Max-Age=0${origin(request).startsWith("https://") ? "; Secure" : ""}`,
                 );
+
                 return reply.code(201).send(result);
             },
         );
