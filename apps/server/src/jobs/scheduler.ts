@@ -5,6 +5,7 @@ import type {
     JobCompletion,
     JobStore,
 } from "@repo/database/jobs/types";
+import { waitUnlessAborted } from "../lib/abort.js";
 import type { JobDefinition } from "./types.js";
 
 interface Options {
@@ -38,7 +39,11 @@ export function createJobRuntime({
     )
         throw new Error("Invalid job definitions");
     const owner = randomUUID();
-    const active = new Map<string, { abort(): void; done: Promise<void> }>();
+    const active = new Map<
+        string,
+        { runId: string; abort(): void; done: Promise<void> }
+    >();
+    const pauses = new Set<symbol>();
     let stopped = false;
     let started = false;
     let initialized = false;
@@ -92,7 +97,7 @@ export function createJobRuntime({
         const done = Promise.resolve().then(async () => {
             let result: JobCompletion;
             try {
-                if (!job || stopped || !isReady())
+                if (!job || stopped || pauses.size > 0 || !isReady())
                     interrupt("interrupted", "runtime_stopped");
                 renewal = renew();
                 // Check an immediately cancelled command before starting side effects.
@@ -131,25 +136,26 @@ export function createJobRuntime({
             }
         });
         active.set(claim.group, {
+            runId: claim.id,
             abort: () => interrupt("interrupted", "runtime_stopped"),
             done,
         });
     }
 
     async function poll() {
-        if (stopped || !isReady()) return;
+        if (stopped || pauses.size > 0 || !isReady()) return;
         if (!initialized) {
             await store.initialize();
             initialized = true;
         }
-        if (stopped || !isReady()) return;
+        if (stopped || pauses.size > 0 || !isReady()) return;
         if (Date.now() - lastPrune >= 3_600_000) {
             await store.prune();
             lastPrune = Date.now();
         }
         await store.dispatch();
         for (let i = 0; i < maxConcurrent && active.size < maxConcurrent; i++) {
-            if (stopped || !isReady()) return;
+            if (stopped || pauses.size > 0 || !isReady()) return;
             const claim = await store.claim(owner, [...active.keys()]);
             if (!claim) return;
             launch(claim);
@@ -183,6 +189,36 @@ export function createJobRuntime({
             void tick().finally(schedule);
         },
         stop,
+        async pause({
+            excludeRunId,
+            signal,
+        }: {
+            excludeRunId?: string;
+            signal: AbortSignal;
+        }) {
+            signal.throwIfAborted();
+            const token = Symbol("snapshot");
+            pauses.add(token);
+            const resume = () => {
+                pauses.delete(token);
+            };
+            try {
+                // Include any claim already in flight, then wait for its fenced completion.
+                await waitUnlessAborted(ticking ?? Promise.resolve(), signal);
+                await waitUnlessAborted(
+                    Promise.all(
+                        [...active.values()]
+                            .filter((work) => work.runId !== excludeRunId)
+                            .map((work) => work.done),
+                    ),
+                    signal,
+                );
+                return resume;
+            } catch (error) {
+                resume();
+                throw error;
+            }
+        },
         close() {
             closing ??= (async () => {
                 stop();

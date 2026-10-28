@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import { runtimeCommands, superviseCore } from "./core-supervisor.mjs";
 
-function harness(graceMs = 500) {
+function harness(graceMs = 500, overrides = {}) {
     const signals = new EventEmitter();
     const children = [];
     const events = [];
@@ -14,6 +14,10 @@ function harness(graceMs = 500) {
             signals,
             graceMs,
             log: () => {},
+            platform: "linux",
+            waitWeb: async () => {},
+            groupRunning: async () => false,
+            ...overrides,
             spawnChild(_executable, args, options) {
                 const child = new EventEmitter();
                 child.kill = (signal) => {
@@ -21,6 +25,12 @@ function harness(graceMs = 500) {
                     return true;
                 };
                 children.push(child);
+                child.connected = true;
+                child.messages = [];
+                child.send = (message, callback) => {
+                    child.messages.push(message);
+                    callback?.(null);
+                };
                 child.command = { args, options };
                 return child;
             },
@@ -28,6 +38,37 @@ function harness(graceMs = 500) {
     );
     return { signals, children, events, running };
 }
+
+test("private IPC pauses web without failing the unit and resumes a new listening child", async () => {
+    const h = harness();
+    const core = h.children[0];
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "pause",
+        token: "snapshot",
+        action: "pause",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(h.events, [[1, "SIGTERM"]]);
+    h.children[1].emit("close", 0, null);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(core.messages.at(-1)?.state, "paused");
+    core.emit("message", {
+        type: "stash:maintenance",
+        version: 1,
+        id: "resume",
+        token: "snapshot",
+        action: "resume",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(h.children.length, 3);
+    assert.equal(core.messages.at(-1)?.state, "running");
+    h.signals.emit("SIGTERM");
+    core.emit("close", 0, null);
+    h.children[2].emit("close", 0, null);
+    assert.equal(await h.running, 0);
+});
 
 test("runtime separates the core and Next ports and React conditions", () => {
     const [core, web] = runtimeCommands({

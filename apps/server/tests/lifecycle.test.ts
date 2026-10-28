@@ -28,6 +28,34 @@ const options = {
     shutdownTimeoutMs: 100,
 };
 
+test("snapshot pause suspends dependency probes and migration retries until resumed", async () => {
+    let probes = 0;
+    let migrations = 0;
+    const lifecycle = createLifecycle(
+        dependencies({
+            probe: async () => {
+                probes++;
+            },
+            migrate: async () => {
+                migrations++;
+            },
+        }),
+        options,
+    );
+    lifecycle.start();
+    await lifecycle.waitForAttempt();
+    assert.equal(typeof lifecycle.pause, "function");
+    const resume = await lifecycle.pause(new AbortController().signal);
+    lifecycle.markUnavailable();
+    const initial = probes;
+    for (let i = 0; i < 6; i++) await tick();
+    assert.equal(probes, initial);
+    assert.equal(migrations, 1);
+    resume();
+    await until(() => migrations === 2);
+    await lifecycle.close();
+});
+
 test("starts unavailable and recovers from connectivity failure without overlapping initialization", async () => {
     let online = false;
     let probes = 0;

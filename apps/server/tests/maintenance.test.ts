@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { createMaintenance, MaintenanceError } from "../src/maintenance.js";
+
+function fixture(
+    overrides: Partial<Parameters<typeof createMaintenance>[0]> = {},
+) {
+    const events: string[] = [];
+    const controller = createMaintenance({
+        isReady: () => true,
+        web: {
+            supported: true,
+            pause: async () => {
+                events.push("web:pause");
+            },
+            resume: async () => {
+                events.push("web:resume");
+            },
+            close: () => {},
+        },
+        pauseJobs: async () => {
+            events.push("jobs:pause");
+            return () => {
+                events.push("jobs:resume");
+            };
+        },
+        pauseLifecycle: async () => {
+            events.push("lifecycle:pause");
+            return () => {
+                events.push("lifecycle:resume");
+            };
+        },
+        pauseProxy: async () => {
+            events.push("proxy:pause");
+            return () => {
+                events.push("proxy:resume");
+            };
+        },
+        quiesceDatabase: async () => {
+            events.push("database:quiet");
+        },
+        drainMs: 200,
+        snapshotMs: 200,
+        resumeMs: 200,
+        ...overrides,
+    });
+    return { controller, events };
+}
+
+test("snapshot gates admissions and drains active handlers before stopping web and capturing", async () => {
+    const { controller, events } = fixture();
+    const finish = controller.enter();
+    let captured = false;
+    const snapshot = controller.snapshot(
+        async () => {
+            captured = true;
+            events.push("capture");
+            return 42;
+        },
+        new AbortController().signal,
+        { excludeRunId: "backup" },
+    );
+    assert.equal(controller.state.active, true);
+    assert.throws(() => controller.enter(), MaintenanceError);
+    await delay(10);
+    assert.equal(captured, false);
+    assert.equal(events.includes("web:pause"), false);
+    finish();
+    assert.equal(await snapshot, 42);
+    assert.ok(events.indexOf("web:pause") < events.indexOf("capture"));
+    assert.ok(events.indexOf("web:resume") > events.indexOf("capture"));
+    assert.equal(controller.state.active, false);
+    await controller.close();
+});
+
+test("snapshot failure and cancellation resume web before releasing jobs or admission", async () => {
+    for (const mode of ["failure", "cancel", "deadline"] as const) {
+        const { controller, events } = fixture({ snapshotMs: 15 });
+        const abort = new AbortController();
+        const result = controller.snapshot(async (signal) => {
+            if (mode === "failure") throw new Error("secret error");
+            if (mode === "cancel") abort.abort();
+            await new Promise<void>((resolve) =>
+                signal.aborted
+                    ? resolve()
+                    : signal.addEventListener("abort", () => resolve(), {
+                          once: true,
+                      }),
+            );
+            events.push("capture:settled");
+            signal.throwIfAborted();
+        }, abort.signal);
+        await assert.rejects(result, MaintenanceError);
+        assert.ok(events.indexOf("web:resume") < events.indexOf("jobs:resume"));
+        assert.equal(controller.state.active, false);
+        await controller.close();
+    }
+});
+
+test("external Next and nested snapshots fail clearly without pretending to be consistent", async () => {
+    const unsupported = fixture({
+        web: {
+            supported: false,
+            pause: async () => {
+                throw new Error("should not run");
+            },
+            resume: async () => {},
+            close: () => {},
+        },
+    });
+    await assert.rejects(
+        unsupported.controller.snapshot(
+            async () => {},
+            new AbortController().signal,
+        ),
+        (error: unknown) =>
+            error instanceof MaintenanceError && error.code === "unsupported",
+    );
+    assert.equal(unsupported.controller.state.active, false);
+    const f = fixture();
+    await f.controller.snapshot(async () => {
+        await assert.rejects(
+            f.controller.snapshot(async () => {}, new AbortController().signal),
+            (error: unknown) =>
+                error instanceof MaintenanceError && error.code === "busy",
+        );
+    }, new AbortController().signal);
+    await f.controller.close();
+});
+
+test("failed pause acknowledgments still request resume; failed resume keeps admissions closed", async () => {
+    const events: string[] = [];
+    const failedPause = fixture({
+        web: {
+            supported: true,
+            pause: async () => {
+                throw new Error("lost ack");
+            },
+            resume: async () => {
+                events.push("resumed");
+            },
+            close: () => {},
+        },
+    });
+    await assert.rejects(
+        failedPause.controller.snapshot(
+            async () => assert.fail("must not capture"),
+            new AbortController().signal,
+        ),
+        MaintenanceError,
+    );
+    assert.deepEqual(events, ["resumed"]);
+    assert.equal(failedPause.controller.state.active, false);
+    await failedPause.controller.close();
+    const failedResume = fixture({
+        web: {
+            supported: true,
+            pause: async () => {},
+            resume: async () => {
+                throw new Error("failed restart");
+            },
+            close: () => {},
+        },
+    });
+    await assert.rejects(
+        failedResume.controller.snapshot(
+            async () => {},
+            new AbortController().signal,
+        ),
+        (error: unknown) =>
+            error instanceof MaintenanceError && error.code === "resume_failed",
+    );
+    assert.equal(failedResume.controller.state.phase, "failed");
+    assert.throws(() => failedResume.controller.enter(), MaintenanceError);
+    assert.equal(failedResume.events.includes("jobs:resume"), false);
+    await failedResume.controller.close();
+});

@@ -10,6 +10,81 @@ import type {
 import { createJobRuntime } from "../../src/jobs/scheduler.js";
 import type { JobDefinition, JobResult } from "../../src/jobs/types.js";
 
+test("snapshot pause drains other work, excludes its own run, and keeps leases alive", async () => {
+    const held = deferred<JobResult>();
+    const entered = deferred<void>();
+    let releasePause: (() => void) | undefined;
+    let renewalCount = 0;
+    const claims: JobClaim[] = [
+        { id: "other", jobId: "other", group: "other", token: randomUUID() },
+        { id: "backup", jobId: "backup", group: "backup", token: randomUUID() },
+        { id: "later", jobId: "other", group: "other", token: randomUUID() },
+    ];
+    const store: JobStore = {
+        initialize: async () => {},
+        dispatch: async () => {},
+        prune: async () => {},
+        claim: async (_owner, excluded) => {
+            const index = claims.findIndex(
+                (claim) => !excluded.includes(claim.group),
+            );
+            return index < 0 ? null : (claims.splice(index, 1)[0] ?? null);
+        },
+        renew: async () => {
+            renewalCount++;
+            return { owned: true, cancelRequested: false };
+        },
+        finish: async () => true,
+    };
+    const metadata = {
+        label: "test",
+        description: "test",
+        schedule: "* * * * *",
+        timezone: "UTC",
+        timeoutMs: 2000,
+    };
+    const runtime = createJobRuntime({
+        store,
+        isReady: () => true,
+        heartbeatMs: 5,
+        definitions: [
+            {
+                ...metadata,
+                id: "other",
+                group: "other",
+                run: async () => held.promise,
+            },
+            {
+                ...metadata,
+                id: "backup",
+                group: "backup",
+                run: async ({ signal, runId }) => {
+                    releasePause = await runtime.pause({
+                        excludeRunId: runId,
+                        signal,
+                    });
+                    entered.resolve();
+                    return { status: "completed" };
+                },
+            },
+        ],
+    });
+    assert.equal(typeof runtime.pause, "function");
+    await runtime.tick();
+    await delay(25);
+    assert.equal(Boolean(releasePause), false);
+    assert.ok(renewalCount > 2);
+    held.resolve({ status: "completed" });
+    await entered.promise;
+    await runtime.tick();
+    assert.equal(claims.length, 1);
+    assert.ok(releasePause);
+    releasePause();
+    await runtime.tick();
+    await runtime.close();
+    assert.equal(claims.length, 0);
+});
+
 function deferred<T>() {
     let resolve!: (value: T) => void;
     const promise = new Promise<T>((done) => {

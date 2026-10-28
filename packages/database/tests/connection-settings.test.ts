@@ -6,6 +6,43 @@ import { test } from "node:test";
 import { connectionSettings } from "../connection-settings";
 
 const base = { DATABASE_URL: "postgresql://localhost/stash" };
+test("supervised session identity is explicit and cannot be overridden by URL startup parameters", () => {
+    const env = {
+        ...base,
+        STASH_DATABASE_APPLICATION_NAME:
+            "stash-web-01234567-89ab-cdef-0123-456789abcdef",
+    };
+    assert.equal(
+        connectionSettings(env).options.connection?.application_name,
+        env.STASH_DATABASE_APPLICATION_NAME,
+    );
+    for (const suffix of [
+        "application_name=other",
+        "options=-c%20application_name%3Dother",
+        "OPTIONS=anything",
+    ]) {
+        assert.throws(
+            () =>
+                connectionSettings({
+                    ...env,
+                    DATABASE_URL: `${base.DATABASE_URL}?${suffix}`,
+                }),
+            /session identity/,
+        );
+    }
+    assert.throws(
+        () =>
+            connectionSettings({
+                ...env,
+                STASH_DATABASE_APPLICATION_NAME: "bad\nidentity",
+            }),
+        /application name/,
+    );
+    assert.equal(
+        connectionSettings(base).options.connection?.application_name,
+        "stash",
+    );
+});
 test("Docker connection files supply credentials without exposing them in errors", () => {
     const directory = mkdtempSync(join(tmpdir(), "stash-database-settings-"));
     try {

@@ -50,7 +50,15 @@ An accidental worker command resolved the parent formatting script. All 261 affe
 
 ## Next stages
 
-1. Implement durable internal jobs using 00-jobs-contract.md; integrate lifecycle after migrations. Preserve apps/api until all consumers migrate.
-2. Implement local backup creation/restore around the reviewed encryption helper; see 03-backups.md.
-3. Review worker contracts, integrate Pro client/remote backup/heartbeat, complete existing setup/settings UI, logo services and final Docker integration.
+1. Durable jobs and settings UI are now committed/reviewed; see 02-internal-jobs.md. Preserve apps/api until all consumers migrate.
+2. Local backup controller is now committed/reviewed; see 03-backups.md for integration work.
+3. Worker contracts are committed/reviewed; integrate Pro client/remote backup/heartbeat, complete existing setup/settings UI, logo services and final Docker integration.
 4. Repeat the full web suite and final cross-service/container checks after integration.
+
+## Consistent maintenance snapshots
+
+The maintenance barrier is implemented and independently reviewed. It gates new mutations separately from health readiness; drains actual awaited core handlers, proxy work, durable jobs (excluding the backup itself) and lifecycle operations; privately pauses supervised Next and its descendant process group; and terminates/waits only for exact supervisor-tagged PostgreSQL sessions before capture. Capture cancellation must actually settle before Next resumes. Resume failure retains maintenance instead of exposing a partially restarted application. Progress/health and validated static reads remain available.
+
+Shutdown review reproduced a disconnected mutation outliving resource closure. `maintenance.close()` now waits for tracked operations before resources close, and a real HTTP regression demonstrated failure before the fix and success afterward. Review approved with no remaining P1/P2 findings. Implementer validation: 241 server checks passed/one Windows skip before the added shutdown regression, typecheck/build, native PostgreSQL tagged-session quiescence, five connection-settings checks and 17 real Linux supervisor checks. Reviewer independently repeated focused runtime, Linux supervisor, connection settings and native SQL checks, then all six maintenance/controller/server tests after repair.
+
+API and deployment contract is documented in apps/server/src/maintenance.md. Consistent snapshots require the supervised Linux runtime; external development Next instances fail explicitly. Other applications writing the same database/storage are outside this single-instance barrier. Docker/Compose wiring and parent service composition remain separate uncommitted integration work.

@@ -41,6 +41,18 @@ export function connectionSettings(env: Environment = process.env) {
     ) {
         throw new Error("DATABASE_URL must be a PostgreSQL URL");
     }
+    const applicationName = env.STASH_DATABASE_APPLICATION_NAME ?? "stash";
+    if (!/^[a-zA-Z0-9_.:-]{1,63}$/.test(applicationName))
+        throw new Error("Invalid database application name");
+    if (
+        env.STASH_DATABASE_APPLICATION_NAME &&
+        [...parsed.searchParams.keys()].some((key) =>
+            ["application_name", "options"].includes(key.toLowerCase()),
+        )
+    )
+        throw new Error(
+            "URL startup parameters cannot override supervised session identity",
+        );
     // URL options can override postgres-js TLS settings. Keep TLS policy in one place.
     if (
         [...parsed.searchParams.keys()].some((key) =>
@@ -101,7 +113,7 @@ export function connectionSettings(env: Environment = process.env) {
                   }
                 : false,
         connection: {
-            application_name: "stash",
+            application_name: applicationName,
             statement_timeout: statementTimeout,
             lock_timeout: lockTimeout,
             idle_in_transaction_session_timeout: transactionTimeout,

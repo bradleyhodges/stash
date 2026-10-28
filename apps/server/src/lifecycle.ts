@@ -1,9 +1,11 @@
 import { type SafeDiagnostic, safeDiagnostic } from "./diagnostics.js";
+import { waitUnlessAborted } from "./lib/abort.js";
 
 export interface RuntimeDependencies {
     probe(signal: AbortSignal): Promise<void>;
     migrate(signal: AbortSignal): Promise<void>;
     hasAdministrator(signal: AbortSignal): Promise<boolean>;
+    quiesceWeb?(signal: AbortSignal): Promise<void>;
     close(): Promise<void>;
 }
 
@@ -35,10 +37,12 @@ export function createLifecycle(
     let closing: Promise<void> | undefined;
     let started = false;
     let migrated = false;
+    const pauses = new Set<symbol>();
 
     async function run() {
         let delay = options.healthIntervalMs;
         try {
+            if (pauses.size > 0) return;
             await dependencies.probe(abort.signal);
             if (abort.signal.aborted) return;
             if (!migrated) {
@@ -100,6 +104,21 @@ export function createLifecycle(
             }
         },
         stop,
+        async pause(signal: AbortSignal) {
+            signal.throwIfAborted();
+            const token = Symbol("snapshot");
+            pauses.add(token);
+            const resume = () => {
+                pauses.delete(token);
+            };
+            try {
+                await waitUnlessAborted(attempt, signal);
+                return resume;
+            } catch (error) {
+                resume();
+                throw error;
+            }
+        },
         close(graceMs = options.shutdownTimeoutMs) {
             if (closing) return closing;
             stop();

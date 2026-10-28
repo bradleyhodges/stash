@@ -6,6 +6,7 @@ import {
     request as sendRequest,
 } from "node:http";
 import type { Duplex } from "node:stream";
+import { waitUnlessAborted } from "./lib/abort.js";
 
 const hopHeaders = new Set([
     "connection",
@@ -60,6 +61,7 @@ export function createNextProxy(
     const active = new Set<ReturnType<typeof sendRequest>>();
     const upgraded = new Set<Duplex>();
     let draining = false;
+    let paused = false;
     const options = {
         hostname: origin.hostname.replace(/^\[|\]$/g, ""),
         port: origin.port || 80,
@@ -71,6 +73,20 @@ export function createNextProxy(
         res: ServerResponse,
         peer: ForwardedPeer,
     ) {
+        if (paused) {
+            res.writeHead(503, {
+                "content-type": "application/json",
+                "cache-control": "no-store",
+                "retry-after": "10",
+            });
+            res.end(
+                JSON.stringify({
+                    error: "Service unavailable",
+                    maintenance: true,
+                }),
+            );
+            return;
+        }
         const downstream = res.socket;
         res.once("finish", () => {
             if (draining) downstream?.end();
@@ -125,6 +141,10 @@ export function createNextProxy(
         head: Buffer,
         peer: ForwardedPeer,
     ) {
+        if (paused) {
+            socket.destroy();
+            return;
+        }
         const headers = requestHeaders(req, peer);
         headers.connection = "Upgrade";
         headers.upgrade = "websocket";
@@ -180,6 +200,32 @@ export function createNextProxy(
     return {
         forward,
         upgrade,
+        async pause(signal: AbortSignal) {
+            signal.throwIfAborted();
+            paused = true;
+            const resume = () => {
+                paused = false;
+            };
+            for (const socket of upgraded) socket.destroy();
+            try {
+                await waitUnlessAborted(
+                    Promise.all(
+                        [...active].map(
+                            (request) =>
+                                new Promise<void>((resolve) =>
+                                    request.once("close", resolve),
+                                ),
+                        ),
+                    ),
+                    signal,
+                );
+                agent.destroy();
+                return resume;
+            } catch (error) {
+                resume();
+                throw error;
+            }
+        },
         drain() {
             draining = true;
         },

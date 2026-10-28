@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { connectionSettings } from "@repo/database/connection-settings";
 import { migrateDatabase } from "@repo/database/scripts/migrations.mjs";
 import pg from "pg";
@@ -8,7 +9,9 @@ import type { RuntimeDependencies } from "./lifecycle.js";
 /** Dedicated, cancellable sessions keep migration ownership separate from public reads. */
 export function createDatabaseDependencies(
     env: Environment = process.env,
-): RuntimeDependencies {
+): RuntimeDependencies & {
+    postgresVersion(signal: AbortSignal): Promise<string>;
+} {
     const clients = new Map<
         pg.Client,
         { end: () => Promise<void>; control: boolean }
@@ -16,7 +19,7 @@ export function createDatabaseDependencies(
     let closed = false;
     async function session<T>(
         signal: AbortSignal,
-        purpose: "probe" | "migration" | "setup",
+        purpose: "probe" | "migration" | "setup" | "quiescence",
         operation: (client: pg.Client) => Promise<T>,
     ): Promise<T> {
         signal.throwIfAborted();
@@ -84,7 +87,50 @@ export function createDatabaseDependencies(
             session(signal, "probe", async (client) => {
                 await client.query("SELECT 1");
             }),
+        postgresVersion: (signal) =>
+            session(signal, "probe", async (client) => {
+                const result = await client.query<{ version: string }>(
+                    "SELECT current_setting('server_version') AS version",
+                );
+                const version = result.rows[0]?.version;
+                if (
+                    typeof version !== "string" ||
+                    !version ||
+                    version.length > 80
+                )
+                    throw new Error("Database version unavailable");
+                return version;
+            }),
         migrate: (signal) => session(signal, "migration", migrateDatabase),
+        quiesceWeb: (signal) =>
+            session(signal, "quiescence", async (client) => {
+                const tag = env.STASH_WEB_DATABASE_APPLICATION_NAME;
+                if (!tag || !/^stash-web-[a-f0-9-]{36}$/.test(tag))
+                    throw new Error(
+                        "Supervised database identity is unavailable",
+                    );
+                // Exact supervisor-owned identity only; never terminate the shared app role.
+                const deadline = Date.now() + 10_000;
+                while (true) {
+                    signal.throwIfAborted();
+                    const result = await client.query<{
+                        pid: number;
+                        stopped: boolean;
+                    }>(
+                        "SELECT pid, pg_terminate_backend(pid) AS stopped FROM pg_stat_activity WHERE datname = current_database() AND application_name = $1 AND pid <> pg_backend_pid()",
+                        [tag],
+                    );
+                    if (result.rows.length === 0) return;
+                    if (
+                        result.rows.some((row) => row.stopped !== true) ||
+                        Date.now() >= deadline
+                    )
+                        throw new Error(
+                            "Web database sessions could not be quiesced",
+                        );
+                    await delay(25, undefined, { signal });
+                }
+            }),
         hasAdministrator: (signal) =>
             session(signal, "setup", async (client) => {
                 const result = await client.query<{ configured: boolean }>(
