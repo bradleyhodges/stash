@@ -28,17 +28,29 @@ Spec and quality reviews approved after fixing an unexpected Next exit during co
 
 This slice is not wired into Dockerfile/Compose yet. Those still need the complete job/service build before replacing the old API deployment. Core readiness currently covers PostgreSQL/migrations; combined Next readiness is an explicit integration-stage task.
 
-## Review in progress
+## Review completed
 
-Core spec reviewer found an encoded-delimiter path classification bypass: `/_next/static/foo%23/../../../api/transactions` (also `%3f`) could reach Next during maintenance because decoding preceded URL normalization. The same construction can target the reserved core namespace. The core implementer is adding real HTTP regression tests and a normalization fix. Do not mark stage 01 fully reviewed until that repair and spec/quality re-review pass.
+- `8779b81` normalizes escaped delimiters before route classification; the reviewer reproduced maintenance/reserved-namespace protections over raw HTTP.
+- `3db89ae` packages compiled crypto with migration sources. Plain Node migration tests verify existing plaintext and legacy encrypted credentials and idempotency.
+- `4aee234` handles reset/half-open upgrade sockets, bounds and deduplicates setup reads while reserving database control capacity, and reports safe allowlisted diagnostic categories/codes.
+- Final independent quality review approved all four findings. Reviewer repeated 24 core tests, typecheck, compiled runtime smoke, native migration credential reproduction, setup saturation, diagnostics redaction, and websocket failure checks.
+- Implementer additionally ran three isolated PostgreSQL integration tests, build, and scoped Biome successfully. These use temporary databases and do not mutate the configured application database.
+
+## Compatibility and baseline regression repairs
+
+- `309b3cd` adds required recurrence arrays to isolated wealth-read database fixtures.
+- `1069ec7` fixes hidden-from-Bills reminders to link to their visible Budget details, including mixed reminder batches, and mocks configuration correctly in notification tests.
+- Focused suites: 50 tests passed; notification typecheck and scoped Biome passed. The complete web unit suite has not yet been repeated after the initial eight failures were fixed.
 
 ## Parallel proprietary work
 
-The Pro worker agent is implementing stage 04 under the separate `workers` repository on `codex/october-pro-services`. Its isolated SQL tests cover activation retries/concurrency, entitlement ownership/revocation, market DTOs, schema repairs and restricted RPCs. No live schema changes/deployments have occurred. Exact stable client contract is documented in the worker package README when committed; credentials/proof/fingerprint must be persisted before activation.
+Workers branch `codex/october-pro-services`, commit `2ec222ae0e8d6e9de7e11d0c7458bab1a4afabe9` implements activation/entitlements/market APIs and additive SQL. Agent reports 15 HTTP/unit tests, 15 isolated PostgreSQL checks, typecheck, lint and two Wrangler dry-run bundles passed. Independent review is in progress. No live schema change or deployment occurred. See workers/pro-services/README.md for exact client contracts and deployment configuration.
+
+An accidental worker command resolved the parent formatting script. All 261 affected UI/design-system files were restored after verifying formatter equivalence or manually inspecting the two canonical-class differences. Git hashes verified original contents; no implementation work was discarded and no unrelated formatting is included.
 
 ## Next stages
 
-1. Close core spec and quality review; update this ledger and main checkbox.
-2. Implement durable internal jobs using `00-jobs-contract.md`; integrate service lifecycle after migrations.
-3. Implement local backups, then Pro client/remote backup/heartbeat services, existing setup/settings UI, logo service and final Docker integration.
-4. Revisit baseline eight web unit failures and ensure final validation distinguishes repaired fixtures from production logic changes.
+1. Implement durable internal jobs using 00-jobs-contract.md; integrate lifecycle after migrations. Preserve apps/api until all consumers migrate.
+2. Implement local backup creation/restore around the reviewed encryption helper; see 03-backups.md.
+3. Review worker contracts, integrate Pro client/remote backup/heartbeat, complete existing setup/settings UI, logo services and final Docker integration.
+4. Repeat the full web suite and final cross-service/container checks after integration.
