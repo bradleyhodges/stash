@@ -12,6 +12,7 @@ import { ActivityPanel } from "./activity-panel";
 import { configTabs } from "./config-sections";
 import { InstanceConfigForm } from "./instance-config-form";
 import { IntegrationsPanel } from "./integrations-panel";
+import { JobsPanel } from "./jobs/jobs-panel";
 import { LogsPanel } from "./logs-panel";
 import type { ApplicationSections } from "./sections";
 import { UsersPanel } from "./users-panel";
@@ -57,6 +58,7 @@ export function SettingsForm({
                             label="Application settings"
                             items={[
                                 ...configTabs,
+                                { value: "jobs", label: "Jobs" },
                                 { value: "users", label: "Users" },
                                 { value: "activity", label: "Activity" },
                                 { value: "logs", label: "Application logs" },
@@ -122,6 +124,10 @@ export function SettingsForm({
 
                     <TabsContent value="activity" className="space-y-6">
                         <ActivityPanel state={state} sections={sections} />
+                    </TabsContent>
+
+                    <TabsContent value="jobs">
+                        {tab === "jobs" && <JobsPanel />}
                     </TabsContent>
 
                     <TabsContent value="logs">

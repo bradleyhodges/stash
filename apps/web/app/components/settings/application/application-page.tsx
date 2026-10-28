@@ -82,7 +82,7 @@ export function ApplicationPage() {
         ),
         processing: heading(
             "Notification processing",
-            "Scheduled every five minutes by the API application. Each run processes a bounded batch. Self-hosted installations must configure the authenticated scheduler.",
+            "The server processes a bounded batch on each run. Manage its schedule and run history in Jobs.",
         ),
         deliveries: heading(
             "Recent deliveries",

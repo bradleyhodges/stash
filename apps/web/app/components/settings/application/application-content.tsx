@@ -23,6 +23,7 @@ export function ApplicationContent({
             "integrations",
             "network",
             "providers",
+            "jobs",
             "users",
             "activity",
             "logs",

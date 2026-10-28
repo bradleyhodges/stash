@@ -1,0 +1,96 @@
+import { Badge } from "@repo/design-system/components/badge";
+import { Button } from "@repo/design-system/components/kumo/components/button";
+import { Timestamp } from "@repo/design-system/components/time";
+import type { JobSchedule } from "@/lib/jobs/model";
+
+export function JobSchedules({
+    schedules,
+    busy,
+    unconfirmed,
+    run,
+    edit,
+}: {
+    schedules: JobSchedule[];
+    busy: boolean;
+    unconfirmed: boolean;
+    run: (jobId: string) => void;
+    edit: (jobId: string) => void;
+}) {
+    if (!schedules.length)
+        return (
+            <p className="py-6 text-kumo-subtle text-sm">
+                No jobs are registered on this server.
+            </p>
+        );
+    return (
+        <ul
+            aria-label="Job schedules"
+            className="mt-6 divide-y divide-kumo-line"
+        >
+            {schedules.map((schedule) => (
+                <li
+                    key={schedule.id}
+                    className="flex min-w-0 flex-col justify-between gap-4 py-6 sm:flex-row"
+                >
+                    <div className="min-w-0 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-medium text-sm">
+                                {schedule.label}
+                            </h2>
+                            <Badge variant="secondary">
+                                {schedule.enabled
+                                    ? "Scheduled"
+                                    : "Schedule off"}
+                            </Badge>
+                        </div>
+                        <p className="max-w-3xl text-kumo-subtle text-sm">
+                            {schedule.description}
+                        </p>
+                        <p className="break-words text-sm">
+                            <code className="font-mono">
+                                {schedule.schedule}
+                            </code>
+                            <span className="text-kumo-subtle">
+                                {" "}
+                                · {schedule.timezone}
+                            </span>
+                        </p>
+                        <p className="text-kumo-subtle text-xs">
+                            {schedule.enabled ? (
+                                <>
+                                    Next scheduled:{" "}
+                                    <Timestamp
+                                        value={schedule.next_run_at}
+                                        preset="dateTime"
+                                    />
+                                </>
+                            ) : (
+                                "No automatic runs while scheduling is off."
+                            )}
+                        </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-start gap-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            aria-label={`Run ${schedule.label} now`}
+                            disabled={busy || unconfirmed}
+                            onClick={() => run(schedule.id)}
+                        >
+                            Run now
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            aria-label={`Edit ${schedule.label} schedule`}
+                            disabled={busy}
+                            onClick={() => edit(schedule.id)}
+                        >
+                            Edit schedule
+                        </Button>
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}

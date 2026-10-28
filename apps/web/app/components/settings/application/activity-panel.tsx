@@ -89,7 +89,15 @@ export function ActivityPanel({
                                                 ? "Initial administrator assigned"
                                                 : row.action === "role"
                                                   ? "User role updated"
-                                                  : "Application settings updated"}
+                                                  : row.action ===
+                                                      "job_configure"
+                                                    ? "Job schedule updated"
+                                                    : row.action === "job_run"
+                                                      ? "Job run requested"
+                                                      : row.action ===
+                                                          "job_cancel"
+                                                        ? "Job cancellation requested"
+                                                        : "Application settings updated"}
                                         </span>
 
                                         <Timestamp
