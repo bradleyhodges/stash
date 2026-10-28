@@ -1,0 +1,243 @@
+import Fastify, {
+    type FastifyPluginAsync,
+    type FastifyServerOptions,
+    LogController,
+    type preHandlerHookHandler,
+} from "fastify";
+import type { RuntimeConfig } from "./config.js";
+import {
+    isCrossSiteCookieWrite,
+    requestHost,
+    trustProxyFromEnv,
+} from "./lib/cors.js";
+import { createLifecycle, type RuntimeDependencies } from "./lifecycle.js";
+import { createNextProxy } from "./proxy.js";
+import { REQUEST_LOG_REDACT } from "./utils/logger.js";
+
+interface ServerOptions {
+    config: RuntimeConfig;
+    dependencies: RuntimeDependencies;
+    logger?: FastifyServerOptions["logger"];
+    admin?: { authorize: preHandlerHookHandler; routes: FastifyPluginAsync };
+}
+
+/** Classify decoded paths conservatively without changing the path sent to Next. */
+function pathname(raw: string): string {
+    if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\"))
+        throw new Error("Invalid request target");
+    const decoded = decodeURIComponent(raw.split("?")[0] ?? "/");
+    if (decoded.startsWith("//") || decoded.includes("\\"))
+        throw new Error("Invalid request target");
+    return isCore(decoded)
+        ? decoded
+        : new URL(decoded, "http://core.invalid").pathname;
+}
+const isCore = (path: string) =>
+    path === "/_core" || path.startsWith("/_core/");
+const isStatic = (path: string) =>
+    path.startsWith("/_next/static/") || path === "/favicon.ico";
+const unavailable = { error: "Service unavailable", maintenance: true };
+const startupHtml =
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stash is starting</title><main><h1>Stash is starting</h1><p>Please try again shortly.</p></main></html>';
+
+/** Build an isolated runtime without listening or starting database work on import. */
+export async function buildServer({
+    config,
+    dependencies,
+    logger,
+    admin,
+}: ServerOptions) {
+    const trustProxy = trustProxyFromEnv(config.trustProxy);
+    const server = Fastify({
+        logger: logger ?? { level: "info", redact: REQUEST_LOG_REDACT },
+        logController: new LogController({ disableRequestLogging: true }),
+        trustProxy,
+        bodyLimit: 1_048_576,
+        requestTimeout: config.proxyIdleTimeoutMs,
+        connectionTimeout: config.proxyIdleTimeoutMs + 1000,
+        forceCloseConnections: "idle",
+    });
+    const lifecycle = createLifecycle(dependencies, config, (phase) =>
+        server.log.warn(
+            { event: "core_dependency_unavailable", phase },
+            "Core is unavailable",
+        ),
+    );
+    const proxy = createNextProxy(
+        config.nextOrigin,
+        config.proxyIdleTimeoutMs,
+        () =>
+            server.log.warn(
+                { event: "next_proxy_failed" },
+                "Web service unavailable",
+            ),
+    );
+
+    server.addHook("onRequest", async (request, reply) => {
+        let path: string;
+        try {
+            path = pathname(request.raw.url ?? "/");
+        } catch {
+            return reply.code(400).send({ error: "Invalid request" });
+        }
+        if (isCore(path)) {
+            reply.header("Cache-Control", "no-store");
+            reply.header("X-Content-Type-Options", "nosniff");
+            // Unknown reserved routes return JSON even during maintenance and before body parsing.
+            if (!request.routeOptions.url || request.routeOptions.url === "/*")
+                return reply.code(404).send({ error: "Not found" });
+            if (isCrossSiteCookieWrite(request, config.corsOrigins))
+                return reply.code(403).send({ error: "Forbidden" });
+            if (path === "/_core/health/live" || path === "/_core/health/ready")
+                return;
+            if (!lifecycle.state.ready)
+                return reply
+                    .code(503)
+                    .header("Retry-After", "10")
+                    .send(unavailable);
+            return;
+        }
+        if (
+            !lifecycle.state.ready &&
+            !(isStatic(path) && ["GET", "HEAD"].includes(request.method))
+        ) {
+            reply
+                .header("Cache-Control", "no-store")
+                .header("Retry-After", "10")
+                .code(503);
+            return ["GET", "HEAD"].includes(request.method) &&
+                !path.startsWith("/api/")
+                ? reply
+                      .type("text/html; charset=utf-8")
+                      .header(
+                          "Content-Security-Policy",
+                          "default-src 'none'; frame-ancestors 'none'",
+                      )
+                      .send(startupHtml)
+                : reply.send(unavailable);
+        }
+        reply.hijack();
+        proxy.forward(request.raw, reply.raw, {
+            host: request.host,
+            protocol: request.protocol,
+            ip: request.ip,
+        });
+    });
+    server.get("/_core/health/live", async () => ({ status: "ok" }));
+    server.get("/_core/health/ready", async (_request, reply) =>
+        reply
+            .code(lifecycle.state.ready ? 200 : 503)
+            .send({ status: lifecycle.state.ready ? "ready" : "unavailable" }),
+    );
+    server.get("/_core/setup/status", async (_request, reply) => {
+        try {
+            return {
+                configured: await dependencies.hasAdministrator(
+                    lifecycle.signal,
+                ),
+            };
+        } catch {
+            lifecycle.markUnavailable();
+            server.log.warn(
+                { event: "setup_status_failed" },
+                "Setup status unavailable",
+            );
+            return reply.code(503).send(unavailable);
+        }
+    });
+    server.setNotFoundHandler(async (_request, reply) =>
+        reply.code(404).send({ error: "Not found" }),
+    );
+    server.setErrorHandler((error, request, reply) => {
+        const status =
+            typeof error === "object" &&
+            error !== null &&
+            "statusCode" in error &&
+            typeof error.statusCode === "number" &&
+            error.statusCode >= 400 &&
+            error.statusCode < 500
+                ? error.statusCode
+                : 500;
+        request.log.warn(
+            { event: "core_request_failed", status },
+            "Core request failed",
+        );
+        return reply.code(status).send({
+            error: status < 500 ? "Invalid request" : "Internal server error",
+        });
+    });
+    if (admin)
+        await server.register(
+            async (scope) => {
+                scope.addHook("preHandler", admin.authorize);
+                await scope.register(admin.routes);
+            },
+            { prefix: "/_core/admin" },
+        );
+    server.server.on("upgrade", (request, socket, head) => {
+        let path: string;
+        try {
+            path = pathname(request.url ?? "/");
+        } catch {
+            socket.destroy();
+            return;
+        }
+        if (
+            !config.development ||
+            !lifecycle.state.ready ||
+            isCore(path) ||
+            !path.startsWith("/_next/") ||
+            request.headers.upgrade?.toLowerCase() !== "websocket"
+        ) {
+            socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+            return;
+        }
+        const host = requestHost(request, trustProxy) ?? "localhost";
+        const trusted =
+            trustProxy &&
+            request.socket.remoteAddress &&
+            trustProxy(request.socket.remoteAddress, 0);
+        const proto = trusted ? request.headers["x-forwarded-proto"] : "http";
+        if (
+            isCrossSiteCookieWrite(
+                {
+                    method: "POST",
+                    host,
+                    headers: { ...request.headers, cookie: "websocket" },
+                },
+                config.corsOrigins,
+            )
+        ) {
+            socket.destroy();
+            return;
+        }
+        proxy.upgrade(request, socket, head, {
+            host,
+            protocol: proto === "https" ? "https" : "http",
+            ip: request.socket.remoteAddress ?? "127.0.0.1",
+        });
+    });
+    let shutdownDeadline: ReturnType<typeof setTimeout> | undefined;
+    let shutdownStarted = 0;
+    server.addHook("preClose", async () => {
+        shutdownStarted = Date.now();
+        lifecycle.stop();
+        proxy.drain();
+        shutdownDeadline = setTimeout(() => {
+            proxy.close();
+            server.server.closeAllConnections();
+        }, config.shutdownTimeoutMs);
+        shutdownDeadline.unref();
+    });
+    server.addHook("onClose", async () => {
+        clearTimeout(shutdownDeadline);
+        proxy.close();
+        await lifecycle.close(
+            Math.max(
+                1,
+                config.shutdownTimeoutMs - (Date.now() - shutdownStarted),
+            ),
+        );
+    });
+    return { server, lifecycle };
+}
