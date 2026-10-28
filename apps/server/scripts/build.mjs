@@ -1,8 +1,17 @@
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const root = new URL("../", import.meta.url);
+const require = createRequire(new URL("package.json", root));
+const manifest = JSON.parse(
+    await readFile(new URL("package.json", root), "utf8"),
+);
+const output = new URL("dist/", root);
+if (!fileURLToPath(output).startsWith(fileURLToPath(root)))
+    throw new Error("Invalid build output directory");
+await rm(output, { recursive: true, force: true });
 // Keep the migration source byte-for-byte: its checksum includes its companion script.
 await mkdir(new URL("dist/database/scripts/", root), { recursive: true });
 await Promise.all([
@@ -51,12 +60,21 @@ await writeFile(
 await build({
     absWorkingDir: fileURLToPath(root),
     entryPoints: ["src/index.ts"],
-    outfile: "dist/index.js",
+    outdir: "dist",
+    splitting: true,
     platform: "node",
     target: "node22",
     format: "esm",
     bundle: true,
-    packages: "external",
+    // Workspace packages publish TypeScript source. Compile that graph, while
+    // declared server dependencies remain ordinary deployable Node packages.
+    external: Object.keys(manifest.dependencies).filter(
+        (name) => !name.startsWith("@repo/") && name !== "server-only",
+    ),
+    conditions: ["react-server"],
+    banner: {
+        js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
+    },
     sourcemap: true,
     legalComments: "linked",
     plugins: [
@@ -64,23 +82,51 @@ await build({
             name: "database-runtime",
             setup(builder) {
                 builder.onResolve(
-                    { filter: /^@repo\/database\/connection-settings$/ },
-                    () => ({
-                        path: fileURLToPath(
-                            new URL(
-                                "../../packages/database/connection-settings.ts",
-                                root,
-                            ),
-                        ),
-                    }),
-                );
-                builder.onResolve(
                     { filter: /^@repo\/database\/scripts\/migrations\.mjs$/ },
                     () => ({
                         path: "./database/scripts/migrations.mjs",
                         external: true,
                     }),
                 );
+                builder.onResolve({ filter: /^@repo\// }, async ({ path }) => {
+                    try {
+                        return { path: require.resolve(path) };
+                    } catch {
+                        /* Legacy packages omit source extensions. */
+                    }
+                    const [scope, name, ...rest] = path.split("/");
+                    if (scope !== "@repo" || !name) return;
+                    const directory = new URL(`../../packages/${name}/`, root);
+                    let target = rest.join("/");
+                    if (!target) {
+                        const pkg = JSON.parse(
+                            await readFile(
+                                new URL("package.json", directory),
+                                "utf8",
+                            ),
+                        );
+                        target = pkg.main ?? "index.ts";
+                    }
+                    for (const suffix of [
+                        "",
+                        ".ts",
+                        ".tsx",
+                        "/index.ts",
+                        "/index.tsx",
+                    ]) {
+                        const candidate = new URL(target + suffix, directory);
+                        if (
+                            await stat(candidate).then(
+                                (entry) => entry.isFile(),
+                                () => false,
+                            )
+                        )
+                            return { path: fileURLToPath(candidate) };
+                    }
+                    throw new Error(
+                        `Workspace module could not be compiled: ${path}`,
+                    );
+                });
             },
         },
     ],

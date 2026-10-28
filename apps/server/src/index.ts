@@ -13,21 +13,57 @@
  */
 
 import { pathToFileURL } from "node:url";
+import { createJobStore } from "@repo/database/jobs";
+import { closeDatabase } from "@repo/database/transaction";
 import { config as loadEnvironment } from "dotenv";
 import { readConfig } from "./config.js";
 import { createDatabaseDependencies } from "./database.js";
+import { createDomainJobs } from "./jobs/domain.js";
+import { jobRoutes } from "./jobs/routes.js";
+import { nextOccurrence } from "./jobs/schedule.js";
+import { createJobRuntime } from "./jobs/scheduler.js";
+import { createAdministratorBoundary } from "./lib/admin.js";
 import { buildServer } from "./server.js";
 
 /** Start the public service; the container supervisor owns the separate Next process. */
 export async function start() {
     loadEnvironment({ quiet: true });
     const config = readConfig();
+    const dependencies = createDatabaseDependencies();
+    const definitions = createDomainJobs();
+    const store = createJobStore(definitions, nextOccurrence);
+    const boundary = createAdministratorBoundary();
+    let ready = () => false;
+    const jobs = createJobRuntime({
+        store,
+        definitions,
+        isReady: () => ready(),
+        report: (event, jobId) =>
+            console.error(JSON.stringify({ level: "warn", event, jobId })),
+    });
     const app = await buildServer({
         config,
-        dependencies: createDatabaseDependencies(),
+        dependencies: {
+            ...dependencies,
+            close: async () => {
+                const { closeConfiguredNetwork } = await import(
+                    "@repo/network"
+                );
+                await closeConfiguredNetwork();
+                await closeDatabase();
+                await dependencies.close();
+            },
+        },
+        background: jobs,
+        admin: {
+            authorize: boundary.authorize,
+            routes: jobRoutes(store, boundary.actor),
+        },
     });
+    ready = () => app.lifecycle.state.ready;
     await app.server.listen({ host: config.host, port: config.port });
     app.lifecycle.start();
+    jobs.start();
     let stopping = false;
     const shutdown = () => {
         if (stopping) return;

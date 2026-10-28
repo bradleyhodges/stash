@@ -23,6 +23,146 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const stash = pgSchema("stash");
+
+export const job_scheduleInStash = stash.table.withRLS(
+    "job_schedule",
+    {
+        id: text().primaryKey(),
+        enabled: boolean().notNull().default(true),
+        schedule: text().notNull(),
+        timezone: text().notNull(),
+        version: integer().notNull().default(1),
+        next_run_at: timestamp({
+            mode: "string",
+            withTimezone: true,
+        }).notNull(),
+        updated_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`clock_timestamp()`),
+        updated_by: text().references(() => userInStash.id, {
+            onDelete: "set null",
+        }),
+    },
+    (table) => [
+        index("job_schedule_due_idx")
+            .on(table.next_run_at)
+            .where(sql`${table.enabled}`),
+        check(
+            "job_schedule_id_check",
+            sql`${table.id} ~ '^[a-z][a-z0-9-]{0,63}$'`,
+        ),
+        check(
+            "job_schedule_schedule_check",
+            sql`length(${table.schedule}) BETWEEN 9 AND 100`,
+        ),
+        check(
+            "job_schedule_timezone_check",
+            sql`length(${table.timezone}) BETWEEN 1 AND 64`,
+        ),
+        check("job_schedule_version_check", sql`${table.version}>0`),
+    ],
+);
+export const job_runInStash = stash.table.withRLS(
+    "job_run",
+    {
+        id: text().primaryKey().default(sql`stash.generate_ulid()`),
+        job_id: text()
+            .notNull()
+            .references(() => job_scheduleInStash.id),
+        concurrency_group: text().notNull(),
+        trigger: text().notNull(),
+        scheduled_for: timestamp({ mode: "string", withTimezone: true }),
+        requested_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`clock_timestamp()`),
+        requested_by: text().references(() => userInStash.id, {
+            onDelete: "set null",
+        }),
+        started_at: timestamp({ mode: "string", withTimezone: true }),
+        finished_at: timestamp({ mode: "string", withTimezone: true }),
+        status: text().notNull().default("queued"),
+        counts: jsonb().notNull().default({}),
+        error_code: text(),
+        cancel_requested_at: timestamp({ mode: "string", withTimezone: true }),
+        lease_token: uuid(),
+        lease_expires_at: timestamp({ mode: "string", withTimezone: true }),
+    },
+    (table) => [
+        uniqueIndex("job_run_occurrence_idx")
+            .on(table.job_id, table.scheduled_for)
+            .where(sql`${table.trigger}='scheduled'`),
+        uniqueIndex("job_run_pending_idx")
+            .on(table.job_id, table.trigger)
+            .where(sql`${table.status}='queued'`),
+        index("job_run_queue_idx")
+            .on(table.requested_at, table.id)
+            .where(sql`${table.status}='queued'`),
+        index("job_run_history_idx").on(table.id.desc()),
+        index("job_run_finished_idx")
+            .on(table.finished_at)
+            .where(sql`${table.finished_at} IS NOT NULL`),
+        check(
+            "job_run_trigger_check",
+            sql`${table.trigger} IN ('scheduled','manual')`,
+        ),
+        check(
+            "job_run_status_check",
+            sql`${table.status} IN ('queued','running','completed','deferred','skipped','busy','partial','failed','cancelled','timed_out','interrupted')`,
+        ),
+        check(
+            "job_run_counts_check",
+            sql`jsonb_typeof(${table.counts})='object' AND octet_length(${table.counts}::text)<=2048`,
+        ),
+        check(
+            "job_run_error_code_check",
+            sql`${table.error_code} IN ('provider_unavailable','work_failed','lease_lost','runtime_stopped','deadline_exceeded')`,
+        ),
+        check(
+            "job_run_check",
+            sql`(${table.trigger}='scheduled')=(${table.scheduled_for} IS NOT NULL)`,
+        ),
+        check(
+            "job_run_check1",
+            sql`(${table.status} IN ('queued','running'))=(${table.finished_at} IS NULL)`,
+        ),
+    ],
+);
+export const job_leaseInStash = stash.table.withRLS(
+    "job_lease",
+    {
+        concurrency_group: text().primaryKey(),
+        run_id: text()
+            .notNull()
+            .unique()
+            .references(() => job_runInStash.id, { onDelete: "cascade" }),
+        owner: uuid().notNull(),
+        token: uuid().notNull(),
+        expires_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
+    },
+    (table) => [index("job_lease_expiry_idx").on(table.expires_at)],
+);
+export const job_requestInStash = stash.table.withRLS(
+    "job_request",
+    {
+        actor: text()
+            .notNull()
+            .references(() => userInStash.id, { onDelete: "cascade" }),
+        request_id: uuid().notNull(),
+        action: text().notNull(),
+        target: text().notNull(),
+        run_id: text()
+            .notNull()
+            .references(() => job_runInStash.id, { onDelete: "cascade" }),
+    },
+    (table) => [
+        primaryKey({ columns: [table.actor, table.request_id] }),
+        check(
+            "job_request_action_check",
+            sql`${table.action} IN ('run','cancel')`,
+        ),
+    ],
+);
+
 export const au_medicare_exemption_typeInStash = stash.enum(
     "au_medicare_exemption_type",
     ["none", "full", "half"],

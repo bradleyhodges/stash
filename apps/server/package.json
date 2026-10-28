@@ -8,21 +8,36 @@
         "build": "node scripts/build.mjs",
         "start": "node --conditions=react-server dist/index.js",
         "typecheck": "tsc --noEmit --emitDeclarationOnly false",
-        "test": "tsx --conditions=react-server --test tests/*.test.ts",
+        "test": "node scripts/test.mjs",
+        "merchants:enrich": "tsx --conditions=react-server scripts/enrich-merchants.mjs",
+        "test:jobs:integration": "pnpm build && tsx --conditions=react-server --env-file=../../packages/database/.env --test tests/jobs/*.integration.ts",
         "test:runtime": "pnpm build && node --test tests/runtime.test.mjs",
         "test:integration": "pnpm build && tsx --conditions=react-server --env-file=../../packages/database/.env --test tests/database.integration.ts"
     },
     "dependencies": {
+        "@repo/auth": "workspace:*",
         "@repo/database": "workspace:*",
+        "@repo/network": "workspace:*",
+        "@repo/notifications": "workspace:*",
+        "@repo/redbark": "workspace:*",
+        "@repo/txn-merchant": "workspace:*",
+        "cron": "4.4.0",
         "dotenv": "^18.0.8",
         "fastify": "^5.12.7",
-        "pg": "^8.23.1"
+        "next-auth": "4.24.15",
+        "pg": "^8.23.1",
+        "proper-lockfile": "4.1.2",
+        "server-only": "0.0.1",
+        "tar-stream": "^3.2.2",
+        "zod": "4.6.7"
     },
     "devDependencies": {
         "@repo/crypto": "workspace:*",
         "@repo/typescript-config": "workspace:*",
         "@types/node": "^26.6.5",
         "@types/pg": "^8.23.1",
+        "@types/proper-lockfile": "^4.1.4",
+        "@types/tar-stream": "^3.1.5",
         "esbuild": "^0.28.1",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2"

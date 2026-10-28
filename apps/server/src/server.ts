@@ -4,7 +4,7 @@ import Fastify, {
     type FastifyPluginAsync,
     type FastifyServerOptions,
     LogController,
-    type preHandlerHookHandler,
+    type onRequestHookHandler,
 } from "fastify";
 import type { RuntimeConfig } from "./config.js";
 import { safeDiagnostic } from "./diagnostics.js";
@@ -21,7 +21,8 @@ interface ServerOptions {
     config: RuntimeConfig;
     dependencies: RuntimeDependencies;
     logger?: FastifyServerOptions["logger"];
-    admin?: { authorize: preHandlerHookHandler; routes: FastifyPluginAsync };
+    admin?: { authorize: onRequestHookHandler; routes: FastifyPluginAsync };
+    background?: { stop(): void; close(): Promise<void> };
 }
 
 /** Match Next's URI normalization without treating decoded filename bytes as URL delimiters. */
@@ -53,6 +54,7 @@ export async function buildServer({
     dependencies,
     logger,
     admin,
+    background,
 }: ServerOptions) {
     const trustProxy = trustProxyFromEnv(config.trustProxy);
     const server = Fastify({
@@ -65,7 +67,13 @@ export async function buildServer({
         forceCloseConnections: "idle",
     });
     const lifecycle = createLifecycle(
-        dependencies,
+        {
+            ...dependencies,
+            close: async () => {
+                await background?.close();
+                await dependencies.close();
+            },
+        },
         config,
         (phase, diagnostic) =>
             server.log.warn(
@@ -186,7 +194,7 @@ export async function buildServer({
     if (admin)
         await server.register(
             async (scope) => {
-                scope.addHook("preHandler", admin.authorize);
+                scope.addHook("onRequest", admin.authorize);
                 await scope.register(admin.routes);
             },
             { prefix: "/_core/admin" },
@@ -247,6 +255,7 @@ export async function buildServer({
     server.addHook("preClose", async () => {
         shutdownStarted = Date.now();
         lifecycle.stop();
+        background?.stop();
         proxy.drain();
         shutdownDeadline = setTimeout(() => {
             proxy.close();

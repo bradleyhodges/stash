@@ -43,6 +43,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0006-holiday-location.sql",
                 "0007-recurrence-exceptions.sql",
                 "0008-whats-new.sql",
+                "0009-internal-jobs.sql",
             ],
         );
         assert.deepEqual(
