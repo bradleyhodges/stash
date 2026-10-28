@@ -1,0 +1,222 @@
+import type { JobDefinition, JobResult } from "./types.js";
+
+type Context = Parameters<JobDefinition["run"]>[0];
+type Result = Record<string, unknown>;
+type Runner = (context: Context) => Promise<Result>;
+interface DomainRunners {
+    redbark: (enqueue: boolean, context: Context) => Promise<Result>;
+    merchants: Runner;
+    metals: Runner;
+    wealth: Runner;
+    stripe: Runner;
+    notifications: Runner;
+    report: (id: string) => void | Promise<void>;
+}
+
+const defaults: DomainRunners = {
+    redbark: async (enqueue, context) =>
+        (await import("./redbark/adapter.js")).runRedbark(enqueue, context),
+    merchants: async (context) =>
+        (await import("./merchants/adapter.js")).runMerchants(context),
+    metals: async (context) =>
+        (await import("./metals/adapter.js")).runMetals(context),
+    wealth: async ({ signal }) =>
+        (await import("@repo/database/wealth/jobs")).captureDailySnapshots(
+            signal,
+        ),
+    stripe: async ({ signal }) => {
+        const { getInstanceConfig } = await import(
+            "@repo/database/instance-config"
+        );
+        if (!(await getInstanceConfig()).is_stripe_api_enabled)
+            return { status: "complete", skippedReason: "not_configured" };
+        signal.throwIfAborted();
+        const [
+            { createStripeSyncStore },
+            { syncStripe },
+            { createStripeReader },
+            { configuredFetch },
+        ] = await Promise.all([
+            import("@repo/database/stripe/store"),
+            import("@repo/database/stripe/sync"),
+            import("@repo/database/stripe/client"),
+            import("@repo/network"),
+        ]);
+        return syncStripe(await createStripeSyncStore(signal), signal, {
+            reader: (key) => createStripeReader(key, configuredFetch),
+        });
+    },
+    notifications: async ({ signal }) =>
+        (await import("@repo/notifications/worker")).runNotifications(signal),
+    report: (id) => {
+        console.error(
+            JSON.stringify({
+                event: "domain_job_failed",
+                jobId: id,
+                errorCode: "work_failed",
+            }),
+        );
+    },
+};
+
+function count(value: unknown): number | undefined {
+    return typeof value === "number" &&
+        Number.isSafeInteger(value) &&
+        value >= 0
+        ? value
+        : undefined;
+}
+
+/** Translate domain-specific counters without persisting payloads, identities or provider messages. */
+function result(id: string, raw: Result): JobResult {
+    const counts: NonNullable<JobResult["counts"]> = {};
+    const set = (key: keyof typeof counts, value: unknown) => {
+        const number = count(value);
+        if (number !== undefined) counts[key] = number;
+    };
+    for (const key of [
+        "processed",
+        "failed",
+        "pending",
+        "deferred",
+        "skipped",
+    ] as const)
+        set(key, raw[key]);
+    if (id.startsWith("redbark-")) {
+        set("processed", raw.pages);
+        set("succeeded", raw.pages);
+        const failures = count(raw.failures);
+        if (failures !== undefined)
+            counts.failed = Math.max(counts.failed ?? 0, failures);
+    } else if (id === "wealth") set("succeeded", raw.captured);
+    else if (id === "metals" || id === "stripe") set("succeeded", raw.updated);
+    else if (id === "notifications") set("sent", raw.accepted);
+    else if (id === "merchants") {
+        set(
+            "processed",
+            (count(raw.processed) ?? 0) + (count(raw.rulesProcessed) ?? 0),
+        );
+        set(
+            "succeeded",
+            (count(raw.succeeded) ?? 0) + (count(raw.rulesMatched) ?? 0),
+        );
+    }
+    const failures = (counts.failed ?? 0) > 0 || raw.status === "failed";
+    const successes = (counts.succeeded ?? 0) + (counts.sent ?? 0);
+    const status: JobResult["status"] = failures
+        ? successes > 0
+            ? "partial"
+            : "failed"
+        : raw.status === "partial"
+          ? "partial"
+          : raw.skippedReason
+            ? "skipped"
+            : raw.status === "busy"
+              ? "busy"
+              : raw.status === "pending" ||
+                  raw.status === "deferred" ||
+                  raw.rulesRemaining === true
+                ? "deferred"
+                : "completed";
+    return {
+        status,
+        counts,
+        ...(failures ? { errorCode: "work_failed" as const } : {}),
+    };
+}
+
+/** Register the existing domain work without HTTP authentication, routing or duplicate schedules. */
+export function createDomainJobs(
+    runners: DomainRunners = defaults,
+): readonly JobDefinition[] {
+    const define = (
+        id: string,
+        label: string,
+        description: string,
+        schedule: string,
+        timeoutMs: number,
+        runner: Runner,
+        group = id,
+    ): JobDefinition => ({
+        id,
+        label,
+        description,
+        schedule,
+        timeoutMs,
+        timezone: "UTC",
+        group,
+        async run(context) {
+            context.signal.throwIfAborted();
+            let outcome: JobResult;
+            try {
+                outcome = result(id, await runner(context));
+            } catch {
+                context.signal.throwIfAborted();
+                outcome = { status: "failed", errorCode: "work_failed" };
+            }
+            context.signal.throwIfAborted();
+            if (outcome.errorCode) await runners.report(id);
+            return outcome;
+        },
+    });
+    return [
+        define(
+            "redbark-snapshot",
+            "Bank snapshot",
+            "Discover and refresh connected bank information.",
+            "0 * * * *",
+            240000,
+            (context) => runners.redbark(true, context),
+            "redbark",
+        ),
+        define(
+            "redbark-drain",
+            "Bank queue",
+            "Continue saved bank import work.",
+            "*/5 * * * *",
+            240000,
+            (context) => runners.redbark(false, context),
+            "redbark",
+        ),
+        define(
+            "merchants",
+            "Merchants",
+            "Match merchants and refresh their details and artwork.",
+            "2-59/5 * * * *",
+            240000,
+            runners.merchants,
+        ),
+        define(
+            "metals",
+            "Metal prices",
+            "Refresh daily precious metal prices.",
+            "5 0 * * *",
+            45000,
+            runners.metals,
+        ),
+        define(
+            "wealth",
+            "Wealth snapshots",
+            "Record daily portfolio totals and monthly details.",
+            "15 * * * *",
+            45000,
+            runners.wealth,
+        ),
+        define(
+            "stripe",
+            "Stripe imports",
+            "Continue connected Stripe transaction imports.",
+            "*/5 * * * *",
+            45000,
+            runners.stripe,
+        ),
+        define(
+            "notifications",
+            "Notifications",
+            "Prepare and deliver pending notifications.",
+            "*/5 * * * *",
+            45000,
+            runners.notifications,
+        ),
+    ];
+}

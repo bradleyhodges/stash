@@ -1,0 +1,31 @@
+export function quote(metal = "XAU", overrides = {}) {
+    return {
+        timestamp: Math.floor(Date.now() / 1000),
+        datetime: new Date().toISOString(),
+        metal,
+        currency: "AUD",
+        exchange: "TEST",
+        symbol: `TEST:${metal}AUD`,
+        open_time: Math.floor(Date.now() / 1000) - 3600,
+        open_price: 3100,
+        prev_close_price: 3090,
+        low_price: 3080,
+        high_price: 3120,
+        price: 3110.34768,
+        unit: "troy_ounce",
+        change: 20.34768,
+        change_percent: 0.6585,
+        ask: 3111,
+        bid: 3110,
+        spread: { value: 1, percentage: 0.032 },
+        range: { value: 40, percentage: 1.3 },
+        price_per_unit: {
+            gram: 100,
+            troy_ounce: 3110.34768,
+            kilogram: 100000,
+        },
+        melt_price_per_gram: { "24k": 100, "18k": 75 },
+        currency_info: { code: "AUD", name: "Australian Dollar", symbol: "$" },
+        ...overrides,
+    };
+}
