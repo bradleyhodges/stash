@@ -52,4 +52,6 @@ The build emits `dist/index.js`, source map and license notices. It bundles the 
 
 Core starts with the `react-server` Node condition deliberately; its database access is server-only. The separate Next standalone process must start without that condition. The container integration target is `docker/core-supervisor.mjs`, which owns both child processes, starts Next on `127.0.0.1:6351`, and drains core before stopping Next. Docker wiring and combined Next readiness are handled by the later runtime integration stage; core readiness here reports the database/migration boundary only.
 
+Background jobs, service initialization and full setup mutations remain later-stage work; this stage provides the core lifecycle and a read-only setup status.
+
 Future admin routes can be passed through `buildServer`'s `admin` option. They are scoped to `/_core/admin` and require an authorization hook alongside the route plugin. No unauthenticated settings endpoint is installed by default.

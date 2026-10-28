@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import Fastify, {
     type FastifyPluginAsync,
     type FastifyServerOptions,
@@ -21,16 +22,20 @@ interface ServerOptions {
     admin?: { authorize: preHandlerHookHandler; routes: FastifyPluginAsync };
 }
 
-/** Classify decoded paths conservatively without changing the path sent to Next. */
+/** Match Next's URI normalization without treating decoded filename bytes as URL delimiters. */
 function pathname(raw: string): string {
     if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\"))
         throw new Error("Invalid request target");
     const decoded = decodeURIComponent(raw.split("?")[0] ?? "/");
     if (decoded.startsWith("//") || decoded.includes("\\"))
         throw new Error("Invalid request target");
-    return isCore(decoded)
-        ? decoded
-        : new URL(decoded, "http://core.invalid").pathname;
+    if (isCore(decoded)) return decoded;
+    // Parse while delimiters are still escaped. Only then decode and normalize path
+    // segments; a filename containing %23 or %3f must never truncate classification.
+    const canonical = decodeURIComponent(
+        new URL(raw, "http://core.invalid").pathname,
+    );
+    return posix.normalize(canonical);
 }
 const isCore = (path: string) =>
     path === "/_core" || path.startsWith("/_core/");

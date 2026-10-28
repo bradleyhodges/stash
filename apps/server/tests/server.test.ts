@@ -54,6 +54,68 @@ async function fixture(ready = true, overrides = {}) {
     };
 }
 
+function rawGet(port: number, path: string) {
+    return new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const req = httpRequest({ host: "127.0.0.1", port, path }, (res) => {
+            let body = "";
+            res.on("data", (chunk) => {
+                body += chunk.toString();
+            });
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+        });
+        req.on("error", reject);
+        req.end();
+    });
+}
+
+test("encoded URL delimiters cannot disguise dynamic paths as maintenance-safe static assets", async () => {
+    const app = await fixture(false);
+    try {
+        for (const delimiter of ["%23", "%3f", "%3F"]) {
+            const path = `/_next/static/foo${delimiter}/../../../api/transactions`;
+            const response = await rawGet(app.port, path);
+            assert.equal(response.status, 503, path);
+            assert.deepEqual(JSON.parse(response.body), {
+                error: "Service unavailable",
+                maintenance: true,
+            });
+        }
+        assert.deepEqual(app.calls, []);
+    } finally {
+        await app.close();
+    }
+});
+
+test("encoded URL delimiters cannot send canonical core paths to Next in any readiness state", async () => {
+    for (const ready of [false, true]) {
+        const app = await fixture(ready);
+        try {
+            for (const delimiter of ["%23", "%3f", "%3F"]) {
+                const path = `/_next/static/foo${delimiter}/../../../_core/setup/status`;
+                const response = await rawGet(app.port, path);
+                assert.equal(response.status, 404, path);
+                assert.deepEqual(JSON.parse(response.body), {
+                    error: "Not found",
+                });
+            }
+            assert.deepEqual(app.calls, []);
+        } finally {
+            await app.close();
+        }
+    }
+});
+
+test("ordinary encoded filename delimiters remain intact in proxied static paths", async () => {
+    const app = await fixture(false);
+    try {
+        const path = "/_next/static/name%23part%3Fvalue.js?build=%23current";
+        assert.equal((await rawGet(app.port, path)).status, 207);
+        assert.deepEqual(app.calls, [path]);
+    } finally {
+        await app.close();
+    }
+});
+
 test("entire core prefix is reserved, including unknown routes and non-GET methods", async () => {
     const app = await fixture();
     try {
