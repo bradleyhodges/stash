@@ -13,6 +13,7 @@
  */
 
 import { pathToFileURL } from "node:url";
+import { authorizeServiceAction } from "@repo/database/administration";
 import { createJobStore } from "@repo/database/jobs";
 import { closeDatabase } from "@repo/database/transaction";
 import { config as loadEnvironment } from "dotenv";
@@ -24,16 +25,32 @@ import { nextOccurrence } from "./jobs/schedule.js";
 import { createJobRuntime } from "./jobs/scheduler.js";
 import { createAdministratorBoundary } from "./lib/admin.js";
 import { buildServer } from "./server.js";
+import { createBackgroundServices } from "./services/background.js";
+import { assertBackupCommandReady } from "./services/backups/jobs.js";
+import type { BackupServiceOptions } from "./services/backups/service.js";
+import { createInstanceServices } from "./services/composition.js";
+import { serviceRoutes } from "./services/routes.js";
 
 /** Start the public service; the container supervisor owns the separate Next process. */
 export async function start() {
     loadEnvironment({ quiet: true });
     const config = readConfig();
     const dependencies = createDatabaseDependencies();
-    const definitions = createDomainJobs();
+    let ready = () => false;
+    let snapshot: BackupServiceOptions["snapshot"] = async () => {
+        throw new Error("Snapshot runtime is starting");
+    };
+    const services = createInstanceServices({
+        postgresVersion: dependencies.postgresVersion,
+        health: async () => ready(),
+        snapshot: (operation, signal, context) =>
+            snapshot(operation, signal, context),
+        report: (event) =>
+            console.error(JSON.stringify({ level: "warn", event })),
+    });
+    const definitions = [...createDomainJobs(), ...services.jobs];
     const store = createJobStore(definitions, nextOccurrence);
     const boundary = createAdministratorBoundary();
-    let ready = () => false;
     const jobs = createJobRuntime({
         store,
         definitions,
@@ -41,6 +58,11 @@ export async function start() {
         report: (event, jobId) =>
             console.error(JSON.stringify({ level: "warn", event, jobId })),
     });
+    const background = createBackgroundServices(
+        jobs,
+        services.monitor,
+        services.pro,
+    );
     const app = await buildServer({
         config,
         dependencies: {
@@ -49,21 +71,56 @@ export async function start() {
                 const { closeConfiguredNetwork } = await import(
                     "@repo/network"
                 );
-                await closeConfiguredNetwork();
-                await closeDatabase();
-                await dependencies.close();
+                const failures: unknown[] = [];
+                for (const close of [
+                    services.close,
+                    closeConfiguredNetwork,
+                    closeDatabase,
+                    dependencies.close,
+                ]) {
+                    try {
+                        await close();
+                    } catch (error) {
+                        failures.push(error);
+                    }
+                }
+                if (failures.length)
+                    throw new AggregateError(
+                        failures,
+                        "Core resources could not close",
+                    );
             },
         },
-        background: jobs,
+        background,
         admin: {
             authorize: boundary.authorize,
-            routes: jobRoutes(store, boundary.actor),
+            routes: async (scope) => {
+                await scope.register(
+                    jobRoutes(store, boundary.actor, (command) =>
+                        assertBackupCommandReady(
+                            command,
+                            services.backups.settings,
+                        ),
+                    ),
+                );
+                await scope.register(
+                    serviceRoutes({
+                        ...services,
+                        actor: boundary.actor,
+                        authorizeAction: authorizeServiceAction,
+                    }),
+                );
+            },
         },
     });
-    ready = () => app.lifecycle.state.ready;
+    ready = app.ready;
+    snapshot = (operation, signal, context) =>
+        app.maintenance.snapshot(operation, signal, {
+            excludeRunId: context.runId,
+        });
     await app.server.listen({ host: config.host, port: config.port });
     app.lifecycle.start();
-    jobs.start();
+    background.start();
     let stopping = false;
     const shutdown = () => {
         if (stopping) return;

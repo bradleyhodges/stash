@@ -108,8 +108,22 @@ export async function buildServer({
         {
             ...dependencies,
             close: async () => {
-                await background?.close();
-                await dependencies.close();
+                const failures: unknown[] = [];
+                try {
+                    await background?.close();
+                } catch (error) {
+                    failures.push(error);
+                }
+                try {
+                    await dependencies.close();
+                } catch (error) {
+                    failures.push(error);
+                }
+                if (failures.length)
+                    throw new AggregateError(
+                        failures,
+                        "Core resources could not close",
+                    );
             },
         },
         config,

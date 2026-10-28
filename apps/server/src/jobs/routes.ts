@@ -1,5 +1,9 @@
 import type { DurableJobStore } from "@repo/database/jobs";
-import { jobCommandSchema, jobHistorySchema } from "@repo/database/jobs/schema";
+import {
+    type JobCommand,
+    jobCommandSchema,
+    jobHistorySchema,
+} from "@repo/database/jobs/schema";
 import { JobAccessError } from "@repo/database/jobs/types";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 
@@ -18,6 +22,7 @@ function failure(error: unknown, reply: FastifyReply) {
 export function jobRoutes(
     store: Pick<DurableJobStore, "read" | "command">,
     actor: (request: FastifyRequest) => string,
+    validateCommand?: (command: JobCommand) => Promise<void>,
 ): FastifyPluginAsync {
     return async (app) => {
         app.get("/jobs", { handlerTimeout: 15_000 }, async (request, reply) => {
@@ -38,6 +43,7 @@ export function jobRoutes(
                     const parsed = jobCommandSchema.safeParse(request.body);
                     if (!parsed.success)
                         throw new JobAccessError("Check the job command");
+                    await validateCommand?.(parsed.data);
                     const result = await store.command(
                         actor(request),
                         parsed.data,

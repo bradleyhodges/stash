@@ -74,6 +74,7 @@ export function createAdministratorBoundary(options: BoundaryOptions = {}): {
             reply
                 .header("Cache-Control", "private, no-store")
                 .header("Vary", "Cookie");
+            let csrfInvalid = false;
             try {
                 const secret = (
                     options.secret ?? (() => process.env.AUTH_SECRET)
@@ -117,17 +118,20 @@ export function createAdministratorBoundary(options: BoundaryOptions = {}): {
                             Buffer.from(cookie),
                             Buffer.from(submitted),
                         )
-                    )
+                    ) {
+                        csrfInvalid = true;
                         throw new JobAccessError(
                             "Reload this page and try again",
                             403,
                         );
+                    }
                 }
                 actors.set(request, actor);
             } catch (error) {
                 const status =
                     error instanceof JobAccessError ? error.status : 503;
                 return reply.code(status).send({
+                    ...(csrfInvalid ? { code: "csrf_invalid" } : {}),
                     error:
                         error instanceof JobAccessError
                             ? error.message

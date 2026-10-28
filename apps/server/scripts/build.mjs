@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -9,6 +10,21 @@ const manifest = JSON.parse(
     await readFile(new URL("package.json", root), "utf8"),
 );
 const output = new URL("dist/", root);
+let sourceCommit = process.env.STASH_SOURCE_COMMIT;
+if (sourceCommit === undefined) {
+    try {
+        sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], {
+            cwd: fileURLToPath(root),
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+            windowsHide: true,
+        }).trim();
+    } catch {
+        sourceCommit = undefined;
+    }
+}
+if (sourceCommit !== undefined && !/^[a-f0-9]{7,64}$/.test(sourceCommit))
+    throw new Error("Invalid STASH_SOURCE_COMMIT");
 if (!fileURLToPath(output).startsWith(fileURLToPath(root)))
     throw new Error("Invalid build output directory");
 await rm(output, { recursive: true, force: true });
@@ -75,6 +91,7 @@ await build({
     banner: {
         js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
     },
+    define: { __STASH_SOURCE_COMMIT__: JSON.stringify(sourceCommit ?? null) },
     sourcemap: true,
     legalComments: "linked",
     plugins: [

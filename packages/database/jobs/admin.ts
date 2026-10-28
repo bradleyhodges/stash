@@ -1,4 +1,5 @@
-import { inTransaction, type Transaction } from "../transaction";
+import { administrator, mutationLimit } from "../administration";
+import { inTransaction } from "../transaction";
 import { jobCommandSchema, jobHistorySchema } from "./schema";
 import { databaseNow, type ScheduleRow } from "./shared";
 import { JobAccessError, type JobMetadata, type NextOccurrence } from "./types";
@@ -17,39 +18,8 @@ interface RunRow {
     cancel_requested_at: string | null;
 }
 
-/** Serialize privileged mutations with administrator revocation and all other settings changes. */
-async function administrator(
-    sql: Transaction,
-    actor: string,
-    mutation = false,
-) {
-    if (
-        mutation &&
-        !(
-            await sql`select singleton from stash.instance_config where singleton for update`
-        ).length
-    )
-        throw new JobAccessError("Instance configuration is unavailable", 503);
-    if (
-        !(
-            await sql`select r."user" from stash.user_role r join stash."user" u on u.id=r."user" where r."user"=${actor} and r.role='admin'`
-        ).length
-    )
-        throw new JobAccessError("Administrator access required", 403);
-}
 export async function assertAdministrator(actor: string): Promise<void> {
     await inTransaction((sql) => administrator(sql, actor));
-}
-async function mutationLimit(sql: Transaction, actor: string) {
-    if (
-        (
-            await sql`select id from stash.application_audit where actor=${actor} and created_at>clock_timestamp()-interval '1 minute' limit 30`
-        ).length >= 30
-    )
-        throw new JobAccessError(
-            "Too many settings changes. Try again shortly",
-            429,
-        );
 }
 
 export function createJobAdministration(

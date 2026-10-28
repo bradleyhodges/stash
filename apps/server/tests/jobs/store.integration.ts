@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { authorizeServiceAction } from "@repo/database/administration";
 import { createJobStore } from "@repo/database/jobs";
 import type { JobMetadata } from "@repo/database/jobs/types";
 import { migrateDatabase } from "@repo/database/scripts/migrations.mjs";
@@ -229,6 +230,40 @@ test("durable job commands, dispatch and fencing use real PostgreSQL transaction
             },
         );
         await t.test(
+            "service authorization shares the audit limit and does not record secrets",
+            async () => {
+                await sql`delete from stash.application_audit where actor='admin'`;
+                await assert.rejects(
+                    authorizeServiceAction("member", "pro_activate"),
+                    { status: 403 },
+                );
+                const attempts = await Promise.allSettled(
+                    Array.from({ length: 40 }, () =>
+                        authorizeServiceAction("admin", "backup_recovery_key"),
+                    ),
+                );
+                assert.equal(
+                    attempts.filter((result) => result.status === "fulfilled")
+                        .length,
+                    30,
+                );
+                for (const result of attempts)
+                    if (result.status === "rejected")
+                        assert.equal(result.reason.status, 429);
+                const events =
+                    await sql`select actor,action,target from stash.application_audit where actor='admin'`;
+                assert.equal(events.length, 30);
+                assert.ok(
+                    events.every(
+                        (event) =>
+                            event.action === "backup_recovery_key" &&
+                            event.target === "instance",
+                    ),
+                );
+                await sql`delete from stash.application_audit where actor='admin'`;
+            },
+        );
+        await t.test(
             "current administrator revocation and shared mutation limits are enforced",
             async () => {
                 await sql`insert into stash.application_audit(actor,action) select 'admin','settings' from generate_series(1,30)`;
@@ -260,6 +295,10 @@ test("durable job commands, dispatch and fencing use real PostgreSQL transaction
                         error.status === 403,
                 );
                 await assert.rejects(store.read("admin"), { status: 403 });
+                await assert.rejects(
+                    authorizeServiceAction("admin", "pro_activate"),
+                    { status: 403 },
+                );
             },
         );
         for (const suite of [

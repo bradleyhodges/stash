@@ -11,6 +11,37 @@ const dependencies = {
     hasAdministrator: async () => false,
     close: async () => {},
 };
+
+test("shutdown still closes instance resources after a background close failure", async () => {
+    const events: string[] = [];
+    const backgroundFailure = new Error("background close failed");
+    const dependencyFailure = new Error("dependency close failed");
+    const app = await buildServer({
+        config: readConfig({}),
+        logger: false,
+        dependencies: {
+            ...dependencies,
+            close: async () => {
+                events.push("dependencies");
+                throw dependencyFailure;
+            },
+        },
+        background: {
+            stop() {},
+            close: async () => {
+                events.push("background");
+                throw backgroundFailure;
+            },
+        },
+    });
+    await app.server.ready();
+    await assert.rejects(app.server.close(), (error: unknown) => {
+        assert.ok(error instanceof AggregateError);
+        assert.deepEqual(error.errors, [backgroundFailure, dependencyFailure]);
+        return true;
+    });
+    assert.deepEqual(events, ["background", "dependencies"]);
+});
 async function fixture(ready = true, overrides = {}) {
     const calls: string[] = [];
     const upstream = createServer((req, res) => {
