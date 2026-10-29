@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { LoanFields } from "../../app/components/wealth/forms/loan-fields";
 import { readLoan } from "../../app/components/wealth/forms/loan-values";
 import { LiabilityMetrics } from "../../app/components/wealth/liabilities/liabilities-metrics";
@@ -92,6 +93,7 @@ afterEach(async () => {
 function element<T extends Element>(selector: string): T {
     const result = container.querySelector<T>(selector);
     if (!result) throw new Error(`Expected element: ${selector}`);
+
     return result;
 }
 const button = (label: string) =>

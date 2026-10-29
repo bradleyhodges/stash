@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { loanPayoffDetails } from "../budget/loan-payoff";
 import {
     availableLoanFields,

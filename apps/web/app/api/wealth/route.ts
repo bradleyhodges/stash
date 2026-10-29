@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     wealthCommandSchema,
@@ -28,6 +29,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("request", error);
+
     return NextResponse.json(
         { error: "Financial data is temporarily unavailable" },
         { status: 503, headers },
@@ -47,6 +49,7 @@ export async function GET(request: NextRequest) {
                 },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             query.data.scope === undefined
                 ? await readWealthState(
@@ -92,11 +95,13 @@ export async function POST(request: NextRequest) {
                 fieldErrors[field] ??= [];
                 fieldErrors[field].push(issue.message);
             }
+
             return NextResponse.json(
                 { error: "Check the highlighted fields", fieldErrors },
                 { status: 400, headers },
             );
         }
+
         return NextResponse.json(
             await executeWealthCommand(userId, parsed.data),
             { headers },

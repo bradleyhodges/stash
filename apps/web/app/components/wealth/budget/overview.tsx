@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+
 import { BudgetSavings } from "./allocation-list";
 import { BudgetInsights } from "./insights";
 import { BudgetPayday } from "./payday";
@@ -21,6 +22,7 @@ export function BudgetOverview({
 }) {
     const { data: plan } = useBudgetPagePlan();
     if (!plan) return null;
+
     return (
         <div className="space-y-5">
             <BudgetInsights

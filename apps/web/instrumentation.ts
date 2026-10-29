@@ -5,8 +5,9 @@ export const register = async () => {
     if (process.env.NEXT_RUNTIME === "nodejs") {
         // Map logged stack frames from server chunks back to source files and lines.
         process.setSourceMapsEnabled?.(true);
-        const { applicationLogger } =
-            await import("@repo/observability/server");
+        const { applicationLogger } = await import(
+            "@repo/observability/server"
+        );
         applicationLogger().info("application.started", {
             operation: "startup",
         });
@@ -42,5 +43,6 @@ export const onRequestError: typeof Sentry.captureRequestError = async (
             source: context.routerKind,
         });
     }
+
     return Sentry.captureRequestError(...args);
 };

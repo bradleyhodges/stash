@@ -5,6 +5,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
+
 import { EmptyState } from "../shared/empty-state";
 import { TextLink } from "../shared/text-link";
 import styles from "./cash-flow.module.css";
@@ -25,6 +26,7 @@ export function OverviewFlowContent() {
                 retry={() => void query.refetch()}
             />
         );
+
     return (
         <>
             {query.error && (
@@ -48,8 +50,8 @@ export function OverviewFlowContent() {
                     <div className="md:hidden">
                         <FlowDetails flow={flow} />
                     </div>
-                    <Collapsible className="bg-kumo-tint/40 hidden rounded-lg p-3 text-sm md:block">
-                        <CollapsibleTrigger className="focus-visible:outline-primary min-h-10 w-full cursor-pointer rounded text-left font-medium focus-visible:outline-2">
+                    <Collapsible className="hidden rounded-lg bg-kumo-tint/40 p-3 text-sm md:block">
+                        <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left font-medium focus-visible:outline-2 focus-visible:outline-primary">
                             View exact amounts
                         </CollapsibleTrigger>
                         <CollapsibleContent keepMounted>
@@ -59,7 +61,7 @@ export function OverviewFlowContent() {
                         </CollapsibleContent>
                     </Collapsible>
                     {flow.net < 0 && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             The shortfall balances this diagram. It does not
                             identify whether the difference came from existing
                             cash, borrowing or another source.

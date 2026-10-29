@@ -1,4 +1,5 @@
 import "server-only";
+
 import { queryOne, sql } from "../drizzle/query";
 import { createDatabaseClient, type DatabaseClient } from "../server";
 import type { Tables } from "../types/supabase";
@@ -33,8 +34,10 @@ export function createMerchantLogoReader(db: DatabaseClient) {
             }
             cache.set(merchantId, { value: data, cachedAt: Date.now() });
         }
+
         return { ...data };
     };
+
     return async (merchantId: string): Promise<Logo | null> => {
         const cached = cache.get(merchantId);
         if (
@@ -44,6 +47,7 @@ export function createMerchantLogoReader(db: DatabaseClient) {
         ) {
             cache.delete(merchantId);
             cache.set(merchantId, cached);
+
             return { ...cached.value };
         }
         cache.delete(merchantId);
@@ -54,6 +58,7 @@ export function createMerchantLogoReader(db: DatabaseClient) {
             running.delete(merchantId),
         );
         running.set(merchantId, request);
+
         return request;
     };
 }
@@ -61,5 +66,6 @@ let reader: ReturnType<typeof createMerchantLogoReader> | undefined;
 /** Process-local bounded artwork cache; database expiry remains authoritative. */
 export async function readMerchantLogo(merchantId: string) {
     reader ??= createMerchantLogoReader(await createDatabaseClient());
+
     return reader(merchantId);
 }

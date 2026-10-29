@@ -1,6 +1,8 @@
-import { queryDtoPage, sql } from "../drizzle/query";
 import "server-only";
+
 import { z } from "zod/v4";
+
+import { queryDtoPage, sql } from "../drizzle/query";
 import { DomainError, queryData } from "../query";
 import { createDatabaseClient } from "../server";
 import { inTransaction, requireRow, type Transaction } from "../transaction";
@@ -95,6 +97,7 @@ export async function createStripeSyncStore(
 ): Promise<StripeSyncStore> {
     const db = await createDatabaseClient();
     let claims: StripeClaim[] = [];
+
     return {
         async claim() {
             signal.throwIfAborted();
@@ -105,18 +108,21 @@ export async function createStripeSyncStore(
                         sync_until: string;
                     })[]
                 >`with due as (select c.id from stash.stripe_connection c join stash.user_preferences p on p."user"=c."user" where c.disabled_at is null and p.is_stripe_integration_enabled and p.stripe_api_key like 'v1.%' and c.next_sync_at<=now() and (c.lease_until is null or c.lease_until<=now()) order by c.next_sync_at,c.id for update of c skip locked limit 1),claimed as (update stash.stripe_connection c set lease_token=gen_random_uuid(),lease_until=now()+interval '2 minutes',sync_until=coalesce(sync_until,floor(extract(epoch from now()))::bigint) from due where c.id=due.id returning c.*) select c.id,c."user",c.lease_token,c.sync_from,c.sync_until,c.sync_cursor,p.stripe_api_key as encrypted_key from claimed c join stash.user_preferences p on p."user"=c."user"`;
+
                 return rows.map((r) => ({
                     ...r,
                     sync_from: Number(r.sync_from),
                     sync_until: Number(r.sync_until),
                 }));
             });
+
             return claims;
         },
         async pending(connection) {
             const owner = claims.find((c) => c.id === connection)?.user;
             if (!owner)
                 throw new DomainError("Stripe sync lease is unavailable");
+
             return (
                 queryData(
                     await queryDtoPage<{ remote_id: string }>(

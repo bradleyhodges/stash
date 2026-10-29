@@ -11,6 +11,7 @@ import {
     type MockInstance,
     vi,
 } from "vitest";
+
 import { EntryDialog } from "../../app/components/wealth/forms/entry-dialog";
 import { Field } from "../../app/components/wealth/forms/field";
 import { writeLocation } from "../navigation/location";
@@ -34,6 +35,7 @@ function Participant({
     active?: boolean;
 }) {
     useUnsavedChanges(() => dirty, active);
+
     return null;
 }
 
@@ -47,6 +49,7 @@ function Budget({
     saving?: boolean;
 }) {
     useUnsavedBudget(dirty, onDiscard, saving);
+
     return null;
 }
 
@@ -70,12 +73,14 @@ function navigate(
         downloadRequest: null,
     });
     navigation.dispatchEvent(event);
+
     return event;
 }
 
 function unload() {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
+
     return event;
 }
 
@@ -99,6 +104,7 @@ function clickLink(
         }),
     );
     anchor.remove();
+
     return routed;
 }
 
@@ -107,6 +113,7 @@ function button(text: string) {
         document.querySelectorAll<HTMLButtonElement>("button"),
     ).find((node) => node.textContent === text);
     if (!found) throw new Error(`Missing ${text}`);
+
     return found;
 }
 
@@ -156,6 +163,7 @@ describe("shared unsaved navigation", () => {
                 suspended = true;
                 throw pending;
             }
+
             return <span>Committed draft</span>;
         }
         await act(async () =>
@@ -359,6 +367,7 @@ describe("shared unsaved navigation", () => {
         let dirty = false;
         function SilentParticipant() {
             useUnsavedChanges(() => dirty);
+
             return null;
         }
         await act(async () => root.render(<SilentParticipant />));

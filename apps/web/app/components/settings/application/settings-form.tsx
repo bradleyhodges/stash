@@ -4,6 +4,7 @@ import type { InstanceConfigState } from "@repo/database/instance-config/resolve
 import { Tabs, TabsContent } from "@repo/design-system/components/tabs";
 import type { AdminSettingsState } from "@repo/notifications/store";
 import { useState } from "react";
+
 import { ViewTabsList } from "../../wealth/shared/view-tabs";
 import { Workspace } from "../../wealth/shared/workspace";
 import { useSettingsAction } from "../shared/use-settings-action";
@@ -54,7 +55,7 @@ export function SettingsForm({
             </Workspace>
 
             <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
-                <div className="before:bg-border relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px">
+                <div className="relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border">
                     <div className="mx-auto w-full max-w-360 px-4 sm:px-7">
                         <ViewTabsList
                             label="Application settings"
@@ -84,6 +85,7 @@ export function SettingsForm({
                                 { action: "generate_push_keys" },
                                 "Push signing keys generated.",
                             );
+
                             return saved ? reloadConfig() : null;
                         }}
                     />
@@ -103,7 +105,7 @@ export function SettingsForm({
                     )}
 
                     {feedback.message && tab === "users" && (
-                        <p role="status" className="text-primary text-sm">
+                        <p role="status" className="text-sm text-primary">
                             {feedback.message}
                         </p>
                     )}

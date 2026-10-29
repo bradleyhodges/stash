@@ -9,6 +9,7 @@ import {
 } from "@repo/notifications/schemas";
 import type { UserNotificationState } from "@repo/notifications/store";
 import type { ReactNode } from "react";
+
 import { Field } from "../../wealth/forms/field";
 import {
     Section,
@@ -64,12 +65,13 @@ export function ChannelPanel({
         rent_overdue:
             "A daily alert when matched, settled rent is short after its due date. Checks start from each agreement’s saved next due date and include matched refunds and reversals. Delayed feeds can change the result.",
     };
+
     return (
         <TabsContent value={channel} keepMounted onInvalidCapture={onInvalid}>
             <Section>
                 <SectionHeader>
                     {heading}
-                    <span className="border-kumo-line rounded-md border px-2 py-1 text-sm">
+                    <span className="rounded-md border border-kumo-line px-2 py-1 text-sm">
                         {state.providers[channel]
                             ? "Available"
                             : "Not enabled by admin"}
@@ -77,7 +79,7 @@ export function ChannelPanel({
                 </SectionHeader>
                 <SectionContent>
                     {!state.providers[channel] && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             You can save your preferences now. Delivery starts
                             only when an administrator enables this channel.
                             {state.role === "admin" && (
@@ -91,7 +93,7 @@ export function ChannelPanel({
                         </p>
                     )}
                     {channel === "email" && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Emails go to your Stash account address. The digest
                             includes financial details; other alerts invite you
                             back to Stash.
@@ -181,7 +183,7 @@ export function ChannelPanel({
                             Send test{" "}
                             {channelDetails[channel].title.toLowerCase()}
                         </Button>
-                        <span className="text-kumo-subtle text-sm">
+                        <span className="text-sm text-kumo-subtle">
                             Uses saved details. One test every ten minutes; SMS
                             charges may apply.
                         </span>

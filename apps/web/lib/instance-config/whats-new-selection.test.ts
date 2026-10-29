@@ -1,5 +1,6 @@
 import type { ReleaseNotesFile } from "@repo/shared/release-notes";
 import { expect, it } from "vitest";
+
 import {
     parseReleaseNotes,
     RELEASE_NOTES,

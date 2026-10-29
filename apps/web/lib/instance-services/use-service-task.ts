@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { jobsQueryKey } from "../jobs/client";
 import {
     SettingsRequestError,
@@ -19,6 +20,7 @@ export function useServiceTask() {
     useEffect(() => {
         const controller = new AbortController();
         lifetime.current = controller;
+
         return () => controller.abort();
     }, []);
     async function run<T>(
@@ -32,6 +34,7 @@ export function useServiceTask() {
         try {
             const result = await operation(signal);
             signal.throwIfAborted();
+
             return result;
         } catch (cause) {
             if (signal.aborted) throw new ServiceRequestError(0, "cancelled");
@@ -51,8 +54,10 @@ export function useServiceTask() {
         const signal = lifetime.current?.signal;
         if (!signal || signal.aborted)
             throw new ServiceRequestError(0, "cancelled");
+
         return signal;
     }
+
     return {
         run,
         busy,
@@ -83,5 +88,6 @@ export function useServiceAccess(
         },
         [client],
     );
+
     return denied;
 }

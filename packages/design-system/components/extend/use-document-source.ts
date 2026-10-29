@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+
 import { createDocumentSource } from "./document-source";
 
 /** Loads a document without imposing a query-provider dependency on consumers. */
 export function useDocumentSource(url: string | undefined) {
     const source = useMemo(() => createDocumentSource(url), [url]);
+
     return useSyncExternalStore(
         source.subscribe,
         source.getSnapshot,
@@ -29,6 +31,7 @@ export function useDocumentFile(
                 : null,
         [snapshot.data, name, fallbackType],
     );
+
     return {
         file,
         error: snapshot.error,

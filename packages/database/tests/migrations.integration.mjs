@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+
 import pg from "pg";
+
 import { migrateInstanceConfig } from "../scripts/instance-config-migration.mjs";
 import { migrateDatabase } from "../scripts/migrations.mjs";
 
@@ -58,10 +60,26 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
             ).rows[0],
             { country: "", region: "" },
         );
-        assert.equal((await database.query("SELECT is_logo_contribution_enabled FROM stash.instance_config")).rows[0].is_logo_contribution_enabled, true);
-        await database.query("UPDATE stash.instance_config SET is_logo_contribution_enabled=false");
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT is_logo_contribution_enabled FROM stash.instance_config",
+                )
+            ).rows[0].is_logo_contribution_enabled,
+            true,
+        );
+        await database.query(
+            "UPDATE stash.instance_config SET is_logo_contribution_enabled=false",
+        );
         await migrateDatabase(database);
-        assert.equal((await database.query("SELECT is_logo_contribution_enabled FROM stash.instance_config")).rows[0].is_logo_contribution_enabled, false);
+        assert.equal(
+            (
+                await database.query(
+                    "SELECT is_logo_contribution_enabled FROM stash.instance_config",
+                )
+            ).rows[0].is_logo_contribution_enabled,
+            false,
+        );
         await assert.rejects(
             database.query("UPDATE stash.instance_config SET region='WA'"),
             { code: "23514" },
@@ -370,6 +388,7 @@ async function instanceConfigDatabase(database) {
         [name, checksum],
     );
     await database.query("COMMIT");
+
     return checksum;
 }
 
@@ -576,6 +595,7 @@ function legacyEnvelope(value, purpose, prefix = "v1:") {
         cipher.update(value, "utf8"),
         cipher.final(),
     ]);
+
     return (
         prefix +
         Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString(
@@ -603,6 +623,7 @@ async function beforeProductKeyNormalization(database, value) {
         "UPDATE stash.instance_config SET stash_pro_product_key=$1,version=17",
         [value],
     );
+
     return (
         await database.query(
             "SELECT sha256 FROM stash.schema_migration WHERE name='0003-instance-config.sql'",
@@ -737,6 +758,7 @@ test("product key normalization fails closed and rolls back for corrupt or forei
                     "Saved Pro product key failed authentication",
                 );
                 assert.ok(!error.message.includes(value));
+
                 return true;
             });
             assert.equal(

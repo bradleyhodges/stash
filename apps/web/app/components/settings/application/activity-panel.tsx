@@ -2,6 +2,7 @@ import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { Timestamp } from "@repo/design-system/components/time";
 import { cn } from "@repo/design-system/lib/utils";
 import type { AdminSettingsState } from "@repo/notifications/store";
+
 import { Section, SectionContent } from "../../wealth/shared/section";
 import styles from "../../wealth/shared/workspace-motion.module.css";
 import { DeliveryHistory } from "../shared/delivery-history";
@@ -22,9 +23,9 @@ export function ActivityPanel({
                 data-slot="panel"
             >
                 <ConfigSubsectionHeader title="Notification processing" />
-                <div className="border-kumo-line bg-kumo-tint/30 grid gap-4 rounded-lg border p-4 sm:grid-cols-3">
+                <div className="grid gap-4 rounded-lg border border-kumo-line bg-kumo-tint/30 p-4 sm:grid-cols-3">
                     <div>
-                        <p className="text-kumo-subtle text-sm">Last run</p>
+                        <p className="text-sm text-kumo-subtle">Last run</p>
                         <p className="mt-1 font-medium">
                             {state.job?.status === "never_run"
                                 ? "Waiting for scheduler"
@@ -37,7 +38,7 @@ export function ActivityPanel({
                     </div>
 
                     <div>
-                        <p className="text-kumo-subtle text-sm">Finished</p>
+                        <p className="text-sm text-kumo-subtle">Finished</p>
                         <p className="mt-1 text-sm">
                             {state.job?.last_finished_at ? (
                                 <Timestamp
@@ -51,7 +52,7 @@ export function ActivityPanel({
                     </div>
 
                     <div>
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Messages processed · issues
                         </p>
                         <p className="mt-1 text-sm">
@@ -75,10 +76,10 @@ export function ActivityPanel({
             >
                 <ConfigSubsectionHeader title="Settings activity" />
 
-                <SectionContent className="border-kumo-line rounded-lg border p-0!">
+                <SectionContent className="rounded-lg border border-kumo-line p-0!">
                     {state.audit?.length ? (
                         <ScrollArea className="h-72 w-full lg:h-96">
-                            <div className="divide-kumo-line divide-y">
+                            <div className="divide-y divide-kumo-line">
                                 {state.audit.map((row) => (
                                     <div
                                         key={row.id}
@@ -104,14 +105,14 @@ export function ActivityPanel({
                                             value={row.created_at}
                                             preset="dateTimeSeconds"
                                             showZone={false}
-                                            className="text-kumo-subtle font-mono text-sm"
+                                            className="font-mono text-sm text-kumo-subtle"
                                         />
                                     </div>
                                 ))}
                             </div>
                         </ScrollArea>
                     ) : (
-                        <p className="text-kumo-subtle w-full py-10 text-center text-sm">
+                        <p className="w-full py-10 text-center text-sm text-kumo-subtle">
                             No settings changes recorded yet.
                         </p>
                     )}

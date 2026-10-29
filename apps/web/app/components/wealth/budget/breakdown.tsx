@@ -2,7 +2,9 @@
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import { type ReactNode, useState } from "react";
 import { Cell, Pie, PieChart } from "recharts";
+
 import { money } from "@/lib/wealth/format";
+
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
@@ -81,6 +83,7 @@ export function BudgetBreakdown({
               ]
             : all;
     const total = all.reduce((sum, row) => sum + row.amount, 0);
+
     return (
         <Section>
             <SectionHeader>
@@ -128,7 +131,7 @@ export function BudgetBreakdown({
                                 </Pie>
                             </PieChart>
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-kumo-subtle text-xs">
+                                <span className="text-xs text-kumo-subtle">
                                     Allocated / month
                                 </span>
                                 <strong className="mt-1 text-xl tabular-nums">
@@ -169,7 +172,7 @@ export function BudgetBreakdown({
                                     </dt>
                                     <dd className="shrink-0 text-right font-medium tabular-nums">
                                         {money(row.amount)}
-                                        <span className="text-kumo-subtle ml-2 font-normal">
+                                        <span className="ml-2 font-normal text-kumo-subtle">
                                             {Math.round(
                                                 (row.amount / total) * 100,
                                             )}
@@ -181,12 +184,12 @@ export function BudgetBreakdown({
                         </dl>
                     </div>
                 ) : (
-                    <p className="text-kumo-subtle py-8 text-sm">
+                    <p className="py-8 text-sm text-kumo-subtle">
                         Your spending categories and savings destinations will
                         appear here as you build your plan.
                     </p>
                 )}
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Planned expenses {money(plan.monthlyExpenses)} · Savings{" "}
                     {money(plan.monthlySavings)}
                 </p>

@@ -2,10 +2,12 @@
 
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useState } from "react";
+
 import {
     useSaveWealthPreferences,
     useWealthPreferences,
 } from "@/lib/wealth/preferences";
+
 import { LoadState } from "../../wealth/shared/load-state";
 import { ToggleRow } from "../shared/toggle-row";
 
@@ -50,11 +52,11 @@ export function LoanProjectionPreferences() {
             />
             <p
                 role="status"
-                className="text-kumo-subtle flex flex-row items-center gap-1 text-sm"
+                className="flex flex-row items-center gap-1 text-sm text-kumo-subtle"
             >
                 {pending ? (
                     <>
-                        <Spinner className="text-kumo-subtle size-3" />
+                        <Spinner className="size-3 text-kumo-subtle" />
                         <span>Saving…</span>
                     </>
                 ) : saved ? (
@@ -64,7 +66,7 @@ export function LoanProjectionPreferences() {
                 )}
             </p>
             {error && (
-                <p role="alert" className="text-destructive mt-2 text-sm">
+                <p role="alert" className="mt-2 text-sm text-destructive">
                     {error}
                 </p>
             )}

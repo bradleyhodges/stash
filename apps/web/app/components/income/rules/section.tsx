@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import type { IncomeState } from "@/lib/income/types";
+
 import { EmptyState } from "../../wealth/shared/empty-state";
 import {
     Section,
@@ -25,7 +27,7 @@ export function RulesSection({
             </SectionHeader>
             <SectionContent>
                 {state.rules.length ? (
-                    <div className="divide-kumo-line divide-y">
+                    <div className="divide-y divide-kumo-line">
                         {state.rules.map((row) => (
                             <div
                                 key={row.id}
@@ -35,7 +37,7 @@ export function RulesSection({
                                     <div className="text-sm font-medium">
                                         {row.name}
                                     </div>
-                                    <p className="text-kumo-subtle mt-1 text-sm">
+                                    <p className="mt-1 text-sm text-kumo-subtle">
                                         {row.provider === "bank"
                                             ? "Bank"
                                             : "Stripe"}{" "}

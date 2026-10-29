@@ -6,6 +6,7 @@ import {
     IconGavel,
     IconQuestionMark,
 } from "@tabler/icons-react";
+
 import type { EmploymentStatus } from "@/lib/income/types";
 
 export const employmentStatusMap: Record<

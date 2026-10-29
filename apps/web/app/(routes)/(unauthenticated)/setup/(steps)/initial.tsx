@@ -4,6 +4,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight, IconChevronRight } from "@tabler/icons-react";
+
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 import {
     SETUP_STEPS,

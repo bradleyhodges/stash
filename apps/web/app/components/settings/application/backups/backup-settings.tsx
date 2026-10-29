@@ -1,5 +1,6 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useRef, useState } from "react";
+
 import type {
     BackupChanges,
     BackupSettingsView,
@@ -8,6 +9,7 @@ import {
     ServiceRequestError,
     serviceMessage,
 } from "@/lib/instance-services/errors";
+
 import { BackupSettingsFields } from "./backup-settings-fields";
 
 export function BackupSettingsEditor({
@@ -101,6 +103,7 @@ export function BackupSettingsEditor({
             setReloading(false);
         }
     }
+
     return (
         <div className="space-y-4">
             <BackupSettingsFields
@@ -111,7 +114,7 @@ export function BackupSettingsEditor({
                 onChange={change}
             />
             {stale && (
-                <div className="border-kumo-line space-y-2 rounded-lg border p-3">
+                <div className="space-y-2 rounded-lg border border-kumo-line p-3">
                     <p className="text-sm">
                         Backup settings have changed. Load the latest version
                         and review your draft before saving.

@@ -82,23 +82,24 @@ const DOCX_PADDING_WARNING_TEXT = "a style property during rerender";
 const DOCX_THUMBNAIL_FOCUS_RING_CLASS =
     "group-focus-visible/docx-thumbnail-sidebar:ring-2 group-focus-visible/docx-thumbnail-sidebar:ring-ring group-focus-visible/docx-thumbnail-sidebar:ring-offset-1 group-focus-visible/docx-thumbnail-sidebar:ring-offset-background";
 const DOCX_THUMBNAIL_PREFETCH_ROWS = 4;
-type UploadedDocxFile = {
+interface UploadedDocxFile {
     file: File;
     identity: string;
     sourceUrl: string | undefined;
-};
-type DocxActivePageStore = {
+}
+interface DocxActivePageStore {
     getSnapshot: () => number;
     setActivePage: React.Dispatch<React.SetStateAction<number>>;
     subscribe: (listener: () => void) => () => void;
-};
-type DocxThumbnailRenderWindowState = {
+}
+interface DocxThumbnailRenderWindowState {
     visiblePageIndexes: number[];
     prefetchPageIndexes: number[];
-};
+}
 function createDocxActivePageStore(): DocxActivePageStore {
     let activePage = 1;
     const listeners = new Set<() => void>();
+
     return {
         getSnapshot: () => activePage,
         setActivePage: (nextPage) => {
@@ -115,6 +116,7 @@ function createDocxActivePageStore(): DocxActivePageStore {
         },
         subscribe: (listener) => {
             listeners.add(listener);
+
             return () => listeners.delete(listener);
         },
     };
@@ -169,6 +171,7 @@ async function downloadDocxFile({
 }) {
     if (file) {
         downloadBlob(file, ensureDocxExtension(fileName));
+
         return;
     }
     if (!url) return;
@@ -189,6 +192,7 @@ function getNextZoomScale(currentZoomScale: number, direction: 1 | -1) {
         const value = ZOOM_OPTIONS[index];
         if (value < currentZoomScale) return value;
     }
+
     return currentZoomScale;
 }
 function normalizeDocxZoomLevel(
@@ -211,8 +215,10 @@ function useDelayedLoadingIndicator(isLoading: boolean, delayMs: number) {
         const timeoutId = window.setTimeout(() => {
             setShowSpinner(true);
         }, delayMs);
+
         return () => window.clearTimeout(timeoutId);
     }, [delayMs, isLoading]);
+
     return isLoading && showSpinner;
 }
 function isDocxPaddingWarning(args: unknown[]) {
@@ -230,6 +236,7 @@ function useSuppressDocxPaddingWarning(enabled: boolean) {
             if (isDocxPaddingWarning(args)) return;
             originalConsoleError(...args);
         };
+
         return () => {
             console.error = originalConsoleError;
         };
@@ -304,6 +311,7 @@ function DocxFileActionsMenu({
     showUploadButton: boolean;
 }) {
     const showFileActions = showDownloadButton || showUploadButton;
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -420,8 +428,9 @@ function DocxPageNumberControl({
         },
         [onPageChange, pageCount],
     );
+
     return (
-        <div className="text-primary flex items-center text-sm whitespace-nowrap">
+        <div className="flex items-center text-sm whitespace-nowrap text-primary">
             <span>Page</span>
             {isEditing ? (
                 <Input
@@ -523,8 +532,9 @@ function DocxToolbar({
     )
         ? ZOOM_OPTIONS
         : [...ZOOM_OPTIONS, roundedZoom].sort((left, right) => left - right);
+
     return (
-        <div className="bg-background flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2">
             <TooltipProvider>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <ToolbarTooltip label="Toggle thumbnails">
@@ -752,6 +762,7 @@ function DocxThumbnailSidebarList({
                 prefetchPageIndexes: [],
                 visiblePageIndexes: [],
             });
+
             return;
         }
         const visiblePageIndexes = virtualItems
@@ -824,6 +835,7 @@ function DocxThumbnailSidebarList({
         },
         [activePage, onSelectPage, pageCount],
     );
+
     return (
         <DocumentScrollArea
             className="h-full"
@@ -844,10 +856,10 @@ function DocxThumbnailSidebarList({
         >
             {isLoadingDocument ? (
                 <div className="p-4">
-                    <div className="bg-background mx-auto h-28 w-20 overflow-hidden rounded-md shadow-xs">
-                        <div className="bg-muted h-full animate-pulse" />
+                    <div className="mx-auto h-28 w-20 overflow-hidden rounded-md bg-background shadow-xs">
+                        <div className="h-full animate-pulse bg-muted" />
                     </div>
-                    <div className="bg-muted mx-auto mt-3 h-3 w-10 rounded-full" />
+                    <div className="mx-auto mt-3 h-3 w-10 rounded-full bg-muted" />
                 </div>
             ) : visibleThumbnails.length ? (
                 <div
@@ -861,6 +873,7 @@ function DocxThumbnailSidebarList({
                     {virtualItems.map((virtualRow) => {
                         const thumbnail = visibleThumbnails[virtualRow.index];
                         if (!thumbnail) return null;
+
                         return (
                             <div
                                 key={virtualRow.key}
@@ -894,7 +907,7 @@ function DocxThumbnailSidebarList({
                                         thumbnail.pageNumber
                                     }
                                     className={cn(
-                                        "hover:bg-sidebar-accent flex h-auto w-full cursor-default flex-col items-center gap-2 rounded-md p-2 text-xs transition-shadow outline-none select-none",
+                                        "flex h-auto w-full cursor-default flex-col items-center gap-2 rounded-md p-2 text-xs transition-shadow outline-none select-none hover:bg-sidebar-accent",
                                         thumbnail.pageNumber === activePage &&
                                             "bg-sidebar-accent text-foreground",
                                         thumbnail.pageNumber !== activePage &&
@@ -1007,12 +1020,14 @@ function DocxThumbnailSidebarContent({
                 ) {
                     return currentRenderWindow;
                 }
+
                 return nextRenderWindow;
             });
         },
         [],
     );
     if (!sidebarOpen) return null;
+
     return (
         <DocxThumbnailSidebarList
             activePage={activePage}
@@ -1212,6 +1227,7 @@ function DocxViewerContent({
                 setLoadError(status);
                 setIsLoadingDocument(false);
             });
+
             return () => window.cancelAnimationFrame(frame);
         }
     }, [status]);
@@ -1250,10 +1266,11 @@ function DocxViewerContent({
             sourceUrl: url,
         });
     }
+
     return (
         <div
             className={cn(
-                "bg-background flex h-160 min-h-0 flex-col overflow-hidden",
+                "flex h-160 min-h-0 flex-col overflow-hidden bg-background",
                 className,
             )}
         >
@@ -1291,7 +1308,7 @@ function DocxViewerContent({
             ) : null}
             <div
                 ref={viewerShellRef}
-                className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden"
+                className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
             >
                 <DocumentViewerThumbnailSidebar
                     inline={sidebarInline}
@@ -1347,7 +1364,7 @@ type InlineRegistryIconProps = Omit<
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
 
-type DocxViewerDocumentSurfaceProps = {
+interface DocxViewerDocumentSurfaceProps {
     viewerBackgroundColor: "color-mix(in oklab, var(--muted) 40%, transparent)";
     setViewportRef: (element: HTMLDivElement | null) => void;
     url: string | undefined;
@@ -1385,7 +1402,7 @@ type DocxViewerDocumentSurfaceProps = {
         scrollElement: HTMLDivElement | null;
     };
     handlePageCountChange: (nextPageCount: number) => void;
-};
+}
 function DocxViewerDocumentSurface({
     viewerBackgroundColor,
     setViewportRef,
@@ -1423,15 +1440,15 @@ function DocxViewerDocumentSurface({
         >
             {!url && !activeUploadedDocxFile ? (
                 <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                    <div className="bg-background max-w-md rounded-lg border p-4 text-sm shadow-xs">
+                    <div className="max-w-md rounded-lg border bg-background p-4 text-sm shadow-xs">
                         <div className="font-medium">
                             Upload a Word document to preview
                         </div>
-                        <div className="text-muted-foreground mt-1">
+                        <div className="mt-1 text-muted-foreground">
                             Pass a DOCX URL with the <code>src</code> prop or
                             upload a file.
                         </div>
-                        <div className="text-muted-foreground mt-1">
+                        <div className="mt-1 text-muted-foreground">
                             Legacy <code>.doc</code> support is limited and
                             experimental; convert to DOCX for best fidelity.
                         </div>
@@ -1449,11 +1466,11 @@ function DocxViewerDocumentSurface({
                 </div>
             ) : loadError ? (
                 <div className="grid h-full min-h-96 place-items-center p-6 text-center">
-                    <div className="bg-background text-destructive max-w-md rounded-lg border p-4 text-sm shadow-xs">
+                    <div className="max-w-md rounded-lg border bg-background p-4 text-sm text-destructive shadow-xs">
                         <div className="font-medium">
                             Unable to display DOCX
                         </div>
-                        <div className="text-muted-foreground mt-1">
+                        <div className="mt-1 text-muted-foreground">
                             {loadError}
                         </div>
                     </div>
@@ -1492,7 +1509,7 @@ function DocxViewerDocumentSurface({
     );
 }
 
-type useDocxViewerViewportNavigationProps = {
+interface useDocxViewerViewportNavigationProps {
     viewportRef: React.RefObject<HTMLDivElement | null>;
     pageCount: number;
     activePageStore: DocxActivePageStore;
@@ -1503,7 +1520,7 @@ type useDocxViewerViewportNavigationProps = {
         level: ViewerZoomLevel;
         resolvedZoom: number;
     };
-};
+}
 function useDocxViewerViewportNavigation({
     viewportRef,
     pageCount,
@@ -1550,6 +1567,7 @@ function useDocxViewerViewportNavigation({
         };
         frameId = window.requestAnimationFrame(updateActivePageFromViewport);
         viewport.addEventListener("scroll", handleScroll, { passive: true });
+
         return () => {
             window.cancelAnimationFrame(frameId);
             viewport.removeEventListener("scroll", handleScroll);
@@ -1573,6 +1591,7 @@ function useDocxViewerViewportNavigation({
                     top: Math.max(0, targetPageIndex * pageStridePx - 24),
                     behavior: "auto",
                 });
+
                 return;
             }
             viewport.scrollTo({
@@ -1592,10 +1611,11 @@ function useDocxViewerViewportNavigation({
             viewportRef,
         ],
     );
+
     return { scrollToPage };
 }
 
-type useDocxViewerDocumentImportProps = {
+interface useDocxViewerDocumentImportProps {
     activeUploadedDocxFile: UploadedDocxFile | null;
     url: string | undefined;
     displayFileName: string;
@@ -1605,7 +1625,7 @@ type useDocxViewerDocumentImportProps = {
     importDocxFile: (file: File) => Promise<void>;
     setActivePage: React.Dispatch<React.SetStateAction<number>>;
     viewportRef: React.RefObject<HTMLDivElement | null>;
-};
+}
 function useDocxViewerDocumentImport({
     activeUploadedDocxFile,
     url,
@@ -1630,6 +1650,7 @@ function useDocxViewerDocumentImport({
             setIsLoadingDocument(remoteDocument.isLoading);
             setLoadError(remoteDocument.error?.message);
             setReportedPageCount(0);
+
             return;
         }
         async function importCurrentDocument() {
@@ -1657,6 +1678,7 @@ function useDocxViewerDocumentImport({
         importQueueRef.current = (
             importQueueRef.current ?? Promise.resolve()
         ).then(importCurrentDocument, importCurrentDocument);
+
         return () => {
             isCurrent = false;
         };
@@ -1671,13 +1693,14 @@ function useDocxViewerDocumentImport({
         importDocxFile,
         setActivePage,
     ]);
+
     return {};
 }
 
-type useDocxViewerZoomProps = {
+interface useDocxViewerZoomProps {
     resolvedDefaultZoomLevel: ViewerZoomLevel;
     documentKey: string;
-};
+}
 function useDocxViewerZoom({
     resolvedDefaultZoomLevel,
     documentKey,
@@ -1720,16 +1743,17 @@ function useDocxViewerZoom({
         },
         [documentKey],
     );
+
     return { setZoomLevel, activeZoomState, handleZoomChange };
 }
 
-type useDocxViewerDownloadProps = {
+interface useDocxViewerDownloadProps {
     isPreparingDownload: boolean;
     activeUploadedDocxFile: UploadedDocxFile | null;
     url: string | undefined;
     setIsPreparingDownload: React.Dispatch<React.SetStateAction<boolean>>;
     displayFileName: string;
-};
+}
 function useDocxViewerDownload({
     isPreparingDownload,
     activeUploadedDocxFile,
@@ -1759,6 +1783,7 @@ function useDocxViewerDownload({
         url,
         setIsPreparingDownload,
     ]);
+
     return { handleDownload };
 }
 

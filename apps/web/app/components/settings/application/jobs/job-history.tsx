@@ -1,6 +1,7 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
+
 import {
     activeRun,
     type JobRun,
@@ -24,7 +25,7 @@ export function JobHistory({
     return (
         <ol
             aria-label="Job run history"
-            className="divide-kumo-line border-kumo-line divide-y rounded-lg border"
+            className="divide-y divide-kumo-line rounded-lg border border-kumo-line"
         >
             {runs.map((run) => (
                 <li
@@ -48,13 +49,13 @@ export function JobHistory({
                             >
                                 {jobStatus(run.status)}
                             </Badge>
-                            <span className="text-kumo-subtle text-xs">
+                            <span className="text-xs text-kumo-subtle">
                                 {run.trigger === "manual"
                                     ? "Manual"
                                     : "Scheduled"}
                             </span>
                         </div>
-                        <dl className="text-kumo-subtle flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-kumo-subtle">
                             <div>
                                 <dt className="inline">Requested </dt>
                                 <dd className="inline">
@@ -91,12 +92,12 @@ export function JobHistory({
                             <p className="text-sm">{jobCounts(run)}</p>
                         )}
                         {jobRunError(run.error_code) && (
-                            <p className="text-kumo-subtle text-sm">
+                            <p className="text-sm text-kumo-subtle">
                                 {jobRunError(run.error_code)}
                             </p>
                         )}
                         {run.cancel_requested_at && activeRun(run) && (
-                            <p className="text-kumo-subtle text-sm">
+                            <p className="text-sm text-kumo-subtle">
                                 Cancellation requested. Waiting for the current
                                 work to stop.
                             </p>

@@ -1,6 +1,8 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useState } from "react";
+
 import { ServiceRequestError } from "@/lib/instance-services/errors";
+
 import { Field } from "../../../wealth/forms/field";
 import { ConfigSubsectionHeader } from "../config-section";
 
@@ -22,6 +24,7 @@ export function ProActivation({
             )
         ) {
             setInvalid(true);
+
             return;
         }
         setInvalid(false);
@@ -36,6 +39,7 @@ export function ProActivation({
             );
         }
     }
+
     return (
         <>
             <ConfigSubsectionHeader title="Activate this instance" />
@@ -81,7 +85,7 @@ export function ProActivation({
                 </Button>
             </form>
             {replacePending && (
-                <div className="border-kumo-line mt-4 max-w-xl space-y-3 rounded-lg border p-4">
+                <div className="mt-4 max-w-xl space-y-3 rounded-lg border border-kumo-line p-4">
                     <p className="text-sm">
                         A different activation is pending. Replacing an
                         activation already accepted by the service may require

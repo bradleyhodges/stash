@@ -1,4 +1,5 @@
 import "server-only";
+
 import {
     catalogueVersion,
     fromRedbark,
@@ -7,6 +8,7 @@ import {
     type TransactionInput,
 } from "@repo/txn-merchant";
 import { type CatalogueIcon, icons } from "@repo/txn-merchant/icons";
+
 import type { Transaction } from "../transaction";
 import { persistRuleMerchants } from "./rule-merchants";
 
@@ -52,6 +54,7 @@ export async function merchantRulesReady(
     const [row] = await sql<{ ready: boolean }[]>`select
         exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null)
         and not exists(select 1 from stash.redbark_transaction where merchant_id=${id} and deleted_at is null and merchant_rule_version is distinct from ${version}) as ready`;
+
     return row?.ready === true;
 }
 
@@ -135,6 +138,7 @@ export async function applyMerchantRules(
         const matched = match.status === "matched";
         if (matched) result.matched++;
         if (match.status === "ambiguous") result.ambiguous++;
+
         return {
             user_redbark_id: row.user_redbark_id,
             account_id: row.account_id,
@@ -155,5 +159,6 @@ export async function applyMerchantRules(
         { remaining: boolean }[]
     >`select exists(select 1 from stash.redbark_transaction t where t.deleted_at is null and t.merchant_rule_version is distinct from ${catalogue.version} ${scoped}) as remaining`;
     result.remaining = pending?.remaining === true;
+
     return result;
 }

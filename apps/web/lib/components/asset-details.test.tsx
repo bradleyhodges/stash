@@ -13,6 +13,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { readAssetDetails } from "../../app/components/wealth/assets/detail-values";
 import { assetIdentity } from "../../app/components/wealth/assets/identity";
 import {
@@ -92,6 +93,7 @@ function form() {
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 

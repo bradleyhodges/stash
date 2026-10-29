@@ -1,4 +1,5 @@
 import "server-only";
+
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
 import {
@@ -37,6 +38,7 @@ async function source(sql: Transaction, user: string, key: string) {
             await sql`select r.id from stash.rental_income r join stash.property p on p.id=r.property_id and p."user"=${user} and p.deleted_at is null where r.id=${id} and r."user"=${user}`,
             "This rental property is no longer available",
         );
+
     return {
         currency: row.currency,
         direction:
@@ -85,6 +87,7 @@ async function dispatch(
             show_cents=coalesce(${command.showCents ?? null},show_cents),
             payday_source=coalesce(${command.paydaySource ?? null},payday_source),
             updated_at=now() where "user"=${user}`;
+
         return user;
     }
     if (command.action === "items.save")
@@ -99,6 +102,7 @@ async function dispatch(
             preferences.sourceKey.split(":")[0] as PlanSource,
             preferences,
         );
+
         return preferences.sourceKey;
     }
     if (command.action === "assignment.save") {
@@ -126,6 +130,7 @@ async function dispatch(
         const payee = payees.get(a.sourceKey);
         if (!payee) throw new DomainError("Choose an available payee");
         await sql`insert into stash.budget_assignment ${sql({ user, source_key: a.sourceKey, category: a.category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: a.accountId, funding_source_key: a.fundingSourceKey })} on conflict("user",source_key) do update set category=excluded.category,merchant=excluded.merchant,payee_id=excluded.payee_id,account_id=excluded.account_id,funding_source_key=excluded.funding_source_key,updated_at=now()`;
+
         return a.sourceKey;
     }
     if (command.action === "allocation.archive")
@@ -185,6 +190,7 @@ async function dispatch(
         enabled: a.enabled,
     };
     await sql`insert into stash.budget_allocation ${sql({ id: a.id, user, ...values })} on conflict(id) do update set ${sql(values)},updated_at=now() where budget_allocation."user"=${user}`;
+
     return a.id;
 }
 /** Owner locking and the existing request ledger make duplicate form submits safe across domains. */
@@ -203,6 +209,7 @@ export async function writeBudgetPlanInTransaction(
             throw new DomainError(
                 "Request key was already used with different data",
             );
+
         return previous.result;
     }
     const [rate] = await sql<
@@ -216,11 +223,13 @@ export async function writeBudgetPlanInTransaction(
             ? { success: true as const, id: saved }
             : saved;
     await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+
     return result;
 }
 export async function writeBudgetPlan(user: string, input: BudgetPlanCommand) {
     const parsed = budgetPlanCommandSchema.safeParse(input);
     if (!parsed.success) throw new DomainError("Check the budget fields", 400);
+
     return inTransaction((sql) =>
         writeBudgetPlanInTransaction(sql, user, parsed.data),
     );

@@ -5,7 +5,9 @@ import { Input } from "@repo/design-system/components/input";
 import { cn } from "@repo/design-system/lib/utils";
 import { useId } from "react";
 import { type FieldPathByValue, useController } from "react-hook-form";
+
 import type { FormSchema } from "@/app/schemas/setup/form";
+
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 

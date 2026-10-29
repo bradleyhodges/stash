@@ -1,5 +1,7 @@
 import "server-only";
+
 import { createHash } from "node:crypto";
+
 import { getDatabase } from "@repo/database/drizzle/client";
 import {
     application_auditInStash as audits,
@@ -18,6 +20,7 @@ import type { InstanceConfig } from "@repo/database/instance-config/schema";
 import { count, desc, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import type { z } from "zod/v4";
+
 import {
     enabled,
     notificationConfigPatch,
@@ -48,6 +51,7 @@ export async function roleFor(userId: string): Promise<"admin" | "user"> {
             .where(eq(rolesTable.user, userId))
             .limit(1),
     );
+
     return row?.role === "admin" ? "admin" : "user";
 }
 export async function requireAdmin(userId: string) {
@@ -58,6 +62,7 @@ export async function configuration(signal?: AbortSignal) {
     signal?.throwIfAborted();
     const values = await getInstanceConfig();
     signal?.throwIfAborted();
+
     return {
         config: notificationSettings(values),
         secrets: notificationSecrets(values),
@@ -72,6 +77,7 @@ function notificationSecrets(values: InstanceConfig) {
 }
 async function storedConfiguration() {
     const stored = await getStoredInstanceConfig();
+
     return {
         ...stored,
         config: notificationSettings(stored.values),
@@ -91,6 +97,7 @@ export async function preference(userId: string, signal?: AbortSignal) {
             .limit(1),
         signal,
     );
+
     return {
         version: row?.version ?? 0,
         config: preferencesSchema.parse(row?.config ?? {}),
@@ -134,6 +141,7 @@ export async function readUserSettings(userId: string) {
         ),
         roleFor(userId),
     ]);
+
     return {
         version: prefs.version,
         preferences: prefs.version
@@ -228,6 +236,7 @@ export async function readAdminSettings(userId: string, page = 1) {
                   ),
           )
         : [];
+
     return {
         version: app.version,
         settings: app.config,
@@ -263,6 +272,7 @@ export async function updateAdminSettings(
     await requireAdmin(userId);
     if (input.action === "role") {
         await saveAdmin(userId, input);
+
         return;
     }
     const app = await storedConfiguration();

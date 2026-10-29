@@ -4,9 +4,11 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import Link from "next/link";
 import { useRef, useState } from "react";
+
 import type { useJobs } from "@/lib/jobs/client";
 import { type JobSchedule, jobRequestError } from "@/lib/jobs/model";
 import { SettingsRequestError } from "@/lib/notifications/settings-response";
+
 import { ConfigSubsectionHeader } from "../config-section";
 import { JobHistory } from "../jobs/job-history";
 import { JobScheduleDialog } from "../jobs/job-schedule-dialog";
@@ -59,6 +61,7 @@ export function BackupJobControls({
             inFlight.current = false;
         }
     }
+
     return (
         <>
             <ConfigSubsectionHeader title="Create and schedule" />
@@ -93,7 +96,7 @@ export function BackupJobControls({
                 </p>
             )}
             {message && (
-                <p role="status" className="text-primary mt-3 text-sm">
+                <p role="status" className="mt-3 text-sm text-primary">
                     {message}
                 </p>
             )}
@@ -105,13 +108,13 @@ export function BackupJobControls({
                     busy={busy}
                 />
             ) : (
-                <p className="text-kumo-subtle py-4 text-sm">
+                <p className="py-4 text-sm text-kumo-subtle">
                     No backup runs recorded yet.
                 </p>
             )}
             <Link
                 href="/settings/application#jobs"
-                className="text-primary mt-3 inline-block text-sm underline underline-offset-4"
+                className="mt-3 inline-block text-sm text-primary underline underline-offset-4"
             >
                 View all jobs and cancel queued or running work
             </Link>
@@ -141,6 +144,7 @@ export function BackupJobControls({
                                 );
                                 if (!latest)
                                     throw new Error("Backup job unavailable");
+
                                 return latest;
                             }}
                         />
@@ -165,13 +169,13 @@ function BackupScheduleSummary({
     return (
         <>
             {!keyReady && (
-                <p className="text-kumo-subtle mb-3 text-sm">
+                <p className="mb-3 text-sm text-kumo-subtle">
                     Download your recovery key before creating an encrypted
                     backup or enabling its schedule.
                 </p>
             )}
             {dirty && (
-                <p className="text-kumo-subtle mb-3 text-sm">
+                <p className="mb-3 text-sm text-kumo-subtle">
                     Save backup settings before creating a backup or editing its
                     schedule.
                 </p>
@@ -191,7 +195,7 @@ function BackupScheduleSummary({
                 </p>
             )}
             {job ? (
-                <p className="text-kumo-subtle mb-3 text-sm">
+                <p className="mb-3 text-sm text-kumo-subtle">
                     {job.enabled ? (
                         <>
                             Scheduled: <code>{job.schedule}</code> ·{" "}
@@ -209,7 +213,7 @@ function BackupScheduleSummary({
                     )}
                 </p>
             ) : (
-                <p className="text-kumo-subtle mb-3 text-sm">
+                <p className="mb-3 text-sm text-kumo-subtle">
                     {query.isPending
                         ? "Loading backup schedule…"
                         : "The backup job is not registered on this server."}

@@ -24,8 +24,9 @@ vi.mock("@repo/database/income/read", () => ({
     ruleDto: (rule: unknown) => rule,
 }));
 const { readIncomeReceipts } = await import("@repo/database/income/receipts");
-const { spending, largePurchases } =
-    await import("../../../../packages/notifications/repository/spending");
+const { spending, largePurchases } = await import(
+    "../../../../packages/notifications/repository/spending"
+);
 
 type Row = Record<string, unknown>;
 function fixture(amount: number, nickname: string | null = null) {
@@ -98,6 +99,7 @@ function fixture(amount: number, nickname: string | null = null) {
         const table = /from\s+stash\.(\w+)/i.exec(compiled.sql)?.[1];
         if (!table) throw new Error("Unexpected query");
         selections.push({ table, columns: compiled.sql });
+
         return tables[table] ?? [];
     };
     mocks.rows.mockImplementation(async (...args) => resolve(args[0], args[1]));
@@ -106,6 +108,7 @@ function fixture(amount: number, nickname: string | null = null) {
         count: null,
         error: null,
     }));
+
     return selections;
 }
 

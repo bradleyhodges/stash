@@ -2,8 +2,8 @@ import {
     Agent,
     type IncomingHttpHeaders,
     type IncomingMessage,
-    request as sendRequest,
     type ServerResponse,
+    request as sendRequest,
 } from "node:http";
 import type { Duplex } from "node:stream";
 

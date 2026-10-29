@@ -24,6 +24,7 @@ import {
     IconShield,
 } from "@tabler/icons-react";
 import Link from "next/link";
+
 import { useUser } from "@/app/context/user/useUser";
 
 export const HeaderUser = () => {
@@ -43,7 +44,7 @@ export const HeaderUser = () => {
                             shape="square"
                             size="base"
                             variant="ghost"
-                            className="border-primary/30 hover:bg-kumo-tint relative rounded-full bg-white p-0 shadow-md transition-colors"
+                            className="relative rounded-full border-primary/30 bg-white p-0 shadow-md transition-colors hover:bg-kumo-tint"
                         >
                             <Avatar className="relative z-10 size-9 rounded-full">
                                 <AvatarImage
@@ -53,7 +54,7 @@ export const HeaderUser = () => {
 
                                 <AvatarFallback
                                     className={cn(
-                                        "bg-primary/10 text-primary rounded-full text-base font-bold",
+                                        "rounded-full bg-primary/10 text-base font-bold text-primary",
                                         font.figtree.className,
                                     )}
                                 >
@@ -70,11 +71,11 @@ export const HeaderUser = () => {
                 >
                     <DropdownMenuGroup>
                         <DropdownMenuLabel className="flex min-w-0 flex-col gap-1 px-3 py-2">
-                            <span className="text-kumo-default truncate text-sm font-medium">
+                            <span className="truncate text-sm font-medium text-kumo-default">
                                 {user?.user?.name}{" "}
                             </span>
 
-                            <span className="text-kumo-subtle truncate text-xs font-normal">
+                            <span className="truncate text-xs font-normal text-kumo-subtle">
                                 {user?.user?.email}
                             </span>
                         </DropdownMenuLabel>

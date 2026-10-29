@@ -6,6 +6,7 @@ import {
     publicWealthResult,
 } from "@repo/database/records/wire/wealth";
 import { describe, expect, it } from "vitest";
+
 import { wealthCommandSchema } from "./schemas";
 
 const id = "01M4QMYT73B7FANB0FQAXJ26CM";

@@ -89,6 +89,7 @@ export function serviceMessage(error: unknown, fallback: string) {
         return error.message;
     if (error instanceof SettingsRequestError && error.status === 429)
         return "Too many settings changes. Try again shortly.";
+
     return fallback;
 }
 export function issueMessage(code: string) {

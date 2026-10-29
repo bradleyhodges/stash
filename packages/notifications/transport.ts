@@ -1,8 +1,10 @@
 import "server-only";
+
 import { sendNotificationEmail } from "@repo/email/notification";
 import { configuredFetch, withConfiguredHttpsAgent } from "@repo/network";
 import webpush from "web-push";
 import { z } from "zod/v4";
+
 import { emailProps, type Payload } from "./message";
 import {
     type ApplicationSettings,
@@ -35,6 +37,7 @@ export function responseResult(
         };
     if (status >= 500)
         return { status: "uncertain", code: "provider_response_uncertain" };
+
     return {
         status: "failed",
         code:
@@ -105,6 +108,7 @@ export async function deliver(
                         }),
                     combined,
                 );
+
             return { status: "accepted" };
         }
         if (input.channel === "email") {
@@ -179,6 +183,7 @@ export async function deliver(
         );
         // Provider response bodies can contain addresses, message contents or secrets. Do not log them.
         await response.body?.cancel();
+
         return result;
     } catch (error) {
         if (error instanceof z.ZodError || error instanceof SyntaxError)
@@ -196,8 +201,10 @@ export async function deliver(
                     code: "device_expired",
                     expiredDevice: true,
                 };
+
             return responseResult(error.statusCode);
         }
+
         // The request may have reached the provider. Blind retries could duplicate paid SMS.
         return { status: "uncertain", code: "delivery_response_missing" };
     }

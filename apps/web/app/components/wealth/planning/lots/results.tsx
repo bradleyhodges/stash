@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { Metrics } from "../../shared/metrics";
 import { MatchedLots } from "./matched-lots";
 import type { LotsScenarioState } from "./use-scenario";
@@ -12,6 +14,7 @@ export function LotsResults({
     heading: ReactNode;
 }) {
     const { summary, calculation } = state;
+
     return (
         <>
             {summary && (

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+
 import pg from "pg";
+
 import {
     configEnvironmentName,
     instanceConfigKeys,
@@ -312,6 +314,7 @@ test("instance configuration protects credentials and serializes administrator c
                                 error.message,
                                 "Saved stash_pro_product_key could not be decrypted. Check STASH_ENCRYPTION_KEY",
                             );
+
                             return true;
                         },
                     );

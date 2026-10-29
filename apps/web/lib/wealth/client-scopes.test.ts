@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import type { WealthState } from "./types";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), invalidate: vi.fn() }));
@@ -10,10 +11,10 @@ vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "csrf-token" }),
 }));
 const { useWealth, useWealthCommand } = await import("./client");
-type QueryOptions = {
+interface QueryOptions {
     queryKey: readonly unknown[];
     queryFn: (context: { signal: AbortSignal }) => Promise<WealthState>;
-};
+}
 
 afterEach(() => {
     vi.unstubAllGlobals();

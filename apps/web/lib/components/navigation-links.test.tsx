@@ -10,6 +10,7 @@ import {
 import { act, type ComponentProps, createRef, type Ref } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { SidebarNavigation } from "@/app/components/layout/sidebar/navigation";
 import { NavigationLinkProvider } from "@/app/providers/navigation-links";
 
@@ -27,6 +28,7 @@ vi.mock("next/link", () => ({
         ...props
     }: ComponentProps<"a"> & { prefetch?: boolean; to?: string }) {
         if (props.href) nextLinks.set(props.href, { prefetch, to: props.to });
+
         return (
             <a
                 {...props}
@@ -61,6 +63,7 @@ function Consumer(
     props: LinkComponentProps & { ref?: Ref<HTMLAnchorElement> },
 ) {
     const Link = useLinkComponent();
+
     return <Link {...props} />;
 }
 

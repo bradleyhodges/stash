@@ -1,4 +1,5 @@
 import "server-only";
+
 import { type DatabaseClient, getDatabase } from "../drizzle/client";
 import { queryDtoPage, sql } from "../drizzle/query";
 import { fromMinorUnits } from "../money";
@@ -141,6 +142,7 @@ export async function bankCandidates(
                 ? undefined
                 : readRuleConditions(rule.conditions, rule.pattern),
     }));
+
     return rows.flatMap((r) => {
         const date = receiptDate(r.date, timezone);
         if (!date || date < q.from || date > q.to) return [];
@@ -170,6 +172,7 @@ export async function bankCandidates(
                 /transfer/i.test(r.redbark_category?.name ?? ""))
         )
             return [];
+
         return [
             {
                 source: {
@@ -259,6 +262,7 @@ export async function assignmentsByIds<
             }
         }),
     );
+
     return results.flat();
 }
 export async function stripeCandidates(
@@ -345,10 +349,12 @@ export async function stripeCandidates(
             rows.push(original);
         }
     }
+
     return rows.map((r) => {
         const original = originalBySource.get(
             JSON.stringify([r.connection_id, r.related_source_id]),
         );
+
         return {
             source: {
                 provider: "stripe",
@@ -408,6 +414,7 @@ export async function readIncomeReceipts(
                     : r.kind === "income" || !!r.target)),
     );
     const page = pageRows(receipts, q.page, q.limit);
+
     return {
         receipts: page.rows,
         pagination: page.pagination,
@@ -489,6 +496,7 @@ export async function classifyIncomeCandidates(
             classifyReceipt(r, rules, assigned, targets),
         ]),
     );
+
     return candidates
         .map((r) => {
             const original = r.relatedSource
@@ -523,6 +531,7 @@ export async function classifyIncomeCandidates(
                 receipt.targetName = null;
                 receipt.classification = "unassigned";
             }
+
             return {
                 ...receipt,
                 links: {

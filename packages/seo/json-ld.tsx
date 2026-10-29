@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
 import type { Thing, WithContext } from "schema-dts";
 
-type JsonLdProps = {
+interface JsonLdProps {
     code: WithContext<Thing>;
-};
+}
 
 const serializeJsonLd = (code: WithContext<Thing>) =>
     JSON.stringify(code)

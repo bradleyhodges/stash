@@ -38,6 +38,7 @@ export function fromRedbark(row: {
     const value = digits
         ? `${absolute.slice(0, -digits)}.${absolute.slice(-digits)}`
         : absolute;
+
     return {
         ...result,
         amount: { value, currency },

@@ -1,9 +1,10 @@
 import type { CashFlow } from "@repo/database/transactions/cash-flow";
+
 import { money } from "@/lib/wealth/format";
 
 export function FlowTotals({ flow }: { flow: CashFlow }) {
     return (
-        <dl className="border-kumo-line grid grid-cols-1 gap-4 border-b pb-5 sm:grid-cols-3 sm:gap-6">
+        <dl className="grid grid-cols-1 gap-4 border-b border-kumo-line pb-5 sm:grid-cols-3 sm:gap-6">
             {[
                 {
                     label: "Money in",
@@ -34,13 +35,13 @@ export function FlowTotals({ flow }: { flow: CashFlow }) {
                 },
             ].map((item) => (
                 <div key={item.label}>
-                    <dt className="text-kumo-subtle text-sm">{item.label}</dt>
+                    <dt className="text-sm text-kumo-subtle">{item.label}</dt>
                     <dd
                         className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${item.colour}`}
                     >
                         {money(item.value)}
                     </dd>
-                    <dd className="text-kumo-subtle mt-1 text-sm">
+                    <dd className="mt-1 text-sm text-kumo-subtle">
                         {item.detail}
                     </dd>
                 </div>

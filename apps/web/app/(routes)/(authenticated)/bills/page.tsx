@@ -1,5 +1,6 @@
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
+
 import { BillsController } from "@/app/components/wealth/bills/controller";
 import { BudgetDialog } from "@/app/components/wealth/budget/dialog";
 import {

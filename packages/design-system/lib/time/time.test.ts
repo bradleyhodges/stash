@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
     conversionRows,
     conversionTargets,
@@ -146,7 +147,7 @@ describe("parseTemporal", () => {
 
     it("returns null rather than throwing on anything it cannot read", () => {
         for (const value of ["", "   ", "not a date", "2026-13-01", null]) {
-            expect(parseTemporal(value as string)).toBeNull();
+            expect(parseTemporal(value)).toBeNull();
         }
     });
 });

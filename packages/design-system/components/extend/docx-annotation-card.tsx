@@ -11,7 +11,12 @@ import { cn } from "@repo/design-system/lib/utils";
 import type * as React from "react";
 
 type AnnotationBadgeVariant =
-    "outline" | "secondary" | "success" | "error" | "warning" | "info";
+    | "outline"
+    | "secondary"
+    | "success"
+    | "error"
+    | "warning"
+    | "info";
 function trackedChangeBadgeVariant(
     kind: DocxTrackedChangeCardRenderProps["change"]["kind"],
 ): AnnotationBadgeVariant {
@@ -77,6 +82,7 @@ function DocxAnnotationCard({
             : "rgb(244 244 245 / 0.75)",
         color: mutedTextColor,
     };
+
     return (
         <Card
             style={cardStyle}
@@ -165,6 +171,7 @@ export function createDocxCommentCardRenderer(
             : comment.parentId !== undefined
               ? "Reply"
               : "Comment";
+
         return (
             <DocxAnnotationCard
                 anchorText={comment.anchorText}

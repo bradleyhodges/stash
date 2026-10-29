@@ -5,6 +5,7 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 import {
     backupsQueryKey,
@@ -30,6 +31,7 @@ import {
     useServiceTask,
 } from "@/lib/instance-services/use-service-task";
 import { useJobCommand, useJobs } from "@/lib/jobs/client";
+
 import styles from "../../../wealth/shared/workspace-motion.module.css";
 import {
     ConfigSectionContent,
@@ -70,6 +72,7 @@ export function BackupsPanel() {
         if (result.error) throw result.error;
         if (!result.data)
             throw new ServiceRequestError(503, "invalid_response");
+
         return result.data.settings;
     }
     async function save(revision: number, changes: BackupChanges) {
@@ -94,6 +97,7 @@ export function BackupsPanel() {
         );
         setMessage("Backup settings saved.");
         void client.invalidateQueries({ queryKey: ["application-settings"] });
+
         return {
             ...saved,
             environmentKeys: query.data?.settings.environmentKeys ?? [],
@@ -138,6 +142,7 @@ export function BackupsPanel() {
                 } catch {
                     throw new ServiceRequestError(0, "download_failed");
                 }
+
                 return metadata.id;
             });
             setDownloadedKeyId(keyId);
@@ -187,6 +192,7 @@ export function BackupsPanel() {
     const keyReady =
         !settings.encryption ||
         (!!downloadedKeyId && settings.recoveryKeyId === downloadedKeyId);
+
     return (
         <div
             className={cn("mt-0! space-y-4 p-0!", styles.section)}
@@ -198,7 +204,7 @@ export function BackupsPanel() {
             />
             <ConfigSectionContent>
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                    <p className="text-kumo-subtle max-w-3xl text-sm">
+                    <p className="max-w-3xl text-sm text-kumo-subtle">
                         Each archive includes the database, files, application
                         credentials and original application encryption key.
                         Archive encryption protects all of them with a separate
@@ -225,7 +231,7 @@ export function BackupsPanel() {
                     </p>
                 )}
                 {pro.error && (
-                    <p role="status" className="text-kumo-subtle mb-4 text-sm">
+                    <p role="status" className="mb-4 text-sm text-kumo-subtle">
                         Pro status could not be refreshed. Any previously
                         confirmed remote-backup feature is retained.
                     </p>
@@ -239,7 +245,7 @@ export function BackupsPanel() {
                     onDirtyChange={setDirty}
                 />
                 <ConfigSubsectionHeader title="Recovery key" />
-                <p className="text-kumo-subtle mb-3 max-w-3xl text-sm">
+                <p className="mb-3 max-w-3xl text-sm text-kumo-subtle">
                     Download and safely store this key during this visit before
                     creating or enabling encrypted backups. Restoring an
                     encrypted archive requires its matching recovery key.

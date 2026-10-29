@@ -7,6 +7,7 @@ import { Tabs } from "@repo/design-system/components/tabs";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { ConfigField } from "../../app/components/settings/application/config-field";
 import { resolveConfigFieldState } from "../../app/components/settings/application/config-field-state";
 import { InstanceConfigForm } from "../../app/components/settings/application/instance-config-form";
@@ -154,6 +155,7 @@ function input(name: string) {
         `input[name="${name}"]`,
     );
     if (!control) throw new Error(`Missing ${name} field`);
+
     return control;
 }
 
@@ -329,6 +331,7 @@ function RequiredOnlyForm({ saved }: { saved: () => void }) {
             value: string | number | boolean | undefined,
         ) => setDraft((previous) => ({ ...previous, [key]: value })),
     };
+
     return (
         <AppFormProvider form={form}>
             <form noValidate onSubmit={form.methods.handleSubmit(saved)}>

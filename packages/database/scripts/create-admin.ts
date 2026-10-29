@@ -1,4 +1,5 @@
 import { config } from "dotenv";
+
 import { bootstrapAdministrator } from "../../auth/bootstrap";
 import { DomainError } from "../query";
 import { closeDatabase } from "../transaction";

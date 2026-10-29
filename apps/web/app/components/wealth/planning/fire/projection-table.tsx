@@ -6,7 +6,9 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+
 import { money, percent } from "@/lib/wealth/format";
+
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -27,6 +29,7 @@ import type { FireScenarioState } from "./use-scenario";
 export function FireProjectionTable({ state }: { state: FireScenarioState }) {
     const { settings, result } = state;
     if (!result) return null;
+
     return (
         <Section>
             <SectionHeader>

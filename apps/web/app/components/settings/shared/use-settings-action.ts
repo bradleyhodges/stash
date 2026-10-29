@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+
 import { useSettingsMutation } from "@/lib/notifications/client";
 
 export type SettingsAction = (
@@ -29,13 +30,16 @@ export function useSettingsAction(admin = false) {
             });
             await promise;
             setMessage(success);
+
             return true;
         } catch (failure) {
             setError(
                 failure instanceof Error ? failure.message : "Please try again",
             );
+
             return false;
         }
     };
+
     return { mutation, error, setError, message, setMessage, action };
 }

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import Holidays from "date-holidays";
+
 import { paymentDay } from "../calendar/holidays";
 import {
     holidayLocations,

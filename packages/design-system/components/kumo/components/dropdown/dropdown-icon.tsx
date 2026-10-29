@@ -8,6 +8,7 @@ function renderDropdownMenuIcon(icon?: DropdownMenuIcon) {
     if (React.isValidElement(icon)) return icon;
 
     const IconComponent = icon as React.ComponentType<Record<string, unknown>>;
+
     return <IconComponent className="mr-2 h-4 w-4" />;
 }
 

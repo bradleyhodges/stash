@@ -1,4 +1,5 @@
 import "server-only";
+
 import { instanceConfigFields } from "../../instance-config/schema";
 import { DomainError } from "../../query";
 import { requireRow, type Transaction } from "../../transaction";
@@ -16,6 +17,7 @@ export async function instanceCurrency(sql: Transaction): Promise<string> {
         return instanceConfigFields.shape.currency.parse(
             process.env.STASH_CURRENCY,
         );
+
     return requireRow(
         await sql<
             { currency: string }[]
@@ -43,6 +45,7 @@ export async function claimMetalRequest(
         { id: string; currency: string; price_date: string }[]
     >`insert into stash.precious_metal_request(price_date,metal,currency,started_at)
         values(${date},${metal},${currency},${now.toISOString()}) on conflict do nothing returning id,currency,price_date`;
+
     return request ?? null;
 }
 
@@ -99,13 +102,24 @@ export async function recordMetalPrice(
         currency_info: json(quote.currencyInfo),
         raw_response: json(quote.raw),
     })} returning id`;
-    await applyMetalValuations(sql, quote.metal, quote.currency, request.price_date);
+    await applyMetalValuations(
+        sql,
+        quote.metal,
+        quote.currency,
+        request.price_date,
+    );
     await sql`update stash.precious_metal_request set status='complete',completed_at=now() where id=${requestId}`;
+
     return row.id;
 }
 
 /** Shared decimal valuation path for both providers; observation time prevents stale rewinds. */
-export async function applyMetalValuations(sql: Transaction, metal: string, currency: string, priceDate: string) {
+export async function applyMetalValuations(
+    sql: Transaction,
+    metal: string,
+    currency: string,
+    priceDate: string,
+) {
     const [latest] = await sql<
         { id: string }[]
     >`select id from stash.precious_metal_price where metal=${metal} and currency=${currency} order by observed_at desc,price_date desc,fetched_at desc limit 1`;

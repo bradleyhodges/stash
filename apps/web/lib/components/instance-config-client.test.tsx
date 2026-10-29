@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { useInstanceConfigMutation } from "../instance-config/client";
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -46,6 +47,7 @@ it("refreshes server-rendered display preferences only after a successful versio
     let mutation: ReturnType<typeof useInstanceConfigMutation> | undefined;
     function Probe() {
         mutation = useInstanceConfigMutation();
+
         return null;
     }
     try {

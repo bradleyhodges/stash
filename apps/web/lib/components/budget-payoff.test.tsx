@@ -4,6 +4,7 @@ import { publicAllocationPlan } from "@repo/database/records/wire/budget";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { BudgetItemDialog } from "../../app/components/wealth/budget/item-dialog";
 import { createBudgetDraft } from "../wealth/budget-editor";
 
@@ -120,6 +121,7 @@ function button(text: string) {
             node.getAttribute("aria-label") === text,
     );
     if (!found) throw new Error(`Missing button ${text}`);
+
     return found;
 }
 async function click(text: string) {

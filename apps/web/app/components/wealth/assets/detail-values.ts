@@ -1,4 +1,5 @@
 import type { AssetInput, AssetKind } from "@repo/database/wealth/types";
+
 import { fieldNumber, fieldText } from "../forms/values";
 
 const textOrNull = (form: FormData, key: string) =>
@@ -15,6 +16,7 @@ export function readAssetDetails(
         const type = fieldText(form, "otherType") as NonNullable<
             AssetInput["other"]
         >["type"];
+
         return {
             other: {
                 type,
@@ -68,5 +70,6 @@ export function readAssetDetails(
                 realestatePropertyId: textOrNull(form, "realestatePropertyId"),
             },
         };
+
     return {};
 }

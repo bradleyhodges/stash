@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+
 import { inTransaction, transactionClient } from "../transaction";
 import type { Tables } from "../types/supabase";
 import { liabilityDto } from "../wealth/read";

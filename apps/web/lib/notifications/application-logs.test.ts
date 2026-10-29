@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -33,6 +34,7 @@ const loggers: ReturnType<typeof createApplicationLogger>[] = [];
 async function fixture() {
     const directory = await mkdtemp(join(tmpdir(), "stash-logs-"));
     directories.push(directory);
+
     return {
         directory,
         fileEnabled: true,

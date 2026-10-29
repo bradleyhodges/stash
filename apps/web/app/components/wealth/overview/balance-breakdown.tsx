@@ -6,8 +6,10 @@ import {
 } from "@tabler/icons-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+
 import { money } from "@/lib/wealth/format";
 import type { WealthSummary } from "@/lib/wealth/types";
+
 import {
     Section,
     SectionContent,
@@ -27,6 +29,7 @@ export function BalanceBreakdown({
 }) {
     const owned = summary.assets + summary.super;
     const assetsShare = owned > 0 ? (summary.assets / owned) * 100 : 0;
+
     return (
         <Section>
             <SectionHeader>
@@ -41,11 +44,11 @@ export function BalanceBreakdown({
                 </div>
             </SectionHeader>
             <SectionContent>
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Assets + super − liabilities
                 </p>
                 <div
-                    className="bg-kumo-tint flex h-3 overflow-hidden rounded-full"
+                    className="flex h-3 overflow-hidden rounded-full bg-kumo-tint"
                     aria-hidden="true"
                 >
                     {owned > 0 && (
@@ -80,7 +83,7 @@ export function BalanceBreakdown({
                             key={item.label}
                             className="flex items-center justify-between gap-4"
                         >
-                            <dt className="text-kumo-subtle flex items-center gap-2">
+                            <dt className="flex items-center gap-2 text-kumo-subtle">
                                 <span
                                     className={`size-2 rounded-full ${item.color}`}
                                     aria-hidden="true"
@@ -93,7 +96,7 @@ export function BalanceBreakdown({
                         </div>
                     ))}
                 </dl>
-                <div className="border-kumo-line flex items-center justify-between border-t pt-4 text-sm">
+                <div className="flex items-center justify-between border-t border-kumo-line pt-4 text-sm">
                     <span className="font-medium">
                         {summary.incomplete ? "Known net worth" : "Net worth"}
                     </span>
@@ -101,7 +104,7 @@ export function BalanceBreakdown({
                         {money(summary.netWorth)}
                     </span>
                 </div>
-                <div className="border-kumo-line -mx-2 border-t pt-2">
+                <div className="-mx-2 border-t border-kumo-line pt-2">
                     {[
                         {
                             href: "/accounts",
@@ -125,22 +128,22 @@ export function BalanceBreakdown({
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={`${styles.rowLink} group focus-visible:outline-primary flex min-h-14 items-center gap-3 rounded-lg px-2 py-3 focus-visible:outline-2`}
+                            className={`${styles.rowLink} group flex min-h-14 items-center gap-3 rounded-lg px-2 py-3 focus-visible:outline-2 focus-visible:outline-primary`}
                         >
                             <item.icon
-                                className="text-kumo-subtle size-4 shrink-0"
+                                className="size-4 shrink-0 text-kumo-subtle"
                                 aria-hidden="true"
                             />
                             <span className="min-w-0 flex-1">
-                                <span className="group-hover:text-primary block text-sm font-medium dark:group-hover:text-blue-300">
+                                <span className="block text-sm font-medium group-hover:text-primary dark:group-hover:text-blue-300">
                                     {item.title}
                                 </span>
-                                <span className="text-kumo-subtle mt-0.5 block text-sm">
+                                <span className="mt-0.5 block text-sm text-kumo-subtle">
                                     {item.detail}
                                 </span>
                             </span>
                             <IconArrowUpRight
-                                className="text-kumo-subtle size-4"
+                                className="size-4 text-kumo-subtle"
                                 aria-hidden="true"
                             />
                         </Link>

@@ -52,6 +52,7 @@ export function wealthChange(
         return null;
     const start = opening[metric];
     const end = closing[metric];
+
     return start !== undefined && end !== undefined
         ? fromDecimalUnits(decimalUnits(end, 16) - decimalUnits(start, 16), 16)
         : null;
@@ -73,6 +74,7 @@ export function calendarParts(now: Date, timeZone: string) {
     }).formatToParts(now);
     const get = (name: string) =>
         parts.find((p) => p.type === name)?.value ?? "";
+
     return {
         date: `${get("year")}-${get("month")}-${get("day")}`,
         day: Number(get("day")),
@@ -82,5 +84,6 @@ export function calendarParts(now: Date, timeZone: string) {
 export function priorMonth(date: string) {
     const value = new Date(`${date.slice(0, 7)}-01T12:00:00Z`);
     value.setUTCMonth(value.getUTCMonth() - 1);
+
     return value.toISOString().slice(0, 10);
 }

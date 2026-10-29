@@ -47,7 +47,7 @@ export function FireSection() {
                 </Notice>
             }
             footer={
-                <p key="fire-footer" className="text-kumo-subtle text-sm">
+                <p key="fire-footer" className="text-sm text-kumo-subtle">
                     Saving stores income, spending, ages and percentage
                     assumptions only. Manual portfolio and super amounts remain
                     a local scenario.

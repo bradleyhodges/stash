@@ -29,6 +29,7 @@ export function transactionRuleDraft(
 ): Omit<TransactionRule, "id"> {
     const phrase =
         transaction.merchant.trim() || transaction.description.trim();
+
     return {
         name: `${phrase || "Transaction"} payments`.slice(0, 120),
         pattern: phrase.slice(0, 160),

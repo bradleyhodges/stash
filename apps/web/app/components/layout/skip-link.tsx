@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 /** Keep keyboard navigation on the current page when the document has a base URL. */
 export function SkipLink() {
     const pathname = usePathname();
+
     return (
         <a
             href={`${pathname}#main-content`}

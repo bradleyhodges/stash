@@ -1,9 +1,14 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 
 /** Update only explicitly opted-in holdings; an unavailable FX pair leaves their previous value intact. */
-export async function applyCryptoPrices(sql: Transaction, owner: string | null = null, holding: string | null = null) {
+export async function applyCryptoPrices(
+    sql: Transaction,
+    owner: string | null = null,
+    holding: string | null = null,
+) {
     await sql`with candidates as (
         select h.id,q.observed_at,q.price,
             case when h.currency='USD' then 1::numeric else fx.rate end as rate,
@@ -27,11 +32,24 @@ export async function applyCryptoPrices(sql: Transaction, owner: string | null =
 }
 
 /** Source selection is owner-scoped and never changes another owner's manual prices. */
-export async function selectHoldingPriceSource(sql: Transaction, owner: string, id: string, source: "manual" | "stash_pro") {
-    const row = requireRow(await sql<{ symbol: string; type: string }[]>`select symbol,type from stash.holding where id=${id} and "user"=${owner} for update`);
-    if (source === "stash_pro" && (row.type !== "crypto" || !["BTC", "ETH"].includes(row.symbol)))
+export async function selectHoldingPriceSource(
+    sql: Transaction,
+    owner: string,
+    id: string,
+    source: "manual" | "stash_pro",
+) {
+    const row = requireRow(
+        await sql<
+            { symbol: string; type: string }[]
+        >`select symbol,type from stash.holding where id=${id} and "user"=${owner} for update`,
+    );
+    if (
+        source === "stash_pro" &&
+        (row.type !== "crypto" || !["BTC", "ETH"].includes(row.symbol))
+    )
         throw new DomainError("Pro pricing supports BTC and ETH holdings");
     await sql`update stash.holding set price_source=${source},price_observed_at=null,price_fx_date=null where id=${id} and "user"=${owner}`;
     if (source === "stash_pro") await applyCryptoPrices(sql, owner, id);
+
     return id;
 }

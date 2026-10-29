@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
+
 import {
     AppFormProvider,
     type FormValidation,
@@ -19,6 +20,7 @@ export function ValidatedForm({
     validate?: FormValidation;
 }) {
     const form = useAppForm(validate);
+
     return (
         <AppFormProvider form={form}>
             <form

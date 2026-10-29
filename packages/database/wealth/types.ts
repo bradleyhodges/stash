@@ -428,7 +428,11 @@ export type WealthCommand = { requestId: string } & (
           date: string;
       }
     | { action: "investment.price"; id: string; price: number; date: string }
-    | { action: "investment.pricing"; id: string; source: "manual" | "stash_pro" }
+    | {
+          action: "investment.pricing";
+          id: string;
+          source: "manual" | "stash_pro";
+      }
     | {
           action: "investment.dividend";
           holdingId: string;
@@ -457,8 +461,11 @@ export type WealthCommand = { requestId: string } & (
     | { action: "planning.save"; settings: PlanningSettings }
     | { action: "snapshot.create"; date: string }
 );
-export type WealthResult = { success: true; id?: string };
-export type WealthError = {
+export interface WealthResult {
+    success: true;
+    id?: string;
+}
+export interface WealthError {
     error: string;
     fieldErrors?: Record<string, string[]>;
-};
+}

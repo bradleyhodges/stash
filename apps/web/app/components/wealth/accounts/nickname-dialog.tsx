@@ -2,8 +2,10 @@
 import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { BankAccount } from "@/lib/wealth/types";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { fieldText } from "../forms/values";
@@ -14,6 +16,7 @@ export function AccountNicknameDialog({
     ...control
 }: { account: BankAccount } & EntryDialogControl) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             url={recordHref("account", account.id)}
@@ -40,7 +43,7 @@ export function AccountNicknameDialog({
                 })
             }
         >
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Bank name:{" "}
                 <AccountLabel
                     name={account.bankName ?? account.name}

@@ -1,5 +1,6 @@
 import { Info } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
+
 import { cn } from "../../utils/cn";
 import { Button } from "../button/button";
 import { Tooltip } from "../tooltip/tooltip";

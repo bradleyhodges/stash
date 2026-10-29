@@ -2,7 +2,9 @@
 
 import { IconCornerDownRight } from "@tabler/icons-react";
 import { useState } from "react";
+
 import type { Transaction } from "@/lib/transactions/types";
+
 import { BankLogo } from "../shared/bank-logo";
 import { Status } from "../shared/status";
 import { transactionDescription } from "./description";
@@ -35,7 +37,7 @@ export function TransactionMerchantCell({
                         <IconCornerDownRight
                             data-transfer-arrow
                             aria-hidden="true"
-                            className="text-kumo-subtle size-4 shrink-0"
+                            className="size-4 shrink-0 text-kumo-subtle"
                         />
                     )}
 
@@ -52,7 +54,7 @@ export function TransactionMerchantCell({
                             type="button"
                             onClick={showMerchant}
                             aria-label={`About ${row.merchant}`}
-                            className="focus-visible:outline-ring relative shrink-0 rounded-full before:absolute before:-inset-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+                            className="relative shrink-0 rounded-full before:absolute before:-inset-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                             <MerchantLogo
                                 transaction={row}
@@ -94,7 +96,7 @@ export function TransactionMerchantCell({
                                 row.presentation?.label ?? row.description
                             )?.replace("Pending - ", "") !== row.merchant && (
                                 <span
-                                    className="text-kumo-subtle truncate text-xs"
+                                    className="truncate text-xs text-kumo-subtle"
                                     title={row.description}
                                     data-slot="merchant-description"
                                 >

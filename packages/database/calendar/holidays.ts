@@ -1,5 +1,7 @@
 import "server-only";
+
 import Holidays from "date-holidays";
+
 import { validHolidayLocation } from "../instance-config/location";
 
 export interface HolidayLocation {
@@ -25,6 +27,7 @@ function parseDate(value: string): Date {
         value > "2079-12-31"
     )
         throw new RangeError("Choose a date between 1970 and 2079");
+
     return date;
 }
 
@@ -64,6 +67,7 @@ function holidayYear(location: HolidayLocation, year: number) {
     const oldest = years.keys().next().value;
     if (years.size >= 64 && oldest !== undefined) years.delete(oldest);
     years.set(key, dates);
+
     return dates;
 }
 
@@ -93,6 +97,7 @@ export function paymentDay(
             ...(holidayYear(location, year - 1).get(value) ?? []),
             ...(holidayYear(location, year).get(value) ?? []),
         ];
+
         return {
             holidays,
             weekend: weekendDays.includes(day.getUTCDay() || 7),

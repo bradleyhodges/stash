@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { type Control, useFormState } from "react-hook-form";
+
 import type { FormSchema } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
 
@@ -58,6 +59,7 @@ export const useFieldErrorAnimation = <Element extends HTMLElement>(
 
         if (!invalid) {
             stopErrorAnimation();
+
             return;
         }
 

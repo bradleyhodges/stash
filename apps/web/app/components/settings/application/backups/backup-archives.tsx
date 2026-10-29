@@ -1,24 +1,27 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Timestamp } from "@repo/design-system/components/time";
+
 import type { BackupRecord } from "@/lib/instance-services/contracts";
+
 import { ConfigSubsectionHeader } from "../config-section";
 
 function size(bytes: number) {
     if (bytes < 1024) return `${bytes} bytes`;
     if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
     if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+
     return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 export function BackupArchives({ records }: { records: BackupRecord[] }) {
     return (
         <>
             <ConfigSubsectionHeader title="Local backups" />
-            <p className="text-kumo-subtle mb-4 text-sm">
+            <p className="mb-4 text-sm text-kumo-subtle">
                 The latest five completed archives are kept locally. Run history
                 records upload and retention problems separately.
             </p>
             {records.length ? (
-                <ol className="divide-kumo-line border-kumo-line divide-y rounded-lg border">
+                <ol className="divide-y divide-kumo-line rounded-lg border border-kumo-line">
                     {records.map((record) => (
                         <li
                             key={record.id}
@@ -31,7 +34,7 @@ export function BackupArchives({ records }: { records: BackupRecord[] }) {
                                         preset="dateTime"
                                     />
                                 </p>
-                                <p className="text-kumo-subtle text-xs">
+                                <p className="text-xs text-kumo-subtle">
                                     {size(record.size)} · Stash{" "}
                                     {record.appVersion}
                                 </p>
@@ -50,7 +53,7 @@ export function BackupArchives({ records }: { records: BackupRecord[] }) {
                             <a
                                 href={`/_core/admin/backups/${encodeURIComponent(record.id)}/download`}
                                 download
-                                className="text-primary text-sm font-medium underline underline-offset-4"
+                                className="text-sm font-medium text-primary underline underline-offset-4"
                             >
                                 Download backup
                                 <span className="sr-only">
@@ -62,7 +65,7 @@ export function BackupArchives({ records }: { records: BackupRecord[] }) {
                     ))}
                 </ol>
             ) : (
-                <p className="text-kumo-subtle py-6 text-sm">
+                <p className="py-6 text-sm text-kumo-subtle">
                     No local backups yet.
                 </p>
             )}

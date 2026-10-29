@@ -11,6 +11,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { BillsController } from "../../app/components/wealth/bills/controller";
 import { BudgetPage } from "../../app/components/wealth/budget/budget-page";
 import { GoalsPage } from "../../app/components/wealth/goals/goals-page";
@@ -106,6 +107,7 @@ const goal: Goal = {
 vi.mock("@/lib/wealth/client", () => ({
     useWealth: (page = 1, scope?: string) => {
         goalsState.request(page, scope);
+
         return {
             data: {
                 budgets: budgetItems,
@@ -137,6 +139,7 @@ vi.mock("@/lib/wealth/budget-plan", () => ({
     useBudgetPlanCommand: () => vi.fn(),
     useBudgetPlan: () => {
         planState.observe(useId());
+
         return {
             error: planState.error,
             refetch: planState.refetch,
@@ -229,6 +232,7 @@ function button(text: string) {
         (node) => node.textContent === text,
     );
     if (!found) throw new Error(`Missing button ${text}`);
+
     return found;
 }
 describe("wealth insight interactions", () => {

@@ -1,4 +1,5 @@
 import type { RateHistoryData } from "@repo/database/wealth/rate-history";
+
 import type { Liability } from "./types";
 
 export interface RateHistoryContext {
@@ -21,7 +22,10 @@ export interface LoanRateEvidence {
     stale: boolean;
 }
 
-type RatePoint = { date: string; rate: number };
+interface RatePoint {
+    date: string;
+    rate: number;
+}
 type Loan = Pick<
     Liability,
     "currency" | "type" | "rateType" | "repaymentType" | "bankLoanTerms"
@@ -51,6 +55,7 @@ function monthlyPoints(points: RatePoint[], asOf: string): RatePoint[] {
         const previous = months.get(month);
         if (!previous || point.date > previous.date) months.set(month, point);
     }
+
     return [...months.values()]
         .sort((a, b) => a.date.localeCompare(b.date))
         .slice(-121);
@@ -70,6 +75,7 @@ function annualChanges(points: RatePoint[]) {
         if (consecutive >= 13)
             changes.push(points[index].rate - points[index - 12].rate);
     }
+
     return changes.sort((a, b) => a - b);
 }
 
@@ -77,6 +83,7 @@ function quantile(sorted: number[], probability: number) {
     const position = (sorted.length - 1) * probability;
     const lower = Math.floor(position),
         upper = Math.ceil(position);
+
     return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 }
 
@@ -112,6 +119,7 @@ export function loanRateEvidence(
     );
     const ownChanges = annualChanges(ownPoints);
     const personal = ownChanges.length >= 13 ? ownChanges : [];
+
     return {
         lowerChange: rounded(
             Math.min(

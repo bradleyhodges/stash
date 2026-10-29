@@ -1,4 +1,5 @@
 import type { XlsxScrollerRenderProps } from "@extend-ai/react-xlsx";
+
 import { DocumentScrollArea } from "./document-scroll-area";
 
 export function renderXlsxScroller({

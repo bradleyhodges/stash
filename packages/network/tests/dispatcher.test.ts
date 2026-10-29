@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import type { ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { type TestContext, test } from "node:test";
+
 import type { Dispatcher } from "undici";
+
 import { NetworkDispatcher } from "../dispatcher";
 import { NetworkDns } from "../dns";
 import { networkPolicy } from "../settings";
@@ -15,6 +17,7 @@ function deferred<T>() {
         resolve = onResolve;
         reject = onReject;
     });
+
     return { promise, resolve, reject };
 }
 
@@ -29,6 +32,7 @@ function dispatcherFixture(t: TestContext) {
         await dispatcher.shutdown();
         dns.close();
     });
+
     return { dispatcher, completions: () => completions };
 }
 

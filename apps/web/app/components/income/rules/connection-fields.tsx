@@ -1,4 +1,5 @@
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
+
 import { AccountSelectField } from "../../wealth/forms/account-select-field";
 import { SelectField } from "../../wealth/forms/select-field";
 import { AccountLabel } from "../../wealth/shared/account-label";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import type { RecordLink } from "../records/links";
 import {
     filterInstant,
@@ -69,6 +70,7 @@ export const addFlowDays = (day: string, days: number) =>
 /** Report dates use the same Perth calendar as income receipt matching. */
 export function currentFlowMonth(now = new Date()) {
     const to = new Date(now.getTime() + 8 * 3600000).toISOString().slice(0, 10);
+
     return { from: `${to.slice(0, 7)}-01`, to };
 }
 export function flowBucket(day: string, interval: CashFlow["interval"]) {
@@ -79,6 +81,7 @@ export function flowBucket(day: string, interval: CashFlow["interval"]) {
             day,
             -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7),
         );
+
     return day;
 }
 function nextBucket(day: string, interval: CashFlow["interval"]) {
@@ -86,6 +89,7 @@ function nextBucket(day: string, interval: CashFlow["interval"]) {
         return addFlowDays(day, interval === "week" ? 7 : 1);
     const next = new Date(`${day}T00:00:00Z`);
     next.setUTCMonth(next.getUTCMonth() + 1);
+
     return next.toISOString().slice(0, 10);
 }
 /** Totals are computed over the full selected period, independently of table pagination. */
@@ -113,12 +117,12 @@ export function aggregateCashFlow(
             outflow: 0n,
         });
     }
-    type Group = {
+    interface Group {
         cents: bigint;
         count: number;
         accounts: Map<string, RecordLink>;
         sources: Map<string, RecordLink>;
-    };
+    }
     const sources = new Map<string, Group>();
     const categories = new Map<string, Group>();
     let inflow = 0n,
@@ -175,6 +179,7 @@ export function aggregateCashFlow(
             cents < BigInt(Number.MIN_SAFE_INTEGER)
         )
             throw new Error("cash_flow_total_out_of_range");
+
         return Number(cents) / 100;
     };
     const groups = (map: typeof sources) =>
@@ -191,6 +196,7 @@ export function aggregateCashFlow(
             .sort(
                 (a, b) => b.amount - a.amount || a.name.localeCompare(b.name),
             );
+
     return {
         from: q.from,
         to: q.to,
@@ -220,6 +226,7 @@ export function leadingCategories(
 ): FlowAmount[] {
     if (categories.length <= limit + 1) return categories;
     const rest = categories.slice(limit);
+
     return [
         ...categories.slice(0, limit),
         {
@@ -278,5 +285,6 @@ export function cashFlowDiagram(flow: CashFlow) {
             { name: "Cash-flow surplus", amount: flow.net, kind: "surplus" },
             false,
         );
+
     return { nodes, links };
 }

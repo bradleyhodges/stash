@@ -5,6 +5,7 @@ vi.mock("@repo/database/instance-config", () => ({
 import { DomainError } from "@repo/database/query";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "../auth/csrf-token";
 import { WealthAccessError } from "./security";
 

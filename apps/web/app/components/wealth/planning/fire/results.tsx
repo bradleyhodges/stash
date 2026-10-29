@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import { money, percent } from "@/lib/wealth/format";
+
 import { Metrics } from "../../shared/metrics";
 import { Notice } from "../../shared/notice";
 import { PlanningChart } from "../chart";
@@ -15,6 +17,7 @@ export function FireResults({
 }) {
     const { settings, result } = state;
     if (!result) return null;
+
     return (
         <>
             <Metrics

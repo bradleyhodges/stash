@@ -2,6 +2,7 @@
 
 import type { Transaction } from "@/lib/transactions/types";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+
 import { SelectField } from "../forms/select-field";
 
 export function BudgetItemField({
@@ -18,14 +19,14 @@ export function BudgetItemField({
         return (
             <p
                 role={plan.error ? "alert" : "status"}
-                className="text-muted-foreground text-sm"
+                className="text-sm text-muted-foreground"
             >
                 {plan.error ? (
                     <>
                         Budget items could not be loaded.{" "}
                         <button
                             type="button"
-                            className="focus-visible:outline-ring rounded underline focus-visible:outline-2"
+                            className="rounded underline focus-visible:outline-2 focus-visible:outline-ring"
                             onClick={() => void plan.refetch()}
                         >
                             Try again
@@ -46,6 +47,7 @@ export function BudgetItemField({
         value: entry.id.slice("budget:".length),
         label: entry.name,
     }));
+
     return (
         <SelectField
             label="Budget item for this transaction"

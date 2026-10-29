@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+
 import type { PdfEditorContextValue } from "./pdf-editor-model";
 
 const PdfEditorContext = React.createContext<PdfEditorContextValue | null>(
@@ -14,6 +15,7 @@ export function usePdfEditor() {
     if (!context) {
         throw new Error("usePdfEditor must be used inside a PDFEditor.");
     }
+
     return context;
 }
 

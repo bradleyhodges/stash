@@ -6,6 +6,7 @@ import {
 import type { WhatsNewState } from "@repo/shared/release-notes";
 import { normalizeVersion } from "@repo/shared/release-version";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     validConfiguredWealthOrigin,
@@ -13,6 +14,7 @@ import {
     WealthAccessError,
 } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
+
 import { version } from "../../../../../package.json";
 
 export const runtime = "nodejs";
@@ -26,6 +28,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("whats_new", error);
+
     return NextResponse.json(
         { error: "Release notes state is temporarily unavailable" },
         { status: 503, headers },
@@ -38,6 +41,7 @@ export async function GET() {
             await requireWealthUser(),
             runningVersion,
         );
+
         return NextResponse.json(
             { runningVersion, lastSeenVersion } satisfies WhatsNewState,
             { headers },
@@ -65,6 +69,7 @@ export async function POST(request: NextRequest) {
                 { status: 403, headers },
             );
         await saveWhatsNewLastSeen(userId, runningVersion);
+
         return NextResponse.json(
             {
                 runningVersion,

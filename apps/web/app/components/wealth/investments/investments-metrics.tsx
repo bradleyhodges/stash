@@ -1,5 +1,6 @@
 import { money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { Metrics } from "../shared/metrics";
 
 export function InvestmentMetrics({

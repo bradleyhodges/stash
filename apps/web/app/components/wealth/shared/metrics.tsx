@@ -1,16 +1,17 @@
 import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
+
 import { InfoPopover } from "./info-popover";
 import styles from "./workspace-motion.module.css";
 
-export type MetricsItemProps = {
+export interface MetricsItemProps {
     label: string;
     value: ReactNode;
     detail?: string;
     valueClassName?: string;
     nakedValue?: boolean;
     help?: string;
-};
+}
 
 export function Metrics({
     items,
@@ -22,7 +23,7 @@ export function Metrics({
         <dl
             className={cn(
                 styles.metrics,
-                "border-kumo-line bg-background grid grid-cols-2 overflow-hidden rounded-lg border lg:flex",
+                "grid grid-cols-2 overflow-hidden rounded-lg border border-kumo-line bg-background lg:flex",
                 className,
             )}
             {...props}
@@ -48,7 +49,7 @@ export const MetricsItem = ({
     return (
         <div
             className={cn(
-                "border-kumo-line min-w-0 flex-1 p-4 last:odd:col-span-2 even:border-l max-lg:nth-[n+3]:border-t lg:border-l lg:p-5 lg:first:border-l-0",
+                "min-w-0 flex-1 border-kumo-line p-4 last:odd:col-span-2 even:border-l max-lg:nth-[n+3]:border-t lg:border-l lg:p-5 lg:first:border-l-0",
                 className,
             )}
             {...props}
@@ -91,7 +92,7 @@ export const MetricsItemTitle = ({
     return (
         <dt
             className={cn(
-                "text-kumo-subtle flex min-h-3 items-center gap-1 text-sm font-medium",
+                "flex min-h-3 items-center gap-1 text-sm font-medium text-kumo-subtle",
                 className,
             )}
             {...props}
@@ -141,7 +142,7 @@ const MetricsItemDetail = ({
 }) => {
     return (
         <p
-            className={cn("text-kumo-subtle mt-1 text-xs leading-5", className)}
+            className={cn("mt-1 text-xs leading-5 text-kumo-subtle", className)}
             {...props}
         >
             {children ? children : detail}

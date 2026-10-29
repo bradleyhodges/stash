@@ -28,16 +28,16 @@ type Control = HTMLElement & {
     validationMessage?: string;
     disabled?: boolean;
 };
-type FieldRegistration = {
+interface FieldRegistration {
     node: Control | null;
     read: () => FormValue;
     validate: () => string | true;
-};
+}
 export type FormValidation = (data: FormData) => Record<string, string>;
-type FormState = {
+interface FormState {
     methods: UseFormReturn<FormValues>;
     fields: Map<string, FieldRegistration>;
-};
+}
 const FormContext = createContext<FormState | null>(null);
 
 /** Shared registration keeps custom controls and native fields in the same validation lifecycle. */
@@ -67,11 +67,13 @@ export function useAppForm(validate?: FormValidation) {
                 if (message !== true)
                     errors[name] = { type: "validate", message };
             }
+
             return Object.keys(errors).length
                 ? { values: {}, errors }
                 : { values, errors: {} };
         },
     });
+
     return { methods, fields: fields.current };
 }
 
@@ -137,6 +139,7 @@ export function useFieldBinding({
         const current = options.current;
         const result =
             current.value ?? node.current?.value ?? current.defaultValue ?? "";
+
         return typeof result === "boolean" ? result : String(result);
     }, []);
     useEffect(() => {
@@ -155,6 +158,7 @@ export function useFieldBinding({
                         String(currentValue).trim() === "")
                 )
                     return `${current.label} is required.`;
+
                 return (
                     current.validate?.(currentValue) ||
                     node.current?.validationMessage ||
@@ -165,6 +169,7 @@ export function useFieldBinding({
         fields.set(name, field);
         register(name);
         resetField(name, { defaultValue: read() });
+
         return () => {
             fields.delete(name);
             unregister(name);
@@ -187,6 +192,7 @@ export function useFieldBinding({
         },
         [fields, name],
     );
+
     return {
         name,
         error,
@@ -278,6 +284,7 @@ export function FormTabErrors({ value }: { value: string }) {
                 if (panel.getAttribute("data-form-tab") === value) return true;
                 panel = panel.parentElement?.closest("[data-form-tab]");
             }
+
             return false;
         },
     ).length;

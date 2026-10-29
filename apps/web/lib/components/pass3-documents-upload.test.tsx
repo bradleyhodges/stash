@@ -25,6 +25,7 @@ function Harness(options: FileUploadOptions) {
     const [state, nextActions] = useFileUpload(options);
     actions = nextActions;
     names = state.files.map((entry) => entry.file.name);
+
     return <input {...nextActions.getInputProps()} />;
 }
 beforeEach(() => {
@@ -37,6 +38,7 @@ beforeEach(() => {
             createObjectURL: vi.fn(() => {
                 const url = `blob:test-${created.length}`;
                 created.push(url);
+
                 return url;
             }),
             revokeObjectURL: revoke,

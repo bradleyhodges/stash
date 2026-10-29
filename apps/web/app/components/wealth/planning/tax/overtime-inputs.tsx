@@ -1,5 +1,7 @@
 import { Button } from "@repo/design-system/components/button";
+
 import type { OvertimeIncome } from "@/lib/finance/tax-planning";
+
 import { FormGrid } from "../../forms/form-layout";
 import { PlanningCheck } from "../fields/check";
 import { PlanningNumber } from "../fields/number";
@@ -14,6 +16,7 @@ export function TaxOvertimeInputs({ state }: { state: TaxScenarioState }) {
                 row.id === id ? { ...row, ...patch } : row,
             ),
         );
+
     return (
         <div className="space-y-5">
             {input.overtime.map((row, index) => (

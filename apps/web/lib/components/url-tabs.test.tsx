@@ -16,8 +16,8 @@ import {
     it,
     vi,
 } from "vitest";
-import { UrlTabs } from "../../app/components/wealth/shared/url-tabs";
 
+import { UrlTabs } from "../../app/components/wealth/shared/url-tabs";
 import { writeLocation } from "../navigation/location";
 import { useTabPage, useUrlTab } from "../navigation/use-url-tab";
 
@@ -66,6 +66,7 @@ function IncomeTabs({
         recordPrefixes: { employment: "employment-" },
     });
     const [page, setPage] = useTabPage(tab);
+
     return (
         <Tabs value={tab} onValueChange={setTab}>
             <TabsList aria-label="Income">

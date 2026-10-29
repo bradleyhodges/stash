@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import type { StripeCacheRow } from "../stripe/client";
 import { connectStripeInTransaction } from "../stripe/connections";
 import { cacheStripeRows, checkpointStripe } from "../stripe/store";

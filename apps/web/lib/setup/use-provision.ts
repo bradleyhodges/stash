@@ -4,8 +4,10 @@ import { signIn } from "@repo/auth/client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
+
 import { type FormSchema, setupPayload } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
+
 import {
     type OpenSetupStatus,
     provisionSchema,
@@ -41,6 +43,7 @@ export function useSetupProvision(
     useEffect(() => {
         const controller = new AbortController();
         lifetime.current = controller;
+
         return () => controller.abort();
     }, []);
     function clearSecrets() {
@@ -195,6 +198,7 @@ export function useSetupProvision(
         }
         setStatus(latest);
     }
+
     return {
         status,
         phase,

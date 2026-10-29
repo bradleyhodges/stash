@@ -1,5 +1,6 @@
 import type { RateHistoryData } from "@repo/database/wealth/rate-history";
 import { expect, it } from "vitest";
+
 import { loanRateEvidence } from "./loan-rate-scenarios";
 
 const points = Array.from({ length: 121 }, (_, index) => ({

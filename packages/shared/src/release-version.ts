@@ -20,7 +20,7 @@ export function normalizeVersion(version: string): string {
  */
 export function parseVersion(version: string): ParsedVersion {
     const v = normalizeVersion(version);
-    const match = v.match(/^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)(?:\.(\d+))?)?$/);
+    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)(?:\.(\d+))?)?$/.exec(v);
 
     if (!match) {
         return {

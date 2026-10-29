@@ -41,6 +41,7 @@ function dateError(
         return `Choose ${displayDate(min)} or later.`;
     if (iso && typeof max === "string" && iso > max)
         return `Choose ${displayDate(max)} or earlier.`;
+
     return "";
 }
 
@@ -159,7 +160,7 @@ export function DateInput({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="hover:bg-primary/10 hover:text-primary absolute inset-y-0 inset-e-0 h-9 w-11 rounded-s-none"
+                            className="absolute inset-y-0 inset-e-0 h-9 w-11 rounded-s-none hover:bg-primary/10 hover:text-primary"
                             disabled={props.disabled || props.readOnly}
                             aria-label={`Choose ${label.toLowerCase()}`}
                         >
@@ -179,7 +180,8 @@ export function DateInput({
                         disabled={(date) =>
                             Boolean(
                                 (minimum && isoDate(date) < isoDate(minimum)) ||
-                                (maximum && isoDate(date) > isoDate(maximum)),
+                                    (maximum &&
+                                        isoDate(date) > isoDate(maximum)),
                             )
                         }
                         onSelect={(date) => {

@@ -1,11 +1,13 @@
 import { Button } from "@repo/design-system/components/button";
 import type { ReactNode } from "react";
+
 import type { TaxYear } from "@/lib/finance/tax";
 import type {
     BonusPeriod,
     IncomePeriod,
     TaxCategory,
 } from "@/lib/finance/tax-planning";
+
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
@@ -24,6 +26,7 @@ export function TaxInputs({
     heading: ReactNode;
 }) {
     const { input, update } = state;
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>

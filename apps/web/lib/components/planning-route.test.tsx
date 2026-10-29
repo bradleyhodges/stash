@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+
 import Page from "../../app/(routes)/(authenticated)/planning/page";
 import { PlanningPage } from "../../app/components/wealth/planning/planning-page";
 

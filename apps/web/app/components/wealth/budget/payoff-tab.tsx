@@ -19,11 +19,13 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Slider } from "@repo/design-system/components/slider";
 import { cn } from "@repo/design-system/lib/utils";
 import { useMemo, useState } from "react";
+
 import {
     budgetPayoffComparison,
     payoffDuration,
 } from "@/lib/wealth/budget-payoff";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
+
 import { MoneyField } from "../forms/number-field";
 
 const series = {
@@ -42,6 +44,7 @@ function payoffLabel(projection: PayoffProjection | null) {
     if (!projection) return "Unavailable";
     if (projection.status === "not-repaying") return "Not paying down";
     if (projection.status === "beyond-horizon") return "Over 50 years";
+
     return payoffDuration(projection.months ?? 0);
 }
 
@@ -75,7 +78,7 @@ export function BudgetPayoffTab({
 
     return (
         <div className="space-y-5">
-            <div className="border-kumo-line bg-muted/20 -mx-2 rounded-xl border px-4 py-2.5">
+            <div className="-mx-2 rounded-xl border border-kumo-line bg-muted/20 px-4 py-2.5">
                 <span
                     className="flex flex-row items-center gap-0.5 text-sm font-semibold text-[#32373d]"
                     aria-hidden={true}
@@ -128,7 +131,7 @@ export function BudgetPayoffTab({
 
                         <span
                             aria-hidden="true"
-                            className="text-muted-foreground mt-2 flex w-full items-center justify-between gap-1 px-2.5 text-xs font-medium"
+                            className="mt-2 flex w-full items-center justify-between gap-1 px-2.5 text-xs font-medium text-muted-foreground"
                         >
                             {[...Array(10 + 1)]
                                 .map((_, i) => i)
@@ -139,7 +142,7 @@ export function BudgetPayoffTab({
                                     >
                                         <span
                                             className={cn(
-                                                "bg-muted-foreground/70 h-1 w-px",
+                                                "h-1 w-px bg-muted-foreground/70",
                                                 i % 5 !== 0 && "h-0.5",
                                             )}
                                         />
@@ -170,12 +173,12 @@ export function BudgetPayoffTab({
 }
 
 type PayoffComparison = ReturnType<typeof budgetPayoffComparison>;
-type PayoffScenarioRow = {
+interface PayoffScenarioRow {
     key: keyof typeof series;
     label: string;
     payment: number | null;
     projection: PayoffProjection | null;
-};
+}
 
 function payoffSliderMaximum(loan: LoanPayoffDetails) {
     const sliderMax = Math.floor(
@@ -251,7 +254,7 @@ function PayoffResults({
             {" "}
             <PayoffLoanDetails loan={loan} currency={currency} />
             {comparison.issue ? (
-                <p className="bg-muted rounded-md p-3 text-sm">
+                <p className="rounded-md bg-muted p-3 text-sm">
                     {comparison.issue}
                 </p>
             ) : (
@@ -269,7 +272,7 @@ function PayoffResults({
                                 interest for each scenario
                             </caption>
                             <thead className="text-kumo-subtle">
-                                <tr className="border-kumo-line border-b">
+                                <tr className="border-b border-kumo-line">
                                     <th className="py-2 font-medium">
                                         Payment
                                     </th>
@@ -288,7 +291,7 @@ function PayoffResults({
                                 {rows.map((row) => (
                                     <tr
                                         key={row.key}
-                                        className="border-kumo-line border-b last:border-0"
+                                        className="border-b border-kumo-line last:border-0"
                                     >
                                         <th
                                             scope="row"
@@ -352,7 +355,7 @@ function PayoffResults({
                         </p>
                     )}
                     {comparison.proposed?.status === "not-repaying" && (
-                        <p role="status" className="text-destructive text-sm">
+                        <p role="status" className="text-sm text-destructive">
                             This payment does not cover the estimated monthly
                             interest. The balance will not pay down.
                         </p>
@@ -360,7 +363,7 @@ function PayoffResults({
                     {loan.minimumMonthlyPayment !== null &&
                         comparison.proposedPayment <
                             loan.minimumMonthlyPayment && (
-                            <p className="text-destructive text-sm">
+                            <p className="text-sm text-destructive">
                                 The new budget is below the{" "}
                                 {loan.minimumSource === "bank"
                                     ? "lender’s"
@@ -371,7 +374,7 @@ function PayoffResults({
                             </p>
                         )}
                     {aboveMaturity && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             At this rate, payoff would extend beyond the loan’s{" "}
                             {dateLabel(loan.loanEndDate)} end date.
                         </p>
@@ -462,6 +465,7 @@ function PayoffBalanceChart({
                                 );
                                 const date = new Date(`${asOf}T12:00:00Z`);
                                 date.setUTCMonth(date.getUTCMonth() + month);
+
                                 return date.toLocaleDateString("en-AU", {
                                     month: "short",
                                     year: "numeric",
@@ -499,7 +503,7 @@ function PayoffBalanceChart({
                     />
                 ))}
             </EvilAreaChart>
-            <figcaption className="text-kumo-subtle text-xs">
+            <figcaption className="text-xs text-kumo-subtle">
                 Remaining balance · next {payoffDuration(comparison.horizon)}
             </figcaption>
         </figure>
@@ -526,13 +530,13 @@ function PayoffSuggestions({
                 loan.balance > 0 &&
                 comparison.suggestionBase > 0 && (
                     <section
-                        className="border-kumo-line space-y-2 border-t pt-4"
+                        className="space-y-2 border-t border-kumo-line pt-4"
                         aria-label="Payment comparisons"
                     >
                         <p className="text-sm font-medium">
                             Try a higher payment
                         </p>
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-xs text-kumo-subtle">
                             Compared with{" "}
                             {money(comparison.suggestionBase, currency)} per
                             month, the higher of your saved payment and minimum.
@@ -558,7 +562,7 @@ function PayoffSuggestions({
                                 {comparison.suggestions.map((suggestion) => (
                                     <tr
                                         key={suggestion.percent}
-                                        className="border-kumo-line border-t"
+                                        className="border-t border-kumo-line"
                                     >
                                         <td className="py-1">
                                             <Button
@@ -610,7 +614,7 @@ function PayoffSuggestions({
                                 ))}
                             </tbody>
                         </table>
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-xs text-kumo-subtle">
                             *Against the minimum payment, at the current rate.
                         </p>
                     </section>
@@ -627,8 +631,8 @@ function PayoffAssumptions({
     currency: string;
 }) {
     return (
-        <details className="border-kumo-line text-kumo-subtle border-t pt-3 text-xs leading-relaxed">
-            <summary className="text-foreground cursor-pointer py-1 font-medium">
+        <details className="border-t border-kumo-line pt-3 text-xs leading-relaxed text-kumo-subtle">
+            <summary className="cursor-pointer py-1 font-medium text-foreground">
                 Loan details & estimate assumptions
             </summary>
             <div className="space-y-2 pt-2">
@@ -685,7 +689,7 @@ function PayoffLoanDetails({
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
             <span className="text-kumo-subtle">
                 Remaining balance{" "}
-                <strong className="text-foreground ml-1 font-medium tabular-nums">
+                <strong className="ml-1 font-medium text-foreground tabular-nums">
                     {money(loan.balance, currency)}
                 </strong>
             </span>
@@ -704,6 +708,7 @@ function payoffInterestSavings(
 ) {
     const savedInterest = saved?.interest ?? null;
     const proposedInterest = proposed?.interest ?? null;
+
     return savedInterest === null || proposedInterest === null
         ? null
         : savedInterest - proposedInterest;

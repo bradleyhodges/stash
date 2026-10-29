@@ -14,5 +14,6 @@ export function transactionHref({
         connection: toPublicId("connection", connectionId),
         account: toPublicId("account", accountId),
     });
+
     return `/transactions/${toPublicId("txn", id)}?${query}`;
 }

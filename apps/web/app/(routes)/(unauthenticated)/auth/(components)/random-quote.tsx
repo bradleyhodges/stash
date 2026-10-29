@@ -4,6 +4,7 @@ import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
+
 import { MONEY_QUOTES } from "../quotes";
 
 export const RandomQuote = ({ className }: { className?: string }) => {

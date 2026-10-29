@@ -47,7 +47,7 @@ const THUMBNAIL_SURFACE_CLASS_NAME =
     "relative overflow-hidden rounded-lg border border-border bg-background shadow-xs";
 const THUMBNAIL_BUTTON_CLASS_NAME = cn(
     THUMBNAIL_SURFACE_CLASS_NAME,
-    "cursor-grab text-left outline-none transition-[border-color,box-shadow,opacity] hover:border-ring/40 hover:ring-2 hover:ring-ring focus-visible:border-ring/40 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing",
+    "cursor-grab text-left transition-[border-color,box-shadow,opacity] outline-none hover:border-ring/40 hover:ring-2 hover:ring-ring focus-visible:border-ring/40 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing",
 );
 const splitterCollisionDetection: CollisionDetection = (args) => {
     const dragType = args.active.data.current?.type;
@@ -70,6 +70,7 @@ const splitterCollisionDetection: CollisionDetection = (args) => {
             ),
         });
     }
+
     return closestCenter(args);
 };
 
@@ -78,6 +79,7 @@ function getSplitSortableId(groupId: string) {
 }
 function findGroupId(groups: SplitGroup[], id: string) {
     if (groups.some((group) => group.id === id)) return id;
+
     return (
         groups.find((group) => group.pages.includes(id as PageId))?.id ?? null
     );
@@ -105,15 +107,18 @@ function movePageToGroup({
         }
         const nextPages = [...pagesWithoutDragged];
         nextPages.splice(insertIndex, 0, draggedPageId);
+
         return { ...group, pages: nextPages };
     });
 }
 function areSplitGroupsEqual(left: SplitGroup[], right: SplitGroup[]) {
     if (left === right) return true;
     if (left.length !== right.length) return false;
+
     return left.every((leftGroup, groupIndex) => {
         const rightGroup = right[groupIndex];
         if (!rightGroup) return false;
+
         return (
             leftGroup.id === rightGroup.id &&
             leftGroup.title === rightGroup.title &&
@@ -138,6 +143,7 @@ function reorderPageInGroup({
     const draggedIndex = pages.indexOf(draggedPageId);
     const overIndex = pages.indexOf(overPageId);
     if (!groupId || draggedIndex === -1 || overIndex === -1) return groups;
+
     return groups.map((group) =>
         group.id === groupId
             ? {
@@ -149,6 +155,7 @@ function reorderPageInGroup({
 }
 function createPageRangeLabel(pageIds: PageId[]) {
     if (pageIds.length === 0) return "No pages";
+
     return `Pages ${pageIds.map(getPageNumber).join(", ")}`;
 }
 function SplitGroupDropzone({
@@ -162,6 +169,7 @@ function SplitGroupDropzone({
         id: group.id,
         data: { type: "page-dropzone", isEmpty: group.pages.length === 0 },
     });
+
     return (
         <div
             ref={setNodeRef}
@@ -195,6 +203,7 @@ function PageThumbnail({
         id: pageId,
         data: { type: "page" },
     });
+
     return (
         <button
             ref={setNodeRef}
@@ -224,7 +233,7 @@ function PageThumbnail({
                 previewClassName="h-full aspect-auto"
                 className="size-full rounded-[inherit] border-0 bg-transparent"
             />
-            <span className="bg-background/95 text-foreground ring-border/80 absolute right-1 bottom-1 rounded px-1.5 py-0.5 text-[10px] font-semibold shadow-xs ring-1">
+            <span className="absolute right-1 bottom-1 rounded bg-background/95 px-1.5 py-0.5 text-[10px] font-semibold text-foreground shadow-xs ring-1 ring-border/80">
                 {pageNumber}
             </span>
         </button>
@@ -246,13 +255,13 @@ function SplitGroupCard({
     onSelectPage: (pageNumber: number) => void;
 }) {
     return (
-        <section className="bg-background w-full rounded-lg border">
+        <section className="w-full rounded-lg border bg-background">
             <div className="flex items-center justify-between gap-3 border-b p-3">
                 <div className="flex min-w-0 items-center gap-2">
                     <button
                         type="button"
                         aria-label={`Reorder ${group.title}`}
-                        className="text-muted-foreground hover:bg-muted inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md active:cursor-grabbing"
+                        className="inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
                         {...dragHandleProps}
                     >
                         <IconGripVertical className="size-4" />
@@ -261,13 +270,13 @@ function SplitGroupCard({
                         <div className="truncate text-sm font-medium">
                             {group.title}
                         </div>
-                        <div className="text-muted-foreground mt-1 text-xs">
+                        <div className="mt-1 text-xs text-muted-foreground">
                             {createPageRangeLabel(group.pages)}
                         </div>
                     </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                    <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">
+                    <div className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                         {group.pages.length}
                     </div>
                     <Button
@@ -308,7 +317,7 @@ function SplitGroupCard({
                         </DocumentScrollArea>
                     </SortableContext>
                 ) : (
-                    <div className="bg-muted/35 text-muted-foreground grid h-26 place-items-center rounded-lg text-xs">
+                    <div className="grid h-26 place-items-center rounded-lg bg-muted/35 text-xs text-muted-foreground">
                         Drop pages here
                     </div>
                 )}
@@ -340,6 +349,7 @@ function SortableSplitGroupCard({
         id: getSplitSortableId(group.id),
         data: { type: "split", groupId: group.id },
     });
+
     return (
         <div
             ref={setNodeRef}
@@ -424,11 +434,13 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(
                     (event.active.data.current?.groupId as
-                        string | undefined) ?? null,
+                        | string
+                        | undefined) ?? null,
                 );
                 setActiveSplitGroupWidth(
                     event.active.rect.current.initial?.width,
                 );
+
                 return;
             }
             if (dragType !== "page") {
@@ -437,6 +449,7 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
                 setActiveSplitGroupWidth(undefined);
+
                 return;
             }
             const pageId = String(event.active.id) as PageId;
@@ -505,6 +518,7 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
                 setActiveSplitGroupWidth(undefined);
+
                 return;
             }
             if (event.active.data.current?.type !== "page" || !event.over) {
@@ -513,6 +527,7 @@ export function DocumentSplits({
                 setDraggedPageId(null);
                 setActiveSplitGroupId(null);
                 setActiveSplitGroupWidth(undefined);
+
                 return;
             }
             const pageId = String(event.active.id) as PageId;
@@ -549,15 +564,16 @@ export function DocumentSplits({
     const activeSplitGroup = activeSplitGroupId
         ? splits.find((group) => group.id === activeSplitGroupId)
         : null;
+
     return (
         <aside
             className={cn(
-                "bg-muted/20 flex h-full min-h-0 flex-col",
+                "flex h-full min-h-0 flex-col bg-muted/20",
                 withFrameDivider && "border-t md:border-t-0 md:border-l",
                 className,
             )}
         >
-            <div className="bg-background flex min-h-12 items-center justify-end gap-3 border-b px-3">
+            <div className="flex min-h-12 items-center justify-end gap-3 border-b bg-background px-3">
                 <Button
                     type="button"
                     variant="outline"

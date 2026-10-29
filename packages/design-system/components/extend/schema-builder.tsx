@@ -157,6 +157,7 @@ function getDroppableRectArea(
     id: UniqueIdentifier,
 ) {
     const rect = droppableRects.get(id);
+
     return rect ? rect.width * rect.height : Number.POSITIVE_INFINITY;
 }
 function getProjectedPropertyChildContainerId(
@@ -177,6 +178,7 @@ function getProjectedPropertyChildContainerId(
     ) {
         return childContainerId;
     }
+
     return null;
 }
 function getSchemaPropertyElementRect(attribute: string, id: UniqueIdentifier) {
@@ -188,6 +190,7 @@ function getSchemaPropertyElementRect(attribute: string, id: UniqueIdentifier) {
             return element.getBoundingClientRect();
         }
     }
+
     return null;
 }
 function getPropertyBlockRect(id: UniqueIdentifier, args: SchemaCollisionArgs) {
@@ -220,7 +223,8 @@ const TYPE_LABELS: Record<
     "array-object": "Array<object>",
 };
 type SchemaBuilderTypeStyleKey =
-    SchemaBuilderFieldType | `array-${SchemaBuilderArrayItemType}`;
+    | SchemaBuilderFieldType
+    | `array-${SchemaBuilderArrayItemType}`;
 const TYPE_STYLES: Record<
     SchemaBuilderTypeStyleKey,
     {
@@ -344,6 +348,7 @@ function ScrollAreaVirtualizer({
         const content = contentRef.current;
         if (viewport && content) {
             virtualizer.setup(viewport, content);
+
             return;
         }
         virtualizer.cleanUp();
@@ -365,6 +370,7 @@ function ScrollAreaVirtualizer({
     React.useEffect(() => {
         return () => virtualizer?.cleanUp();
     }, [virtualizer]);
+
     return (
         <VirtualizerContext.Provider value={virtualizer}>
             <DocumentScrollArea
@@ -393,12 +399,14 @@ function useResolvedCodeThemeType(theme?: SchemaBuilderTheme) {
         () => false,
     );
     if (theme) return theme;
+
     return isMounted && resolvedTheme === "dark" ? "dark" : "light";
 }
 
 let nextPropertyId = 0;
 function createId(prefix: string) {
     nextPropertyId += 1;
+
     return `${prefix}-${nextPropertyId}`;
 }
 function createEnumValue(): SchemaBuilderEnumValue {
@@ -457,6 +465,7 @@ function normalizePropertyForType(
             },
         };
     }
+
     return {
         ...base,
         enumValues: undefined,
@@ -485,6 +494,7 @@ function getArrayObjectContainerId(propertyId: string) {
 }
 function isPropertyContainerId(id: UniqueIdentifier) {
     const value = String(id);
+
     return (
         value === ROOT_SCHEMA_CONTAINER_ID ||
         value.startsWith("object:") ||
@@ -498,6 +508,7 @@ function getPropertyChildContainerId(property: SchemaBuilderProperty) {
     if (property.type === "array" && property.items?.type === "object") {
         return getArrayObjectContainerId(property.id);
     }
+
     return null;
 }
 function propertyHasNestedEditor(property: SchemaBuilderProperty) {
@@ -510,11 +521,11 @@ function propertyHasNestedEditor(property: SchemaBuilderProperty) {
 function getNestedEditorLabel(property: SchemaBuilderProperty) {
     return `${property.type === "enum" ? "Configure enums" : "Configure schema"} for ${property.key || "property"}`;
 }
-type PropertyLocation = {
+interface PropertyLocation {
     containerId: string;
     index: number;
     property: SchemaBuilderProperty;
-};
+}
 const NOT_FOUND_PROPERTIES: SchemaBuilderProperty[] = [];
 function findPropertyLocation(
     properties: SchemaBuilderProperty[],
@@ -548,6 +559,7 @@ function findPropertyLocation(
             if (nestedLocation) return nestedLocation;
         }
     }
+
     return null;
 }
 function propertyOwnsContainer(
@@ -566,10 +578,12 @@ function propertyOwnsContainer(
     }
     if (property.type === "array" && property.items?.type === "object") {
         if (getArrayObjectContainerId(property.id) === containerId) return true;
+
         return (property.items.properties ?? []).some((childProperty) =>
             propertyOwnsContainer(childProperty, containerId),
         );
     }
+
     return false;
 }
 function getContainerProperties(
@@ -601,6 +615,7 @@ function getContainerProperties(
                 return nestedProperties;
         }
     }
+
     return NOT_FOUND_PROPERTIES;
 }
 function setContainerProperties(
@@ -610,6 +625,7 @@ function setContainerProperties(
 ): SchemaBuilderProperty[] {
     if (containerId === ROOT_SCHEMA_CONTAINER_ID)
         return nextContainerProperties;
+
     return properties.map((property) => {
         if (property.type === "object") {
             if (getObjectContainerId(property.id) === containerId) {
@@ -618,6 +634,7 @@ function setContainerProperties(
                     properties: nextContainerProperties,
                 };
             }
+
             return {
                 ...property,
                 properties: setContainerProperties(
@@ -637,6 +654,7 @@ function setContainerProperties(
                     },
                 };
             }
+
             return {
                 ...property,
                 items: {
@@ -649,6 +667,7 @@ function setContainerProperties(
                 },
             };
         }
+
         return property;
     });
 }
@@ -673,6 +692,7 @@ function moveProperty(
         );
         const targetIndex = overLocation.index;
         if (activeLocation.index === targetIndex) return properties;
+
         return setContainerProperties(
             properties,
             activeLocation.containerId,
@@ -703,13 +723,14 @@ function moveProperty(
         targetContainerId,
         nextTargetProperties,
     );
+
     return nextProperties;
 }
-type PropertyMovePreview = {
+interface PropertyMovePreview {
     containerId: string;
     index: number;
     property: SchemaBuilderProperty;
-};
+}
 function getPropertyMovePreview(
     properties: SchemaBuilderProperty[],
     activeId: string,
@@ -728,6 +749,7 @@ function getPropertyMovePreview(
         properties,
         targetContainerId,
     );
+
     return {
         containerId: targetContainerId,
         index: overLocation?.index ?? targetProperties.length,
@@ -756,6 +778,7 @@ function isSameContainerPropertyReorderReady(
     if (activeLocation.index > overLocation.index) {
         return args.pointerCoordinates.y <= overRect.top + threshold;
     }
+
     return false;
 }
 function isSchemaCollisionCandidate(
@@ -769,6 +792,7 @@ function isSchemaCollisionCandidate(
     const isSchemaTarget =
         isPropertyContainerId(value) ||
         Boolean(findPropertyLocation(properties, value));
+
     return (
         isSchemaTarget &&
         isSameContainerPropertyReorderReady(properties, activeId, id, args)
@@ -782,6 +806,7 @@ function isPointerBelowLastContainerProperty(
     if (!lastProperty || !args.pointerCoordinates) return true;
     const lastPropertyRect = getPropertyBlockRect(lastProperty.id, args);
     if (!lastPropertyRect) return false;
+
     return args.pointerCoordinates.y >= lastPropertyRect.bottom;
 }
 function getNextPropertyInsertionId(
@@ -792,6 +817,7 @@ function getNextPropertyInsertionId(
         properties,
         location.containerId,
     );
+
     return targetProperties[location.index + 1]?.id ?? location.containerId;
 }
 function resolveCrossContainerPropertyInsertionId(
@@ -811,6 +837,7 @@ function resolveCrossContainerPropertyInsertionId(
     const overRowRect = getPropertyRowRect(overId);
     if (overRowRect) {
         const overRowMiddle = overRowRect.top + overRowRect.height / 2;
+
         return args.pointerCoordinates.y < overRowMiddle
             ? overId
             : getNextPropertyInsertionId(properties, overLocation);
@@ -818,6 +845,7 @@ function resolveCrossContainerPropertyInsertionId(
     const overBlockRect = getPropertyBlockRect(overId, args);
     if (!overBlockRect) return overId;
     const overBlockMiddle = overBlockRect.top + overBlockRect.height / 2;
+
     return args.pointerCoordinates.y < overBlockMiddle
         ? overId
         : getNextPropertyInsertionId(properties, overLocation);
@@ -841,6 +869,7 @@ function useStableCallback<Args extends unknown[], Result>(
     React.useInsertionEffect(() => {
         callbackRef.current = callback;
     });
+
     return React.useCallback(
         (...args: Args) => callbackRef.current(...args),
         [],
@@ -848,6 +877,7 @@ function useStableCallback<Args extends unknown[], Result>(
 }
 function useStableIds(ids: string[]) {
     const idsKey = JSON.stringify(ids);
+
     return React.useMemo(() => JSON.parse(idsKey) as string[], [idsKey]);
 }
 function getTypeStyleKey(
@@ -856,6 +886,7 @@ function getTypeStyleKey(
     if (property.type === "array" && property.items) {
         return `array-${property.items.type}`;
     }
+
     return property.type;
 }
 function SchemaTypeBadge({
@@ -866,6 +897,7 @@ function SchemaTypeBadge({
     type: SchemaBuilderTypeStyleKey;
 }) {
     const style = TYPE_STYLES[type];
+
     return (
         <span
             className={cn(
@@ -929,6 +961,7 @@ function SchemaTypeMenu({
         },
         [onChange, property],
     );
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -1030,6 +1063,7 @@ function ArrayItemTypeMenu({
         },
         [items.enumValues, items.properties, onChange, property],
     );
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -1086,10 +1120,11 @@ function InlineTextInput({
         },
         [onChange, onInput],
     );
+
     return (
         <input
             className={cn(
-                "placeholder:text-muted-foreground/60 focus:bg-background h-9 w-full min-w-0 bg-transparent px-3 text-sm outline-none",
+                "h-9 w-full min-w-0 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/60 focus:bg-background",
                 className,
             )}
             onInput={handleInput}
@@ -1132,6 +1167,7 @@ function EnumEditor({
         },
         [onChange, values],
     );
+
     return (
         <DndContext
             id={`schema-builder-enum-${dndContextId}`}
@@ -1139,10 +1175,10 @@ function EnumEditor({
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
         >
-            <div className="bg-background overflow-visible rounded-lg border">
+            <div className="overflow-visible rounded-lg border bg-background">
                 <table className="w-full table-fixed border-collapse text-sm">
                     <thead>
-                        <tr className="bg-muted/55 text-muted-foreground border-b text-xs">
+                        <tr className="border-b bg-muted/55 text-xs text-muted-foreground">
                             <th className="w-[34%] px-3 py-2 text-left font-medium">
                                 Value
                             </th>
@@ -1168,7 +1204,7 @@ function EnumEditor({
                                 <td colSpan={2} className="p-0">
                                     <button
                                         type="button"
-                                        className="text-muted-foreground hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground flex h-9 w-full items-center justify-center gap-2 text-sm transition-colors outline-none"
+                                        className="flex h-9 w-full items-center justify-center gap-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground"
                                         onClick={() =>
                                             onChange([
                                                 ...values,
@@ -1211,6 +1247,7 @@ const SortableEnumRow = React.memo(function SortableEnumRow({
             type: ENUM_VALUE_DRAG_TYPE,
         },
     });
+
     return (
         <tr
             ref={setNodeRef}
@@ -1227,7 +1264,7 @@ const SortableEnumRow = React.memo(function SortableEnumRow({
                 <button
                     type="button"
                     className={cn(
-                        "bg-background text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border opacity-0 shadow-sm transition-[opacity,color,box-shadow] outline-none group-hover/enum-row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 active:cursor-grabbing",
+                        "absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-sm transition-[opacity,color,box-shadow] outline-none group-hover/enum-row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing",
                         isDragging && "opacity-100",
                     )}
                     aria-label={`Drag enum value ${value.value || "empty value"}`}
@@ -1280,6 +1317,7 @@ function ArrayItemsEditor({
     onNestedEditorOpenChange: (propertyId: string, open: boolean) => void;
 }) {
     const items = property.items ?? { type: "string" as const };
+
     return (
         <>
             {items.type === "object" ? (
@@ -1367,6 +1405,7 @@ function NestedEditor({
             />
         );
     }
+
     return null;
 }
 function SchemaBuilderTable({
@@ -1408,14 +1447,15 @@ function SchemaBuilderTable({
     }, [onPropertiesChange, properties]);
     const tableDropPreview =
         dropPreview?.containerId === containerId ? dropPreview : null;
+
     return (
         <div
             ref={setNodeRef}
-            className="bg-background overflow-visible rounded-lg border"
+            className="overflow-visible rounded-lg border bg-background"
         >
             <table className="w-full table-fixed border-collapse text-sm">
                 <thead>
-                    <tr className="bg-muted/55 text-muted-foreground border-b text-xs">
+                    <tr className="border-b bg-muted/55 text-xs text-muted-foreground">
                         <th className="w-[24%] px-3 py-2 text-left font-medium sm:w-[27%]">
                             Property key
                         </th>
@@ -1464,7 +1504,7 @@ function SchemaBuilderTable({
                         <td colSpan={3} className="p-0">
                             <button
                                 type="button"
-                                className="text-muted-foreground hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground flex h-9 w-full items-center justify-center gap-2 text-sm transition-colors outline-none"
+                                className="flex h-9 w-full items-center justify-center gap-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/55 hover:text-foreground focus-visible:bg-muted/55 focus-visible:text-foreground"
                                 onClick={addProperty}
                             >
                                 <IconPlus className="size-4" />
@@ -1515,6 +1555,7 @@ const SortablePropertyRows = React.memo(function SortablePropertyRows({
     const isNestedEditorOpen =
         nestedEditorOpenByPropertyId[property.id] ?? true;
     const nestedEditorLabel = getNestedEditorLabel(property);
+
     return (
         <tbody
             ref={setNodeRef}
@@ -1536,7 +1577,7 @@ const SortablePropertyRows = React.memo(function SortablePropertyRows({
                     <button
                         type="button"
                         className={cn(
-                            "bg-background text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border opacity-0 shadow-sm transition-[opacity,color,box-shadow] outline-none group-hover/property-row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 active:cursor-grabbing",
+                            "absolute top-1/2 left-0 z-50 grid size-5 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-md border bg-background text-muted-foreground opacity-0 shadow-sm transition-[opacity,color,box-shadow] outline-none group-hover/property-row:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing",
                             isDragging && "opacity-100",
                         )}
                         aria-label={`Drag ${property.key || "property"}`}
@@ -1580,7 +1621,7 @@ const SortablePropertyRows = React.memo(function SortablePropertyRows({
                 </td>
             </tr>
             {hasNestedEditor ? (
-                <tr className="bg-muted/20 border-b">
+                <tr className="border-b bg-muted/20">
                     <td colSpan={3} className="p-0">
                         <Collapsible
                             open={isNestedEditorOpen}
@@ -1588,9 +1629,9 @@ const SortablePropertyRows = React.memo(function SortablePropertyRows({
                                 onNestedEditorOpenChange(property.id, open)
                             }
                         >
-                            <div className="group/collapsible-trigger-row focus-within:bg-muted/55 hover:bg-muted/55 flex h-8 w-full items-center transition-colors">
+                            <div className="group/collapsible-trigger-row flex h-8 w-full items-center transition-colors focus-within:bg-muted/55 hover:bg-muted/55">
                                 <CollapsibleTrigger
-                                    className="text-muted-foreground focus-visible:text-foreground focus-visible:ring-ring group-hover/collapsible-trigger-row:text-foreground flex h-full min-w-0 flex-1 items-center gap-2 px-3 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                                    className="flex h-full min-w-0 flex-1 items-center gap-2 px-3 text-left text-xs font-medium text-muted-foreground transition-colors outline-none group-hover/collapsible-trigger-row:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                                     type="button"
                                 >
                                     <IconChevronDown
@@ -1655,8 +1696,8 @@ function SchemaPropertyDropPreviewRows({
             <tr className="h-0">
                 <td colSpan={3} className="p-0">
                     <div className="relative z-20 h-0 overflow-visible">
-                        <div className="bg-primary absolute inset-x-2 top-0 h-px -translate-y-1/2" />
-                        <div className="bg-primary absolute top-0 left-2 size-1.5 -translate-y-1/2 rounded-full" />
+                        <div className="absolute inset-x-2 top-0 h-px -translate-y-1/2 bg-primary" />
+                        <div className="absolute top-0 left-2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
                     </div>
                 </td>
             </tr>
@@ -1673,8 +1714,9 @@ function SchemaPropertyDragOverlay({
     nestedEditorOpenByPropertyId: Record<string, boolean>;
 }) {
     const hasNestedEditor = propertyHasNestedEditor(property);
+
     return (
-        <div className="bg-background w-[min(680px,calc(100vw-2rem))] overflow-hidden rounded-lg border text-sm shadow-lg">
+        <div className="w-[min(680px,calc(100vw-2rem))] overflow-hidden rounded-lg border bg-background text-sm shadow-lg">
             <SchemaPropertySummary
                 property={property}
                 typeBadge={<SchemaTypeBadge type={getTypeStyleKey(property)} />}
@@ -1682,8 +1724,8 @@ function SchemaPropertyDragOverlay({
                 hasNestedEditor={hasNestedEditor}
             />
             {hasNestedEditor ? (
-                <div className="bg-muted/20 border-t">
-                    <div className="text-muted-foreground flex h-8 items-center gap-2 px-3 text-xs font-medium">
+                <div className="border-t bg-muted/20">
+                    <div className="flex h-8 items-center gap-2 px-3 text-xs font-medium text-muted-foreground">
                         <IconChevronDown
                             className={cn(
                                 "size-3.5 shrink-0",
@@ -1748,12 +1790,13 @@ function NestedEditorPreview({
             );
         }
     }
+
     return null;
 }
 function EnumValuesPreview({ values }: { values: SchemaBuilderEnumValue[] }) {
     return (
-        <div className="bg-background overflow-hidden rounded-lg border">
-            <div className="bg-muted/55 text-muted-foreground grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] border-b text-xs font-medium">
+        <div className="overflow-hidden rounded-lg border bg-background">
+            <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] border-b bg-muted/55 text-xs font-medium text-muted-foreground">
                 <div className="px-3 py-2">Value</div>
                 <div className="border-l px-3 py-2">Description</div>
             </div>
@@ -1767,7 +1810,7 @@ function EnumValuesPreview({ values }: { values: SchemaBuilderEnumValue[] }) {
                             {value.value || "value"}
                         </span>
                     </div>
-                    <div className="text-muted-foreground min-w-0 border-l px-3 py-2">
+                    <div className="min-w-0 border-l px-3 py-2 text-muted-foreground">
                         <span className="block truncate">
                             {value.description || "Description"}
                         </span>
@@ -1785,8 +1828,8 @@ function SchemaPropertiesPreview({
     nestedEditorOpenByPropertyId: Record<string, boolean>;
 }) {
     return (
-        <div className="bg-background overflow-hidden rounded-lg border">
-            <div className="bg-muted/55 text-muted-foreground grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.25fr)] border-b text-xs font-medium">
+        <div className="overflow-hidden rounded-lg border bg-background">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.25fr)] border-b bg-muted/55 text-xs font-medium text-muted-foreground">
                 <div className="px-3 py-2">Property key</div>
                 <div className="border-l px-3 py-2">Type</div>
                 <div className="border-l px-3 py-2">Description</div>
@@ -1795,6 +1838,7 @@ function SchemaPropertiesPreview({
                 const hasNestedEditor = propertyHasNestedEditor(property);
                 const isNestedEditorOpen =
                     nestedEditorOpenByPropertyId[property.id] ?? true;
+
                 return (
                     <div key={property.id} className="border-b last:border-b-0">
                         <SchemaPropertySummary
@@ -1808,8 +1852,8 @@ function SchemaPropertiesPreview({
                             hasNestedEditor={hasNestedEditor}
                         />
                         {hasNestedEditor ? (
-                            <div className="bg-muted/20 border-t">
-                                <div className="text-muted-foreground flex h-7 items-center gap-2 px-3 text-xs font-medium">
+                            <div className="border-t bg-muted/20">
+                                <div className="flex h-7 items-center gap-2 px-3 text-xs font-medium text-muted-foreground">
                                     <IconChevronDown
                                         className={cn(
                                             "size-3.5 shrink-0",
@@ -1850,6 +1894,7 @@ export const SchemaJsonView = React.memo(function SchemaJsonView({
     const codeThemeType = useResolvedCodeThemeType(theme);
     const file = React.useMemo(() => {
         const contents = formatJson(serializeSchema(schema));
+
         return {
             name: "schema.json",
             contents,
@@ -1857,6 +1902,7 @@ export const SchemaJsonView = React.memo(function SchemaJsonView({
             cacheKey: contents,
         };
     }, [schema]);
+
     return (
         <div
             data-rehype-pretty-code-figure
@@ -1930,6 +1976,7 @@ export function SchemaBuilderPanel({
     }
     const dropPreview = React.useMemo(() => {
         if (!activeSchemaDrag?.overId) return null;
+
         return getPropertyMovePreview(
             schema.properties,
             activeSchemaDrag.activeId,
@@ -1949,6 +1996,7 @@ export function SchemaBuilderPanel({
         (propertyId: string, open: boolean) => {
             setNestedEditorOpenByPropertyId((current) => {
                 if ((current[propertyId] ?? true) === open) return current;
+
                 return {
                     ...current,
                     [propertyId]: open,
@@ -1976,11 +2024,12 @@ export function SchemaBuilderPanel({
             setJsonScrollResetKey((current) => current + 1);
         }
     }, []);
+
     return (
         <Tabs
             value={activeTab}
             onValueChange={handleTabChange}
-            className={cn("bg-background flex h-140 flex-col gap-0", className)}
+            className={cn("flex h-140 flex-col gap-0 bg-background", className)}
         >
             <div className="flex min-h-12 items-center justify-between gap-3 border-b px-3">
                 <TabsList className="h-8 sm:h-7">
@@ -2058,7 +2107,7 @@ type InlineRegistryIconProps = Omit<
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
 
-type useSchemaBuilderPropertyDragProps = {
+interface useSchemaBuilderPropertyDragProps {
     schema: SchemaBuilderSchema;
     lastSchemaOverIdRef: React.RefObject<UniqueIdentifier | null>;
     setActiveDragProperty: React.Dispatch<
@@ -2068,7 +2117,7 @@ type useSchemaBuilderPropertyDragProps = {
         React.SetStateAction<{ activeId: string; overId: string | null } | null>
     >;
     updateSchema: (nextSchema: SchemaBuilderSchema) => void;
-};
+}
 function useSchemaBuilderPropertyDrag({
     schema,
     lastSchemaOverIdRef,
@@ -2175,8 +2224,10 @@ function useSchemaBuilderPropertyDrag({
                     args,
                 );
                 lastSchemaOverIdRef.current = overId;
+
                 return [{ id: overId }];
             }
+
             return lastSchemaOverIdRef.current
                 ? [{ id: lastSchemaOverIdRef.current }]
                 : [];
@@ -2237,6 +2288,7 @@ function useSchemaBuilderPropertyDrag({
                 ) {
                     return current;
                 }
+
                 return {
                     activeId,
                     overId,
@@ -2252,6 +2304,7 @@ function useSchemaBuilderPropertyDrag({
             const { active, over } = event;
             if (active.data.current?.type !== SCHEMA_PROPERTY_DRAG_TYPE) {
                 lastSchemaOverIdRef.current = null;
+
                 return;
             }
             const activeId = String(active.id);
@@ -2291,6 +2344,7 @@ function useSchemaBuilderPropertyDrag({
         setActiveDragProperty(null);
         setActiveSchemaDrag(null);
     }, [lastSchemaOverIdRef, setActiveDragProperty, setActiveSchemaDrag]);
+
     return {
         schemaCollisionDetection,
         handleSchemaDragStart,

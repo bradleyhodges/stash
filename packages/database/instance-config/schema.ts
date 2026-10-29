@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { validHolidayLocation } from "./location";
 
 const secret = z.string().trim().max(8192).default("");
@@ -13,6 +14,7 @@ const httpUrl = z
     .max(2048)
     .refine((value) => {
         const url = new URL(value);
+
         return (
             ["http:", "https:"].includes(url.protocol) &&
             !url.username &&
@@ -56,6 +58,7 @@ export const instanceConfigFields = z.strictObject({
         .refine((value) => {
             try {
                 new Intl.DateTimeFormat("en", { timeZone: value });
+
                 return true;
             } catch {
                 return false;
@@ -70,6 +73,7 @@ export const instanceConfigFields = z.strictObject({
             z.literal(""),
             httpUrl.refine((value) => {
                 const url = new URL(value);
+
                 return url.pathname === "/" && !url.search && !url.hash;
             }, "Use the application origin without a path"),
         ])

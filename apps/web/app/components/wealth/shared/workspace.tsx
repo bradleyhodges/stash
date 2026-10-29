@@ -1,5 +1,6 @@
 import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
+
 import styles from "./workspace-motion.module.css";
 
 export function Workspace({
@@ -40,7 +41,7 @@ export function Workspace({
                         </h1>
 
                         {description && (
-                            <p className="text-kumo-subtle mt-1 text-base leading-5 text-pretty">
+                            <p className="mt-1 text-base leading-5 text-pretty text-kumo-subtle">
                                 {description}
                             </p>
                         )}

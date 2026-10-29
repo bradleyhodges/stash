@@ -7,6 +7,7 @@ import {
     type ReactNode,
     use,
 } from "react";
+
 import { cn } from "../../utils/cn";
 import {
     type PortalContainer,
@@ -164,6 +165,7 @@ function DialogRoot({
 }: DialogRootProps) {
     const BaseRoot =
         role === "alertdialog" ? AlertDialogBase.Root : DialogBase.Root;
+
     return (
         <DialogRoleContext.Provider value={role}>
             <BaseRoot {...props}>{children}</BaseRoot>
@@ -187,6 +189,7 @@ function DialogTrigger({ children, ...props }: DialogTriggerProps) {
     const role = useDialogRole();
     const BaseTrigger =
         role === "alertdialog" ? AlertDialogBase.Trigger : DialogBase.Trigger;
+
     return <BaseTrigger {...props}>{children}</BaseTrigger>;
 }
 
@@ -204,6 +207,7 @@ function DialogTitle({ className, ...props }: DialogTitleProps) {
     const role = useDialogRole();
     const BaseTitle =
         role === "alertdialog" ? AlertDialogBase.Title : DialogBase.Title;
+
     return <BaseTitle className={className} {...props} />;
 }
 
@@ -225,6 +229,7 @@ function DialogDescription({ className, ...props }: DialogDescriptionProps) {
         role === "alertdialog"
             ? AlertDialogBase.Description
             : DialogBase.Description;
+
     return <BaseDescription className={className} {...props} />;
 }
 
@@ -242,6 +247,7 @@ function DialogClose({ children, ...props }: DialogCloseProps) {
     const role = useDialogRole();
     const BaseClose =
         role === "alertdialog" ? AlertDialogBase.Close : DialogBase.Close;
+
     return <BaseClose {...props}>{children}</BaseClose>;
 }
 

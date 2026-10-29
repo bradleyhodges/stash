@@ -3,6 +3,7 @@
 import type { VehicleDetails } from "@repo/database/wealth/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
+
 import { OptionalFields } from "../forms/optional-fields";
 import { SelectField } from "../forms/select-field";
 
@@ -21,14 +22,16 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                 throw new Error(
                     "Expense budgets could not be loaded. Existing links will be kept.",
                 );
+
             return response.json();
         },
         staleTime: 30_000,
         retry: false,
     });
+
     return (
         <OptionalFields title="Running-cost budgets">
-            <p className="text-kumo-subtle text-sm leading-5">
+            <p className="text-sm leading-5 text-kumo-subtle">
                 Choose expense budgets in the vehicle’s currency. Linking keeps
                 the records associated; it does not create another expense or
                 add to the vehicle’s value.
@@ -43,6 +46,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                         ] as const
                     ).map(([key, label]) => {
                         const selected = value?.[key];
+
                         return (
                             <SelectField
                                 key={key}
@@ -69,7 +73,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                         );
                     })}
                     {!query.data.budgets.length && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Add an expense in Budget to link it here.
                         </p>
                     )}
@@ -86,7 +90,7 @@ export function VehicleCostFields({ value }: { value?: VehicleDetails }) {
                     </Button>
                 </div>
             ) : (
-                <p role="status" className="text-kumo-subtle text-sm">
+                <p role="status" className="text-sm text-kumo-subtle">
                     Loading expense budgets…
                 </p>
             )}

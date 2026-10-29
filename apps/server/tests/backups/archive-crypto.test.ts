@@ -120,35 +120,26 @@ test("cancelled and invalid-key operations do not leave partial output files", a
     await assert.rejects(stat(f.output), { code: "ENOENT" });
 });
 
-test(
-    "cancelling an operation after its output is created removes the partial archive",
-    {
-        timeout: 5000,
-    },
-    async (t) => {
-        const f = await fixture(t);
-        await writeFile(f.input, randomBytes(8 * 1024 * 1024));
-        const controller = new AbortController();
-        let observedOutput = false;
-        const watcher = watch(f.directory, (_event, filename) => {
-            if (filename?.toString() === "archive") {
-                observedOutput = true;
-                controller.abort();
-            }
-        });
-        t.after(() => watcher.close());
-        await assert.rejects(
-            encryptArchive(
-                f.input,
-                f.archive,
-                randomBytes(32),
-                controller.signal,
-            ),
-        );
-        assert.equal(observedOutput, true);
-        await assert.rejects(stat(f.archive), { code: "ENOENT" });
-    },
-);
+test("cancelling an operation after its output is created removes the partial archive", {
+    timeout: 5000,
+}, async (t) => {
+    const f = await fixture(t);
+    await writeFile(f.input, randomBytes(8 * 1024 * 1024));
+    const controller = new AbortController();
+    let observedOutput = false;
+    const watcher = watch(f.directory, (_event, filename) => {
+        if (filename?.toString() === "archive") {
+            observedOutput = true;
+            controller.abort();
+        }
+    });
+    t.after(() => watcher.close());
+    await assert.rejects(
+        encryptArchive(f.input, f.archive, randomBytes(32), controller.signal),
+    );
+    assert.equal(observedOutput, true);
+    await assert.rejects(stat(f.archive), { code: "ENOENT" });
+});
 
 test("an unreadable source cannot leave an empty archive behind", async (t) => {
     const f = await fixture(t);
@@ -156,41 +147,37 @@ test("an unreadable source cannot leave an empty archive behind", async (t) => {
     assert.deepEqual(await readdir(f.directory), []);
 });
 
-test(
-    "cancelled decryption reports failure to remove plaintext staging",
-    {
-        timeout: 5000,
-    },
-    async (t) => {
-        const f = await fixture(t);
-        const key = randomBytes(32);
-        await writeFile(f.input, randomBytes(8 * 1024 * 1024));
-        await encryptArchive(f.input, f.archive, key);
-        const controller = new AbortController();
-        const originalUnlink = fsPromises.unlink;
-        const cleanupFailure = Object.assign(new Error("cleanup denied"), {
-            code: "EPERM",
-        });
-        t.mock.method(fsPromises, "unlink", async (path: PathLike) => {
-            if (path === f.output) throw cleanupFailure;
+test("cancelled decryption reports failure to remove plaintext staging", {
+    timeout: 5000,
+}, async (t) => {
+    const f = await fixture(t);
+    const key = randomBytes(32);
+    await writeFile(f.input, randomBytes(8 * 1024 * 1024));
+    await encryptArchive(f.input, f.archive, key);
+    const controller = new AbortController();
+    const originalUnlink = fsPromises.unlink;
+    const cleanupFailure = Object.assign(new Error("cleanup denied"), {
+        code: "EPERM",
+    });
+    t.mock.method(fsPromises, "unlink", async (path: PathLike) => {
+        if (path === f.output) throw cleanupFailure;
 
-            return originalUnlink(path);
-        });
+        return originalUnlink(path);
+    });
+    syncBuiltinESMExports();
+    t.after(() => {
+        t.mock.restoreAll();
         syncBuiltinESMExports();
-        t.after(() => {
-            t.mock.restoreAll();
-            syncBuiltinESMExports();
-        });
-        const watcher = watch(f.directory, (_event, filename) => {
-            if (filename?.toString() === "output") controller.abort();
-        });
-        t.after(() => watcher.close());
-        await assert.rejects(
-            decryptArchive(f.archive, f.output, key, controller.signal),
-            (error: unknown) =>
-                error instanceof AggregateError &&
-                error.errors.includes(cleanupFailure),
-        );
-        assert.equal((await stat(f.output)).isFile(), true);
-    },
-);
+    });
+    const watcher = watch(f.directory, (_event, filename) => {
+        if (filename?.toString() === "output") controller.abort();
+    });
+    t.after(() => watcher.close());
+    await assert.rejects(
+        decryptArchive(f.archive, f.output, key, controller.signal),
+        (error: unknown) =>
+            error instanceof AggregateError &&
+            error.errors.includes(cleanupFailure),
+    );
+    assert.equal((await stat(f.output)).isFile(), true);
+});

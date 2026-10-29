@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { SkipLink } from "../../app/components/layout/skip-link";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/wealth/accounts" }));

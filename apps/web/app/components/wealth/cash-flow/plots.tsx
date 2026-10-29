@@ -18,8 +18,10 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
+
 import { spendingColours } from "@/lib/transactions/insight-colours";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import styles from "./cash-flow.module.css";
 
 const compact = (value: number) => cashFlowAmountFormatter.format(value);
@@ -74,10 +76,12 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
                         }}
                         content={({ active, payload }) => {
                             const point = payload?.[0]?.payload as
-                                CashFlow["points"][number] | undefined;
+                                | CashFlow["points"][number]
+                                | undefined;
                             if (!active || !point) return null;
+
                             return (
-                                <div className="bg-background rounded-xl border p-3 text-sm shadow-lg">
+                                <div className="rounded-xl border bg-background p-3 text-sm shadow-lg">
                                     <p className="mb-2 font-medium">
                                         {dateLabel(point.date)}
                                         {point.end !== point.date
@@ -121,6 +125,7 @@ export function CashFlowTrend({ flow }: { flow: CashFlow }) {
 
 export function SpendingRing({ flow }: { flow: CashFlow }) {
     const categories = leadingCategories(flow.categories);
+
     return (
         <div className="relative mx-auto h-48 w-48 shrink-0" aria-hidden="true">
             <PieChart width={192} height={192} accessibilityLayer={false}>
@@ -143,7 +148,7 @@ export function SpendingRing({ flow }: { flow: CashFlow }) {
                 </Pie>
             </PieChart>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-kumo-subtle text-sm">Money out</span>
+                <span className="text-sm text-kumo-subtle">Money out</span>
                 <strong className="mt-1 text-xl tracking-tight tabular-nums">
                     {compact(flow.outflow)}
                 </strong>
@@ -168,6 +173,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                   : "#64748b";
         if (node?.kind === "surplus") return "#0d9488";
         if (node?.kind === "shortfall") return "#d97706";
+
         return "#114df7";
     };
 
@@ -201,6 +207,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                             node.name.length > 23
                                 ? `${node.name.slice(0, 21)}…`
                                 : node.name;
+
                         return (
                             <g>
                                 <title>
@@ -258,6 +265,7 @@ export function MoneySankey({ flow }: { flow: CashFlow }) {
                         if (!link) return <g />;
                         const end =
                             link.source === 0 ? link.target : link.source;
+
                         return (
                             <path
                                 className={styles.ribbon}

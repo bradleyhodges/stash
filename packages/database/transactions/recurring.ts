@@ -1,4 +1,5 @@
 import "server-only";
+
 import { defaultBudgetCategory } from "../budget/categories";
 import { availableBudgetCategories } from "../budget/category-validation";
 import {
@@ -93,5 +94,6 @@ export async function createRecurringBudget(
         );
         await sql`insert into stash.budget_assignment ${sql({ user, source_key: sourceKey, category, merchant: payee.merchant, payee_id: payee.payeeId, account_id: account?.id ?? null, funding_source_key: null })}`;
     }
+
     return id;
 }

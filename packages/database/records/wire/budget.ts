@@ -134,6 +134,7 @@ export function publicMatchingResult(
 ) {
     if ("transactions" in result)
         return { transactions: result.transactions.map(publicTransaction) };
+
     return "success" in result
         ? { ...result, id: toPublicId("matching_rule", result.id) }
         : {

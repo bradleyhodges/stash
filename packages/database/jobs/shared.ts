@@ -12,5 +12,6 @@ export interface ScheduleRow {
 export async function databaseNow(sql: Transaction): Promise<Date> {
     const [row] = await sql<{ now: string }[]>`select clock_timestamp() as now`;
     if (!row) throw new Error("Database clock is unavailable");
+
     return new Date(row.now);
 }

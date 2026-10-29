@@ -2,6 +2,7 @@ import type { LoanPayoffDetails } from "@repo/database/budget/loan-payoff";
 import { act, type ComponentProps, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, expect, it, vi } from "vitest";
+
 import { BudgetPayoffTab } from "../../app/components/wealth/budget/payoff-tab";
 
 vi.mock("@repo/design-system/components/evilcharts/charts/area-chart", () => ({
@@ -58,6 +59,7 @@ beforeAll(() => {
 it("retains typed decimal text and immediately follows external payoff changes", async () => {
     function Harness() {
         const [extra, setExtra] = useState(50);
+
         return (
             <BudgetPayoffTab
                 loan={loan}

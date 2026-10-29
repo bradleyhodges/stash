@@ -1,5 +1,7 @@
 import "server-only";
+
 import { createHash, randomUUID } from "node:crypto";
+
 import {
     type DatabaseClient,
     getDatabase,
@@ -7,6 +9,7 @@ import {
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import { toPublicId } from "@repo/database/records/identifiers";
 import { propertyStorage } from "@repo/database/storage/property-covers";
+
 import { readPropertyPhoto } from "./property-cover-image";
 import { WealthAccessError } from "./security";
 import { reportWealthFailure } from "./server";
@@ -40,6 +43,7 @@ async function ownedProperty(db: DatabaseClient, user: string, id: string) {
         )
     )
         throw new Error("property_cover_scope_failed");
+
     return data;
 }
 
@@ -59,6 +63,7 @@ export async function readPropertyCover(user: string, id: string) {
     if (!property.cover_photo_path)
         throw new WealthAccessError("No cover photo", 404);
     const bytes = await propertyStorage().read(property.cover_photo_path);
+
     return new Blob([new Uint8Array(bytes)], { type: "image/webp" });
 }
 
@@ -85,6 +90,7 @@ async function replace(
         const current = await ownedProperty(db, user, id);
         if (current.cover_photo_path === next) {
             await cleanup(previous);
+
             return;
         }
         await cleanup(next);
@@ -116,6 +122,7 @@ export async function savePropertyCover(
         throw new Error("property_cover_upload_failed");
     }
     await replace(db, user, id, property.cover_photo_path, path);
+
     return { coverPhotoUrl: photoUrl(id, path) };
 }
 
@@ -124,5 +131,6 @@ export async function removePropertyCover(user: string, id: string) {
     const property = await ownedProperty(db, user, id);
     if (property.cover_photo_path)
         await replace(db, user, id, property.cover_photo_path, null);
+
     return { coverPhotoUrl: null };
 }

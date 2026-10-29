@@ -25,6 +25,7 @@ export function money(
 export function dateLabel(value: string | null | undefined) {
     if (!value) return "Not recorded";
     const date = new Date(value.length === 10 ? `${value}T12:00:00` : value);
+
     return Number.isNaN(date.valueOf())
         ? "Not recorded"
         : wealthDateFormatter.format(date);

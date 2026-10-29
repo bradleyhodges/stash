@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type ReactNode, useEffect } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+
 import { SetupAccessGate } from "@/app/components/setup/access-gate";
 import { SetupContext } from "@/app/components/setup/context";
 import { SETUP_STEPS } from "@/app/components/setup/step-config";
@@ -62,8 +63,10 @@ function ReadySetupForm({
                 transitionDirection: "forward",
             });
         reset();
+
         return reset;
     }, []);
+
     return (
         <SetupContext value={setup}>
             <FormProvider {...form}>

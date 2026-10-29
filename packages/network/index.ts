@@ -1,4 +1,5 @@
 import "server-only";
+
 import { createNetworkClient } from "./client";
 
 export type { ConfiguredHttpsOptions } from "./client";
@@ -8,6 +9,7 @@ const client = createNetworkClient(async () => {
     const { getInstanceConfig } = await import(
         "@repo/database/instance-config"
     );
+
     return getInstanceConfig();
 });
 

@@ -1,4 +1,5 @@
 import type { ThemeProviderProps } from "next-themes";
+
 import { TooltipProvider } from "./components/tooltip";
 import { Toaster } from "./components/ui/sonner";
 import { ThemeProvider } from "./providers/theme";

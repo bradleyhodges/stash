@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import {
@@ -45,7 +47,7 @@ export function TradesTable({
                                 <p className="text-sm font-medium wrap-break-word">
                                     {trade.holdingName}
                                 </p>
-                                <p className="text-kumo-subtle mt-1 text-xs">
+                                <p className="mt-1 text-xs text-kumo-subtle">
                                     {dateLabel(trade.date)} · {trade.currency}
                                 </p>
                             </div>

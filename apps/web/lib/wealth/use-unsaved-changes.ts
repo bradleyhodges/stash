@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+
 import {
     beforeLocationChange,
     subscribeLocation,
@@ -8,10 +9,10 @@ import {
 
 type DirtyCheck = () => boolean;
 type SamePageGuard = (destination: URL, current: URL) => boolean;
-type NavigationBlocker = {
+interface NavigationBlocker {
     isBlocked: DirtyCheck;
     onBlocked: () => void;
-};
+}
 const samePageGuards = new Set<SamePageGuard>();
 const navigationBlockers = new Set<NavigationBlocker>();
 type NavigationEvent = Event & {
@@ -66,6 +67,7 @@ function listen() {
         if (!blocker) return false;
         clearApproval();
         if (notify) blocker.onBlocked();
+
         return true;
     };
     const unload = (event: BeforeUnloadEvent) => {
@@ -73,6 +75,7 @@ function listen() {
         if (!blocked && !hasChanges()) return;
         if (!blocked && approvedUnload) {
             approvedUnload = false;
+
             return;
         }
         event.preventDefault();
@@ -115,6 +118,7 @@ function listen() {
         if (blockNavigation()) {
             event.preventDefault();
             event.stopImmediatePropagation();
+
             return;
         }
         if (samePage(destination)) {
@@ -122,6 +126,7 @@ function listen() {
                 event.preventDefault();
                 event.stopImmediatePropagation();
             } else approvedUrl = destination.href;
+
             return;
         }
         rememberLocation();
@@ -147,6 +152,7 @@ function listen() {
         if (event.defaultPrevented || event.downloadRequest != null) return;
         if (blockNavigation(event.cancelable)) {
             if (event.cancelable) event.preventDefault();
+
             return;
         }
         const destination = new URL(event.destination.url, location.href);
@@ -154,10 +160,12 @@ function listen() {
             if (approvedUrl !== destination.href && !allowSamePage(destination))
                 event.preventDefault();
             approvedUrl = null;
+
             return;
         }
         if (!hasChanges()) {
             clearApproval();
+
             return;
         }
         const approved = approvedUrl === destination.href;
@@ -165,11 +173,13 @@ function listen() {
         if (!event.cancelable) {
             // Cross-document traversal is guarded by the browser's beforeunload UI.
             approvedUnload = approved && !event.destination.sameDocument;
+
             return;
         }
         if (!approved && !window.confirm(warning)) {
             event.preventDefault();
             clearApproval();
+
             return;
         }
         approvedUnload = !event.destination.sameDocument;
@@ -183,6 +193,7 @@ function listen() {
         if (blockNavigation()) {
             event.stopImmediatePropagation();
             history.pushState(currentState, "", currentUrl);
+
             return;
         }
         if (samePage(new URL(location.href), new URL(currentUrl))) {
@@ -191,14 +202,17 @@ function listen() {
                 history.pushState(currentState, "", currentUrl);
                 clearApproval();
             } else settled();
+
             return;
         }
         if (!hasChanges()) {
             settled();
+
             return;
         }
         if (window.confirm(warning)) {
             settled();
+
             return;
         }
         event.stopImmediatePropagation();
@@ -210,6 +224,7 @@ function listen() {
     const local = (event: Event) => {
         if (blockNavigation()) {
             event.preventDefault();
+
             return;
         }
         const destination = new URL((event as CustomEvent<string>).detail);
@@ -234,6 +249,7 @@ function listen() {
     } else window.addEventListener("popstate", pop, true);
     refresh = sync;
     sync();
+
     return () => {
         document.removeEventListener("click", click, true);
         for (const type of ["input", "change", "pointerdown", "keydown"]) {
@@ -279,6 +295,7 @@ export function useUnsavedChanges(
         navigationBlockers.add(navigationParticipant);
         if (!detach) detach = listen();
         refresh?.();
+
         return () => {
             participants.delete(participant);
             samePageGuards.delete(samePageParticipant);

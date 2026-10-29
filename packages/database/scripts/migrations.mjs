@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+
 import { migrateInstanceConfig } from "./instance-config-migration.mjs";
 import { migrateProProductKey } from "./pro-product-key-migration.mjs";
 
@@ -24,7 +25,10 @@ const migrations = [
         "../drizzle/bootstrap/0010-pro-product-key-secret.sql",
         import.meta.url,
     ),
-    new URL("../drizzle/bootstrap/0011-logo-contributions.sql", import.meta.url),
+    new URL(
+        "../drizzle/bootstrap/0011-logo-contributions.sql",
+        import.meta.url,
+    ),
     new URL("../drizzle/bootstrap/0012-pro-market-data.sql", import.meta.url),
 ];
 

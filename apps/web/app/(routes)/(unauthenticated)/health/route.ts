@@ -1,4 +1,5 @@
 import { databaseReady } from "@repo/database/health";
+
 import { env } from "@/env";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,11 @@ export async function GET(_request: Request): Promise<Response> {
             });
 
         await databaseReady();
+
         return new Response("OK", { headers });
     } catch (error) {
         console.error("Database not ready: ", error);
+
         return new Response("Service Unavailable", { status: 503, headers });
     }
 }

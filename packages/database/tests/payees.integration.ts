@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+
 import { readPayeesInTransaction } from "../payees/read";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { writePayeeInTransaction } from "../payees/write";

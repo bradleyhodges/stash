@@ -6,11 +6,13 @@ import {
 } from "@repo/database/budget/schedule";
 import type { PlanOccurrence } from "@repo/database/budget/types";
 import { type ReactNode, useState } from "react";
+
 import { calendarWeek } from "@/lib/income/calendar";
 import { useIncome } from "@/lib/income/client";
 import { useSuggestions } from "@/lib/transactions/client";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { money } from "@/lib/wealth/format";
+
 import { LoadState } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";
@@ -65,6 +67,7 @@ export function BillsController({
     const selectedEntry =
         selected &&
         query.data.entries.find((entry) => entry.id === selected.entry.id);
+
     return (
         <>
             <BillsCashflowChart

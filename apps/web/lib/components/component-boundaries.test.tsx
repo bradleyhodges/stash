@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 const app = fileURLToPath(new URL("../../app", import.meta.url));
@@ -10,6 +11,7 @@ const components = join(app, "components");
 function sourceFiles(directory: string): string[] {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
         const path = join(directory, entry.name);
+
         return entry.isDirectory()
             ? sourceFiles(path)
             : /\.[jt]sx?$/.test(entry.name)
@@ -43,6 +45,7 @@ function runtimeImports(source: string): string[] {
     }
     for (const match of source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g))
         imports.push(match[1]);
+
     return imports;
 }
 
@@ -52,6 +55,7 @@ function localDependency(from: string, specifier: string): string | undefined {
         : specifier.startsWith(".")
           ? resolve(dirname(from), specifier)
           : undefined;
+
     return (
         base &&
         [
@@ -69,6 +73,7 @@ const graph = new Map(
         path,
         runtimeImports(source).flatMap((specifier) => {
             const dependency = localDependency(path, specifier);
+
             return dependency ? [dependency] : [];
         }),
     ]),
@@ -131,6 +136,7 @@ describe("component architecture", () => {
                 cycles.add(
                     [...active.slice(position), path].map(label).join(" -> "),
                 );
+
                 return;
             }
             if (complete.has(path)) return;

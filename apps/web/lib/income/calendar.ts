@@ -11,6 +11,7 @@ export function calendarWeek(startOfWeek: number, javascriptDay: number) {
         javascriptDay > 6
     )
         throw new Error("Invalid weekday");
+
     return {
         labels: [
             ...weekdays.slice(startOfWeek),

@@ -7,6 +7,7 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import { IconBookmarkEdit, IconX } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+
 import { useInstanceVersion } from "@/lib/instance-config/client";
 import type { GitHubReleasesResponse } from "@/lib/instance-config/github-release-api-types";
 
@@ -30,7 +31,7 @@ export const AboutReleases = () => {
 
     if (isPending || versionQuery.isPending)
         return (
-            <div className="bg-accent/50 flex min-h-42 w-full items-center justify-center rounded-xl border border-gray-300/20">
+            <div className="flex min-h-42 w-full items-center justify-center rounded-xl border border-gray-300/20 bg-accent/50">
                 <p role="status" className="flex flex-col items-center gap-3">
                     <Spinner className="size-6 text-gray-500" weight={2} />
                     <span className="text-sm font-medium text-gray-500">
@@ -106,5 +107,6 @@ const fetchReleases = async () => {
     if (!response.ok) {
         throw new Error(response.statusText ?? "Failed to fetch releases");
     }
+
     return response.json() as Promise<GitHubReleasesResponse>;
 };

@@ -15,6 +15,7 @@ export function annualise(amount: number, frequency: Frequency): number {
     boundedNumber(amount, "Amount");
     if (!Object.hasOwn(PERIODS, frequency))
         throw new RangeError("Select a supported frequency.");
+
     return amount * PERIODS[frequency];
 }
 
@@ -33,6 +34,7 @@ export function parseDateOnly(value: string): Date {
     ) {
         throw new RangeError("Enter a valid calendar date (YYYY-MM-DD).");
     }
+
     return date;
 }
 
@@ -51,6 +53,7 @@ export function addCalendarMonths(value: string, months: number): string {
         throw new RangeError(
             "The projected date is outside the supported calendar.",
         );
+
     return target.toISOString().slice(0, 10);
 }
 
@@ -60,5 +63,6 @@ export function heldOverTwelveMonths(
     disposed: string,
 ): boolean {
     parseDateOnly(disposed);
+
     return disposed > addCalendarMonths(acquired, 12);
 }

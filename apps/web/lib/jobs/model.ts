@@ -1,5 +1,6 @@
 import type { DurableJobStore } from "@repo/database/jobs";
 import { jobCountKeys } from "@repo/database/jobs/types";
+
 import { SettingsRequestError } from "../notifications/settings-response";
 
 export type JobsPage = Awaited<ReturnType<DurableJobStore["read"]>>;
@@ -48,6 +49,7 @@ export function jobCounts(run: JobRun) {
     return jobCountKeys
         .flatMap((key) => {
             const count = run.counts[key];
+
             return Number.isSafeInteger(count) &&
                 count >= 0 &&
                 count <= 1_000_000_000
@@ -70,6 +72,7 @@ export function jobRequestError(error: unknown, fallback: string) {
         return "Check the five-field schedule and timezone, then try again.";
     if (error.status === 404)
         return "This job or run is no longer available. Refresh to see the latest jobs.";
+
     return fallback;
 }
 
@@ -90,5 +93,6 @@ export function scheduleErrors(draft: ScheduleDraft) {
         errors.timezone =
             "Enter a valid timezone, such as UTC or Australia/Perth.";
     }
+
     return errors;
 }

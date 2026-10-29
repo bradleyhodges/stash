@@ -7,6 +7,7 @@ function resolveBasePath(): string {
     if (baseEl) {
         return new URL(baseEl.href).pathname.replace(/\/+$/, "");
     }
+
     return "";
 }
 

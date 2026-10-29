@@ -11,5 +11,6 @@ export function propertyPhotoError(
     if (!file.size) return "This photo is empty. Choose another file.";
     if (file.size > PROPERTY_PHOTO_MAX_BYTES)
         return "Choose a photo smaller than 4 MB.";
+
     return null;
 }

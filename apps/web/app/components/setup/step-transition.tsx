@@ -74,6 +74,7 @@ function StepContent({
                 );
                 await animation;
                 if (!cancelled) safeToRemove?.();
+
                 return;
             }
 
@@ -108,6 +109,7 @@ function StepContent({
         };
 
         void run();
+
         return () => {
             cancelled = true;
             animation?.stop();

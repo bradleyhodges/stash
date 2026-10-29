@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { BackupsPanel } from "@/app/components/settings/application/backups/backups-panel";
 import { ProPanel } from "@/app/components/settings/application/pro/pro-panel";
 
@@ -87,7 +88,8 @@ function button(label: string) {
         (node) => node.textContent?.trim() === label,
     );
     expect(found, `button ${label}`).toBeTruthy();
-    return found as HTMLButtonElement;
+
+    return found!;
 }
 async function click(label: string) {
     await act(async () => button(label).click());
@@ -119,7 +121,8 @@ function checkbox(label: string) {
     const control =
         element?.querySelector<HTMLButtonElement>('[role="checkbox"]');
     expect(control).toBeTruthy();
-    return control as HTMLButtonElement;
+
+    return control!;
 }
 function cached() {
     return JSON.stringify({
@@ -149,6 +152,7 @@ it("keeps confirmed Pro features during a licensing issue and requires an explic
                 },
                 409,
             );
+
         return response(issue);
     });
     vi.stubGlobal("fetch", request);
@@ -236,6 +240,7 @@ it("downloads the recovery key without caching secret material before queuing an
     const request = vi.fn(async (url: string, _options?: RequestInit) => {
         if (url.endsWith("/recovery-key")) {
             keyReady = true;
+
             return response({
                 version: 1,
                 id: "a".repeat(64),
@@ -247,6 +252,7 @@ it("downloads the recovery key without caching secret material before queuing an
             return response({ runId: "01JAAAAAAAAAAAAAAAAAAAAAAA" }, 202);
         if (url.includes("/jobs?")) return response(jobs);
         if (url.endsWith("/pro")) return response(pro);
+
         return response({
             ...backups,
             settings: {
@@ -293,6 +299,7 @@ it("preserves backup drafts on revision conflict and honors environment override
     const request = vi.fn(async (url: string, options?: RequestInit) => {
         if (options?.method === "PATCH") {
             revision = 2;
+
             return response({ code: "settings_conflict" }, 409);
         }
         if (url.endsWith("/pro"))
@@ -306,6 +313,7 @@ it("preserves backup drafts on revision conflict and honors environment override
                 },
             });
         if (url.includes("/jobs?")) return response(jobs);
+
         return response({
             ...backups,
             settings: {
@@ -437,6 +445,7 @@ it("does not restore Pro data when a late activation response arrives after admi
                 return new Promise<Response>((resolve) => {
                     finish = resolve;
                 });
+
             return denied ? response({ code: "denied" }, 403) : response(pro);
         }),
     );
@@ -468,6 +477,7 @@ it("keeps the same backup command identifier after a lost response and strips un
         if (url.endsWith("/pro"))
             return response({ ...pro, credential: "secret-credential" });
         if (url.includes("/jobs?")) return response(jobs);
+
         return response({
             settings: {
                 ...settings,
@@ -504,6 +514,7 @@ it.each(["url", "anchor"])(
                 static createObjectURL() {
                     if (failure === "url")
                         throw new Error("private download failure");
+
                     return "blob:recovery";
                 }
                 static revokeObjectURL() {}
@@ -519,6 +530,7 @@ it.each(["url", "anchor"])(
             vi.fn(async (url: string) => {
                 if (url.endsWith("/recovery-key")) {
                     generated = true;
+
                     return response({
                         version: 1,
                         id: "a".repeat(64),
@@ -528,6 +540,7 @@ it.each(["url", "anchor"])(
                 }
                 if (url.endsWith("/pro")) return response(pro);
                 if (url.includes("/jobs?")) return response(jobs);
+
                 return response({
                     ...backups,
                     settings: {
@@ -586,6 +599,7 @@ it("requires a fresh download for an existing key on each visit and only accepts
                 });
             if (url.endsWith("/pro")) return response(pro);
             if (url.includes("/jobs?")) return response(jobs);
+
             return response({
                 ...backups,
                 settings: { ...settings, recoveryKeyId: currentKeyId },

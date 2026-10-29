@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { TaxPayrollTools } from "../../app/components/wealth/planning/tax/payroll-tools";
 import { TaxScenario } from "../../app/components/wealth/planning/tax/scenario";
 import {
@@ -66,6 +67,7 @@ function field(label: string) {
         ),
     );
     if (!element) throw new Error(`Missing field ${label}`);
+
     return element;
 }
 async function enter(label: string, value: string) {

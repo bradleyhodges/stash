@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../../query";
 import type { Transaction } from "../../transaction";
 import { wealthToday } from "../reporting-date";
@@ -49,6 +50,7 @@ export async function resolveOtherAsset(
         round(price_per_gram*${details.quantityGrams}::numeric,2) as value,observed_at
         from stash.precious_metal_price where metal=${METAL_TYPES[details.type]} and currency=${data.currency}
         order by observed_at desc,price_date desc limit 1`;
+
     return {
         currentValue: quote ? Number(quote.value) : data.currentValue,
         valuationDate: quote

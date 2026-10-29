@@ -4,6 +4,7 @@ import { Check, CircleX, Copy } from "lucide-react";
 import type { HTMLMotionProps, Variants } from "motion/react";
 import { AnimatePresence, m } from "motion/react";
 import type { ComponentProps } from "react";
+
 import type { CopyState } from "../hooks/use-copy-to-clipboard";
 import { useCopyToClipboard } from "../hooks/use-copy-to-clipboard";
 import { Button } from "./ui/button";
@@ -22,7 +23,7 @@ const motionIconProps: HTMLMotionProps<"span"> = {
     transition: { duration: 0.15, ease: "easeOut" },
 };
 
-export type CopyStateIconProps = {
+export interface CopyStateIconProps {
     state: CopyState;
     /** Custom icon for idle state. */
     idleIcon?: React.ReactNode;
@@ -30,7 +31,7 @@ export type CopyStateIconProps = {
     doneIcon?: React.ReactNode;
     /** Custom icon for error state. */
     errorIcon?: React.ReactNode;
-};
+}
 
 export function CopyStateIcon({
     state,

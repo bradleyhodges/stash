@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { AssetCard } from "../../app/components/wealth/assets/asset-card";
 import { AssetDialog } from "../../app/components/wealth/assets/asset-dialog";
 import { readAssetDetails } from "../../app/components/wealth/assets/detail-values";
@@ -88,6 +89,7 @@ afterEach(async () => {
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 function formData() {

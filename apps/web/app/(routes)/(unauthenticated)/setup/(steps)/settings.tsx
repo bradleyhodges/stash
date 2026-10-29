@@ -23,6 +23,7 @@ import {
     type UseFormClearErrors,
     useFormContext,
 } from "react-hook-form";
+
 import {
     SearchableSelectField,
     SelectField,
@@ -45,6 +46,7 @@ export const SettingsStep = () => {
 
     const birthYears = useMemo(() => {
         const year = new Date().getFullYear() - 18;
+
         return Array.from({ length: 100 }, (_, index) => ({
             value: (year - index).toString(),
             label: (year - index).toString(),
@@ -61,11 +63,13 @@ export const SettingsStep = () => {
                 label: name,
             }))
             .sort((a, b) => a.label.localeCompare(b.label));
+
         return [australia, ...otherCountries];
     }, []);
 
     const states = useMemo(() => {
         if (!holidaysCountry) return [];
+
         return holidayRegions(holidaysCountry).map((region) => ({
             value: region.code,
             label: region.name,
@@ -136,11 +140,11 @@ export const SettingsStep = () => {
                         <CommandItem
                             key={timezone.code}
                             value={timezone.code}
-                            className="focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                            className="relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
                         >
                             <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
                                 <span className="flex flex-row items-center gap-3">
-                                    <span className="text-muted-foreground w-10.75 text-sm leading-none">
+                                    <span className="w-10.75 text-sm leading-none text-muted-foreground">
                                         {timezone.offset.long}
                                     </span>
 
@@ -150,7 +154,7 @@ export const SettingsStep = () => {
                                 {timezone.code === watch("timezone") && (
                                     <IconCheck
                                         stroke={2}
-                                        className="text-primary size-4 shrink-0 grow-0 self-end"
+                                        className="size-4 shrink-0 grow-0 self-end text-primary"
                                         size={16}
                                     />
                                 )}

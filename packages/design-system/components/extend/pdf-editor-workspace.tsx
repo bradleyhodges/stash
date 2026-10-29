@@ -5,7 +5,6 @@ import {
     ResizablePanel,
     ResizablePanelGroup,
 } from "@repo/design-system/components/ui/resizable";
-
 import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
 
@@ -14,7 +13,7 @@ function PanelBorder({ side }: { side: "left" | "right" }) {
         <ResizableHandle
             aria-label={`Resize ${side} panel`}
             className={cn(
-                "bg-border before:bg-primary/50 pointer-events-auto z-40 w-px before:absolute before:inset-y-2 before:w-px before:mask-[linear-gradient(to_bottom,transparent,black_8%,black_92%,transparent)] before:opacity-0 before:transition-opacity before:duration-200 before:ease-in-out hover:before:opacity-100 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:before:opacity-100 data-[separator=active]:before:opacity-100 data-[separator=hover]:before:opacity-100 motion-reduce:before:transition-none",
+                "pointer-events-auto z-40 w-px bg-border before:absolute before:inset-y-2 before:w-px before:bg-primary/50 before:mask-[linear-gradient(to_bottom,transparent,black_8%,black_92%,transparent)] before:opacity-0 before:transition-opacity before:duration-200 before:ease-in-out hover:before:opacity-100 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:before:opacity-100 data-[separator=active]:before:opacity-100 data-[separator=hover]:before:opacity-100 motion-reduce:before:transition-none",
                 side === "left" ? "before:-left-px" : "before:left-full",
             )}
         />
@@ -26,6 +25,7 @@ function SidebarPanel({
 }: React.ComponentProps<typeof ResizablePanel>) {
     // Keep the registration size stable until the panel is mounted again.
     const [initialSize] = React.useState(defaultSize);
+
     return <ResizablePanel {...props} defaultSize={initialSize} />;
 }
 export function PdfEditorWorkspace({
@@ -62,7 +62,7 @@ export function PdfEditorWorkspace({
             maxSize={side === "left" ? "28rem" : "32rem"}
             groupResizeBehavior="preserve-pixel-size"
             elementRef={side === "left" ? leftElement : rightElement}
-            className="bg-sidebar pointer-events-auto h-full min-h-0 overflow-hidden"
+            className="pointer-events-auto h-full min-h-0 overflow-hidden bg-sidebar"
         >
             <aside
                 data-slot={`pdf-editor-${side}-panel`}
@@ -72,6 +72,7 @@ export function PdfEditorWorkspace({
             </aside>
         </SidebarPanel>
     );
+
     return (
         <div className="relative h-full min-h-0 w-full flex-1 overflow-hidden">
             <ResizablePanelGroup
@@ -94,6 +95,7 @@ export function PdfEditorWorkspace({
                 const content = side === "left" ? left : right;
                 const inline = side === "left" ? leftInline : rightInline;
                 if (!content || inline) return null;
+
                 return (
                     <ResizablePanelGroup
                         key={side}

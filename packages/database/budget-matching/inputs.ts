@@ -4,6 +4,7 @@ import type { BillMatchingRule, TransactionIdentity } from "./types";
 /** Response links never become persisted transaction identity fields. */
 export function transactionIdentityInput(identity: TransactionIdentity) {
     const { connectionId, accountId, transactionId } = identity;
+
     return { connectionId, accountId, transactionId };
 }
 

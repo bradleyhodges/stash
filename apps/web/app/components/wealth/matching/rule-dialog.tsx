@@ -18,9 +18,11 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGitCompare, IconHelp } from "@tabler/icons-react";
 import { type ReactElement, useId, useRef, useState } from "react";
+
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingCommand } from "@/lib/wealth/bill-matching";
 import { billMatchingRuleSchema } from "@/lib/wealth/budget-schemas";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
@@ -170,6 +172,7 @@ export function BillRuleDialog({
                             ? details
                             : undefined,
                     );
+
                     return;
                 }
                 const parsed = billMatchingRuleSchema.safeParse(
@@ -204,6 +207,7 @@ export function BillRuleDialog({
                         },
                     });
                     usePrefill.current = true;
+
                     return false;
                 }
                 if (onApply) onApply(parsed.data);
@@ -456,7 +460,7 @@ function BillRuleDraftFields({
                             )}
                     </div>
 
-                    <span className="text-kumo-subtle z-5 text-xs">
+                    <span className="z-5 text-xs text-kumo-subtle">
                         {draft.rule.seedTransactions.length ? (
                             `${draft.rule.seedTransactions.length} prior ${draft.rule.seedTransactions.length === 1 ? "payment" : "payments"} selected`
                         ) : (

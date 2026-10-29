@@ -1,5 +1,7 @@
 import "server-only";
+
 import { catalogueVersion } from "@repo/txn-merchant";
+
 import type { Transaction } from "../transaction";
 import type { Json } from "../types/supabase";
 import type { MerchantCommand } from "./schemas";
@@ -39,6 +41,7 @@ export async function claimMerchant(
     >`select m.id,m.merchant_name as name,
         coalesce((select nullif(stash.merchant_safe_label(t.description),'') from stash.redbark_transaction t where t.merchant_id=m.id and t.deleted_at is null order by t.user_redbark_id,t.account_id,t.id limit 1),m.descriptor) as descriptor,
         m.country_code as country,m.identity from stash.merchant m where m.id=${job.merchant_id}`;
+
     return {
         ...m,
         stage: job.stage,
@@ -48,5 +51,6 @@ export async function claimMerchant(
 }
 export async function prepareBackfill(sql: Transaction) {
     await sql`update stash.merchant_enrichment_job q set state='pending',stage=case when x.identity is null then 'identify' else 'logo' end,available_at=now(),attempts=0,research_attempt=0,last_error=null from stash.merchant x where x.id=q.merchant_id and q.state<>'processing' and (x.identity is null or not exists(select 1 from stash.merchant_logo l where l.merchant_id=x.id and l.expires_at>now()))`;
+
     return true;
 }

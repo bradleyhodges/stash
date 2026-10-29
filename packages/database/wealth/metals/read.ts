@@ -1,4 +1,5 @@
 import "server-only";
+
 import { inTransaction } from "../../transaction";
 import { instanceCurrency } from "./repository";
 import type { MetalPrices, MetalSymbol } from "./types";
@@ -17,6 +18,7 @@ export async function readMetalPrices(): Promise<MetalPrices> {
         >`
             select distinct on(metal) metal,price_per_gram,price_date,observed_at from stash.precious_metal_price
             where currency=${currency} order by metal,observed_at desc,price_date desc`;
+
         return {
             currency,
             prices: prices.map((row) => ({

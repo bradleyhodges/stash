@@ -24,6 +24,7 @@ export function payoffUnavailable(loan: LoanPayoffDetails): string | null {
         loan.annualRate > 1
     )
         return "Add an interest rate to the linked liability to see payoff estimates.";
+
     return null;
 }
 
@@ -88,8 +89,10 @@ export function budgetPayoffComparison(
             0,
             Math.round((payment - loan.scheduledMonthlyPayment) * 100) / 100,
         );
+
         return { percent, payment, extra, projection: project(payment) };
     });
+
     return {
         issue,
         minimum,
@@ -108,6 +111,7 @@ export function budgetPayoffComparison(
 export function payoffDuration(months: number) {
     const years = Math.floor(months / 12),
         rest = months % 12;
+
     return (
         [years ? `${years}y` : null, rest ? `${rest}m` : null]
             .filter(Boolean)

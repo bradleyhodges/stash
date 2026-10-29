@@ -49,7 +49,12 @@ enum ChartSemanticDarkColors {
 }
 
 export type ChartSemanticColorName =
-    "Attention" | "Warning" | "Success" | "Neutral" | "Disabled" | "Skeleton";
+    | "Attention"
+    | "Warning"
+    | "Success"
+    | "Neutral"
+    | "Disabled"
+    | "Skeleton";
 
 /**
  * Sequential color palettes for light mode with the colour in position #2 of the array as the base.
@@ -164,6 +169,7 @@ export namespace ChartPalette {
             light: { primary: "#6B7280", secondary: "#9CA3AF" },
             dark: { primary: "#9CA3AF", secondary: "#6B7280" },
         };
+
         return isDarkMode ? colors.dark[variant] : colors.light[variant];
     }
 }

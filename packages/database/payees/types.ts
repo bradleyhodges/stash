@@ -1,11 +1,11 @@
-export type Payee = {
+export interface Payee {
     id: string;
     name: string;
     archivedAt: string | null;
     budgetItemCount: number;
-};
+}
 
-export type PayeeList = {
+export interface PayeeList {
     payees: Payee[];
     pagination: {
         page: number;
@@ -13,4 +13,4 @@ export type PayeeList = {
         total: number;
         hasMore: boolean;
     };
-};
+}

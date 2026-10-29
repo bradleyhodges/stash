@@ -2,6 +2,7 @@ import { parseBankLoanTerms } from "@repo/database/wealth/loan-terms";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { readLoan } from "../../app/components/wealth/forms/loan-values";
 import { LoanDialog } from "../../app/components/wealth/liabilities/loan-dialog";
 import type { BankAccount } from "../wealth/types";
@@ -81,6 +82,7 @@ afterEach(async () => {
 function formData() {
     const form = container.querySelector("form");
     if (!form) throw new Error("Missing liability form");
+
     return new FormData(form);
 }
 async function chooseAccount(label: string) {

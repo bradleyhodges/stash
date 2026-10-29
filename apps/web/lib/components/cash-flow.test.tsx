@@ -13,6 +13,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { OverviewCashFlow } from "../../app/components/wealth/cash-flow/overview-cash-flow";
 import { CashFlowHeader } from "../../app/components/wealth/cash-flow/section-header";
 import { TransactionInsights } from "../../app/components/wealth/cash-flow/transaction-insights";

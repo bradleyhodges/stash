@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { JobsPanel } from "@/app/components/settings/application/jobs/jobs-panel";
 
 vi.mock("@/app/context/csrf-provider", () => ({
@@ -75,7 +76,8 @@ function button(label: string) {
         (node) => node.textContent?.trim() === label,
     );
     expect(item, `button ${label}`).toBeTruthy();
-    return item as HTMLButtonElement;
+
+    return item!;
 }
 async function click(label: string) {
     await act(async () => button(label).click());
@@ -107,6 +109,7 @@ it("queues a manual run through the CSRF command boundary and safely retries a l
     const request = vi.fn(async (_url: string, options?: RequestInit) => {
         if (options?.method === "POST")
             throw new TypeError("secret provider payload");
+
         return response(page);
     });
     vi.stubGlobal("fetch", request);
@@ -226,6 +229,7 @@ it("paginates bounded history without repeating live records and cancels only ac
     };
     const request = vi.fn(async (url: string, options?: RequestInit) => {
         if (options?.method === "POST") return response({ runId });
+
         return response(
             url.includes("cursor=")
                 ? { schedules: [job], runs: [older], nextCursor: null }
@@ -339,6 +343,7 @@ it("blocks an obsolete schedule after a server conflict until it has been reload
     const request = vi.fn(async (_url: string, options?: RequestInit) => {
         if (options?.method !== "POST") return response(current);
         current = { ...page, schedules: [{ ...job, version: 2 }] };
+
         return response({ error: "private raw conflict" }, 409);
     });
     vi.stubGlobal("fetch", request);

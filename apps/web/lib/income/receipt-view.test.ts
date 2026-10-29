@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { filterReceipts, receiptKey, receiptPeriod } from "./receipt-view";
 import type { IncomeReceipt } from "./types";
 

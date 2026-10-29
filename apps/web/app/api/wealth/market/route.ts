@@ -1,5 +1,6 @@
 import { readMarketPrices } from "@repo/database/market/read";
 import { NextResponse } from "next/server";
+
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
@@ -10,6 +11,7 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 export async function GET() {
     try {
         await requireWealthUser();
+
         return NextResponse.json(await readMarketPrices(), { headers });
     } catch (error) {
         if (error instanceof WealthAccessError)
@@ -18,6 +20,7 @@ export async function GET() {
                 { status: error.status, headers },
             );
         reportWealthFailure("market_prices", error);
+
         return NextResponse.json(
             { error: "Market prices are temporarily unavailable" },
             { status: 503, headers },

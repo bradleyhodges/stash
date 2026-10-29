@@ -1,8 +1,10 @@
 "use client";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
+
 import { useIncomeCommand } from "@/lib/income/client";
 import type { IncomeState } from "@/lib/income/types";
+
 import { EntryDialog } from "../../wealth/forms/entry-dialog";
 import { Status } from "../../wealth/shared/status";
 
@@ -19,6 +21,7 @@ function connectionStatus(
             label: "Needs attention. Retry or check the key permissions.",
             tone: "warning",
         };
+
     return {
         label: row.syncing ? "Import in progress" : "Connected",
         tone: "good",
@@ -36,6 +39,7 @@ export function StripeConnectionRow({
 }) {
     const save = useIncomeCommand();
     const status = connectionStatus(row, enabled, available);
+
     return (
         <div
             key={row.id}
@@ -48,7 +52,7 @@ export function StripeConnectionRow({
                         <span className="ml-2 text-amber-600">Test mode</span>
                     )}
                 </div>
-                <div className="text-kumo-subtle mt-1 text-sm">
+                <div className="mt-1 text-sm text-kumo-subtle">
                     {row.lastSuccessAt ? (
                         <>
                             Last completed sync{" "}
@@ -87,7 +91,7 @@ export function StripeConnectionRow({
                         })
                     }
                 >
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Large histories import in batches. The last completed
                         sync appears here when the import finishes.
                     </p>

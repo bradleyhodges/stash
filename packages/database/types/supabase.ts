@@ -6,7 +6,7 @@ export type Json =
     | { [key: string]: Json | undefined }
     | Json[];
 
-export type Database = {
+export interface Database {
     // Allows to automatically instantiate createClient with right options
     // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
     __InternalSupabase: {
@@ -5044,9 +5044,7 @@ export type Database = {
                 | "percent";
             salary_frequency: "m" | "x2m" | "2m" | "w" | "2w" | "4w";
         };
-        CompositeTypes: {
-            [_ in never]: never;
-        };
+        CompositeTypes: Record<never, never>;
     };
     realtime: {
         Tables: {
@@ -5141,9 +5139,7 @@ export type Database = {
                 Relationships: [];
             };
         };
-        Views: {
-            [_ in never]: never;
-        };
+        Views: Record<never, never>;
         Functions: {
             apply_rls: {
                 Args: { max_record_bytes?: number; wal: Json };
@@ -5657,9 +5653,7 @@ export type Database = {
                 ];
             };
         };
-        Views: {
-            [_ in never]: never;
-        };
+        Views: Record<never, never>;
         Functions: {
             allow_any_operation: {
                 Args: { expected_operations: string[] };
@@ -5824,11 +5818,9 @@ export type Database = {
         Enums: {
             buckettype: "STANDARD" | "ANALYTICS" | "VECTOR";
         };
-        CompositeTypes: {
-            [_ in never]: never;
-        };
+        CompositeTypes: Record<never, never>;
     };
-};
+}
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 

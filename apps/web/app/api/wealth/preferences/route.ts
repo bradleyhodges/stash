@@ -5,6 +5,7 @@ import {
 } from "@repo/database/wealth/preferences";
 import { wealthPreferencesSchema } from "@repo/database/wealth/preferences-schema";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
@@ -24,6 +25,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("preferences", error);
+
     return NextResponse.json(
         {
             error: "Your preferences are temporarily unavailable. Try again shortly.",
@@ -35,6 +37,7 @@ function failure(error: unknown) {
 export async function GET() {
     try {
         const userId = await requireWealthUser();
+
         return NextResponse.json(await readWealthPreferences(userId), {
             headers,
         });
@@ -65,6 +68,7 @@ export async function POST(request: NextRequest) {
                 { error: "Choose whether to use historical rate scenarios" },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             await saveWealthPreferences(userId, parsed.data),
             { headers },

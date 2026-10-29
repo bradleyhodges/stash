@@ -1,5 +1,6 @@
 import { money } from "@/lib/wealth/format";
 import type { WealthSummary } from "@/lib/wealth/types";
+
 import { Metrics } from "../shared/metrics";
 import { Notice } from "../shared/notice";
 

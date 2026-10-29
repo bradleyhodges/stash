@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { AccountsPage } from "../../app/components/wealth/accounts/accounts-page";
 import type { BankAccount } from "../wealth/types";
 
@@ -138,6 +139,7 @@ function button(text: string) {
             item.getAttribute("aria-label") === text,
     );
     if (!element) throw new Error(`Missing button: ${text}`);
+
     return element;
 }
 function accountLinks() {
@@ -231,6 +233,7 @@ function selectTrigger(label: string) {
     const trigger =
         labelElement && document.getElementById(labelElement.htmlFor);
     if (!trigger) throw new Error(`Missing filter: ${label}`);
+
     return trigger;
 }
 async function choose(label: string, option: string) {

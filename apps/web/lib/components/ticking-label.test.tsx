@@ -21,6 +21,7 @@ it("keeps the committed clock callback during suspended rendering and releases i
             suspended = true;
             throw pending;
         }
+
         return <span>{label?.text}</span>;
     }
     const container = document.createElement("div");

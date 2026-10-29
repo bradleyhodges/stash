@@ -39,7 +39,7 @@ function MenuPopup({
             >
                 <MenuPrimitive.Popup
                     className={cn(
-                        "bg-popover relative flex origin-(--transform-origin) rounded-lg border bg-clip-padding shadow-lg transition-[scale,opacity] outline-none not-[class*='w-']:min-w-32 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] focus:outline-none has-data-starting-style:scale-98 has-data-starting-style:opacity-0 dark:bg-clip-border dark:before:shadow-[0_-1px_--theme(--color-white/8%)]",
+                        "relative flex origin-(--transform-origin) rounded-lg border bg-popover bg-clip-padding shadow-lg transition-[scale,opacity] outline-none not-[class*='w-']:min-w-32 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] focus:outline-none has-data-starting-style:scale-98 has-data-starting-style:opacity-0 dark:bg-clip-border dark:before:shadow-[0_-1px_--theme(--color-white/8%)]",
                         className,
                     )}
                     data-slot="menu-popup"
@@ -70,7 +70,7 @@ function MenuItem({
     return (
         <MenuPrimitive.Item
             className={cn(
-                "data-highlighted:bg-accent data-[variant=destructive]:text-destructive-foreground data-highlighted:text-accent-foreground flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-base outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64 data-inset:ps-8 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg]:-mx-0.5 [&_svg]:shrink-0 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+                "flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 py-1 text-base outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-inset:ps-8 data-[variant=destructive]:text-destructive-foreground sm:min-h-7 sm:text-sm data-disabled:pointer-events-none data-disabled:opacity-64 [&_svg]:pointer-events-none [&_svg]:-mx-0.5 [&_svg]:shrink-0 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
                 className,
             )}
             data-inset={inset}
@@ -91,7 +91,7 @@ function MenuCheckboxItem({
         <MenuPrimitive.CheckboxItem
             checked={checked}
             className={cn(
-                "data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm py-1 ps-2 pe-4 text-base outline-none in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+                "grid min-h-8 cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm py-1 ps-2 pe-4 text-base outline-none in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] data-highlighted:bg-accent data-highlighted:text-accent-foreground sm:min-h-7 sm:text-sm data-disabled:pointer-events-none data-disabled:opacity-64 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
                 className,
             )}
             data-slot="menu-checkbox-item"
@@ -129,7 +129,7 @@ function MenuRadioItem({
     return (
         <MenuPrimitive.RadioItem
             className={cn(
-                "data-highlighted:bg-accent data-highlighted:text-accent-foreground grid min-h-8 cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm py-1 ps-2 pe-4 text-base outline-none in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+                "grid min-h-8 cursor-default grid-cols-[1rem_1fr] items-center gap-2 rounded-sm py-1 ps-2 pe-4 text-base outline-none in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] data-highlighted:bg-accent data-highlighted:text-accent-foreground sm:min-h-7 sm:text-sm data-disabled:pointer-events-none data-disabled:opacity-64 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
                 className,
             )}
             data-slot="menu-radio-item"
@@ -165,7 +165,7 @@ function MenuGroupLabel({
     return (
         <MenuPrimitive.GroupLabel
             className={cn(
-                "text-muted-foreground px-2 py-1.5 text-xs font-medium data-inset:ps-9 sm:data-inset:ps-8",
+                "px-2 py-1.5 text-xs font-medium text-muted-foreground data-inset:ps-9 sm:data-inset:ps-8",
                 className,
             )}
             data-inset={inset}
@@ -178,7 +178,7 @@ function MenuGroupLabel({
 function MenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
     return (
         <MenuPrimitive.Separator
-            className={cn("bg-border mx-2 my-1 h-px", className)}
+            className={cn("mx-2 my-1 h-px bg-border", className)}
             data-slot="menu-separator"
             {...props}
         />
@@ -189,7 +189,7 @@ function MenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
     return (
         <span
             className={cn(
-                "text-muted-foreground/72 ms-auto text-xs font-medium tracking-widest",
+                "ms-auto text-xs font-medium tracking-widest text-muted-foreground/72",
                 className,
             )}
             data-slot="menu-shortcut"
@@ -213,7 +213,7 @@ function MenuSubTrigger({
     return (
         <MenuPrimitive.SubmenuTrigger
             className={cn(
-                "data-highlighted:bg-accent data-popup-open:bg-accent data-highlighted:text-accent-foreground data-popup-open:text-accent-foreground flex min-h-8 items-center gap-2 rounded-sm px-2 py-1 text-base outline-none data-disabled:pointer-events-none data-disabled:opacity-64 data-inset:ps-8 sm:min-h-7 sm:text-sm [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
+                "flex min-h-8 items-center gap-2 rounded-sm px-2 py-1 text-base outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-inset:ps-8 data-popup-open:bg-accent data-popup-open:text-accent-foreground sm:min-h-7 sm:text-sm data-disabled:pointer-events-none data-disabled:opacity-64 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4",
                 className,
             )}
             data-inset={inset}
@@ -253,34 +253,34 @@ function MenuSubPopup({
 }
 
 export {
-    Menu,
     Menu as DropdownMenu,
-    MenuCheckboxItem,
+    Menu,
     MenuCheckboxItem as DropdownMenuCheckboxItem,
-    MenuGroup,
+    MenuCheckboxItem,
     MenuGroup as DropdownMenuGroup,
-    MenuGroupLabel,
+    MenuGroup,
     MenuGroupLabel as DropdownMenuLabel,
-    MenuItem,
+    MenuGroupLabel,
     MenuItem as DropdownMenuItem,
-    MenuPopup,
+    MenuItem,
     MenuPopup as DropdownMenuContent,
-    MenuPortal,
+    MenuPopup,
     MenuPortal as DropdownMenuPortal,
-    MenuRadioGroup,
+    MenuPortal,
     MenuRadioGroup as DropdownMenuRadioGroup,
-    MenuRadioItem,
+    MenuRadioGroup,
     MenuRadioItem as DropdownMenuRadioItem,
-    MenuSeparator,
+    MenuRadioItem,
     MenuSeparator as DropdownMenuSeparator,
-    MenuShortcut,
+    MenuSeparator,
     MenuShortcut as DropdownMenuShortcut,
-    MenuSub,
+    MenuShortcut,
     MenuSub as DropdownMenuSub,
-    MenuSubPopup,
+    MenuSub,
     MenuSubPopup as DropdownMenuSubContent,
-    MenuSubTrigger,
+    MenuSubPopup,
     MenuSubTrigger as DropdownMenuSubTrigger,
-    MenuTrigger,
+    MenuSubTrigger,
     MenuTrigger as DropdownMenuTrigger,
+    MenuTrigger,
 };

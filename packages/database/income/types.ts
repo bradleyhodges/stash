@@ -287,8 +287,11 @@ export type IncomeCommand = { requestId: string } & (
     | { action: "receipt.clear"; source: IncomeSource }
     | { action: "preference.weekStart"; startOfWeek: number }
 );
-export type IncomeResult = { success: true; id?: string };
-export type IncomeError = {
+export interface IncomeResult {
+    success: true;
+    id?: string;
+}
+export interface IncomeError {
     error: string;
     fieldErrors?: Record<string, string[]>;
-};
+}

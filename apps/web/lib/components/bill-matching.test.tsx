@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { BillRuleDialog } from "../../app/components/wealth/matching/rule-dialog";
 import { BillTransactionPicker } from "../../app/components/wealth/matching/transaction-picker";
 import type { Transaction } from "../transactions/types";
@@ -79,6 +80,7 @@ let savedPaymentsError: boolean;
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 function button(text: string) {
@@ -86,6 +88,7 @@ function button(text: string) {
         document.querySelectorAll<HTMLButtonElement>("button"),
     ).find((node) => node.textContent === text);
     if (!node) throw new Error(`Missing ${text}`);
+
     return node;
 }
 async function settle() {
@@ -124,6 +127,7 @@ beforeEach(() => {
                 const command = JSON.parse(String(init.body));
                 if (command.action === "payments.read") {
                     paymentReads.push(command);
+
                     return savedPaymentsError
                         ? Response.json(
                               { error: "Saved payments could not be loaded" },
@@ -132,6 +136,7 @@ beforeEach(() => {
                         : Response.json({ transactions: savedPayments });
                 }
                 commands.push(command);
+
                 return Response.json({
                     ...conditions,
                     prefill: suggestedPrefill,
@@ -141,6 +146,7 @@ beforeEach(() => {
             const page = Number(url.searchParams.get("page"));
             const search = url.searchParams.get("search");
             const row = page === 2 || search ? nextCharge : charge;
+
             return Response.json({
                 transactions: [
                     row,

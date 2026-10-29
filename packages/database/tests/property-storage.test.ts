@@ -3,6 +3,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { createPropertyStorage } from "../storage/property-covers";
 
 test("private storage rejects traversal, refuses overwrite, and bounds bytes", async () => {

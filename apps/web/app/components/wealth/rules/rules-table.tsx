@@ -7,10 +7,12 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+
 import type {
     TransactionCategory,
     TransactionRule,
 } from "@/lib/transactions/types";
+
 import { Status } from "../shared/status";
 import { DeleteRule } from "./delete-rule";
 import { RuleDialog } from "./rule-dialog";
@@ -45,7 +47,7 @@ export function RulesTable({
                             <span className="wrap-break-word whitespace-normal">
                                 {formatRuleConditions(rule)}
                             </span>
-                            <div className="text-kumo-subtle mt-1 text-sm">
+                            <div className="mt-1 text-sm text-kumo-subtle">
                                 {rule.direction === "any"
                                     ? "Money in or out"
                                     : rule.direction}

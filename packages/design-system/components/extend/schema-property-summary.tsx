@@ -1,5 +1,6 @@
 import { cn } from "@repo/design-system/lib/utils";
 import type { ReactNode } from "react";
+
 import type { SchemaBuilderProperty } from "./schema-builder-model";
 
 /** The read-only property summary shared by drag cards and nested previews. */
@@ -30,7 +31,7 @@ export function SchemaPropertySummary({
                 </span>
             </div>
             <div className="border-l px-2 py-1.5">{typeBadge}</div>
-            <div className="text-muted-foreground min-w-0 border-l px-3 py-2">
+            <div className="min-w-0 border-l px-3 py-2 text-muted-foreground">
                 <span className="block truncate">
                     {property.description ||
                         (variant === "drag"

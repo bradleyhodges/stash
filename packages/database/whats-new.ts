@@ -1,4 +1,5 @@
 import "server-only";
+
 import { inTransaction, lockOwner } from "./transaction";
 
 /** Seed new accounts once; migration-seeded existing accounts retain their legacy marker. */
@@ -16,6 +17,7 @@ export function readWhatsNewLastSeen(userId: string, runningVersion: string) {
             on conflict ("user") do update set whats_new_last_seen_version =
                 coalesce(stash.user_preferences.whats_new_last_seen_version, excluded.whats_new_last_seen_version)
             returning whats_new_last_seen_version as version`;
+
         return row.version;
     });
 }

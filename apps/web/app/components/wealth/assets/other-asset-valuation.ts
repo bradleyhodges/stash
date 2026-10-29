@@ -1,7 +1,9 @@
 import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { wealthToday } from "@repo/database/wealth/reporting-date";
+
 import { parseMoney } from "@/lib/maskito";
 import type { Asset } from "@/lib/wealth/types";
+
 import { usesMetalPrice } from "./metal-value";
 
 export function otherAssetValuation(
@@ -48,6 +50,7 @@ export function manualAssetValueHint(
         return asset && usesMetalPrice(asset)
             ? "Latest saved value. Daily prices will be checked when you save."
             : "Use Record value to add a dated valuation.";
+
     return isMetal
         ? "Enter your estimate until a daily metal price is available."
         : "Enter a realistic estimate of what the asset is worth.";

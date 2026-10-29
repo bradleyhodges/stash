@@ -14,6 +14,7 @@ export function PlanningCheck({
     disabled?: boolean;
 }) {
     const id = useId();
+
     return (
         <label
             htmlFor={id}
@@ -22,7 +23,7 @@ export function PlanningCheck({
             <Checkbox
                 id={id}
                 aria-label={label}
-                className="focus-visible:outline-primary mt-1 size-4 shrink-0 focus-visible:outline-2"
+                className="mt-1 size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-primary"
                 checked={checked}
                 disabled={disabled}
                 onCheckedChange={(checked) => onChange(checked)}

@@ -21,5 +21,6 @@ export function BudgetPriorityIcon({
     className?: string;
 }) {
     const Icon = icons[priority ?? "flexible"];
+
     return <Icon aria-hidden="true" className={className} />;
 }

@@ -11,6 +11,7 @@ vi.mock(
         const thumbnails = [
             { sheetIndex: 0, width: 80, height: 100, paint: sdk.paint },
         ];
+
         return {
             useXlsxViewer: () => ({
                 activeSheetIndex: 0,

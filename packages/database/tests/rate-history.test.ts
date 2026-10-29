@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+
 import {
     assertRateHistoryRefresh,
     bundledRateHistory,
@@ -78,6 +79,7 @@ test("finds series by exact ID when columns move and tolerates quoted metadata",
         .slice(1)
         .map((line) => {
             const [label, owner, investor] = line.split(",");
+
             return `${label},${investor},${owner}`;
         })
         .join("\r\n");

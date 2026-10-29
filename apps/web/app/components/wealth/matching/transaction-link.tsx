@@ -3,6 +3,7 @@
 import type { Transaction } from "@/lib/transactions/types";
 import { useBillMatchingRules } from "@/lib/wealth/bill-matching";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
+
 import { BillRuleDialog } from "./rule-dialog";
 
 export function TransactionBillLink({
@@ -14,7 +15,7 @@ export function TransactionBillLink({
     const rules = useBillMatchingRules();
     if (!plan.data || !rules.data)
         return (
-            <p className="text-kumo-subtle text-xs">
+            <p className="text-xs text-kumo-subtle">
                 {plan.error || rules.error
                     ? "Bill matching could not be loaded. Reopen this transaction to try again."
                     : "Loading budget items…"}
@@ -35,6 +36,7 @@ export function TransactionBillLink({
             amount: entry.amount,
         }));
     if (!sources.length) return null;
+
     return (
         <BillRuleDialog
             sources={sources}
@@ -42,7 +44,7 @@ export function TransactionBillLink({
             trigger={
                 <button
                     type="button"
-                    className="text-primary focus-visible:ring-ring min-h-11 rounded text-left text-sm hover:underline focus-visible:ring-2 dark:text-blue-300"
+                    className="min-h-11 rounded text-left text-sm text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-300"
                 >
                     Match future payments to a budget item
                 </button>

@@ -3,10 +3,10 @@ import type { BillMatchingRule } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { TagInput } from "@repo/design-system/components/tag-input";
 import { useId } from "react";
+
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
 import { MoneyField, NumberField } from "../forms/number-field";
-
 import type { MatchingDraft } from "./matching-draft";
 
 export type { MatchingDraft } from "./matching-draft";
@@ -81,7 +81,7 @@ export function MatchingConditionFields({
                 </span>
             </legend>
 
-            <p className="text-kumo-subtle text-xs">
+            <p className="text-xs text-kumo-subtle">
                 <strong className="font-medium">
                     All selected conditions must match.
                 </strong>{" "}
@@ -91,7 +91,7 @@ export function MatchingConditionFields({
             {choices.map((choice) => (
                 <div
                     key={choice.key}
-                    className="border-kumo-line rounded-lg border p-3"
+                    className="rounded-lg border border-kumo-line p-3"
                 >
                     <label
                         htmlFor={`${id}-${choice.key}`}
@@ -127,7 +127,7 @@ export function MatchingConditionFields({
                             <span className="block text-sm font-medium">
                                 {choice.label}
                             </span>
-                            <span className="text-kumo-subtle block text-xs">
+                            <span className="block text-xs text-kumo-subtle">
                                 {choice.summary}
                             </span>
                         </span>
@@ -270,7 +270,7 @@ function MatchingConditionInputs({
                         />
                     </FormGrid>
                     {!value.rule.seedTransactions.length && (
-                        <p className="text-kumo-subtle mt-2 text-xs">
+                        <p className="mt-2 text-xs text-kumo-subtle">
                             Choose a past payment to establish the last charge.
                         </p>
                     )}

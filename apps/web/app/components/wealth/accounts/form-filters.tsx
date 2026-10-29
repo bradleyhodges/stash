@@ -6,8 +6,10 @@ import {
     IconFoldDown,
     IconFoldUp,
 } from "@tabler/icons-react";
+
 import { accountTypeLabel } from "@/lib/wealth/account-view";
 import type { BankAccount } from "@/lib/wealth/types";
+
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 
@@ -41,7 +43,7 @@ export function FormFilters({
         .sort((a, b) => accountTypeLabel(a).localeCompare(accountTypeLabel(b)));
 
     return (
-        <div className="border-kumo-line flex flex-wrap items-end gap-3 border-b p-2 sm:p-3">
+        <div className="flex flex-wrap items-end gap-3 border-b border-kumo-line p-2 sm:p-3">
             <div className="flex min-w-0 flex-1 basis-full flex-wrap gap-3 xl:basis-auto">
                 <Field
                     label="Search accounts on this page"

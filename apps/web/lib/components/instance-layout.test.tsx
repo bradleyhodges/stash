@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+
 import { AuthenticatedLayout } from "../../app/components/layout";
 
 const config = vi.hoisted(() => vi.fn());

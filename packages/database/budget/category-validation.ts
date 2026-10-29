@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
 import { BUDGET_CATEGORIES, defaultBudgetCategory } from "./categories";
@@ -36,6 +37,7 @@ export async function availableBudgetCategories(
         { name: string }[]
     >`select name from stash.stash_transaction_category_names(${user}) as category(name) where name=any(${sql.array(choices)}::text[])`;
     for (const { name } of live) allowed.add(name);
+
     return allowed;
 }
 

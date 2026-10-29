@@ -106,7 +106,11 @@ export type HoldingRow = Pick<
     | "units"
     | "current_price"
     | "price_date"
-> & { price_source?: "manual" | "stash_pro"; price_observed_at?: string | null; price_fx_date?: string | null };
+> & {
+    price_source?: "manual" | "stash_pro";
+    price_observed_at?: string | null;
+    price_fx_date?: string | null;
+};
 export type SuperAccountRow = Pick<
     Tables<"super_account">,
     "id" | "name" | "currency" | "balance" | "balance_date"

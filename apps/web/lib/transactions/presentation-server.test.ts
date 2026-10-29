@@ -15,6 +15,7 @@ vi.mock("@repo/database/income/receipts", () => ({
 }));
 
 import type { DatabaseClient } from "@repo/database/drizzle/client";
+
 import { presentTransactions } from "./presentation-server";
 import type { Transaction } from "./types";
 

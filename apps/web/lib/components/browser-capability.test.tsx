@@ -9,6 +9,7 @@ it("hydrates browser-only controls from the same initial HTML", async () => {
     function Capability() {
         const supported = useBrowserCapability(() => true);
         snapshots.push(supported);
+
         return supported ? (
             <button type="button">Use browser feature</button>
         ) : null;

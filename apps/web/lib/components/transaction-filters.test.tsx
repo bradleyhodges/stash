@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { TransactionDateFilter } from "../../app/components/wealth/transactions/date-filter";
 import { initialTransactionFilters } from "../../app/components/wealth/transactions/filter-state";
 import { TransactionFilters } from "../../app/components/wealth/transactions/filters";
@@ -46,6 +47,7 @@ function button(text: string) {
         (button) => button.textContent?.trim() === text,
     );
     if (!found) throw new Error(`Missing button ${text}`);
+
     return found;
 }
 async function click(text: string) {

@@ -19,6 +19,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Image, { type StaticImageData } from "next/image";
 import { useMemo, useState } from "react";
 import ReactDOM from "react-dom";
+
 import WalkthroughImage1 from "@/app/assets/img/setup/redbark-walkthrough/step1.png";
 import WalkthroughImage2 from "@/app/assets/img/setup/redbark-walkthrough/step2.gif";
 import WalkthroughImage3 from "@/app/assets/img/setup/redbark-walkthrough/step3.gif";
@@ -172,7 +173,7 @@ export const RedBarkSteps = ({
                             {[...Array(totalSteps)].map((_, index) => (
                                 <div
                                     className={cn(
-                                        "bg-primary size-1.5 rounded-full",
+                                        "size-1.5 rounded-full bg-primary",
                                         index + 1 === currentStep
                                             ? "bg-primary"
                                             : "opacity-20",
@@ -260,7 +261,7 @@ const StepContent = ({
             }}
         >
             <DialogHeader className="p-1">
-                <div className="border-kumo-line/90 h-64 w-full overflow-hidden rounded-lg border shadow-sm shadow-slate-400/20">
+                <div className="h-64 w-full overflow-hidden rounded-lg border border-kumo-line/90 shadow-sm shadow-slate-400/20">
                     <Image
                         alt={title}
                         src={image}
@@ -280,7 +281,7 @@ const StepContent = ({
                             font.figtree.className,
                         )}
                     >
-                        <span className="border-primary/40 bg-primary/10 text-primary mt-px flex h-5.5 items-center justify-center rounded-full border px-2 text-center text-sm leading-none font-bold">
+                        <span className="mt-px flex h-5.5 items-center justify-center rounded-full border border-primary/40 bg-primary/10 px-2 text-center text-sm leading-none font-bold text-primary">
                             <span className="relative -mt-px">Step {step}</span>
                         </span>
 

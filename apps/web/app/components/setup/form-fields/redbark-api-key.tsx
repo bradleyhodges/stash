@@ -9,9 +9,11 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import { useEffect, useId } from "react";
 import { useController } from "react-hook-form";
+
 import { useSetupStore } from "@/app/state/setup";
 import type { OpenSetupStatus } from "@/lib/setup/client";
 import { useRedbarkValidation } from "@/lib/setup/use-redbark-validation";
+
 import { useSetup } from "../context";
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
@@ -37,8 +39,10 @@ export function RedbarkApiKeyField({
     );
     useEffect(() => {
         useSetupStore.getState().setNextButtonDisabled(!valid || pending);
+
         return () => useSetupStore.getState().setNextButtonDisabled(false);
     }, [valid, pending]);
+
     return (
         <Field data-invalid={invalid} className="flex w-full flex-col gap-1">
             <FieldLabel id={id} label={label} />
@@ -103,9 +107,10 @@ function ValidationIcon({
 }: {
     validation: Validation;
 }) {
-    if (pending) return <Spinner className="text-primary size-4" />;
+    if (pending) return <Spinner className="size-4 text-primary" />;
     if (valid)
         return <IconCheck className="size-4 text-green-500" stroke={2} />;
+
     return error ? <IconX className="size-4 text-red-500" stroke={2} /> : null;
 }
 function ValidationFeedback({
@@ -122,6 +127,7 @@ function ValidationFeedback({
     fieldError?: string;
 }) {
     const message = error || fieldError;
+
     return (
         <>
             <p id={`${id}-help`} className="mt-2 text-sm text-gray-500">

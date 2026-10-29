@@ -15,6 +15,7 @@ export async function merchantCooldowns(
         from stash.merchant_enrichment_job
         where last_error='provider_insufficient_quota' and available_at>now()
         group by stage order by stage`;
+
     return rows.map((row) => ({
         stage: row.stage,
         retryAt: new Date(row.retry_at).toISOString(),

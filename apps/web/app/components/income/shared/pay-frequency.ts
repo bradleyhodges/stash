@@ -1,4 +1,5 @@
 import { capitalFirstChar } from "@repo/design-system/lib/utils";
+
 import type { PayFrequency } from "@/lib/income/types";
 
 export const payFrequencies: Record<PayFrequency, string> = {

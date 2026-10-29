@@ -6,6 +6,7 @@ import type {
 } from "node:dns";
 import { lookup, Resolver } from "node:dns/promises";
 import { isIP, type LookupFunction } from "node:net";
+
 import type { NetworkPolicy } from "./settings";
 
 const MAX_CACHE_ENTRIES = 1024;
@@ -42,6 +43,7 @@ function familyOf(options: LookupOptions, forceIpv4: boolean): 0 | 4 | 6 {
     if (forceIpv4) {
         return 4;
     }
+
     return options.family === 4 || options.family === "IPv4"
         ? 4
         : options.family === 6 || options.family === "IPv6"
@@ -125,6 +127,7 @@ export class NetworkDns {
             if (family && literal !== family) {
                 throw dnsError("EAI_ADDRFAMILY");
             }
+
             return [{ address: host, family: literal }];
         }
         // localhost never needs a query to an external resolver.
@@ -155,6 +158,7 @@ export class NetworkDns {
         ) {
             addresses.sort((a, b) => a.family - b.family);
         }
+
         return addresses;
     }
 
@@ -190,10 +194,12 @@ export class NetworkDns {
                         expiresAt: this.now() + ttl * 1000,
                     });
                 }
+
                 return answer;
             })
             .finally(() => this.pending.delete(key));
         this.pending.set(key, request);
+
         return request;
     }
 
@@ -212,6 +218,7 @@ export class NetworkDns {
             if (addresses.length === 0) {
                 throw dnsError("ENOTFOUND");
             }
+
             return { addresses, ttl: SYSTEM_LOOKUP_TTL };
         }
 
@@ -255,6 +262,7 @@ export class NetworkDns {
             }
             throw dnsError("ENOTFOUND");
         }
+
         return { addresses, ttl };
     }
 

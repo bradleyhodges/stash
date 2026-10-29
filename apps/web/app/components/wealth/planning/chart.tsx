@@ -8,6 +8,7 @@ import {
     YAxis,
 } from "@repo/design-system/components/evilcharts/charts/area-chart";
 import { ChartTooltip } from "@repo/design-system/components/evilcharts/ui/tooltip";
+
 import { money } from "@/lib/wealth/format";
 
 /** Stable axes and exact values make scenarios comparable at every screen width. */
@@ -25,6 +26,7 @@ export function PlanningChart({
     xLabel: string;
 }) {
     if (points.length < 2) return null;
+
     return (
         <figure
             className="min-w-0 space-y-4 py-2"
@@ -107,10 +109,11 @@ export function PlanningChart({
                             typeof point.value !== "number"
                         )
                             return null;
+
                         return (
                             <div
                                 role="status"
-                                className="border-kumo-line bg-background max-w-xs space-y-2 rounded-lg border p-3 text-sm shadow-md"
+                                className="max-w-xs space-y-2 rounded-lg border border-kumo-line bg-background p-3 text-sm shadow-md"
                             >
                                 <p className="font-medium">
                                     {xLabel} {point.x}
@@ -135,9 +138,9 @@ export function PlanningChart({
                     }}
                 />
             </EvilAreaChart>
-            <figcaption className="text-muted-foreground flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <figcaption className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
                 <span className="flex items-center gap-2">
-                    <span aria-hidden="true" className="bg-primary h-0.5 w-5" />
+                    <span aria-hidden="true" className="h-0.5 w-5 bg-primary" />
                     {label} · AUD
                 </span>
                 {secondaryLabel && (

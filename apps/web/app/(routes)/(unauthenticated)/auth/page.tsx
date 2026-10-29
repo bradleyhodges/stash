@@ -1,8 +1,10 @@
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
+
 import { SetupAccessGate } from "@/app/components/setup/access-gate";
 import { MeshGradient } from "@/app/components/setup/background/gradient";
 import { Grid01 } from "@/app/components/setup/background/grid";
+
 import { Greeting } from "./(components)/greeting";
 import { RandomQuote } from "./(components)/random-quote";
 import { LoginForm } from "./(components)/sign-in";
@@ -42,7 +44,7 @@ export const Page = () => {
                     </div>
                 </main>
 
-                <aside className="bg-primary-800 pointer-events-none relative hidden size-full items-center lg:grid lg:w-1/3 dark:bg-white/5">
+                <aside className="pointer-events-none relative hidden size-full items-center bg-primary-800 lg:grid lg:w-1/3 dark:bg-white/5">
                     <div className="z-1 flex size-full items-center justify-center">
                         <div className="absolute inset-0 top-0 right-0 bottom-0 left-0 -z-5 size-full">
                             <MeshGradient className="bg-white" />

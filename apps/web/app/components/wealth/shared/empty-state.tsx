@@ -15,13 +15,13 @@ export function EmptyState({
     return (
         <div
             className={cn(
-                "bg-kumo-tint/40 flex min-h-48 flex-col items-center justify-center gap-3 px-6 py-10 text-center",
+                "flex min-h-48 flex-col items-center justify-center gap-3 bg-kumo-tint/40 px-6 py-10 text-center",
                 className,
             )}
             {...props}
         >
             <h3 className="font-medium">{title}</h3>
-            <p className="text-kumo-subtle max-w-md text-sm leading-6">
+            <p className="max-w-md text-sm leading-6 text-kumo-subtle">
                 {description}
             </p>
             {action}

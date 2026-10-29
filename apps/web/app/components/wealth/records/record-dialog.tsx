@@ -2,6 +2,7 @@
 
 import type { RecordDetail } from "@repo/database/records/types";
 import { useRouter } from "next/navigation";
+
 import { EmploymentForm } from "../../income/employment/employment-form";
 import { RentalForm } from "../../income/rental/rental-form";
 import { AccountNicknameDialog } from "../accounts/nickname-dialog";

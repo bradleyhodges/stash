@@ -8,6 +8,7 @@ import {
     useMemo,
     useState,
 } from "react";
+
 import { TIME_ZONE_COOKIE } from "../../lib/time/cookie";
 import {
     CANONICAL_ZONE,
@@ -18,7 +19,7 @@ import {
 
 const COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
-export type TimeZoneContextValue = {
+export interface TimeZoneContextValue {
     /** Zone the reader's device reports. */
     viewerZone: string;
     /** Zone the reader has chosen on their account, when they have chosen one. */
@@ -28,7 +29,7 @@ export type TimeZoneContextValue = {
     locale: string;
     /** Whether `viewerZone` has been confirmed against the device yet. */
     resolved: boolean;
-};
+}
 
 /**
  * Timestamps render correctly with no provider mounted. Falling back to the
@@ -56,6 +57,7 @@ export const getTimeZoneOffset = (timeZone: string) => {
     if (!offsetPart) return "Z";
 
     const offset = offsetPart.value.replace("GMT", "");
+
     return offset || "Z";
 };
 
@@ -98,14 +100,14 @@ const persistZone = (zone: string) => {
     });
 };
 
-export type TimeZoneProviderProps = {
+export interface TimeZoneProviderProps {
     children: ReactNode;
     /** Zone hint read from the cookie on the server. */
     initialZone?: string | null;
     accountZone?: string | null;
     canonicalZone?: string;
     locale?: string;
-};
+}
 
 /**
  * Resolves the zone every timestamp on the page renders in.

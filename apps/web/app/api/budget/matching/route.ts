@@ -7,6 +7,7 @@ import {
     publicMatchingState,
 } from "@repo/database/records/wire/budget";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import { billMatchingCommandSchema } from "@/lib/wealth/budget-schemas";
 import {
@@ -26,6 +27,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("budget_matching", error);
+
     return NextResponse.json(
         {
             error: "Bill matching is temporarily unavailable. Retry using the same request.",
@@ -64,6 +66,7 @@ export async function POST(request: NextRequest) {
         );
         if (!parsed.success)
             throw new DomainError("Check the bill matching conditions", 400);
+
         return NextResponse.json(
             publicMatchingResult(
                 await writeBillMatching(

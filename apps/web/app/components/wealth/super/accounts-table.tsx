@@ -1,7 +1,9 @@
 import { recordHref } from "@repo/database/records/links";
 import type { ReactNode } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { AccountLabel } from "../shared/account-label";
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
@@ -46,11 +48,11 @@ export function SuperAccountsTable({
                                 <TextLink
                                     href={recordHref("super", account.id)}
                                     prefetch={false}
-                                    className="text-foreground wrap-break-word"
+                                    className="wrap-break-word text-foreground"
                                 >
                                     <AccountLabel name={account.name} />
                                 </TextLink>
-                                <p className="text-kumo-subtle mt-1 text-xs">
+                                <p className="mt-1 text-xs text-kumo-subtle">
                                     {account.currency}
                                 </p>
                             </div>

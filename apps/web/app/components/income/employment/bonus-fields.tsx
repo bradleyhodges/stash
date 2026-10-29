@@ -11,7 +11,9 @@ import {
 } from "framer-motion";
 import * as m from "framer-motion/m";
 import { useId, useState } from "react";
+
 import type { Employment } from "@/lib/income/types";
+
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
@@ -64,7 +66,7 @@ export function BonusFields({ employment }: { employment?: Employment }) {
                     name="paysBonuses"
                     defaultChecked={paysBonuses}
                     onCheckedChange={(checked) =>
-                        handlePaysBonusesChange(checked as boolean)
+                        handlePaysBonusesChange(checked)
                     }
                 />
                 This employer pays bonuses

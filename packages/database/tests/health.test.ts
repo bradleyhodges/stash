@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { healthAuthorized } from "../health";
 
 test("readiness requires a configured secret and accepts bearer authentication", () => {

@@ -6,6 +6,7 @@ import {
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { TanstackProvider } from "@/app/providers/tanstack";
 
 let root: Root;
@@ -19,6 +20,7 @@ function CachedBalance({ name }: { name: string }) {
         queryFn: async () => "Loaded account balance",
         enabled: false,
     });
+
     return <output data-account={name}>{query.data ?? "Loading"}</output>;
 }
 
@@ -32,6 +34,7 @@ async function renderAccount(accountId: string) {
     });
     const client = clients.get(accountId);
     if (!client) throw new Error("Account cache was not mounted");
+
     return client;
 }
 
@@ -101,6 +104,7 @@ it("cancels old requests and ignores their late results after an account change"
         queryKey: ["income"],
         queryFn: ({ signal: requestSignal }) => {
             signal = requestSignal;
+
             return new Promise<string>((resolve) => {
                 resolveRequest = resolve;
             });
@@ -142,6 +146,7 @@ it("keeps active queries usable through Strict Mode effect replay", async () => 
             queryFn: async () => "Current account balance",
             staleTime: 30_000,
         });
+
         return <output>{query.data ?? "Loading"}</output>;
     }
 

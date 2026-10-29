@@ -1,15 +1,16 @@
 import type { init } from "@sentry/nextjs";
+
 import { keys } from "./keys";
 
 export type ObservabilityApp = "api" | "portal" | "www" | (string & {});
 
-export type ObservabilityOptions = {
+export interface ObservabilityOptions {
     app: ObservabilityApp;
     defaultTracesSampleRate?: number;
     defaultProfilesSampleRate?: number;
     defaultReplaysSessionSampleRate?: number;
     defaultReplaysOnErrorSampleRate?: number;
-};
+}
 
 const env = () => keys();
 const isServerRuntime = () => typeof window === "undefined";
@@ -41,14 +42,14 @@ const appRelease = (app: ObservabilityApp, explicit?: string) => {
     return detected ? `${app}@${detected}` : undefined;
 };
 
-type MutableSentryEvent = {
+interface MutableSentryEvent {
     contexts?: Record<string, unknown>;
     tags?: Record<string, unknown>;
-};
+}
 
-type SentryEventHint = {
+interface SentryEventHint {
     originalException?: unknown;
-};
+}
 type SentrySpan = Parameters<
     NonNullable<Parameters<typeof init>[0]["beforeSendSpan"]>
 >[0];

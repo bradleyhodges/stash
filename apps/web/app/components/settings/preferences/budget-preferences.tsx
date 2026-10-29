@@ -7,7 +7,9 @@ import {
 } from "@repo/database/budget/payday-options";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useState } from "react";
+
 import { useBudgetPlan, useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+
 import { ListSelectField } from "../../wealth/forms/select-field";
 import { LoadState } from "../../wealth/shared/load-state";
 import { ToggleRow } from "../shared/toggle-row";
@@ -88,11 +90,11 @@ export function BudgetPreferences() {
             />
             <p
                 role="status"
-                className="text-kumo-subtle flex min-h-5 flex-row items-center gap-1 text-sm"
+                className="flex min-h-5 flex-row items-center gap-1 text-sm text-kumo-subtle"
             >
                 {pending ? (
                     <>
-                        <Spinner className="text-kumo-subtle size-3" />
+                        <Spinner className="size-3 text-kumo-subtle" />
                         <span>Saving…</span>
                     </>
                 ) : saved ? (
@@ -102,7 +104,7 @@ export function BudgetPreferences() {
                 )}
             </p>
             {error && (
-                <p role="alert" className="text-destructive mt-2 text-sm">
+                <p role="alert" className="mt-2 text-sm text-destructive">
                     {error}
                 </p>
             )}

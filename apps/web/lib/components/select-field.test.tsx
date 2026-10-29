@@ -2,6 +2,7 @@ import type { SelectRootProps } from "@repo/design-system/components/select";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { ListSelectField } from "../../app/components/wealth/forms/select-field";
 
 type ChangeHandler = NonNullable<
@@ -15,11 +16,13 @@ vi.mock("@repo/design-system/components/select", async (importOriginal) => {
         await importOriginal<
             typeof import("@repo/design-system/components/select")
         >();
+
     return {
         ...actual,
         Select: (props: SelectRootProps<string | null>) => {
             if (props.name && props.onValueChange)
                 observed.handlers.set(props.name, props.onValueChange);
+
             return <actual.Select {...props} />;
         },
     };
@@ -49,6 +52,7 @@ function ChoiceForm({
     onChange: ChangeHandler;
 }) {
     const [value, setValue] = useState(choices[0]?.value ?? null);
+
     return (
         <form>
             <ListSelectField
@@ -87,6 +91,7 @@ async function choose(label: string) {
 function selected(name: string) {
     const form = container.querySelector("form");
     if (!form) throw new Error("Missing form");
+
     return new FormData(form).get(name);
 }
 

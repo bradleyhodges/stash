@@ -4,6 +4,7 @@ import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
+
 import ICantBelieveWeActuallyHaveToDoThisShit from "@/app/assets/img/reallybruh.png";
 import { CheckboxField } from "@/app/components/setup/form-fields/checkbox";
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
@@ -105,7 +106,7 @@ export const FinancialAdviceStep = () => {
                     </SetupSubHeading>
                 </div>
 
-                <div className="border-kumo-line bg-accent/20 relative rounded-xl border">
+                <div className="relative rounded-xl border border-kumo-line bg-accent/20">
                     <ScrollArea onScrollCapture={handleScroll} className="h-64">
                         <TermsContent />
                     </ScrollArea>

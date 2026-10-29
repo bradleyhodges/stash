@@ -30,7 +30,7 @@ export function HelpCalloutTrigger({
         <PopoverTrigger
             type="button"
             className={cn(
-                "text-kumo-subtle hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-primary relative -my-3.5 ml-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-[background-color,color] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2",
+                "relative -my-3.5 ml-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-kumo-subtle transition-[background-color,color] after:absolute after:-inset-2 after:content-[''] hover:bg-kumo-tint hover:text-kumo-default focus-visible:outline-2 focus-visible:outline-primary",
                 className,
             )}
             {...props}
@@ -90,7 +90,7 @@ export function HelpCalloutDescription({
     return (
         <PopoverDescription
             className={cn(
-                "text-kumo-subtle text-sm leading-4.5 tracking-normal",
+                "text-sm leading-4.5 tracking-normal text-kumo-subtle",
                 className,
             )}
             {...props}
@@ -107,7 +107,7 @@ export function HelpCalloutClose({
             render={<Button variant="ghost" size="icon" />}
             aria-label="Close explanation"
             className={cn(
-                "text-kumo-subtle -my-3.5 -mr-3.5 size-10 shrink-0 transition-colors hover:bg-red-50 hover:text-red-600",
+                "-my-3.5 -mr-3.5 size-10 shrink-0 text-kumo-subtle transition-colors hover:bg-red-50 hover:text-red-600",
                 className,
             )}
             {...props}

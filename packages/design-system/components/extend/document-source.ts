@@ -51,6 +51,7 @@ export function createDocumentSource(url: string | undefined) {
             });
         }
     };
+
     return {
         getSnapshot: (): DocumentSourceSnapshot => snapshot,
         getServerSnapshot: (): DocumentSourceSnapshot => initialSnapshot,
@@ -60,6 +61,7 @@ export function createDocumentSource(url: string | undefined) {
                 controller = new AbortController();
                 void load(controller);
             }
+
             return () => {
                 listeners.delete(listener);
                 if (listeners.size === 0) {

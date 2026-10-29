@@ -1,4 +1,5 @@
 import { wealthToday } from "@repo/database/wealth/reporting-date";
+
 import { dateLabel } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
 
@@ -30,5 +31,6 @@ export function metalPriceDateLabel(
             Date.parse(`${date}T00:00:00Z`)) /
             86_400_000,
     );
+
     return `Price from ${dateLabel(date)}${days > 1 ? ` · ${days} days old` : ""}`;
 }

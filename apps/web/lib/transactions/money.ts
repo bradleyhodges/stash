@@ -17,5 +17,6 @@ export function fromMinorUnits(
         style: "currency",
         currency: currency.toUpperCase(),
     }).resolvedOptions().maximumFractionDigits;
+
     return amount / 10 ** (digits ?? 2);
 }

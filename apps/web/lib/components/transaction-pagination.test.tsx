@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { TransactionPagination } from "../../app/components/wealth/transactions/pagination";
 
 let root: Root, container: HTMLDivElement;
@@ -21,6 +22,7 @@ const button = (name: string) => {
         `button[aria-label="${name}"]`,
     );
     if (!found) throw new Error(`Missing ${name} button`);
+
     return found;
 };
 

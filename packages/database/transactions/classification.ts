@@ -18,6 +18,7 @@ export function applyRules(
                         ? transaction.amount > 0
                         : transaction.amount < 0))),
     );
+
     return rule
         ? {
               ...transaction,

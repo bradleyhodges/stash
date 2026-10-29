@@ -120,6 +120,7 @@ export function projectPayrollYear(input: PayrollProjectionInput) {
         input.actualPostTaxDeductions +
             dates.length * input.futurePostTaxDeduction,
     );
+
     return {
         payDates: dates,
         remainingPays: dates.length,

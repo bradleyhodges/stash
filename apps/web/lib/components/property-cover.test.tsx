@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { AssetCard } from "../../app/components/wealth/assets/asset-card";
 import { PropertyCoverDialog } from "../../app/components/wealth/assets/property-cover-dialog";
 import { PROPERTY_PHOTO_MAX_BYTES } from "../wealth/property-cover";
@@ -65,6 +66,7 @@ function button(label: string) {
         (b) => b.textContent?.trim() === label,
     );
     if (!found) throw new Error(`Missing button ${label}`);
+
     return found;
 }
 async function open(value = asset) {

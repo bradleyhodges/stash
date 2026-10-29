@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
+
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+
 import type { DatabaseClient } from "../drizzle/client";
 export type FixtureRow = Record<string, unknown>;
 export interface NativeCall {
@@ -210,6 +212,7 @@ export async function nativeTableFixture(
             return Object.assign(Promise.reject(new Error("database_XX000")), {
                 cancel: () => {},
             });
+
         return client.unsafe(
             statement.replace(/(?:"stash"|stash)\./g, "pg_temp."),
             params as never[],
@@ -222,5 +225,6 @@ export async function nativeTableFixture(
             { unsafe },
         ) as typeof client,
     }) as DatabaseClient;
+
     return { db, calls };
 }

@@ -7,7 +7,9 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import type { ReactNode } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
 import type { LotsScenarioState } from "./use-scenario";
 
@@ -20,6 +22,7 @@ export function MatchedLots({
 }) {
     const { calculation } = state;
     if (!calculation?.result) return null;
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>

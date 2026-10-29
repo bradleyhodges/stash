@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+
 import { LoadState } from "../shared/load-state";
 import { AccountsGlance } from "./accounts-glance";
 import { BalanceBreakdown } from "./balance-breakdown";
@@ -27,6 +28,7 @@ export function OverviewContent({
         return (
             <LoadState error={query.error} retry={() => void query.refetch()} />
         );
+
     return (
         <>
             {query.error && (
@@ -55,7 +57,7 @@ export function OverviewContent({
                 title={accountsTitle}
                 actions={accountsAction}
             />
-            <p className="text-kumo-subtle text-sm leading-5">
+            <p className="text-sm leading-5 text-kumo-subtle">
                 Figures use the latest saved values. A refreshed page reads the
                 cache; bank synchronisation runs separately.
             </p>

@@ -10,8 +10,10 @@ import {
 } from "@repo/design-system/components/table";
 import { IconChevronDown } from "@tabler/icons-react";
 import { useId, useState } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { Snapshot } from "@/lib/wealth/types";
+
 import { SnapshotBreakdown } from "./snapshot-breakdown";
 
 function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
@@ -54,7 +56,7 @@ function SnapshotRow({ snapshot }: { snapshot: Snapshot }) {
                         )}
                     </p>
                     {qualification && (
-                        <p className="text-kumo-subtle mt-1 max-w-64 text-xs">
+                        <p className="mt-1 max-w-64 text-xs text-kumo-subtle">
                             {qualification}
                         </p>
                     )}
@@ -150,7 +152,7 @@ function SnapshotCaptureLabel({
     return (
         <TableCell className="align-top whitespace-normal">
             <p>{dateLabel(snapshot.date)}</p>
-            <p className="text-kumo-subtle mt-1 text-xs">
+            <p className="mt-1 text-xs text-kumo-subtle">
                 {monthly
                     ? "Monthly snapshot"
                     : snapshot.captureKind === "daily"
@@ -164,7 +166,7 @@ function SnapshotCaptureLabel({
                     aria-controls={detailsId}
                     aria-label={`${expanded ? "Hide" : "View"} monthly breakdown for ${dateLabel(snapshot.date)}`}
                     onClick={onToggle}
-                    className="text-kumo-link focus-visible:outline-primary mt-1 flex min-h-10 items-center gap-1 rounded text-left text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2"
+                    className="mt-1 flex min-h-10 items-center gap-1 rounded text-left text-xs font-medium text-kumo-link underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                 >
                     {expanded ? "Hide breakdown" : "View breakdown"}
                     <IconChevronDown
@@ -174,7 +176,7 @@ function SnapshotCaptureLabel({
                 </button>
             )}
             {monthly && !hasDetails && (
-                <p className="text-kumo-subtle mt-1 text-xs">
+                <p className="mt-1 text-xs text-kumo-subtle">
                     Breakdown not available
                 </p>
             )}

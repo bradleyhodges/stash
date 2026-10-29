@@ -27,6 +27,7 @@ export function wireSchema<T>(
                 code: "custom",
                 message: "Use a valid prefixed record ID",
             });
+
             return z.NEVER;
         }
         const parsed = schema.safeParse(decoded);
@@ -37,8 +38,10 @@ export function wireSchema<T>(
                     path: issue.path,
                     message: issue.message,
                 });
+
             return z.NEVER;
         }
+
         return encode(parsed.data);
     });
 }

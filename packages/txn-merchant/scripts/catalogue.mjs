@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
+
 import sharp from "sharp";
 import { parseDocument } from "yaml";
+
 import { createMatcher } from "../matcher.ts";
 import { ruleDocumentSchema, ruleSchema } from "../schema.ts";
 
@@ -18,6 +20,7 @@ export function parseRule(id, source) {
     if (document.errors.length || document.warnings.length)
         throw new Error(`Invalid YAML: ${id}`);
     const data = ruleDocumentSchema.parse(document.toJS({ maxAliasCount: 0 }));
+
     return ruleSchema.parse({ ...data, id });
 }
 
@@ -25,6 +28,7 @@ async function boundedFile(path, limit) {
     const stat = await lstat(path);
     if (!stat.isFile() || stat.size > limit)
         throw new Error(`Invalid or oversized file: ${path}`);
+
     return readFile(path);
 }
 
@@ -113,5 +117,6 @@ export async function loadCatalogue(root) {
             }),
         )
         .digest("hex");
+
     return { release, version, rules, icons };
 }

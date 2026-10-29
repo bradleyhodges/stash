@@ -1,4 +1,5 @@
 import type { IncomeState } from "@/lib/income/types";
+
 import { EmptyState } from "../../wealth/shared/empty-state";
 import { Section, SectionContent } from "../../wealth/shared/section";
 import { EmploymentForm } from "./employment-form";
@@ -20,7 +21,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                     {state.employments.length ? (
                         <div
                             data-slot="table"
-                            className="bg-kumo-tint/50 m-0! w-full rounded-lg [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                            className="m-0! w-full rounded-lg bg-kumo-tint/50 [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                             style={
                                 {
                                     "--cols-wide":
@@ -30,7 +31,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                                 } as React.CSSProperties
                             }
                         >
-                            <div className="text-kumo-subtle m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold xl:gap-6">
+                            <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold text-kumo-subtle xl:gap-6">
                                 <span>Employer</span>
                                 <span>Status</span>
                                 <span>Pay cycle</span>
@@ -41,7 +42,7 @@ export function EmploymentSection({ state }: { state: IncomeState }) {
                                 </span>
                             </div>
 
-                            <div className="border-kumo-line bg-kumo-base w-full rounded-lg border">
+                            <div className="w-full rounded-lg border border-kumo-line bg-kumo-base">
                                 {state.employments.map((row) => (
                                     <EmploymentRow
                                         key={`employment-${row.id}`}

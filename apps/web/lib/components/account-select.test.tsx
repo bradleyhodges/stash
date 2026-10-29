@@ -5,6 +5,7 @@ import {
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { AccountSelectField } from "../../app/components/wealth/forms/account-select-field";
 
 vi.mock("@/app/context/instance-config", () => ({
@@ -33,6 +34,7 @@ afterEach(async () => {
 
 function AccountForm() {
     const [value, setValue] = useState("everyday");
+
     return (
         <form>
             <AccountSelectField
@@ -56,6 +58,7 @@ function trigger() {
     const element =
         container.querySelector<HTMLButtonElement>("[role=combobox]");
     if (!element) throw new Error("Account selector missing");
+
     return element;
 }
 function option(label: string) {
@@ -63,11 +66,13 @@ function option(label: string) {
         ...document.querySelectorAll<HTMLElement>("[role=option]"),
     ].find((item) => item.textContent === label);
     if (!element) throw new Error(`Account choice missing: ${label}`);
+
     return element;
 }
 function selectedId() {
     const form = container.querySelector("form");
     if (!form) throw new Error("Account form missing");
+
     return new FormData(form).get("accountId");
 }
 

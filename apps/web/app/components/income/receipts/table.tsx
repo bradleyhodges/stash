@@ -5,8 +5,10 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+
 import { receiptKey } from "@/lib/income/receipt-view";
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
+
 import { ReceiptRow } from "./receipt-row";
 export function ReceiptsTable({
     rows,

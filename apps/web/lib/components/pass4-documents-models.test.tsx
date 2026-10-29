@@ -15,6 +15,7 @@ vi.mock(
             openDocumentUrl: () => ({
                 toPromise: async () => {
                     engine.opens();
+
                     return {
                         pageCount: 1,
                         pages: [
@@ -26,6 +27,7 @@ vi.mock(
             renderThumbnail: () => ({
                 toPromise: async () => {
                     engine.renders();
+
                     return new Blob(["pixel"], { type: "image/png" });
                 },
             }),

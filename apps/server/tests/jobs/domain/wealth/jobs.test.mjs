@@ -12,8 +12,9 @@ const snapshotUrl = new URL(
     "../../../../../../packages/database/wealth/snapshots.ts",
     import.meta.url,
 );
-const { wealthToday } =
-    await import("../../../../../../packages/database/wealth/reporting-date.ts");
+const { wealthToday } = await import(
+    "../../../../../../packages/database/wealth/reporting-date.ts"
+);
 
 mock.module(transactionUrl, {
     exports: {
@@ -75,8 +76,9 @@ mock.module(snapshotUrl, {
     },
 });
 
-const { captureDailySnapshots } =
-    await import("../../../../../../packages/database/wealth/jobs.ts");
+const { captureDailySnapshots } = await import(
+    "../../../../../../packages/database/wealth/jobs.ts"
+);
 after(() => mock.reset());
 afterEach(() => mock.timers.reset());
 

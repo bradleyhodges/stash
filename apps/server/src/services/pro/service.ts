@@ -14,8 +14,8 @@ import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import { createRemoteBackupTransport, type RemoteOptions } from "./remote.js";
 import {
-    createProStateStore,
     type Credentials,
+    createProStateStore,
     digest,
     newCredentials,
     type ProIssue,

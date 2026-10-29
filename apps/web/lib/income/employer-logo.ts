@@ -1,4 +1,5 @@
 import "server-only";
+
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import {
@@ -54,6 +55,7 @@ export async function employerLogo(user: string, employerId: string) {
         `,
             timeout(),
         );
+
         return logo
             ? { ...logo, content: `\\x${logo.content.toString("hex")}` }
             : null;

@@ -16,8 +16,9 @@ process.loadEnvFile(
     fileURLToPath(new URL("../../../packages/database/.env", import.meta.url)),
 );
 const { getInstanceConfig } = await import("@repo/database/instance-config");
-const { configuredFetch, closeConfiguredNetwork } =
-    await import("@repo/network");
+const { configuredFetch, closeConfiguredNetwork } = await import(
+    "@repo/network"
+);
 const instance = await getInstanceConfig();
 const rounds = Number(
     process.argv.find((arg) => arg.startsWith("--rounds="))?.split("=")[1] ?? 1,

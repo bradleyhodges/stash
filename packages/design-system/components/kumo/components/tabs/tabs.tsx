@@ -8,6 +8,7 @@ import {
     useRef,
     useState,
 } from "react";
+
 import { cn } from "../../utils/cn";
 
 type KumoTabsVariant = "segmented" | "underline";
@@ -39,7 +40,7 @@ export interface KumoTabsVariantsProps {
 }
 
 /** Configuration for a single tab within the Tabs component. */
-export type TabsItem = {
+export interface TabsItem {
     /** Unique identifier for the tab, used as the controlled value. */
     value: string;
     /** Display content for the tab trigger. */
@@ -51,7 +52,7 @@ export type TabsItem = {
      * When using a function, it receives the props to spread on the element and the tab's state.
      */
     render?: TabsTab.Props["render"];
-};
+}
 
 /**
  * Tabs component props.
@@ -186,6 +187,7 @@ export function Tabs({
                                         instance: HTMLDivElement | null,
                                     ) => void
                                 )(node);
+
                                 return;
                             }
 
@@ -231,13 +233,14 @@ function tabListClassName(
     const isSegmented = variant === "segmented";
     const isUnderline = variant === "underline";
     const isSm = size === "sm";
+
     return cn(
         "relative flex min-w-0 shrink items-stretch",
         isSegmented &&
-            "kumo-tabs-list overflow-x-auto rounded-lg bg-kumo-recessed px-0.5 ring ring-kumo-hairline/70 [--scroll-fade-width:3rem]",
+            "kumo-tabs-list bg-kumo-recessed ring-kumo-hairline/70 overflow-x-auto rounded-lg px-0.5 ring [--scroll-fade-width:3rem]",
         isSegmented && (isSm ? "h-6.5 rounded-md" : "h-9"),
         isOverflowing && "cursor-grab active:cursor-grabbing",
-        isUnderline && "gap-4 border-kumo-hairline border-b pb-2",
+        isUnderline && "border-kumo-hairline gap-4 border-b pb-2",
         isUnderline && (isSm ? "h-6.5" : "h-7.5"),
         className,
     );
@@ -258,6 +261,7 @@ function TabTrigger({
     const isSegmented = variant === "segmented";
     const isUnderline = variant === "underline";
     const isSm = size === "sm";
+
     return (
         <TabsPrimitive.Tab
             value={tab.value}

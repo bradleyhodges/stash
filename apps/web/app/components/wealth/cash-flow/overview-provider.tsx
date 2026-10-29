@@ -5,6 +5,7 @@ import {
     currentFlowMonth,
 } from "@repo/database/transactions/cash-flow";
 import { createContext, type ReactNode, useContext, useState } from "react";
+
 import { useCashFlow } from "@/lib/transactions/client";
 
 interface OverviewFlowContext {
@@ -28,6 +29,7 @@ export function OverviewFlowProvider({ children }: { children: ReactNode }) {
               ? { from: addFlowDays(current.to, -89), to: current.to }
               : current;
     const query = useCashFlow({ ...dates, account: "", search: "" });
+
     return (
         <OverviewFlow.Provider value={{ period, setPeriod, dates, query }}>
             {children}
@@ -41,5 +43,6 @@ export function useOverviewFlow() {
         throw new Error(
             "Cash-flow components must be used within OverviewFlowProvider",
         );
+
     return context;
 }

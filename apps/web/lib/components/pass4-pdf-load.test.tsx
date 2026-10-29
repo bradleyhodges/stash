@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 function deferred<T>() {
     let success: ((value: T) => void) | undefined;
     let failure: (() => void) | undefined;
+
     return {
         wait: vi.fn((onSuccess: (value: T) => void, onError: () => void) => {
             success = onSuccess;
@@ -20,10 +21,10 @@ function deferred<T>() {
     };
 }
 
-type OpenResponse = {
+interface OpenResponse {
     documentId: string;
     task: ReturnType<typeof deferred<{ pageCount: number }>>;
-};
+}
 
 function fixture(previous: string[] = [], numberOfLoads = 1) {
     const documents = new Set(previous);
@@ -37,11 +38,13 @@ function fixture(previous: string[] = [], numberOfLoads = 1) {
             (_options: { url: string; mode: "full-fetch" | "auto" }) => {
                 const open = opens[nextLoad++];
                 if (!open) throw new Error("Unexpected document open");
+
                 return open;
             },
         ),
         closeDocument: vi.fn((id: string) => {
             documents.delete(id);
+
             return {
                 wait: (
                     success: (value: undefined) => void,
@@ -56,6 +59,7 @@ function fixture(previous: string[] = [], numberOfLoads = 1) {
         const open = opens[index];
         if (!open) throw new Error("Missing document open");
         open.resolve({ documentId: id, task });
+
         return task;
     }
     const loaded = vi.fn<(count: number) => void>();
@@ -67,6 +71,7 @@ function fixture(previous: string[] = [], numberOfLoads = 1) {
             onLoaded: loaded,
             onError: error,
         });
+
     return { manager, opens, respond, documents, loaded, error, start };
 }
 

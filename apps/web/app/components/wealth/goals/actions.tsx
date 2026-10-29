@@ -2,13 +2,16 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Goal } from "@/lib/wealth/types";
+
 import { EntryDialog } from "../forms/entry-dialog";
 import { GoalDialog } from "./dialog";
 
 export function GoalActions({ goal }: { goal: Goal }) {
     const save = useWealthCommand();
+
     return (
         <>
             <GoalDialog goal={goal} />

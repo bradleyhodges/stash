@@ -48,8 +48,9 @@ export function createSetupService(options: Options) {
         available,
         async status() {
             if (!(await available())) return { configured: true as const };
-            const { getInstanceConfig } =
-                await import("@repo/database/instance-config");
+            const { getInstanceConfig } = await import(
+                "@repo/database/instance-config"
+            );
             const config = await getInstanceConfig();
 
             return {

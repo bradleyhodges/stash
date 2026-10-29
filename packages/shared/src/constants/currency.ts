@@ -1,4 +1,5 @@
 import { codes } from "currency-codes-ts";
+
 import type { CurrencyCode } from "../types/currency";
 
 export const CURRENCIES = codes();

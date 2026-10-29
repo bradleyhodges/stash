@@ -10,6 +10,7 @@ import {
     isPrerelease,
     parseVersion,
 } from "@repo/shared/release-version";
+
 import { releaseNotesFiles } from "../../../release-notes";
 
 const files = releaseNotesFiles;
@@ -27,6 +28,7 @@ export function parseReleaseNotes(
             console.error(`Invalid release notes file ${path}:`, result.error);
         }
     }
+
     return notes.sort((a, b) => compareVersions(b.version, a.version));
 }
 
@@ -42,11 +44,13 @@ export interface WhatsNewSections {
 function sameMinor(a: string, b: string): boolean {
     const pa = parseVersion(a);
     const pb = parseVersion(b);
+
     return pa.major === pb.major && pa.minor === pb.minor;
 }
 
 function minorOf(version: string): string {
     const parsed = parseVersion(version);
+
     return `${parsed.major}.${parsed.minor}.0`;
 }
 
@@ -59,6 +63,7 @@ function baseFileOf(
     running: string,
 ): ReleaseNotesFile[] {
     const base = getBaseVersion(running);
+
     return notes.filter((n) => n.version === base);
 }
 
@@ -79,6 +84,7 @@ export function selectAutoOpen(
         )
             return null;
         const lead = baseFileOf(notes, running);
+
         return lead.length > 0
             ? { lead, patches: [], since: null, earlier: [] }
             : null;
@@ -105,6 +111,7 @@ export function selectAutoOpen(
             upToRunning(n.version) &&
             newerThanSeen(n.version),
     );
+
     return {
         lead,
         patches,
@@ -142,6 +149,7 @@ export function selectReopen(
     const patches = notes.filter(
         (n) => isStablePatch(n.version) && inRunningMinor(n.version),
     );
+
     return {
         lead,
         patches,

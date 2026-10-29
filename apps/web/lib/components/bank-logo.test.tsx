@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { BankLogo } from "../../app/components/wealth/shared/bank-logo";
 
 vi.mock("@/app/context/instance-config", () => ({
@@ -68,6 +69,7 @@ function image() {
     if (!element) {
         throw new Error("Missing bank logo image");
     }
+
     return element;
 }
 

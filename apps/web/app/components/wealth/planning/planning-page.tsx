@@ -3,6 +3,7 @@ import {
     IconChartLine,
     IconCreditCard,
 } from "@tabler/icons-react";
+
 import { UrlTabs } from "../shared/url-tabs";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { Workspace } from "../shared/workspace";

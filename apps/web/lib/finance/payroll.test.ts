@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
     estimatePayroll,
     INITIAL_PAYROLL_INPUT,

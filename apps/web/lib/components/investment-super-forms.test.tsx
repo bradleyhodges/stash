@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { DividendDialog } from "../../app/components/wealth/investments/dividend-dialog";
 import { unitPrice } from "../../app/components/wealth/investments/format";
 import { HoldingActions } from "../../app/components/wealth/investments/holding-actions";
@@ -69,6 +70,7 @@ afterEach(async () => {
 function element<T extends HTMLElement>(selector: string) {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 async function enter(name: string, value: string) {

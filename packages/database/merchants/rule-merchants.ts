@@ -1,5 +1,7 @@
 import "server-only";
+
 import type { Rule } from "@repo/txn-merchant";
+
 import type { Transaction } from "../transaction";
 import type { MerchantCatalogue } from "./rules";
 
@@ -54,6 +56,7 @@ export async function persistRuleMerchants(
             catalogue_version: catalogue.version,
             icon_source: icon ? "catalogue" : null,
         };
+
         return [
             {
                 id: merchant.id,
@@ -105,5 +108,6 @@ export async function persistRuleMerchants(
         select id,'logo',case when needs_logo then 'pending' else 'idle' end,case when needs_logo then now() else 'infinity'::timestamptz end,case when needs_logo then null else now() end
         from jsonb_to_recordset(${sql.json(updates.map(({ id, needs_logo }) => ({ id, needs_logo })))}) as v(id text,needs_logo boolean)
         on conflict(merchant_id) do update set stage='logo',state=excluded.state,available_at=excluded.available_at,attempts=0,research_attempt=0,owner=null,lease_until=null,last_error=null,last_completed_at=excluded.last_completed_at,updated_at=now()`;
+
     return ids;
 }

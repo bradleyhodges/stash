@@ -2,10 +2,12 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { type ReactNode, useState } from "react";
+
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
 import { useWealth } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import { goalProgress } from "@/lib/wealth/presentation";
+
 import { today } from "../forms/values";
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { Metrics } from "../shared/metrics";
@@ -35,6 +37,7 @@ export function GoalsController({
         (goal) => goalProgress(goal, asOf).status === "complete",
     ).length;
     const partial = data.pagination.goals.total > goals.length;
+
     return (
         <>
             <RefreshNotice
@@ -67,7 +70,7 @@ export function GoalsController({
                                 : "Retry budget plan"}
                         </Button>
                     )}
-                    <p className="text-kumo-subtle text-sm leading-6">
+                    <p className="text-sm leading-6 text-kumo-subtle">
                         {!plan.error &&
                         plan.data?.monthlyUnallocated !== null &&
                         (plan.data?.monthlyUnallocated ?? 0) < 0

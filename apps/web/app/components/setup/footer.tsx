@@ -6,6 +6,7 @@ import { IconArrowRight } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRef } from "react";
 import { type UseFormTrigger, useFormContext } from "react-hook-form";
+
 import {
     nextSetupPosition,
     previousSetupPosition,
@@ -13,6 +14,7 @@ import {
 } from "@/app/components/setup/step-config";
 import type { FormSchema } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
+
 import { SetupStepper } from "./stepper";
 
 export const SetupFooter = () => {
@@ -58,7 +60,7 @@ export const SetupFooter = () => {
                         borderTopStyle: "solid",
                         borderTopWidth: "1px",
                     }}
-                    className="border-kumo-line flex h-21.25! w-full shrink-0 origin-center flex-row items-center justify-between gap-3 border-t p-6"
+                    className="flex h-21.25! w-full shrink-0 origin-center flex-row items-center justify-between gap-3 border-t border-kumo-line p-6"
                 >
                     <PreviousStepButton
                         className="self-start"
@@ -125,6 +127,7 @@ export const NextStepButton = ({
                     .then((isValid) => {
                         if (!isValid) {
                             recordValidationAttempt();
+
                             return;
                         }
 

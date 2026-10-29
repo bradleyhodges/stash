@@ -1,5 +1,6 @@
-import { queryDtoPage, sql } from "../drizzle/query";
 import "server-only";
+
+import { queryDtoPage, sql } from "../drizzle/query";
 import type {
     EmploymentRow,
     RentalRow,
@@ -102,5 +103,6 @@ export async function ownedRecord<T extends OwnedTable>(
         throw error;
     }
     if (!row || ("deleted_at" in row && row.deleted_at)) unavailable();
-    return row as OwnedRecords[T];
+
+    return row;
 }

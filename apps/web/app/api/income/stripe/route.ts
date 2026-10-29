@@ -26,6 +26,7 @@ import {
 import { configuredFetch } from "@repo/network";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest) {
                     fromPublicId("connection", command.connectionId),
                 );
         }
+
         return NextResponse.json({ success: true }, { headers });
     } catch (error) {
         if (error instanceof WealthAccessError || error instanceof DomainError)
@@ -162,6 +164,7 @@ export async function POST(request: NextRequest) {
                 },
             );
         reportWealthFailure("stripe_request", error);
+
         return NextResponse.json(
             {
                 error: "Unable to access the saved Stripe connection. Check the encryption configuration or replace its key",

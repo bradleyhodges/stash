@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import type { OtherAsset, WealthState } from "@/lib/wealth/types";
+
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
@@ -29,7 +31,7 @@ export function AssetsTable({
                 {rows.length ? (
                     <div
                         data-slot="table"
-                        className="bg-kumo-tint/50 m-0! w-full rounded-lg [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+                        className="m-0! w-full rounded-lg bg-kumo-tint/50 [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
                         style={
                             {
                                 "--cols-wide":
@@ -39,7 +41,7 @@ export function AssetsTable({
                             } as React.CSSProperties
                         }
                     >
-                        <div className="text-kumo-subtle m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold xl:gap-6">
+                        <div className="m-px grid w-full grid-cols-(--cols) items-center gap-2 px-4 py-2.5 text-base font-semibold text-kumo-subtle xl:gap-6">
                             <span>Name</span>
                             <span>Type</span>
                             <span className="hidden xl:block">
@@ -54,7 +56,7 @@ export function AssetsTable({
                             </span>
                         </div>
 
-                        <div className="border-kumo-line bg-kumo-base w-full rounded-lg border">
+                        <div className="w-full rounded-lg border border-kumo-line bg-kumo-base">
                             {rows.map((asset) => (
                                 <AssetsRow
                                     key={asset.id}

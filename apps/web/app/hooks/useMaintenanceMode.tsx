@@ -12,6 +12,7 @@ import {
     useRef,
     useState,
 } from "react";
+
 import { BASE_PATH } from "@/lib/basePath";
 
 type InitStep = "migrations" | "timescale" | "services";
@@ -75,6 +76,7 @@ async function probeHealth(): Promise<HealthResponse> {
     }
     if (!res.headers.get("content-type")?.includes("application/json"))
         throw new Error("Invalid health response");
+
     return (await res.json()) as HealthResponse;
 }
 
@@ -100,6 +102,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
             // A failed probe does not prove the application APIs are offline.
             // Keep their own failure handling usable while reporting probe failures.
             setFailures((n) => n + 1);
+
             return;
         }
 
@@ -119,6 +122,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
         if (sawRestoreRef.current && !inMaintenance) {
             sawRestoreRef.current = false;
             window.location.reload();
+
             return;
         }
 
@@ -145,6 +149,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
             },
             pollFast ? FAST_POLL_MS : NORMAL_POLL_MS,
         );
+
         return () => clearInterval(interval);
     }, [pollFast, checkHealth]);
 
@@ -153,6 +158,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
             if (document.visibilityState === "visible") void checkHealth();
         };
         document.addEventListener("visibilitychange", onVisible);
+
         return () =>
             document.removeEventListener("visibilitychange", onVisible);
     }, [checkHealth]);
@@ -165,6 +171,7 @@ export function MaintenanceProvider({ children }: { children: ReactNode }) {
             void checkHealth();
         };
         globalThis.addEventListener(MAINTENANCE_EVENT, handler);
+
         return () => globalThis.removeEventListener(MAINTENANCE_EVENT, handler);
     }, [checkHealth]);
 

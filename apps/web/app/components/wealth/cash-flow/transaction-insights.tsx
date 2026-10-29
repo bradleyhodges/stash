@@ -6,7 +6,9 @@ import {
 } from "@repo/database/transactions/cash-flow";
 import { IconBomb } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { useCashFlow } from "@/lib/transactions/client";
+
 import { EmptyState } from "../shared/empty-state";
 import { Section, SectionContent } from "../shared/section";
 import styles from "./cash-flow.module.css";
@@ -28,7 +30,7 @@ export function TransactionInsights({
 
     if (!cashFlowFilters.safeParse(filters).success)
         return (
-            <p className="border-kumo-line/60 bg-accent/30 text-kumo-subtle flex items-center justify-center rounded-xl border px-8 py-12 text-sm">
+            <p className="flex items-center justify-center rounded-xl border border-kumo-line/60 bg-accent/30 px-8 py-12 text-sm text-kumo-subtle">
                 <div className="flex flex-col items-center justify-center gap-1.5">
                     <IconBomb stroke={2} className="size-7 opacity-50" />
                     <p className="text-[14px] font-semibold">

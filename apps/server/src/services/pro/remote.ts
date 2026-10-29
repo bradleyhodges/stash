@@ -16,9 +16,9 @@ import type { InstanceAuth } from "./contracts.js";
 import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, safeError } from "./errors.js";
 import {
+    type RemoteStatus,
     remoteId,
     remoteReserveRequest,
-    type RemoteStatus,
 } from "./remote-contracts.js";
 import {
     downloadArchive,

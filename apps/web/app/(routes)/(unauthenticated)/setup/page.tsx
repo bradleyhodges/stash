@@ -3,9 +3,11 @@ import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import Image from "next/image";
+
 import { SetupBackground } from "@/app/components/setup/background";
 import { SetupFooter } from "@/app/components/setup/footer";
 import { SetupSteps } from "@/app/components/setup/steps";
+
 import { SetupForm } from "./form";
 
 export const metadata: Metadata = createMetadata({

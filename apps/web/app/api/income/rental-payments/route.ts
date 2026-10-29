@@ -8,6 +8,7 @@ import { publicIncomeSource } from "@repo/database/records/wire/income";
 import { preference } from "@repo/notifications/store";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
 
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest) {
             timezone: settings.config.timezone,
             signal,
         });
+
         return NextResponse.json(
             {
                 timezone: settings.config.timezone,
@@ -63,6 +65,7 @@ export async function GET(request: NextRequest) {
                 { status: error.status, headers },
             );
         reportWealthFailure("rental_payment_status", error);
+
         return NextResponse.json(
             {
                 error: "Rent payment status is temporarily unavailable. Try again shortly.",

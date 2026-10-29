@@ -1,4 +1,5 @@
 import "server-only";
+
 import { queryDtoPage, sql } from "../drizzle/query";
 import { DomainError, queryData } from "../query";
 import type { DatabaseClient } from "../server";
@@ -83,11 +84,11 @@ export function incomeEmployersQuery(
     );
 }
 
-type PageResult<T> = {
+interface PageResult<T> {
     data: T[] | null;
     error: { code: string } | null;
     count: number | null;
-};
+}
 
 /** Fetch only the requested page, retaining the previous bounded-view failure contract. */
 export async function incomePage<T>(
@@ -108,6 +109,7 @@ export async function incomePage<T>(
             "Too many records for this view. Narrow the date range or archive old records",
             422,
         );
+
     return {
         rows,
         pagination: {
@@ -134,6 +136,7 @@ export async function incomeReferences<T>(
             ...(queryData(await fetch(selected.slice(offset, offset + 50))) ??
                 []),
         );
+
     return rows;
 }
 

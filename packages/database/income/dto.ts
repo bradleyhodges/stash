@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import { recordHref, recordLink } from "../records/links";
 import { accountDisplayName } from "../wealth/account-name";
@@ -32,6 +33,7 @@ export function employmentDto(
     employers: Employer[],
 ): Employment {
     const employer = employers.find((e) => e.id === r.employer) ?? null;
+
     return {
         id: r.id,
         href: recordHref("employment", r.id),
@@ -115,6 +117,7 @@ export function ruleDto(
               )
             : [];
     const connection = connections.length === 1 ? connections[0] : undefined;
+
     return {
         id: r.id,
         links: {

@@ -3,6 +3,7 @@ import type { ServerResponse } from "node:http";
 import { type Agent, get } from "node:https";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { createNetworkClient } from "../client";
 import { dnsFixture, httpFixture, settings } from "./fixtures";
 
@@ -191,6 +192,7 @@ test("SDK helper owns its agent, enforces external cancellation and drains on cl
                 destroy();
             };
             entered();
+
             return new Promise<never>(() => undefined);
         },
         controller.signal,
@@ -213,6 +215,7 @@ test("configuration loading is deduplicated and pre-aborted requests do not load
     let calls = 0;
     const client = createNetworkClient(async () => {
         calls += 1;
+
         return settings;
     });
     const signal = AbortSignal.abort(new Error("cancelled"));

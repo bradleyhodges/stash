@@ -1,4 +1,5 @@
 import "server-only";
+
 import { keys } from "../keys";
 import type { BetterStackResponse } from "./types";
 

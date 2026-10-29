@@ -1,5 +1,7 @@
 import "server-only";
+
 import { z } from "zod/v4";
+
 import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import type { Json } from "../types/supabase";
@@ -90,6 +92,7 @@ export async function redbarkInTransaction(
     if (c.action === "acquire") {
         const rows =
             await sql`insert into stash.redbark_consumer_lease(id,owner,expires_at) values(true,${owner},clock_timestamp()+interval '330 seconds') on conflict(id) do update set owner=excluded.owner,expires_at=excluded.expires_at where redbark_consumer_lease.expires_at<clock_timestamp() returning id`;
+
         return { acquired: rows.length === 1 };
     }
     if (
@@ -100,6 +103,7 @@ export async function redbarkInTransaction(
         throw lostLease();
     if (c.action === "release") {
         await sql`delete from stash.redbark_consumer_lease where id and owner=${owner}`;
+
         return {};
     }
     if (c.action === "enqueue") return enqueueCycle(sql, c);
@@ -113,6 +117,7 @@ export async function redbarkInTransaction(
         Task[]
     >`select id,kind,scope_id,spec,attempts,revision from stash.redbark_consumer_task where id=${c.task_id} and cycle_id=${cycle.id} and status='pending' for update`;
     if (!task || task.revision !== c.revision) throw lostLease();
+
     return c.action === "fail"
         ? failTask(sql, cycle, task, c)
         : commitPage(sql, cycle, task, c);
@@ -126,5 +131,6 @@ export function redbarkCommand(
     const command = commandSchema.parse({ ...data, action });
     if (Buffer.byteLength(JSON.stringify(command)) > 8 * 1024 * 1024)
         throw new DomainError("Redbark batch exceeds size limit");
+
     return inTransaction((sql) => redbarkInTransaction(sql, owner, command));
 }

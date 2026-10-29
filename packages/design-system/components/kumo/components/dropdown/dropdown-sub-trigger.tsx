@@ -1,6 +1,7 @@
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
 import { CaretRightIcon as CaretRight, type Icon } from "@phosphor-icons/react";
 import type * as React from "react";
+
 import { cn } from "../../utils/cn";
 
 const DropdownMenuSubTrigger = ({

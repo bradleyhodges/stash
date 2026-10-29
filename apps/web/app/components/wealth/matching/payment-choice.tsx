@@ -7,8 +7,10 @@ import {
 } from "@repo/design-system/components/time";
 import dayjs from "dayjs";
 import { useId } from "react";
+
 import type { Transaction } from "@/lib/transactions/types";
 import { money } from "@/lib/wealth/format";
+
 import { AccountLabel } from "../shared/account-label";
 
 export function PaymentChoice({
@@ -31,7 +33,7 @@ export function PaymentChoice({
     return (
         <label
             htmlFor={id}
-            className="border-kumo-line/60 hover:bg-kumo-tint/40 flex min-h-16 cursor-pointer items-center gap-5 border-b px-4 py-3 last:border-b-0"
+            className="flex min-h-16 cursor-pointer items-center gap-5 border-b border-kumo-line/60 px-4 py-3 last:border-b-0 hover:bg-kumo-tint/40"
         >
             <Checkbox
                 id={id}
@@ -47,12 +49,12 @@ export function PaymentChoice({
                 </span>
 
                 {!merchantDescriptionSame && (
-                    <span className="text-kumo-subtle block h-4 truncate text-xs">
+                    <span className="block h-4 truncate text-xs text-kumo-subtle">
                         {row.description}
                     </span>
                 )}
 
-                <span className="text-kumo-subtle flex h-4 flex-row items-center gap-2 text-xs">
+                <span className="flex h-4 flex-row items-center gap-2 text-xs text-kumo-subtle">
                     <span className="leading-none">
                         <Timestamp
                             value={row.date?.slice(0, 10)}

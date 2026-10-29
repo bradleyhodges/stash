@@ -4,6 +4,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPhoto } from "@tabler/icons-react";
 import { ImageIcon, UploadIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
+
 import {
     PROPERTY_PHOTO_MAX_BYTES,
     PROPERTY_PHOTO_TYPES,
@@ -20,13 +21,14 @@ export function PropertyCoverUploadButton({
     const input = useRef<HTMLInputElement>(null);
     const dragDepth = useRef(0);
     const [isDragging, setIsDragging] = useState(false);
+
     return (
         <div className="flex flex-col gap-2">
             <div className="relative">
                 <div
                     role="group"
                     aria-label="Cover photo upload"
-                    className="border-input has-[input:focus]:border-ring has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50 relative flex min-h-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed p-4 transition-colors has-disabled:pointer-events-none has-disabled:opacity-50 has-[input:focus]:ring-[3px]"
+                    className="relative flex min-h-52 flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-input p-4 transition-colors has-disabled:pointer-events-none has-disabled:opacity-50 has-[input:focus]:border-ring has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50"
                     data-dragging={isDragging || undefined}
                     onDragEnter={(event) => {
                         event.preventDefault();
@@ -62,14 +64,14 @@ export function PropertyCoverUploadButton({
                     <div className="flex flex-col items-center justify-center px-4 py-3 text-center">
                         <div
                             aria-hidden="true"
-                            className="bg-background mb-2 flex size-11 shrink-0 items-center justify-center rounded-full border"
+                            className="mb-2 flex size-11 shrink-0 items-center justify-center rounded-full border bg-background"
                         >
                             <ImageIcon className="size-4 opacity-60" />
                         </div>
                         <p className="mb-1.5 text-sm font-medium">
                             Drop your image here
                         </p>
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs text-muted-foreground">
                             JPEG, PNG or WebP · up to{" "}
                             {PROPERTY_PHOTO_MAX_BYTES / (1024 * 1024)} MB.
                             Landscape photos work best.
@@ -105,7 +107,7 @@ export function PropertyCoverUploadButton({
                             <Button
                                 type="button"
                                 aria-label="Remove file"
-                                className="text-muted-foreground/80 hover:text-foreground -me-2 size-8 hover:bg-transparent"
+                                className="-me-2 size-8 text-muted-foreground/80 hover:bg-transparent hover:text-foreground"
                                 onClick={() => onChange(null)}
                                 variant="ghost"
                             >

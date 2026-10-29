@@ -10,6 +10,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import {
     BudgetPlanProvider,
     useBudgetEditor,
@@ -58,6 +59,7 @@ let container: HTMLDivElement;
 let session: ReturnType<typeof useBudgetEditor>;
 function Probe() {
     session = useBudgetEditor();
+
     return null;
 }
 

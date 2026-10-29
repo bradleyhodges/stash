@@ -3,6 +3,7 @@ import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
 import { ConfigField } from "../../app/components/settings/application/config-field";
 import { ConfigSection } from "../../app/components/settings/application/config-section";
 import { configSections } from "../../app/components/settings/application/config-sections";
@@ -42,6 +43,7 @@ function labelledControl(label: string) {
     );
     const control = element && document.getElementById(element.htmlFor);
     if (!control) throw new Error(`Missing control for ${label}`);
+
     return control;
 }
 

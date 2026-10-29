@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import {
     getBaseVersion,
     isPrerelease,
@@ -61,6 +62,7 @@ export type ReleaseHighlight = z.infer<typeof releaseHighlightSchema>;
 
 export function isMinorRelease(version: string): boolean {
     const parsed = parseVersion(version);
+
     return (
         !parsed.isPrerelease &&
         parsed.patch === 0 &&
@@ -106,6 +108,7 @@ export function releaseTagIssues(
     const base = getBaseVersion(normalizeVersion(tag));
     if (base !== file.version) {
         issues.push(`release-notes/${base}.json says version ${file.version}`);
+
         return issues;
     }
     if (!isPrerelease(tag) && isMinorRelease(file.version)) {
@@ -114,6 +117,7 @@ export function releaseTagIssues(
         if (!file.highlights)
             issues.push(`tagging v${file.version} needs 1 to 4 highlights`);
     }
+
     return issues;
 }
 
@@ -144,6 +148,7 @@ function renderChange(change: ReleaseChange): string {
     if (change.refs?.length) line += ` (${change.refs.join(", ")})`;
     if (change.docs)
         line += ` ([${releaseLinkLabel(change.docs)}](${change.docs}))`;
+
     return line;
 }
 
@@ -183,5 +188,6 @@ export function renderReleaseNotesMarkdown(
             `Other release notes: ${RELEASES_TAG_URL}/v${parsed.major}.${parsed.minor}.0`,
         );
     }
+
     return `${lines.join("\n")}\n`;
 }

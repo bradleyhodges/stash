@@ -1,11 +1,13 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
+
 import type { useJobs } from "@/lib/jobs/client";
 import {
     type JobRun,
     type JobSchedule,
     jobRequestError,
 } from "@/lib/jobs/model";
+
 import { ConfigSubsectionHeader } from "../config-section";
 import { JobHistory } from "./job-history";
 
@@ -29,7 +31,7 @@ export function JobHistoryPanel({
     return (
         <>
             <ConfigSubsectionHeader title="Run history" />
-            <p className="text-kumo-subtle mb-4 text-sm">
+            <p className="mb-4 text-sm text-kumo-subtle">
                 Latest 25 runs per page, retained for 90 days. Cancellation asks
                 active work to stop; completed changes and sent messages cannot
                 be undone.
@@ -65,7 +67,7 @@ export function JobHistoryPanel({
                     cancel={cancel}
                 />
             ) : (
-                <p className="text-kumo-subtle py-6 text-sm">
+                <p className="py-6 text-sm text-kumo-subtle">
                     {page > 1
                         ? "These older runs are no longer available."
                         : "No runs recorded yet."}
@@ -75,7 +77,7 @@ export function JobHistoryPanel({
                 aria-label="Job history pages"
                 className="mt-4 flex flex-wrap items-center justify-between gap-3"
             >
-                <span className="text-kumo-subtle text-sm">
+                <span className="text-sm text-kumo-subtle">
                     Page {page}
                     {page === 1 && " · Latest runs"}
                 </span>

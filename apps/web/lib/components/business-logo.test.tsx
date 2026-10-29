@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { BusinessLogo } from "../../app/components/wealth/shared/business-logo";
 import { MerchantLogo } from "../../app/components/wealth/transactions/merchant-logo";
 import type { Transaction } from "../transactions/types";
@@ -25,6 +26,7 @@ afterEach(async () => {
 function image() {
     const img = container.querySelector("img");
     if (!img) throw new Error("Missing logo image");
+
     return img;
 }
 async function fail() {

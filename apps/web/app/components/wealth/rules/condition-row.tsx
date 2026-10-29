@@ -11,7 +11,9 @@ import {
 } from "@repo/design-system/components/input-group";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconGripVertical, IconPlus, IconX } from "@tabler/icons-react";
+
 import type { RuleConditionRow } from "@/lib/transactions/rule-conditions";
+
 import { FieldError, useFieldBinding } from "../forms/form-state";
 import { SelectField } from "../forms/select-field";
 
@@ -53,13 +55,14 @@ export function ConditionRow({
         disabled: count === 1,
         data: { phrase: row.phrase },
     });
+
     return (
         <li
             ref={ref}
             data-condition-row={row.id}
             data-group-start={startsGroup || undefined}
             className={cn(
-                "border-kumo-line bg-kumo-tint/30 relative flex items-center gap-1 border-x px-1 py-1.5 sm:gap-2 sm:px-2",
+                "relative flex items-center gap-1 border-x border-kumo-line bg-kumo-tint/30 px-1 py-1.5 sm:gap-2 sm:px-2",
                 startsGroup && "rounded-t-lg border-t pt-2",
                 endsGroup && "rounded-b-lg border-b pb-2",
                 startsGroup && index > 0 && "mt-3",
@@ -73,13 +76,13 @@ export function ConditionRow({
                 size="icon-sm"
                 aria-label={`Move condition ${index + 1}`}
                 disabled={count === 1}
-                className="text-kumo-subtle shrink-0 cursor-grab touch-none active:cursor-grabbing"
+                className="shrink-0 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing"
             >
                 <IconGripVertical aria-hidden="true" />
             </Button>
             <div className="w-18 shrink-0">
                 {index === 0 ? (
-                    <span className="text-kumo-subtle block px-2 text-xs font-semibold">
+                    <span className="block px-2 text-xs font-semibold text-kumo-subtle">
                         WHEN
                     </span>
                 ) : (
@@ -98,7 +101,7 @@ export function ConditionRow({
                 )}
             </div>
             <div className="min-w-0 flex-1">
-                <InputGroup className="bg-background h-11">
+                <InputGroup className="h-11 bg-background">
                     <InputGroupInput
                         ref={binding.ref}
                         aria-invalid={binding.error ? true : undefined}

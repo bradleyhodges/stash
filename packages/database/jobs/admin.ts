@@ -30,8 +30,10 @@ export function createJobAdministration(
     const definition = (id: string) => {
         const item = registry.get(id);
         if (!item) throw new JobAccessError("Job is unavailable", 404);
+
         return item;
     };
+
     return {
         async read(actor: string, input: unknown = {}) {
             const parsed = jobHistorySchema.safeParse(input);
@@ -39,6 +41,7 @@ export function createJobAdministration(
                 throw new JobAccessError("Check history filters");
             const query = parsed.data;
             if (query.jobId) definition(query.jobId);
+
             return inTransaction(async (sql) => {
                 await administrator(sql, actor);
                 const schedules = await sql<
@@ -49,6 +52,7 @@ export function createJobAdministration(
                 >`select id,job_id,trigger,status,requested_at,started_at,finished_at,scheduled_for,counts,error_code,cancel_requested_at from stash.job_run where job_id=any(${ids}) ${query.jobId ? sql`and job_id=${query.jobId}` : sql``} ${query.cursor ? sql`and id<${query.cursor}` : sql``} order by id desc limit ${query.limit + 1}`;
                 const more = runs.length > query.limit;
                 if (more) runs.pop();
+
                 return {
                     schedules: schedules.map((row) => ({
                         ...row,
@@ -70,6 +74,7 @@ export function createJobAdministration(
                 throw new JobAccessError("Check the job command");
             const command = parsed.data;
             if (command.action !== "cancel") definition(command.jobId);
+
             return inTransaction(async (sql) => {
                 await administrator(sql, actor, true);
                 if (command.action === "configure") {
@@ -87,6 +92,7 @@ export function createJobAdministration(
                             409,
                         );
                     await sql`insert into stash.application_audit(actor,action,target) values(${actor},'job_configure',${command.jobId})`;
+
                     return {};
                 }
                 const target =
@@ -103,6 +109,7 @@ export function createJobAdministration(
                             "Request identifier was already used",
                             409,
                         );
+
                     return { runId: prior.run_id };
                 }
                 await mutationLimit(sql, actor);
@@ -128,6 +135,7 @@ export function createJobAdministration(
                 }
                 await sql`insert into stash.job_request(actor,request_id,action,target,run_id) values(${actor},${command.requestId},${command.action},${target},${runId})`;
                 await sql`insert into stash.application_audit(actor,action,target) values(${actor},${`job_${command.action}`},${target})`;
+
                 return { runId };
             });
         },

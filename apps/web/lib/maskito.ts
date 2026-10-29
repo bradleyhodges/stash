@@ -12,6 +12,7 @@ const moneyNumberParams = {
 
 const withInitialCalibration = (params: MaskitoNumberParams) => {
     const options = maskitoNumber(params);
+
     return {
         ...options,
         plugins: [...options.plugins, maskitoInitialCalibrationPlugin()],
@@ -84,5 +85,6 @@ export function numericValidity(
         return `Enter ${Number(min).toLocaleString("en-AU")} or more.`;
     if (max !== undefined && number > Number(max))
         return `Enter ${Number(max).toLocaleString("en-AU")} or less.`;
+
     return "";
 }

@@ -1,6 +1,7 @@
 /** Nickname writes and provider refreshes use disposable, rollback-only fixtures. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { inTransaction, transactionClient } from "../transaction";
 import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
@@ -18,6 +19,7 @@ function command(
     });
     assert.equal(parsed.action, "account.nickname");
     if (parsed.action !== "account.nickname") throw new Error("Wrong command");
+
     return parsed;
 }
 
@@ -82,6 +84,7 @@ async function main() {
                         values(${remoteId},${owner},${connection},'Everyday account','AUD',${deleted ? "2026-10-01" : null},'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z') returning id`;
                     assert.ok(row);
                     remoteAccounts.set(row.id, remoteId);
+
                     return row.id;
                 };
                 const accountId = await account();
@@ -95,6 +98,7 @@ async function main() {
                         }[]
                     >`select name,nickname,observed_at,changed_at from stash.redbark_account where id=${accountId}`;
                     assert.ok(row);
+
                     return row;
                 };
                 const original = await read();

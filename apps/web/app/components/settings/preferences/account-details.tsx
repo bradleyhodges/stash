@@ -1,6 +1,7 @@
 "use client";
 
 import { useUser } from "@/app/context/user/useUser";
+
 import { TextLink } from "../../wealth/shared/text-link";
 
 export function AccountDetails() {

@@ -7,6 +7,7 @@ import {
 } from "@repo/design-system/components/stepper";
 import { cn } from "@repo/design-system/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
+
 import { SETUP_STEPS } from "@/app/components/setup/step-config";
 import { useSetupStore } from "@/app/state/setup";
 
@@ -55,7 +56,7 @@ export const SetupStepper = () => {
                                     isCompletedStep
                                         ? "bg-primary ring-primary"
                                         : isCurrentStep
-                                          ? "ring-primary bg-white"
+                                          ? "bg-white ring-primary"
                                           : "bg-gray-300 ring-gray-300",
                                     "transition-width shrink-0 grow-0 overflow-hidden rounded-full ring-2 duration-200 ease-out",
                                 )}

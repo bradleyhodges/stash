@@ -12,6 +12,7 @@ export function SuperInputs({ state }: { state: FireScenarioState }) {
         superContribution,
         setSuperContribution,
     } = state;
+
     return (
         <>
             <PlanningCheck

@@ -1,4 +1,5 @@
 import { recordLink } from "@repo/database/records/links";
+
 import type { Transaction } from "./types";
 
 export interface TransferAccount {
@@ -29,6 +30,7 @@ function matchingReference(a: TransferRecord, b: TransferRecord) {
     if (token(a) && token(a) === token(b)) return true;
     const left = a.reference?.trim(),
         right = b.reference?.trim();
+
     return (
         !!left &&
         !!right &&
@@ -85,6 +87,7 @@ export function transferCounterpart(
             a.number &&
             a.number.replace(/[ -]/g, "") === number,
     );
+
     return named.length === 1 ? named[0] : null;
 }
 
@@ -124,6 +127,7 @@ export function safeLogo(value: string | null): string | null {
     if (!value) return null;
     try {
         const url = new URL(value);
+
         return url.protocol === "https:" && !url.username && !url.password
             ? url.href
             : null;

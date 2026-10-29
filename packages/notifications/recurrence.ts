@@ -18,6 +18,7 @@ export function billIsDue(
                 Math.ceil((start.getTime() - original.getTime()) / step),
             ) *
                 step;
+
         return next <= end.getTime();
     }
     const step =
@@ -56,5 +57,6 @@ export function billIsDue(
         );
         if (d >= start && d <= end) return true;
     }
+
     return false;
 }

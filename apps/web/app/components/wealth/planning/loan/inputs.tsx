@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+
 import { FormGrid } from "../../forms/form-layout";
 import { OptionalFields } from "../../forms/optional-fields";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
@@ -15,6 +16,7 @@ export function LoanInputs({
     assumptions: ReactNode;
 }) {
     const { input, extra, setExtra, setPage, update } = state;
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>

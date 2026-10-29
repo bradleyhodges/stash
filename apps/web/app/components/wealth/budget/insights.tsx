@@ -5,7 +5,9 @@ import {
     IconScale,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { Section, SectionContent, SectionHeader } from "../shared/section";
 import { ProgressTrack, ToneBadge } from "../shared/visuals";
 import { budgetBalanceStatus, budgetPlanReviewMessage } from "./balance-status";
@@ -27,14 +29,15 @@ export function BudgetInsights({
     } = plan;
     const allocated = spending + plan.monthlySavings;
     const status = budgetBalanceStatus(income, spending, surplus);
+
     return (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <Section>
                 <SectionHeader>{balanceHeading}</SectionHeader>
                 <SectionContent>
-                    <div className="border-kumo-line grid grid-cols-2 gap-5 border-b pb-5">
+                    <div className="grid grid-cols-2 gap-5 border-b border-kumo-line pb-5">
                         <div>
-                            <span className="text-kumo-subtle flex items-center gap-1.5 text-sm">
+                            <span className="flex items-center gap-1.5 text-sm text-kumo-subtle">
                                 <IconArrowDownLeft
                                     className="size-4 text-emerald-600"
                                     aria-hidden="true"
@@ -46,9 +49,9 @@ export function BudgetInsights({
                             </p>
                         </div>
                         <div>
-                            <span className="text-kumo-subtle flex items-center gap-1.5 text-sm">
+                            <span className="flex items-center gap-1.5 text-sm text-kumo-subtle">
                                 <IconArrowUpRight
-                                    className="text-primary size-4 dark:text-blue-400"
+                                    className="size-4 text-primary dark:text-blue-400"
                                     aria-hidden="true"
                                 />
                                 Planned spending
@@ -68,7 +71,7 @@ export function BudgetInsights({
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <p className="text-kumo-subtle text-sm">
+                            <p className="text-sm text-kumo-subtle">
                                 {(surplus ?? 0) < 0
                                     ? "Planned shortfall"
                                     : "Left to allocate"}
@@ -96,13 +99,13 @@ export function BudgetInsights({
                                 label="Planned income allocated"
                                 tone={(surplus ?? 0) < 0 ? "amber" : "blue"}
                             />
-                            <p className="text-kumo-subtle text-sm tabular-nums">
+                            <p className="text-sm text-kumo-subtle tabular-nums">
                                 {((allocated / income) * 100).toFixed(0)}% of
                                 planned income allocated to costs and savings
                             </p>
                         </>
                     ) : (
-                        <p className="text-kumo-subtle text-sm leading-5">
+                        <p className="text-sm leading-5 text-kumo-subtle">
                             {budgetPlanReviewMessage(plan)}
                         </p>
                     )}
@@ -113,14 +116,14 @@ export function BudgetInsights({
                             entry.direction === "expense" &&
                             entry.source === "budget",
                     ) && (
-                        <p className="bg-primary/5 rounded-lg p-3 text-sm leading-6">
+                        <p className="rounded-lg bg-primary/5 p-3 text-sm leading-6">
                             Add groceries, utilities, insurance and other
                             everyday costs in Budget items before treating the
                             remainder as savings.
                         </p>
                     )}
                     {plan.excludedCurrencies.length > 0 && (
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             {plan.excludedCurrencies.join(", ")} amounts are
                             excluded from this AUD summary.
                         </p>

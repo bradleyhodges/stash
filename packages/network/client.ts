@@ -1,5 +1,7 @@
 import type { Agent as HttpsAgent } from "node:https";
+
 import { Dispatcher1Wrapper } from "undici";
+
 import { NetworkDispatcher } from "./dispatcher";
 import { type DnsDependencies, NetworkDns } from "./dns";
 import { NetworkHttpsAgent } from "./https-agent";
@@ -25,6 +27,7 @@ function requestSignal(
     signal?: AbortSignal | null,
 ): AbortSignal {
     const timeout = AbortSignal.timeout(timeoutMs);
+
     return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
@@ -90,6 +93,7 @@ class NetworkRuntime {
                 signal,
                 dispatcher: this.fetchDispatcher,
             };
+
             return await globalThis.fetch(input, options);
         } finally {
             this.leases -= 1;
@@ -133,6 +137,7 @@ class NetworkRuntime {
     retire(): Promise<void> {
         this.retiring = true;
         this.maybeClose();
+
         return this.drained;
     }
 
@@ -220,12 +225,14 @@ export function createNetworkClient(
                         }
                         current = { key, runtime };
                     }
+
                     return current.runtime;
                 })
                 .finally(() => {
                     loading = undefined;
                 });
         }
+
         return loading;
     }
 
@@ -234,6 +241,7 @@ export function createNetworkClient(
         callerSignal?: AbortSignal | null,
     ): Promise<T> {
         const waitingSignal = requestSignal(30_000, callerSignal);
+
         return new Promise<T>((resolve, reject) => {
             const onAbort = () => reject(waitingSignal.reason);
             waitingSignal.addEventListener("abort", onAbort, { once: true });
@@ -270,6 +278,7 @@ export function createNetworkClient(
                 init?.signal ??
                 (input instanceof Request ? input.signal : undefined);
             signal?.throwIfAborted();
+
             return loadAndRun((runtime) => runtime.fetch(input, init), signal);
         },
 
@@ -279,6 +288,7 @@ export function createNetworkClient(
             signal?: AbortSignal,
         ): Promise<T> {
             signal?.throwIfAborted();
+
             return loadAndRun(
                 (runtime) => runtime.withHttpsAgent(operation, signal),
                 signal,

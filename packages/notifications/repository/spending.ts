@@ -1,4 +1,5 @@
 import "server-only";
+
 import { decimalUnits } from "@repo/database/decimal";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, queryRows, sql } from "@repo/database/drizzle/query";
@@ -117,6 +118,7 @@ export async function spending(
                 ? undefined
                 : readRuleConditions(rule.conditions, rule.pattern),
     }));
+
     return rows.flatMap((r) => {
         const day = receiptDate(r.date);
         if (!day || day < from || day > to) return [];
@@ -141,6 +143,7 @@ export async function spending(
             r.amount === null ? null : Number(r.amount),
             r.currency,
         );
+
         return [
             {
                 day,
@@ -174,6 +177,7 @@ export async function accountCount(user: string, signal?: AbortSignal) {
         where a."user"=${user} and u."user"=${user} and a.deleted_at is null`,
         signal,
     );
+
     return Number(result?.count ?? 0);
 }
 export const sumSpend = (rows: Spend[]) =>
@@ -190,5 +194,6 @@ export async function largePurchases(
         (r) =>
             r.currency === "AUD" && r.amount !== null && r.amount >= threshold,
     );
+
     return { count: rows.length, amount: sumSpend(rows) };
 }

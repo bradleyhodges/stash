@@ -13,13 +13,16 @@ import { IconEye, IconEyeOff } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useController } from "react-hook-form";
 import zxcvbn from "zxcvbn";
+
 import type { FormSchema } from "@/app/schemas/setup/form";
+
 import { type CommonFieldProps, FieldLabel } from "./common";
 import { useFieldErrorAnimation } from "./use-field-error-animation";
 
 type InputFieldName = {
     [Key in keyof FormSchema]-?: NonNullable<FormSchema[Key]> extends
-        string | number
+        | string
+        | number
         ? Key
         : never;
 }[keyof FormSchema];
@@ -56,7 +59,7 @@ export const PasswordField = ({
             }, 10000);
         }
 
-        return () => clearTimeout(timeout.current as NodeJS.Timeout);
+        return () => clearTimeout(timeout.current!);
     }, [isVisible, timeout]);
 
     const strength = useMemo(() => {
@@ -111,7 +114,7 @@ export const PasswordField = ({
                     type={isVisible ? "text" : "password"}
                 />
                 <div
-                    className="border-l-kumo-line peer-data-[removing=true]/input:border-kumo-line/40! absolute top-0 right-0 z-20 h-9 w-11 border-l transition-opacity duration-100"
+                    className="absolute top-0 right-0 z-20 h-9 w-11 border-l border-l-kumo-line transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
                     data-slot="end-children"
                 >
                     <Tooltip>
@@ -176,7 +179,7 @@ export const PasswordField = ({
                                 <div
                                     // biome-ignore lint/suspicious/noArrayIndexKey: Literally the only possible way there is to do it
                                     key={index}
-                                    className="bg-border h-1 w-1/4 overflow-hidden rounded-full"
+                                    className="h-1 w-1/4 overflow-hidden rounded-full bg-border"
                                 >
                                     <div
                                         className={cn(
@@ -216,5 +219,6 @@ const getStrengthColor = (score: number, length: number) => {
     if (score <= 1) return "bg-red-500";
     if (score <= 2) return "bg-orange-500";
     if (score === 3) return "bg-amber-500";
+
     return "bg-emerald-500";
 };

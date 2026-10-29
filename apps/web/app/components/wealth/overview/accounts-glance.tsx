@@ -7,9 +7,11 @@ import {
     TableRow,
 } from "@repo/design-system/components/table";
 import type { ReactNode } from "react";
+
 import { accountHealth, accountTypeLabel } from "@/lib/wealth/account-view";
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { BankLogo } from "../shared/bank-logo";
 import { EmptyState } from "../shared/empty-state";
 import {
@@ -59,6 +61,7 @@ export function AccountsGlance({
                         <TableBody>
                             {accounts.slice(0, 6).map((account) => {
                                 const health = accountHealth(account);
+
                                 return (
                                     <TableRow key={account.id}>
                                         <TableCell>
@@ -72,7 +75,7 @@ export function AccountsGlance({
                                                     <p className="font-medium">
                                                         {account.name}
                                                     </p>
-                                                    <p className="text-kumo-subtle mt-1 text-sm">
+                                                    <p className="mt-1 text-sm text-kumo-subtle">
                                                         {account.institution ??
                                                             "Institution not supplied"}{" "}
                                                         ·{" "}

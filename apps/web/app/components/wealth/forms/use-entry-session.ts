@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+
 import { useDialogUrl } from "@/lib/navigation/use-dialog-url";
 import { useUnsavedChanges } from "@/lib/wealth/use-unsaved-changes";
+
 import {
     createFormChangeTracker,
     formSnapshot,
@@ -58,11 +60,12 @@ export function useEntrySession({
         !dismissed.current &&
         Boolean(
             dirty ||
-            (trackFormChanges &&
-                ([...appForm.fields.keys()].some(
-                    (name) => appForm.methods.getFieldState(name).isDirty,
-                ) ||
-                    (form.current && formChanged.current?.(appForm.fields)))),
+                (trackFormChanges &&
+                    ([...appForm.fields.keys()].some(
+                        (name) => appForm.methods.getFieldState(name).isDirty,
+                    ) ||
+                        (form.current &&
+                            formChanged.current?.(appForm.fields)))),
         );
     const begin = useCallback(() => {
         dismissed.current = false;
@@ -123,6 +126,7 @@ export function useEntrySession({
         if (saving.current) return;
         if (isDirty() && !window.confirm("Discard your unsaved changes?")) {
             feedback.signal();
+
             return;
         }
         close();
@@ -167,6 +171,7 @@ export function useEntrySession({
         },
         () => focusFormError(appForm),
     );
+
     return {
         appForm,
         open,

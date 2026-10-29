@@ -16,10 +16,8 @@ interface BoundaryOptions {
     configuredOrigin?(): Promise<string>;
     checkAdministrator?(actor: string): Promise<void>;
 }
-interface SessionBoundaryOptions extends Omit<
-    BoundaryOptions,
-    "checkAdministrator"
-> {
+interface SessionBoundaryOptions
+    extends Omit<BoundaryOptions, "checkAdministrator"> {
     checkUser?(actor: string): Promise<void>;
 }
 async function assertUser(actor: string) {
@@ -29,8 +27,9 @@ async function assertUser(actor: string) {
     });
 }
 async function configuredOrigin() {
-    const { getInstanceConfig } =
-        await import("@repo/database/instance-config");
+    const { getInstanceConfig } = await import(
+        "@repo/database/instance-config"
+    );
     const instance = await getInstanceConfig();
 
     return (

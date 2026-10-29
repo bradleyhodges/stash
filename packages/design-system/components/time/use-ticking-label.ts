@@ -2,10 +2,10 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-export type TickingLabel = {
+export interface TickingLabel {
     /** Milliseconds until this label would change, or null once it never can again. */
     ttl: number | null;
-};
+}
 
 const isUnchanged = (current: TickingLabel, next: TickingLabel) => {
     const keys = Object.keys(current);

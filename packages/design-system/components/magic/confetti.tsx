@@ -19,9 +19,9 @@ import {
     useRef,
 } from "react";
 
-export type ConfettiRef = {
+export interface ConfettiRef {
     fire: (options?: ConfettiOptions) => Promise<void> | void;
-};
+}
 
 type Props = React.ComponentPropsWithRef<"canvas"> & {
     options?: ConfettiOptions;

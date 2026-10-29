@@ -1,6 +1,8 @@
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
 import type { Goal } from "@repo/database/wealth/types";
+
 import { money } from "@/lib/wealth/format";
+
 import { AllocationDialog } from "../budget/allocation-dialog";
 import { AccountLabel } from "../shared/account-label";
 
@@ -13,8 +15,9 @@ export function GoalFunding({
 }) {
     const allocation = plan.allocations.find((a) => a.goalId === goal.id);
     const account = plan.accounts.find((a) => a.id === allocation?.accountId);
+
     return (
-        <div className="border-kumo-line flex items-start justify-between gap-3 border-t pt-4 text-sm">
+        <div className="flex items-start justify-between gap-3 border-t border-kumo-line pt-4 text-sm">
             <div>
                 <p className="font-medium">
                     {!allocation
@@ -25,7 +28,7 @@ export function GoalFunding({
                             ? "Contribution needs review"
                             : `${money(allocation.monthlyAmount)} planned each month`}
                 </p>
-                <p className="text-kumo-subtle mt-1 leading-5">
+                <p className="mt-1 leading-5 text-kumo-subtle">
                     {allocation ? (
                         <>
                             {account ? (

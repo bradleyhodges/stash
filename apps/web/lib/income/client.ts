@@ -4,7 +4,9 @@ import {
     useQuery,
     useQueryClient,
 } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
+
 import type {
     IncomeCommand,
     IncomeError,
@@ -25,6 +27,7 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
                       "Income information is temporarily unavailable.",
         );
     }
+
     return response.json() as Promise<T>;
 }
 export function useIncome(page = 1, watchStripe = false) {
@@ -81,6 +84,7 @@ export function useIncomeChoices(
                 .map((row) => [row.id, row]),
         ).values(),
     ];
+
     return {
         state: {
             ...state,
@@ -140,6 +144,7 @@ export type StripeCommand =
 export function useIncomeCommand() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
+
     return async (command: IncomeCommand | StripeCommand) => {
         if (!csrfToken) throw new Error("Reload the page before saving.");
         const stripe = ["connect", "sync", "disconnect"].includes(

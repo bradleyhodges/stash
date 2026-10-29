@@ -1,5 +1,7 @@
 import "server-only";
+
 import { resolve } from "node:path";
+
 import type { LogLevel } from "./log-record";
 
 export interface LogConfiguration {
@@ -17,6 +19,7 @@ function bounded(
     max: number,
 ) {
     const parsed = Number(value);
+
     return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max
         ? parsed
         : fallback;

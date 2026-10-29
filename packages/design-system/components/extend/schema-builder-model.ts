@@ -1,8 +1,15 @@
 export type SchemaBuilderScalarType =
-    "string" | "number" | "integer" | "boolean" | "null";
+    | "string"
+    | "number"
+    | "integer"
+    | "boolean"
+    | "null";
 
 export type SchemaBuilderFieldType =
-    SchemaBuilderScalarType | "object" | "array" | "enum";
+    | SchemaBuilderScalarType
+    | "object"
+    | "array"
+    | "enum";
 
 export type SchemaBuilderArrayScalarType = Exclude<
     SchemaBuilderScalarType,
@@ -10,15 +17,17 @@ export type SchemaBuilderArrayScalarType = Exclude<
 >;
 
 export type SchemaBuilderArrayItemType =
-    SchemaBuilderArrayScalarType | "object" | "enum";
+    | SchemaBuilderArrayScalarType
+    | "object"
+    | "enum";
 
-export type SchemaBuilderEnumValue = {
+export interface SchemaBuilderEnumValue {
     id: string;
     value: string;
     description: string;
-};
+}
 
-export type SchemaBuilderProperty = {
+export interface SchemaBuilderProperty {
     id: string;
     key: string;
     type: SchemaBuilderFieldType;
@@ -30,25 +39,25 @@ export type SchemaBuilderProperty = {
         properties?: SchemaBuilderProperty[];
         enumValues?: SchemaBuilderEnumValue[];
     };
-};
+}
 
-export type SchemaBuilderSchema = {
+export interface SchemaBuilderSchema {
     properties: SchemaBuilderProperty[];
-};
+}
 
-export type SerializedSchemaProperty = {
+export interface SerializedSchemaProperty {
     type: string;
     description?: string;
     enum?: string[];
     enumDescriptions?: Record<string, string>;
     properties?: Record<string, SerializedSchemaProperty>;
     items?: SerializedSchemaProperty;
-};
+}
 
-export type SerializedSchema = {
+export interface SerializedSchema {
     type: "object";
     properties: Record<string, SerializedSchemaProperty>;
-};
+}
 
 export const SAMPLE_SCHEMA: SchemaBuilderSchema = {
     properties: [
@@ -149,6 +158,7 @@ export function serializeProperty(
     const base = description ? { description } : {};
     if (property.type === "enum") {
         const enumValues = property.enumValues ?? [];
+
         return {
             type: "string",
             ...base,
@@ -169,6 +179,7 @@ export function serializeProperty(
     }
     if (property.type === "array") {
         const items = property.items ?? { type: "string" as const };
+
         return {
             type: "array",
             ...base,
@@ -200,6 +211,7 @@ export function serializeProperty(
                       : { type: items.type },
         };
     }
+
     return {
         type: property.type,
         ...base,

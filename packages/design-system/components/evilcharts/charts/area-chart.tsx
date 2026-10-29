@@ -75,7 +75,12 @@ type CurveType = RechartsAreaComponentProps["type"];
 type AreaDotProp = RechartsAreaComponentProps["dot"];
 type AreaActiveDotProp = RechartsAreaComponentProps["activeDot"];
 type AreaVariant =
-    "gradient" | "gradient-reverse" | "solid" | "dotted" | "lines" | "hatched";
+    | "gradient"
+    | "gradient-reverse"
+    | "solid"
+    | "dotted"
+    | "lines"
+    | "hatched";
 type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 type StackType = "default" | "expanded" | "stacked";
 
@@ -89,7 +94,11 @@ type StackType = "default" | "expanded" | "stacked";
  * OS "reduce motion" preference falls back to automatically.
  */
 type AreaAnimationType =
-    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
+    | "none"
+    | "left-to-right"
+    | "right-to-left"
+    | "center-out"
+    | "edges-in";
 type RevealAnimationType = Exclude<AreaAnimationType, "none">;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -101,7 +110,7 @@ type RevealAnimationType = Exclude<AreaAnimationType, "none">;
  * <Area />, <XAxis />, <Legend />, and friends can read it without prop drilling.
  * Sub-components are composed freely — the provider is the single source of truth.
  */
-type AreaChartContextValue = {
+interface AreaChartContextValue {
     config: ChartConfig; // colors + labels for every series
     curveType: CurveType; // default curve interpolation each <Area /> inherits
     animationType: AreaAnimationType; // default intro reveal each <Area /> inherits
@@ -110,7 +119,7 @@ type AreaChartContextValue = {
     isLoading: boolean; // whether the chart shows its loading skeleton
     selectedDataKey: string | null; // currently selected series, or null when none
     selectDataKey: (dataKey: string | null) => void; // sets the selected series
-};
+}
 
 const AreaChartContext = createContext<AreaChartContextValue | null>(null);
 
@@ -136,10 +145,10 @@ type ValidateConfigKeys<TData, TConfig> = {
     [K in keyof TConfig]: K extends keyof TData ? ChartConfig[string] : never;
 };
 
-type EvilAreaChartBaseProps<
+interface EvilAreaChartBaseProps<
     TData extends Record<string, unknown>,
     TConfig extends Record<string, ChartConfig[string]>,
-> = {
+> {
     config: TConfig & ValidateConfigKeys<TData, TConfig>; // series colors + labels
     data: TData[]; // rows rendered by the chart
     children: ReactNode; // composed parts — <Area />, <XAxis />, <Legend />, …
@@ -157,7 +166,7 @@ type EvilAreaChartBaseProps<
     brushHeight?: number; // height of the brush preview in pixels
     brushFormatLabel?: (value: unknown, index: number) => string; // formats brush axis labels
     onBrushChange?: (range: EvilBrushRange) => void; // fires when the brush range changes
-};
+}
 
 type EvilAreaChartProps<
     TData extends Record<string, unknown>,
@@ -306,7 +315,7 @@ function EvilAreaChartContent<
 // Composible parts
 // ─────────────────────────────────────────────────────────────────────────────
 
-type AreaProps = {
+interface AreaProps {
     dataKey: string; // series key — must exist on the data and config
     variant?: AreaVariant; // fill style for this area only
     strokeVariant?: StrokeVariant; // stroke style for this area
@@ -316,7 +325,7 @@ type AreaProps = {
     isClickable?: boolean; // lets this area be selected by clicking it
     children?: ReactNode; // optional <Dot /> and <ActiveDot /> composition
     areaProps?: RechartsAreaComponentProps; // escape hatch for raw Recharts Area props
-};
+}
 
 /**
  * A single area series. Each <Area /> is fully self-contained: it generates its
@@ -424,9 +433,9 @@ export function Area({
     );
 }
 
-type DotProps = {
+interface DotProps {
     variant?: DotVariant; // visual style of the point marker
-};
+}
 
 /**
  * Declares a resting point marker for the <Area /> it is composed inside.
@@ -529,12 +538,12 @@ export function Grid({
     );
 }
 
-type TooltipProps = {
+interface TooltipProps {
     variant?: TooltipVariant; // visual style of the tooltip surface
     roundness?: TooltipRoundness; // border-radius of the tooltip
     defaultIndex?: number; // data index shown by default with no hover
     cursor?: boolean; // whether the vertical cursor line follows the pointer
-};
+}
 
 /**
  * The hover tooltip. Reads the chart's selection from context so its content
@@ -569,12 +578,12 @@ export function Tooltip({
     );
 }
 
-type LegendProps = {
+interface LegendProps {
     variant?: ChartLegendVariant; // visual style of the legend indicators
     align?: "left" | "center" | "right"; // horizontal placement
     verticalAlign?: "top" | "middle" | "bottom"; // vertical placement
     isClickable?: boolean; // lets each entry toggle selection of its series
-};
+}
 
 /**
  * The series legend. When `isClickable` is set, each entry toggles selection of
@@ -681,10 +690,10 @@ const resolveDots = (
 // Style definitions — one set per <Area />, scoped to its unique id
 // ─────────────────────────────────────────────────────────────────────────────
 
-type StyleProps = {
+interface StyleProps {
     id: string; // unique id of the owning <Area />
     dataKey: string; // series key the colors belong to
-};
+}
 
 // Animated dashed-stroke effect, rendered as a child of the Recharts Area
 const AnimatedDashedStroke = () => {
@@ -818,6 +827,7 @@ const ColorGradient = ({
             ) : (
                 Array.from({ length: colorsCount }, (_, index) => {
                     const offset = `${(index / (colorsCount - 1)) * 100}%`;
+
                     return (
                         <stop
                             key={offset}
@@ -1049,15 +1059,16 @@ const UnselectedPattern = ({ id, dataKey }: StyleProps) => {
 
 // Builds bell-curve eased gradient stops for the loading shimmer
 const generateEasedGradientStops = (
-    steps: number = 17,
-    minOpacity: number = 0.05,
-    maxOpacity: number = 0.9,
+    steps = 17,
+    minOpacity = 0.05,
+    maxOpacity = 0.9,
 ) => {
     return Array.from({ length: steps }, (_, i) => {
         const t = i / (steps - 1); // 0 to 1
         // Sine-based bell curve easing: peaks at center (t=0.5), smooth falloff at edges
         const eased = Math.sin(t * Math.PI) ** 2;
         const opacity = minOpacity + eased * (maxOpacity - minOpacity);
+
         return {
             offset: `${(t * 100).toFixed(0)}%`,
             opacity: Number(opacity.toFixed(3)),
@@ -1072,7 +1083,7 @@ const generateEasedGradientStops = (
  * when the shimmer has completely exited the visible area. This eliminates
  * timing drift issues from setTimeout/setInterval.
  */
-export function useLoadingData(isLoading: boolean, loadingPoints: number = 14) {
+export function useLoadingData(isLoading: boolean, loadingPoints = 14) {
     const [loadingDataRefreshKey, setLoadingDataRefreshKey] = useState(false);
 
     // Callback fired by motion.dev when the shimmer exits the visible area
@@ -1086,6 +1097,7 @@ export function useLoadingData(isLoading: boolean, loadingPoints: number = 14) {
         // This refresh key intentionally regenerates random skeleton points
         // after each completed shimmer cycle.
         void loadingDataRefreshKey;
+
         return getLoadingData(loadingPoints);
     }, [loadingPoints, loadingDataRefreshKey]);
 

@@ -36,6 +36,7 @@ import {
     useMemo,
     useState,
 } from "react";
+
 import { FieldLayout } from "./field-layout";
 import {
     FieldError,
@@ -43,21 +44,21 @@ import {
     useFieldErrorReporter,
 } from "./form-state";
 
-type SelectFieldHelp = {
+interface SelectFieldHelp {
     label: string;
     hint?: string;
     help?: string;
     showLabel?: boolean;
     orientation?: "vertical" | "horizontal";
     hintClassName?: string;
-};
-type Choice = {
+}
+interface Choice {
     label: string;
     value: string | null;
     disabled?: boolean;
     icon?: ReactNode;
     content?: ReactNode;
-};
+}
 type SelectFieldProps = Omit<
     SelectRootProps<string | null>,
     "children" | "items" | "value" | "defaultValue" | "onValueChange"
@@ -79,12 +80,12 @@ type SelectFieldProps = Omit<
         advanced?: boolean;
     };
 
-type OptionProps = {
+interface OptionProps {
     children?: ReactNode;
     value?: string | number;
     disabled?: boolean;
     label?: string;
-};
+}
 
 function optionText(children: ReactNode): string {
     return Children.toArray(children)
@@ -102,12 +103,14 @@ function optionContent(children: ReactNode) {
     const nodes = Children.toArray(children).filter(
         (child) => typeof child !== "string" || child.trim() !== "",
     );
+
     return nodes.some((node) => isValidElement(node)) ? nodes : null;
 }
 
 function choiceFromOption(child: ReactElement<OptionProps>): Choice {
     const text = optionText(child.props.children);
     const value = child.props.value ?? text;
+
     return {
         label: child.props.label ?? text,
         value: value === "" ? null : String(value),
@@ -131,6 +134,7 @@ function choiceNode(item: Choice, renderItem?: (item: Choice) => ReactNode) {
                 <span>{item.label}</span>
             </span>
         );
+
     return item.label;
 }
 
@@ -158,8 +162,10 @@ function renderSelectedChoice(
 ) {
     if (!renderItem && !items.some((item) => item.content ?? item.icon))
         return undefined;
+
     return (value: string | null) => {
         const item = items.find((choice) => choice.value === value);
+
         return item ? choiceNode(item, renderItem) : null;
     };
 }
@@ -176,6 +182,7 @@ function SelectMenu({
     const options = items.map((item) =>
         renderChoice(item, renderItem, String(item.value)),
     );
+
     return groupLabel ? (
         <SelectGroup>
             <SelectLabel>{groupLabel}</SelectLabel>
@@ -192,6 +199,7 @@ function readSelectChildren(
     renderItem?: (item: Choice) => ReactNode,
 ) {
     const items: Choice[] = [];
+
     return { items, menu: mapSelectChildren(children, items, renderItem) };
 }
 
@@ -205,6 +213,7 @@ function mapSelectChildren(
         if (child.type === "option") {
             const choice = choiceFromOption(child);
             items.push(choice);
+
             return renderChoice(choice, renderItem);
         }
         if (child.props.children == null) return child;
@@ -215,6 +224,7 @@ function mapSelectChildren(
             renderItem,
         );
         if (items.length === count) return child;
+
         return cloneElement(child, undefined, mapped);
     });
 }
@@ -324,7 +334,7 @@ export function TimezoneSelectField({
                         disabled={props.disabled}
                         aria-expanded={open}
                         className={cn(
-                            "peer group/select-trigger border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:hover:bg-input/50 relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
+                            "peer group/select-trigger relative z-20 flex h-9! w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-gray-300/80 border-input bg-white px-3.5 py-0 text-base font-medium whitespace-nowrap text-black shadow-xs transition-[border-color,box-shadow,background-color] duration-200 outline-none placeholder:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-base dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&>svg:last-child]:hidden",
                             className,
                         )}
                         role="combobox"
@@ -362,7 +372,7 @@ export function TimezoneSelectField({
                 <PopoverContent
                     align="start"
                     side="bottom"
-                    className="border-input w-full min-w-(--anchor-width) p-0!"
+                    className="w-full min-w-(--anchor-width) border-input p-0!"
                     naked
                     id={`${id}-options`}
                 >
@@ -372,13 +382,14 @@ export function TimezoneSelectField({
                             const normalizedSearch = search
                                 .toLowerCase()
                                 .replace(/\s+/g, "");
+
                             return normalizedValue.includes(normalizedSearch)
                                 ? 1
                                 : 0;
                         }}
                         className="p-0!"
                     >
-                        <div className="border-input border-b p-1">
+                        <div className="border-b border-input p-1">
                             <CommandInput placeholder="Search timezone..." />
                         </div>
 
@@ -401,11 +412,11 @@ export function TimezoneSelectField({
                                                 setOpen(false);
                                             }}
                                             value={itemValue}
-                                            className="focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                                            className="relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
                                         >
                                             <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
                                                 <span className="flex flex-row items-center gap-3">
-                                                    <span className="text-muted-foreground text-sm leading-none">
+                                                    <span className="text-sm leading-none text-muted-foreground">
                                                         {offset}
                                                     </span>
 
@@ -414,7 +425,7 @@ export function TimezoneSelectField({
 
                                                 {value === itemValue && (
                                                     <CheckIcon
-                                                        className="text-primary size-4 shrink-0 grow-0 self-end"
+                                                        className="size-4 shrink-0 grow-0 self-end text-primary"
                                                         size={16}
                                                     />
                                                 )}
@@ -560,6 +571,7 @@ export function ListSelectField({
                         !items.some((item) => item.value === null)
                     ) {
                         details.cancel();
+
                         return;
                     }
                     onValueChange?.(value, details);
@@ -578,7 +590,7 @@ export function ListSelectField({
                     )}
                     className={cn(
                         !rejectClassNames &&
-                            "data-placeholder:text-muted-foreground w-full min-w-0 bg-white text-base font-medium",
+                            "w-full min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground",
                         className,
                     )}
                     containerClassName={triggerContainerClassName}

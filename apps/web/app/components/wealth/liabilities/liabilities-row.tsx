@@ -5,10 +5,12 @@ import {
 } from "@repo/design-system/components/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLink } from "@tabler/icons-react";
+
 import Link from "@/lib/link";
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import { FREQUENCY_LABELS_SINGULAR } from "@/lib/wealth/presentation";
 import type { Liability, WealthState } from "@/lib/wealth/types";
+
 import styles from "../accounts/account-row.module.css";
 import { BankLogo } from "../shared/bank-logo";
 import { ArchiveLoan } from "./archive-loan";
@@ -33,8 +35,9 @@ export function LiabilitiesRow({
             : loan.bankObservedAt
               ? `Bank balance last updated ${dateLabel(loan.bankObservedAt)}.${loan.bankFreshness === "stale" || loan.bankFreshness === "unavailable" ? " The bank feed may be out of date." : ""}`
               : "Linked bank balance. The last update time is not recorded.";
+
     return (
-        <div className="border-b-kumo-line/60 relative border-b last:border-0">
+        <div className="relative border-b border-b-kumo-line/60 last:border-0">
             <div
                 className={cn(
                     "group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base transition-colors xl:gap-6",
@@ -45,7 +48,7 @@ export function LiabilitiesRow({
                     <span className="font-medium wrap-break-word">
                         {loan.name}
                     </span>
-                    <span className="text-kumo-subtle text-sm xl:hidden">
+                    <span className="text-sm text-kumo-subtle xl:hidden">
                         {money(loan.effectiveBalance, loan.currency)}
                     </span>
                 </span>
@@ -60,7 +63,7 @@ export function LiabilitiesRow({
                                     <button
                                         type="button"
                                         aria-label={balanceStatus}
-                                        className="text-kumo-subtle hover:bg-kumo-tint -my-2 inline-flex size-6 shrink-0 grow-0 cursor-help items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                                        className="-my-2 inline-flex size-6 shrink-0 grow-0 cursor-help items-center justify-center rounded-full text-kumo-subtle transition-colors hover:bg-kumo-tint focus-visible:outline-2 focus-visible:outline-offset-2"
                                     >
                                         <IconLink
                                             stroke={2.5}
@@ -77,11 +80,11 @@ export function LiabilitiesRow({
                     )}
                 </span>
 
-                <span className="text-kumo-subtle hidden xl:block">
+                <span className="hidden text-kumo-subtle xl:block">
                     {percent(loan.interestRate, 2)} p.a.
                 </span>
 
-                <span className="text-kumo-subtle hidden font-medium xl:block">
+                <span className="hidden font-medium text-kumo-subtle xl:block">
                     {money(loan.minimumPayment, loan.currency)}
                     <span className="text-xs">
                         {" / "}
@@ -124,7 +127,7 @@ export function LiabilitiesRow({
                             </span>
                         </Link>
                     ) : (
-                        <span className="text-kumo-subtle text-xstruncate inline-flex items-center gap-1 text-ellipsis whitespace-nowrap">
+                        <span className="text-xstruncate inline-flex items-center gap-1 text-ellipsis whitespace-nowrap text-kumo-subtle">
                             No linked account
                         </span>
                     )}

@@ -1,4 +1,5 @@
 import React, { type PropsWithChildren, type ReactNode, use } from "react";
+
 import { cn } from "../../utils/cn";
 import { Button as ButtonExternal, type ButtonProps } from "../button/button";
 import type { KumoInputSize } from "../input/input";
@@ -57,6 +58,7 @@ function resolveButtonOptions(
 ) {
     const isIndividual =
         context?.focusMode === "individual" || context?.focusMode === "hybrid";
+
     return {
         isIndividual,
         disabled: input.disabled ?? context?.disabled,

@@ -2,6 +2,7 @@ import { NotificationError, requireAdmin } from "@repo/notifications/store";
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+
 import { ApplicationPage } from "@/app/components/settings/application/application-page";
 import { requireWealthUser } from "@/lib/wealth/server";
 
@@ -18,5 +19,6 @@ export default async function Page() {
             notFound();
         throw error;
     }
+
     return <ApplicationPage />;
 }

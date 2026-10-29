@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
+
 import {
     enabled,
     notificationConfigPatch,

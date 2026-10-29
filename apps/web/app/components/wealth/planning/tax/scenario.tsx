@@ -1,6 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
+
 import { targetSalaryInput } from "@/lib/finance/tax-target";
+
 import { TaxAssumptions } from "./assumptions";
 import { TaxFamilyBenefits } from "./family-benefits";
 import { TaxInputs } from "./inputs";
@@ -20,6 +22,7 @@ export function TaxScenario({
     lots: ReactNode;
 }) {
     const state = useTaxScenario();
+
     return (
         <div className="space-y-8">
             <TaxInputs state={state} heading={headings.inputs} />

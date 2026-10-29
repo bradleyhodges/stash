@@ -1,4 +1,3 @@
-import type { Session } from "@repo/auth";
 import { getSession } from "@repo/auth";
 import { TimeZoneProvider } from "@repo/design-system/components/time/timezone-provider";
 import {
@@ -8,6 +7,7 @@ import {
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+
 import { AuthenticatedLayout } from "@/app/components/layout";
 import { UserProvider } from "@/app/context/user/provider";
 import { TanstackProvider } from "@/app/providers/tanstack";
@@ -15,9 +15,9 @@ import { getUserFromSession } from "@/app/utils/getUserFromSession";
 
 export const dynamic = "force-dynamic";
 
-type AuthenticatedSubroutesLayoutProperties = {
+interface AuthenticatedSubroutesLayoutProperties {
     readonly children: ReactNode;
-};
+}
 
 const AuthenticatedSubroutesLayout = async ({
     children,
@@ -26,7 +26,7 @@ const AuthenticatedSubroutesLayout = async ({
     const session = await getSession();
 
     // Get the current user's information
-    const user = await getUserFromSession(session as Session);
+    const user = await getUserFromSession(session);
 
     // If the user is not logged in, redirect to the login page
     if (!session || !user) {

@@ -10,6 +10,7 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { EmployerLogo } from "../../income/employment/employer-logo";
 
 export function RecordDetailsDialog({
@@ -37,6 +38,7 @@ export function RecordDetailsDialog({
                       detail.record.disabledAt ? "Disconnected" : "Connected",
                   ],
               ];
+
     return (
         <Dialog
             open

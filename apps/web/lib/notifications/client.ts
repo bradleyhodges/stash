@@ -4,7 +4,9 @@ import type {
     UserNotificationState,
 } from "@repo/notifications/store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
+
 import {
     SettingsRequestError,
     settingsAccessDenied,
@@ -13,6 +15,7 @@ import {
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(url, { signal, cache: "no-store" });
+
     return settingsResponse<T>(response, "Settings could not be loaded");
 }
 export function useNotificationSettings() {
@@ -45,6 +48,7 @@ export function useApplicationSettings(page: number) {
 export function useSettingsMutation(admin = false) {
     const { csrfToken } = useCsrf();
     const queryClient = useQueryClient();
+
     return useMutation({
         mutationFn: async (command: unknown) => {
             const response = await fetch(

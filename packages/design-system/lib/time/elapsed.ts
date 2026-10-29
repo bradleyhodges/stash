@@ -10,7 +10,7 @@ const DAY = 24 * HOUR;
  * thousands of days. Month and year lengths are averages, which is what makes
  * these labels approximate — and approximate is the point.
  */
-const UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [
+const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
     ["year", 365.25 * DAY],
     ["month", 30.44 * DAY],
     ["week", 7 * DAY],
@@ -39,14 +39,15 @@ const formatterFor = (locale: string) => {
     const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
     formatters.set(locale, formatter);
+
     return formatter;
 };
 
-export type Elapsed = {
+export interface Elapsed {
     text: string;
     /** Milliseconds until the rounded count would change. */
     ttl: number;
-};
+}
 
 /**
  * Describes the distance between an instant and now in the coarsest unit that

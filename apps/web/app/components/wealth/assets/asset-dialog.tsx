@@ -1,11 +1,11 @@
 "use client";
 
 import { recordHref } from "@repo/database/records/links";
-
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { type ReactElement, useId, useState } from "react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type {
     Asset,
@@ -13,6 +13,7 @@ import type {
     FinanceInput,
     Liability,
 } from "@/lib/wealth/types";
+
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -134,6 +135,7 @@ export function AssetDialog({
                         : financeMode === "existing"
                           ? { mode: "existing", liabilityIds }
                           : { mode: "outright" };
+
                 return save({
                     action: "asset.create",
                     asset: input,

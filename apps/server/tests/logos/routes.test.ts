@@ -107,7 +107,7 @@ test("artwork requires a current signed-in user, rejects extra/private input and
         "/logos?domain=example.com&brand=secret",
         "/logos?domain=127.0.0.1",
         "/logos?domain=example.com&domain=evil.com",
-        "/logos?merchantHash=" + "a".repeat(64),
+        `/logos?merchantHash=${"a".repeat(64)}`,
     ]) {
         assert.equal((await app.inject({ url, headers })).statusCode, 400);
     }

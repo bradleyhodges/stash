@@ -5,6 +5,7 @@ function vapidBytes(value: string): Uint8Array<ArrayBuffer> {
         value.replaceAll("-", "+").replaceAll("_", "/") +
             "=".repeat((4 - (value.length % 4)) % 4),
     );
+
     return Uint8Array.from(bytes, (c) => c.charCodeAt(0));
 }
 function pushSupported() {
@@ -38,6 +39,7 @@ export async function registerPush(publicKey: string) {
                         "Notification worker did not start. Reload and try again.",
                     ),
                 );
+
                 return;
             }
             const cleanup = () => {
@@ -73,6 +75,7 @@ export async function registerPush(publicKey: string) {
             userVisibleOnly: true,
             applicationServerKey: vapidBytes(publicKey),
         }));
+
     return { subscription, created: !previous };
 }
 export async function currentPushHash() {
@@ -85,6 +88,7 @@ export async function currentPushHash() {
         "SHA-256",
         new TextEncoder().encode(subscription.endpoint),
     );
+
     return Array.from(new Uint8Array(digest), (b) =>
         b.toString(16).padStart(2, "0"),
     ).join("");

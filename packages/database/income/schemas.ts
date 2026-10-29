@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { ulidSchema } from "../records/identifiers";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import type { IncomeCommand, IncomeReceipts, IncomeState } from "./types";

@@ -11,5 +11,6 @@ export function decimal(value: unknown): bigint | null {
     const text = String(value);
     if (!/^(?:0|[1-9][0-9]{0,29})(?:\.[0-9]{1,18})?$/.test(text)) return null;
     const [whole = "0", fraction = ""] = text.split(".");
+
     return BigInt(whole + fraction.padEnd(18, "0"));
 }

@@ -8,6 +8,7 @@ import {
     IconInfoCircle,
     IconLoader,
 } from "@tabler/icons-react";
+
 import { cn } from "../lib/utils";
 import { anchoredToastManager, toastManager } from "./toast-manager";
 import {
@@ -57,6 +58,7 @@ const icons = {
 function ToastIcon({ type }: { type?: string }) {
     if (!type || !(type in icons)) return null;
     const Icon = icons[type as keyof typeof icons];
+
     return (
         <Icon
             aria-hidden="true"
@@ -87,6 +89,7 @@ export function ToastProvider({
 function PositionedToasts({ position }: { position: ToastPosition }) {
     const { toasts } = useToastManager();
     const top = position.startsWith("top");
+
     return (
         <ToastPortal>
             <ToastViewport
@@ -144,6 +147,7 @@ export function AnchoredToastProvider({
 
 function AnchoredToasts() {
     const { toasts } = useToastManager();
+
     return (
         <ToastPortal>
             <ToastPrimitive.Viewport
@@ -154,6 +158,7 @@ function AnchoredToasts() {
                     .filter((item) => item.positionerProps?.anchor)
                     .map((item) => {
                         const tooltipStyle = item.data?.tooltipStyle === true;
+
                         return (
                             <ToastPrimitive.Positioner
                                 key={item.id}
@@ -167,7 +172,7 @@ function AnchoredToasts() {
                                     toast={item}
                                     data-slot="toast-popup"
                                     className={cn(
-                                        "bg-popover text-popover-foreground relative rounded-lg border shadow-lg transition-[scale,opacity] data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none",
+                                        "relative rounded-lg border bg-popover text-popover-foreground shadow-lg transition-[scale,opacity] data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none",
                                         tooltipStyle &&
                                             "rounded-md text-xs shadow-md shadow-black/5",
                                     )}

@@ -6,19 +6,26 @@ import type * as echarts from "echarts/core";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type DotVariant =
-    "none" | "default" | "border" | "colored-border" | "ping";
+    | "none"
+    | "default"
+    | "border"
+    | "colored-border"
+    | "ping";
 
 // Dot marker paint — structurally assignable to BOTH the series-level and the
 // per-datum itemStyle (the per-datum variant forbids callback color paints, so
 // the broader LineSeriesOption["itemStyle"] cannot be reused for it).
-export type DotItemStyleOption = {
+export interface DotItemStyleOption {
     color?: string | echarts.graphic.LinearGradient;
     borderColor?: string | echarts.graphic.LinearGradient;
     borderWidth?: number;
     opacity?: number;
-};
+}
 
-export type DotStyle = { size: number; itemStyle: DotItemStyleOption };
+export interface DotStyle {
+    size: number;
+    itemStyle: DotItemStyleOption;
+}
 
 // Re-color a solid paint at a given alpha (hex #rgb/#rrggbb or rgb/rgba in, rgba
 // out; named colors pass through). Used for the translucent "ping" halo ring.
@@ -31,13 +38,16 @@ function withAlpha(color: string, alpha: number): string {
                 .map((c) => c + c)
                 .join("");
         const n = parseInt(hex, 16);
+
         return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
     }
-    const m = color.match(/rgba?\(([^)]+)\)/);
+    const m = /rgba?\(([^)]+)\)/.exec(color);
     if (m) {
         const [r, g, b] = m[1].split(",").map((s) => parseFloat(s));
+
         return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     }
+
     return color;
 }
 
@@ -61,6 +71,7 @@ export function dotItemStyle(
             // small one instead.
             const halo =
                 typeof paint === "string" ? withAlpha(paint, 0.28) : paint;
+
             return { color: paint, borderColor: halo, borderWidth: 10 };
         }
         case "default":
@@ -100,10 +111,9 @@ export function sampleGradient(slots: string[], t: number): string {
     if (slots.length <= 1) return slots[0] ?? "rgba(120, 120, 120, 1)";
 
     const parse = (color: string) =>
-        color
-            .match(/rgba?\(([^)]+)\)/)?.[1]
-            .split(",")
-            .map(Number) ?? [120, 120, 120, 1];
+        /rgba?\(([^)]+)\)/.exec(color)?.[1].split(",").map(Number) ?? [
+            120, 120, 120, 1,
+        ];
 
     const position = t * (slots.length - 1);
     const index = Math.min(Math.floor(position), slots.length - 2);

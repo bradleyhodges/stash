@@ -326,7 +326,7 @@ const printBiomeResult = (reporter, result, options) => {
 
     if (result.aborted) return;
 
-    if (result.error && !result.summary) {
+    if (result.error) {
         reporter.line(`  ${marks.error} ${c.red(result.error)} ${duration}`);
 
         // Show the tail of Biome's own output; that is where the cause is.
@@ -336,9 +336,10 @@ const printBiomeResult = (reporter, result, options) => {
             .slice(reporter.verbose ? -200 : -12);
 
         for (const line of tail) reporter.detail(c.dim(line));
-
-        return;
     }
+
+    // A failure in one project still leaves the others' results to report.
+    if (!result.summary) return;
 
     const summary = /** @type {import("./biome.mjs").BiomeSummary} */ (
         result.summary
@@ -361,10 +362,20 @@ const printBiomeResult = (reporter, result, options) => {
           ? marks.warning
           : marks.success;
     const lead = options.check ? "Biome check" : "Biome";
+    const projects =
+        result.projects.length > 1
+            ? c.dim(` across ${result.projects.length} Biome projects`)
+            : "";
 
     if (!reporter.quiet || summary.errors)
         reporter.line(
-            `  ${mark} ${lead} ${[fixed, tail].filter(Boolean).join(c.dim(" · "))} ${duration}`,
+            `  ${mark} ${lead} ${[fixed, tail].filter(Boolean).join(c.dim(" · "))}${projects} ${duration}`,
+        );
+
+    if (result.projects.length > 1)
+        reporter.detail(
+            c.dim(`Biome projects: ${result.projects.join(", ")}`),
+            { verboseOnly: true },
         );
 
     if (summary.errorDiagnostics.length)

@@ -1,12 +1,13 @@
 "use client";
 import { recordHref } from "@repo/database/records/links";
-
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import { dateLabel } from "@/lib/wealth/format";
 import type { Holding } from "@/lib/wealth/types";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -23,6 +24,7 @@ export function PriceDialog({
     const supportsPro =
         holding.type === "crypto" && ["BTC", "ETH"].includes(holding.symbol);
     const [source, setSource] = useState(holding.priceSource ?? "manual");
+
     return (
         <EntryDialog
             url={recordHref("holding", holding.id)}
@@ -76,7 +78,7 @@ export function PriceDialog({
                     />
                 )}
                 {source === "stash_pro" ? (
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         {holding.priceObservedAt
                             ? `Latest Pro observation: ${dateLabel(holding.priceDate)}.`
                             : "Pro price unavailable. Keeping the recorded price until a valid quote is available."}

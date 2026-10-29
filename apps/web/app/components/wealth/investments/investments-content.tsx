@@ -1,8 +1,10 @@
 "use client";
 import { Tabs } from "@repo/design-system/components/tabs";
 import type { ReactNode } from "react";
+
 import { useTabPage, useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useWealth } from "@/lib/wealth/client";
+
 import { LoadState, RefreshNotice } from "../shared/load-state";
 import { ViewTabsList, ViewTabsPanel } from "../shared/view-tabs";
 import { DistributionsTable } from "./distributions-table";
@@ -24,6 +26,7 @@ export function InvestmentsContent({
     const [page, setPage] = useTabPage(view);
     const query = useWealth(page, "investments");
     const data = query.data;
+
     return (
         <>
             {!data ? (

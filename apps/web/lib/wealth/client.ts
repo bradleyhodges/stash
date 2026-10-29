@@ -2,7 +2,9 @@
 
 import type { WealthReadScope } from "@repo/database/wealth/scopes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
+
 import type {
     WealthCommand,
     WealthError,
@@ -30,6 +32,7 @@ export function useWealth(page = 1, scope: WealthReadScope = "all") {
                         ? "Please sign in again to view your finances."
                         : "The service is unavailable. Your information has not been changed.",
                 );
+
             return response.json() as Promise<WealthState>;
         },
         staleTime: 30_000,
@@ -41,6 +44,7 @@ export function useWealth(page = 1, scope: WealthReadScope = "all") {
 export function useWealthCommand() {
     const { csrfToken } = useCsrf();
     const cache = useQueryClient();
+
     return async (command: WealthCommand): Promise<WealthResult> => {
         if (!csrfToken)
             throw new Error(
@@ -75,6 +79,7 @@ export function useWealthCommand() {
                   )
                 : []),
         ]);
+
         return result;
     };
 }

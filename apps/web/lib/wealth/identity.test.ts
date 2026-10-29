@@ -11,8 +11,9 @@ vi.mock("next-auth", () => ({
 }));
 vi.mock("next-auth/middleware", () => ({ default: () => () => undefined }));
 const { config } = await import("../../../../packages/auth/index");
-const { authenticatedUserId } =
-    await import("../../../../packages/auth/identity");
+const { authenticatedUserId } = await import(
+    "../../../../packages/auth/identity"
+);
 
 describe("NextAuth session identity", () => {
     it("uses the authorised credentials ID and retains the signed subject", () => {

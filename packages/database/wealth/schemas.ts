@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { recurrenceExceptionsSchema } from "../budget/recurrence-schemas";
 import { recordHrefSchema, recordLinkSchema } from "../records/schemas";
 import { WEALTH_READ_SCOPES } from "./scopes";
@@ -295,7 +296,12 @@ export const wealthCommandSchema = z
             price: precise,
             date,
         }),
-        z.strictObject({ ...base, action: z.literal("investment.pricing"), id, source: z.enum(["manual", "stash_pro"]) }),
+        z.strictObject({
+            ...base,
+            action: z.literal("investment.pricing"),
+            id,
+            source: z.enum(["manual", "stash_pro"]),
+        }),
         z.strictObject({
             ...base,
             action: z.literal("investment.dividend"),
@@ -422,7 +428,9 @@ export const wealthStateSchema = z.object({
     scope: z.enum(WEALTH_READ_SCOPES).optional(),
     assets: z.array(
         asset.extend({
-            valuationSource: z.enum(["manual", "goldapi", "stash_pro"]).optional(),
+            valuationSource: z
+                .enum(["manual", "goldapi", "stash_pro"])
+                .optional(),
             id,
             href: recordHrefSchema.optional(),
             links: z

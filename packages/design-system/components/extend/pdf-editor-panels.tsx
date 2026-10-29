@@ -120,6 +120,7 @@ function createFormFieldStore(
     } | null,
 ) {
     let fields: FormFieldInfo[] = scope?.getFormFields() ?? [];
+
     return {
         getSnapshot: () => fields,
         subscribe: (listener: () => void) => {
@@ -133,6 +134,7 @@ function createFormFieldStore(
                 update(scope.getFormFields()),
             );
             update(scope.getFormFields());
+
             return () => {
                 unsubscribeReady();
                 unsubscribeChange();
@@ -162,6 +164,7 @@ export function PdfEditorThumbnailsPanel({
         React.useCallback(
             (onStoreChange) => {
                 if (!scope) return () => undefined;
+
                 return scope.onWindow(() => onStoreChange());
             },
             [scope],
@@ -180,6 +183,7 @@ export function PdfEditorThumbnailsPanel({
         viewport.addEventListener("scroll", updateWindow, { passive: true });
         const resizeObserver = new ResizeObserver(updateWindow);
         resizeObserver.observe(viewport);
+
         return () => {
             viewport.removeEventListener("scroll", updateWindow);
             resizeObserver.disconnect();
@@ -188,6 +192,7 @@ export function PdfEditorThumbnailsPanel({
     React.useEffect(() => {
         const viewport = viewportRef.current;
         if (!viewport || !scope) return;
+
         return scope.onScrollTo(({ top, behavior }) => {
             viewport.scrollTo({ top, behavior });
         });
@@ -209,6 +214,7 @@ export function PdfEditorThumbnailsPanel({
         },
         [activePage, onSelectPage, pageCount],
     );
+
     return (
         <PdfEditorScrollArea
             className="h-full w-full"
@@ -237,6 +243,7 @@ export function PdfEditorThumbnailsPanel({
                     const pageNumber = meta.pageIndex + 1;
                     const isActive = pageNumber === activePage;
                     const imagePadding = meta.padding ?? 0;
+
                     return (
                         <div
                             key={meta.pageIndex}
@@ -261,7 +268,7 @@ export function PdfEditorThumbnailsPanel({
                                         meta.width + imagePadding * 2 + 16,
                                 }}
                                 className={cn(
-                                    "hover:bg-sidebar-accent flex h-full w-full cursor-default flex-col items-center justify-between rounded-md px-2 text-xs transition-shadow outline-none select-none",
+                                    "flex h-full w-full cursor-default flex-col items-center justify-between rounded-md px-2 text-xs transition-shadow outline-none select-none hover:bg-sidebar-accent",
                                     isActive
                                         ? cn(
                                               "bg-sidebar-accent text-foreground",
@@ -334,6 +341,7 @@ function resolveBookmarkDestination(bookmark: PdfBookmarkObject): {
     if (action.type === PdfActionType.URI) {
         return { destination: null, uri: action.uri };
     }
+
     return { destination: null, uri: null };
 }
 export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
@@ -365,6 +373,7 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
                 if (!cancelled) setBookmarks([]);
             },
         );
+
         return () => {
             cancelled = true;
         };
@@ -374,6 +383,7 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
             const { destination, uri } = resolveBookmarkDestination(item);
             if (uri) {
                 window.open(uri, "_blank", "noopener");
+
                 return;
             }
             if (!destination || !scroll) return;
@@ -388,6 +398,7 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
                     },
                     behavior: "smooth",
                 });
+
                 return;
             }
             scope.scrollToPage({
@@ -420,23 +431,25 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
     ): React.ReactNode => {
         const hasChildren = Boolean(item.children && item.children.length > 0);
         const isExpanded = expanded.has(id);
+
         return (
             <div key={id}>
                 <div
-                    className="group hover:bg-sidebar-accent flex cursor-default items-center gap-1 rounded-md py-1 pr-2 text-sm"
+                    className="group flex cursor-default items-center gap-1 rounded-md py-1 pr-2 text-sm hover:bg-sidebar-accent"
                     style={{ paddingLeft: level * 12 + 4 }}
                 >
                     {hasChildren ? (
                         <button
                             type="button"
                             aria-label={isExpanded ? "Collapse" : "Expand"}
-                            className="text-muted-foreground hover:text-foreground grid size-5 shrink-0 place-items-center rounded"
+                            className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
                             onClick={(event) => {
                                 event.stopPropagation();
                                 setExpanded((previous) => {
                                     const next = new Set(previous);
                                     if (next.has(id)) next.delete(id);
                                     else next.add(id);
+
                                     return next;
                                 });
                             }}
@@ -452,7 +465,7 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
                     )}
                     <button
                         type="button"
-                        className="text-foreground/90 min-w-0 flex-1 truncate text-left outline-none"
+                        className="min-w-0 flex-1 truncate text-left text-foreground/90 outline-none"
                         onClick={() => navigate(item)}
                     >
                         {item.title || "Untitled"}
@@ -466,6 +479,7 @@ export function PdfEditorOutlinePanel({ documentId }: { documentId: string }) {
             </div>
         );
     };
+
     return (
         <PdfEditorScrollArea className="h-full w-full" viewportClassName="p-2">
             {bookmarks.map((item, index) =>
@@ -507,6 +521,7 @@ export function PdfEditorAttachmentsPanel({
                     if (!cancelled) setAttachments([]);
                 },
             );
+
         return () => {
             cancelled = true;
         };
@@ -575,6 +590,7 @@ export function PdfEditorAttachmentsPanel({
         }
     };
     const canModify = permissions.canModifyContents && !busy;
+
     return (
         <div className="flex h-full flex-col">
             <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
@@ -623,14 +639,14 @@ export function PdfEditorAttachmentsPanel({
                                 key={`${item.index}-${item.name}`}
                                 className="flex items-center gap-2 rounded-lg border px-2.5 py-2"
                             >
-                                <div className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-md">
+                                <div className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
                                     <PaperclipGlyph className="size-4" />
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="truncate text-sm font-medium">
                                         {item.name}
                                     </div>
-                                    <div className="text-muted-foreground truncate text-xs">
+                                    <div className="truncate text-xs text-muted-foreground">
                                         {[
                                             item.mimeType,
                                             formatBytes(item.size),
@@ -667,14 +683,15 @@ export function PdfEditorAttachmentsPanel({
 /* Pages (organizer)                                                          */
 /* -------------------------------------------------------------------------- */
 const PAGE_TILE_WIDTH = 76;
-type PdfLibModule = {
+interface PdfLibModule {
     PDFDocument: typeof PDFDocument;
     ParseSpeeds: typeof ParseSpeeds;
     degrees: typeof degrees;
-};
+}
 let pdfLibPromise: Promise<PdfLibModule> | null = null;
 function loadPdfLib() {
     pdfLibPromise ??= import("pdf-lib");
+
     return pdfLibPromise;
 }
 export function PdfEditorPagesPanel({
@@ -717,6 +734,7 @@ export function PdfEditorPagesPanel({
                         PAGE_TILE_WIDTH * (page.size.height / page.size.width),
                     ),
                 );
+
                 return {
                     pageIndex: page.index,
                     width: PAGE_TILE_WIDTH,
@@ -756,14 +774,17 @@ export function PdfEditorPagesPanel({
                 const next = new Set<number>();
                 for (let index = start; index <= end; index += 1)
                     next.add(index);
+
                 return next;
             }
             if (mode === "toggle") {
                 const next = new Set(previous);
                 if (next.has(pageIndex)) next.delete(pageIndex);
                 else next.add(pageIndex);
+
                 return next;
             }
+
             return new Set([pageIndex]);
         });
     };
@@ -790,6 +811,7 @@ export function PdfEditorPagesPanel({
         hasSelection,
         activePage,
     });
+
     return (
         <div className="flex h-full flex-col">
             <PdfPagesCommands
@@ -807,7 +829,7 @@ export function PdfEditorPagesPanel({
                 deleteSelected={deleteSelected}
                 appendFile={appendFile}
             />
-            <div className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 text-xs">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
                 <span>
                     {hasSelection
                         ? `${selectedIndices.length} of ${pages.length} selected`
@@ -842,16 +864,17 @@ export function PdfEditorPagesPanel({
                         const pageNumber = meta.pageIndex + 1;
                         const isSelected = selected.has(meta.pageIndex);
                         const isActive = pageNumber === activePage;
+
                         return (
                             <button
                                 key={meta.pageIndex}
                                 type="button"
                                 aria-pressed={isSelected}
                                 className={cn(
-                                    "group focus-visible:ring-ring focus-visible:ring-offset-background flex min-w-0 flex-col items-center gap-1.5 rounded-lg border p-1.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                                    "group flex min-w-0 flex-col items-center gap-1.5 rounded-lg border p-1.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                     isSelected
                                         ? "border-primary bg-primary/5"
-                                        : "hover:bg-sidebar-accent border-transparent",
+                                        : "border-transparent hover:bg-sidebar-accent",
                                     isActive && !isSelected && "border-border",
                                 )}
                                 onClick={(event) => {
@@ -866,7 +889,7 @@ export function PdfEditorPagesPanel({
                                 }}
                                 onDoubleClick={() => scrollToPage(pageNumber)}
                             >
-                                <span className="border-border/60 bg-muted/30 grid w-full place-items-center rounded-md border p-1">
+                                <span className="grid w-full place-items-center rounded-md border border-border/60 bg-muted/30 p-1">
                                     <span
                                         className="grid w-full place-items-center overflow-hidden rounded-sm bg-white shadow-xs"
                                         style={{
@@ -918,6 +941,7 @@ function CommentComposer({
     React.useEffect(() => {
         if (autoFocus) inputRef.current?.focus();
     }, [autoFocus]);
+
     return (
         <div className="space-y-1.5">
             <textarea
@@ -936,7 +960,7 @@ function CommentComposer({
                     }
                     if (event.key === "Escape") onCancel?.();
                 }}
-                className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring w-full resize-none rounded-md border px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
+                className="w-full resize-none rounded-md border border-input bg-background px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             />
             <div className="flex justify-end gap-1">
                 {onCancel ? (
@@ -994,13 +1018,14 @@ function CommentCard({
                 text?: unknown;
             }
         ).text === "string"
-            ? ((
+            ? (
                   annotation.object.custom as {
                       text: string;
                   }
-              ).text as string)
+              ).text
             : null;
     const Glyph = meta.glyph;
+
     return (
         <div
             role="button"
@@ -1014,15 +1039,15 @@ function CommentCard({
                 }
             }}
             className={cn(
-                "bg-background focus-visible:ring-ring rounded-lg border p-3 text-left shadow-xs transition-colors outline-none focus-visible:ring-2",
+                "rounded-lg border bg-background p-3 text-left shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isSelected
-                    ? "border-primary ring-primary/40 ring-1"
+                    ? "border-primary ring-1 ring-primary/40"
                     : "hover:bg-accent/40",
             )}
         >
             <div className="flex items-start gap-2">
                 <span
-                    className="bg-muted grid size-7 shrink-0 place-items-center rounded-full"
+                    className="grid size-7 shrink-0 place-items-center rounded-full bg-muted"
                     style={meta.color ? { color: meta.color } : undefined}
                 >
                     <Glyph className="size-3.5" />
@@ -1037,7 +1062,7 @@ function CommentCard({
                         onDelete={onDelete}
                     />
                     {quotedText ? (
-                        <blockquote className="text-muted-foreground mt-1.5 line-clamp-3 border-l-2 pl-2 text-xs italic">
+                        <blockquote className="mt-1.5 line-clamp-3 border-l-2 pl-2 text-xs text-muted-foreground italic">
                             {quotedText}
                         </blockquote>
                     ) : null}
@@ -1073,7 +1098,7 @@ function CommentCard({
                             {contents}
                         </p>
                     ) : (
-                        <p className="text-muted-foreground mt-1.5 text-xs">
+                        <p className="mt-1.5 text-xs text-muted-foreground">
                             No comment yet.
                         </p>
                     )}
@@ -1086,7 +1111,7 @@ function CommentCard({
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-medium">
                                     {reply.object.author || "Guest"}
-                                    <span className="text-muted-foreground ml-1.5 font-normal">
+                                    <span className="ml-1.5 font-normal text-muted-foreground">
                                         {formatRelativeDate(
                                             reply.object.modified ??
                                                 reply.object.created,
@@ -1166,6 +1191,7 @@ export function PdfEditorCommentsPanel({ documentId }: { documentId: string }) {
         for (const item of getSelectedAnnotations(state)) {
             ids.add(getGroupLeaderId(state, item.object.id) ?? item.object.id);
         }
+
         return ids;
     }, [state]);
     const pageNumbers = React.useMemo(
@@ -1192,12 +1218,13 @@ export function PdfEditorCommentsPanel({ documentId }: { documentId: string }) {
             />
         );
     }
+
     return (
         <PdfEditorScrollArea className="h-full w-full" viewportClassName="p-3">
             <div className="space-y-5">
                 {pageNumbers.map((pageIndex) => (
                     <div key={pageIndex} className="space-y-2">
-                        <div className="text-muted-foreground text-xs font-medium">
+                        <div className="text-xs font-medium text-muted-foreground">
                             Page {pageIndex + 1}
                         </div>
                         <div className="space-y-2">
@@ -1362,6 +1389,7 @@ export function PdfEditorRedactionsPanel({
                 );
             },
         });
+
     return (
         <div className="flex h-full flex-col">
             {items.length === 0 ? (
@@ -1382,6 +1410,7 @@ export function PdfEditorRedactionsPanel({
                                 item.kind === "text"
                                     ? EyeOffGlyph
                                     : RedactAreaGlyph;
+
                             return (
                                 <div
                                     key={item.id}
@@ -1402,9 +1431,9 @@ export function PdfEditorRedactionsPanel({
                                         }
                                     }}
                                     className={cn(
-                                        "focus-visible:ring-ring flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left outline-none focus-visible:ring-2",
+                                        "flex items-start gap-2 rounded-lg border px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                         isSelected
-                                            ? "border-primary ring-primary/40 ring-1"
+                                            ? "border-primary ring-1 ring-primary/40"
                                             : "hover:bg-accent/40",
                                     )}
                                 >
@@ -1422,12 +1451,12 @@ export function PdfEditorRedactionsPanel({
                                             {item.kind === "text"
                                                 ? "Text"
                                                 : "Area"}
-                                            <span className="text-muted-foreground ml-1.5 text-xs font-normal">
+                                            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                                                 page {pageNumber}
                                             </span>
                                         </div>
                                         {item.kind === "text" && item.text ? (
-                                            <div className="text-muted-foreground truncate text-xs italic">
+                                            <div className="truncate text-xs text-muted-foreground italic">
                                                 “{item.text}”
                                             </div>
                                         ) : null}
@@ -1549,6 +1578,7 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
             activeStamp.stamp.id === stamp.id;
         if (isActive) {
             annotation?.setActiveTool(null);
+
             return;
         }
         stampCapability
@@ -1640,6 +1670,7 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
             notify("The file could not be read as a PDF.", "error");
         }
     };
+
     return (
         <div className="flex h-full flex-col">
             <PdfStampLibraryCommands
@@ -1673,6 +1704,7 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                             const isActive =
                                 activeStamp?.libraryId === library.id &&
                                 activeStamp.stamp.id === stamp.id;
+
                             return (
                                 <div
                                     key={`${library.id}-${stamp.id}`}
@@ -1690,9 +1722,9 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                             !permissions.canModifyAnnotations
                                         }
                                         className={cn(
-                                            "focus-visible:ring-ring flex aspect-square w-full items-center justify-center rounded-lg border p-2 transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                                            "flex aspect-square w-full items-center justify-center rounded-lg border p-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                                             isActive
-                                                ? "border-primary bg-primary/5 ring-primary/40 ring-1"
+                                                ? "border-primary bg-primary/5 ring-1 ring-primary/40"
                                                 : "hover:bg-accent/50",
                                         )}
                                         onClick={() =>
@@ -1714,7 +1746,7 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                                         <button
                                             type="button"
                                             aria-label="Remove stamp"
-                                            className="bg-background text-muted-foreground hover:text-foreground absolute top-1 right-1 grid size-5 place-items-center rounded-full border opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                                            className="absolute top-1 right-1 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
                                             onClick={() =>
                                                 stampCapability
                                                     ?.removeStampFromLibrary(
@@ -1741,9 +1773,9 @@ export function PdfEditorStampsPanel({ documentId }: { documentId: string }) {
                 </PdfEditorScrollArea>
             )}
             {activeStamp ? (
-                <div className="text-muted-foreground shrink-0 border-t px-3 py-2 text-xs">
+                <div className="shrink-0 border-t px-3 py-2 text-xs text-muted-foreground">
                     Click a page to place{" "}
-                    <span className="text-foreground font-medium">
+                    <span className="font-medium text-foreground">
                         {activeStamp.stamp.subject}
                     </span>
                     .
@@ -1771,6 +1803,7 @@ export function PdfEditorSignaturesPanel({
         const scope = provides.forDocument(documentId);
         if (isActive(entryId, kind)) {
             scope.deactivatePlacement();
+
             return;
         }
         if (kind === SignatureFieldKind.Initials) {
@@ -1779,6 +1812,7 @@ export function PdfEditorSignaturesPanel({
             scope.activateSignaturePlacement(entryId);
         }
     };
+
     return (
         <div className="flex h-full flex-col">
             <div className="shrink-0 border-b px-3 py-2">
@@ -1811,7 +1845,7 @@ export function PdfEditorSignaturesPanel({
                                 className="space-y-2 rounded-lg border p-2.5"
                             >
                                 <div className="flex items-center justify-between">
-                                    <span className="text-muted-foreground text-[11px] font-medium">
+                                    <span className="text-[11px] font-medium text-muted-foreground">
                                         Saved{" "}
                                         {formatRelativeDate(
                                             new Date(entry.createdAt),
@@ -1836,12 +1870,12 @@ export function PdfEditorSignaturesPanel({
                                             SignatureFieldKind.Signature,
                                         )}
                                         className={cn(
-                                            "focus-visible:ring-ring flex h-16 min-w-0 flex-2 items-center justify-center rounded-md border border-dashed bg-white transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                                            "flex h-16 min-w-0 flex-2 items-center justify-center rounded-md border border-dashed bg-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                                             isActive(
                                                 entry.id,
                                                 SignatureFieldKind.Signature,
                                             )
-                                                ? "border-primary ring-primary/40 ring-1"
+                                                ? "border-primary ring-1 ring-primary/40"
                                                 : "hover:border-muted-foreground/60",
                                         )}
                                         onClick={() =>
@@ -1866,12 +1900,12 @@ export function PdfEditorSignaturesPanel({
                                                 SignatureFieldKind.Initials,
                                             )}
                                             className={cn(
-                                                "focus-visible:ring-ring flex h-16 min-w-0 flex-1 items-center justify-center rounded-md border border-dashed bg-white transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                                                "flex h-16 min-w-0 flex-1 items-center justify-center rounded-md border border-dashed bg-white transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
                                                 isActive(
                                                     entry.id,
                                                     SignatureFieldKind.Initials,
                                                 )
-                                                    ? "border-primary ring-primary/40 ring-1"
+                                                    ? "border-primary ring-1 ring-primary/40"
                                                     : "hover:border-muted-foreground/60",
                                             )}
                                             onClick={() =>
@@ -1898,7 +1932,7 @@ export function PdfEditorSignaturesPanel({
                 </PdfEditorScrollArea>
             )}
             {activePlacement ? (
-                <div className="text-muted-foreground shrink-0 border-t px-3 py-2 text-xs">
+                <div className="shrink-0 border-t px-3 py-2 text-xs text-muted-foreground">
                     Click a page to place your{" "}
                     {activePlacement.kind === SignatureFieldKind.Initials
                         ? "initials"
@@ -1944,9 +1978,10 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
         const map = new Map<string, PdfWidgetAnnoObject>();
         for (const tracked of Object.values(annotationState.byUid)) {
             if (tracked.object.type !== PdfAnnotationSubtype.WIDGET) continue;
-            const widget = tracked.object as PdfWidgetAnnoObject;
+            const widget = tracked.object;
             if (!map.has(widget.field.name)) map.set(widget.field.name, widget);
         }
+
         return map;
     }, [annotationState.byUid]);
     const focusField = (field: FormFieldInfo) => {
@@ -2006,6 +2041,7 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
             () => notify("The form could not be cleared.", "error"),
         );
     };
+
     return (
         <div className="flex h-full flex-col">
             <div className="shrink-0 space-y-2 border-b px-3 py-2">
@@ -2019,7 +2055,7 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
                             <span className="text-sm font-medium">
                                 Design mode
                             </span>
-                            <span className="text-muted-foreground text-xs">
+                            <span className="text-xs text-muted-foreground">
                                 Move, resize, and configure fields instead of
                                 filling them.
                             </span>
@@ -2098,7 +2134,7 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
                             <button
                                 key={field.name}
                                 type="button"
-                                className="hover:bg-accent/40 focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left outline-none focus-visible:ring-2"
+                                className="flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
                                 onClick={() => focusField(field)}
                             >
                                 <div className="min-w-0 flex-1">
@@ -2115,7 +2151,7 @@ export function PdfEditorFormsPanel({ documentId }: { documentId: string }) {
                                             </Badge>
                                         ) : null}
                                     </div>
-                                    <div className="text-muted-foreground truncate text-xs">
+                                    <div className="truncate text-xs text-muted-foreground">
                                         {getFormFieldTypeLabel(field.type)}
                                         {field.value ? ` · ${field.value}` : ""}
                                     </div>
@@ -2170,7 +2206,7 @@ type InlineRegistryIconProps = Omit<
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
 
-type PdfPagesCommandsProps = {
+interface PdfPagesCommandsProps {
     canAssemble: boolean;
     hasSelection: boolean;
     rotateSelected: (delta: 90 | -90) => Promise<void>;
@@ -2184,7 +2220,7 @@ type PdfPagesCommandsProps = {
     extractSelected: () => Promise<void>;
     deleteSelected: () => void;
     appendFile: (file: File) => Promise<void>;
-};
+}
 function PdfPagesCommands({
     canAssemble,
     hasSelection,
@@ -2284,7 +2320,7 @@ function PdfPagesCommands({
     );
 }
 
-type PdfStampLibraryCommandsProps = {
+interface PdfStampLibraryCommandsProps {
     libraryOptions: { label: string; value: string }[];
     libraryId: string;
     setLibraryId: React.Dispatch<React.SetStateAction<string>>;
@@ -2296,7 +2332,7 @@ type PdfStampLibraryCommandsProps = {
     permissions: import("@embedpdf/core/react").DocumentPermissions;
     createFromSelection: () => void;
     importLibrary: (file: File) => Promise<void>;
-};
+}
 function PdfStampLibraryCommands({
     libraryOptions,
     libraryId,
@@ -2389,7 +2425,7 @@ function PdfStampLibraryCommands({
     );
 }
 
-type PdfCommentHeadingProps = {
+interface PdfCommentHeadingProps {
     annotation: TrackedAnnotation<
         import("@embedpdf/models").PdfAnnotationObject
     >;
@@ -2398,7 +2434,7 @@ type PdfCommentHeadingProps = {
     contents: string;
     setIsEditing: React.Dispatch<React.SetStateAction<boolean>>;
     onDelete: (annotation: TrackedAnnotation) => void;
-};
+}
 function PdfCommentHeading({
     annotation,
     meta,
@@ -2413,7 +2449,7 @@ function PdfCommentHeading({
                 <div className="truncate text-sm font-medium">
                     {annotation.object.author || "Guest"}
                 </div>
-                <div className="text-muted-foreground text-[11px]">
+                <div className="text-[11px] text-muted-foreground">
                     {meta.label} · page {annotation.object.pageIndex + 1}
                     {annotation.object.modified || annotation.object.created
                         ? ` · ${formatRelativeDate(annotation.object.modified ?? annotation.object.created)}`
@@ -2448,7 +2484,7 @@ function PdfCommentHeading({
     );
 }
 
-type usePdfPageOperationsProps = {
+interface usePdfPageOperationsProps {
     setBusy: React.Dispatch<React.SetStateAction<string | null>>;
     getDocumentBuffer: () => Promise<ArrayBuffer>;
     replaceDocument: (buffer: ArrayBuffer, fileName?: string) => void;
@@ -2472,7 +2508,7 @@ type usePdfPageOperationsProps = {
     annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
     hasSelection: boolean;
     activePage: number;
-};
+}
 function usePdfPageOperations({
     setBusy,
     getDocumentBuffer,
@@ -2532,6 +2568,7 @@ function usePdfPageOperations({
     const deleteSelected = () => {
         if (selectedIndices.length >= pages.length) {
             notify("A document needs at least one page.", "error");
+
             return;
         }
         openDialog({
@@ -2633,6 +2670,7 @@ function usePdfPageOperations({
                 doc.addPage(page);
             });
         });
+
     return {
         rotateSelected,
         moveSelected,

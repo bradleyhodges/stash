@@ -47,6 +47,7 @@ export function useLinkedRecord({
         };
         readHash();
         window.addEventListener("hashchange", readHash);
+
         return () => {
             window.removeEventListener("hashchange", readHash);
             clearHighlight();
@@ -89,5 +90,6 @@ export function useLinkedRecord({
         highlightDurationMs,
         clearHighlight,
     ]);
+
     return missing;
 }

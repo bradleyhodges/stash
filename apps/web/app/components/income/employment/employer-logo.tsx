@@ -1,4 +1,5 @@
 import { toPublicId } from "@repo/database/records/identifiers";
+
 import { BusinessLogo } from "../../wealth/shared/business-logo";
 
 export function EmployerLogo({

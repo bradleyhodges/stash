@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { AccountsGlance } from "../../app/components/wealth/overview/accounts-glance";
 import { OverviewActions } from "../../app/components/wealth/overview/actions";
 import { OverviewProvider } from "../../app/components/wealth/overview/overview-provider";
@@ -76,6 +77,7 @@ function button(label: string) {
         (node) => node.textContent?.trim() === label,
     );
     if (!result) throw new Error(`Missing ${label}`);
+
     return result;
 }
 

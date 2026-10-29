@@ -3,6 +3,7 @@ import type {
     InstanceConfig,
     InstanceConfigKey,
 } from "@repo/database/instance-config/schema";
+
 import type {
     ConfigBooleanKey,
     ConfigFieldDefinition,
@@ -21,17 +22,18 @@ export function resolveConfigFieldState(
     const hidden = Boolean(
         (definition.hideIfKeyIsTrue &&
             checked(definition.hideIfKeyIsTrue) === true) ||
-        (definition.hideIfKeyIsFalse &&
-            checked(definition.hideIfKeyIsFalse) === false),
+            (definition.hideIfKeyIsFalse &&
+                checked(definition.hideIfKeyIsFalse) === false),
     );
     const required =
         !hidden &&
         Boolean(
             definition.required ||
-            definition.key === "instance_name" ||
-            (definition.requiredIfKeyIsTrue &&
-                checked(definition.requiredIfKeyIsTrue) === true),
+                definition.key === "instance_name" ||
+                (definition.requiredIfKeyIsTrue &&
+                    checked(definition.requiredIfKeyIsTrue) === true),
         );
+
     return { hidden, required };
 }
 
@@ -44,11 +46,13 @@ export function configDraftForSubmission(
     const fields = new Map(
         definitions.map((definition) => [definition.key, definition]),
     );
+
     return Object.fromEntries(
         Object.entries(draft).filter(([key]) => {
             const fieldKey = key as InstanceConfigKey;
             if (state.overrides[fieldKey]) return false;
             const definition = fields.get(fieldKey);
+
             return (
                 !definition ||
                 !resolveConfigFieldState(definition, state, draft).hidden

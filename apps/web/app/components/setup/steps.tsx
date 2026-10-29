@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ComponentType } from "react";
+
 import { DatabaseStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/database";
 import { FinancialAdviceStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/financial-advice";
 import { FinishStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/finish";
@@ -14,6 +15,7 @@ import { StashProStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/ser
 import { SettingsStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/settings";
 import { UserStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/user";
 import { useSetupStore } from "@/app/state/setup";
+
 import { SetupHeading, SetupSubHeading } from "./heading";
 import { SETUP_STEPS, type SetupStepId } from "./step-config";
 import { StepTransition } from "./step-transition";

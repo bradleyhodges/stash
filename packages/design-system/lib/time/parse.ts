@@ -11,17 +11,24 @@ import { anchorToZone, CANONICAL_ZONE, type CivilDateTime } from "./zone";
 export type TemporalKind = "date" | "floating" | "instant";
 
 /** Structural match for date wrappers such as Dayjs, so no library is needed here. */
-export type DateLike = { toDate: () => Date };
+export interface DateLike {
+    toDate: () => Date;
+}
 
 export type TemporalInput =
-    string | number | Date | DateLike | null | undefined;
+    | string
+    | number
+    | Date
+    | DateLike
+    | null
+    | undefined;
 
-export type ParsedTemporal = {
+export interface ParsedTemporal {
     epochMs: number;
     kind: TemporalKind;
     /** Offset the source string carried, or `null` when it named none. */
     sourceOffsetMinutes: number | null;
-};
+}
 
 const ISO_PATTERN =
     /^(\d{4,6})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?$/i;
@@ -77,9 +84,9 @@ const parseString = (value: string): ParsedTemporal | null => {
     const [, year, month, day, hour, minute, second, fraction, offset] = match;
 
     const civil: CivilDateTime = {
-        year: Number.parseInt(year as string, 10),
-        month: Number.parseInt(month as string, 10),
-        day: Number.parseInt(day as string, 10),
+        year: Number.parseInt(year, 10),
+        month: Number.parseInt(month, 10),
+        day: Number.parseInt(day, 10),
         hour: hour ? Number.parseInt(hour, 10) : 0,
         minute: minute ? Number.parseInt(minute, 10) : 0,
         second: second ? Number.parseInt(second, 10) : 0,

@@ -17,7 +17,9 @@ import {
     IconPencil,
 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import type { Asset, Liability } from "@/lib/wealth/types";
+
 import { ArchiveAsset } from "./archive-asset";
 import { AssetDialog } from "./asset-dialog";
 import { ValueDialog } from "./value-dialog";
@@ -38,6 +40,7 @@ export function OwnedAssetActions({
     const [valuationDialog] = useState(() => createDialogHandle());
     const [editDialog] = useState(() => createDialogHandle());
     const [archiveDialog] = useState(() => createDialogHandle());
+
     return (
         <div className="flex items-center gap-1">
             <DropdownMenu>

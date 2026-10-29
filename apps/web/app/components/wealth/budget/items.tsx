@@ -23,6 +23,7 @@ import {
 } from "framer-motion";
 import * as m from "framer-motion/m";
 import { type ReactNode, useRef, useState } from "react";
+
 import {
     type BudgetDraft,
     budgetDraftGroups,
@@ -33,6 +34,7 @@ import {
     budgetGroups,
     initialBudgetFilters,
 } from "@/lib/wealth/budget-view";
+
 import { ValidatedForm } from "../forms/validated-form";
 import { BudgetSavings } from "./allocation-list";
 import { BudgetBulkActions } from "./bulk-actions";
@@ -156,12 +158,14 @@ export function BudgetItems({
                                 JSON.stringify(next) === JSON.stringify(grouped)
                             )
                                 return current;
+
                             return reorderBudgetDraft(current, next);
                         });
                     }}
                     onDragEnd={(event) => {
                         if (event.canceled || !event.operation.target) {
                             editor.setDraft(snapshot.current);
+
                             return;
                         }
                         if (event.operation.source?.type === "budget-category")
@@ -178,6 +182,7 @@ export function BudgetItems({
                                     event,
                                 ).map((id) => id.slice(9));
                                 let index = 0;
+
                                 return {
                                     ...current,
                                     categoryOrder: [
@@ -195,7 +200,7 @@ export function BudgetItems({
                     }}
                 >
                     <div
-                        className="border-kumo-line relative max-w-full overflow-x-auto overflow-y-hidden rounded-lg border"
+                        className="relative max-w-full overflow-x-auto overflow-y-hidden rounded-lg border border-kumo-line"
                         role="region"
                         aria-label="Budget table, scroll for more columns"
                     >
@@ -239,16 +244,13 @@ export function BudgetItems({
                                                               ]
                                                             : undefined
                                                     }
-                                                    style={
-                                                        {
-                                                            color:
-                                                                categoryIcons[
-                                                                    group
-                                                                        .category
-                                                                ]?.color ??
-                                                                "currentColor",
-                                                        } as React.CSSProperties
-                                                    }
+                                                    style={{
+                                                        color:
+                                                            categoryIcons[
+                                                                group.category
+                                                            ]?.color ??
+                                                            "currentColor",
+                                                    }}
                                                 />
                                             }
                                             index={
@@ -274,7 +276,7 @@ export function BudgetItems({
                                         ? "Add your first budget item"
                                         : "No matching budget items"}
                                 </p>
-                                <p className="text-kumo-subtle text-sm">
+                                <p className="text-sm text-kumo-subtle">
                                     {editor.editing
                                         ? "Choose Add new item above to get started."
                                         : "Clear the filters, or enter edit mode to add your first item."}
@@ -295,7 +297,7 @@ export function BudgetItems({
                 </DragDropProvider>
 
                 {editor.editing && (
-                    <p className="text-kumo-subtle text-xs">
+                    <p className="text-xs text-kumo-subtle">
                         Amounts are averages. Weekly uses 52 payments per year.
                         On a drag handle, press Space, use the arrow keys, then
                         Space to drop.
@@ -322,8 +324,8 @@ function BudgetTableHeader({
     sortBy: (column: NonNullable<BudgetSort>["column"]) => void;
 }) {
     return (
-        <thead className="bg-kumo-tint/50 text-kumo-subtle items-center gap-2 px-3 py-2.5 text-base font-semibold">
-            <tr className="border-kumo-line border-b">
+        <thead className="items-center gap-2 bg-kumo-tint/50 px-3 py-2.5 text-base font-semibold text-kumo-subtle">
+            <tr className="border-b border-kumo-line">
                 {editor.editing && (
                     <th scope="col" className="w-4 min-w-4 py-1 pl-3">
                         <BudgetSelectionCheckbox
@@ -371,7 +373,7 @@ function BudgetTableHeader({
                             disabled={editor.editing}
                             onClick={() => sortBy(key)}
                             className={cn(
-                                "group focus-visible:outline-primary flex min-h-10 items-center gap-1 whitespace-nowrap transition-colors hover:text-gray-800 focus-visible:outline-2 dark:hover:text-gray-200",
+                                "group flex min-h-10 items-center gap-1 whitespace-nowrap transition-colors hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-primary dark:hover:text-gray-200",
                                 [
                                     "amount",
                                     "percent",
@@ -386,12 +388,12 @@ function BudgetTableHeader({
                                 !editor.editing &&
                                 (sort.direction === "asc" ? (
                                     <IconArrowUp
-                                        className="text-primary -my-0.5 size-3.5"
+                                        className="-my-0.5 size-3.5 text-primary"
                                         stroke={2.5}
                                     />
                                 ) : (
                                     <IconArrowDown
-                                        className="text-primary -my-0.5 size-3.5"
+                                        className="-my-0.5 size-3.5 text-primary"
                                         stroke={2.5}
                                     />
                                 ))}

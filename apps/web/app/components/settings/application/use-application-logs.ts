@@ -19,7 +19,8 @@ interface State {
     rotated: boolean;
 }
 type Action =
-    { page: ApplicationLogPage } | { status: State["status"]; message: string };
+    | { page: ApplicationLogPage }
+    | { status: State["status"]; message: string };
 
 function update(state: State, action: Action): State {
     if (!("page" in action))
@@ -31,6 +32,7 @@ function update(state: State, action: Action): State {
     const page = action.page;
     const existing = page.reset ? [] : state.entries;
     const seen = new Set(existing.map((entry) => entry.id));
+
     return {
         entries: [
             ...existing,
@@ -89,6 +91,7 @@ export function useApplicationLogs() {
                         message:
                             "Administrator access is required to view application logs.",
                     });
+
                     return;
                 }
                 if (response.status === 400) cursorRef.current = null;
@@ -120,11 +123,13 @@ export function useApplicationLogs() {
         }
         document.addEventListener("visibilitychange", visibilityChanged);
         void poll();
+
         return () => {
             controller.abort();
             clearTimeout(timer);
             document.removeEventListener("visibilitychange", visibilityChanged);
         };
     }, [paused, attempt]);
+
     return { ...state, paused, setPaused, retry };
 }

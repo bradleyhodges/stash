@@ -1,5 +1,6 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { Timestamp } from "@repo/design-system/components/time";
+
 import type { ProStatus } from "@/lib/instance-services/contracts";
 import { issueMessage } from "@/lib/instance-services/errors";
 
@@ -26,7 +27,7 @@ export function ProStatusSummary({ status }: { status: ProStatus }) {
                 )}
             </div>
             {status.issue && (
-                <p role="status" className="text-kumo-subtle text-sm">
+                <p role="status" className="text-sm text-kumo-subtle">
                     {issueMessage(status.issue.code)}{" "}
                     {status.features.length > 0 &&
                         "Your last confirmed features remain available. Remote services still check your license for each request."}
@@ -44,7 +45,7 @@ export function ProStatusSummary({ status }: { status: ProStatus }) {
                     ))}
                 </ul>
             ) : (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     No Pro features have been confirmed for this instance yet.
                 </p>
             )}

@@ -2,8 +2,10 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPlus } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { SuperAccount, SuperContribution } from "@/lib/wealth/types";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -17,6 +19,7 @@ export function ContributionDialog({
     ...control
 }: { account: SuperAccount } & EntryDialogControl) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             {...control}
@@ -45,11 +48,11 @@ export function ContributionDialog({
                 })
             }
         >
-            <div className="border-kumo-line/50 bg-kumo-tint/30 rounded-lg border px-4 py-3">
+            <div className="rounded-lg border border-kumo-line/50 bg-kumo-tint/30 px-4 py-3">
                 <p className="text-sm font-medium">
                     <AccountLabel name={account.name} />
                 </p>
-                <p className="text-kumo-subtle mt-1 text-xs">
+                <p className="mt-1 text-xs text-kumo-subtle">
                     {account.currency} · Contribution history does not change
                     your statement balance.
                 </p>

@@ -2,7 +2,9 @@
 
 import type { JobCommand } from "@repo/database/jobs/schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { useCsrf } from "@/app/context/csrf-provider";
+
 import { settingsResponse } from "../notifications/settings-response";
 import { activeRun, type JobsPage } from "./model";
 
@@ -17,6 +19,7 @@ export function useJobs(cursor: string | null, enabled = true, jobId?: string) {
             const params = new URLSearchParams({ limit: "25" });
             if (cursor) params.set("cursor", cursor);
             if (jobId) params.set("jobId", jobId);
+
             return settingsResponse<JobsPage>(
                 await fetch(`/_core/admin/jobs?${params}`, {
                     signal,
@@ -42,6 +45,7 @@ export function useJobs(cursor: string | null, enabled = true, jobId?: string) {
 export function useJobCommand() {
     const { csrfToken } = useCsrf();
     const client = useQueryClient();
+
     return useMutation({
         mutationFn: async (command: JobCommand) =>
             settingsResponse<{ runId?: string }>(

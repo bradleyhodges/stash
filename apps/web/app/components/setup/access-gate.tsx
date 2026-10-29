@@ -4,6 +4,7 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+
 import {
     type OpenSetupStatus,
     readSetupStatus,
@@ -40,6 +41,7 @@ export function SetupAccessGate({
                 if (!controller.signal.aborted)
                     setState({ error: setupMessage(cause) });
             });
+
         return () => controller.abort();
     }, [attempt, mode, router]);
     if (state.error)
@@ -65,6 +67,7 @@ export function SetupAccessGate({
                 Checking setup status…
             </p>
         );
+
     return typeof children === "function" && !status.configured
         ? children(status)
         : typeof children === "function"

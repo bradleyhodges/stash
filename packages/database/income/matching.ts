@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+
 import { decimalUnits } from "../decimal";
 import type {
     IncomeCurrencyTotal,
@@ -35,6 +36,7 @@ export function acceptsTarget(
 ) {
     if (target.type === "transfer" || target.type === "ignore") return true;
     const details = targets.get(targetKey(target.type, target.id));
+
     return (
         !!details &&
         details.currency === receipt.currency &&
@@ -61,6 +63,7 @@ export function matchesRule(rule: IncomeRule, receipt: ReceiptCandidate) {
         rule.field === "description"
             ? rule.pattern.toLowerCase()
             : rule.pattern;
+
     return (
         value !== undefined &&
         (rule.match === "contains"
@@ -76,6 +79,7 @@ function acceptsRuleDate(
 ) {
     if (target.type !== "rental") return true;
     const details = targets.get(targetKey(target.type, target.id));
+
     return (
         (!details?.matchFrom || receipt.date >= details.matchFrom) &&
         (!details?.matchThrough || receipt.date <= details.matchThrough)
@@ -103,6 +107,7 @@ export function classifyReceipt(
             : null;
     const target = manual ?? (matches.length === 1 ? matches[0].target : null);
     const { providerAccount, relatedSource, ...receipt } = candidate;
+
     return {
         ...receipt,
         target,
@@ -171,6 +176,7 @@ export function receiptTotals(
         );
         totals.set(r.currency, t);
     }
+
     return [...totals]
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([currency, t]) => ({
@@ -204,5 +210,6 @@ export function receiptDate(
         day: "2-digit",
     }).formatToParts(new Date(value));
     const part = (type: string) => parts.find((p) => p.type === type)?.value;
+
     return `${part("year")}-${part("month")}-${part("day")}`;
 }

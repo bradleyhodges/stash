@@ -103,7 +103,8 @@ export function createMaintenance(options: Options) {
         let webAttempted = false;
         const pending = (async () => {
             let outcome:
-                { ok: true; value: T } | { ok: false; error: MaintenanceError };
+                | { ok: true; value: T }
+                | { ok: false; error: MaintenanceError };
             try {
                 releases.push(
                     await options.pauseJobs({ ...context, signal: combined }),

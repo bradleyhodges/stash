@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useWebHaptics } from "web-haptics/react";
+
 import {
     type HapticType,
     interactionHaptic,
@@ -101,14 +102,17 @@ export function HapticFeedbackBridge() {
         const originalWarning = toast.warning;
         toast.success = (...args) => {
             trigger("success");
+
             return originalSuccess(...args);
         };
         toast.error = (...args) => {
             trigger("error");
+
             return originalError(...args);
         };
         toast.warning = (...args) => {
             trigger("warning");
+
             return originalWarning(...args);
         };
 

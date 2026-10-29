@@ -5,6 +5,7 @@ import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil } from "@tabler/icons-react";
 import { useId, useState } from "react";
+
 import { useTransactionCommand } from "@/lib/transactions/client";
 import {
     categoryValue,
@@ -15,6 +16,7 @@ import type {
     TransactionCategory,
 } from "@/lib/transactions/types";
 import { money } from "@/lib/wealth/format";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -71,7 +73,7 @@ export function ReviewTransaction({
                     shape="square"
                     aria-label={`Review ${row.merchant || row.description}`}
                     icon={<IconPencil className="size-4" />}
-                    className="hover:bg-primary/10 hover:text-primary size-10 shrink-0 grow-0 dark:hover:text-blue-300"
+                    className="size-10 shrink-0 grow-0 hover:bg-primary/10 hover:text-primary dark:hover:text-blue-300"
                 />
             }
             onSubmit={(form) =>
@@ -130,7 +132,7 @@ export function ReviewTransaction({
                 This is a transfer between my accounts
             </label>
 
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Your changes are kept separately from the bank record and take
                 priority over rules.
             </p>
@@ -146,7 +148,7 @@ export function ReviewTransaction({
                     trigger={
                         <button
                             type="button"
-                            className="text-primary focus-visible:ring-ring min-h-11 rounded text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 dark:text-blue-300"
+                            className="min-h-11 rounded text-left text-sm text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-blue-300"
                         >
                             Create a rule for similar payments
                         </button>

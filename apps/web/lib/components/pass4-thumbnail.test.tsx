@@ -13,6 +13,7 @@ beforeEach(() => {
     nextFrame = 0;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
         frames.set(++nextFrame, callback);
+
         return nextFrame;
     });
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
@@ -40,6 +41,7 @@ async function render(url: string) {
 function image() {
     const image = container.querySelector("img");
     if (!image) throw new Error("Missing thumbnail image");
+
     return image;
 }
 async function loaded() {

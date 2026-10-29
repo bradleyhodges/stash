@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
+
 import { type LoanScenario, projectLoanPayoff } from "@/lib/finance/loan";
+
 import { scenarioResult } from "../scenario-result";
 
 export function useLoanScenario() {
@@ -23,6 +25,7 @@ export function useLoanScenario() {
             throw new RangeError(
                 "Extra monthly payment must be zero or greater.",
             );
+
         return projectLoanPayoff({
             ...input,
             monthlyPayment: input.monthlyPayment + extra,
@@ -33,6 +36,7 @@ export function useLoanScenario() {
         Math.ceil((result?.schedule.length ?? 0) / 12),
     );
     const activePage = Math.min(page, totalPages);
+
     return {
         input,
         update,

@@ -2,11 +2,13 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import Link from "next/link";
+
 import { useSetup } from "@/app/components/setup/context";
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 
 export function ProgressStep() {
     const { phase, message, checkStatus } = useSetup();
+
     return (
         <div className="flex flex-col gap-4 px-8 py-6 pb-10">
             <div className="flex flex-col px-4 pt-3 pb-6">
@@ -26,7 +28,7 @@ export function ProgressStep() {
                     </Button>
                     <Link
                         href="/auth"
-                        className="text-primary text-sm underline"
+                        className="text-sm text-primary underline"
                     >
                         Go to sign in
                     </Link>
@@ -34,9 +36,9 @@ export function ProgressStep() {
             ) : (
                 <div
                     role="status"
-                    className="border-kumo-line/40 bg-accent/50 flex h-64 w-full flex-col items-center justify-center gap-3 rounded-xl border"
+                    className="flex h-64 w-full flex-col items-center justify-center gap-3 rounded-xl border border-kumo-line/40 bg-accent/50"
                 >
-                    <Spinner className="text-primary size-6" />
+                    <Spinner className="size-6 text-primary" />
                     <p className="text-sm font-medium text-slate-950">
                         {phase === "signing-in"
                             ? "Signing you in…"

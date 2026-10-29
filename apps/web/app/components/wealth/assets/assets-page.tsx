@@ -1,4 +1,5 @@
 import type { AssetKind } from "@/lib/wealth/types";
+
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -18,6 +19,7 @@ import { ASSET_LABELS } from "./labels";
 /** Render static page and section headings on the server around the shared query owner. */
 export function AssetsPage({ kind }: { kind: AssetKind }) {
     const label = ASSET_LABELS[kind];
+
     return (
         <AssetsProvider kind={kind}>
             <Workspace refined title={label.title} actions={<AddAsset />}>

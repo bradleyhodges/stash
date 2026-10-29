@@ -1,12 +1,14 @@
 import type { CSSProperties } from "react";
+
 import type { TransactionState } from "@/lib/transactions/types";
+
 import { TransactionRow } from "./row";
 
 export function TransactionsTable({ data }: { data: TransactionState }) {
     return (
         <div
             data-slot="table"
-            className="border-kumo-line w-full rounded-lg border border-x-0 bg-[#fafafa] [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
+            className="w-full rounded-lg border border-x-0 border-kumo-line bg-[#fafafa] [--cols:var(--cols-narrow)] xl:[--cols:var(--cols-wide)]"
             style={
                 {
                     "--cols-wide":
@@ -16,7 +18,7 @@ export function TransactionsTable({ data }: { data: TransactionState }) {
                 } as CSSProperties
             }
         >
-            <div className="text-kumo-subtle hidden w-full grid-cols-(--cols) items-center gap-3 px-4 py-2.5 text-base font-semibold xl:grid xl:gap-6">
+            <div className="hidden w-full grid-cols-(--cols) items-center gap-3 px-4 py-2.5 text-base font-semibold text-kumo-subtle xl:grid xl:gap-6">
                 <span>Date</span>
                 <span>Description</span>
                 <span>Account</span>
@@ -26,7 +28,7 @@ export function TransactionsTable({ data }: { data: TransactionState }) {
                 <span className="sr-only">Review</span>
             </div>
 
-            <div className="border-t-kumo-line bg-kumo-base w-full rounded-lg border-t">
+            <div className="w-full rounded-lg border-t border-t-kumo-line bg-kumo-base">
                 {data.transactions.map((row) => (
                     <TransactionRow
                         key={JSON.stringify([

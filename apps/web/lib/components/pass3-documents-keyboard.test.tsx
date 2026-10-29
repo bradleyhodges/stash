@@ -46,6 +46,7 @@ vi.mock(
     "../../../../packages/design-system/node_modules/@embedpdf/plugin-annotation/dist/react/index.js",
     async (importOriginal) => {
         const original = await importOriginal<Record<string, unknown>>();
+
         return {
             ...original,
             useAnnotation: () => ({
@@ -77,6 +78,7 @@ vi.mock(
     "@repo/design-system/components/extend/pdf-editor-shared",
     async (importOriginal) => {
         const original = await importOriginal<Record<string, unknown>>();
+
         return {
             ...original,
             usePdfEditor: () => ({

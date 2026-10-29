@@ -16,10 +16,10 @@ import { withDeadline } from "./deadline.js";
 import { cancelled, ProError, type ProErrorCode } from "./errors.js";
 import {
     downloadGrant,
+    type RemoteReserveRequest,
     remoteCurrent,
     remoteId,
     remoteReservation,
-    type RemoteReserveRequest,
     remoteReserveRequest,
     remoteStatus,
 } from "./remote-contracts.js";

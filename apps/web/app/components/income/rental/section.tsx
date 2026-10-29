@@ -1,7 +1,9 @@
 import { recordHref } from "@repo/database/records/links";
 import type { ReactNode } from "react";
+
 import type { IncomeState, RentalIncome } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { EmptyState } from "../../wealth/shared/empty-state";
 import {
     RecordList,
@@ -38,6 +40,7 @@ export function RentalSection({
     const payments = useRentalPayments(
         state.rentals.map((rental) => rental.id),
     );
+
     return (
         <section className="space-y-6">
             <header className="flex flex-wrap items-center justify-between gap-3 [&_h2]:text-lg [&_h2]:font-bold">
@@ -51,7 +54,7 @@ export function RentalSection({
                 />
             )}
             {state.rentals.length > 0 && (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Track matched rent below.{" "}
                     <TextLink href="/settings/notifications">
                         Choose missed rent alerts
@@ -76,11 +79,11 @@ export function RentalSection({
                                 <TextLink
                                     href={recordHref("rental", rental.id)}
                                     prefetch={false}
-                                    className="text-foreground wrap-break-word"
+                                    className="wrap-break-word text-foreground"
                                 >
                                     {rental.name}
                                 </TextLink>
-                                <p className="text-kumo-subtle mt-1 text-xs">
+                                <p className="mt-1 text-xs text-kumo-subtle">
                                     From {dateLabel(rental.startDate)}
                                     {rental.endDate &&
                                         ` to ${dateLabel(rental.endDate)}`}
@@ -121,7 +124,7 @@ export function RentalSection({
                                     <span className="font-medium">
                                         {money(rental.amount, rental.currency)}
                                     </span>
-                                    <span className="text-kumo-subtle mt-1 block text-xs">
+                                    <span className="mt-1 block text-xs text-kumo-subtle">
                                         {rentFrequencies[rental.frequency]}
                                     </span>
                                 </RecordListValue>

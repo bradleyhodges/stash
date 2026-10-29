@@ -1,4 +1,5 @@
 import { cn } from "@repo/design-system/lib/utils";
+
 import { BankLogo } from "./bank-logo";
 
 /** Keep bank identity beside account names, including accounts without a cached logo. */

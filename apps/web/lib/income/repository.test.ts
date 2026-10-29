@@ -8,6 +8,7 @@ import {
 } from "@repo/database/income/matching";
 import { stripeMajor } from "@repo/database/stripe/money";
 import { describe, expect, it } from "vitest";
+
 import type { IncomeRule, IncomeTarget } from "./types";
 
 const receipt: ReceiptCandidate = {

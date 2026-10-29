@@ -3,8 +3,10 @@ import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconBuildingEstate, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
+
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type { IncomeState, RentalIncome } from "@/lib/income/types";
+
 import { CurrencyField } from "../../wealth/forms/currency-field";
 import {
     EntryDialog,
@@ -44,6 +46,7 @@ export function RentalForm({
             : state.properties;
     const save = useIncomeCommand();
     const [section, setSection] = useState("agreement");
+
     return (
         <EntryDialog
             url={recordHref("rental", rental?.id ?? "new")}
@@ -53,7 +56,7 @@ export function RentalForm({
                 <span className="flex items-center gap-2">
                     <IconBuildingEstate
                         aria-hidden="true"
-                        className="text-kumo-subtle size-5 shrink-0"
+                        className="size-5 shrink-0 text-kumo-subtle"
                     />
                     <span className="truncate">
                         {rental ? `Edit ${rental.name}` : "Add rental income"}
@@ -156,7 +159,7 @@ export function RentalForm({
             >
                 <FormSection title="Rent schedule">
                     {rental?.paymentProvider && (
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-xs text-kumo-subtle">
                             Once the first tracked due date arrives, past rent
                             terms stay fixed. For a rent change, end this
                             agreement after its last due cycle and add a new

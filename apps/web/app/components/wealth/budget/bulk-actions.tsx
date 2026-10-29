@@ -11,6 +11,7 @@ import {
     DropdownMenuTrigger,
 } from "@repo/design-system/components/dropdown-menu";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { useBudgetEditor } from "./plan-provider";
 import { BudgetPriorityIcon } from "./priority-icon";
 
@@ -24,7 +25,7 @@ export function BudgetBulkActions() {
         <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
             <p
                 role="status"
-                className="text-kumo-subtle mr-2 basis-full text-sm sm:basis-auto"
+                className="mr-2 basis-full text-sm text-kumo-subtle sm:basis-auto"
             >
                 {count
                     ? `${count} selected`
@@ -118,7 +119,7 @@ export function BudgetBulkActions() {
             {linked && (
                 <p
                     id="budget-bulk-delete-help"
-                    className="text-kumo-subtle basis-full text-xs"
+                    className="basis-full text-xs text-kumo-subtle"
                 >
                     Linked income and loans can be moved or prioritised here.
                     Delete them on their source page.

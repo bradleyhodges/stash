@@ -11,7 +11,9 @@ import {
 import { PLAN_FREQUENCIES } from "@repo/database/budget/schedule";
 import { IconArrowRight } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { ListSelectField } from "../forms/select-field";
 import { AccountLabel } from "../shared/account-label";
 import { Section, SectionContent, SectionHeader } from "../shared/section";
@@ -38,12 +40,13 @@ export function BudgetPayday({
     const receiving = plan.accounts.find(
         (a) => a.id === payday?.income.accountId && a.currency === "AUD",
     );
+
     return (
         <Section>
             <SectionHeader>{heading}</SectionHeader>
             <SectionContent>
                 {!payday ? (
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Add take-home pay or rental income to build your
                         transfer plan.{" "}
                         <TextLink href="/income">Configure income</TextLink>.
@@ -59,7 +62,7 @@ export function BudgetPayday({
                                 containerClassName="min-w-52 flex-1 sm:max-w-sm"
                             />
                             <div className="text-right">
-                                <p className="text-kumo-subtle text-sm">
+                                <p className="text-sm text-kumo-subtle">
                                     {PLAN_FREQUENCIES[payday.income.frequency]}{" "}
                                     income
                                 </p>
@@ -109,7 +112,7 @@ export function BudgetPayday({
                                 ))}
                             </div>
                         )}
-                        <div className="divide-kumo-line divide-y">
+                        <div className="divide-y divide-kumo-line">
                             {payday.destinations.map((destination) => (
                                 <div
                                     key={destination.accountId ?? "unassigned"}
@@ -117,7 +120,7 @@ export function BudgetPayday({
                                 >
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <IconArrowRight className="text-kumo-subtle size-4" />
+                                            <IconArrowRight className="size-4 text-kumo-subtle" />
                                             <p className="font-medium">
                                                 {destination.accountId ? (
                                                     <AccountLabel
@@ -154,7 +157,7 @@ export function BudgetPayday({
                                                       : "Transfer"}
                                             </ToneBadge>
                                         </div>
-                                        <p className="text-kumo-subtle mt-2 pl-6 text-sm">
+                                        <p className="mt-2 pl-6 text-sm text-kumo-subtle">
                                             {destination.items
                                                 .map(
                                                     (i) =>
@@ -170,7 +173,7 @@ export function BudgetPayday({
                             ))}
                         </div>
                         <PaydayRemaining unallocated={payday.unallocated} />
-                        <p className="text-kumo-subtle text-sm leading-6">
+                        <p className="text-sm leading-6 text-kumo-subtle">
                             Suggested transfers only. This does not send money
                             or assume a standing order exists. Weekly and
                             fortnightly months vary;{" "}
@@ -188,7 +191,7 @@ export function BudgetPayday({
 
 function PaydayRemaining({ unallocated }: { unallocated: number | null }) {
     return (
-        <div className="border-kumo-line flex flex-wrap justify-between gap-3 border-t pt-4 text-sm">
+        <div className="flex flex-wrap justify-between gap-3 border-t border-kumo-line pt-4 text-sm">
             <span>
                 {unallocated === null
                     ? "Complete your funding setup"

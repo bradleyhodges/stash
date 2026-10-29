@@ -5,6 +5,7 @@ import {
 } from "@repo/design-system/components/frame";
 import { cn } from "@repo/design-system/lib/utils";
 import type { ComponentProps } from "react";
+
 import styles from "./workspace-motion.module.css";
 
 /** Compose a section's heading, actions and body without coupling their contents. */
@@ -18,7 +19,7 @@ export function Section({
             className={cn(styles.section, "min-w-0", className)}
             {...props}
         >
-            <Frame className="border-kumo-line bg-kumo-tint rounded-lg border p-0">
+            <Frame className="rounded-lg border border-kumo-line bg-kumo-tint p-0">
                 {children}
             </Frame>
         </section>
@@ -53,7 +54,7 @@ export function SectionDescription({
     return (
         <p
             className={cn(
-                "text-kumo-subtle mt-1 max-w-3xl text-xs leading-5",
+                "mt-1 max-w-3xl text-xs leading-5 text-kumo-subtle",
                 className,
             )}
             {...props}
@@ -65,7 +66,7 @@ export function SectionContent({ className, ...props }: ComponentProps<"div">) {
     return (
         <FramePanel
             className={cn(
-                "border-kumo-line min-w-0 space-y-4 rounded-lg border-0 border-t p-4 shadow-none before:hidden sm:p-5",
+                "min-w-0 space-y-4 rounded-lg border-0 border-t border-kumo-line p-4 shadow-none before:hidden sm:p-5",
                 className,
             )}
             {...props}

@@ -45,6 +45,7 @@ import {
     useRef,
     useState,
 } from "react";
+
 import { BackgroundDefinitions } from "../ui/background-definitions";
 import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 
@@ -75,13 +76,13 @@ type EChartsOption = ComposeOption<PieSeriesOption | TooltipComponentOption>;
 // Sector paint — structurally assignable to a pie datum's itemStyle. `color`
 // accepts the same solid-or-gradient value sectorPaint returns, and the optional
 // border fields carry the constant-width gap / overlap separator.
-type PieItemStyle = {
+interface PieItemStyle {
     color: string | echarts.graphic.LinearGradient;
     opacity: number;
     borderRadius: number;
     borderColor?: string;
     borderWidth?: number;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -138,6 +139,7 @@ function sectorBorder(
         return { borderColor: background, borderWidth: OVERLAP_BORDER_WIDTH };
     const width = gapBorderWidth(paddingAngle);
     if (width > 0) return { borderColor: background, borderWidth: width };
+
     return null;
 }
 
@@ -266,7 +268,7 @@ const Background: FC<BackgroundProps> = () => null;
 // missing <Label> means sector labels do not render.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type PieSlot = {
+interface PieSlot {
     variant: PieVariant;
     innerRadius: number | string;
     outerRadius: number | string;
@@ -277,30 +279,33 @@ type PieSlot = {
     isClickable: boolean;
     labelDataKey: string | null; // null when no <Label> child is present
     labelPosition: LabelPosition; // where the <Label> sits — only meaningful when labelDataKey !== null
-};
+}
 
-type TooltipSlot = {
+interface TooltipSlot {
     present: boolean;
     variant: TooltipVariant;
     roundness: TooltipRoundness;
     defaultIndex?: number;
     position: TooltipPosition;
-};
-type LegendSlot = {
+}
+interface LegendSlot {
     present: boolean;
     variant: LegendVariant;
     align: "left" | "center" | "right";
     verticalAlign: "top" | "middle" | "bottom";
     isClickable: boolean;
-};
-type BackgroundSlot = { present: boolean; variant: BackgroundVariant };
+}
+interface BackgroundSlot {
+    present: boolean;
+    variant: BackgroundVariant;
+}
 
-type CollectedConfig = {
+interface CollectedConfig {
     pie: PieSlot | null;
     tooltip: TooltipSlot;
     legend: LegendSlot;
     background: BackgroundSlot;
-};
+}
 
 function collectConfig(children: ReactNode): CollectedConfig {
     let pie: PieSlot | null = null;
@@ -395,6 +400,7 @@ function sectorPaint(slots: string[]): string | echarts.graphic.LinearGradient {
         offset: i / (slots.length - 1),
         color,
     }));
+
     return new echarts.graphic.LinearGradient(0, 0, 1, 1, stops);
 }
 
@@ -418,6 +424,7 @@ function loadingSectorAlpha(pos: number, center: number): number {
     // Sine-eased ramp — a linear one still reads as a hard cut.
     const t = 1 - (dist - (half - feather)) / feather;
     const eased = Math.sin((t * Math.PI) / 2);
+
     return (
         LOADING_BASE_OPACITY +
         (LOADING_PEAK_OPACITY - LOADING_BASE_OPACITY) * eased
@@ -437,7 +444,9 @@ function loadingSectorAlpha(pos: number, center: number): number {
 // `text-border` classes resolve in the DOM; the blur-masked rect fades the edges.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type PatternProps = { id: string };
+interface PatternProps {
+    id: string;
+}
 
 const BACKGROUND_PATTERNS: Record<BackgroundVariant, FC<PatternProps>> = {
     dots: ({ id }) => (
@@ -681,7 +690,7 @@ function BackgroundLayer({ variant }: { variant: BackgroundVariant }) {
 // nothing below touches React state or the chart instance.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type OptionBuildContext = {
+interface OptionBuildContext {
     data: Record<string, unknown>[];
     config: ChartConfig;
     nameKey: string;
@@ -692,7 +701,7 @@ type OptionBuildContext = {
     legendSlot: LegendSlot;
     isLoading: boolean;
     resolved: ResolvedColors;
-};
+}
 
 // The pie's vertical centre reserves room for the HTML legend overlay: a legend
 // along the bottom nudges the pie up, one along the top nudges it down. Kept as a
@@ -701,6 +710,7 @@ function pieCenterY(legendSlot: LegendSlot): string {
     if (!legendSlot.present) return "50%";
     if (legendSlot.verticalAlign === "bottom") return "45%";
     if (legendSlot.verticalAlign === "top") return "55%";
+
     return "50%";
 }
 
@@ -752,6 +762,7 @@ function createTooltipFormatter(ctx: OptionBuildContext) {
 
 function buildTooltipOption(ctx: OptionBuildContext): TooltipComponentOption {
     const { tooltipSlot, isLoading } = ctx;
+
     // The pie tooltip is item-triggered (no axis, no cursor line), so it can't use
     // the shared tooltipBaseOption (which is trigger:"axis" with an axisPointer).
     // It keeps its own item-tooltip fields and wires the position prop directly
@@ -837,10 +848,12 @@ function buildPieSeries(ctx: OptionBuildContext): PieSeriesOption[] {
             return String(data[labelParams.dataIndex]?.[explicitKey] ?? "");
         if (isOutside) {
             const item = config[String(labelParams.name ?? "")];
+
             return typeof item?.label === "string"
                 ? item.label
                 : String(labelParams.name ?? "");
         }
+
         return String(
             data[labelParams.dataIndex]?.[dataKey] ?? labelParams.value ?? "",
         );
@@ -850,7 +863,7 @@ function buildPieSeries(ctx: OptionBuildContext): PieSeriesOption[] {
         show: showLabel,
         // Inner value labels sit on the colored sector (background-colored text);
         // outer name labels sit past the rim in muted-foreground with a leader.
-        position: (isOutside ? "outside" : "inner") as "outside" | "inner",
+        position: isOutside ? "outside" : "inner",
         color: isOutside ? tokens.mutedForeground : tokens.background,
         fontSize: 12,
         fontWeight: 500,
@@ -930,6 +943,7 @@ function buildLoadingOption(ctx: OptionBuildContext): EChartsOption {
             itemStyle.borderColor = border.borderColor;
             itemStyle.borderWidth = border.borderWidth;
         }
+
         return { name: `__loading-${i}`, value: 1, itemStyle };
     });
 
@@ -963,7 +977,7 @@ function buildLoadingOption(ctx: OptionBuildContext): EChartsOption {
 // output, which is exactly why it is not React state.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LiveState = {
+interface LiveState {
     resolved: ResolvedColors | null; // colors read off the live DOM — feeds builds and rAF loops
     hasRevealed: boolean; // the intro draw-in already played on this chart instance
     // Latest callbacks/flags for the imperative ECharts click handler.
@@ -975,7 +989,7 @@ type LiveState = {
     // Update-style re-push for paths that bypass React entirely (theme flips) —
     // set by the sync effect.
     repush: () => void;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Component
@@ -1051,7 +1065,7 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
     // Sector names in data order — the keys color resolution, the legend, and the
     // click handler all agree on. Config is keyed by these same names.
     const sectorKeys = useMemo(
-        () => data.map((row) => String(row[nameKey as string])),
+        () => data.map((row) => String(row[nameKey])),
         [data, nameKey],
     );
 
@@ -1066,16 +1080,15 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
             setSelectedSector(name);
             if (name === null) {
                 onSelectionChange?.(null);
+
                 return;
             }
-            const item = data.find(
-                (row) => String(row[nameKey as string]) === name,
-            );
+            const item = data.find((row) => String(row[nameKey]) === name);
             onSelectionChange?.(
                 item
                     ? {
                           dataKey: name,
-                          value: Number(item[dataKey as string]) || 0,
+                          value: Number(item[dataKey]) || 0,
                       }
                     : null,
             );
@@ -1100,8 +1113,8 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
         const ctx: OptionBuildContext = {
             data,
             config,
-            nameKey: nameKey as string,
-            dataKey: dataKey as string,
+            nameKey: nameKey,
+            dataKey: dataKey,
             pie,
             selectedSector,
             tooltipSlot,
@@ -1336,7 +1349,7 @@ function usePieChartRenderer({
             });
             // chartOptions is an untyped escape hatch — the spread erases the option's
             // shape, so re-assert it. The only cast in the file.
-            chart.setOption(merged as EChartsOption, { notMerge: true });
+            chart.setOption(merged, { notMerge: true });
         };
 
         // Intro reveal — ECharts' native pie expansion, enabled only for the first
@@ -1387,6 +1400,7 @@ function usePieChartRenderer({
                 dataIndex: tooltipSlot.defaultIndex,
             });
         });
+
         return () => cancelAnimationFrame(raf);
     }, [
         echartsRef,
@@ -1431,6 +1445,7 @@ function usePieChartRenderer({
                     itemStyle.borderColor = border.borderColor;
                     itemStyle.borderWidth = border.borderWidth;
                 }
+
                 return { value: 1, itemStyle };
             });
 
@@ -1441,6 +1456,7 @@ function usePieChartRenderer({
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
+
         return () => cancelAnimationFrame(raf);
     }, [echartsRef, live, isLoading, pie, renderer]);
 }

@@ -4,8 +4,10 @@ import type { InstanceConfigState } from "@repo/database/instance-config/resolve
 import type { InstanceConfigPatch } from "@repo/database/instance-config/schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 import { useVersion } from "@/app/hooks/queries/useVersion";
+
 import {
     settingsAccessDenied,
     settingsResponse,
@@ -36,6 +38,7 @@ export function useInstanceConfigMutation() {
     const router = useRouter();
     const { csrfToken } = useCsrf();
     const client = useQueryClient();
+
     return useMutation({
         mutationFn: async (input: InstanceConfigPatch) =>
             settingsResponse<InstanceConfigState>(

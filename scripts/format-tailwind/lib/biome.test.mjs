@@ -3,10 +3,12 @@
  */
 
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 
-import { summariseBiomeReport } from "./biome.mjs";
+import { planBiomeRuns, summariseBiomeReport } from "./biome.mjs";
 
 const root = path.resolve("/repo");
 
@@ -99,6 +101,80 @@ describe("summariseBiomeReport", () => {
                     root,
                 ),
             /summary\.errors/,
+        );
+    });
+});
+
+describe("planBiomeRuns", () => {
+    /** @type {string} */
+    let fixture;
+
+    before(async () => {
+        fixture = await fs.mkdtemp(
+            path.join(os.tmpdir(), "format-tailwind-biome-"),
+        );
+
+        const write = async (relative, contents = "{}") => {
+            const file = path.join(fixture, ...relative.split("/"));
+
+            await fs.mkdir(path.dirname(file), { recursive: true });
+            await fs.writeFile(file, contents);
+        };
+
+        await write("biome.json");
+        await write("package.json");
+        await write("apps/web/a.ts", "");
+        await write("workers/plain/src/a.ts", "");
+        await write("workers/standalone/biome.json", '{ "linter": {} }');
+        await write("workers/standalone/src/a.ts", "");
+        await write(
+            "workers/child/biome.jsonc",
+            '// nested\n{ "root": false }',
+        );
+        await write("workers/node_modules/pkg/biome.json");
+    });
+
+    after(async () => {
+        await fs.rm(fixture, { recursive: true, force: true });
+    });
+
+    it("runs standalone projects separately and excludes them from the root run", async () => {
+        const runs = await planBiomeRuns(fixture, ["."]);
+
+        assert.deepEqual(
+            runs.map((run) => [run.label, run.paths]),
+            [
+                [
+                    ".",
+                    [
+                        "apps",
+                        "biome.json",
+                        "package.json",
+                        "workers/child",
+                        "workers/plain",
+                    ],
+                ],
+                ["workers/standalone", ["."]],
+            ],
+        );
+        assert.equal(runs[1]?.cwd, path.join(fixture, "workers", "standalone"));
+    });
+
+    it("leaves narrowed paths without nested projects untouched", async () => {
+        const runs = await planBiomeRuns(fixture, ["apps/web"]);
+
+        assert.deepEqual(
+            runs.map((run) => [run.label, run.paths]),
+            [[".", ["apps/web"]]],
+        );
+    });
+
+    it("runs a selected standalone project on its own", async () => {
+        const runs = await planBiomeRuns(fixture, ["workers/standalone"]);
+
+        assert.deepEqual(
+            runs.map((run) => run.label),
+            ["workers/standalone"],
         );
     });
 });

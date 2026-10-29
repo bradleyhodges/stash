@@ -5,6 +5,7 @@ import { useOverviewFlow } from "./overview-provider";
 
 export function FlowPeriodSelect() {
     const { period, setPeriod } = useOverviewFlow();
+
     return (
         <SelectField
             label="Cash-flow period"

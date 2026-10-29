@@ -5,6 +5,7 @@ import type { BillPaymentPrefill } from "@repo/database/budget-matching/types";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useId } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 
 export function BillPrefillConfirmation({
@@ -69,14 +70,15 @@ export function BillPrefillConfirmation({
             suggested: prefill.nextDue ? dateLabel(prefill.nextDue) : "",
         },
     ];
+
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Choose which details to use from {count} selected{" "}
                 {count === 1 ? "payment" : "payments"}. Only checked values will
                 replace your current bill details.
             </p>
-            <div className="divide-kumo-line divide-y">
+            <div className="divide-y divide-kumo-line">
                 {fields
                     .filter((field) => prefill[field.key] != null)
                     .map((field) => (
@@ -102,7 +104,7 @@ export function BillPrefillConfirmation({
                                 </label>
                                 <dl className="grid grid-cols-2 gap-x-4 text-sm">
                                     <div className="min-w-0">
-                                        <dt className="text-kumo-subtle text-xs">
+                                        <dt className="text-xs text-kumo-subtle">
                                             Current
                                         </dt>
                                         <dd className="mt-1 wrap-break-word tabular-nums">
@@ -110,7 +112,7 @@ export function BillPrefillConfirmation({
                                         </dd>
                                     </div>
                                     <div className="min-w-0">
-                                        <dt className="text-kumo-subtle text-xs">
+                                        <dt className="text-xs text-kumo-subtle">
                                             Suggested
                                         </dt>
                                         <dd className="mt-1 font-medium wrap-break-word tabular-nums">
@@ -119,7 +121,7 @@ export function BillPrefillConfirmation({
                                     </div>
                                 </dl>
                                 {field.hint && (
-                                    <p className="text-kumo-subtle text-xs">
+                                    <p className="text-xs text-kumo-subtle">
                                         {field.hint}
                                     </p>
                                 )}
@@ -127,7 +129,7 @@ export function BillPrefillConfirmation({
                         </div>
                     ))}
             </div>
-            <p className="text-kumo-subtle text-xs">
+            <p className="text-xs text-kumo-subtle">
                 {prefill.frequency
                     ? "The schedule is an estimate from the gaps between selected payments."
                     : prefill.nextDue

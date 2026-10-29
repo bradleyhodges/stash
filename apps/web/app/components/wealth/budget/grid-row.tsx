@@ -23,9 +23,11 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconCheck, IconGripVertical } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
+
 import { budgetGroupId } from "@/lib/wealth/budget-categories";
 import { budgetExpenseShare } from "@/lib/wealth/budget-view";
 import { money, percent } from "@/lib/wealth/format";
+
 import { BankLogo } from "../shared/bank-logo";
 import { BudgetGridRowActions } from "./grid-row-actions";
 import { useBudgetEditor } from "./plan-provider";
@@ -74,7 +76,7 @@ export function BudgetGridRow({
             id={`budget-${entry.sourceId}`}
             data-budget-item={entry.id}
             className={cn(
-                "peer/row border-kumo-line/60 bg-background hover:bg-kumo-tint/20 border-b text-sm",
+                "peer/row border-b border-kumo-line/60 bg-background text-sm hover:bg-kumo-tint/20",
                 isDragging && "relative z-10 shadow-md",
                 editor.selectedKeys.has(entry.id) &&
                     "bg-blue-50/60 dark:bg-blue-950/30",
@@ -118,17 +120,18 @@ export function BudgetGridRow({
 
 function capitalizeFirstLetter(str: string) {
     if (!str) return ""; // Handle empty strings
+
     return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
-type BudgetGridCellProps = {
+interface BudgetGridCellProps {
     account: AllocationPlan["accounts"][number] | undefined;
     status: string;
     expenseShare: number | null;
     column: BudgetColumn;
     entry: RoutedEntry;
     plan: AllocationPlan;
-};
+}
 
 function BudgetGridCell({
     column,
@@ -167,6 +170,7 @@ function BudgetGridCell({
             content = <BudgetStatusCell entry={entry} status={status} />;
             break;
     }
+
     return (
         <td className={cn("px-3 py-1", columnClasses[column])}>{content}</td>
     );
@@ -174,13 +178,13 @@ function BudgetGridCell({
 
 function BudgetMerchantCell({ entry }: { entry: RoutedEntry }) {
     return entry.direction === "income" ? (
-        <span className="text-kumo-subtle text-center">—</span>
+        <span className="text-center text-kumo-subtle">—</span>
     ) : entry?.merchant ? (
         <span className="block max-w-40 truncate" title={entry.merchant}>
             {entry.merchant}
         </span>
     ) : (
-        <span className="text-kumo-subtle/50 block max-w-40 truncate text-xs">
+        <span className="block max-w-40 truncate text-xs text-kumo-subtle/50">
             Not set
         </span>
     );
@@ -293,13 +297,13 @@ function BudgetAccountCell({
             </span>
         </span>
     ) : (
-        <span className="text-kumo-subtle whitespace-nowrap">Not assigned</span>
+        <span className="whitespace-nowrap text-kumo-subtle">Not assigned</span>
     );
 }
 
 function BudgetPriorityCell({ entry }: { entry: RoutedEntry }) {
     return entry.direction === "income" ? (
-        <span className="text-kumo-subtle text-center">—</span>
+        <span className="text-center text-kumo-subtle">—</span>
     ) : (
         <Badge
             className={cn(
@@ -328,7 +332,7 @@ function BudgetStatusCell({
     status: string;
 }) {
     return entry.direction === "income" ? (
-        <span className="text-kumo-subtle text-center">—</span>
+        <span className="text-center text-kumo-subtle">—</span>
     ) : (
         <span
             className={cn(
@@ -376,7 +380,7 @@ function BudgetEntryName({
                     disabled={!editor.editing || editor.saving}
                     aria-label={`Move ${entry.name}`}
                     className={cn(
-                        "text-kumo-subtle ml-6 min-h-10 min-w-10 cursor-grab touch-none active:cursor-grabbing",
+                        "ml-6 min-h-10 min-w-10 cursor-grab touch-none text-kumo-subtle active:cursor-grabbing",
                         !editor.editing && "hidden",
                     )}
                     icon={<IconGripVertical className="size-4" />}
@@ -396,7 +400,7 @@ function BudgetEntryName({
                         !entry.active ||
                         entry.currency !== "AUD" ||
                         entry.direction === "income") && (
-                        <span className="text-kumo-subtle block text-xs">
+                        <span className="block text-xs text-kumo-subtle">
                             {entry.issue ??
                                 (!entry.active
                                     ? "Upcoming"

@@ -18,6 +18,7 @@ import StripeIconColour from "@repo/design-system/branding/stripe/icon@colour.sv
 import StripeIconWhite from "@repo/design-system/branding/stripe/icon@white.svg";
 import StripeLogo from "@repo/design-system/branding/stripe/integration-logo@white.svg";
 import type { ImageProps } from "next/image";
+
 import { configSections } from "./config-sections";
 
 export interface IntegrationDefinition {

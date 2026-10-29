@@ -1,6 +1,8 @@
 import { cn } from "@repo/design-system/lib/utils";
+
 import type { IncomeState } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import styles from "../../wealth/accounts/account-row.module.css";
 import { payFrequencyLabel } from "../shared/pay-frequency";
 import { EmployerLogo } from "./employer-logo";
@@ -19,7 +21,7 @@ export function EmploymentRow({
 } & React.HTMLAttributes<HTMLDivElement>) {
     return (
         <div
-            className="border-b-kumo-line/60 relative border-b last:border-0"
+            className="relative border-b border-b-kumo-line/60 last:border-0"
             {...props}
         >
             <div
@@ -38,7 +40,7 @@ export function EmploymentRow({
                             {employment.employerName ?? "Employer not set"}
                         </span>
 
-                        <span className="text-kumo-subtle truncate text-sm leading-none font-normal text-ellipsis">
+                        <span className="truncate text-sm leading-none font-normal text-ellipsis text-kumo-subtle">
                             Since {dateLabel(employment.startDate)}
                         </span>
                     </div>
@@ -52,13 +54,13 @@ export function EmploymentRow({
                     {payFrequencyLabel(employment.payFrequency)}
                 </span>
 
-                <span className="text-kumo-subtle hidden xl:block">
+                <span className="hidden text-kumo-subtle xl:block">
                     {employment.annualSalary === null
                         ? "Not set"
                         : money(employment.annualSalary, employment.currency)}
                 </span>
 
-                <span className="text-kumo-subtle hidden xl:block">
+                <span className="hidden text-kumo-subtle xl:block">
                     {employment.netPay === null
                         ? "Not set"
                         : money(employment.netPay, employment.currency)}

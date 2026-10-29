@@ -37,11 +37,13 @@ export function presetRange(
             end.getTime() -
                 (preset === "24h" ? 1 : Number.parseInt(preset, 10)) * 86400000,
         );
+
     return { from: start.toISOString(), to: end.toISOString(), preset };
 }
 
 export function rangeInput(value: string, end = false) {
     if (!value) return "";
+
     return new Date(filterInstant(value, end) + 8 * 3600000)
         .toISOString()
         .slice(0, 16);
@@ -66,5 +68,6 @@ export function rangeLabel(range: DateSelection) {
         });
     if (!range.from) return `Until ${label(range.to)}`;
     if (!range.to) return `From ${label(range.from)}`;
+
     return `${label(range.from)} – ${label(range.to)}`;
 }

@@ -1,4 +1,4 @@
-import { ConsumerError, object, type ObjectValue } from "./model.ts";
+import { ConsumerError, type ObjectValue, object } from "./model.ts";
 
 export interface Store {
     call(

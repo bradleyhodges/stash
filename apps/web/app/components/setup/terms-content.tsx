@@ -3,7 +3,7 @@ import Link from "@/lib/link";
 export const TermsContent = () => {
     return (
         <div className="px-7 py-5 text-[14px] leading-[1.32857] text-[#71717b]">
-            <div className="[&_strong]:text-foreground space-y-4 [&_strong]:font-semibold">
+            <div className="space-y-4 [&_strong]:font-semibold [&_strong]:text-foreground">
                 <div className="space-y-4">
                     <div className="space-y-1">
                         <div className="space-y-1">

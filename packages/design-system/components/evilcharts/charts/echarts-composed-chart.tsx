@@ -69,6 +69,7 @@ import {
     useMemo,
     useRef,
 } from "react";
+
 import { CartesianChartFrame } from "../ui/cartesian-chart-frame";
 import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
@@ -212,7 +213,11 @@ export type BarVariant =
     | "stripped";
 export type StrokeVariant = "solid" | "dashed" | "animated-dashed";
 export type ComposedAnimationType =
-    "none" | "left-to-right" | "right-to-left" | "center-out" | "edges-in";
+    | "none"
+    | "left-to-right"
+    | "right-to-left"
+    | "center-out"
+    | "edges-in";
 export type CurveType =
     | "linear"
     | "smooth"
@@ -355,7 +360,7 @@ const Legend: FC<LegendProps> = () => null;
 // bars render behind lines, matching the Recharts twin's JSX order.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type BarSeriesConfig = {
+interface BarSeriesConfig {
     dataKey: string;
     variant: BarVariant;
     radius: number;
@@ -364,9 +369,9 @@ type BarSeriesConfig = {
     isClickable: boolean;
     enableHoverHighlight: boolean;
     barProps?: Partial<BarSeriesOption>;
-};
+}
 
-type LineSeriesConfig = {
+interface LineSeriesConfig {
     dataKey: string;
     strokeVariant: StrokeVariant;
     curveType?: CurveType;
@@ -377,45 +382,45 @@ type LineSeriesConfig = {
     dotVariant: DotVariant; // "none" when no <Dot> child is present
     activeDotVariant: DotVariant; // "none" when no <ActiveDot> child is present
     lineProps?: Partial<LineSeriesOption>;
-};
+}
 
-type XAxisSlot = {
+interface XAxisSlot {
     present: boolean;
     dataKey?: string;
     tickFormatter?: (value: string, index: number) => string;
     label?: string;
     hideDots: boolean;
-};
-type YAxisSlot = {
+}
+interface YAxisSlot {
     present: boolean;
     dataKey?: string;
     tickFormatter?: (value: number, index: number) => string;
     label?: string;
     hideDots: boolean;
-};
-type TooltipSlot = {
+}
+interface TooltipSlot {
     present: boolean;
     variant: TooltipVariant;
     roundness: TooltipRoundness;
     defaultIndex?: number;
     cursor: boolean;
     position: TooltipPosition;
-};
-type LegendSlot = {
+}
+interface LegendSlot {
     present: boolean;
     variant: LegendVariant;
     align: "left" | "center" | "right";
     verticalAlign: "top" | "middle" | "bottom";
     isClickable: boolean;
-};
-type BrushSlot = {
+}
+interface BrushSlot {
     present: boolean; // a <Brush> child was passed — replaces the old showBrush prop
     height?: number;
     formatLabel?: (value: string, index: number) => string;
     onChange?: (range: { startIndex: number; endIndex: number }) => void;
-};
+}
 
-type CollectedConfig = {
+interface CollectedConfig {
     bars: BarSeriesConfig[];
     lines: LineSeriesConfig[];
     xAxis: XAxisSlot;
@@ -424,7 +429,7 @@ type CollectedConfig = {
     tooltip: TooltipSlot;
     legend: LegendSlot;
     brush: BrushSlot;
-};
+}
 
 function collectConfig(children: ReactNode): CollectedConfig {
     const bars: BarSeriesConfig[] = [];
@@ -596,6 +601,7 @@ function verticalColorGradient(
     slots: string[],
 ): string | echarts.graphic.LinearGradient {
     if (slots.length <= 1) return slots[0] ?? "rgba(120, 120, 120, 1)";
+
     return new echarts.graphic.LinearGradient(
         0,
         0,
@@ -627,10 +633,12 @@ function barFillPaint(variant: BarVariant, slots: string[]): SeriesPaint {
                     1,
                     slots.map((color, i) => {
                         const t = i / (slots.length - 1);
+
                         return { offset: t, color: withAlpha(color, fade(t)) };
                     }),
                 );
             }
+
             return new echarts.graphic.LinearGradient(0, 0, 0, 1, [
                 { offset: 0, color: withAlpha(base, 1) },
                 { offset: 0.2, color: withAlpha(base, 1) },
@@ -645,6 +653,7 @@ function barFillPaint(variant: BarVariant, slots: string[]): SeriesPaint {
             const dim = withAlpha(base, 0.4);
             const left = reverse ? base : dim;
             const right = reverse ? dim : base;
+
             return new echarts.graphic.LinearGradient(0, 0, 1, 0, [
                 { offset: 0, color: left },
                 { offset: 0.5, color: left },
@@ -690,6 +699,7 @@ function curveConfig(curveType: CurveType): {
 } {
     if (curveType === "step") return { smooth: false, step: "middle" };
     if (curveType === "linear") return { smooth: false, step: false };
+
     return { smooth: true, step: false };
 }
 
@@ -711,6 +721,7 @@ function seriesFillDim(selected: string | null, key: string): number {
 
 function seriesLabel(config: ChartConfig, key: string): string {
     const label = config[key]?.label;
+
     return typeof label === "string" ? label : key;
 }
 
@@ -740,6 +751,7 @@ function barStaggerDelay(
         default: // left-to-right
             step = index;
     }
+
     return step * BAR_STAGGER;
 }
 
@@ -756,6 +768,7 @@ function getLoadingData(points: number): number[] {
         value = Math.min(58, Math.max(16, value + (Math.random() - 0.5) * 16));
         rows.push(Math.round(value));
     }
+
     return rows;
 }
 
@@ -770,6 +783,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
         const dist = Math.abs(x - center);
         if (dist <= half - feather) return peak;
         if (dist >= half) return 0;
+
         // Sine-eased falloff — a linear ramp still reads as a hard cut.
         return (
             peak *
@@ -798,6 +812,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
             stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
         }
     }
+
     return stops;
 }
 
@@ -814,7 +829,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
 // each fragment can be reasoned about (and tested) in isolation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type OptionBuildContext = {
+interface OptionBuildContext {
     data: Record<string, unknown>[];
     config: ChartConfig;
     bars: BarSeriesConfig[];
@@ -838,7 +853,7 @@ type OptionBuildContext = {
     resolved: ResolvedColors;
     categories: string[];
     brushRange: BrushRange; // zoom window carried through rebuilds
-};
+}
 
 // Grid insets plus the footer band reserved for the brush. ECharts 6 contains
 // axis labels automatically (the legacy `containLabel` flag now only triggers a
@@ -1266,6 +1281,7 @@ function buildBarSeries(ctx: OptionBuildContext): BarSeriesOption[] {
             bar.glow && multiColor
                 ? values.map((value, i) => {
                       const t = values.length > 1 ? i / (values.length - 1) : 0;
+
                       return {
                           value,
                           itemStyle: {
@@ -1358,6 +1374,7 @@ function buildLineSeries(ctx: OptionBuildContext): LineSeriesOption[] {
             : values.map((value, i) => {
                   const t = values.length > 1 ? i / (values.length - 1) : 0;
                   const pointColor = sampleGradient(slots, t);
+
                   return {
                       value,
                       itemStyle: {
@@ -1496,7 +1513,7 @@ function buildLineGlowSeries(ctx: OptionBuildContext): LineSeriesOption[] {
 // None of it is render output, which is exactly why it is not React state.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LiveState = {
+interface LiveState {
     resolved: ResolvedColors | null; // colors read off the live DOM — feeds builds and rAF loops
     hasRevealed: boolean; // the intro draw-in already played on this chart instance
     revealEndsAt: number; // performance.now() timestamp when the entrance settles
@@ -1523,7 +1540,7 @@ type LiveState = {
     // Update-style re-push for paths that bypass React entirely (theme flips,
     // resizes) — set by the sync effect.
     repush: () => void;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Component
@@ -1643,7 +1660,7 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
     // x category key: <XAxis dataKey> → root xDataKey → first data column no series claims.
     const xCategoryKey = useMemo(() => {
         if (xAxisSlot.dataKey) return xAxisSlot.dataKey;
-        if (xDataKey) return xDataKey as string;
+        if (xDataKey) return xDataKey;
         const firstRow = data[0];
         if (firstRow) {
             const claimed = new Set(seriesKeys);
@@ -1652,6 +1669,7 @@ export function EChartsComposedChart<TData extends Record<string, unknown>>({
             );
             if (found) return found;
         }
+
         return "";
     }, [xAxisSlot.dataKey, xDataKey, data, seriesKeys]);
 
@@ -2002,7 +2020,7 @@ function useComposedChartRenderer({
             });
             // chartOptions is an untyped escape hatch — the spread erases the option's
             // shape, so re-assert it. The only cast in the file.
-            chart.setOption(merged as EChartsOption, { notMerge: true });
+            chart.setOption(merged, { notMerge: true });
             // Overlays live outside the option — reposition them after every push.
             syncBrushOverlayNow();
         };
@@ -2149,6 +2167,7 @@ function useComposedChartRenderer({
             const h = chart.getHeight();
             if (!w || !h) {
                 raf = requestAnimationFrame(tick);
+
                 return;
             }
             // Sweep the clip window from fully off-screen left to fully off-screen
@@ -2202,6 +2221,7 @@ function useComposedChartRenderer({
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
+
         return () => cancelAnimationFrame(raf);
     }, [
         echartsRef,
@@ -2230,6 +2250,7 @@ function useComposedChartBrushOverlay({
         const tokens = live.resolved?.tokens;
         if (!geom || !tokens) {
             syncBrushOverlay(chart, live, null);
+
             return;
         }
 

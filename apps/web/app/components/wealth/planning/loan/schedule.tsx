@@ -7,7 +7,9 @@ import {
     TableHeader,
     TableRow,
 } from "@repo/design-system/components/table";
+
 import { money } from "@/lib/wealth/format";
+
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -28,6 +30,7 @@ import type { LoanScenarioState } from "./use-scenario";
 export function LoanSchedule({ state }: { state: LoanScenarioState }) {
     const { result, activePage, totalPages, setPage } = state;
     if (!result || result.schedule.length === 0) return null;
+
     return (
         <Section>
             <SectionHeader>
@@ -104,7 +107,7 @@ export function LoanSchedule({ state }: { state: LoanScenarioState }) {
                         >
                             Previous
                         </Button>
-                        <span className="text-kumo-subtle text-sm">
+                        <span className="text-sm text-kumo-subtle">
                             Page {activePage} of {totalPages}
                         </span>
                         <Button

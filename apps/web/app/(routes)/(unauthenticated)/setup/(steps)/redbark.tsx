@@ -3,6 +3,7 @@
 import RedbarkLogoWhite from "@repo/design-system/branding/redbark/logo@white.svg";
 import Image from "next/image";
 import { useFormContext } from "react-hook-form";
+
 import { RedbarkApiKeyField } from "@/app/components/setup/form-fields/redbark-api-key";
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 import { RedBarkSteps } from "@/app/components/setup/redbark-steps";

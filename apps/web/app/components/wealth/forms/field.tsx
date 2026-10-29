@@ -11,6 +11,7 @@ import {
     useCallback,
     useId,
 } from "react";
+
 import { DateInput } from "./date-input";
 import { FieldLayout } from "./field-layout";
 import {
@@ -19,14 +20,14 @@ import {
     useFieldErrorReporter,
 } from "./form-state";
 
-type FieldControl = {
+interface FieldControl {
     id: string;
     "aria-describedby"?: string;
     "aria-invalid"?: boolean;
     ref: (node: HTMLElement | null) => void;
     onInput: (event: InputEvent<HTMLElement>) => void;
     onBlur: (event: FocusEvent<HTMLElement>) => void;
-};
+}
 export type InputFieldProps = Omit<ComponentProps<typeof Input>, "children"> & {
     onValueChange?: (value: string) => void;
     label: string;

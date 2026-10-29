@@ -7,8 +7,10 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
+
 import { spendingColours } from "@/lib/transactions/insight-colours";
 import { money } from "@/lib/wealth/format";
+
 import { SpendingRing } from "./charts";
 import { FlowList } from "./details";
 
@@ -16,7 +18,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
     return (
         <div className="min-w-0">
             <h3 className="text-sm font-medium">What you spent on</h3>
-            <p className="text-kumo-subtle mt-1 text-sm">
+            <p className="mt-1 text-sm text-kumo-subtle">
                 Largest categories · bank and reviewed labels
             </p>
             {flow.outflow > 0 ? (
@@ -48,7 +50,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                                     <span className="shrink-0 font-medium tabular-nums">
                                         {money(row.amount)}
                                     </span>
-                                    <span className="text-kumo-subtle w-10 shrink-0 text-right tabular-nums">
+                                    <span className="w-10 shrink-0 text-right text-kumo-subtle tabular-nums">
                                         {(row.amount / flow.outflow) * 100 < 1
                                             ? "<1"
                                             : Math.round(
@@ -63,7 +65,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                     </ol>
                     {flow.categories.length > 6 && (
                         <Collapsible className="mt-4 text-sm">
-                            <CollapsibleTrigger className="text-kumo-subtle focus-visible:outline-primary min-h-10 w-full cursor-pointer rounded text-left focus-visible:outline-2">
+                            <CollapsibleTrigger className="min-h-10 w-full cursor-pointer rounded text-left text-kumo-subtle focus-visible:outline-2 focus-visible:outline-primary">
                                 View all {flow.categories.length} categories
                             </CollapsibleTrigger>
                             <CollapsibleContent keepMounted>
@@ -78,7 +80,7 @@ export function FlowSpending({ flow }: { flow: CashFlow }) {
                     )}
                 </>
             ) : (
-                <p className="text-kumo-subtle py-16 text-center text-sm">
+                <p className="py-16 text-center text-sm text-kumo-subtle">
                     No spending in this selection.
                 </p>
             )}

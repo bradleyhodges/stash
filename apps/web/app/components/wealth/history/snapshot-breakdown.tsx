@@ -1,5 +1,6 @@
 import type { WealthSnapshotDetails } from "@repo/database/wealth/snapshot-details";
 import type { ReactNode } from "react";
+
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 
 function BreakdownGroup({
@@ -12,12 +13,12 @@ function BreakdownGroup({
     children: ReactNode;
 }) {
     return (
-        <section className="border-kumo-line space-y-3 border-t pt-4">
+        <section className="space-y-3 border-t border-kumo-line pt-4">
             <h3 className="text-sm font-semibold">{title}</h3>
             {count ? (
-                <ul className="divide-kumo-line divide-y">{children}</ul>
+                <ul className="divide-y divide-kumo-line">{children}</ul>
             ) : (
-                <p className="text-kumo-subtle text-xs">
+                <p className="text-xs text-kumo-subtle">
                     None recorded in this snapshot.
                 </p>
             )}
@@ -39,7 +40,7 @@ function BreakdownRecord({
             <div className="min-w-0">
                 <p className="text-sm font-medium wrap-anywhere">{name}</p>
                 {description && (
-                    <p className="text-kumo-subtle mt-1 text-xs leading-5 wrap-anywhere">
+                    <p className="mt-1 text-xs leading-5 wrap-anywhere text-kumo-subtle">
                         {description}
                     </p>
                 )}
@@ -85,7 +86,7 @@ export function SnapshotBreakdown({
 }) {
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-xs leading-5">
+            <p className="text-xs leading-5 text-kumo-subtle">
                 {capturedAt && `Captured ${dateLabel(capturedAt)}. `}
                 These are the values known when this snapshot was saved. Dates
                 below show when each balance or value was last updated. Records

@@ -1,6 +1,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPlus } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { today } from "../../forms/values";
 import { EmptyState } from "../../shared/empty-state";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
@@ -15,6 +16,7 @@ export function TradesForm({
     heading: ReactNode;
 }) {
     const { trades, setTrades, nextId, setNextId } = state;
+
     return (
         <Section>
             <SectionHeader>

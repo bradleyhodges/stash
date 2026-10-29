@@ -1,7 +1,9 @@
 import { recordHref } from "@repo/database/records/links";
 import type { ReactNode } from "react";
+
 import { dateLabel, money } from "@/lib/wealth/format";
 import type { WealthState } from "@/lib/wealth/types";
+
 import { CollectionFooter } from "../shared/collection-footer";
 import { EmptyState } from "../shared/empty-state";
 import {
@@ -51,10 +53,10 @@ export function HoldingsTable({
                                 >
                                     {holding.symbol}
                                 </TextLink>
-                                <p className="text-kumo-subtle mt-1 text-sm wrap-break-word">
+                                <p className="mt-1 text-sm wrap-break-word text-kumo-subtle">
                                     {holding.name}
                                 </p>
-                                <p className="text-kumo-subtle mt-1 text-xs">
+                                <p className="mt-1 text-xs text-kumo-subtle">
                                     {investmentLabels[holding.type]} ·{" "}
                                     {holding.currency}
                                 </p>
@@ -70,7 +72,7 @@ export function HoldingsTable({
                                         holding.currentPrice,
                                         holding.currency,
                                     )}
-                                    <span className="text-kumo-subtle mt-1 block text-xs">
+                                    <span className="mt-1 block text-xs text-kumo-subtle">
                                         {dateLabel(holding.priceDate)}
                                         {holding.priceSource === "stash_pro"
                                             ? holding.priceObservedAt

@@ -5,10 +5,10 @@ import { fonts } from "@repo/design-system/fonts";
 import { captureSentryException } from "@repo/observability/error";
 import { useEffect, useState } from "react";
 
-type GlobalErrorProperties = {
+interface GlobalErrorProperties {
     readonly error: Error & { digest?: string };
     readonly reset: () => void;
-};
+}
 
 const GlobalError = ({ error, reset }: GlobalErrorProperties) => {
     const [eventId, setEventId] = useState<string | null>(null);

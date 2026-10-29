@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+
 import type { LiabilityPerformance } from "./liability-performance";
 
 export function useLiabilityPerformance() {
@@ -17,6 +18,7 @@ export function useLiabilityPerformance() {
                         ? "Please sign in again to view your loans."
                         : "Loan history and forecasts could not be loaded.",
                 );
+
             return response.json() as Promise<LiabilityPerformance>;
         },
         staleTime: 30_000,

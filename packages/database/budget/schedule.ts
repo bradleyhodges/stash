@@ -41,6 +41,7 @@ export function recurringSchedule(
     const months = { month: 1, quarter: 3, year: 12, "two-months": 2 }[
         frequency as "month" | "quarter" | "year" | "two-months"
     ];
+
     return {
         kind: "monthly",
         anchor,
@@ -99,6 +100,7 @@ export function planOccurrences(
             }
         }
     }
+
     return result.sort(
         (a, b) =>
             a.date.localeCompare(b.date) ||

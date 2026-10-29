@@ -9,6 +9,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { FireSection } from "../../app/components/wealth/planning/fire/section";
 import { LoanSection } from "../../app/components/wealth/planning/loan/section";
 import { LotsSection } from "../../app/components/wealth/planning/lots/section";
@@ -86,6 +87,7 @@ function button(text: string) {
         container.querySelectorAll<HTMLButtonElement>("button"),
     ).find((element) => element.textContent?.trim() === text);
     if (!found) throw new Error(`Missing button: ${text}`);
+
     return found;
 }
 function input(label: string, scope: ParentNode = container) {
@@ -103,6 +105,7 @@ function input(label: string, scope: ParentNode = container) {
     );
     if (!(field instanceof HTMLInputElement))
         throw new Error(`Missing input: ${label}`);
+
     return field;
 }
 async function enter(
@@ -141,6 +144,7 @@ function metric(label: string) {
     const term = Array.from(container.querySelectorAll("dt")).find(
         (element) => element.textContent === label,
     );
+
     return term?.nextElementSibling?.textContent;
 }
 

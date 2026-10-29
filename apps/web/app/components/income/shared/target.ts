@@ -11,5 +11,6 @@ export function readTarget(value: string): IncomeTarget {
     const [type, ...parts] = value.split(":");
     if ((type !== "employment" && type !== "rental") || !parts.length)
         throw new Error("Choose an income source.");
+
     return { type, id: parts.join(":") };
 }

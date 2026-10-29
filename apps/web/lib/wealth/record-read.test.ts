@@ -28,6 +28,7 @@ async function fixture(tables: Record<string, object[]>) {
         ),
     );
     mocks.client.mockResolvedValue(db);
+
     return calls;
 }
 

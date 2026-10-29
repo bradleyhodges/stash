@@ -15,7 +15,6 @@ import {
     type XlsxViewerController,
     XlsxViewerProvider,
 } from "@extend-ai/react-xlsx";
-
 import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
 import { useDocumentSource } from "@repo/design-system/components/extend/use-document-source";
 import { Button } from "@repo/design-system/components/ui/button";
@@ -86,28 +85,28 @@ const XLSX_SHEET_TAB_THUMBNAIL_OPTIONS = {
         maxWidth: 560,
     },
 } as const;
-type UploadedWorkbook = {
+interface UploadedWorkbook {
     buffer: ArrayBuffer;
     fileName: string;
     identity: string;
-};
-type XlsxSearchResult = {
+}
+interface XlsxSearchResult {
     cell: XlsxCellAddress;
     displayValue: string;
     formula?: string;
     sheetIndex: number;
     sheetName: string;
     workbookSheetIndex: number;
-};
-type XlsxBatchCell = {
+}
+interface XlsxBatchCell {
     col?: unknown;
     formula?: unknown;
     value?: unknown;
-};
-type XlsxBatchRow = {
+}
+interface XlsxBatchRow {
     cells?: unknown;
     index?: unknown;
-};
+}
 function formatWorkbookName(fileName: string | undefined, url: string) {
     if (fileName?.trim()) return fileName;
     const pathname = url.split("?")[0] ?? "";
@@ -120,6 +119,7 @@ function formatWorkbookName(fileName: string | undefined, url: string) {
 }
 function ensureWorkbookExtension(fileName: string) {
     const lowerFileName = fileName.toLowerCase();
+
     return lowerFileName.endsWith(".xlsx") || lowerFileName.endsWith(".xls")
         ? fileName
         : `${fileName}.xlsx`;
@@ -166,6 +166,7 @@ function cellValueToSearchText(value: unknown) {
     if (record.is_text) return record.asText?.() ?? "";
     if (record.is_number) return normalizeSearchText(record.asNumber?.());
     if (record.is_boolean) return record.asBoolean?.() ? "TRUE" : "FALSE";
+
     return normalizeSearchText(value);
 }
 function getCellSearchText(
@@ -196,6 +197,7 @@ function getCellSearchText(
         formula && cachedFormulaValue !== undefined && calculated.is_error
             ? cachedFormulaValue
             : cellValueToSearchText(calculated);
+
     return { displayValue, formula };
 }
 function getBatchRows(rows: unknown): XlsxBatchRow[] {
@@ -222,6 +224,7 @@ function cellAddressToA1({ col, row }: XlsxCellAddress) {
         columnName = String.fromCharCode(65 + remainder) + columnName;
         columnNumber = Math.floor((columnNumber - 1) / 26);
     }
+
     return `${columnName}${row + 1}`;
 }
 async function findXlsxSearchResults(
@@ -325,6 +328,7 @@ async function findXlsxSearchResults(
             }
         }
     }
+
     return results;
 }
 function sumAxisBefore(values: number[], endIndex: number, zoomFactor: number) {
@@ -332,6 +336,7 @@ function sumAxisBefore(values: number[], endIndex: number, zoomFactor: number) {
     for (let index = 0; index < endIndex; index += 1) {
         total += (values[index] ?? 0) * zoomFactor;
     }
+
     return total;
 }
 function scrollXlsxCellIntoView({
@@ -396,8 +401,10 @@ function useDelayedLoadingIndicator(isLoading: boolean, delayMs: number) {
         const timeoutId = window.setTimeout(() => {
             setShowSpinner(true);
         }, delayMs);
+
         return () => window.clearTimeout(timeoutId);
     }, [delayMs, isLoading]);
+
     return isLoading && showSpinner;
 }
 function ToolbarTooltip({
@@ -448,6 +455,7 @@ function WorkbookFileActionsMenu({
     const showFileActions =
         (showDownloadButton && onDownload) || showUploadButton;
     if (!showThemeControl && !showFileActions) return null;
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -507,6 +515,7 @@ export function WorkbookTableHeaderMenu({
     triggerProps,
 }: XlsxTableHeaderMenuRenderProps) {
     const [open, setOpen] = React.useState(false);
+
     return (
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger
@@ -601,6 +610,7 @@ function WorkbookSearchPopover({
         if (!nextQuery) {
             setSearchResults([]);
             setIsSearching(false);
+
             return;
         }
         setIsSearching(true);
@@ -623,6 +633,7 @@ function WorkbookSearchPopover({
         const timeoutId = window.setTimeout(() => {
             runSearch(searchDraft);
         }, XLSX_SEARCH_DEBOUNCE_MS);
+
         return () => window.clearTimeout(timeoutId);
     }, [runSearch, searchDraft]);
     const handleSearchDraftChange = (nextDraft: string) => {
@@ -630,6 +641,7 @@ function WorkbookSearchPopover({
         setSearchDraft(nextDraft);
         if (!nextDraft.trim()) {
             runSearch("");
+
             return;
         }
         setIsSearching(true);
@@ -666,6 +678,7 @@ function WorkbookSearchPopover({
         if (controller.activeSheetIndex !== activeResult.sheetIndex) {
             appliedResultKeyRef.current = "";
             controller.setActiveSheetIndex(activeResult.sheetIndex);
+
             return;
         }
         if (appliedResultKeyRef.current === activeResultKey) return;
@@ -678,6 +691,7 @@ function WorkbookSearchPopover({
                 viewport: viewportRef.current,
             });
         });
+
         return () => window.cancelAnimationFrame(frame);
     }, [
         activeResult,
@@ -686,6 +700,7 @@ function WorkbookSearchPopover({
         controller.activeSheetIndex,
         viewportRef,
     ]);
+
     return (
         <Popover>
             <ToolbarTooltip label="Search workbook">
@@ -724,7 +739,7 @@ function WorkbookSearchPopover({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="text-muted-foreground min-w-0 text-xs">
+                        <div className="min-w-0 text-xs text-muted-foreground">
                             <div className="truncate">
                                 {searchResults.length ? (
                                     <>
@@ -815,8 +830,9 @@ function WorkbookToolbar({
     React.useEffect(() => {
         setZoomScale(100);
     }, [setZoomScale, workbookIdentity]);
+
     return (
-        <div className="bg-background flex min-h-12 flex-wrap items-center justify-end gap-2 border-b px-3 py-2">
+        <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-b bg-background px-3 py-2">
             <TooltipProvider>
                 <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
                     <div className="flex flex-none items-center gap-1">
@@ -925,7 +941,7 @@ function WorkbookStandaloneToolbar({
     toolbarActions?: React.ReactNode;
 }) {
     return (
-        <div className="bg-background flex min-h-12 flex-wrap items-center justify-end gap-2 border-b px-3 py-2">
+        <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 border-b bg-background px-3 py-2">
             <TooltipProvider>
                 <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
                     {toolbarActions ? toolbarActions : null}
@@ -949,15 +965,15 @@ function WorkbookStandaloneToolbar({
         </div>
     );
 }
-type WorkbookSheetTab = {
+interface WorkbookSheetTab {
     name: string;
     workbookSheetIndex: number;
-};
-type WorkbookSheetTabsInnerProps = {
+}
+interface WorkbookSheetTabsInnerProps {
     activeSheetIndex: number;
     onActiveSheetIndexChange: (index: number) => void;
     sheets: WorkbookSheetTab[];
-};
+}
 export function WorkbookSheetTabs({
     workbookIdentity,
 }: {
@@ -968,6 +984,7 @@ export function WorkbookSheetTabs({
         (index: number) => setActiveSheetIndex(index),
         [setActiveSheetIndex],
     );
+
     return (
         <WorkbookSheetTabsInner
             key={workbookIdentity}
@@ -1035,6 +1052,7 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
             );
             const left = Math.max(minLeft, Math.min(centeredLeft, maxLeft));
             const top = Math.max(8, itemRect.top - previewHeight - previewGap);
+
             return { left, top };
         },
         [previewHeight],
@@ -1053,6 +1071,7 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
                 clearOpenTimeout();
                 setPreviewPosition(nextPreviewPosition);
                 setVisiblePreviewIndex(sheetIndex);
+
                 return;
             }
             clearOpenTimeout();
@@ -1106,6 +1125,7 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
         scrollElement?.addEventListener("scroll", handleReposition, {
             passive: true,
         });
+
         return () => {
             window.removeEventListener("resize", handleReposition);
             scrollElement?.removeEventListener("scroll", handleReposition);
@@ -1123,8 +1143,8 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
             const element = scrollRef.current;
             const isVisible = Boolean(
                 element?.isConnected &&
-                (element.checkVisibility?.({ checkVisibilityCSS: true }) ??
-                    true),
+                    (element.checkVisibility?.({ checkVisibilityCSS: true }) ??
+                        true),
             );
             if (isVisible) return;
             clearOpenTimeout();
@@ -1132,6 +1152,7 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
             setVisiblePreviewIndex(null);
         };
         const interval = setInterval(dismissWhenHidden, 200);
+
         return () => clearInterval(interval);
     }, [clearCloseTimeout, clearOpenTimeout, visiblePreviewIndex]);
     if (sheets.length <= 1) return null;
@@ -1141,10 +1162,11 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
         visiblePreviewIndex === null
             ? null
             : (thumbnailUrls[visiblePreviewIndex] ?? null);
+
     return (
         // biome-ignore lint/a11y/noStaticElementInteractions: The div has mouse interaction handlers but is not a traditional interactive element.
         <div
-            className="bg-muted/40 border-t px-3 py-2"
+            className="border-t bg-muted/40 px-3 py-2"
             onMouseLeave={handleContainerLeave}
         >
             <Tabs
@@ -1188,15 +1210,15 @@ const WorkbookSheetTabsInner = React.memo(function WorkbookSheetTabsInner({
             previewUrl
                 ? createPortal(
                       <div
-                          className="bg-background/95 pointer-events-none fixed z-40 translate-y-0 overflow-hidden rounded-lg border opacity-100 shadow-xl backdrop-blur-md transition-[opacity,transform] duration-100"
+                          className="pointer-events-none fixed z-40 translate-y-0 overflow-hidden rounded-lg border bg-background/95 opacity-100 shadow-xl backdrop-blur-md transition-[opacity,transform] duration-100"
                           style={{
                               left: previewPosition.left,
                               top: previewPosition.top,
                               width: previewWidth,
                           }}
                       >
-                          <div className="bg-muted/60 relative aspect-11/7 w-full overflow-hidden">
-                              {/* eslint-disable-next-line @next/next/no-img-element -- Workbook sheet previews are generated runtime image URLs. */}
+                          <div className="relative aspect-11/7 w-full overflow-hidden bg-muted/60">
+                              {}
                               {/** biome-ignore lint/performance/noImgElement: Workbook sheet previews are generated runtime image URLs. */}
                               <img
                                   key={`${visiblePreviewIndex}-${previewUrl}`}
@@ -1255,10 +1277,11 @@ export function XlsxWorkbookSurface({
         ),
         [],
     );
+
     return (
         <div
             className={cn(
-                "bg-background flex h-160 min-h-0 flex-col overflow-hidden",
+                "flex h-160 min-h-0 flex-col overflow-hidden bg-background",
                 className,
             )}
         >
@@ -1277,7 +1300,7 @@ export function XlsxWorkbookSurface({
                 />
             ) : null}
             <div className="flex min-h-0 flex-1 flex-col">
-                <div className="bg-muted/20 min-h-0 flex-1">
+                <div className="min-h-0 flex-1 bg-muted/20">
                     <XlsxViewer
                         experimentalCanvas
                         allowResizeInReadOnly
@@ -1290,11 +1313,11 @@ export function XlsxWorkbookSurface({
                         showImages
                         fileTooLargeState={
                             <div className="grid h-full w-full min-w-full place-items-center p-6">
-                                <div className="bg-background max-w-sm rounded-lg border p-4 text-sm">
+                                <div className="max-w-sm rounded-lg border bg-background p-4 text-sm">
                                     <p className="font-medium">
                                         File too large
                                     </p>
-                                    <p className="text-muted-foreground mt-1">
+                                    <p className="mt-1 text-muted-foreground">
                                         This workbook exceeds the display limit.
                                         Download it to view the full file.
                                     </p>
@@ -1304,7 +1327,7 @@ export function XlsxWorkbookSurface({
                         loadingState={<ViewerLoadingSurface />}
                         renderScroller={renderSearchableScroller}
                         errorState={
-                            <div className="text-destructive grid h-full w-full min-w-full place-items-center p-6 text-sm">
+                            <div className="grid h-full w-full min-w-full place-items-center p-6 text-sm text-destructive">
                                 {error?.message ??
                                     "Unable to display workbook."}
                             </div>
@@ -1426,7 +1449,7 @@ function XlsxViewerContent({
         return (
             <div
                 className={cn(
-                    "bg-background flex h-160 min-h-0 flex-col overflow-hidden",
+                    "flex h-160 min-h-0 flex-col overflow-hidden bg-background",
                     className,
                 )}
             >
@@ -1442,12 +1465,12 @@ function XlsxViewerContent({
                     showUploadButton={showUpload}
                     toolbarActions={toolbarActions}
                 />
-                <div className="bg-muted/30 grid min-h-0 flex-1 place-items-center p-4">
-                    <div className="bg-background max-w-md rounded-lg border p-4 text-center text-sm shadow-xs">
+                <div className="grid min-h-0 flex-1 place-items-center bg-muted/30 p-4">
+                    <div className="max-w-md rounded-lg border bg-background p-4 text-center text-sm shadow-xs">
                         <p className="font-medium">
                             Upload a workbook to preview
                         </p>
-                        <p className="text-muted-foreground mt-1">
+                        <p className="mt-1 text-muted-foreground">
                             Pass an XLSX URL with the <code>src</code> prop or
                             upload a file.
                         </p>
@@ -1470,7 +1493,7 @@ function XlsxViewerContent({
         return (
             <div
                 className={cn(
-                    "bg-background flex h-160 min-h-0 flex-col overflow-hidden",
+                    "flex h-160 min-h-0 flex-col overflow-hidden bg-background",
                     className,
                 )}
             >
@@ -1486,12 +1509,12 @@ function XlsxViewerContent({
                     showUploadButton={showUpload}
                     toolbarActions={toolbarActions}
                 />
-                <div className="bg-muted/30 grid min-h-0 flex-1 place-items-center p-4">
-                    <div className="bg-background max-w-md rounded-lg border p-4 text-sm">
+                <div className="grid min-h-0 flex-1 place-items-center bg-muted/30 p-4">
+                    <div className="max-w-md rounded-lg border bg-background p-4 text-sm">
                         <p className="font-medium">
                             Unable to display workbook
                         </p>
-                        <p className="text-muted-foreground mt-1">
+                        <p className="mt-1 text-muted-foreground">
                             {loadError}
                         </p>
                         <Button
@@ -1513,7 +1536,7 @@ function XlsxViewerContent({
         return (
             <div
                 className={cn(
-                    "bg-background flex h-160 min-h-0 flex-col overflow-hidden",
+                    "flex h-160 min-h-0 flex-col overflow-hidden bg-background",
                     className,
                 )}
             >
@@ -1533,6 +1556,7 @@ function XlsxViewerContent({
             </div>
         );
     }
+
     return (
         <div className={cn("overflow-hidden", className)}>
             <input
@@ -1611,6 +1635,7 @@ function XlsxWorkbookLoadedViewer({
             [fileName, workbookBuffer],
         ),
     );
+
     return (
         <XlsxViewerProvider controller={controller} isDark={isDark}>
             <XlsxWorkbookSurface

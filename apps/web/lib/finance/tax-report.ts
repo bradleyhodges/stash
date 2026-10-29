@@ -46,10 +46,9 @@ export function taxReportRows(
             "Estimated refund (negative means additional tax)",
             estimate.estimatedRefund,
         ],
-        ...estimate.warnings.map((warning): TaxReportRow => [
-            "Assumption",
-            warning,
-        ]),
+        ...estimate.warnings.map(
+            (warning): TaxReportRow => ["Assumption", warning],
+        ),
         ["Inputs", ""],
     ];
     for (const [key, value] of Object.entries(input)) {
@@ -64,10 +63,9 @@ export function taxReportRows(
             rows.push([`Overtime ${index + 1}: ${label(key)}`, String(value)]);
     });
     rows.push(
-        ...TAX_PLANNING_SOURCES.map((source): TaxReportRow => [
-            source.title,
-            source.url,
-        ]),
+        ...TAX_PLANNING_SOURCES.map(
+            (source): TaxReportRow => [source.title, source.url],
+        ),
     );
     if (family) {
         rows.push([
@@ -128,12 +126,12 @@ export function taxReportRows(
                 "Unavailable: correct the household inputs before relying on an estimate.",
             ]);
         rows.push(
-            ...FAMILY_BENEFITS_SOURCES.map((source): TaxReportRow => [
-                source.title,
-                source.url,
-            ]),
+            ...FAMILY_BENEFITS_SOURCES.map(
+                (source): TaxReportRow => [source.title, source.url],
+            ),
         );
     }
+
     return rows;
 }
 
@@ -155,8 +153,10 @@ export function taxReportCsv(rows: TaxReportRow[]): string {
                 : /^[\s]*[=+@-]/.test(value)
                   ? `'${value}`
                   : value;
+
         return `"${text.replaceAll('"', '""')}"`;
     };
+
     return [
         "Description,Value",
         ...rows.map((row) => row.map(cell).join(",")),

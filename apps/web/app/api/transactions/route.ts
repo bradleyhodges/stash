@@ -7,6 +7,7 @@ import {
 } from "@repo/database/records/wire/transactions";
 import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     transactionCommand,
@@ -34,6 +35,7 @@ function failure(error: unknown) {
             { status: error.status, headers },
         );
     reportWealthFailure("transactions_request", error);
+
     return NextResponse.json(
         { error: "Transactions are temporarily unavailable" },
         { status: 503, headers },
@@ -55,6 +57,7 @@ export async function GET(request: NextRequest) {
                 { error: "Check the search filters and date range" },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             publicTransactionState(
                 await readTransactions(
@@ -93,6 +96,7 @@ export async function POST(request: NextRequest) {
                 { error: "Check the required fields and try again" },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             await updateTransactions(
                 user,

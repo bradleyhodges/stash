@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { LogsPanel } from "../../app/components/settings/application/logs-panel";
 
 vi.mock("@repo/design-system/fonts", () => ({

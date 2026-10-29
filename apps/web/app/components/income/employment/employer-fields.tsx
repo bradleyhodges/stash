@@ -3,7 +3,9 @@
 import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
 import { useCallback, useState } from "react";
+
 import type { Employment } from "@/lib/income/types";
+
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { FieldError } from "../../wealth/forms/form-state";
@@ -48,6 +50,7 @@ function proRataPercent(
 
 function formatProRataPercent(percent: number): string {
     const rounded = Math.round(percent * 10) / 10;
+
     return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
@@ -241,6 +244,7 @@ function ProRataHoursFields({
                     period: null,
                 };
                 if (base[key] === message) return current;
+
                 return { ...base, [key]: message };
             });
         },
@@ -248,6 +252,7 @@ function ProRataHoursFields({
     );
 
     if (employmentType === "full") return null;
+
     return (
         <div className="flex flex-col items-start justify-end gap-1">
             <span className="flex flex-row items-center gap-0.5 text-sm font-semibold text-[#32373d]">
@@ -262,7 +267,7 @@ function ProRataHoursFields({
             <FormGrid
                 className={cn(
                     "flex! w-fit grow-0 flex-row items-center gap-1",
-                    "peer border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 z-5 h-9.25! min-w-0 rounded-md border bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-3 md:text-sm",
+                    "peer z-5 h-9.25! min-w-0 rounded-md border border-input bg-gray-100 align-middle! text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
                 )}
             >
                 <NumberField
@@ -312,7 +317,7 @@ function ProRataHoursFields({
                     <option value="day">days</option>
                 </SelectField>
 
-                <span className="text-kumo-subtle px-2 text-sm font-semibold">
+                <span className="px-2 text-sm font-semibold text-kumo-subtle">
                     per
                 </span>
 
@@ -349,7 +354,7 @@ function ProRataHoursFields({
             {proRataCasualFigure &&
                 proRataCasualUnit &&
                 proRataCasualPeriod && (
-                    <span className="text-kumo-subtle mt-0.5 text-xs">
+                    <span className="mt-0.5 text-xs text-kumo-subtle">
                         You work {proRataCasualFigure} {proRataCasualUnit}
                         {proRataCasualFigure === 1 ? "" : "s"} per{" "}
                         {proRataCasualPeriod}
@@ -369,6 +374,7 @@ function ProRataErrors({ errors }: { errors: ProRataCasualErrorFields }) {
     const messages = [errors?.figure, errors?.unit, errors?.period].filter(
         (error) => error !== null,
     );
+
     return messages.length > 0 ? (
         <FieldError id="proRataCasualError" message={messages.join(", ")} />
     ) : null;

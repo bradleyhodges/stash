@@ -1,5 +1,7 @@
 import "server-only";
+
 import { randomUUID } from "node:crypto";
+
 import { inTransaction } from "../transaction";
 import { createJobAdministration } from "./admin";
 import { databaseNow, type ScheduleRow } from "./shared";
@@ -25,6 +27,7 @@ export function createJobStore(
     )
         throw new Error("Invalid job registry");
     const ids = [...registry.keys()];
+
     return {
         ...createJobAdministration(registry, next),
         async initialize() {
@@ -73,6 +76,7 @@ export function createJobStore(
                     await sql`insert into stash.job_lease(concurrency_group,run_id,owner,token,expires_at) values(${run.concurrency_group},${run.id},${owner},${token},clock_timestamp()+${LEASE_SECONDS}*interval '1 second') on conflict(concurrency_group) do nothing returning token`;
                 if (!lease.length) return null;
                 await sql`update stash.job_run set status='running',started_at=clock_timestamp(),lease_token=${token},lease_expires_at=(select expires_at from stash.job_lease where token=${token}) where id=${run.id}`;
+
                 return {
                     id: run.id,
                     jobId: run.job_id,
@@ -90,6 +94,7 @@ export function createJobStore(
                 const [run] = await sql<
                     { cancel_requested_at: Date | null }[]
                 >`update stash.job_run set lease_expires_at=(select expires_at from stash.job_lease where token=${claim.token}) where id=${claim.id} and status='running' and lease_token=${claim.token} returning cancel_requested_at`;
+
                 return {
                     owned: Boolean(run),
                     cancelRequested: Boolean(run?.cancel_requested_at),
@@ -104,6 +109,7 @@ export function createJobStore(
                 const changed =
                     await sql`update stash.job_run set status=${result.status},counts=${sql.json(result.counts)},error_code=${result.errorCode ?? null},finished_at=clock_timestamp() where id=${claim.id} and lease_token=${claim.token} and status='running' returning id`;
                 await sql`delete from stash.job_lease where run_id=${claim.id} and token=${claim.token}`;
+
                 return changed.length > 0;
             });
         },

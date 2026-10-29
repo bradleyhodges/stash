@@ -3,9 +3,11 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive } from "@tabler/icons-react";
 import type { ReactElement } from "react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 
 export function ArchiveAsset({

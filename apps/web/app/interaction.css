@@ -10,11 +10,7 @@
 
 /* Keep field fill separate from the stronger boundary color. */
 :root[data-mode="dark"]
-    :is(
-        [data-slot="input"],
-        [data-slot="textarea"],
-        [data-slot="select-trigger"]
-    ) {
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]) {
     background-color: var(--muted);
 }
 

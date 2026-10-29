@@ -5,6 +5,7 @@ import { IconBuildingBank } from "@tabler/icons-react";
 import Image from "next/image";
 import { fromUrl, ParseResultType, parseDomain } from "parse-domain";
 import { useState } from "react";
+
 import { useInstanceIdentity } from "@/app/context/instance-config";
 
 type BankLogoProps = {
@@ -37,7 +38,7 @@ export function BankLogo({
         <span
             aria-hidden="true"
             className={cn(
-                "border-kumo-line relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-white",
+                "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-kumo-line bg-white",
                 containerClassName,
             )}
             style={style}
@@ -152,6 +153,7 @@ function getSafeImageSource(src: string | null | undefined) {
 
     try {
         const url = new URL(source);
+
         return url.protocol === "https:" && !url.username && !url.password
             ? source
             : null;
@@ -172,6 +174,7 @@ function getRootDomain(source: string | null) {
         parseResult.domain !== undefined
     ) {
         const { domain, topLevelDomains } = parseResult;
+
         return `${domain}.${topLevelDomains.join(".")}`;
     }
 

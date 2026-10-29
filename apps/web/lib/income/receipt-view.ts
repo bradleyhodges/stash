@@ -18,6 +18,7 @@ export function receiptPeriod(
         start.setUTCMonth(start.getUTCMonth() - 1);
     }
     if (period === "90-days") start.setUTCDate(start.getUTCDate() - 89);
+
     return { from: dateString(start), to: dateString(end) };
 }
 
@@ -28,6 +29,7 @@ export function filterReceipts(
     review: ReceiptReview,
 ) {
     const needle = search.trim().toLocaleLowerCase();
+
     return receipts.filter((receipt) => {
         const needsReview =
             receipt.classification === "unassigned" ||
@@ -35,6 +37,7 @@ export function filterReceipts(
         const matched =
             receipt.classification === "manual" ||
             receipt.classification === "automatic";
+
         return (
             (review === "all" ||
                 (review === "review" ? needsReview : matched)) &&
@@ -51,6 +54,7 @@ export function filterReceipts(
 
 export function receiptKey(receipt: IncomeReceipt) {
     const source = receipt.source;
+
     return [
         source.provider,
         source.connectionId,

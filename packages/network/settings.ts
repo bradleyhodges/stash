@@ -73,6 +73,7 @@ export function networkPolicy(settings: NetworkSettings): NetworkPolicy {
     if (customDns && servers.length === 0) {
         throw new Error("Custom DNS requires a compatible DNS server address.");
     }
+
     return {
         cache: settings.is_network_use_dns_cache,
         minTtl,

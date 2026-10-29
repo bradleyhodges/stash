@@ -5,6 +5,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import { IconBuildingStore } from "@tabler/icons-react";
 import Image from "next/image";
 import { type ReactNode, useState } from "react";
+
 import { useInstanceIdentity } from "@/app/context/instance-config";
 
 /** Cached artwork takes priority; website icons fill gaps without downloading arbitrary URLs server-side. */
@@ -39,6 +40,7 @@ export function BusinessLogo({
             ].filter((source): source is string => Boolean(source)),
         ),
     ];
+
     return (
         <span
             aria-hidden="true"
@@ -72,6 +74,7 @@ function BusinessImage({
     const [loaded, setLoaded] = useState<string | null>(null);
     const src = candidates[index];
     if (!src) return null;
+
     return (
         <Image
             key={src}

@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
 import { type PayeeCommand, payeeCommandSchema } from "./schemas";
@@ -28,6 +29,7 @@ export async function writePayeeInTransaction(
         const [created] = await sql<
             { id: string }[]
         >`insert into stash.payee("user",name) values(${user},${command.name}) returning id`;
+
         return { id: created.id };
     }
     const [payee] = await sql<
@@ -58,6 +60,7 @@ export async function writePayeeInTransaction(
             where "user"=${user} and payee_id=${command.id}`;
         await sql`update stash.payee set archived_at=coalesce(archived_at,now()),updated_at=now()
             where "user"=${user} and id=${command.id}`;
+
         return { id: target.id };
     }
     if (command.action === "rename") {
@@ -81,6 +84,7 @@ export async function writePayeeInTransaction(
     } else {
         await sql`update stash.payee set archived_at=${command.action === "archive" ? sql`coalesce(archived_at,now())` : null},updated_at=now() where "user"=${user} and id=${command.id}`;
     }
+
     return { id: command.id };
 }
 

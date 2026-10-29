@@ -21,6 +21,7 @@ vi.mock(
             provides: {
                 onCaptureArea: (handler: typeof capture.handler) => {
                     capture.handler = handler;
+
                     return capture.unsubscribe;
                 },
             },
@@ -50,6 +51,7 @@ vi.mock("@repo/design-system/components/ui/dialog", () => {
     const Panel = ({ children }: { children?: ReactNode }) => (
         <div>{children}</div>
     );
+
     return {
         Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
             open ? <div>{children}</div> : null,

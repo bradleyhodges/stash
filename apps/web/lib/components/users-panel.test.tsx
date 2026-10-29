@@ -2,6 +2,7 @@ import type { AdminSettingsState } from "@repo/notifications/store";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { UsersPanel } from "../../app/components/settings/application/users-panel";
 
 let root: Root;
@@ -43,6 +44,7 @@ function row(name: string) {
         item.querySelector("strong")?.textContent?.includes(name),
     );
     if (!element) throw new Error(`Missing row: ${name}`);
+
     return element;
 }
 

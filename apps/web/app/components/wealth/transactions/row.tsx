@@ -4,11 +4,13 @@ import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
 import { md5 } from "js-md5";
 import Link from "next/link";
+
 import type {
     Transaction,
     TransactionCategory,
 } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { BankLogo } from "../shared/bank-logo";
 import { TransactionMerchantCell } from "./merchant-cell";
 import { ReviewTransaction } from "./review-dialog";
@@ -26,10 +28,10 @@ export function TransactionRow({
     return (
         <div
             id={`transaction-${id}`}
-            className="group border-b-kumo-line/60 text-body target:bg-info-soft focus-within:bg-primary/5 hover:bg-primary/5 grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b px-4 py-3 text-base transition-colors last:border-0 xl:gap-6 xl:py-1"
+            className="group text-body target:bg-info-soft grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-x-2 gap-y-1 border-b border-b-kumo-line/60 px-4 py-3 text-base transition-colors last:border-0 focus-within:bg-primary/5 hover:bg-primary/5 xl:gap-6 xl:py-1"
         >
             <span
-                className="text-kumo-subtle col-start-1 row-start-3 text-xs xl:col-start-auto xl:row-start-auto xl:text-base"
+                className="col-start-1 row-start-3 text-xs text-kumo-subtle xl:col-start-auto xl:row-start-auto xl:text-base"
                 data-slot="date-cell"
             >
                 {row.status !== "pending" ? (
@@ -47,7 +49,7 @@ export function TransactionRow({
             <TransactionMerchantCell transaction={row} />
 
             <span
-                className="text-kumo-subtle col-start-1 row-start-2 truncate text-xs xl:col-start-auto xl:row-start-auto xl:text-base"
+                className="col-start-1 row-start-2 truncate text-xs text-kumo-subtle xl:col-start-auto xl:row-start-auto xl:text-base"
                 data-slot="account-cell"
             >
                 <Link
@@ -55,7 +57,7 @@ export function TransactionRow({
                     prefetch={false}
                     scroll={false}
                     title={row.accountName}
-                    className="text-kumo-subtle focus-visible:outline-primary group-hover:text-foreground inline-flex max-w-full items-center gap-1.5 rounded-sm transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-sm text-kumo-subtle transition-colors duration-150 group-hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                     <BankLogo
                         src={row.accountLogo}
@@ -71,7 +73,7 @@ export function TransactionRow({
                 className="col-start-1 row-start-4 xl:col-start-auto xl:row-start-auto"
                 data-slot="category-cell"
             >
-                <Badge className="bg-muted text-foreground gap-1.5">
+                <Badge className="gap-1.5 bg-muted text-foreground">
                     {row.categoryColour && (
                         <span
                             aria-hidden="true"

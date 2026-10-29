@@ -1,5 +1,6 @@
 "use client";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 import {
     SheetContent as BaseSheetContent,
@@ -28,7 +29,7 @@ export function SheetContent({
     return (
         <BaseSheetContent
             className={cn(
-                "transition-[translate,opacity] ease-out data-closed:duration-160 data-open:duration-240 data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full motion-reduce:transition-none",
+                "transition-[translate,opacity] ease-out data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-starting-style:translate-y-full data-[side=left]:data-ending-style:-translate-x-full data-[side=left]:data-starting-style:-translate-x-full data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full data-[side=top]:data-ending-style:-translate-y-full data-[side=top]:data-starting-style:-translate-y-full motion-reduce:transition-none data-open:duration-240 data-closed:duration-160",
                 className,
             )}
             {...props}

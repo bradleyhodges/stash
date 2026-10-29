@@ -1,19 +1,21 @@
+import "./styles.css";
+
 import { DesignSystemProvider } from "@repo/design-system";
 import { font, fonts } from "@repo/design-system/fonts";
 import { cn } from "cnfast";
 import type { ReactNode } from "react";
+
 import { ActivateTextTruncateScroll } from "@/lib/activateTextTruncateScroll";
+
 import { ErrorBoundary } from "./components/error-boundary";
 import { HapticFeedbackBridge } from "./components/haptics/haptic-feedback-bridge";
 import { CsrfProvider } from "./context/csrf-provider";
 import { MaintenanceProvider } from "./hooks/useMaintenanceMode";
 import { getCsrfToken } from "./utils/csrf";
 
-import "./styles.css";
-
-type RootLayoutProperties = {
+interface RootLayoutProperties {
     readonly children: ReactNode;
-};
+}
 
 const RootLayout = async ({ children }: RootLayoutProperties) => {
     // Get the CSRF token
@@ -25,7 +27,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             data-scroll-behavior="smooth"
             className={cn(
                 fonts,
-                "typeset typeset-app bg-kumo-base size-full overflow-x-hidden scroll-smooth",
+                "typeset typeset-app size-full overflow-x-hidden scroll-smooth bg-kumo-base",
             )}
             suppressHydrationWarning
         >
@@ -34,7 +36,7 @@ const RootLayout = async ({ children }: RootLayoutProperties) => {
             </head>
             <body
                 className={cn(
-                    "bg-kumo-base relative size-full",
+                    "relative size-full bg-kumo-base",
                     font.inter.className,
                 )}
             >

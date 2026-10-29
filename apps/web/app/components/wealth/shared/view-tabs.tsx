@@ -9,6 +9,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import type { motion } from "framer-motion";
 import type { ComponentProps, ReactNode } from "react";
+
 import { FormTabErrors, useOptionalAppForm } from "../forms/form-state";
 import styles from "./workspace-motion.module.css";
 
@@ -84,6 +85,7 @@ export function ViewTabsPanel({
     className?: string;
 }) {
     const form = useOptionalAppForm();
+
     return (
         <TabsContent
             {...props}

@@ -1,4 +1,5 @@
 import "server-only";
+
 import { inTransaction } from "../../transaction";
 import { claimMetalRequest, recordMetalPrice } from "./repository";
 import type { MetalQuoteInput, MetalSymbol } from "./types";
@@ -40,6 +41,7 @@ export async function syncMetalPrices({
             failed++;
         }
     }
+
     return {
         updated,
         failed,

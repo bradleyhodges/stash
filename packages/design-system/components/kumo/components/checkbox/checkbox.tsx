@@ -11,6 +11,7 @@ import {
     useId,
     useMemo,
 } from "react";
+
 import { cn } from "../../utils/cn";
 import { Label } from "../label/label";
 
@@ -99,7 +100,7 @@ const CheckboxGroupContext = createContext<{ controlFirst: boolean }>({
  *   <Checkbox.Item value="sms" label="SMS notifications" />
  * </Checkbox.Group>
  */
-export type CheckboxProps = {
+export interface CheckboxProps {
     /** Visual variant: "default" or "error" for validation failures (visual only, no error text) */
     variant?: CheckboxVariant;
     /** Label content for the checkbox (enables built-in Field wrapper) - can be a string or any React node */
@@ -126,7 +127,7 @@ export type CheckboxProps = {
     "aria-label"?: string;
     /** ID of element that labels this checkbox */
     "aria-labelledby"?: string;
-};
+}
 
 /**
  * Checkbox group component props (with built-in Fieldset and CheckboxGroup)
@@ -195,7 +196,7 @@ export interface CheckboxGroupProps {
 /**
  * Individual checkbox item within a group
  */
-export type CheckboxItemProps = {
+export interface CheckboxItemProps {
     /** Visual variant: "default" or "error" for validation failures */
     variant?: CheckboxVariant;
     /** Label text displayed next to checkbox */
@@ -210,7 +211,7 @@ export type CheckboxItemProps = {
     /** Callback when the checked state changes */
     onCheckedChange?: BaseCheckbox.Root.Props["onCheckedChange"];
     name?: string;
-};
+}
 
 // Single checkbox with built-in Field
 export function CheckboxBase({

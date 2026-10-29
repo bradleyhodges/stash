@@ -1,4 +1,5 @@
 import { money } from "@/lib/wealth/format";
+
 import { SelectField } from "../../forms/select-field";
 import { PlanningNumber } from "../fields/number";
 import type { FireScenarioState } from "./use-scenario";
@@ -12,6 +13,7 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
         data,
         query,
     } = state;
+
     return (
         <>
             <SelectField
@@ -45,7 +47,7 @@ export function PortfolioInputs({ state }: { state: FireScenarioState }) {
                     <p className="py-2 font-semibold tabular-nums">
                         {money(data?.summary.investable)}
                     </p>
-                    <p className="text-kumo-subtle text-sm leading-5">
+                    <p className="text-sm leading-5 text-kumo-subtle">
                         Assets before debt, based on recorded balances and
                         prices. Switch to a manual amount to deduct debt or
                         unavailable assets.

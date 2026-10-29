@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { EmploymentForm } from "../../app/components/income/employment/employment-form";
 import { IncomePage } from "../../app/components/income/income-page";
 import { RentalPaymentDetails } from "../../app/components/income/rental/payment-status";
@@ -61,6 +62,7 @@ vi.mock("@/lib/income/client", () => ({
 
 function incomeState(page = 1): IncomeState {
     const pagination = { page, limit: 50, total: 60, hasMore: page === 1 };
+
     return {
         employments: [],
         employers: [],
@@ -174,6 +176,7 @@ function button(text: string) {
         ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].find((node) => node.textContent?.trim() === text);
     if (!match) throw new Error(`Missing button ${text}`);
+
     return match;
 }
 function select(label: string) {
@@ -182,6 +185,7 @@ function select(label: string) {
     );
     const trigger = node && document.getElementById(node.htmlFor);
     if (!trigger) throw new Error(`Missing select ${label}`);
+
     return trigger;
 }
 async function choose(label: string, value: string) {
@@ -207,6 +211,7 @@ async function tabSection(value: string) {
     ].find((node) => node.textContent?.startsWith(value));
     if (!tab) throw new Error(`Missing tab ${value}`);
     await act(async () => tab.click());
+
     return tab;
 }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+
 import { FormGrid } from "../../forms/form-layout";
 import { Section, SectionContent, SectionHeader } from "../../shared/section";
 import { PlanningError } from "../scenario-error";
@@ -19,6 +20,7 @@ export function FireForm({
     notice: ReactNode;
 }) {
     const { pending, data, query, saveMessage, saveError, error } = state;
+
     return (
         <Section>
             <SectionHeader>
@@ -39,7 +41,7 @@ export function FireForm({
                 </fieldset>
                 {notice}
                 {!data && (
-                    <p role="status" className="text-kumo-subtle text-sm">
+                    <p role="status" className="text-sm text-kumo-subtle">
                         {query.error
                             ? `${query.error.message} Manual scenarios are still available.`
                             : "Loading saved assumptions and portfolio options…"}

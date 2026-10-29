@@ -1,4 +1,5 @@
 import "server-only";
+
 import { getDatabase } from "../drizzle/client";
 import { queryDtoPage, sql } from "../drizzle/query";
 import {
@@ -34,6 +35,7 @@ import type { Transaction, TransactionRule } from "./types";
 function merchantBrand(identity: unknown) {
     if (!identity || typeof identity !== "object" || !("brand" in identity))
         return null;
+
     return typeof identity.brand === "string" && identity.brand.trim()
         ? identity.brand.trim()
         : null;
@@ -302,6 +304,7 @@ export async function readCashFlow(
         });
     }
     coverage.excludedCurrencies.sort();
+
     return aggregateCashFlow(
         entries,
         { ...q, from: filterDay(q.from), to: filterDay(q.to) },

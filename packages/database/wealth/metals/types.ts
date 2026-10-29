@@ -34,10 +34,10 @@ export interface MetalQuoteInput {
 
 export interface MetalPrices {
     currency: string;
-    prices: Array<{
+    prices: {
         type: MetalType;
         pricePerGram: number;
         priceDate: string;
         observedAt: string;
-    }>;
+    }[];
 }

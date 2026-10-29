@@ -26,8 +26,9 @@ export async function setupRedbarkKey(
 ): Promise<string> {
     const overridden = process.env.STASH_REDBARK_API_KEY;
     if (overridden !== undefined || !input.redbarkApiKey.trim()) {
-        const { getInstanceConfig } =
-            await import("@repo/database/instance-config");
+        const { getInstanceConfig } = await import(
+            "@repo/database/instance-config"
+        );
 
         return (await getInstanceConfig()).redbark_api_key;
     }

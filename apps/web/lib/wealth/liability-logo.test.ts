@@ -1,6 +1,7 @@
 import type { Tables } from "@repo/database/types/supabase";
 import { wealthStateSchema } from "@repo/database/wealth/schemas";
 import { describe, expect, it, vi } from "vitest";
+
 import type { BankAccount } from "./types";
 
 vi.mock("server-only", () => ({}));

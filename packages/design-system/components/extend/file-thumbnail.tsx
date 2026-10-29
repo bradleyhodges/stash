@@ -2,11 +2,11 @@
 
 import * as React from "react";
 
-export type ThumbnailFile = {
+export interface ThumbnailFile {
     name: string;
     type: string;
-};
-export type FileThumbnailProps = {
+}
+export interface FileThumbnailProps {
     file: ThumbnailFile | File;
     className?: string;
     previewAspectRatio?: number;
@@ -15,8 +15,8 @@ export type FileThumbnailProps = {
     previewImageUrl?: string | null;
     isLoading?: boolean;
     hasError?: boolean;
-};
-function cx(...classes: Array<string | false | null | undefined>) {
+}
+function cx(...classes: (string | false | null | undefined)[]) {
     return classes.filter(Boolean).join(" ");
 }
 // Preview URLs that have completed a reveal this session. View/tab switches
@@ -27,10 +27,10 @@ export function FileThumbnailLoadingOverlay() {
     return (
         <div
             aria-hidden="true"
-            className="bg-muted absolute inset-0 z-10 overflow-hidden"
+            className="absolute inset-0 z-10 overflow-hidden bg-muted"
         >
-            <div className="bg-muted absolute inset-0" />
-            <div className="bg-background/55 absolute inset-0 animate-pulse motion-reduce:animate-none" />
+            <div className="absolute inset-0 bg-muted" />
+            <div className="absolute inset-0 animate-pulse bg-background/55 motion-reduce:animate-none" />
         </div>
     );
 }
@@ -55,16 +55,17 @@ export function FileThumbnail({
         isLoading,
         hasError,
     });
+
     return (
         <div
             className={cx(
-                "group bg-background text-foreground overflow-hidden rounded-lg border",
+                "group overflow-hidden rounded-lg border bg-background text-foreground",
                 className,
             )}
         >
             <div
                 className={cx(
-                    "bg-muted relative aspect-square overflow-hidden contain-[layout_paint]",
+                    "relative aspect-square overflow-hidden bg-muted contain-[layout_paint]",
                     previewClassName,
                 )}
                 style={
@@ -74,7 +75,6 @@ export function FileThumbnail({
                 }
             >
                 {previewImageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- Preview URLs can be transient object or presigned URLs outside Next image optimization.
                     // biome-ignore lint/performance/noImgElement: Preview URLs can be transient object or presigned URLs outside Next image optimization.
                     <img
                         ref={imageRef}
@@ -113,7 +113,7 @@ export function FileThumbnail({
                 {showLoading ? <FileThumbnailLoadingOverlay /> : null}
                 {showFallback ? (
                     <div
-                        className="bg-muted absolute inset-0"
+                        className="absolute inset-0 bg-muted"
                         aria-hidden="true"
                     />
                 ) : null}
@@ -149,9 +149,9 @@ function useThumbnailImage({
     );
     const isImageLoading = Boolean(
         previewImageUrl &&
-        loadedPreviewImageUrl !== previewImageUrl &&
-        !imageFailed &&
-        !revealedPreviewImageUrls.has(previewImageUrl),
+            loadedPreviewImageUrl !== previewImageUrl &&
+            !imageFailed &&
+            !revealedPreviewImageUrls.has(previewImageUrl),
     );
     const showLoading = isLoading || isImageLoading;
     const hasPreviewContent = Boolean(previewContent);
@@ -204,6 +204,7 @@ function useThumbnailImage({
             );
         }
     }, [previewImageUrl, cancelImageReveal]);
+
     return {
         imageRef,
         showLoading,

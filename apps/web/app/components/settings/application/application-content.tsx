@@ -3,10 +3,12 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Spinner } from "@repo/design-system/components/spinner";
 import { useState } from "react";
+
 import { useInstanceConfig } from "@/lib/instance-config/client";
 import { useUrlTab } from "@/lib/navigation/use-url-tab";
 import { useApplicationSettings } from "@/lib/notifications/client";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
+
 import { RefreshNotice } from "../../wealth/shared/load-state";
 import type { ApplicationSections } from "./sections";
 import { SettingsForm } from "./settings-form";
@@ -93,6 +95,7 @@ export function ApplicationContent({
                     if (result.error) throw result.error;
                     if (!result.data)
                         throw new Error("Settings could not be loaded");
+
                     return result.data;
                 }}
                 page={page}

@@ -1,4 +1,5 @@
 import "server-only";
+
 import { selectHoldingPriceSource } from "../market/holdings";
 import { DomainError } from "../query";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
@@ -30,7 +31,12 @@ async function dispatch(
 ): Promise<string> {
     switch (command.action) {
         case "investment.pricing":
-            return selectHoldingPriceSource(sql, user, command.id, command.source);
+            return selectHoldingPriceSource(
+                sql,
+                user,
+                command.id,
+                command.source,
+            );
         case "account.nickname":
             return saveAccountNickname(sql, user, command);
         case "asset.create":
@@ -97,6 +103,7 @@ export async function writeWealthInTransaction(
             throw new DomainError(
                 "Request key was already used with different data",
             );
+
         return existing.result;
     }
     const [{ count }] = await sql<
@@ -112,12 +119,14 @@ export async function writeWealthInTransaction(
         id: await dispatch(sql, user, command),
     };
     await sql`insert into stash.wealth_request("user",request_id,command,result) values(${user},${command.requestId},${body},${sql.json(result)})`;
+
     return result;
 }
 export async function writeWealth(user: string, command: WealthCommand) {
     const parsed = wealthCommandSchema.safeParse(command);
     if (!parsed.success)
         throw new DomainError("Check the amounts and required fields", 400);
+
     return inTransaction(
         (sql) => writeWealthInTransaction(sql, user, parsed.data),
         command.action === "snapshot.create"

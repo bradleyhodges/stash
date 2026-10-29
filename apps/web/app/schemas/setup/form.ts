@@ -78,6 +78,7 @@ export type FormSchema = z.infer<typeof formSchema>;
 /** Only the chosen service branch is sent to the strict server contract. */
 export function setupPayload(values: FormSchema) {
     const { confirmPassword: _confirmation, ...input } = values;
+
     return setupInputSchema.parse({
         ...input,
         yearOfBirth: Number(input.yearOfBirth),

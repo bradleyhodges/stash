@@ -2,6 +2,7 @@
 
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
+
 import { useBudgetEditor } from "./plan-provider";
 
 export function BudgetSelectionCheckbox({
@@ -14,6 +15,7 @@ export function BudgetSelectionCheckbox({
     const editor = useBudgetEditor();
     const selected = keys.filter((key) => editor.selectedKeys.has(key)).length;
     const mixed = selected > 0 && selected < keys.length;
+
     return (
         <Checkbox
             aria-label={label}
@@ -24,7 +26,7 @@ export function BudgetSelectionCheckbox({
             className={cn(
                 "mx-auto cursor-pointer bg-white",
                 mixed &&
-                    "border-primary bg-primary before:bg-primary-foreground before:h-0.5 before:w-2 [&_svg]:hidden",
+                    "border-primary bg-primary before:h-0.5 before:w-2 before:bg-primary-foreground [&_svg]:hidden",
             )}
         />
     );

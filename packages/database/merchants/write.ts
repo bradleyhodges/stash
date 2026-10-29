@@ -1,6 +1,9 @@
 import "server-only";
+
 import { createHash } from "node:crypto";
+
 import { z } from "zod/v4";
+
 import { DomainError } from "../query";
 import { inTransaction, type Transaction } from "../transaction";
 import { claimMerchant, prepareBackfill } from "./claim";
@@ -16,6 +19,7 @@ import {
 export function nextMerchantRetry(now: Date, random = Math.random()) {
     const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
         end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1);
+
     return new Date(
         start +
             Math.floor(
@@ -43,6 +47,7 @@ export async function merchantInTransaction(
     if (c.action === "reserve") {
         if (merchant?.identity?.source === "txn_merchant")
             throw new DomainError("catalogue_identity_is_authoritative", 409);
+
         return reserve(sql, c, job);
     }
     if (c.action === "identified") {
@@ -93,6 +98,7 @@ export async function merchantInTransaction(
         const next = idle ? nextMerchantRetry(new Date()) : null;
         await sql`update stash.merchant_enrichment_job set state=${idle ? "idle" : "pending"},available_at=coalesce(${next}::timestamptz,now()+make_interval(secs=>${delay})),attempts=attempts+${c.action === "retry" ? 1 : 0},last_completed_at=case when ${idle} then now() else last_completed_at end,last_error=${c.code ?? null},owner=null,lease_until=null,updated_at=now() where merchant_id=${c.id}`;
     }
+
     return true;
 }
 async function reserve(
@@ -128,6 +134,7 @@ async function reserve(
         await sql`insert into stash.merchant_provider_usage(provider,period,used) values(${c.provider},case when ${openai} then (now() at time zone 'UTC')::date else date_trunc('month',now() at time zone 'UTC')::date end,1) on conflict(provider,period) do update set used=merchant_provider_usage.used+1 where merchant_provider_usage.used<${openai ? c.daily_cap : 100} returning used`;
     if (rows.length && !openai)
         await sql`update stash.merchant_provider_usage set used=used+1 where provider='brandfetch_transaction_day' and period=(now() at time zone 'UTC')::date`;
+
     return rows.length > 0;
 }
 export function merchantCommand(
@@ -137,5 +144,6 @@ export function merchantCommand(
 ) {
     z.uuid().parse(owner);
     const command = merchantCommandSchema.parse({ ...data, action });
+
     return inTransaction((sql) => merchantInTransaction(sql, owner, command));
 }

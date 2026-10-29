@@ -1,4 +1,5 @@
 import { money } from "@/lib/wealth/format";
+
 import { Metrics } from "../../shared/metrics";
 import { Notice } from "../../shared/notice";
 import { PlanningChart } from "../chart";
@@ -8,11 +9,12 @@ import type { LoanScenarioState } from "./use-scenario";
 
 export function LoanResults({ state }: { state: LoanScenarioState }) {
     const { input, base, result, error } = state;
+
     return (
         <>
             <PlanningError message={error ?? base.error} />
             {input.principal === 0 && (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                     Enter a loan balance and monthly payment to see your payoff
                     timeline.
                 </p>

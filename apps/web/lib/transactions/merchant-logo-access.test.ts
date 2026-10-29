@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { merchantLogoResponse } from "../merchantLogoResponse";
 
 const id = "01M4QMYT73B7FANB0FQAXJ26CM";

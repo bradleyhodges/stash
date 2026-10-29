@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+
 import { config } from "dotenv";
 import pg from "pg";
+
 import { bootstrapAdministrator } from "../../auth/bootstrap";
 import { verifyPassword } from "../../auth/crypto";
 import { migrateDatabase } from "../scripts/migrations.mjs";

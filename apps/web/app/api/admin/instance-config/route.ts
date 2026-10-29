@@ -6,6 +6,7 @@ import {
 import { instanceConfigPatchSchema } from "@repo/database/instance-config/schema";
 import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
@@ -30,6 +31,7 @@ function failure(error: unknown) {
     applicationLogger().error("settings.failed", {
         operation: "instance_config",
     });
+
     return NextResponse.json(
         { error: "Instance settings are temporarily unavailable" },
         { status: 503, headers },
@@ -75,6 +77,7 @@ export async function POST(request: NextRequest) {
         applicationLogger().info("settings.updated", {
             operation: "instance_config",
         });
+
         return NextResponse.json(await readInstanceConfig(actor), { headers });
     } catch (error) {
         return failure(error);

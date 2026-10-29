@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import { inTransaction } from "../transaction";
 import { captureSnapshot, wealthToday } from "./snapshots";
@@ -54,6 +55,7 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
                         now,
                     });
                     signal.throwIfAborted();
+
                     return "captured";
                 });
                 if (snapshotOutcome !== "captured") return snapshotOutcome;
@@ -75,6 +77,7 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
             await sql`insert into stash.wealth_snapshot_job("user",last_attempt_at,snapshot_date,status,error_code) values(${owner.id},now(),${date},${status},${code})
                 on conflict("user") do update set last_attempt_at=now(),snapshot_date=excluded.snapshot_date,status=excluded.status,error_code=excluded.error_code`;
             signal.throwIfAborted();
+
             return status;
         }, "repeatable read");
         if (outcome === "rollover")
@@ -89,5 +92,6 @@ export async function captureDailySnapshots(signal: AbortSignal, limit = 100) {
         else if (outcome === "busy") deferred = true;
         else failed++;
     }
+
     return { captured, failed, status: "pending" };
 }

@@ -4,6 +4,7 @@ import {
     TabsTrigger,
 } from "@repo/design-system/components/tabs";
 import { IconTable, IconTrendingUpDown, IconWallet } from "@tabler/icons-react";
+
 import { BudgetItems } from "@/app/components/wealth/budget/items";
 import { BudgetOverview } from "@/app/components/wealth/budget/overview";
 import {
@@ -30,6 +31,7 @@ import { UrlTabs } from "@/app/components/wealth/shared/url-tabs";
 import { Workspace } from "@/app/components/wealth/shared/workspace";
 import { readBudgetCategoryIcons } from "@/lib/wealth/budget-category-icons";
 import { requireWealthUser } from "@/lib/wealth/server";
+
 import { BudgetEditActionBar } from "./editor-actions";
 import { BudgetSavingsHeading } from "./savings-heading";
 
@@ -51,7 +53,7 @@ export async function BudgetPage() {
                     defaultValue="overview"
                     className="relative w-full flex-1"
                 >
-                    <div className="before:bg-border relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px">
+                    <div className="relative flex h-auto w-full flex-wrap items-end justify-between gap-4 bg-transparent p-0 before:absolute before:inset-x-0 before:-bottom-px before:h-px before:bg-border">
                         <TabsList
                             variant="line"
                             className="h-[unset]! w-fit items-end justify-start"

@@ -1,9 +1,11 @@
 import "server-only";
+
 import { decimalUnits, fromDecimalUnits } from "@repo/database/decimal";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
 import type { wealth_snapshotInStash } from "@repo/database/drizzle/schema";
 import { z } from "zod/v4";
+
 import {
     calendarParts,
     type Digest,
@@ -27,6 +29,7 @@ function leaders(rows: Spend[], field: "merchant" | "category") {
             r[field],
             (groups.get(r[field]) ?? 0n) + decimalUnits(r.amount ?? 0, 4),
         );
+
     return [...groups]
         .sort((a, b) =>
             a[1] === b[1]
@@ -110,6 +113,7 @@ export async function buildDigest(
         )
         .slice(0, 3)
         .map((r) => ({ name: r.merchant, amount: r.amount ?? 0, date: r.day }));
+
     return digestSchema.parse({
         month,
         end,

@@ -1,4 +1,5 @@
 import type { CashFlow } from "@repo/database/transactions/cash-flow";
+
 import { CashFlowTrend } from "./charts";
 
 export function FlowTrend({ flow }: { flow: CashFlow }) {
@@ -10,7 +11,7 @@ export function FlowTrend({ flow }: { flow: CashFlow }) {
                         In and out over time
                     </h3>
 
-                    <p className="text-kumo-subtle mt-1 text-sm">
+                    <p className="mt-1 text-sm text-kumo-subtle">
                         {flow.interval === "day"
                             ? "Daily"
                             : flow.interval === "week"

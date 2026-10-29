@@ -84,6 +84,7 @@ export async function setupRequest<T>(
     }
     const result = schema.safeParse(data);
     if (!result.success) throw new SetupRequestError("unavailable");
+
     return result.data;
 }
 export const readSetupStatus = (signal: AbortSignal) =>

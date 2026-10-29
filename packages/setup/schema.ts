@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { licenseKeySchema } from "./stash-pro/schema";
 
 const optionalCredential = z.string().trim().max(8192).default("");
@@ -28,6 +29,7 @@ export const setupInputSchema = z
             .refine((value) => {
                 try {
                     new Intl.DateTimeFormat("en", { timeZone: value });
+
                     return true;
                 } catch {
                     return false;

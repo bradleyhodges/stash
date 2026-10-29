@@ -126,69 +126,65 @@ test("maintenance drains actual core handlers after client abort and retains hea
     );
 });
 
-test(
-    "shutdown drains a disconnected core mutation before closing its resources",
-    {
-        timeout: 5_000,
-    },
-    async () => {
-        let entered!: () => void, release!: () => void;
-        const started = new Promise<void>((resolve) => {
-            entered = resolve;
-        });
-        const held = new Promise<void>((resolve) => {
-            release = resolve;
-        });
-        let handlerSettled = false,
-            resourcesClosed = false,
-            closed = false;
-        const app = await buildServer({
-            config: readConfig({ SHUTDOWN_GRACE_MS: "1000" }),
-            logger: false,
-            dependencies: {
-                probe: async () => {},
-                migrate: async () => {},
-                hasAdministrator: async () => true,
-                close: async () => {
-                    resourcesClosed = true;
-                },
+test("shutdown drains a disconnected core mutation before closing its resources", {
+    timeout: 5_000,
+}, async () => {
+    let entered!: () => void, release!: () => void;
+    const started = new Promise<void>((resolve) => {
+        entered = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    let handlerSettled = false,
+        resourcesClosed = false,
+        closed = false;
+    const app = await buildServer({
+        config: readConfig({ SHUTDOWN_GRACE_MS: "1000" }),
+        logger: false,
+        dependencies: {
+            probe: async () => {},
+            migrate: async () => {},
+            hasAdministrator: async () => true,
+            close: async () => {
+                resourcesClosed = true;
             },
-            admin: {
-                authorize: async () => {},
-                routes: async (scope) => {
-                    scope.post("/mutate", async () => {
-                        entered();
-                        await held;
-                        handlerSettled = true;
+        },
+        admin: {
+            authorize: async () => {},
+            routes: async (scope) => {
+                scope.post("/mutate", async () => {
+                    entered();
+                    await held;
+                    handlerSettled = true;
 
-                        return { ok: true };
-                    });
-                },
+                    return { ok: true };
+                });
             },
-        });
-        app.lifecycle.start();
-        await app.lifecycle.waitForAttempt();
-        const origin = await app.server.listen({ host: "127.0.0.1", port: 0 });
-        const client = request(`${origin}/_core/admin/mutate`, {
-            method: "POST",
-        });
-        client.on("error", () => {});
-        client.end();
-        await started;
-        client.destroy();
-        const closing = app.server.close().then(() => {
-            closed = true;
-        });
-        try {
-            await delay(25);
-            assert.equal(handlerSettled, false);
-            assert.equal(closed, false);
-            assert.equal(resourcesClosed, false);
-        } finally {
-            release();
-            await closing;
-        }
-        assert.equal(handlerSettled, true);
-        assert.equal(resourcesClosed, true);
-    },
-);
+        },
+    });
+    app.lifecycle.start();
+    await app.lifecycle.waitForAttempt();
+    const origin = await app.server.listen({ host: "127.0.0.1", port: 0 });
+    const client = request(`${origin}/_core/admin/mutate`, {
+        method: "POST",
+    });
+    client.on("error", () => {});
+    client.end();
+    await started;
+    client.destroy();
+    const closing = app.server.close().then(() => {
+        closed = true;
+    });
+    try {
+        await delay(25);
+        assert.equal(handlerSettled, false);
+        assert.equal(closed, false);
+        assert.equal(resourcesClosed, false);
+    } finally {
+        release();
+        await closing;
+    }
+    assert.equal(handlerSettled, true);
+    assert.equal(resourcesClosed, true);
+});

@@ -2,8 +2,10 @@
 
 import { SelectSeparator } from "@repo/design-system/components/select";
 import { useState } from "react";
+
 import type { useIncomeChoices } from "@/lib/income/client";
 import type { Employment, PayFrequency } from "@/lib/income/types";
+
 import { Field } from "../../wealth/forms/field";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
@@ -58,7 +60,7 @@ export function PayFields({
                         onValueChange={(value) =>
                             setPayFrequency(value as PayFrequency)
                         }
-                        className="text-muted-foreground hover:text-foreground w-fit rounded-s-none shadow-none"
+                        className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
                     />
                 </MoneyField>
             </FormGrid>
@@ -100,7 +102,7 @@ export function PayFields({
 
             <p
                 id="pay-fields-hint"
-                className="text-kumo-subtle -mt-3 text-sm leading-5"
+                className="-mt-3 text-sm leading-5 text-kumo-subtle"
             >
                 Anchors your pay cycle in the bills calendar. For twice-monthly
                 pay, set both pay days under Additional details. Take-home pay

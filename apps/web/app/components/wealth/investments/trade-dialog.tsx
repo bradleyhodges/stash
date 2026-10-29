@@ -3,8 +3,10 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArrowsExchange, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Holding, InvestmentKind } from "@/lib/wealth/types";
+
 import { CurrencyField } from "../forms/currency-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -22,6 +24,7 @@ export function TradeDialog({
 }: { holding?: Holding } & EntryDialogControl) {
     const save = useWealthCommand();
     const [section, setSection] = useState("holding");
+
     return (
         <EntryDialog
             url={holding ? false : "/investments/new"}
@@ -31,7 +34,7 @@ export function TradeDialog({
                 <span className="flex items-center gap-2">
                     <IconArrowsExchange
                         aria-hidden="true"
-                        className="text-kumo-subtle size-5"
+                        className="size-5 text-kumo-subtle"
                     />
                     Record trade
                 </span>

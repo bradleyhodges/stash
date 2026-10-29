@@ -84,6 +84,7 @@ export function useRowSelection<TData>({
                     changed = true;
                 }
             }
+
             return changed ? next : prev;
         });
     }, [loadedRows, loadKey, getRowId]);
@@ -100,12 +101,14 @@ export function useRowSelection<TData>({
     const selectionMode = useMemo((): SelectionMode => {
         if (selectAllMode) return "all";
         if (selected.size === 0) return "none";
+
         return "partial";
     }, [selectAllMode, selected.size]);
 
     const isSelected = useCallback(
         (row: TData): boolean => {
             if (selectAllMode) return true;
+
             return selected.has(getRowId(row));
         },
         [selectAllMode, selected, getRowId],
@@ -121,6 +124,7 @@ export function useRowSelection<TData>({
                 } else {
                     next.set(id, { row, loadKey });
                 }
+
                 return next;
             });
             setSelectAllMode(false);
@@ -143,6 +147,7 @@ export function useRowSelection<TData>({
                         next.set(id, { row, loadKey });
                     }
                 }
+
                 return next;
             });
             setSelectAllMode(false);
@@ -164,6 +169,7 @@ export function useRowSelection<TData>({
         (pageRows: TData[]): boolean => {
             if (selectAllMode) return true;
             if (pageRows.length === 0) return false;
+
             return pageRows.every((row) => selected.has(getRowId(row)));
         },
         [selectAllMode, selected, getRowId],
@@ -176,6 +182,7 @@ export function useRowSelection<TData>({
             const selectedOnPage = pageRows.filter((row) =>
                 selected.has(getRowId(row)),
             );
+
             return (
                 selectedOnPage.length > 0 &&
                 selectedOnPage.length < pageRows.length

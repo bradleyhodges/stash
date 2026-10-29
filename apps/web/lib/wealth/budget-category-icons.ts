@@ -1,4 +1,5 @@
 import "server-only";
+
 import { budgetCategoryCatalogue } from "@repo/database/budget/categories";
 import type { DatabaseClient } from "@repo/database/drizzle/client";
 import { readTransactionCategories } from "@repo/database/transactions/categories";
@@ -21,7 +22,7 @@ export function renderCategoryIcon(
         className: "size-[18px] shrink-0",
         style: {
             color: color ?? "currentColor",
-        } as React.CSSProperties,
+        },
     });
 }
 

@@ -9,7 +9,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@repo/design-system/components/select";
+
 import type { TransactionCategory } from "@/lib/transactions/types";
+
 import { Field } from "../forms/field";
 
 export function TransactionCategoryField({
@@ -73,7 +75,7 @@ export function TransactionCategoryField({
                 >
                     <SelectTrigger
                         {...control}
-                        className="data-placeholder:text-muted-foreground w-full min-w-0 bg-white text-base font-medium"
+                        className="w-full min-w-0 bg-white text-base font-medium data-placeholder:text-muted-foreground"
                     >
                         <SelectValue placeholder="Choose a category" />
                     </SelectTrigger>
@@ -84,7 +86,7 @@ export function TransactionCategoryField({
                                 <SelectLabel>Saved category</SelectLabel>
                                 <SelectItem
                                     value={retained}
-                                    className="*:[span]:last:gap- focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center"
+                                    className="*:[span]:last:gap- relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center"
                                 >
                                     {retained}
                                 </SelectItem>
@@ -98,7 +100,7 @@ export function TransactionCategoryField({
                                     <SelectItem
                                         key={category.id}
                                         value={category.name}
-                                        className="*:[span]:last:gap- focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center"
+                                        className="*:[span]:last:gap- relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center"
                                     >
                                         {category.name}
                                     </SelectItem>

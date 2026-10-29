@@ -1,4 +1,5 @@
 import "server-only";
+
 import { receiptDate } from "../income/matching";
 import { DomainError } from "../query";
 import { recordLink } from "../records/links";
@@ -28,7 +29,7 @@ import {
     type TransactionIdentity,
 } from "./types";
 
-type StoredRule = {
+interface StoredRule {
     id: string;
     source_key: string;
     name: string;
@@ -38,7 +39,7 @@ type StoredRule = {
     seed_transactions: unknown;
     source_name: string;
     source_issue: string | null;
-};
+}
 /** Management retains every owned rule, including rules whose source is no longer eligible. */
 export async function readBillRulesInTransaction(
     sql: SqlTransaction,
@@ -60,6 +61,7 @@ export async function readBillRulesInTransaction(
       where r."user"=${user} order by r.id limit 201`;
     if (rows.length > 200)
         throw new DomainError("Reduce the number of bill matching rules", 422);
+
     return rows.map((row) => {
         const parsed = billMatchingRuleSchema.parse({
             ...row.conditions,
@@ -75,6 +77,7 @@ export async function readBillRulesInTransaction(
             parsed.sourceKey.slice(0, separator) === "budget"
                 ? "budget"
                 : "liability";
+
         return {
             rule: {
                 ...parsed,
@@ -102,6 +105,7 @@ export async function readBillMatchingRules(
 ): Promise<BillMatchingState> {
     return inTransaction(async (sql) => {
         const sources = await readBillRulesInTransaction(sql, user);
+
         return {
             rules: sources.map((source) => source.rule),
             sourceIssues: Object.fromEntries(
@@ -113,7 +117,7 @@ export async function readBillMatchingRules(
     });
 }
 
-type ChargeRow = {
+interface ChargeRow {
     id: string;
     user_redbark_id: string;
     account_id: string;
@@ -130,23 +134,24 @@ type ChargeRow = {
     note: string;
     manual: boolean;
     is_transfer: boolean;
-};
+}
 function majorUnits(amount: number | string | null, currency: string | null) {
     const value = amount === null ? null : Number(amount);
     const factor = currencyMinorUnitFactor(currency);
     if (value === null || !Number.isSafeInteger(value) || factor === undefined)
         return null;
+
     return value / factor;
 }
 const CHARGE_PAGE_SIZE = 500;
 const shiftDay = (date: string, days: number) =>
     new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
-type ChargeCursor = {
+interface ChargeCursor {
     date: string;
     connectionId: string;
     accountId: string;
     id: string;
-};
+}
 type ChargeSelection =
     | { identities: TransactionIdentity[] }
     | {
@@ -177,6 +182,7 @@ async function readClassifiers(
             "Too many transaction rules to evaluate bill matches safely",
             422,
         );
+
     return rules.map((r) => ({
         id: r.id,
         name: r.name,
@@ -193,8 +199,10 @@ function candidatePredicate(sql: SqlTransaction, rules: BillMatchingRule[]) {
     const clauses = rules.map((rule) => {
         const factor = currencyMinorUnitFactor(rule.currency) ?? 100;
         const seeds = rule.seedTransactions.map(transactionIdentityInput);
+
         return sql`((upper(t.currency)=${rule.currency} ${rule.merchantId && !rule.merchantName && !rule.merchantNames?.length ? sql`and t.merchant_id::text=${rule.merchantId}` : sql``} ${rule.amount !== null ? sql`and -t.amount between ${Math.floor((rule.amount - rule.amountTolerance) * factor - 1e-6)} and ${Math.ceil((rule.amount + rule.amountTolerance) * factor + 1e-6)}` : sql``}) or (t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(seeds)}::jsonb)))`;
     });
+
     return clauses.reduce(
         (left, right) => sql`${left} or ${right}`,
         sql`false`,
@@ -210,6 +218,7 @@ async function readChargePage(
         "identities" in selection
             ? sql`(t.user_redbark_id::text,t.account_id,t.id) in (select value->>'connectionId',value->>'accountId',value->>'transactionId' from jsonb_array_elements(${sql.json(selection.identities.map(transactionIdentityInput))}::jsonb))`
             : sql`t.date>=${shiftDay(selection.from, -2)} and t.date<${shiftDay(selection.to, 2)} and (${candidatePredicate(sql, selection.rules)})`;
+
     return sql<
         ChargeRow[]
     >`select t.id,t.user_redbark_id,t.account_id,t.date,t.description,coalesce(nullif(m.identity->>'brand',''),t.merchant_name) as merchant_name,t.merchant_id,t.amount,t.currency,t.status,coalesce(a.nickname,a.name,'Account') as account_name,a.institution_logo as account_logo,coalesce(n.category,c.name,'Uncategorised') as category,coalesce(n.note,'') as note,n.transaction_id is not null as manual,coalesce(n.is_transfer,c.name ilike '%transfer%',false) as is_transfer from stash.redbark_transaction t join stash.user_redbark u on u.id=t.user_redbark_id and u."user"=${user} join stash.redbark_account a on a.user_redbark_id=t.user_redbark_id and a.id=t.account_id and a."user"=${user} and a.deleted_at is null left join stash.transaction_annotation n on n."user"=${user} and n.user_redbark_id=t.user_redbark_id and n.account_id=t.account_id and n.transaction_id=t.id left join stash.redbark_category c on c.user_redbark_id=t.user_redbark_id and c.id=t.category_id and c.deleted_at is null left join stash.merchant m on m.id=t.merchant_id where t.deleted_at is null and t.amount<0 and lower(t.status) in ('posted','booked') and ${predicate} ${after ? sql`and (t.date,t.user_redbark_id,t.account_id,t.id)>(${after.date},${after.connectionId},${after.accountId},${after.id})` : sql``} order by t.date,t.user_redbark_id,t.account_id,t.id limit ${CHARGE_PAGE_SIZE}`;
@@ -266,6 +275,7 @@ export async function readBillCharges(
         });
         rows.push(...page.map((row) => shapeCharge(row, classifiers)));
     }
+
     return rows;
 }
 /** Keyset pages plus a small calendar reorder window preserve intervals across mixed timestamp formats. */
@@ -312,11 +322,13 @@ export async function streamBillCharges(
         }
         if (page.length < CHARGE_PAGE_SIZE) {
             flush();
+
             return;
         }
         const last = page[page.length - 1];
         if (!last.date) {
             flush();
+
             return;
         }
         after = {
@@ -410,6 +422,7 @@ export async function readBillMatchingProjectionInTransaction(
             status.lastPaidDate = transaction.date;
         statuses.set(sourceKey, status);
     }
+
     return { links, statuses, sources, assignments };
 }
 
@@ -446,10 +459,12 @@ async function readBudgetAttributions(
     const charges = rows.length
         ? await readBillCharges(sql, user, { identities: rows })
         : [];
+
     return new Map(
         charges.flatMap((transaction) => {
             const key = billTransactionKey(transactionIdentity(transaction));
             const assignment = byTransaction.get(key);
+
             return assignment &&
                 isBillCharge(transaction) &&
                 transaction.date &&

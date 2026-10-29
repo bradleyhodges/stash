@@ -1,6 +1,7 @@
 /** Exercise production writes and DTOs inside a transaction that always rolls back. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { employmentDto } from "../income/read";
 import { employmentInputSchema } from "../income/schemas";
 import type { EmploymentInput } from "../income/types";
@@ -98,6 +99,7 @@ async function main() {
                 const [record] = await sql<
                     { row: Tables<"employment"> }[]
                 >`select to_jsonb(e) as row from stash.employment e where id=${result.id}`;
+
                 return employmentDto(record.row, []);
             }
             const saved = await read();

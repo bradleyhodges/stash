@@ -36,6 +36,7 @@ function paySchedule(
 ): PlanSchedule | null {
     if (frequency === "twice-monthly") {
         if (!job.payDayOfMonth || !job.secondPayDayOfMonth) return null;
+
         return {
             kind: "monthly",
             anchor: job.startDate,
@@ -57,8 +58,10 @@ function paySchedule(
         start.setUTCDate(
             start.getUTCDate() + ((job.payDayOfWeek - mondayZero + 7) % 7),
         );
+
         return recurringSchedule(start.toISOString().slice(0, 10), frequency);
     }
+
     return null;
 }
 
@@ -222,6 +225,7 @@ export function composeBudgetPlan(
     const incomplete = active.some(
         (entry) => entry.amount === null || entry.issue !== null,
     );
+
     return {
         asOf,
         currency: "AUD",

@@ -1,4 +1,5 @@
 import type { FieldPath } from "react-hook-form";
+
 import type { FormSchema } from "@/app/schemas/setup/form";
 
 export type SetupStepId =
@@ -110,5 +111,6 @@ export function previousSetupPosition(
     if (position === 7) return servicesMode === "stash-pro" ? 97 : 98;
     if (position === 97 || position === 98) return 6;
     if (position === 99 || position === 100) return 1;
+
     return Math.max(1, position - 1);
 }

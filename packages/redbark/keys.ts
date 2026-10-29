@@ -1,4 +1,5 @@
 import process from "node:process";
+
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod/v4";
 
@@ -10,6 +11,7 @@ export const keys = () =>
                 .url()
                 .refine((value) => {
                     const url = new URL(value);
+
                     return (
                         url.origin === "https://api.redbark.com" &&
                         /^\/v2\/?$/.test(url.pathname) &&

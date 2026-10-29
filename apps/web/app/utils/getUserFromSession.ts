@@ -1,4 +1,5 @@
 import "server-only";
+
 import type { Session } from "@repo/auth";
 import type { Database } from "@repo/database";
 import { getDatabase } from "@repo/database/drizzle/client";

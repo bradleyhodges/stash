@@ -1,6 +1,7 @@
 /** Exercises the real writer with disposable records in a rollback-only transaction. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { inTransaction, transactionClient } from "../transaction";
 import { wealthCommandSchema } from "../wealth/schemas";
 import { writeWealthInTransaction } from "../wealth/write";
@@ -40,6 +41,7 @@ async function main() {
                     const id = account.id;
                     await sql`insert into stash.redbark_balance(user_redbark_id,account_id,payload,observed_at,changed_at,deleted_at)
                         values(${connection},${id},${sql.json({ currency: balanceCurrency, current: { amount: -100 } })},now(),now(),${balanceDeleted ? "2026-10-01" : null})`;
+
                     return id;
                 };
                 const run = (input: object) =>

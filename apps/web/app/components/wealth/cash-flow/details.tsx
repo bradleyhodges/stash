@@ -1,4 +1,5 @@
 import type { CashFlow } from "@repo/database/transactions/cash-flow";
+
 import { money } from "@/lib/wealth/format";
 
 export function FlowList({
@@ -17,7 +18,7 @@ export function FlowList({
                         key={row.name}
                         className="flex items-start justify-between gap-4 text-sm"
                     >
-                        <dt className="text-kumo-subtle min-w-0">{row.name}</dt>
+                        <dt className="min-w-0 text-kumo-subtle">{row.name}</dt>
                         <dd className="shrink-0 font-medium tabular-nums">
                             {money(row.amount)}
                         </dd>

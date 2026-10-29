@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+
 import { runTransactionLookups } from "./lookup-batches";
 
 it("overlaps independent lookups without exceeding four active requests", async () => {

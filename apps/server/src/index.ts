@@ -72,8 +72,9 @@ export async function start() {
         dependencies: {
             ...dependencies,
             close: async () => {
-                const { closeConfiguredNetwork } =
-                    await import("@repo/network");
+                const { closeConfiguredNetwork } = await import(
+                    "@repo/network"
+                );
                 const failures: unknown[] = [];
                 for (const close of [
                     services.close,

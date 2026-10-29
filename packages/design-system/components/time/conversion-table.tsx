@@ -2,6 +2,7 @@
 
 import { cn } from "cnfast";
 import { Fragment, type ReactElement } from "react";
+
 import {
     type ConversionContext,
     conversionRows,
@@ -59,11 +60,11 @@ const ConversionTable = ({
     );
 };
 
-export type ConversionTooltipProps = {
+export interface ConversionTooltipProps {
     context: ConversionContext;
     locale: string;
     children: ReactElement;
-};
+}
 
 /**
  * Explains how an instant reads elsewhere, but only when it reads differently

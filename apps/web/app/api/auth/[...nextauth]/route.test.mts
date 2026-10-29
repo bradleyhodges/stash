@@ -19,10 +19,7 @@ describe("auth route", () => {
             params: Promise.resolve({ nextauth: ["callback", "dev"] }),
         };
 
-        const response = await GET(
-            request as Parameters<typeof GET>[0],
-            context,
-        );
+        const response = await GET(request, context);
 
         expect(handlers.GET).toHaveBeenCalledOnce();
         expect(response.status).toBe(200);

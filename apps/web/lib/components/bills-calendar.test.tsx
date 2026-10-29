@@ -3,6 +3,7 @@ import type { PlanOccurrence } from "@repo/database/budget/types";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { BillsCalendar } from "../../app/components/wealth/bills/calendar";
 import { BillsPaymentDialog } from "../../app/components/wealth/bills/payment-dialog";
 import { calendarWeek } from "../income/calendar";
@@ -77,12 +78,14 @@ function button(label: string) {
         ...document.querySelectorAll<HTMLButtonElement>("button"),
     ].find((node) => node.textContent === label);
     if (!node) throw new Error(`Missing ${label}`);
+
     return node;
 }
 function checkbox(index: number) {
     const node =
         document.querySelectorAll<HTMLElement>('[role="checkbox"]')[index];
     if (!node) throw new Error(`Missing checkbox ${index}`);
+
     return node;
 }
 async function renderDialog(

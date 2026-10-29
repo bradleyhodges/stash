@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+
 import type { IncomeState } from "./types";
 
 const mocks = vi.hoisted(() => ({ infinite: vi.fn() }));
@@ -13,6 +14,7 @@ import { useIncomeChoices } from "./client";
 
 function state(): IncomeState {
     const emptyPage = { page: 1, limit: 100, total: 0, hasMore: false };
+
     return {
         employments: [],
         employers: [],

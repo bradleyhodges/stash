@@ -19,19 +19,19 @@ import Image from "next/image";
 import * as React from "react";
 import type SignaturePad from "signature_pad";
 
-type BoundingBox = {
+interface BoundingBox {
     x: number;
     y: number;
     width: number;
     height: number;
-};
-type SignatureField = {
+}
+interface SignatureField {
     id: string;
     label: string;
     page: number;
     bbox: BoundingBox;
     imageDataUrl?: string;
-};
+}
 const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
 const DEFAULT_ZOOM = 1;
@@ -57,6 +57,7 @@ function getSignatureAspectRatio(bbox?: BoundingBox): number {
     if (!bbox || bbox.width <= 0 || bbox.height <= 0) {
         return DEFAULT_SIGNATURE_ASPECT_RATIO;
     }
+
     return bbox.width / bbox.height;
 }
 function getSignatureGuideSize({
@@ -75,12 +76,14 @@ function getSignatureGuideSize({
     const maxHeight = Math.max(containerHeight - SIGNATURE_PAD_PADDING * 2, 1);
     if (maxWidth / maxHeight > aspectRatio) {
         const height = maxHeight;
+
         return {
             width: height * aspectRatio,
             height,
         };
     }
     const width = maxWidth;
+
     return {
         width,
         height: width / aspectRatio,
@@ -154,14 +157,17 @@ function SignatureDialog({
                 ) {
                     return previousSize;
                 }
+
                 return nextSize;
             });
+
             return true;
         };
         const connect = () => {
             const container = canvasContainerRef.current;
             if (!updateGuideSize(container)) {
                 frameId = window.requestAnimationFrame(connect);
+
                 return;
             }
             if (container) {
@@ -172,6 +178,7 @@ function SignatureDialog({
             }
         };
         connect();
+
         return () => {
             window.cancelAnimationFrame(frameId);
             resizeObserver?.disconnect();
@@ -186,6 +193,7 @@ function SignatureDialog({
         ) {
             signaturePadRef.current?.off();
             signaturePadRef.current = null;
+
             return;
         }
         let cancelled = false;
@@ -201,13 +209,15 @@ function SignatureDialog({
             const context = canvas.getContext("2d");
             context?.setTransform(1, 0, 0, 1, 0, 0);
             context?.scale(ratio, ratio);
+
             return { width, height, ratio };
         };
         const initialize = async () => {
             const canvas = canvasRef.current;
             if (!canvas) return;
-            const { default: SignaturePadConstructor } =
-                await import("signature_pad");
+            const { default: SignaturePadConstructor } = await import(
+                "signature_pad"
+            );
             if (cancelled) return;
             const signaturePad = new SignaturePadConstructor(canvas, {
                 minWidth: 1,
@@ -220,6 +230,7 @@ function SignatureDialog({
                 if (dataUrl) {
                     await signaturePad.fromDataURL(dataUrl, size);
                     setHasSignature(true);
+
                     return;
                 }
                 signaturePad.clear();
@@ -245,6 +256,7 @@ function SignatureDialog({
         const animationFrame = window.requestAnimationFrame(() => {
             void initialize();
         });
+
         return () => {
             cancelled = true;
             window.cancelAnimationFrame(animationFrame);
@@ -254,6 +266,7 @@ function SignatureDialog({
             setIsReady(false);
         };
     }, [open, guideSize, initialValue]);
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-xl">
@@ -354,7 +367,7 @@ function SignatureFieldOverlay({
         <button
             type="button"
             className={cn(
-                "focus-visible:ring-ring absolute z-20 overflow-hidden rounded-[3px] border border-blue-500/70 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                "absolute z-20 overflow-hidden rounded-[3px] border border-blue-500/70 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 field.imageDataUrl
                     ? "bg-transparent shadow-none hover:bg-blue-500/5"
                     : "bg-blue-500/10 hover:bg-blue-500/15",
@@ -390,6 +403,7 @@ async function downloadSignedPdf({
         fetch(file).then((response) => {
             if (!response.ok)
                 throw new Error(`Unable to load PDF (${response.status}).`);
+
             return response.arrayBuffer();
         }),
     ]);
@@ -438,19 +452,19 @@ function SignatureFieldsPanel({
     onDownload: () => void;
 }) {
     return (
-        <aside className={cn("bg-background flex min-h-0 flex-col", className)}>
+        <aside className={cn("flex min-h-0 flex-col bg-background", className)}>
             <DocumentScrollArea className="min-h-0 flex-1" scrollFade>
                 <div className="space-y-4 p-4">
                     <div className="space-y-1">
                         <h3 className="text-sm font-medium">
                             Signature fields
                         </h3>
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs text-muted-foreground">
                             Review fields, collect signatures, and export a
                             signed PDF.
                         </p>
                     </div>
-                    <div className="bg-background rounded-lg border p-3">
+                    <div className="rounded-lg border bg-background p-3">
                         <div className="flex items-start gap-3">
                             <div className="grid size-9 shrink-0 place-items-center rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-300">
                                 <IconFilePencil className="size-4" />
@@ -473,7 +487,7 @@ function SignatureFieldsPanel({
                                             : "Unsigned"}
                                     </div>
                                 </div>
-                                <div className="text-muted-foreground mt-2 text-xs">
+                                <div className="mt-2 text-xs text-muted-foreground">
                                     {Math.round(field.bbox.width)} x{" "}
                                     {Math.round(field.bbox.height)} on page{" "}
                                     {field.page}
@@ -534,6 +548,7 @@ export function ESignatureBlock({ file }: { file?: string }) {
             setIsDownloading(false);
         }
     }, [field, file]);
+
     return (
         <>
             <PdfBlockResizableShell

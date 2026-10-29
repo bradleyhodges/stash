@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { z } from "zod";
+
 import { backupsSchema, proStatusSchema } from "./contracts";
 import { ServiceRequestError, serviceError } from "./errors";
 
@@ -17,6 +18,7 @@ export async function serviceJson<T>(
     if (!response.ok) return serviceError(response);
     const result = schema.safeParse(await response.json().catch(() => null));
     if (!result.success) throw new ServiceRequestError(502, "invalid_response");
+
     return result.data;
 }
 export function serviceHeaders(csrfToken: string | null | undefined) {

@@ -16,10 +16,12 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+
 import {
     AppFormProvider,
     focusFormError,
@@ -63,6 +65,7 @@ export function IntegrationDialog({
             version: snapshot.version,
             values: submissionDraft,
         });
+
         return parsed.success
             ? {}
             : Object.fromEntries(
@@ -85,6 +88,7 @@ export function IntegrationDialog({
             )
                 delete next[key];
             else Object.assign(next, { [key]: value });
+
             return next;
         });
     }
@@ -105,6 +109,7 @@ export function IntegrationDialog({
             if (settingsAccessDenied(cause)) {
                 setDraft({});
                 close();
+
                 return;
             }
             setConflict(
@@ -137,6 +142,7 @@ export function IntegrationDialog({
             if (settingsAccessDenied(cause)) {
                 setDraft({});
                 close();
+
                 return;
             }
             setError(
@@ -183,7 +189,7 @@ export function IntegrationDialog({
                     )}
                 </DialogHeader>
 
-                <div className="border-kumo-line bg-kumo-tint/10 -mx-5 space-y-4 border-y px-6 pt-6 pb-8">
+                <div className="-mx-5 space-y-4 border-y border-kumo-line bg-kumo-tint/10 px-6 pt-6 pb-8">
                     {fields.map((definition) => (
                         <ConfigField
                             key={definition.key}
@@ -199,7 +205,7 @@ export function IntegrationDialog({
                     {integration.id === "stripe" && (
                         <Link
                             href="/income"
-                            className="text-primary font-medium underline underline-offset-4"
+                            className="font-medium text-primary underline underline-offset-4"
                         >
                             Manage Stripe accounts in Income
                         </Link>
@@ -207,7 +213,7 @@ export function IntegrationDialog({
                 </div>
 
                 {stale && (
-                    <div className="border-kumo-line space-y-2 rounded-lg border p-3">
+                    <div className="space-y-2 rounded-lg border border-kumo-line p-3">
                         <p className="text-sm">
                             Settings have changed. Load the latest version and
                             review your draft before saving.

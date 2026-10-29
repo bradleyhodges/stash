@@ -43,5 +43,6 @@ export async function settingsResponse<T>(
     }
     if (data === undefined)
         throw new SettingsRequestError(fallback, response.status);
+
     return data as T;
 }

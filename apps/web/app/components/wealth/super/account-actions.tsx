@@ -11,7 +11,9 @@ import {
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconDots, IconPencil, IconPlus } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import type { SuperAccount } from "@/lib/wealth/types";
+
 import { ContributionDialog } from "./contribution-dialog";
 import { SuperDialog } from "./super-dialog";
 
@@ -19,6 +21,7 @@ export function SuperAccountActions({ account }: { account: SuperAccount }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const [edit] = useState(() => createDialogHandle());
     const [contribution] = useState(() => createDialogHandle());
+
     return (
         <>
             <DropdownMenu>
@@ -35,7 +38,7 @@ export function SuperAccountActions({ account }: { account: SuperAccount }) {
                 >
                     <IconDots
                         aria-hidden="true"
-                        className="text-kumo-subtle size-5"
+                        className="size-5 text-kumo-subtle"
                     />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-52">

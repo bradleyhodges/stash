@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+
 import { TransactionTitle } from "../../app/components/wealth/transactions/title";
 
 let root: Root, container: HTMLDivElement;

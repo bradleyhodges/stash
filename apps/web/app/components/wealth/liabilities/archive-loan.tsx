@@ -2,13 +2,16 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconArchive } from "@tabler/icons-react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import { money } from "@/lib/wealth/format";
 import type { Liability } from "@/lib/wealth/types";
+
 import { EntryDialog } from "../forms/entry-dialog";
 
 export function ArchiveLoan({ loan }: { loan: Liability }) {
     const save = useWealthCommand();
+
     return (
         <EntryDialog
             title={`Archive ${loan.name}`}

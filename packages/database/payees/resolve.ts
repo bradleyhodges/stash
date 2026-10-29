@@ -1,14 +1,18 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import type { Transaction } from "../transaction";
 import { payeeNameSchema } from "./schemas";
 
-type PayeeAssignment = {
+interface PayeeAssignment {
     sourceKey: string;
     payeeId?: string | null;
     merchant: string;
-};
-type ResolvedPayee = { payeeId: string | null; merchant: string };
+}
+interface ResolvedPayee {
+    payeeId: string | null;
+    merchant: string;
+}
 
 /** Resolve legacy free text inside the budget transaction; a cancelled draft creates no payees. */
 export async function resolvePayeesInTransaction(
@@ -26,6 +30,7 @@ export async function resolvePayeesInTransaction(
                     "Keep payee names between 1 and 160 characters",
                     400,
                 );
+
             return { source_key: item.sourceKey, name: name.data };
         });
     if (named.length) {
@@ -71,5 +76,6 @@ export async function resolvePayeesInTransaction(
             throw new DomainError("Choose an available payee");
         resolved.set(item.sourceKey, { payeeId: null, merchant: "" });
     }
+
     return resolved;
 }

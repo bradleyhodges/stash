@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
+
 import { LiabilityPerformanceDetails } from "../../app/components/wealth/liabilities/liability-performance-details";
 import type { LoanPerformance } from "../wealth/liability-performance";
 

@@ -4,6 +4,7 @@ vi.mock("@repo/database/instance-config", () => ({
 
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
+
 import { WealthAccessError } from "./security";
 
 const mocks = vi.hoisted(() => ({
@@ -22,8 +23,9 @@ vi.mock("./property-cover-server", () => ({
     savePropertyCover: mocks.save,
     removePropertyCover: mocks.remove,
 }));
-const { GET, PUT, DELETE } =
-    await import("../../app/api/properties/[id]/cover/route");
+const { GET, PUT, DELETE } = await import(
+    "../../app/api/properties/[id]/cover/route"
+);
 const propertyId = "01M4QMYT73B7FANB0FQAXJ26CM";
 const context = { params: Promise.resolve({ id: `property_${propertyId}` }) };
 const token = "a".repeat(128);

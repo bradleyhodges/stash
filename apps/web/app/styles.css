@@ -445,9 +445,10 @@ html {
                         white var(--mesh-gradient-lift, 0%)
                     )
                     calc(
-                        var(--mesh-gradient-a) * 1 *
-                            var(--mesh-gradient-strength, 1) *
-                            var(--mesh-gradient-tone, 1)
+                        var(--mesh-gradient-a) *
+                        1 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
                     ),
                 transparent
             )
@@ -460,9 +461,10 @@ html {
                         white var(--mesh-gradient-lift, 0%)
                     )
                     calc(
-                        var(--mesh-gradient-a) * 0.88 *
-                            var(--mesh-gradient-strength, 1) *
-                            var(--mesh-gradient-tone, 1)
+                        var(--mesh-gradient-a) *
+                        0.88 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
                     ),
                 transparent
             )
@@ -475,9 +477,10 @@ html {
                         white var(--mesh-gradient-lift, 0%)
                     )
                     calc(
-                        var(--mesh-gradient-a) * 0.66 *
-                            var(--mesh-gradient-strength, 1) *
-                            var(--mesh-gradient-tone, 1)
+                        var(--mesh-gradient-a) *
+                        0.66 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
                     ),
                 transparent
             )
@@ -490,9 +493,10 @@ html {
                         white var(--mesh-gradient-lift, 0%)
                     )
                     calc(
-                        var(--mesh-gradient-a) * 0.42 *
-                            var(--mesh-gradient-strength, 1) *
-                            var(--mesh-gradient-tone, 1)
+                        var(--mesh-gradient-a) *
+                        0.42 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
                     ),
                 transparent
             )
@@ -505,9 +509,10 @@ html {
                         white var(--mesh-gradient-lift, 0%)
                     )
                     calc(
-                        var(--mesh-gradient-a) * 0.2 *
-                            var(--mesh-gradient-strength, 1) *
-                            var(--mesh-gradient-tone, 1)
+                        var(--mesh-gradient-a) *
+                        0.2 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
                     ),
                 transparent
             )
@@ -520,9 +525,10 @@ html {
                         white var(--mesh-gradient-lift, 0%)
                     )
                     calc(
-                        var(--mesh-gradient-a) * 0.06 *
-                            var(--mesh-gradient-strength, 1) *
-                            var(--mesh-gradient-tone, 1)
+                        var(--mesh-gradient-a) *
+                        0.06 *
+                        var(--mesh-gradient-strength, 1) *
+                        var(--mesh-gradient-tone, 1)
                     ),
                 transparent
             )

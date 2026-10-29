@@ -1,5 +1,6 @@
 import { Separator } from "@repo/design-system/components/separator";
 import { renderToString } from "react-dom/server";
+
 import { dateLabel, money } from "./format";
 import type {
     LoanPerformance,
@@ -12,6 +13,7 @@ export function loanChartColour(id: string, dark: boolean) {
     let hash = 0;
     for (const character of id)
         hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+
     return (dark ? darkColours : lightColours)[hash % lightColours.length];
 }
 
@@ -63,6 +65,7 @@ export function progressChartOptions(
                     (loan.status === "projected" || point.date <= previewEnd),
             ),
         ];
+
         return [history, outlook].map((points, index) => ({
             id: `${loan.id}-${index}`,
             name: loan.name,
@@ -111,6 +114,7 @@ export function progressChartOptions(
         const points = loan.forecastRange.filter(
             (point) => finite || point.date <= previewEnd,
         );
+
         // Identical date indices are required for stacking on a time axis.
         return [0, 1].map((index) => ({
             id: `${loan.id}-range-${index}`,
@@ -159,6 +163,7 @@ export function progressChartOptions(
             new Map(loan.forecastRange.map((point) => [point.date, point])),
         ]),
     );
+
     return {
         animation: false,
         grid: { left: 4, right: 12, top: 12, bottom: 4, containLabel: true },
@@ -260,6 +265,7 @@ export function progressChartOptions(
                         `<div style="margin-top:6px"><strong>${escapeHtml(String(entry.seriesName ?? "Loan"))}</strong><br/>Historical rate cases: ${escapeHtml(money(point.lower, currency))} – ${escapeHtml(money(point.upper, currency))}</div>`,
                     );
                 }
+
                 return `<div style="max-width:300px;white-space:normal"><strong>${escapeHtml(dateLabel(date))}</strong>${rows.join("")}</div>`;
             },
         },
@@ -279,7 +285,7 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
         const Component = () => {
             return (
                 <div className="flex max-w-97.5 flex-col gap-1 whitespace-normal">
-                    <p className="bg-kumo-tint -m-2 mb-0 truncate rounded-sm px-2.5 py-2 leading-none font-bold">
+                    <p className="-m-2 mb-0 truncate rounded-sm bg-kumo-tint px-2.5 py-2 leading-none font-bold">
                         {loan.name}
                     </p>
 
@@ -346,6 +352,7 @@ export function balanceChartTooltip(loans: LoanPerformance[]) {
 /** Stack disjoint portions so the top equals lifetime payments rather than adding comparison totals. */
 export function loanBalanceSegments(loan: LoanPerformance) {
     const principal = Math.max(loan.originalBalance, loan.currentBalance ?? 0);
+
     return {
         loan: loan.name,
         currentBalance: loan.currentBalance,

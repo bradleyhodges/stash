@@ -1,4 +1,5 @@
 import "server-only";
+
 import { saveCalendarPreferences } from "../budget/calendar-preferences";
 import { requireRow, type Transaction } from "../transaction";
 import type { WealthCommand } from "./types";
@@ -43,6 +44,7 @@ export async function writeBudget(
         b.notifyUpcomingPayments !== undefined
     )
         await saveCalendarPreferences(sql, user, `budget:${id}`, "budget", b);
+
     return id;
 }
 
@@ -65,6 +67,7 @@ export async function writeGoal(
             saved_amount: g.savedAmount,
             target_date: g.targetDate,
         };
+
     return requireRow(
         command.action === "goal.create"
             ? await sql<
@@ -93,5 +96,6 @@ export async function savePlanning(
             include_super: p.includeSuper,
         };
     await sql`insert into stash.wealth_planning ${sql({ ...values, user })} on conflict("user") do update set ${sql(values)},updated_at=now()`;
+
     return user;
 }

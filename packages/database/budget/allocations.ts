@@ -51,6 +51,7 @@ export function allocateBudget(
                       (e) => e.id === assignment?.fundingSourceKey,
                   )
                 : undefined;
+
         return {
             ...entry,
             amount,
@@ -138,6 +139,7 @@ export function allocateBudget(
                         (cents(plan.monthlyIncome) * allocation.amount) / 100,
                     )
                   : 0;
+
         return {
             ...allocation,
             href: recordHref("allocation", allocation.id),
@@ -181,6 +183,7 @@ export function allocateBudget(
         (sum, a) => sum + cents(a.monthlyAmount ?? 0),
         0,
     );
+
     return {
         ...plan,
         entries,
@@ -210,6 +213,7 @@ function splitCents(total: number, weights: number[]): number[] {
         .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
     const spare = total - result.reduce((a, b) => a + b, 0);
     for (let i = 0; i < spare; i++) result[order[i].index]++;
+
     return result;
 }
 
@@ -392,6 +396,7 @@ export function paydayPlan(
         issues.push(
             "Some allocations need a payment or savings account. Their amounts remain included below.",
         );
+
     return {
         income,
         destinations: [...grouped.values()].sort((a, b) => b.amount - a.amount),

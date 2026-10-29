@@ -1,4 +1,5 @@
 import type { AllocationPlan } from "@repo/database/budget/allocation-types";
+
 import type { VisualTone } from "../shared/visual-tones";
 
 /** Keep the balance badge consistent with incomplete and empty plans. */
@@ -11,6 +12,7 @@ export function budgetBalanceStatus(
     if (income <= 0 && spending <= 0)
         return { tone: "blue", label: "Ready to plan" };
     if (surplus < 0) return { tone: "amber", label: "Above planned income" };
+
     return {
         tone: "green",
         label: surplus > 0 ? "Room in your plan" : "Balanced plan",
@@ -32,5 +34,6 @@ export function budgetPlanReviewMessage(
         )
     )
         return "Review the linked goals in your savings allocations. Available money is hidden until these are resolved.";
+
     return "Configure take-home pay and rent in Income to compare them with your regular costs.";
 }

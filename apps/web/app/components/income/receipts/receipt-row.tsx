@@ -3,11 +3,12 @@
 import { TableCell, TableRow } from "@repo/design-system/components/table";
 import { IconChevronDown } from "@tabler/icons-react";
 import { useId, useState } from "react";
+
 import type { IncomeReceipt, IncomeState } from "@/lib/income/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { AccountLabel } from "../../wealth/shared/account-label";
 import { Status } from "../../wealth/shared/status";
-
 import { ReceiptDetails } from "./receipt-details";
 
 const labels = {
@@ -29,6 +30,7 @@ export function ReceiptRow({
 }) {
     const [expanded, setExpanded] = useState(false);
     const id = useId();
+
     return (
         <>
             <TableRow>
@@ -38,17 +40,17 @@ export function ReceiptRow({
                         aria-expanded={expanded}
                         aria-controls={expanded ? id : undefined}
                         onClick={() => setExpanded(!expanded)}
-                        className="focus-visible:outline-primary flex w-full items-center gap-2 rounded text-left focus-visible:outline-2"
+                        className="flex w-full items-center gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-primary"
                     >
                         <IconChevronDown
                             aria-hidden="true"
-                            className={`text-kumo-subtle size-4 shrink-0 ${expanded ? "" : "-rotate-90"}`}
+                            className={`size-4 shrink-0 text-kumo-subtle ${expanded ? "" : "-rotate-90"}`}
                         />
                         <span className="min-w-0">
                             <span className="block max-w-64 truncate font-medium">
                                 {row.description || "Receipt"}
                             </span>
-                            <span className="text-kumo-subtle mt-1 block text-sm">
+                            <span className="mt-1 block text-sm text-kumo-subtle">
                                 {dateLabel(row.date.slice(0, 10))} ·{" "}
                                 {row.source.provider === "bank" ? (
                                     <AccountLabel

@@ -2,6 +2,7 @@ import { Badge } from "@repo/design-system/components/badge";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { Timestamp } from "@repo/design-system/components/time";
 import Link from "next/link";
+
 import type { JobSchedule } from "@/lib/jobs/model";
 
 export function JobSchedules({
@@ -19,14 +20,15 @@ export function JobSchedules({
 }) {
     if (!schedules.length)
         return (
-            <p className="text-kumo-subtle py-6 text-sm">
+            <p className="py-6 text-sm text-kumo-subtle">
                 No jobs are registered on this server.
             </p>
         );
+
     return (
         <ul
             aria-label="Job schedules"
-            className="divide-kumo-line mt-6 divide-y"
+            className="mt-6 divide-y divide-kumo-line"
         >
             {schedules.map((schedule) => (
                 <li
@@ -44,7 +46,7 @@ export function JobSchedules({
                                     : "Schedule off"}
                             </Badge>
                         </div>
-                        <p className="text-kumo-subtle max-w-3xl text-sm">
+                        <p className="max-w-3xl text-sm text-kumo-subtle">
                             {schedule.description}
                         </p>
                         <p className="text-sm wrap-break-word">
@@ -56,7 +58,7 @@ export function JobSchedules({
                                 · {schedule.timezone}
                             </span>
                         </p>
-                        <p className="text-kumo-subtle text-xs">
+                        <p className="text-xs text-kumo-subtle">
                             {schedule.enabled ? (
                                 <>
                                     Next scheduled:{" "}
@@ -74,7 +76,7 @@ export function JobSchedules({
                         {schedule.id === "backups" ? (
                             <Link
                                 href="/settings/application#backups"
-                                className="text-primary text-sm underline underline-offset-4"
+                                className="text-sm text-primary underline underline-offset-4"
                             >
                                 Manage backups
                             </Link>

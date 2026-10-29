@@ -3,6 +3,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@repo/design-system/components/collapsible";
+
 import {
     HelpCallout,
     HelpCalloutClose,
@@ -19,8 +20,8 @@ import { LotsScenario } from "./scenario";
 /** Local scenarios never use a paginated account list as complete tax history. */
 export function LotsSection() {
     return (
-        <Collapsible className="border-kumo-line border-t pt-5">
-            <CollapsibleTrigger className="focus-visible:outline-primary min-h-10 w-full cursor-pointer text-left text-sm font-medium focus-visible:outline-2">
+        <Collapsible className="border-t border-kumo-line pt-5">
+            <CollapsibleTrigger className="min-h-10 w-full cursor-pointer text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary">
                 Explore realised gains with a FIFO scenario
             </CollapsibleTrigger>
             <CollapsibleContent keepMounted>
@@ -75,7 +76,7 @@ export function LotsSection() {
                     footer={
                         <p
                             key="lots-footer"
-                            className="text-kumo-subtle text-sm leading-6"
+                            className="text-sm leading-6 text-kumo-subtle"
                         >
                             FIFO is a scenario choice, not the only tax lot
                             selection method. Gains are before any capital loss

@@ -20,13 +20,13 @@ const AvatarSize = {
     "5xl": "size-32 text-[42px] leading-[42px]",
 };
 
-export type AvatarProps = {
+export interface AvatarProps {
     name?: string;
     image?: string;
     className?: string;
     size?: keyof typeof AvatarSize;
     boldColours?: boolean;
-};
+}
 
 export const Avatar = cache(
     ({

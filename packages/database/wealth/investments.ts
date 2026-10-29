@@ -1,4 +1,5 @@
 import "server-only";
+
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type SqlRow, type Transaction } from "../transaction";
@@ -54,6 +55,7 @@ export async function recordTrade(
         >`insert into stash.trade ${sql({ user, holding_id: holding.id, side: command.side, units: command.units, price: command.price, fees: command.fees, date: command.date })} returning id`,
     );
     await sql`update stash.holding set units=units+${command.side === "buy" ? command.units : -command.units}::numeric where id=${holding.id} and "user"=${user}`;
+
     return row.id;
 }
 
@@ -63,6 +65,7 @@ export async function updatePrice(
     command: Extract<WealthCommand, { action: "investment.price" }>,
 ) {
     decimalUnits(command.price);
+
     return requireRow(
         await sql<
             { id: string }[]
@@ -79,6 +82,7 @@ export async function recordDividend(
     requireRow(
         await sql`select id from stash.holding where id=${command.holdingId} and "user"=${user}`,
     );
+
     return requireRow(
         await sql<
             { id: string }[]
@@ -114,6 +118,7 @@ export async function saveSuperAccount(
         balance: data.balance,
         balance_date: data.balanceDate,
     };
+
     return requireRow(
         command.action === "super.create"
             ? await sql<
@@ -133,6 +138,7 @@ export async function recordSuperContribution(
     requireRow(
         await sql`select id from stash.super_account where id=${command.accountId} and "user"=${user} for update`,
     );
+
     // Contributions are historical cash flows; they do not rewrite a statement balance.
     return requireRow(
         await sql<

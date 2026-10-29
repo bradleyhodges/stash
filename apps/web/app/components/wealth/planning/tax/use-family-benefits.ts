@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+
 import {
     estimateFamilyBenefits,
     type FamilyBenefitChild,
@@ -11,6 +12,7 @@ import type {
     TaxPlanningEstimate,
     TaxPlanningInput,
 } from "@/lib/finance/tax-planning";
+
 import { scenarioResult } from "../scenario-result";
 
 type HouseholdInput = Omit<
@@ -70,8 +72,10 @@ export function useFamilyBenefits(
                     "Enter valid household income adjustments.",
                 );
         }
+
         return enabled && estimate ? estimateFamilyBenefits(input) : null;
     });
+
     return {
         enabled,
         setEnabled,

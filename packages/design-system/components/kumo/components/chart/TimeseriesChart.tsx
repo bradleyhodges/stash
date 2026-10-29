@@ -2,6 +2,7 @@ import type { EChartsOption, SeriesOption, SetOptionOpts } from "echarts";
 import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
 import type * as echarts from "echarts/core";
 import { useEffect, useMemo, useRef } from "react";
+
 import { Chart, type ChartEvents, type KumoChartOption } from "./EChart";
 
 /** A single data series rendered on a `TimeseriesChart` */
@@ -14,12 +15,12 @@ export interface TimeseriesData {
     color: string;
 }
 
-type TooltipSeriesParam = {
+interface TooltipSeriesParam {
     axisValue?: number;
     marker?: string;
     seriesName: string;
     value?: [number, number];
-};
+}
 
 /** Props for `TimeseriesChart` */
 export interface TimeseriesChartProps {
@@ -230,7 +231,7 @@ export function TimeseriesChart({
                 <Chart
                     echarts={echarts}
                     ref={chartRef}
-                    options={options as EChartsOption}
+                    options={options}
                     height={height}
                     isDarkMode={isDarkMode}
                     onEvents={events}
@@ -241,7 +242,7 @@ export function TimeseriesChart({
     );
 }
 
-type TimeseriesChartOptionsArgs = {
+interface TimeseriesChartOptionsArgs {
     echarts: typeof echarts;
     type: NonNullable<TimeseriesChartProps["type"]>;
     data: TimeseriesData[];
@@ -257,7 +258,7 @@ type TimeseriesChartOptionsArgs = {
     gradient: TimeseriesChartProps["gradient"];
     ariaDescription: TimeseriesChartProps["ariaDescription"];
     config: TimeseriesChartProps["config"];
-};
+}
 
 function useTimeseriesChartOptions({
     echarts,
@@ -280,7 +281,7 @@ function useTimeseriesChartOptions({
     const incompleteAfter = incomplete?.after;
 
     const options = useMemo(() => {
-        const transformSeries: Array<LineSeriesOption | BarSeriesOption> = [];
+        const transformSeries: (LineSeriesOption | BarSeriesOption)[] = [];
 
         const seriesType =
             type === "bar"
@@ -403,6 +404,7 @@ function useTimeseriesChartOptions({
                     ).filter((param) => {
                         if (seenNames.has(param.seriesName)) return false;
                         seenNames.add(param.seriesName);
+
                         return true;
                     });
 
@@ -577,8 +579,8 @@ function colorWithOpacity(color: string, alpha: number): string {
     const a = Math.max(0, Math.min(1, alpha));
 
     // rgb / rgba
-    const rgbMatch = color.match(
-        /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i,
+    const rgbMatch = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(
+        color,
     );
     if (rgbMatch) {
         return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${a})`;
@@ -615,5 +617,6 @@ function pad(n: number) {
  */
 function formatTimestamp(ts: number | string | Date): string {
     const d = new Date(ts);
+
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }

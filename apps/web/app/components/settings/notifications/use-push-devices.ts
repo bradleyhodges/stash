@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
 import {
     currentPushHash,
     registerPush,
     unsubscribeCurrentPush,
 } from "@/lib/notifications/push";
+
 import type { useSettingsAction } from "../shared/use-settings-action";
 
 type DeviceActions = Pick<
@@ -27,6 +29,7 @@ export function usePushDevices(
                 if (active) setCurrentHash(hash);
             })
             .catch(() => {});
+
         return () => {
             active = false;
         };
@@ -70,6 +73,7 @@ export function usePushDevices(
                 setError(
                     "Could not unsubscribe this browser. Please try again.",
                 );
+
                 return;
             }
         }
@@ -78,19 +82,20 @@ export function usePushDevices(
             "Device removed.",
         );
     }
+
     return { busy, currentHash, add, remove };
 }
 
 function browserLabel(userAgent: string) {
     return /iPhone|iPad/.test(userAgent)
         ? "iPhone or iPad"
-        : /Android/.test(userAgent)
+        : userAgent.includes("Android")
           ? "Android browser"
-          : /Firefox/.test(userAgent)
+          : userAgent.includes("Firefox")
             ? "Firefox browser"
-            : /Edg/.test(userAgent)
+            : userAgent.includes("Edg")
               ? "Edge browser"
-              : /Chrome/.test(userAgent)
+              : userAgent.includes("Chrome")
                 ? "Chrome browser"
                 : "Safari browser";
 }

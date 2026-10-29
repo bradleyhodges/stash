@@ -2,16 +2,17 @@
 
 import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area";
 import * as React from "react";
+
 import { useTouchPrimary } from "../hooks/use-touch-primary";
 import { cn } from "../lib/utils";
 
 const ScrollAreaContext = React.createContext<boolean>(false);
-type Mask = {
+interface Mask {
     top: boolean;
     bottom: boolean;
     left: boolean;
     right: boolean;
-};
+}
 
 const ScrollArea = React.forwardRef<
     React.ComponentRef<typeof ScrollAreaPrimitive.Root>,
@@ -177,7 +178,7 @@ const ScrollBar = React.forwardRef<
             orientation={orientation}
             data-slot="scroll-area-scrollbar"
             className={cn(
-                "data-[state=visible]:fade-in-0 data-[state=hidden]:fade-out-0 hover:bg-muted data-[state=hidden]:animate-out data-[state=visible]:animate-in dark:hover:bg-muted/50 flex touch-none p-px transition-[colors] duration-150 select-none",
+                "flex touch-none p-px transition-[colors] duration-150 select-none hover:bg-muted data-[state=hidden]:animate-out data-[state=hidden]:fade-out-0 data-[state=visible]:animate-in data-[state=visible]:fade-in-0 dark:hover:bg-muted/50",
                 orientation === "vertical" &&
                     "h-full w-2.5 border-l border-l-transparent",
                 orientation === "horizontal" &&
@@ -189,7 +190,7 @@ const ScrollBar = React.forwardRef<
             <ScrollAreaPrimitive.ScrollAreaThumb
                 data-slot="scroll-area-thumb"
                 className={cn(
-                    "bg-border relative flex-1 origin-center rounded-full transition-[scale]",
+                    "relative flex-1 origin-center rounded-full bg-border transition-[scale]",
                     orientation === "vertical" && "my-1 active:scale-y-95",
                     orientation === "horizontal" && "active:scale-x-98",
                 )}
@@ -231,8 +232,8 @@ const ScrollMask = ({
                     "before:h-(--top-fade-height) after:h-(--bottom-fade-height)",
                     showMask.top ? "before:opacity-100" : "before:opacity-0",
                     showMask.bottom ? "after:opacity-100" : "after:opacity-0",
-                    "before:from-background before:bg-linear-to-b before:to-transparent",
-                    "after:from-background after:bg-linear-to-t after:to-transparent",
+                    "before:bg-linear-to-b before:from-background before:to-transparent",
+                    "after:bg-linear-to-t after:from-background after:to-transparent",
                     className,
                 )}
             />
@@ -256,8 +257,8 @@ const ScrollMask = ({
                     "before:w-(--left-fade-width) after:w-(--right-fade-width)",
                     showMask.left ? "before:opacity-100" : "before:opacity-0",
                     showMask.right ? "after:opacity-100" : "after:opacity-0",
-                    "before:from-background before:bg-linear-to-r before:to-transparent",
-                    "after:from-background after:bg-linear-to-l after:to-transparent",
+                    "before:bg-linear-to-r before:from-background before:to-transparent",
+                    "after:bg-linear-to-l after:from-background after:to-transparent",
                     className,
                 )}
             />

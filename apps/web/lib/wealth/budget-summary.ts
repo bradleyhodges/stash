@@ -18,6 +18,7 @@ export function budgetCategoryColor(
     if (configured?.trim()) return configured;
     let hash = 0;
     for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+
     return categoryColors[hash % categoryColors.length];
 }
 
@@ -62,6 +63,7 @@ export function budgetSummary(plan: AllocationPlan) {
             value: plan.monthlyUnallocated ?? 0,
             color: "#64748b",
         });
+
     return {
         allocated,
         unallocated: plan.monthlyUnallocated,

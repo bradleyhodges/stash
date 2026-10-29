@@ -1,4 +1,5 @@
 import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu";
+
 import type { KumoDropdownVariant } from "./dropdown.variants";
 import { DropdownMenuCheckboxItem } from "./dropdown-checkbox-item";
 import { DropdownMenuContent } from "./dropdown-content";

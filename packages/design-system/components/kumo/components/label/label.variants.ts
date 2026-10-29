@@ -14,7 +14,7 @@ export function labelVariants(_props: KumoLabelVariantsProps = {}) {
     return cn(
         // Base styles - when used standalone, apply text styling
         // When used inside Field, the parent FieldBase.Label provides these styles
-        "m-0 font-medium text-base text-kumo-default",
+        "text-kumo-default m-0 text-base font-medium",
     );
 }
 

@@ -131,12 +131,12 @@ export function buttonVariants({
 
     return cn(
         // Base styles
-        "group flex w-max shrink-0 select-none items-center font-medium",
+        "group flex w-max shrink-0 items-center font-medium select-none",
         "border-0 shadow-xs",
-        "focus:outline-none focus:ring-kumo-focus/50 focus-visible:ring-2 focus-visible:ring-kumo-brand",
+        "focus:ring-kumo-focus/50 focus-visible:ring-kumo-brand focus:outline-none focus-visible:ring-2",
         "cursor-pointer",
         // Disabled state
-        "disabled:cursor-not-allowed disabled:text-kumo-subtle",
+        "disabled:text-kumo-subtle disabled:cursor-not-allowed",
         // Apply variant, size, shape styles from KUMO_BUTTON_VARIANTS
         resolveVariant(
             KUMO_BUTTON_VARIANTS.variant,

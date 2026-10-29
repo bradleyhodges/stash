@@ -39,6 +39,7 @@ let root: Root;
 function button() {
     const element = container.querySelector("button");
     if (!element) throw new Error("Expected a button");
+
     return element;
 }
 beforeEach(() => {
@@ -57,6 +58,7 @@ it("notifies each chart selection once, including consecutive events in one batc
     const notify = vi.fn();
     function Selection() {
         const [key, toggle] = useChartSelection(null, notify);
+
         return (
             <button type="button" onClick={() => toggle("salary")}>
                 {key ?? "none"}
@@ -99,6 +101,7 @@ it("keeps the committed selection callback during a suspended update", async () 
             suspended = true;
             throw pending;
         }
+
         return (
             <button type="button" onClick={() => toggle("salary")}>
                 {key ?? "none"}

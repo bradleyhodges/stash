@@ -9,6 +9,7 @@ export const ALL_PAYDAY_OPTIONS = [
 export function combinedPaydayFrequency(source: string) {
     if (source === "all:fortnight") return "fortnight";
     if (source === "all:month") return "month";
+
     return null;
 }
 
@@ -48,6 +49,7 @@ export function resolvePaydaySource(
 
 export function paydayReceivingAccounts(plan: AllocationPlan) {
     const ids = new Set(paydayIncomes(plan).map((entry) => entry.accountId));
+
     return plan.accounts
         .filter((account) => account.currency === "AUD" && ids.has(account.id))
         .sort(

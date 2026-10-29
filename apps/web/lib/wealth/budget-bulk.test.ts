@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+
 import { allocateBudget } from "@repo/database/budget/allocations";
 import { composeBudgetPlan } from "@repo/database/budget/compose";
 import { budgetItemsSaveSchema } from "@repo/database/budget/editor-schemas";
 import { describe, expect, it } from "vitest";
+
 import { applyBudgetBulkAction } from "./budget-bulk";
 import {
     createBudgetDraft,
@@ -63,6 +65,7 @@ function fixture() {
         `budget:${testId("second")}`,
         `budget:${testId("third")}`,
     ];
+
     return draft;
 }
 

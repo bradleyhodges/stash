@@ -1,4 +1,5 @@
 import "server-only";
+
 import { fromMinorUnits } from "../money";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
@@ -44,6 +45,7 @@ export async function captureSnapshot(
                 "Portfolio exceeds the snapshot record limit",
                 422,
             );
+
         return records.map((r) => r.row);
     }
     const [properties, vehicles, others, liabilities, holdings, supers, bank] =
@@ -73,6 +75,7 @@ export async function captureSnapshot(
         );
     const accounts = bank.map(({ account: a, balance: b, details: d }) => {
         const currency = (b?.currency ?? a.currency ?? "UNKNOWN").toUpperCase();
+
         return {
             id: a.id,
             name: accountDisplayName(a),
@@ -117,6 +120,7 @@ export async function captureSnapshot(
     >`insert into stash.wealth_snapshot ${sql({ ...values, user, date })}
         on conflict("user",date,currency) do update set ${sql(values)}
         where wealth_snapshot.details is null and excluded.details is not null returning id`;
+
     return (
         saved?.id ??
         requireRow(

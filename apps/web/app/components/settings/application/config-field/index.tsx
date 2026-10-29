@@ -18,6 +18,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowBackUp, IconEraser } from "@tabler/icons-react";
 import { Fragment } from "react";
+
 import { Field } from "../../../wealth/forms/field";
 import { NumberField } from "../../../wealth/forms/number-field";
 import {
@@ -170,7 +171,7 @@ export function ConfigField({
                     state.secrets[key].saved &&
                     !overridden && (
                         <div
-                            className="border-l-kumo-line peer-data-[removing=true]/input:border-kumo-line/40! absolute top-0 right-0 z-20 h-9 w-11 border-l transition-opacity duration-100"
+                            className="absolute top-0 right-0 z-20 h-9 w-11 border-l border-l-kumo-line transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
                             data-slot="end-children"
                         >
                             <Tooltip>
@@ -201,7 +202,7 @@ export function ConfigField({
                                         ) : (
                                             <IconEraser
                                                 stroke={2}
-                                                className="text-kumo-subtle group-hover:text-kumo-default size-5"
+                                                className="size-5 text-kumo-subtle group-hover:text-kumo-default"
                                             />
                                         )}
                                     </Button>
@@ -253,6 +254,7 @@ export function ConfigField({
         const country = draft.country ?? state.values.country;
         const options =
             kind === "country" ? holidayLocations : holidayRegions(country);
+
         return (
             <SelectField
                 {...common}
@@ -390,6 +392,7 @@ function RequiredConfigField({
 }: Pick<ConfigFieldDefinition, "label" | "hint"> &
     Pick<ConfigFieldProps, "orientation"> & { containerClassName?: string }) {
     const Comp = orientation === "horizontal" ? "li" : "div";
+
     return (
         <Comp
             className={cn(
@@ -399,7 +402,7 @@ function RequiredConfigField({
             )}
         >
             <p className="text-sm font-medium">{label} · Required</p>
-            <p className="text-kumo-subtle text-sm">{hint}</p>
+            <p className="text-sm text-kumo-subtle">{hint}</p>
         </Comp>
     );
 }

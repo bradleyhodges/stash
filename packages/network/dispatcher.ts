@@ -1,4 +1,5 @@
 import { Dispatcher, Pool } from "undici";
+
 import type { NetworkDns } from "./dns";
 import type { NetworkPolicy } from "./settings";
 

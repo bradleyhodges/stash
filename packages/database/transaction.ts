@@ -1,5 +1,7 @@
 import "server-only";
+
 import postgres from "postgres";
+
 import { connectionSettings } from "./connection-settings";
 import { DomainError } from "./query";
 import type { Database } from "./types/supabase";
@@ -21,6 +23,7 @@ export function transactionClient(): postgres.Sql {
         const settings = connectionSettings();
         shared.stashPostgres = postgres(settings.url, settings.options);
     }
+
     return shared.stashPostgres;
 }
 /** Drain connections during controlled shutdown or integration-test cleanup. */
@@ -40,6 +43,7 @@ export async function inTransaction<T>(
             // Enforce the configured limits even if a borrower altered its session settings.
             const settings = connectionSettings();
             await sql`select set_config('statement_timeout',${String(settings.statementTimeout)},true),set_config('lock_timeout',${String(settings.lockTimeout)},true),set_config('idle_in_transaction_session_timeout',${String(settings.transactionTimeout)},true)`;
+
             return work(sql);
         },
     ) as Promise<T>;
@@ -53,5 +57,6 @@ export async function lockOwner(sql: Transaction, userId: string) {
 }
 export function requireRow<T>(rows: T[], message = "Record is unavailable"): T {
     if (!rows[0]) throw new DomainError(message);
+
     return rows[0];
 }

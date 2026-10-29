@@ -9,6 +9,7 @@ import {
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useRef, useState } from "react";
+
 import {
     type JobSchedule,
     jobRequestError,
@@ -17,6 +18,7 @@ import {
     schedulePresets,
 } from "@/lib/jobs/model";
 import { SettingsRequestError } from "@/lib/notifications/settings-response";
+
 import { Field } from "../../../wealth/forms/field";
 import {
     AppFormProvider,
@@ -59,6 +61,7 @@ export function JobScheduleDialog({
         setDraft((previous) => {
             const next = { ...previous, [key]: value };
             if (value === snapshot[key]) delete next[key];
+
             return next;
         });
     }
@@ -121,6 +124,7 @@ export function JobScheduleDialog({
             setReloading(false);
         }
     }
+
     return (
         <AppFormProvider form={form}>
             <form
@@ -145,7 +149,7 @@ export function JobScheduleDialog({
                     disabled={disabled || (!canEnable && !values.enabled)}
                 />
                 {!canEnable && (
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         Download the recovery key before enabling encrypted
                         backups. You can still turn this schedule off.
                     </p>
@@ -193,7 +197,7 @@ export function JobScheduleDialog({
                     hint="Use UTC or a timezone such as Australia/Perth. Daylight saving follows the selected timezone."
                 />
                 {stale && (
-                    <div className="border-kumo-line space-y-2 rounded-lg border p-3">
+                    <div className="space-y-2 rounded-lg border border-kumo-line p-3">
                         <p className="text-sm">
                             Settings have changed. Load the latest version and
                             review your draft before saving. Your edited fields

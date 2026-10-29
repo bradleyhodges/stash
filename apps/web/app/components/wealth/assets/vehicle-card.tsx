@@ -11,7 +11,9 @@ import {
     IconThumbUp,
     IconTrash,
 } from "@tabler/icons-react";
+
 import type { Liability, VehicleAsset } from "@/lib/wealth/types";
+
 import {
     AssetLinkedFinance,
     AssetValueFooter,
@@ -74,10 +76,10 @@ export function VehicleAssetCard({
         <Frame
             id={`${asset.kind}-${asset.id}`}
             tabIndex={-1}
-            className="target:ring-primary data-linked-record:ring-primary @container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 data-linked-record:ring-2"
+            className="@container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 target:ring-primary data-linked-record:ring-2 data-linked-record:ring-primary"
         >
             <FramePanel className="flex h-full flex-col overflow-hidden rounded-md p-0 shadow-none">
-                <div className="bg-kumo-tint/50 flex items-center gap-3 p-3">
+                <div className="flex items-center gap-3 bg-kumo-tint/50 p-3">
                     {asset.vehicle.image && (
                         <div className="h-14 w-22 rounded-xl p-2 lg:size-32 lg:h-22">
                             <VehicleImage
@@ -99,7 +101,7 @@ export function VehicleAssetCard({
                             {asset.name}
                         </h3>
 
-                        <p className="text-muted-foreground flex items-center gap-2 truncate text-sm leading-5 wrap-break-word text-ellipsis">
+                        <p className="flex items-center gap-2 truncate text-sm leading-5 wrap-break-word text-ellipsis text-muted-foreground">
                             {[
                                 asset.vehicle?.buildYear,
                                 asset.vehicle?.make,

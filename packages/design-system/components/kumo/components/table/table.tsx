@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+
 import { cn } from "../../utils/cn";
 import { resolveVariant } from "../../utils/resolve-variant";
 import type { CheckboxChangeEventDetails } from "../checkbox/checkbox";
@@ -77,6 +78,7 @@ const stickyColumnClasses = (
             side === "right"
                 ? "before:bg-gradient-to-r before:from-transparent before:to-kumo-base"
                 : "before:bg-gradient-to-l before:from-transparent before:to-kumo-base";
+
         return cn(base, z, "bg-kumo-base", fadeBase, fadePosition, fade);
     }
 
@@ -142,10 +144,10 @@ const TableRoot = Object.assign(
             ).classes,
             "[&_td]:border-kumo-fill [&_td]:border-b [&_tr:last-child_td]:border-b-0", // Row border
             "[&_td]:p-2.5", // Cell padding
-            "[&_th]:border-kumo-fill [&_th]:border-b [&_th]:p-2.5 [&_th]:font-semibold [&_th]:text-base", // Header styles
+            "[&_th]:border-kumo-fill [&_th]:border-b [&_th]:p-2.5 [&_th]:text-base [&_th]:font-semibold", // Header styles
             "[&_th]:bg-kumo-base", // Header background color
             "[&_tbody_tr]:hover:bg-kumo-tint [&_tbody_tr]:hover:text-blue-600", // Row hover background color
-            "text-left text-base text-kumo-default transition-all [&_tr]:transition-all",
+            "text-kumo-default text-left text-base transition-all [&_tr]:transition-all",
             props.className,
         );
 
@@ -171,7 +173,7 @@ const TableHeader = Object.assign(
         const className = cn(
             "group/header",
             isCompact &&
-                "text-[#1c1d1d] text-xs [&_th]:border-slate-400 [&_th]:border-b [&_th]:bg-white/80 [&_th]:py-2.5",
+                "text-xs text-[#1c1d1d] [&_th]:border-b [&_th]:border-slate-400 [&_th]:bg-white/80 [&_th]:py-2.5",
             sticky && "[&_th]:sticky [&_th]:top-0 [&_th]:z-1",
             props.className,
         );
@@ -206,6 +208,7 @@ const TableHead = Object.assign(
             sticky && stickyColumnClasses(sticky, "head"),
             props.className,
         );
+
         return <th ref={ref} {...props} className={className} />;
     },
     { displayName: "Table.Head" },
@@ -265,6 +268,7 @@ const TableCell = Object.assign(
             "[&:first-child]:pl-3!",
             props.className,
         );
+
         return <td ref={ref} {...props} className={className} />;
     },
     { displayName: "Table.Cell" },

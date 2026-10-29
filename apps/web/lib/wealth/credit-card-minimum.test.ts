@@ -1,6 +1,7 @@
 import { creditCardMinimum } from "@repo/database/wealth/credit-card-minimum";
 import { wealthCommandSchema } from "@repo/database/wealth/schemas";
 import { describe, expect, it } from "vitest";
+
 import { readLoan } from "../../app/components/wealth/forms/loan-values";
 import {
     createLoanForm,

@@ -4,11 +4,13 @@ import { WHATS_NEW_LEGACY } from "@repo/shared/release-notes";
 import { isPrerelease } from "@repo/shared/release-version";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+
 import {
     useDismissWhatsNew,
     useWhatsNew,
 } from "@/app/hooks/queries/useWhatsNew";
 import { RELEASE_NOTES, selectAutoOpen } from "@/lib/releaseNotes";
+
 import { WhatsNewDialog } from "./dialog";
 
 export const WhatsNewAutoOpen = () => {

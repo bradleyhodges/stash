@@ -1,5 +1,7 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import type { ReceiptReview } from "@/lib/income/receipt-view";
+
 import { Field } from "../../wealth/forms/field";
 import { SelectField } from "../../wealth/forms/select-field";
 
@@ -23,7 +25,7 @@ export function ReviewFilters({
 }: ReviewFiltersProps) {
     return (
         <>
-            <div className="border-kumo-line grid items-end gap-3 border-t pt-4 sm:grid-cols-[minmax(180px,1fr)_220px]">
+            <div className="grid items-end gap-3 border-t border-kumo-line pt-4 sm:grid-cols-[minmax(180px,1fr)_220px]">
                 <Field
                     label="Search this page"
                     type="search"
@@ -43,7 +45,7 @@ export function ReviewFilters({
                     <option value="matched">Matched to income</option>
                 </SelectField>
             </div>
-            <div className="text-kumo-subtle flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-kumo-subtle">
                 <span role="status">
                     {visible} of {total} receipts on this page · Expand a
                     receipt to review it

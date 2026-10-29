@@ -1,4 +1,5 @@
 import "server-only";
+
 import { queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
 import { accountDto, propertyDto } from "./dto";
@@ -55,6 +56,7 @@ export async function readIncomeDetailChoices(
                   }),
               )
             : accounts.rows.filter((row) => row.id === accountId);
+
     return {
         employments: [],
         employers: [],

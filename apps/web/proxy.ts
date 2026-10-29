@@ -2,6 +2,7 @@ import { middleware as authMiddleware } from "@repo/auth";
 import { noseconeMiddleware, noseconeOptions } from "@repo/security/middleware";
 import type { NextFetchEvent, NextProxy, NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+
 import { resolveDeferredLaunchProxyRewrite } from "@/app/utils/deferred-launch-proxy";
 import {
     CSRF_COOKIE_NAME,
@@ -92,10 +93,12 @@ const resolveResponse = (
                     { status: 401 },
                 );
                 applyMissingHeaders(response, securityResponse);
+
                 return response;
             }
         }
         applyMissingHeaders(authResult, securityResponse);
+
         return authResult;
     }
 
@@ -158,7 +161,7 @@ export const proxy: NextProxy = async (request, event) => {
         resolveResponse(authResult, securityResponse, request),
     ).then(async (response) => {
         if (shouldApplyPrivateNoStore(request.nextUrl.pathname)) {
-            applyPrivateNoStoreHeaders(response as NextResponse);
+            applyPrivateNoStoreHeaders(response);
         }
 
         applyLaunchSecurityHeaders(response as NextResponse);

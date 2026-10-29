@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import merge from "lodash.merge";
 import type { Metadata } from "next";
 import type { OpenGraph } from "next/dist/lib/metadata/types/opengraph-types";
+
 import { site } from "./site";
 
 type MetadataGenerator = Omit<Metadata, "description" | "title"> & {

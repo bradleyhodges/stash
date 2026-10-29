@@ -1,5 +1,6 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconDeviceFloppy } from "@tabler/icons-react";
+
 import type { FireScenarioState } from "./use-scenario";
 
 export function FireActions({ state }: { state: FireScenarioState }) {
@@ -12,6 +13,7 @@ export function FireActions({ state }: { state: FireScenarioState }) {
         setSaveMessage,
         save,
     } = state;
+
     return (
         <div className="flex flex-wrap gap-2">
             <Button

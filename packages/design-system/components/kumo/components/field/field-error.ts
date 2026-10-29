@@ -30,5 +30,6 @@ export function normalizeFieldError(
 ): { message: ReactNode; match: FieldErrorMatch } | undefined {
     if (!error) return undefined;
     if (typeof error === "string") return { message: error, match: true };
+
     return error;
 }

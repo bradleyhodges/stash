@@ -15,7 +15,9 @@ import {
 } from "@tabler/icons-react";
 import { useReducedMotion } from "framer-motion";
 import { type ReactNode, useState } from "react";
+
 import { money } from "@/lib/wealth/format";
+
 import { BudgetGridRow, periodFactor } from "./grid-row";
 import { BudgetItemDialog } from "./item-dialog";
 import { useBudgetEditor } from "./plan-provider";
@@ -88,7 +90,7 @@ export function BudgetCategoryGroup({
         >
             <tr
                 className={cn(
-                    "peer/row border-kumo-line bg-kumo-tint w-full border-y",
+                    "peer/row w-full border-y border-kumo-line bg-kumo-tint",
                     isDropTarget &&
                         editor.editing &&
                         "bg-blue-50 dark:bg-blue-950/40",
@@ -124,7 +126,7 @@ export function BudgetCategoryGroup({
                     <td
                         key={column}
                         className={cn(
-                            "text-kumo-subtle/70 items-center gap-2 px-3 text-sm font-semibold tabular-nums transition-none",
+                            "items-center gap-2 px-3 text-sm font-semibold text-kumo-subtle/70 tabular-nums transition-none",
                             isDropTarget && editor.editing && "opacity-0",
                             index === 0
                                 ? "text-left font-normal"
@@ -137,7 +139,7 @@ export function BudgetCategoryGroup({
                                 column === "weekly" ||
                                 column === "yearly") &&
                             (currencies.length > 1 ? (
-                                <span className="text-kumo-subtle text-xs font-normal">
+                                <span className="text-xs font-normal text-kumo-subtle">
                                     Mixed currencies
                                 </span>
                             ) : (
@@ -216,7 +218,7 @@ function BudgetCategoryLabel({
             />
             <button
                 type="button"
-                className="focus-visible:outline-primary flex min-h-11 items-center gap-2 text-left text-sm focus-visible:outline-2 disabled:cursor-default"
+                className="flex min-h-11 items-center gap-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
                 disabled={editor.editing}
                 aria-expanded={expanded}
                 onClick={onToggle}
@@ -276,7 +278,7 @@ function CategoryAddItemRow({
                                 variant="ghost"
                                 disabled={editor.saving}
                                 className={cn(
-                                    "border-kumo-line text-kumo-subtle hover:border-primary/50 hover:text-primary min-h-10 w-full justify-start border border-dashed px-3 text-sm",
+                                    "min-h-10 w-full justify-start border border-dashed border-kumo-line px-3 text-sm text-kumo-subtle hover:border-primary/50 hover:text-primary",
                                     isDropTarget &&
                                         "border-primary/50 text-primary",
                                 )}

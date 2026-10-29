@@ -23,11 +23,13 @@ import { font } from "@repo/design-system/fonts";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconAlertTriangle, IconSettings } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import { useInstanceConfigMutation } from "@/lib/instance-config/client";
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+
 import styles from "../../wealth/shared/workspace-motion.module.css";
 import {
     type IntegrationDefinition,
@@ -99,6 +101,7 @@ export function IntegrationsPanel({
             const latest = await reload();
             setSnapshot(latest);
             setError(null);
+
             return latest;
         } catch (cause) {
             if (settingsAccessDenied(cause)) setDenied(true);
@@ -129,12 +132,12 @@ export function IntegrationsPanel({
             className={cn("mt-0! space-y-4 p-0!", styles.section)}
             data-slot="panel"
         >
-            <div className="bg-accent flex min-w-0 flex-col gap-1 rounded-2xl p-10 lg:mb-8 xl:-mx-10">
+            <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-accent p-10 lg:mb-8 xl:-mx-10">
                 <h1 className="flex items-center gap-2.5 text-xl! leading-tight font-bold tracking-tight sm:text-[1.3rem]!">
                     Integrations
                 </h1>
 
-                <p className="text-kumo-subtle dark:text-kumo-subtle max-w-3xl text-base leading-5">
+                <p className="max-w-3xl text-base leading-5 text-kumo-subtle dark:text-kumo-subtle">
                     Configure the external services that Stash uses to enrich
                     your wealth data and show you relevant insights.
                 </p>
@@ -205,12 +208,12 @@ function IntegrationCard({
         >
             <section
                 aria-labelledby={`integration-${integration.id}-title`}
-                className="border-kumo-line bg-kumo-base flex min-w-0 flex-col overflow-hidden rounded-xl border"
+                className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-kumo-line bg-kumo-base"
             >
                 <div className="flex-1 space-y-3 p-7 pb-9">
                     <Avatar
                         aria-hidden="true"
-                        className="text-kumo-default mb-5 flex size-8 items-center justify-center font-semibold shadow-none after:hidden!"
+                        className="mb-5 flex size-8 items-center justify-center font-semibold text-kumo-default shadow-none after:hidden!"
                     >
                         <AvatarImage
                             src={integration.icon.light}
@@ -244,7 +247,7 @@ function IntegrationCard({
                     {overridden && (
                         <p
                             id={environmentId}
-                            className="text-kumo-subtle text-xs wrap-anywhere wrap-break-word"
+                            className="text-xs wrap-anywhere wrap-break-word text-kumo-subtle"
                         >
                             Managed by{" "}
                             {configEnvironmentName(integration.enabledKey)} on
@@ -276,7 +279,7 @@ function IntegrationCard({
                     )}
                 </div>
 
-                <div className="border-kumo-line bg-kumo-tint flex items-center justify-between gap-4 border-t px-5 py-3">
+                <div className="flex items-center justify-between gap-4 border-t border-kumo-line bg-kumo-tint px-5 py-3">
                     <div className="flex flex-row items-center gap-4">
                         <DialogTrigger
                             render={
@@ -311,9 +314,9 @@ function IntegrationCard({
                             {saving && (
                                 <span
                                     role="status"
-                                    className="text-kumo-subtle flex flex-row items-center gap-1 text-xs"
+                                    className="flex flex-row items-center gap-1 text-xs text-kumo-subtle"
                                 >
-                                    <Spinner className="text-kumo-subtle size-3" />
+                                    <Spinner className="size-3 text-kumo-subtle" />
                                     Saving…
                                 </span>
                             )}

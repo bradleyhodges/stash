@@ -1,7 +1,9 @@
 "use client";
 import { maskitoTransform } from "@maskito/core";
 import { type ComponentProps, useState } from "react";
+
 import { numberMask } from "@/lib/maskito";
+
 import { NumberField } from "../../forms/number-field";
 
 export function PlanningNumber({
@@ -30,6 +32,7 @@ export function PlanningNumber({
             : Number.isFinite(value)
               ? maskitoTransform(String(value), numberMask(decimals, grouped))
               : "";
+
     return (
         <NumberField
             decimals={decimals}

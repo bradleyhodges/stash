@@ -16,9 +16,11 @@ import {
     IconTrendingUp,
 } from "@tabler/icons-react";
 import { Fragment } from "react";
+
 import { useCashFlow } from "@/lib/transactions/client";
 import { assessMonthlySpending } from "@/lib/wealth/budget-spending";
 import { money } from "@/lib/wealth/format";
+
 import { ProgressTrack } from "../shared/visuals";
 import { budgetPlanReviewMessage } from "./balance-status";
 import { useBudgetEditor, useBudgetPagePlan } from "./plan-provider";
@@ -36,12 +38,12 @@ export function BudgetTabsAside() {
         return error ? null : (
             <div aria-hidden="true" className="flex items-center gap-8 py-2">
                 <div className="space-y-1">
-                    <div className="bg-kumo-tint h-4 w-24 rounded motion-safe:animate-pulse" />
-                    <div className="bg-kumo-tint h-6 w-16 rounded motion-safe:animate-pulse" />
+                    <div className="h-4 w-24 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                    <div className="h-6 w-16 rounded bg-kumo-tint motion-safe:animate-pulse" />
                 </div>
                 <div className="space-y-1">
-                    <div className="bg-kumo-tint h-4 w-20 rounded motion-safe:animate-pulse" />
-                    <div className="bg-kumo-tint h-6 w-36 rounded motion-safe:animate-pulse" />
+                    <div className="h-4 w-20 rounded bg-kumo-tint motion-safe:animate-pulse" />
+                    <div className="h-6 w-36 rounded bg-kumo-tint motion-safe:animate-pulse" />
                 </div>
             </div>
         );
@@ -212,7 +214,7 @@ function BudgetAllocationIndicator({
                     />
                 </>
             ) : (
-                <span className="text-kumo-subtle text-sm leading-5">
+                <span className="text-sm leading-5 text-kumo-subtle">
                     {budgetPlanReviewMessage(plan)}
                 </span>
             )}

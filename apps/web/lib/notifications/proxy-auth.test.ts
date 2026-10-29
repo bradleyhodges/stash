@@ -1,5 +1,6 @@
 import { type NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { proxy } from "../../proxy";
 
 const auth = vi.hoisted(() => vi.fn());

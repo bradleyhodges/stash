@@ -12,6 +12,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { AllocationDialog } from "../../app/components/wealth/budget/allocation-dialog";
 import { BudgetSavings } from "../../app/components/wealth/budget/allocation-list";
 import { BudgetAssignmentDialog } from "../../app/components/wealth/budget/assignment-dialog";
@@ -146,6 +147,7 @@ function button(text: string) {
         (b) => b.textContent === text || b.getAttribute("aria-label") === text,
     );
     if (!node) throw new Error(`Missing ${text}`);
+
     return node;
 }
 async function click(text: string) {

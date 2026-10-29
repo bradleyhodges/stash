@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { SelectField } from "../../wealth/forms/select-field";
 import { Section, SectionContent } from "../../wealth/shared/section";
@@ -18,6 +19,7 @@ export function DigestPreview({
     heading: ReactNode;
 }) {
     const [month, setMonth] = useState(latest);
+
     return (
         <>
             <Section>
@@ -37,6 +39,7 @@ export function DigestPreview({
                                         2,
                                         "0",
                                     );
+
                                     return (
                                         <option
                                             key={value}
@@ -84,7 +87,7 @@ export function DigestPreview({
                 title={`Monthly digest for ${month}`}
                 src={`/api/notifications/digest?month=${month}-01`}
                 sandbox=""
-                className="border-kumo-line mx-auto h-375 w-full max-w-3xl rounded-xl border bg-white"
+                className="mx-auto h-375 w-full max-w-3xl rounded-xl border border-kumo-line bg-white"
             />
         </>
     );

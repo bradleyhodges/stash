@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import type postgres from "postgres";
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -14,6 +15,7 @@ function boundedInteger(
     if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > maximum) {
         throw new Error(`${key} must be an integer from 1 to ${maximum}`);
     }
+
     return Number(raw);
 }
 
@@ -127,5 +129,6 @@ export function connectionSettings(env: Environment = process.env) {
             },
         },
     };
+
     return { url, options, statementTimeout, lockTimeout, transactionTimeout };
 }

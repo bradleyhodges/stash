@@ -12,6 +12,7 @@ import { ScrollArea } from "@repo/design-system/components/scroll-area";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconFilter } from "@tabler/icons-react";
 import { type ReactNode, useId, useState } from "react";
+
 import { Field } from "../forms/field";
 
 export interface FilterOption {
@@ -72,7 +73,7 @@ export function TransactionSelectionFilter({
                             />
                         }
                         className={cn(
-                            "data-placeholder:text-muted-foreground min-w-0 text-base",
+                            "min-w-0 text-base data-placeholder:text-muted-foreground",
                             value.length > 0
                                 ? "bg-primary/5 text-primary! ring-primary/20"
                                 : "bg-white font-medium!",
@@ -101,7 +102,7 @@ export function TransactionSelectionFilter({
                 <ScrollArea className="relative mt-2 flex h-60 flex-col gap-4">
                     {[...groups].map(([group, entries]) => (
                         <FieldSet key={group} className="relative gap-1">
-                            <FieldLegend className="text-muted-foreground mb-0 w-full px-2 py-1.5 text-xs!">
+                            <FieldLegend className="mb-0 w-full px-2 py-1.5 text-xs! text-muted-foreground">
                                 {group}
                             </FieldLegend>
 
@@ -109,7 +110,7 @@ export function TransactionSelectionFilter({
                                 <label
                                     key={option.value}
                                     htmlFor={`${id}-${option.value}`}
-                                    className="hover:bg-muted focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                                    className="relative flex min-h-6 w-full cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none hover:bg-muted focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
                                     data-haptic="selection"
                                 >
                                     <Checkbox
@@ -142,7 +143,7 @@ export function TransactionSelectionFilter({
                     ))}
 
                     {!filtered.length && (
-                        <p className="text-muted-foreground py-4 text-sm">
+                        <p className="py-4 text-sm text-muted-foreground">
                             No matching {label.toLowerCase()}.
                         </p>
                     )}

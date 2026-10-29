@@ -40,6 +40,7 @@ import {
     useRef,
     useState,
 } from "react";
+
 import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 
 // Re-export the shared types that were previously declared inline here, so
@@ -163,23 +164,23 @@ export type SankeyAnimationType = "none" | "default";
 
 // A single flow node. `icon` mirrors the Recharts twin's data shape for source
 // compatibility, but canvas can't mount a React node, so it is not rendered.
-export type SankeyNode = {
+export interface SankeyNode {
     name: string;
     icon?: ReactNode;
-};
+}
 
 // A single directed flow. `source`/`target` are indices into `nodes`, matching
 // the Recharts Sankey data contract.
-export type SankeyLink = {
+export interface SankeyLink {
     source: number;
     target: number;
     value: number;
-};
+}
 
-export type SankeyData = {
+export interface SankeyData {
     nodes: SankeyNode[];
     links: SankeyLink[];
-};
+}
 
 export interface EChartsSankeyChartProps {
     data: SankeyData; // nodes + links rendered by the chart
@@ -268,33 +269,33 @@ const Tooltip: FC<TooltipProps> = () => null;
 // builder consumes. <NodeLabel> is read from the <Node>'s own children.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type NodeSlot = {
+interface NodeSlot {
     radius: number;
     isClickable: boolean;
-};
-type NodeLabelSlot = {
+}
+interface NodeLabelSlot {
     position?: NodeLabelPosition; // undefined → no labels, like the Recharts twin
     showValues: boolean;
     valueFormatter?: (value: number) => string;
-};
-type LinkSlot = {
+}
+interface LinkSlot {
     variant: LinkVariant;
     verticalPadding: number;
-};
-type TooltipSlot = {
+}
+interface TooltipSlot {
     present: boolean;
     variant: TooltipVariant;
     roundness: TooltipRoundness;
     position: TooltipPosition;
     defaultIndex?: number;
-};
+}
 
-type CollectedConfig = {
+interface CollectedConfig {
     nodeConfig: NodeSlot;
     nodeLabel: NodeLabelSlot | null;
     linkConfig: LinkSlot;
     tooltip: TooltipSlot;
-};
+}
 
 function collectConfig(children: ReactNode): CollectedConfig {
     let nodeConfig: NodeSlot = { radius: 0, isClickable: false };
@@ -373,6 +374,7 @@ function nodeGradient(
         offset: i / (slots.length - 1),
         color,
     }));
+
     return new echarts.graphic.LinearGradient(0, 0, 0, 1, stops);
 }
 
@@ -390,6 +392,7 @@ function edgeColor(
         case "gradient": {
             const source = sourceSlots[0] ?? GRAY;
             const target = targetSlots[0] ?? GRAY;
+
             return new echarts.graphic.LinearGradient(0, 0, 1, 0, [
                 { offset: 0, color: withAlpha(source, 0.2) },
                 { offset: 0.5, color: withAlpha(source, 0.5) },
@@ -417,10 +420,10 @@ function edgeColor(
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Paint = string | echarts.graphic.LinearGradient;
-type IntroState = {
+interface IntroState {
     elapsed: number; // milliseconds since the intro started
     depths: Record<string, number>; // node name → column index
-};
+}
 
 // Column index per node: the longest path from any source, which is what puts a
 // node in a later column than every node feeding it. Edges are relaxed until the
@@ -445,6 +448,7 @@ function computeNodeDepths(data: SankeyData): Record<string, number> {
         }
         if (!changed) break;
     }
+
     return depths;
 }
 
@@ -452,6 +456,7 @@ function computeNodeDepths(data: SankeyData): Record<string, number> {
 // of nodes or the bands leaving the column before it.
 function introDuration(depths: Record<string, number>): number {
     const maxDepth = Math.max(0, ...Object.values(depths));
+
     return Math.max(
         maxDepth * INTRO_COLUMN_STAGGER + INTRO_NODE_GROW,
         Math.max(0, maxDepth - 1) * INTRO_COLUMN_STAGGER +
@@ -467,12 +472,14 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 // node's column, so a band never starts before the node it leaves.
 function nodePhase(intro: IntroState, name: string): number {
     const start = (intro.depths[name] ?? 0) * INTRO_COLUMN_STAGGER;
+
     return easeOut(clamp01((intro.elapsed - start) / INTRO_NODE_GROW));
 }
 function linkPhase(intro: IntroState, sourceName: string): number {
     const start =
         (intro.depths[sourceName] ?? 0) * INTRO_COLUMN_STAGGER +
         INTRO_LINK_DELAY;
+
     return easeOut(clamp01((intro.elapsed - start) / INTRO_LINK_DRAW));
 }
 
@@ -482,6 +489,7 @@ function paintAxis(paint: Paint): "x" | "y" | null {
     if (typeof paint === "string") return null;
     const horizontal = Math.abs((paint.x2 ?? 0) - (paint.x ?? 0));
     const vertical = Math.abs((paint.y2 ?? 0) - (paint.y ?? 0));
+
     return horizontal >= vertical ? "x" : "y";
 }
 
@@ -494,6 +502,7 @@ function paintStops(paint: Paint): { offset: number; color: string }[] {
     }
     const stops = paint.colorStops ?? [];
     if (stops.length === 0) return [{ offset: 0, color: GRAY }];
+
     return stops.map((stop) => ({ offset: stop.offset, color: stop.color }));
 }
 
@@ -514,6 +523,7 @@ function sampleStops(
         if (at > to.offset) continue;
         const span = to.offset - from.offset;
         if (span <= 1e-6) return to.color;
+
         return (
             echarts.color.lerp((at - from.offset) / span, [
                 from.color,
@@ -521,6 +531,7 @@ function sampleStops(
             ]) || from.color
         );
     }
+
     return last.color;
 }
 
@@ -543,6 +554,7 @@ function windowedPaint(
         if (offset >= edges[1] && offset <= edges[2]) return 1;
         if (offset < edges[1])
             return (offset - edges[0]) / Math.max(1e-6, edges[1] - edges[0]);
+
         return (edges[3] - offset) / Math.max(1e-6, edges[3] - edges[2]);
     };
 
@@ -568,6 +580,7 @@ function windowedPaint(
 function growPaint(paint: Paint, phase: number): Paint | null {
     const half =
         (INTRO_NODE_SCALE_FROM + (1 - INTRO_NODE_SCALE_FROM) * phase) / 2;
+
     return windowedPaint(paint, "y", [
         0.5 - half - INTRO_FEATHER,
         0.5 - half,
@@ -579,6 +592,7 @@ function growPaint(paint: Paint, phase: number): Paint | null {
 // A band drawing from its source edge toward its target edge.
 function drawPaint(paint: Paint, phase: number): Paint | null {
     const head = phase * (1 + INTRO_FEATHER);
+
     return windowedPaint(paint, "x", [-2, -1, head - INTRO_FEATHER, head]);
 }
 
@@ -602,6 +616,7 @@ function connectedNodeSet(data: SankeyData, selected: string): Set<string> {
             if (name) set.add(name);
         }
     }
+
     return set;
 }
 
@@ -618,6 +633,7 @@ function computeNodeValues(data: SankeyData): Record<string, number> {
         }
         values[node.name] = outgoing > 0 ? outgoing : incoming;
     });
+
     return values;
 }
 
@@ -644,6 +660,7 @@ function shimmerWindowStops(
         const eased = Math.sin(
             ((1 - (dist - (half - feather)) / feather) * Math.PI) / 2,
         );
+
         return floor + (peak - floor) * eased;
     };
 
@@ -668,6 +685,7 @@ function shimmerWindowStops(
             stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
         }
     }
+
     return stops;
 }
 
@@ -684,7 +702,7 @@ function shimmerWindowStops(
 // be reasoned about (and tested) in isolation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type OptionBuildContext = {
+interface OptionBuildContext {
     data: SankeyData;
     config: ChartConfig;
     nodeConfig: NodeSlot;
@@ -702,7 +720,7 @@ type OptionBuildContext = {
     nodeValues: Record<string, number>;
     outsideLabels: boolean; // reserves right padding for outside labels
     intro: IntroState | null; // mid-entrance cascade, null once the diagram is fully drawn
-};
+}
 
 // The node label config, shared by every node. Two-line rich text when values are
 // shown; per-node opacity (for selection dimming) is applied on the node items.
@@ -722,6 +740,7 @@ function buildNodeLabel(ctx: OptionBuildContext): SankeySeriesOption["label"] {
 
     const labelOf = (name: string) => {
         const label = config[name]?.label;
+
         return typeof label === "string" ? label : name;
     };
 
@@ -729,6 +748,7 @@ function buildNodeLabel(ctx: OptionBuildContext): SankeySeriesOption["label"] {
         const name = String((params as { name?: string | number }).name ?? "");
         const nameText = labelOf(name);
         if (!showValues) return `{name|${nameText}}`;
+
         return `{name|${nameText}}\n{value|${format(nodeValues[name] ?? 0)}}`;
     };
 
@@ -937,6 +957,7 @@ function buildInsidePlateSeries(
         const phase = intro ? nodePhase(intro, node.name) : 1;
         const fill = nodeGradient(slots);
         const grown = phase < 1 ? growPaint(fill, phase) : fill;
+
         return {
             name: node.name,
             itemStyle: {
@@ -989,6 +1010,7 @@ function createTooltipFormatter(ctx: OptionBuildContext) {
 
     const labelOf = (name: string) => {
         const label = config[name]?.label;
+
         return typeof label === "string" ? label : name;
     };
     const colorsOf = (name: string) =>
@@ -1019,6 +1041,7 @@ function createTooltipFormatter(ctx: OptionBuildContext) {
                 typeof p.data?.value === "number"
                     ? p.data.value.toLocaleString()
                     : "";
+
             return wrap(
                 tooltipRow({
                     indicatorHtml: tooltipIndicatorHtml(
@@ -1034,6 +1057,7 @@ function createTooltipFormatter(ctx: OptionBuildContext) {
 
         const name = String(p.name ?? "");
         const value = (nodeValues[name] ?? 0).toLocaleString();
+
         return wrap(
             tooltipRow({
                 indicatorHtml: tooltipIndicatorHtml(name, colorsOf(name)),
@@ -1047,6 +1071,7 @@ function createTooltipFormatter(ctx: OptionBuildContext) {
 
 function buildTooltipOption(ctx: OptionBuildContext): TooltipComponentOption {
     const { tooltipSlot, isLoading } = ctx;
+
     return {
         show: tooltipSlot.present && !isLoading,
         trigger: "item",
@@ -1110,7 +1135,7 @@ function buildLoadingOption(ctx: OptionBuildContext): EChartsOption {
 // React state.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LiveState = {
+interface LiveState {
     resolved: ResolvedColors | null; // colors read off the live DOM — feeds builds and the shimmer
     hasRevealed: boolean; // the intro cascade already played on this chart instance
     intro: IntroState | null; // current cascade frame, read by every build while it runs
@@ -1125,7 +1150,7 @@ type LiveState = {
     // Update-style re-push for paths that bypass React entirely (theme flips,
     // resizes) — set by the sync effect.
     repush: () => void;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Component
@@ -1228,6 +1253,7 @@ export function EChartsSankeyChart({
                         ? null
                         : { dataKey: next, value: values[next] ?? 0 },
                 );
+
                 return next;
             });
         },
@@ -1453,7 +1479,7 @@ function useSankeyChartRenderer({
             // chartOptions is an untyped escape hatch — the spread erases the option's
             // shape, so re-assert it. The only cast in the file.
             chart.setOption(
-                merged as EChartsOption,
+                merged,
                 mergeOnly
                     ? { lazyUpdate: true, silent: true }
                     : { notMerge: true },
@@ -1543,6 +1569,7 @@ function useSankeyChartRenderer({
             const h = chart.getHeight();
             if (!w || !h) {
                 raf = requestAnimationFrame(tick);
+
                 return;
             }
             // Sweep the clip window from fully off-screen left to fully off-screen
@@ -1589,6 +1616,7 @@ function useSankeyChartRenderer({
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
+
         return () => cancelAnimationFrame(raf);
     }, [echartsRef, live, isLoading, renderer]);
 }

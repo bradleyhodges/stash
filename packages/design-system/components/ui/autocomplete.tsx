@@ -22,7 +22,7 @@ function AutocompleteInput({
     size?: "sm" | "default" | "lg" | number;
     ref?: React.Ref<HTMLInputElement>;
 }) {
-    const sizeValue = (size ?? "default") as "sm" | "default" | "lg" | number;
+    const sizeValue = size ?? "default";
 
     return (
         <div className="relative w-full not-has-[>*.w-full]:w-fit">
@@ -105,7 +105,7 @@ function AutocompletePopup({
             >
                 <span
                     className={cn(
-                        "bg-popover relative flex max-h-full origin-(--transform-origin) rounded-lg border bg-clip-padding transition-[scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-lg has-data-starting-style:scale-98 has-data-starting-style:opacity-0 dark:not-in-data-[slot=group]:bg-clip-border",
+                        "relative flex max-h-full origin-(--transform-origin) rounded-lg border bg-popover bg-clip-padding transition-[scale,opacity] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-lg has-data-starting-style:scale-98 has-data-starting-style:opacity-0 dark:not-in-data-[slot=group]:bg-clip-border",
                         className,
                     )}
                 >
@@ -130,7 +130,7 @@ function AutocompleteItem({
     return (
         <AutocompletePrimitive.Item
             className={cn(
-                "data-highlighted:bg-accent data-highlighted:text-accent-foreground flex min-h-8 cursor-default items-center rounded-sm px-2 py-1 text-base outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-64 sm:min-h-7 sm:text-sm",
+                "flex min-h-8 cursor-default items-center rounded-sm px-2 py-1 text-base outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground sm:min-h-7 sm:text-sm data-disabled:pointer-events-none data-disabled:opacity-64",
                 className,
             )}
             data-slot="autocomplete-item"
@@ -147,7 +147,7 @@ function AutocompleteSeparator({
 }: AutocompletePrimitive.Separator.Props) {
     return (
         <AutocompletePrimitive.Separator
-            className={cn("bg-border mx-2 my-1 h-px last:hidden", className)}
+            className={cn("mx-2 my-1 h-px bg-border last:hidden", className)}
             data-slot="autocomplete-separator"
             {...props}
         />
@@ -174,7 +174,7 @@ function AutocompleteGroupLabel({
     return (
         <AutocompletePrimitive.GroupLabel
             className={cn(
-                "text-muted-foreground px-2 py-1.5 text-xs font-medium",
+                "px-2 py-1.5 text-xs font-medium text-muted-foreground",
                 className,
             )}
             data-slot="autocomplete-group-label"
@@ -190,7 +190,7 @@ function AutocompleteEmpty({
     return (
         <AutocompletePrimitive.Empty
             className={cn(
-                "text-muted-foreground text-center text-base not-empty:p-2 sm:text-sm",
+                "text-center text-base text-muted-foreground not-empty:p-2 sm:text-sm",
                 className,
             )}
             data-slot="autocomplete-empty"
@@ -264,7 +264,7 @@ function AutocompleteStatus({
     return (
         <AutocompletePrimitive.Status
             className={cn(
-                "text-muted-foreground px-3 py-2 text-xs font-medium empty:m-0 empty:p-0",
+                "px-3 py-2 text-xs font-medium text-muted-foreground empty:m-0 empty:p-0",
                 className,
             )}
             data-slot="autocomplete-status"

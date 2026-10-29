@@ -9,6 +9,7 @@ import {
     useEffect,
     useState,
 } from "react";
+
 import { Button } from "../../components/button/button";
 import { SkeletonLine } from "../../components/loader/skeleton-line";
 import { cn } from "../../utils/cn";
@@ -159,6 +160,7 @@ function Clipboard({ text }: { text: string }) {
         if (!isCopied) return;
 
         const timeoutId = setTimeout(() => setIsCopied(false), 2000);
+
         return () => clearTimeout(timeoutId);
     }, [isCopied]);
 
@@ -207,7 +209,8 @@ function Clipboard({ text }: { text: string }) {
  * ```
  */
 export interface BreadcrumbsProps
-    extends PropsWithChildren, KumoBreadcrumbsVariantsProps {
+    extends PropsWithChildren,
+        KumoBreadcrumbsVariantsProps {
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
 }

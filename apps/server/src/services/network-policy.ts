@@ -3,7 +3,7 @@ import { isAbsolute, join } from "node:path";
 import { instanceConfigFields } from "@repo/database/instance-config/schema";
 import { createNetworkClient } from "@repo/network/client";
 import type { DnsDependencies } from "@repo/network/dns";
-import { networkPolicy, type NetworkSettings } from "@repo/network/settings";
+import { type NetworkSettings, networkPolicy } from "@repo/network/settings";
 import { z } from "zod";
 
 import type { Environment } from "../config.js";

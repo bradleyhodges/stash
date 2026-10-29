@@ -12,15 +12,18 @@ const { api, listeners } = vi.hoisted(() => {
             const handlers = listeners.get(event) ?? new Set();
             handlers.add(handler);
             listeners.set(event, handlers);
+
             return api;
         },
         off(event: string, handler: (...args: unknown[]) => void) {
             listeners.get(event)?.delete(handler);
+
             return api;
         },
         scrollPrev() {},
         scrollNext() {},
     };
+
     return { api, listeners };
 });
 

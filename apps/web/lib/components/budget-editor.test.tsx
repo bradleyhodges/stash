@@ -11,6 +11,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { BudgetGridRowActions } from "../../app/components/wealth/budget/grid-row-actions";
 import { BudgetItems } from "../../app/components/wealth/budget/items";
 import {
@@ -45,6 +46,7 @@ vi.mock("@/lib/wealth/payees", () => ({
 vi.mock("../../app/components/wealth/matching/rule-dialog", () => ({
     BillRuleDialog: (props: Record<string, unknown>) => {
         mocks.matchingDialog(props);
+
         return null;
     },
 }));
@@ -54,6 +56,7 @@ vi.mock(
         EChartsPieChart: Object.assign(
             (props: Record<string, unknown>) => {
                 mocks.chart(props);
+
                 return null;
             },
             {
@@ -128,6 +131,7 @@ let container: HTMLDivElement;
 let session: ReturnType<typeof useBudgetEditor>;
 function Probe() {
     session = useBudgetEditor();
+
     return (
         <output data-testid="total">{session.preview?.monthlyExpenses}</output>
     );
@@ -135,6 +139,7 @@ function Probe() {
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 function button(text: string, scope: ParentNode = document) {
@@ -142,6 +147,7 @@ function button(text: string, scope: ParentNode = document) {
         scope.querySelectorAll<HTMLButtonElement>("button"),
     ).find((node) => node.textContent === text);
     if (!node) throw new Error(`Missing button ${text}`);
+
     return node;
 }
 async function openRowAction(name: string, label: string, keyboard = false) {
@@ -165,6 +171,7 @@ async function openRowAction(name: string, label: string, keyboard = false) {
             );
         } else item.click();
     });
+
     return trigger;
 }
 async function input(selector: string, value: string) {
@@ -187,6 +194,7 @@ async function selectField(label: string) {
     const trigger = field && document.getElementById(field.htmlFor);
     if (!trigger) throw new Error(`Missing ${label}`);
     await act(async () => trigger.click());
+
     return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 }
 async function editAmount(value: string, name = "Internet") {

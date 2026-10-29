@@ -16,6 +16,7 @@ export function queryData<T>(result: {
     error: { code: string } | null;
 }): T {
     if (result.error) throw new Error(`database_${result.error.code}`);
+
     return result.data;
 }
 /** Fetch complete bounded inputs for application-side calculations, never silently truncate. */
@@ -40,6 +41,7 @@ export async function collectRows<T>(
             );
         if (page.length < 500) return rows;
     }
+
     return rows;
 }
 export function pageRows<T>(rows: T[], page: number, limit: number) {

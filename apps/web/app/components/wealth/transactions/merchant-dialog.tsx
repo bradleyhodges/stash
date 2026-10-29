@@ -9,7 +9,9 @@ import {
     DialogTitle,
 } from "@repo/design-system/components/dialog";
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import type { Transaction } from "@/lib/transactions/types";
+
 import { MerchantLogo } from "./merchant-logo";
 
 export function MerchantDialog({
@@ -21,6 +23,7 @@ export function MerchantDialog({
 }) {
     const details = transaction.merchantDetails;
     if (!details) return null;
+
     return (
         <Dialog
             open
@@ -55,7 +58,7 @@ export function MerchantDialog({
                     {details.domain && (
                         <Detail label="Website">
                             <a
-                                className="focus-visible:outline-ring rounded underline underline-offset-4 focus-visible:outline-2"
+                                className="rounded underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                                 href={`https://${details.domain}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -67,7 +70,7 @@ export function MerchantDialog({
                     {details.help && (
                         <Detail label="Help">
                             <a
-                                className="focus-visible:outline-ring rounded underline underline-offset-4 focus-visible:outline-2"
+                                className="rounded underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                                 href={details.help}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -85,7 +88,7 @@ export function MerchantDialog({
                     !details.domain &&
                     !details.help &&
                     !details.phone && (
-                        <p className="text-muted-foreground text-sm">
+                        <p className="text-sm text-muted-foreground">
                             No further business details are available yet.
                         </p>
                     )}

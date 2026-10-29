@@ -72,7 +72,7 @@ export function DocumentScrollArea({
                 {...resolvedViewportProps}
                 ref={composedViewportRef}
                 className={cn(
-                    "focus-visible:ring-ring h-full rounded-[inherit] outline-none focus-visible:ring-2",
+                    "h-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     scrollFade &&
                         "mask-t-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]",
                     scrollbarGutter && orientation !== "vertical" && "pb-3.5",
@@ -97,7 +97,7 @@ export type DocumentScrollAreaProps = ScrollAreaPrimitive.Root.Props & {
     viewportProps?: ScrollAreaPrimitive.Viewport.Props;
     viewportRef?: React.Ref<HTMLDivElement>;
 };
-function composeDocumentRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
+function composeDocumentRefs<T>(...refs: (React.Ref<T> | undefined)[]) {
     return (node: T | null) => {
         for (const ref of refs) {
             if (!ref) continue;
@@ -110,11 +110,11 @@ function composeDocumentRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
 function needsManagedViewport(props: DocumentScrollAreaProps) {
     return Boolean(
         props.viewportProps ||
-        props.viewportRef ||
-        props.viewportClassName ||
-        props.scrollFade ||
-        props.scrollbarGutter ||
-        props.scrollbarOverflowOnly,
+            props.viewportRef ||
+            props.viewportClassName ||
+            props.scrollFade ||
+            props.scrollbarGutter ||
+            props.scrollbarOverflowOnly,
     );
 }
 function DocumentScrollbars({

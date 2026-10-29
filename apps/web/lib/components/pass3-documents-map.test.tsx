@@ -81,6 +81,7 @@ class FakePopup {
     }
     setLngLat(coords: [number, number]) {
         this.coordinates = { lng: coords[0], lat: coords[1] };
+
         return this;
     }
     getLngLat() {

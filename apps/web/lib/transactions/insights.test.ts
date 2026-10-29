@@ -18,7 +18,11 @@ vi.mock("@repo/database/income/receipts", async () => ({
 }));
 const { readCashFlow } = await import("@repo/database/transactions/insights");
 type Row = Record<string, unknown>;
-type Filter = { column: string; op: string; value: unknown };
+interface Filter {
+    column: string;
+    op: string;
+    value: unknown;
+}
 function fixture(rows: Row[], annotations: Row[] = [], rules: Row[] = []) {
     const calls: {
         table: string;
@@ -41,6 +45,7 @@ function fixture(rows: Row[], annotations: Row[] = [], rules: Row[] = []) {
         const filters: Filter[] = [];
         const parameter = (pattern: RegExp) => {
             const match = pattern.exec(compiled.sql);
+
             return match ? compiled.params[Number(match[1]) - 1] : undefined;
         };
         let order: string[];
@@ -142,9 +147,11 @@ function fixture(rows: Row[], annotations: Row[] = [], rules: Row[] = []) {
                                 .replace(/\\([%_\\])/g, "$1")
                                 .toLowerCase(),
                         );
+
                 return value === f.value;
             }),
         );
+
         return {
             data: selected.slice(
                 options.offset,
@@ -154,6 +161,7 @@ function fixture(rows: Row[], annotations: Row[] = [], rules: Row[] = []) {
             count: null,
         };
     });
+
     return calls;
 }
 function bank(id: string, amount = -100, extra: Row = {}): Row {
@@ -342,6 +350,7 @@ describe("owned cached cash flow", () => {
         ]);
         mocks.classify.mockImplementation(async (_db, user, candidates) => {
             expect(user).toBe("owner");
+
             return candidates.map(
                 (c: {
                     source: { transactionId: string; provider: string };
@@ -355,6 +364,7 @@ describe("owned cached cash flow", () => {
                             ignored: "ignore",
                         } as Record<string, string>
                     )[c.source.transactionId];
+
                     return { ...c, target: type ? { type } : null };
                 },
             );

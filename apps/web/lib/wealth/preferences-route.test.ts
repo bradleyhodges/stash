@@ -4,6 +4,7 @@ vi.mock("@repo/database/instance-config", () => ({
 
 import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
+
 import { WealthAccessError } from "./security";
 
 const mocks = vi.hoisted(() => ({

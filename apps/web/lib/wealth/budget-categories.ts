@@ -23,6 +23,7 @@ export function budgetCategoryNames(
         ...(plan.categories ?? []).map((category) => category.name),
         ...plan.entries.map((entry) => entry.category),
     ]);
+
     return [
         ...new Set([
             ...order.filter((name) => available.has(name)),

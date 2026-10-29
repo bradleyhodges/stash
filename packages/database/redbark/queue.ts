@@ -1,4 +1,5 @@
 import "server-only";
+
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
 import type { Cycle, RedbarkCommand } from "./commands";
@@ -38,6 +39,7 @@ export async function enqueueCycle(
     // Hosted flows cannot be enumerated; known IDs are refreshed from their retained cache identity.
     await sql`insert into stash.redbark_consumer_task(cycle_id,job_key,kind,scope_id,spec,reconcile,priority) select ${cycle.id},'known:'||kind||':'||resource_id,kind,'',jsonb_build_object('key','known:'||kind||':'||resource_id,'operation','get_'||kind,'input',jsonb_build_object('path',jsonb_build_object('id',resource_id)),'kind',kind,'scope','','reconcile',false,'priority',45),false,45 from stash.redbark_resource where source_account_id=${account} and kind in ('link_session','destination_link') and deleted_at is null on conflict do nothing`;
     await sql`delete from stash.redbark_consumer_cycle where id in (select id from stash.redbark_consumer_cycle where status<>'running' and finished_at<now()-interval '30 days' limit 500)`;
+
     return { cycle_id: cycle.id, resumed: false };
 }
 export async function nextTask(
@@ -48,6 +50,7 @@ export async function nextTask(
         { data: Record<string, unknown> }[]
     >`select to_jsonb(t) as data from stash.redbark_consumer_task t where cycle_id=${cycle.id} and status='pending' and available_at<=now() order by priority,updated_at,id limit 1`;
     if (task) return { task: task.data, started_at: cycle.started_at };
+
     return {
         waiting:
             (
@@ -82,6 +85,7 @@ export async function finishCycle(
     await sql`update stash.redbark_consumer_cycle set status=${status},finished_at=now() where id=${cycle.id}`;
     if (status === "succeeded")
         await sql`update stash.user_redbark set last_synced_at=now() where remote_id=${cycle.source_account_id}`;
+
     return {
         status,
         cycle_id: cycle.id,

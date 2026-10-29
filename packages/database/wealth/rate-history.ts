@@ -104,6 +104,7 @@ function csvRows(csv: string): string[][] {
     if (quoted) throw new Error("Unclosed rate history CSV field");
     finishField();
     if (row.some(Boolean)) rows.push(row);
+
     return rows;
 }
 
@@ -118,6 +119,7 @@ function rbaDate(value: string): string {
     const date = new Date(Date.UTC(year, month, day));
     if (date.getUTCMonth() !== month || date.getUTCDate() !== day)
         throw new Error("Invalid RBA date");
+
     return date.toISOString().slice(0, 10);
 }
 
@@ -144,6 +146,7 @@ export function parseRbaRateHistory(
             .filter((row) => row[0] === name);
         if (matches.length !== 1)
             throw new Error("Missing or duplicate RBA metadata");
+
         return matches[0];
     };
     const ids = metadata("Series ID"),
@@ -184,6 +187,7 @@ export function parseRbaRateHistory(
         )
             throw new Error("Inconsistent or future RBA publication date");
         result.publishedAt = publishedAt;
+
         return { key, column };
     });
     let previousDate = "";
@@ -229,6 +233,7 @@ export function parseRbaRateHistory(
                 "RBA history is incomplete for its publication date",
             );
     }
+
     return result;
 }
 
@@ -291,6 +296,7 @@ export async function readRateHistoryCsv(
                 throw new Error("RBA download exceeds the size limit");
             csv += decoder.decode(value, { stream: true });
         }
+
         return csv + decoder.decode();
     } catch (error) {
         // A cached response may be teed; cancellation can wait for the other branch indefinitely.

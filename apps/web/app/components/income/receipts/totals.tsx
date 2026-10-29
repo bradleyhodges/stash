@@ -1,5 +1,6 @@
 import type { IncomeReceipts } from "@/lib/income/types";
 import { money } from "@/lib/wealth/format";
+
 import { Metrics } from "../../wealth/shared/metrics";
 export function ReceiptTotals({
     totals,
@@ -39,7 +40,7 @@ export function ReceiptTotals({
                             },
                         ]}
                     />
-                    <div className="text-kumo-subtle flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-kumo-subtle">
                         <span>
                             {total.count} payments included in these totals
                         </span>

@@ -33,7 +33,9 @@ import {
 } from "@tabler/icons-react";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useRef } from "react";
+
 import { NavigationLinkProvider } from "@/app/providers/navigation-links";
+
 import { getActiveNavigationHref } from "./navigation-state";
 
 const standaloneLinks = [
@@ -124,7 +126,7 @@ const SidebarNavigationContent = () => {
                         active={active?.startsWith(item.href)}
                         icon={item.icon}
                         href={item.href}
-                        className="text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint [&[data-active=true]>svg]:text-primary! gap-3 dark:data-[active=true]:text-blue-300 dark:[&[data-active=true]>svg]:text-blue-300!"
+                        className="gap-3 text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
                         iconClassName="text-[#898989]/80!"
                     >
                         <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">
@@ -143,7 +145,7 @@ const SidebarNavigationContent = () => {
                     <SidebarGroup className="gap-0">
                         <SidebarGroupLabel
                             className={cn(
-                                "text-kumo-subtle pointer-events-none mt-4 mb-2 h-[unset]! min-h-0! truncate px-3 py-0 text-[13px] leading-none font-semibold normal-case",
+                                "pointer-events-none mt-4 mb-2 h-[unset]! min-h-0! truncate px-3 py-0 text-[13px] leading-none font-semibold text-kumo-subtle normal-case",
                                 font.figtree.className,
                             )}
                         >
@@ -157,7 +159,7 @@ const SidebarNavigationContent = () => {
                                     active={active?.startsWith(item.href)}
                                     icon={item.icon}
                                     href={item.href}
-                                    className="text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint [&[data-active=true]>svg]:text-primary! gap-3 dark:data-[active=true]:text-blue-300 dark:[&[data-active=true]>svg]:text-blue-300!"
+                                    className="gap-3 text-kumo-default hover:bg-kumo-tint dark:data-[active=true]:bg-kumo-tint dark:data-[active=true]:text-blue-300 [&[data-active=true]>svg]:text-primary! dark:[&[data-active=true]>svg]:text-blue-300!"
                                     iconClassName="text-[#898989]/80!"
                                 >
                                     <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">

@@ -1,7 +1,9 @@
 import { useState } from "react";
+
 import { type PayrollInput, payrollYearDates } from "@/lib/finance/payroll";
 import { projectPayrollYear } from "@/lib/finance/payroll-projection";
 import { money } from "@/lib/wealth/format";
+
 import { Field } from "../../forms/field";
 import { FormGrid } from "../../forms/form-layout";
 import { Metrics } from "../../shared/metrics";
@@ -34,9 +36,10 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
               }),
           )
         : null;
+
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 Enter actual totals from this employer's payslip. Remaining
                 paydays use the taxable pay, frequency and declarations in the
                 payroll tool above, through 30 June. Past payments are never
@@ -86,7 +89,7 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                 />
             </FormGrid>
             {!ready && (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Enter a next pay date and both actual year-to-date totals to
                     see the projection. Enter zero only when the actual total is
                     zero.
@@ -121,7 +124,7 @@ export function PayrollYearToDate({ payroll }: { payroll: PayrollInput }) {
                             },
                         ]}
                     />
-                    <p className="text-kumo-subtle text-sm">
+                    <p className="text-sm text-kumo-subtle">
                         This is a cash and withholding projection for one
                         employer. It does not recalculate your annual tax
                         assessment or predict a refund. Monthly paydays keep the

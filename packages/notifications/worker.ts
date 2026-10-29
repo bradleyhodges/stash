@@ -1,4 +1,5 @@
 import "server-only";
+
 import { readBudgetPlan } from "@repo/database/budget/read";
 import { planOccurrences } from "@repo/database/budget/schedule";
 import { paymentDay } from "@repo/database/calendar/holidays";
@@ -10,6 +11,7 @@ import { queryOne, queryRows, sql } from "@repo/database/drizzle/query";
 import { readRentalPaymentStatuses } from "@repo/database/income/rental-payment-read";
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { z } from "zod/v4";
+
 import { calendarParts, priorMonth } from "./digest";
 import { type Payload, payloadSchema } from "./message";
 import {
@@ -44,6 +46,7 @@ async function hasOverdueRent(
     if (rentals.some((rental) => rental.status === "overdue")) return true;
     if (rentals.some((rental) => rental.status === "review"))
         throw new Error("rent_requires_review");
+
     return false;
 }
 
@@ -71,6 +74,7 @@ async function upcomingPayments(
     const plan = await readBudgetPlan(userId, localDate, db, signal);
     const end = new Date(`${localDate}T12:00:00Z`);
     end.setUTCDate(end.getUTCDate() + billLeadDays);
+
     return planOccurrences(
         plan.entries.filter((entry) => entry.notifyUpcomingPayments === true),
         localDate,
@@ -254,6 +258,7 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
                     signal,
                 );
         }
+
         return true;
     } catch (error) {
         await queryRows(
@@ -388,6 +393,7 @@ async function deliverOne(signal: AbortSignal, now: Date) {
                 sql`update stash.push_subscription set last_used_at=${new Date().toISOString()} where id=${row.device_id} and "user"=${row.user}`,
             );
     }
+
     return result.status;
 }
 /** Bounded work, durable claims and provider acceptance logs; ordinary page loads never send. */
@@ -428,6 +434,7 @@ export async function runNotifications(signal: AbortSignal, now = new Date()) {
             sql`update stash.notification_job set last_finished_at=${new Date().toISOString()},status=${failed ? "failed" : "complete"},processed=${processed},failures=${failed} where id=true`,
             AbortSignal.timeout(5000),
         );
+
         return { scheduled, processed, accepted, failed };
     } catch (error) {
         await queryRows(

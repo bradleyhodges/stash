@@ -2,6 +2,7 @@
 
 import type React from "react";
 import { use, useMemo } from "react";
+
 import { type ArcjetIpDetailsProps, RemoteIpContext } from "./ip-context-value";
 
 type RemoteIpContextProps = ArcjetIpDetailsProps & {
@@ -98,5 +99,6 @@ export const useRemoteIp = () => {
     const context = use(RemoteIpContext);
     if (!context)
         throw new Error("useRemoteIp must be used within RemoteIpProvider");
+
     return context;
 };

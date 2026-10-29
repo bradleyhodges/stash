@@ -3,10 +3,12 @@ import { randomBytes } from "node:crypto";
 import test from "node:test";
 
 process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
-const { createStripeReader } =
-    await import("../../../../../../packages/database/stripe/client.ts");
-const { decryptStripeKey, encryptStripeKey } =
-    await import("../../../../../../packages/database/stripe/credentials.ts");
+const { createStripeReader } = await import(
+    "../../../../../../packages/database/stripe/client.ts"
+);
+const { decryptStripeKey, encryptStripeKey } = await import(
+    "../../../../../../packages/database/stripe/credentials.ts"
+);
 const { encrypt } = await import("../../../../../../packages/crypto/index.ts");
 
 const key = `rk_test_${"x".repeat(32)}`;

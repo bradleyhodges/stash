@@ -22,6 +22,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { ApplicationPage } from "../../app/components/settings/application/application-page";
 import { DigestPreview } from "../../app/components/settings/digest/digest-preview";
 import { NotificationsPage } from "../../app/components/settings/notifications/notifications-page";
@@ -124,6 +125,7 @@ beforeEach(() => {
             {},
         );
         config = { ...saved, overrides: config.overrides };
+
         return config;
     });
     user = {
@@ -202,6 +204,7 @@ function button(name: string) {
             item.getAttribute("aria-label") === name,
     );
     if (!element) throw new Error(`Missing button: ${name}`);
+
     return element;
 }
 function field(label: string) {
@@ -210,6 +213,7 @@ function field(label: string) {
     );
     const input = element && document.getElementById(element.htmlFor);
     if (!input) throw new Error(`Missing field: ${label}`);
+
     return input as HTMLInputElement;
 }
 async function input(label: string, value: string) {
@@ -242,6 +246,7 @@ function checkbox(label: string) {
     );
     const checkbox = element?.querySelector<HTMLElement>('[role="checkbox"]');
     if (!checkbox) throw new Error(`Missing checkbox: ${label}`);
+
     return checkbox;
 }
 async function check(label: string) {
@@ -252,6 +257,7 @@ function integrationSwitch(label: string) {
         ...document.querySelectorAll<HTMLElement>('[role="switch"]'),
     ].find((item) => item.getAttribute("aria-label") === label);
     if (!element) throw new Error(`Missing switch: ${label}`);
+
     return element;
 }
 async function choose(label: string, option: string) {

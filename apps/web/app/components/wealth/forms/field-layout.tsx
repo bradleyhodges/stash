@@ -2,6 +2,7 @@ import { Badge } from "@repo/design-system/components/badge";
 import { cn } from "@repo/design-system/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, type ReactNode } from "react";
+
 import { InfoPopover } from "../shared/info-popover";
 
 export interface FieldLayoutProps {
@@ -38,7 +39,7 @@ export function FieldLayout({
             layout="position"
             key="hint"
             id={`${id}-hint`}
-            className={cn("text-kumo-subtle text-sm leading-5", hintClassName)}
+            className={cn("text-sm leading-5 text-kumo-subtle", hintClassName)}
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
@@ -76,7 +77,7 @@ export function FieldLayout({
                     <div className="flex items-center gap-1" key="label">
                         <label
                             htmlFor={id}
-                            className="dark:text-foreground flex items-center gap-0.5 text-sm font-semibold text-[#32373d]"
+                            className="flex items-center gap-0.5 text-sm font-semibold text-[#32373d] dark:text-foreground"
                             data-slot="field-label"
                         >
                             {label}

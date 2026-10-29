@@ -34,6 +34,7 @@ export function interactionHaptic(
         const candidate = node.getAttribute("data-haptic");
         if (candidate) candidates.add(candidate);
     }
+
     return priority.find((type) => candidates.has(type)) ?? null;
 }
 
@@ -81,5 +82,6 @@ export function sliderHaptic(slider: HTMLElement): HapticType | null {
     const path: Element[] = [];
     for (let node: Element | null = slider; node; node = node.parentElement)
         path.push(node);
+
     return interactionHaptic(path);
 }

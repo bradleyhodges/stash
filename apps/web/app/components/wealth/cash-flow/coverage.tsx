@@ -1,5 +1,7 @@
 import type { CashFlow } from "@repo/database/transactions/cash-flow";
+
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { TextLink } from "../shared/text-link";
 
 export function FlowCoverage({ flow }: { flow: CashFlow }) {
@@ -7,8 +9,9 @@ export function FlowCoverage({ flow }: { flow: CashFlow }) {
     const other = flow.sources.find(
         (source) => source.name === "Other credits",
     );
+
     return (
-        <div className="border-kumo-line text-kumo-subtle space-y-2 border-t pt-4 text-sm leading-5">
+        <div className="space-y-2 border-t border-kumo-line pt-4 text-sm leading-5 text-kumo-subtle">
             <p>
                 {flow.count.toLocaleString()} included transactions ·{" "}
                 {dateLabel(flow.from)}–{dateLabel(flow.to)} · AUD · Perth dates.{" "}

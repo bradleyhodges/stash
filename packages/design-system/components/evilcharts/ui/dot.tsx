@@ -3,7 +3,7 @@ import * as React from "react";
 
 export type DotVariant = "default" | "border" | "colored-border";
 
-type ChartDotProps = {
+interface ChartDotProps {
     cx?: number;
     cy?: number;
     dataKey: string;
@@ -13,7 +13,7 @@ type ChartDotProps = {
     type?: DotVariant;
     /** Optional SVG <mask> id — lets the dot share an area's intro reveal wipe. */
     maskId?: string;
-};
+}
 
 const ChartDot = React.memo(function ChartDot({
     cx,
@@ -70,7 +70,7 @@ const ChartDot = React.memo(function ChartDot({
     }
 });
 
-type DotVariantProps = {
+interface DotVariantProps {
     cx: number;
     cy: number;
     dotId: string;
@@ -78,7 +78,7 @@ type DotVariantProps = {
     gradientUrl: string;
     className?: string;
     maskId?: string;
-};
+}
 
 const DefaultDot = React.memo(
     ({
@@ -91,6 +91,7 @@ const DefaultDot = React.memo(
         maskId,
     }: DotVariantProps) => {
         const r = 3;
+
         return (
             <g
                 className={className}
@@ -130,6 +131,7 @@ const PrimaryBorderDot = React.memo(
     }: DotVariantProps) => {
         const r = 6;
         const strokeWidth = 5;
+
         return (
             <g
                 className={cn(className, "text-background")}
@@ -176,6 +178,7 @@ const ColoredBorderDot = React.memo(
     }: DotVariantProps) => {
         const r = 3;
         const strokeWidth = 1;
+
         return (
             <g
                 className={cn(className, "text-background")}

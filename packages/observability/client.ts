@@ -5,6 +5,7 @@
  */
 
 import { init, replayIntegration } from "@sentry/nextjs";
+
 import {
     getClientSampleRates,
     getCommonSentryOptions,

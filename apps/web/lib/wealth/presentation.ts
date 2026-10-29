@@ -55,6 +55,7 @@ export function budgetGroups(items: Budget[]) {
         group.monthly += monthlyAmount(item);
         groups.set(key, group);
     }
+
     return [...groups.values()].sort(
         (a, b) =>
             ANNUAL_PERIODS[b.frequency] - ANNUAL_PERIODS[a.frequency] ||
@@ -75,6 +76,7 @@ export function budgetOverview(items: Budget[]) {
         (sum, item) => sum + monthlyAmount(item),
         0,
     );
+
     return {
         income,
         spending,
@@ -88,6 +90,7 @@ export function budgetOverview(items: Budget[]) {
 export function goalProgress(goal: Goal, asOf: string) {
     const complete =
         goal.targetAmount > 0 && goal.savedAmount >= goal.targetAmount;
+
     return {
         percent:
             goal.targetAmount > 0
@@ -129,5 +132,6 @@ export function snapshotSeries(
     const end = points.at(-1)?.timestamp;
     if (end === undefined || range === "all") return points;
     const days = range === "90d" ? 90 : 365;
+
     return points.filter((item) => item.timestamp >= end - days * 86_400_000);
 }

@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { verifyPassword } from "../../../../packages/auth/crypto";
 
 const password = "correct horse battery staple 🔒";

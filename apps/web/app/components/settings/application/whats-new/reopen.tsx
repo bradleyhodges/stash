@@ -5,8 +5,10 @@ import {
     type ButtonProps,
 } from "@repo/design-system/components/button";
 import { useState } from "react";
+
 import { useWhatsNew } from "@/app/hooks/queries/useWhatsNew";
 import { RELEASE_NOTES, selectReopen } from "@/lib/releaseNotes";
+
 import { WhatsNewDialog } from "./dialog";
 
 export function WhatsNewReopen({

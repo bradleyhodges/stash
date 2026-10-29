@@ -1,6 +1,7 @@
 "use client";
 
 import { DocumentScrollArea } from "@repo/design-system/components/extend/document-scroll-area";
+
 import {
     deserializeAnnotationItems,
     serializeAnnotationItems,
@@ -311,20 +312,23 @@ export type {
 /* -------------------------------------------------------------------------- */
 /* Public types                                                               */
 /* -------------------------------------------------------------------------- */
-export type PDFEditorPageOverlayProps = {
+export interface PDFEditorPageOverlayProps {
     pageNumber: number;
     pageWidth: number;
     pageHeight: number;
     scale: number;
     rotation: number;
-};
+}
 export type PDFEditorZoomLevel =
-    number | "fit-page" | "fit-width" | "automatic";
-export type PDFEditorToast = {
+    | number
+    | "fit-page"
+    | "fit-width"
+    | "automatic";
+export interface PDFEditorToast {
     message: string;
     tone: PdfEditorNoticeTone;
-};
-export type PDFEditorHandle = {
+}
+export interface PDFEditorHandle {
     /** Current PDF bytes including annotations, form values, and pending security changes. */
     getDocumentBuffer: () => Promise<ArrayBuffer>;
     download: (fileName?: string) => Promise<void>;
@@ -342,8 +346,8 @@ export type PDFEditorHandle = {
     undo: () => void;
     redo: () => void;
     getViewportElement: () => HTMLDivElement | null;
-};
-export type PDFEditorProps = {
+}
+export interface PDFEditorProps {
     className?: string;
     /** A URL, or the PDF bytes as an ArrayBuffer, Uint8Array, Blob, or File. */
     src?: string | ArrayBuffer | Uint8Array | Blob;
@@ -391,7 +395,7 @@ export type PDFEditorProps = {
         actionId: string,
         payload: PdfEditorSelectionPayload,
     ) => void;
-};
+}
 /* -------------------------------------------------------------------------- */
 /* Constants                                                                  */
 /* -------------------------------------------------------------------------- */
@@ -434,6 +438,7 @@ function toZoomLevel(level: PDFEditorZoomLevel): ZoomMode | number {
     if (level === "fit-page") return ZoomMode.FitPage;
     if (level === "fit-width") return ZoomMode.FitWidth;
     if (level === "automatic") return ZoomMode.Automatic;
+
     return level;
 }
 function isZoomMode(value: unknown): value is ZoomMode {
@@ -459,10 +464,12 @@ function useSharedPdfEngine() {
                 if (!cancelled) setError(loadError);
             },
         );
+
         return () => {
             cancelled = true;
         };
     }, []);
+
     return { engine, error };
 }
 type EditorSource =
@@ -481,11 +488,13 @@ type EditorSource =
 let sourceCounter = 0;
 function nextSourceKey() {
     sourceCounter += 1;
+
     return `pdf-editor-source-${sourceCounter}`;
 }
 function bytesToArrayBuffer(bytes: Uint8Array) {
     const copy = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(copy).set(bytes);
+
     return copy;
 }
 function useEditorSource(
@@ -521,6 +530,7 @@ function useEditorSource(
                 name: getPdfFileName(input.fileName),
             };
         }
+
         return null;
     }, [input, sourceId]);
     const [resolved, setResolved] = React.useState<{
@@ -545,6 +555,7 @@ function useEditorSource(
                 },
             });
         });
+
         return () => {
             cancelled = true;
         };
@@ -560,6 +571,7 @@ function useEditorSource(
     );
     const source =
         resolved?.input === input ? resolved.source : immediateSource;
+
     return { source, loading: input.src instanceof Blob && !source, replace };
 }
 /* -------------------------------------------------------------------------- */
@@ -582,6 +594,7 @@ function PdfEditorViewport({
     const { provides: viewport } = useViewportCapability();
     const isGated = useIsViewportGated(documentId);
     const viewportGap = viewport?.getViewportGap() ?? 0;
+
     return (
         <ViewportElementContext.Provider value={viewportRef}>
             <PdfEditorScrollArea
@@ -606,6 +619,7 @@ function PdfEditorViewportBridge({
     React.useEffect(() => {
         viewportElementRef.current = elementRef?.current ?? null;
     });
+
     return null;
 }
 /* -------------------------------------------------------------------------- */
@@ -626,7 +640,7 @@ function SelectionMenuShell({
         <div {...menuWrapperProps}>
             <div
                 data-slot="pdf-editor-selection-menu"
-                className="bg-popover text-popover-foreground flex items-center gap-0.5 rounded-lg border p-1 shadow-lg"
+                className="flex items-center gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
                 style={{
                     position: "absolute",
                     left: 0,
@@ -699,6 +713,7 @@ async function buildSelectionPayload(
             width: 1,
             height: 1,
         };
+
         return {
             pageIndex: page.pageIndex,
             pageNumber: page.pageIndex + 1,
@@ -711,6 +726,7 @@ async function buildSelectionPayload(
             ),
         };
     });
+
     return { documentId, text, pages, ...pages[0] };
 }
 function PdfEditorTextSelectionMenu({
@@ -792,6 +808,7 @@ function PdfEditorTextSelectionMenu({
         editor.onSelectionAction?.(action.id, payload);
         if (!action.keepSelection) selectionScope.clear();
     };
+
     return (
         <SelectionMenuShell
             rect={rect}
@@ -993,7 +1010,8 @@ function PdfEditorAnnotationMenu({
         );
     }
     if (isLink) {
-        const target = (object as PdfLinkAnnoObject).target;
+        const target = object.target;
+
         return (
             <PdfAnnotationLinkActions
                 rect={rect}
@@ -1008,6 +1026,7 @@ function PdfEditorAnnotationMenu({
             />
         );
     }
+
     return (
         <PdfAnnotationCommonActions
             rect={rect}
@@ -1041,13 +1060,14 @@ function PdfEditorGroupMenu({
     if (!selected || !annotation) return null;
     const groupingAction = annotation.getGroupingAction();
     const canModify = editor.permissions.canModifyAnnotations;
+
     return (
         <SelectionMenuShell
             rect={rect}
             placement={placement}
             menuWrapperProps={menuWrapperProps}
         >
-            <span className="text-muted-foreground px-1.5 text-xs">
+            <span className="px-1.5 text-xs text-muted-foreground">
                 {context.annotations.length} selected
             </span>
             <MenuButton
@@ -1100,6 +1120,7 @@ function PdfEditorRedactionMenu({
     const editor = usePdfEditor();
     if (!selected || !redaction) return null;
     const { page, id } = context.item;
+
     return (
         <SelectionMenuShell
             rect={rect}
@@ -1174,8 +1195,9 @@ function PdfEditorPageControl({
         },
         [numPages, onPageChange],
     );
+
     return (
-        <div className="text-primary flex items-center text-sm whitespace-nowrap">
+        <div className="flex items-center text-sm whitespace-nowrap text-primary">
             <span>Page</span>
             {isEditing ? (
                 <Input
@@ -1237,6 +1259,7 @@ function PdfEditorZoomControl({
     const presets = ZOOM_PRESETS.includes(Number(current.toFixed(2)))
         ? ZOOM_PRESETS
         : [...ZOOM_PRESETS, Number(current.toFixed(2))].sort((a, b) => a - b);
+
     return (
         <div className="flex items-center gap-0.5">
             <PdfEditorToolButton
@@ -1320,6 +1343,7 @@ function PdfEditorSearchControl({
         const frame = window.requestAnimationFrame(() =>
             inputRef.current?.focus(),
         );
+
         return () => window.cancelAnimationFrame(frame);
     }, [open]);
     const scrollToResult = React.useCallback(
@@ -1352,11 +1376,13 @@ function PdfEditorSearchControl({
         const scrollProvider = scrollRef.current;
         if (!searchProvider) {
             setIsSearching(false);
+
             return;
         }
         if (!nextQuery) {
             searchProvider.stopSearch();
             setIsSearching(false);
+
             return;
         }
         setIsSearching(true);
@@ -1395,6 +1421,7 @@ function PdfEditorSearchControl({
             () => runSearch(draft),
             SEARCH_DEBOUNCE_MS,
         );
+
         return () => window.clearTimeout(timeout);
     }, [draft, runSearch]);
     const clear = () => {
@@ -1417,6 +1444,7 @@ function PdfEditorSearchControl({
           : state.total
             ? `${state.activeResultIndex + 1} / ${state.total}`
             : "No results";
+
     return (
         <Popover open={open} onOpenChange={onOpenChange}>
             <PdfEditorTooltip label="Search" shortcut="mod+F">
@@ -1468,7 +1496,7 @@ function PdfEditorSearchControl({
                         }}
                     />
                     <div className="flex items-center justify-between gap-2">
-                        <div className="text-muted-foreground min-w-0 truncate text-xs">
+                        <div className="min-w-0 truncate text-xs text-muted-foreground">
                             {resultLabel}
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
@@ -1521,15 +1549,17 @@ function PdfEditorModeSwitch({
     const options = PDF_EDITOR_MODE_OPTIONS.filter(
         (option) => option.feature === null || features[option.feature],
     );
+
     return (
         <div
             role="group"
             aria-label="Editor mode"
-            className="bg-muted flex shrink-0 items-center gap-0.5 rounded-lg p-0.5"
+            className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
         >
             {options.map((option) => {
                 const Glyph = option.glyph;
                 const active = option.id === mode;
+
                 return (
                     <Button
                         key={option.id}
@@ -1567,11 +1597,11 @@ function PanelTabStrip<T extends string>({
     label,
     disabled = false,
 }: {
-    tabs: Array<{
+    tabs: {
         id: T;
         label: string;
         glyph: PdfEditorGlyph;
-    }>;
+    }[];
     value: T | null;
     onChange: (value: T) => void;
     onClose: () => void;
@@ -1588,6 +1618,7 @@ function PanelTabStrip<T extends string>({
                 >
                     {tabs.map((tab) => {
                         const Glyph = tab.glyph;
+
                         return (
                             <PdfEditorToolButton
                                 key={tab.id}
@@ -1636,6 +1667,7 @@ function PdfEditorSignaturePersistence({
         } catch {
             // Ignore corrupt or unavailable storage.
         }
+
         return signatureCapability.onEntriesChange((entries) => {
             try {
                 window.localStorage.setItem(
@@ -1647,6 +1679,7 @@ function PdfEditorSignaturePersistence({
             }
         });
     }, [signatureCapability, storageKey]);
+
     return null;
 }
 /* -------------------------------------------------------------------------- */
@@ -1662,11 +1695,12 @@ function PdfEditorDocumentStatus({
     onUploadFile?: (file: File) => void;
 }) {
     const inputRef = React.useRef<HTMLInputElement>(null);
+
     return (
         <div
             data-slot="pdf-editor-document-status"
             data-state={state}
-            className="text-muted-foreground grid min-h-0 flex-1 place-items-center p-6 text-center text-sm"
+            className="grid min-h-0 flex-1 place-items-center p-6 text-center text-sm text-muted-foreground"
         >
             {state === "loading" ? (
                 <InlineSpinner className="size-4" />
@@ -1722,7 +1756,7 @@ const EMPTY_EDITOR_CONTEXT: React.ContextType<typeof PDFContext> = {
 /* Editor (per loaded document)                                               */
 /* -------------------------------------------------------------------------- */
 type EditorHandleImpl = PDFEditorHandle;
-type PdfEditorInnerProps = {
+interface PdfEditorInnerProps {
     documentId: string;
     document: PdfDocumentObject | null;
     documentState: "loading" | "ready" | "empty" | "error" | "password";
@@ -1762,13 +1796,13 @@ type PdfEditorInnerProps = {
         actionId: string,
         payload: PdfEditorSelectionPayload,
     ) => void;
-};
-const LEFT_PANEL_TABS: Array<{
+}
+const LEFT_PANEL_TABS: {
     id: PdfEditorLeftPanel;
     label: string;
     glyph: PdfEditorGlyph;
     feature: keyof PdfEditorFeatureFlags | null;
-}> = [
+}[] = [
     { id: "thumbnails", label: "Thumbnails", glyph: GridGlyph, feature: null },
     {
         id: "outline",
@@ -1789,12 +1823,12 @@ const LEFT_PANEL_TABS: Array<{
         feature: "pages",
     },
 ];
-const RIGHT_PANEL_TABS: Array<{
+const RIGHT_PANEL_TABS: {
     id: PdfEditorRightPanel;
     label: string;
     glyph: PdfEditorGlyph;
     feature: keyof PdfEditorFeatureFlags | null;
-}> = [
+}[] = [
     {
         id: "properties",
         label: "Properties",
@@ -1943,6 +1977,7 @@ function PdfEditorInner({
         (message: string, tone: PdfEditorNoticeTone = "info") => {
             if (onToast) {
                 onToast({ message, tone });
+
                 return;
             }
             editorToastManager.add({ title: message, type: tone });
@@ -1987,6 +2022,7 @@ function PdfEditorInner({
             });
         };
         sync();
+
         return historyScope.onHistoryChange(sync);
     }, [historyScope]);
     /* ---- callbacks: page, annotations, forms, redactions ------------------ */
@@ -2177,6 +2213,7 @@ function PdfEditorInner({
             scrollToPage={scrollToPage}
         />
     );
+
     return (
         <PdfEditorShell
             contextValue={contextValue}
@@ -2302,6 +2339,7 @@ function PdfEditorDocumentLoader({
             sourceLoading,
             engineError,
         });
+
     return (
         <TooltipProvider delay={TOOLTIP_DELAY_MS}>
             <PdfEditorSignaturePersistence storageKey={signatureStorageKey} />
@@ -2590,6 +2628,7 @@ export const PDFEditor = React.forwardRef<PDFEditorHandle, PDFEditorProps>(
                 onSelectionAction={onSelectionAction}
             />
         );
+
         return (
             <PDFContext.Provider value={EMPTY_EDITOR_CONTEXT}>
                 <PdfEditorScrollAreaResolverContext.Provider
@@ -2625,7 +2664,7 @@ type InlineRegistryIconProps = Omit<
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
 
-type PdfEditorFileMenuProps = {
+interface PdfEditorFileMenuProps {
     fileName: string;
     showUpload: boolean;
     uploadInputRef: React.RefObject<HTMLInputElement | null>;
@@ -2647,7 +2686,7 @@ type PdfEditorFileMenuProps = {
     annotationImportInputRef: React.RefObject<HTMLInputElement | null>;
     spreadMode: SpreadMode;
     spread: import("@embedpdf/plugin-spread").SpreadScope | null;
-};
+}
 function PdfEditorFileMenu({
     fileName,
     showUpload,
@@ -2836,12 +2875,13 @@ function PdfEditorFileMenu({
     );
 }
 
-type usePdfEditorPageRendererProps = {
+interface usePdfEditorPageRendererProps {
     documentId: string;
     currentZoom: number;
     renderPageOverlay:
-        ((props: PDFEditorPageOverlayProps) => React.ReactNode) | undefined;
-};
+        | ((props: PDFEditorPageOverlayProps) => React.ReactNode)
+        | undefined;
+}
 function usePdfEditorPageRenderer({
     documentId,
     currentZoom,
@@ -2967,10 +3007,11 @@ function usePdfEditorPageRenderer({
         ),
         [currentZoom, documentId, renderPageOverlay],
     );
+
     return { renderPage };
 }
 
-type usePdfEditorContextProps = {
+interface usePdfEditorContextProps {
     setDialog: React.Dispatch<
         React.SetStateAction<PdfEditorDialogRequest | null>
     >;
@@ -3007,7 +3048,7 @@ type usePdfEditorContextProps = {
     setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
     setMode: (nextMode: PdfEditorMode) => void;
     signatureFontsStylesheetUrl: string | null;
-};
+}
 function usePdfEditorContext({
     setDialog,
     setLeftPanel,
@@ -3110,10 +3151,11 @@ function usePdfEditorContext({
             setRightPanel,
         ],
     );
+
     return { toggleRightPanel, contextValue, toggleLeftPanel };
 }
 
-type usePdfEditorKeyboardProps = {
+interface usePdfEditorKeyboardProps {
     controlsDisabled: boolean;
     deactivateTools: () => void;
     annotation:
@@ -3138,7 +3180,7 @@ type usePdfEditorKeyboardProps = {
     activePage: number;
     pan: import("@embedpdf/plugin-pan").PanScope | null;
     rootRef: React.RefObject<HTMLDivElement | null>;
-};
+}
 function usePdfEditorKeyboard({
     controlsDisabled,
     deactivateTools,
@@ -3166,6 +3208,7 @@ function usePdfEditorKeyboard({
             const mod = event.metaKey || event.ctrlKey;
             if (isTypingTarget(event.target)) {
                 if (key === "Escape") (event.target as HTMLElement).blur();
+
                 return;
             }
             if (key === "Escape") {
@@ -3174,6 +3217,7 @@ function usePdfEditorKeyboard({
                 selectionScope?.clear();
                 setSearchOpen(false);
                 event.preventDefault();
+
                 return;
             }
             if (
@@ -3182,47 +3226,56 @@ function usePdfEditorKeyboard({
             ) {
                 deleteSelectedAnnotations();
                 event.preventDefault();
+
                 return;
             }
             if (mod && key.toLowerCase() === "z") {
                 if (event.shiftKey) historyScope?.redo();
                 else historyScope?.undo();
                 event.preventDefault();
+
                 return;
             }
             if (mod && key.toLowerCase() === "y") {
                 historyScope?.redo();
                 event.preventDefault();
+
                 return;
             }
             if (mod && (key === "=" || key === "+")) {
                 zoom?.zoomIn();
                 event.preventDefault();
+
                 return;
             }
             if (mod && key === "-") {
                 zoom?.zoomOut();
                 event.preventDefault();
+
                 return;
             }
             if (mod && key === "0") {
                 zoom?.requestZoom(ZoomMode.FitPage);
                 event.preventDefault();
+
                 return;
             }
             if (mod && key.toLowerCase() === "p" && features.print) {
                 setDialog({ type: "print" });
                 event.preventDefault();
+
                 return;
             }
             if (mod && key.toLowerCase() === "s" && showDownload) {
                 void downloadDocument();
                 event.preventDefault();
+
                 return;
             }
             if (mod && key.toLowerCase() === "f") {
                 setSearchOpen(true);
                 event.preventDefault();
+
                 return;
             }
             if (
@@ -3237,11 +3290,13 @@ function usePdfEditorKeyboard({
                     annotation.setSelection(ids);
                     event.preventDefault();
                 }
+
                 return;
             }
             if (!mod && !event.altKey && key.toLowerCase() === "h") {
                 pan?.togglePan();
                 event.preventDefault();
+
                 return;
             }
             if (!mod && !event.altKey && key.toLowerCase() === "v") {
@@ -3282,10 +3337,11 @@ function usePdfEditorKeyboard({
         },
         [rootRef],
     );
+
     return { handleKeyDown, handlePointerDownCapture };
 }
 
-type usePdfEditorHandleProps = {
+interface usePdfEditorHandleProps {
     controlsDisabled: boolean;
     handleRef: React.MutableRefObject<PDFEditorHandle | null>;
     downloadDocument: (name?: string) => Promise<void>;
@@ -3305,7 +3361,7 @@ type usePdfEditorHandleProps = {
     viewportElementRef: React.RefObject<HTMLDivElement | null>;
     getDocumentBuffer: () => Promise<ArrayBuffer>;
     setMode: (nextMode: PdfEditorMode) => void;
-};
+}
 function usePdfEditorHandle({
     controlsDisabled,
     handleRef,
@@ -3331,6 +3387,7 @@ function usePdfEditorHandle({
             },
             exportAnnotations: async () => {
                 if (!annotation) return [];
+
                 return annotation.exportAnnotations().toPromise();
             },
             importAnnotations: (items) => annotation?.importAnnotations(items),
@@ -3351,6 +3408,7 @@ function usePdfEditorHandle({
             redo: () => historyScope?.redo(),
             getViewportElement: () => viewportElementRef.current,
         };
+
         return () => {
             handleRef.current = null;
         };
@@ -3368,10 +3426,11 @@ function usePdfEditorHandle({
         setMode,
         viewportElementRef,
     ]);
+
     return {};
 }
 
-type usePdfEditorDocumentFilesProps = {
+interface usePdfEditorDocumentFilesProps {
     exportScope: import("@embedpdf/plugin-export").ExportScope | null;
     annotation:
         | import("@embedpdf/plugin-annotation").AnnotationScope<
@@ -3391,7 +3450,7 @@ type usePdfEditorDocumentFilesProps = {
     registry: import("@embedpdf/core").PluginRegistry | null;
     pdfDocument: PdfDocumentObject | null;
     onReplaceDocument: (buffer: ArrayBuffer, fileName: string) => void;
-};
+}
 function usePdfEditorDocumentFiles({
     exportScope,
     annotation,
@@ -3414,6 +3473,7 @@ function usePdfEditorDocumentFiles({
                 // Continue with whatever the engine currently holds.
             }
         }
+
         return exportScope.saveAsCopy().toPromise();
     }, [annotation, annotationState.hasPendingChanges, exportScope]);
     const downloadDocument = React.useCallback(
@@ -3524,6 +3584,7 @@ function usePdfEditorDocumentFiles({
         },
         [annotation, notify],
     );
+
     return {
         downloadDocument,
         getDocumentBuffer,
@@ -3533,13 +3594,14 @@ function usePdfEditorDocumentFiles({
     };
 }
 
-type usePdfEditorEventsProps = {
+interface usePdfEditorEventsProps {
     controlsDisabled: boolean;
     activePage: number;
     onActivePageChange: ((pageNumber: number) => void) | undefined;
     onAnnotationEvent: ((event: AnnotationEvent) => void) | undefined;
     onAnnotationsChange:
-        ((items: AnnotationTransferItem[]) => void) | undefined;
+        | ((items: AnnotationTransferItem[]) => void)
+        | undefined;
     onFormValuesChange: ((values: Record<string, string>) => void) | undefined;
     onRedactionsApplied: (() => void) | undefined;
     annotation:
@@ -3550,7 +3612,7 @@ type usePdfEditorEventsProps = {
     formScope: import("@embedpdf/plugin-form").FormScope | null;
     redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
     notify: (message: string, tone?: PdfEditorNoticeTone) => void;
-};
+}
 function usePdfEditorEvents({
     controlsDisabled,
     activePage,
@@ -3593,6 +3655,7 @@ function usePdfEditorEvents({
                 }, noop);
             }, 400);
         });
+
         return () => {
             if (timeout !== null) window.clearTimeout(timeout);
             unsubscribe();
@@ -3600,12 +3663,14 @@ function usePdfEditorEvents({
     }, [annotation]);
     React.useEffect(() => {
         if (!formScope) return;
+
         return formScope.onFieldValueChange(() => {
             onFormValuesChangeRef.current?.(formScope.getFormValues());
         });
     }, [formScope]);
     React.useEffect(() => {
         if (!redaction) return;
+
         return redaction.onRedactionEvent((event) => {
             if (event.type !== "commit") return;
             if (event.success) {
@@ -3619,10 +3684,11 @@ function usePdfEditorEvents({
             }
         });
     }, [notify, redaction]);
+
     return {};
 }
 
-type usePdfEditorToolModeProps = {
+interface usePdfEditorToolModeProps {
     annotation:
         | import("@embedpdf/plugin-annotation").AnnotationScope<
               import("@embedpdf/plugin-annotation").AnnotationToolMap
@@ -3646,7 +3712,7 @@ type usePdfEditorToolModeProps = {
     mode: PdfEditorMode;
     formDesignMode: boolean;
     setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
-};
+}
 function usePdfEditorToolMode({
     annotation,
     redactionState,
@@ -3750,10 +3816,11 @@ function usePdfEditorToolMode({
     React.useEffect(() => {
         if (mode !== "forms" && formDesignMode) setFormDesignMode(false);
     }, [formDesignMode, mode, setFormDesignMode]);
+
     return { setMode, deactivateTools, setActiveTool };
 }
 
-type PdfEditorModeRibbonProps = {
+interface PdfEditorModeRibbonProps {
     features: Required<PdfEditorFeatureFlags>;
     permissions: import("@embedpdf/core/react").DocumentPermissions;
     activeToolId: string | null;
@@ -3876,7 +3943,7 @@ type PdfEditorModeRibbonProps = {
     setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
     redaction: import("@embedpdf/plugin-redaction").RedactionScope | null;
     applyAllRedactions: () => void;
-};
+}
 function PdfEditorModeRibbon({
     features,
     permissions,
@@ -3943,6 +4010,7 @@ function PdfEditorModeRibbon({
         disabled: boolean,
     ) => {
         const Glyph = tool.glyph;
+
         return (
             <PdfEditorToolButton
                 key={tool.id}
@@ -4084,10 +4152,11 @@ function PdfEditorModeRibbon({
             />
         );
     }
+
     return ribbon;
 }
 
-type PdfRedactModeCommandsProps = {
+interface PdfRedactModeCommandsProps {
     selectToolButton: React.JSX.Element;
     activeType: RedactionMode | null;
     canRedact: boolean;
@@ -4097,7 +4166,7 @@ type PdfRedactModeCommandsProps = {
     applyAllRedactions: () => void;
     rightPanel: PdfEditorRightPanel | null;
     toggleRightPanel: (panel: PdfEditorRightPanel) => void;
-};
+}
 function PdfRedactModeCommands({
     selectToolButton,
     activeType,
@@ -4193,7 +4262,7 @@ function PdfRedactModeCommands({
     );
 }
 
-type PdfFormsModeCommandsProps = {
+interface PdfFormsModeCommandsProps {
     selectToolButton: React.JSX.Element;
     formDesignMode: boolean;
     setFormDesignMode: React.Dispatch<React.SetStateAction<boolean>>;
@@ -4211,7 +4280,7 @@ type PdfFormsModeCommandsProps = {
     deleteSelectedAnnotations: () => void;
     rightPanel: PdfEditorRightPanel | null;
     toggleRightPanel: (panel: PdfEditorRightPanel) => void;
-};
+}
 function PdfFormsModeCommands({
     selectToolButton,
     formDesignMode,
@@ -4230,7 +4299,7 @@ function PdfFormsModeCommands({
             <div
                 role="group"
                 aria-label="Form mode"
-                className="bg-muted flex shrink-0 items-center gap-0.5 rounded-lg p-0.5"
+                className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
             >
                 <Button
                     type="button"
@@ -4290,7 +4359,7 @@ function PdfFormsModeCommands({
     );
 }
 
-type PdfAnnotateModeCommandsProps = {
+interface PdfAnnotateModeCommandsProps {
     selectToolButton: React.JSX.Element;
     renderToolButton: (
         tool: {
@@ -4390,7 +4459,7 @@ type PdfAnnotateModeCommandsProps = {
     > | null;
     selectedAnnotations: import("@embedpdf/plugin-annotation").TrackedAnnotation<PdfAnnotationObject>[];
     deleteSelectedAnnotations: () => void;
-};
+}
 function PdfAnnotateModeCommands({
     selectToolButton,
     renderToolButton,
@@ -4474,7 +4543,7 @@ function PdfAnnotateModeCommands({
     );
 }
 
-type PdfViewModeCommandsProps = {
+interface PdfViewModeCommandsProps {
     selectToolButton: React.JSX.Element;
     isPanning: boolean;
     pan: import("@embedpdf/plugin-pan").PanScope | null;
@@ -4492,7 +4561,7 @@ type PdfViewModeCommandsProps = {
         import("@embedpdf/plugin-scroll").ScrollCapability
     > | null;
     documentId: string;
-};
+}
 function PdfViewModeCommands({
     selectToolButton,
     isPanning,
@@ -4552,7 +4621,7 @@ function PdfViewModeCommands({
                     className="w-33"
                     aria-label="Page layout"
                 >
-                    <BookOpenGlyph className="text-muted-foreground size-4" />
+                    <BookOpenGlyph className="size-4 text-muted-foreground" />
                     <SelectValue placeholder="Layout" />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -4598,14 +4667,14 @@ function PdfViewModeCommands({
     );
 }
 
-type PdfEditorPluginDialogsProps = {
+interface PdfEditorPluginDialogsProps {
     features: Required<PdfEditorFeatureFlags>;
     documentId: string;
     dialog: PdfEditorDialogRequest | null;
     setDialog: React.Dispatch<
         React.SetStateAction<PdfEditorDialogRequest | null>
     >;
-};
+}
 function PdfEditorPluginDialogs({
     features,
     documentId,
@@ -4681,7 +4750,7 @@ function PdfEditorPluginDialogs({
     );
 }
 
-type EditorDocumentWorkspaceProps = {
+interface EditorDocumentWorkspaceProps {
     leftInline: boolean;
     rightInline: boolean;
     leftPanel: PdfEditorLeftPanel | null;
@@ -4711,7 +4780,7 @@ type EditorDocumentWorkspaceProps = {
     documentId: string;
     viewportElementRef: React.RefObject<HTMLDivElement | null>;
     renderPage: (page: PageLayout) => React.JSX.Element;
-};
+}
 function EditorDocumentWorkspace({
     leftInline,
     rightInline,
@@ -4801,7 +4870,7 @@ function EditorDocumentWorkspace({
     );
 }
 
-type PdfEditorToolbarProps = {
+interface PdfEditorToolbarProps {
     controlsDisabled: boolean;
     compactToolbar: boolean;
     leftPanel: PdfEditorLeftPanel | null;
@@ -4845,7 +4914,7 @@ type PdfEditorToolbarProps = {
     mode: PdfEditorMode;
     setMode: (nextMode: PdfEditorMode) => void;
     ribbon: React.JSX.Element;
-};
+}
 function PdfEditorToolbar({
     controlsDisabled,
     compactToolbar,
@@ -4890,7 +4959,7 @@ function PdfEditorToolbar({
                 <div
                     data-slot="pdf-editor-toolbar"
                     className={cn(
-                        "bg-background flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2",
+                        "flex min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background px-3 py-2",
                         compactToolbar && "gap-0 px-0 py-0",
                     )}
                 >
@@ -5037,7 +5106,7 @@ function PdfEditorToolbar({
                 </div>
                 <div
                     data-slot="pdf-editor-ribbon"
-                    className="bg-muted/30 flex min-h-10 items-center gap-1 border-b px-3 py-1.5"
+                    className="flex min-h-10 items-center gap-1 border-b bg-muted/30 px-3 py-1.5"
                 >
                     <PdfEditorModeSwitch
                         mode={mode}
@@ -5062,7 +5131,7 @@ function PdfEditorToolbar({
     );
 }
 
-type PdfEditorShellProps = {
+interface PdfEditorShellProps {
     contextValue: PdfEditorContextValue;
     editorToastManager: {
         add(
@@ -5166,7 +5235,7 @@ type PdfEditorShellProps = {
     viewportElementRef: React.RefObject<HTMLDivElement | null>;
     renderPage: (page: PageLayout) => React.JSX.Element;
     dialog: PdfEditorDialogRequest | null;
-};
+}
 function PdfEditorShell({
     contextValue,
     editorToastManager,
@@ -5247,7 +5316,7 @@ function PdfEditorShell({
                         fullscreenState.isFullscreen ? "" : undefined
                     }
                     className={cn(
-                        "bg-background flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden",
+                        "flex h-full max-h-full min-h-0 w-full flex-col overflow-hidden bg-background",
                         className,
                         // The fullscreen plugin auto-mounts a wrapper around the EmbedPDF
                         // tree; when that wrapper is fullscreen, fill it instead of the
@@ -5335,7 +5404,7 @@ function PdfEditorShell({
 
                         <div
                             ref={shellRef}
-                            className="bg-muted/30 relative flex min-h-0 flex-1 overflow-hidden"
+                            className="relative flex min-h-0 flex-1 overflow-hidden bg-muted/30"
                         >
                             <EditorDocumentWorkspace
                                 leftInline={leftInline}
@@ -5371,7 +5440,7 @@ function PdfEditorShell({
     );
 }
 
-type usePdfEditorActiveToolColorProps = {
+interface usePdfEditorActiveToolColorProps {
     activeTool:
         | (import("@embedpdf/plugin-annotation").AnnotationToolRecord & {
               id: string;
@@ -5448,7 +5517,7 @@ type usePdfEditorActiveToolColorProps = {
           })
         | null
         | undefined;
-};
+}
 function usePdfEditorActiveToolColor({
     activeTool,
 }: usePdfEditorActiveToolColorProps) {
@@ -5460,6 +5529,7 @@ function usePdfEditorActiveToolColor({
         if ("fontColor" in defaults) return "fontColor";
         if ("strokeColor" in defaults) return "strokeColor";
         if ("color" in defaults) return "color";
+
         return null;
     }, [activeTool]);
     const activeToolColor =
@@ -5470,10 +5540,11 @@ function usePdfEditorActiveToolColor({
                   ] ?? "#111827",
               )
             : null;
+
     return { activeToolColorKey, activeToolColor };
 }
 
-type usePdfEditorAnnotationActionsProps = {
+interface usePdfEditorAnnotationActionsProps {
     annotation:
         | import("@embedpdf/plugin-annotation").AnnotationScope<
               import("@embedpdf/plugin-annotation").AnnotationToolMap
@@ -5485,7 +5556,7 @@ type usePdfEditorAnnotationActionsProps = {
     setDialog: React.Dispatch<
         React.SetStateAction<PdfEditorDialogRequest | null>
     >;
-};
+}
 function usePdfEditorAnnotationActions({
     annotation,
     selectedAnnotations,
@@ -5519,12 +5590,13 @@ function usePdfEditorAnnotationActions({
             },
         });
     }, [redaction, redactionState.pendingCount, setDialog]);
+
     return { deleteSelectedAnnotations, applyAllRedactions };
 }
 
-type usePdfEditorNavigationProps = {
+interface usePdfEditorNavigationProps {
     scroll: import("@embedpdf/plugin-scroll").ScrollScope | null;
-};
+}
 function usePdfEditorNavigation({ scroll }: usePdfEditorNavigationProps) {
     const scrollToPage = React.useCallback(
         (
@@ -5563,10 +5635,11 @@ function usePdfEditorNavigation({ scroll }: usePdfEditorNavigationProps) {
         },
         [scroll],
     );
+
     return { scrollToPage, scrollToAnnotation };
 }
 
-type usePdfEditorSourceDocumentProps = {
+interface usePdfEditorSourceDocumentProps {
     onDocumentLoadSuccess:
         | ((info: {
               numPages: number;
@@ -5579,7 +5652,7 @@ type usePdfEditorSourceDocumentProps = {
         import("@embedpdf/plugin-document-manager").DocumentManagerCapability
     > | null;
     source: EditorSource | null;
-};
+}
 function usePdfEditorSourceDocument({
     onDocumentLoadSuccess,
     onDocumentLoadError,
@@ -5664,6 +5737,7 @@ function usePdfEditorSourceDocument({
                             documentManager.setActiveDocument(
                                 response.documentId,
                             );
+
                             return;
                         }
                         fail(
@@ -5678,8 +5752,10 @@ function usePdfEditorSourceDocument({
                     failure?.reason?.message ?? "The PDF could not be loaded.",
                 ),
         );
+
         return session.dispose;
     }, [documentManager, source]);
+
     return {
         requestedDocument,
         loadError,
@@ -5753,7 +5829,7 @@ function PdfEditorLeftPanelContent({
     }
 }
 
-type usePdfEditorDocumentScopesProps = {
+interface usePdfEditorDocumentScopesProps {
     annotationState: import("@embedpdf/plugin-annotation").AnnotationDocumentState;
     annotationCapability: Readonly<
         import("@embedpdf/plugin-annotation").AnnotationCapability<
@@ -5770,7 +5846,7 @@ type usePdfEditorDocumentScopesProps = {
     selectionCapability: Readonly<
         import("@embedpdf/plugin-selection").SelectionCapability
     > | null;
-};
+}
 function usePdfEditorDocumentScopes({
     annotationState,
     annotationCapability,
@@ -5803,6 +5879,7 @@ function usePdfEditorDocumentScopes({
         () => selectionCapability?.forDocument(documentId) ?? null,
         [documentId, selectionCapability],
     );
+
     return {
         formScope,
         selectionScope,
@@ -5813,9 +5890,9 @@ function usePdfEditorDocumentScopes({
     };
 }
 
-type usePdfEditorDocumentCapabilitiesProps = {
+interface usePdfEditorDocumentCapabilitiesProps {
     documentId: string;
-};
+}
 function usePdfEditorDocumentCapabilities({
     documentId,
 }: usePdfEditorDocumentCapabilitiesProps) {
@@ -5839,6 +5916,7 @@ function usePdfEditorDocumentCapabilities({
     const { provides: print } = usePrint(documentId);
     const { provides: formCapability } = useFormCapability();
     const { provides: selectionCapability } = useSelectionCapability();
+
     return {
         registry,
         scroll,
@@ -5869,7 +5947,7 @@ function usePdfEditorDocumentCapabilities({
     };
 }
 
-type resolvePdfEditorLoadedDocumentProps = {
+interface resolvePdfEditorLoadedDocumentProps {
     requestedDocument: { sourceKey: string; documentId: string } | null;
     source: EditorSource | null;
     activeDocumentId: string | null;
@@ -5877,7 +5955,7 @@ type resolvePdfEditorLoadedDocumentProps = {
     activeDocument: import("@embedpdf/core").DocumentState | null;
     sourceLoading: boolean;
     engineError: string | undefined;
-};
+}
 function resolvePdfEditorLoadedDocument({
     requestedDocument,
     source,
@@ -5915,10 +5993,11 @@ function resolvePdfEditorLoadedDocument({
             : !source && !sourceLoading
               ? "empty"
               : "loading";
+
     return { document, passwordRequired, status, currentError };
 }
 
-type PdfAnnotationLinkActionsProps = {
+interface PdfAnnotationLinkActionsProps {
     rect: import("@embedpdf/models").Rect;
     placement: AnnotationSelectionMenuProps["placement"];
     menuWrapperProps: AnnotationSelectionMenuProps["menuWrapperProps"];
@@ -5928,7 +6007,7 @@ type PdfAnnotationLinkActionsProps = {
     editor: PdfEditorContextValue;
     canDelete: boolean;
     remove: () => void;
-};
+}
 function PdfAnnotationLinkActions({
     rect,
     placement,
@@ -5981,7 +6060,7 @@ function PdfAnnotationLinkActions({
     );
 }
 
-type PdfAnnotationCommonActionsProps = {
+interface PdfAnnotationCommonActionsProps {
     rect: import("@embedpdf/models").Rect;
     placement: AnnotationSelectionMenuProps["placement"];
     menuWrapperProps: AnnotationSelectionMenuProps["menuWrapperProps"];
@@ -5995,7 +6074,7 @@ type PdfAnnotationCommonActionsProps = {
     id: string;
     canDelete: boolean;
     remove: () => void;
-};
+}
 function PdfAnnotationCommonActions({
     rect,
     placement,

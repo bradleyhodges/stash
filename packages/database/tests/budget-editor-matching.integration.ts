@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+
 import { budgetPlanCommandSchema } from "../budget/schemas";
 import { writeBudgetPlanInTransaction } from "../budget/write";
 import {
@@ -68,6 +69,7 @@ async function main() {
                         "fixtures use the database's real connection ULID default",
                     );
                     await sql`insert into stash.redbark_account(id,remote_id,"user",user_redbark_id,name,currency) values(${acc},${`fixture-account-${owner}`},${owner},${created.id},'Fixture account','aud')`;
+
                     return created.id;
                 };
                 const connection = await createConnection(user, account),
@@ -80,6 +82,7 @@ async function main() {
                     const [r] = await sql<
                         { revision: string }[]
                     >`select revision::text from stash.budget_editor_state where "user"=${user}`;
+
                     return r?.revision ?? "initial";
                 };
                 const run = (command: object) =>

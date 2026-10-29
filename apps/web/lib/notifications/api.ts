@@ -8,6 +8,7 @@ import {
 } from "@repo/notifications/store";
 import { applicationLogger } from "@repo/observability/server";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import {
     readWealthJson,
@@ -16,6 +17,7 @@ import {
     WealthAccessError,
 } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
+
 import {
     privateNotificationCommand,
     publicAdminSettings,
@@ -40,6 +42,7 @@ export function notificationFailure(error: unknown) {
             { status: error.status, headers: privateHeaders },
         );
     reportWealthFailure("notifications", error);
+
     return NextResponse.json(
         { error: "Notification settings are temporarily unavailable" },
         { status: 503, headers: privateHeaders },
@@ -55,6 +58,7 @@ export function notificationRoute(admin: boolean) {
                 );
                 if (!Number.isInteger(page) || page < 1 || page > 10000)
                     throw new NotificationError("Choose a valid page");
+
                 return NextResponse.json(
                     admin
                         ? publicAdminSettings(await readAdminSettings(id, page))
@@ -108,6 +112,7 @@ export function notificationRoute(admin: boolean) {
                         privateNotificationCommand(input.data),
                     );
                 }
+
                 return NextResponse.json(
                     { success: true },
                     { headers: privateHeaders },

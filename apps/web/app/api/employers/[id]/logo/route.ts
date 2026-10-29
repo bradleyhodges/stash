@@ -4,6 +4,7 @@ import {
     IdentifierError,
 } from "@repo/database/records/identifiers";
 import { captureSentryException } from "@repo/observability/error";
+
 import { employerLogo } from "@/lib/income/employer-logo";
 import { merchantLogoResponse } from "@/lib/merchantLogoResponse";
 
@@ -24,6 +25,7 @@ export async function GET(
             fromPublicId("employer", (await context.params).id),
         );
         if (!logo) return new Response(null, { status: 404, headers });
+
         return await merchantLogoResponse(request, logo.merchantId, {
             userId: async () => user,
             // employerLogo already verified the caller's employment and employer ownership.
@@ -36,6 +38,7 @@ export async function GET(
         captureSentryException(new Error("Employer logo unavailable"), {
             tags: { feature: "employer.logo" },
         });
+
         return new Response(null, { status: 503, headers });
     }
 }

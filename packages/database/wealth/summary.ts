@@ -101,6 +101,7 @@ export function calculateWealthSummary(
                 .filter((c) => c !== "AUD"),
         ),
     ].sort();
+
     return {
         assets: decimalNumber(assets),
         liabilities: decimalNumber(liabilities),

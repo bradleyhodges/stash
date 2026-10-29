@@ -21,6 +21,7 @@ import {
     useContext,
     useRef,
 } from "react";
+
 import { Tabs } from "../shared/view-tabs";
 import { FormCurrency } from "./currency-context";
 import motionStyles from "./form-motion.module.css";
@@ -78,7 +79,7 @@ function EntryDialogBody({
             {error && (
                 <p
                     role="alert"
-                    className={`${motionStyles.reveal} text-destructive text-sm`}
+                    className={`${motionStyles.reveal} text-sm text-destructive`}
                 >
                     {error}
                 </p>
@@ -133,7 +134,10 @@ export function EntryDialog({
     /** Let an in-progress interaction, such as sorting, consume Escape first. */
     escapeDismissDisabled?: boolean;
     buttonStyle?:
-        "primary" | "secondary" | "destructive" | "secondary-destructive";
+        | "primary"
+        | "secondary"
+        | "destructive"
+        | "secondary-destructive";
     onSubmit: (form: FormData, requestId: string) => Promise<unknown>;
     onOpen?: () => void;
     /** Covers controlled state that is not represented by a form control. */
@@ -202,6 +206,7 @@ export function EntryDialog({
                 onOpenChange={(next, details) => {
                     if (saving.current) {
                         details.cancel();
+
                         return;
                     }
                     if (
@@ -211,16 +216,19 @@ export function EntryDialog({
                     ) {
                         details.cancel();
                         details.allowPropagation();
+
                         return;
                     }
                     if (next && !open) {
                         route.open();
                         begin();
+
                         return;
                     }
                     if (!next) {
                         details.cancel();
                         requestClose();
+
                         return;
                     }
                     setOpen(next);
@@ -246,6 +254,7 @@ export function EntryDialog({
                     initialFocus={(interaction) => {
                         // Preserve Base UI's touch behaviour: do not open the virtual keyboard.
                         if (interaction === "touch") return true;
+
                         return (
                             Array.from(
                                 popup.current?.querySelectorAll<HTMLElement>(
@@ -266,7 +275,7 @@ export function EntryDialog({
                         dialogClassName,
                     )}
                 >
-                    <DialogHeader className="border-kumo-line shrink-0 border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+                    <DialogHeader className="shrink-0 border-b border-kumo-line px-5 py-5 pr-12 sm:px-6 sm:pr-12">
                         <DialogTitle className="text-[16px] font-semibold">
                             {title}
                         </DialogTitle>
@@ -302,7 +311,7 @@ export function EntryDialog({
                             dialogBody
                         )}
 
-                        <DialogFooter className="border-kumo-line bg-kumo-tint/30 shrink-0 flex-row justify-end border-t px-5 py-4 sm:px-6">
+                        <DialogFooter className="shrink-0 flex-row justify-end border-t border-kumo-line bg-kumo-tint/30 px-5 py-4 sm:px-6">
                             <Button
                                 ref={feedback.button}
                                 type="button"
@@ -326,7 +335,7 @@ export function EntryDialog({
                             >
                                 {pending ? (
                                     <>
-                                        <Spinner className="text-kumo-subtle size-3" />
+                                        <Spinner className="size-3 text-kumo-subtle" />
                                         <span>Saving…</span>
                                     </>
                                 ) : (

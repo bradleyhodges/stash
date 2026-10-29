@@ -1,6 +1,6 @@
 import { setContext, setTag, setUser } from "@sentry/nextjs";
 
-export type SentryUserContext = {
+export interface SentryUserContext {
     id?: string | null;
     email?: string | null;
     name?: string | null;
@@ -8,7 +8,7 @@ export type SentryUserContext = {
     organisationId?: string | number | null;
     isEmployee?: boolean | null;
     employeeApNumber?: string | number | null;
-};
+}
 
 const asString = (value: string | number | null | undefined) =>
     value === null || value === undefined ? undefined : String(value);
@@ -20,6 +20,7 @@ export const setSentryUserContext = (user: SentryUserContext | null) => {
         setTag("user.kind", "anonymous");
         setTag("customer.id", "none");
         setContext("customer", null);
+
         return;
     }
 

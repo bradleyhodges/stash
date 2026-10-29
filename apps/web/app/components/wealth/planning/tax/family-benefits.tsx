@@ -1,5 +1,6 @@
 import { FAMILY_BENEFITS_SOURCES } from "@/lib/finance/family-benefits";
 import { money } from "@/lib/wealth/format";
+
 import { FormGrid } from "../../forms/form-layout";
 import { Notice } from "../../shared/notice";
 import {
@@ -16,6 +17,7 @@ import type { FamilyBenefitsState } from "./use-family-benefits";
 
 export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
     const { household, update, estimate } = state;
+
     return (
         <Section>
             <SectionHeader>
@@ -29,7 +31,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                 />
                 {state.enabled && (
                     <>
-                        <p className="text-kumo-subtle text-sm">
+                        <p className="text-sm text-kumo-subtle">
                             Uses your salary and tax scenario above for{" "}
                             {state.input.year}. Relationship status follows the
                             Medicare household setting. Child eligibility and
@@ -190,7 +192,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                         </div>
                                     ))}
                                 </dl>
-                                <p className="text-kumo-subtle text-sm">
+                                <p className="text-sm text-kumo-subtle">
                                     These payments are separate from salary
                                     take-home and super. Supplements are paid
                                     after reconciliation, rather than with each
@@ -199,7 +201,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                 {estimate.children.map((child, index) => (
                                     <p
                                         key={child.id}
-                                        className="text-kumo-subtle text-sm"
+                                        className="text-sm text-kumo-subtle"
                                     >
                                         Child {index + 1}: {child.sharePercent}%
                                         FTB share.
@@ -215,7 +217,7 @@ export function TaxFamilyBenefits({ state }: { state: FamilyBenefitsState }) {
                                     ].map((text) => (
                                         <p
                                             key={text}
-                                            className="text-kumo-subtle text-sm"
+                                            className="text-sm text-kumo-subtle"
                                         >
                                             {text}
                                         </p>

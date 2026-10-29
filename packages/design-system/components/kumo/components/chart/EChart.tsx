@@ -11,11 +11,12 @@ import {
     useRef,
     useState,
 } from "react";
+
 import { cn } from "../../utils/cn";
 import { CHART_DARK_COLORS, CHART_LIGHT_COLORS } from "./Color";
 
 /** Parameters passed to mouse event handlers on chart elements */
-type EChartsMouseEventParams = {
+interface EChartsMouseEventParams {
     /** The type of component that triggered the event (e.g. "series", "markPoint") */
     componentType: string;
     /** Series type (e.g. "line", "bar") — present when componentType is "series" */
@@ -36,7 +37,7 @@ type EChartsMouseEventParams = {
     value?: number | unknown[];
     /** Resolved color of the series or data item */
     color?: string;
-};
+}
 
 type EChartsEventParams = Record<string, unknown>;
 
@@ -120,13 +121,13 @@ export interface ChartEvents {
     brushselected: (params: EChartsEventParams) => void;
     /** Fired when the user finishes drawing a brush selection */
     brushend: (params: {
-        areas: Array<{
+        areas: {
             /** Coordinate range covered by the brush — interpretation depends on axis type */
             coordRange: unknown;
             brushType?: string;
             panelId?: string;
             range?: unknown;
-        }>;
+        }[];
     }) => void;
 }
 
@@ -160,6 +161,7 @@ export interface ChartProps {
 
 const transformTooltip = (tooltipObj: SafeTooltipOption) => {
     const { dangerousHtmlFormatter, ...restOfTooltip } = tooltipObj;
+
     return {
         ...restOfTooltip,
         formatter: dangerousHtmlFormatter,
@@ -225,9 +227,7 @@ export const Chart = Object.assign(
         const wrappersRef = useRef<Record<string, (params: unknown) => void>>(
             {},
         );
-        useImperativeHandle(ref, () => chartInstance as echarts.ECharts, [
-            chartInstance,
-        ]);
+        useImperativeHandle(ref, () => chartInstance!, [chartInstance]);
 
         // Init and cleanup
         useEffect(() => {
@@ -319,6 +319,7 @@ export const Chart = Object.assign(
             const ro = new ResizeObserver(() => {
                 if (isInitial) {
                     isInitial = false;
+
                     return; // Skip the first resize to let the animation play
                 }
                 chart.resize();

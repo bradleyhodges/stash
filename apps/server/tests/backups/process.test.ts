@@ -55,45 +55,40 @@ test("failed processes discard partial dump and return safe diagnostic codes", a
     await assert.rejects(stat(output), { code: "ENOENT" });
 });
 
-test(
-    "process timeout and caller cancellation stop work and remove partial files",
-    {
-        timeout: 10000,
-    },
-    async (t) => {
-        const output = await fixture(t);
-        const args = [
-            "-e",
-            'process.stdout.write("partial");setTimeout(()=>process.exit(0),5000);',
-        ];
-        await assert.rejects(
-            runBackupProcess({
-                executable: process.execPath,
-                args,
-                env: {},
-                output,
-                timeoutMs: 75,
-            }),
-            (error: unknown) =>
-                error instanceof BackupProcessError && error.code === "timeout",
-        );
-        await assert.rejects(stat(output), { code: "ENOENT" });
-        await assert.rejects(
-            runBackupProcess({
-                executable: process.execPath,
-                args,
-                env: {},
-                output,
-                timeoutMs: 5000,
-                signal: AbortSignal.timeout(75),
-            }),
-            (error: unknown) =>
-                error instanceof BackupProcessError &&
-                error.code === "cancelled",
-        );
-        await assert.rejects(stat(output), { code: "ENOENT" });
-    },
-);
+test("process timeout and caller cancellation stop work and remove partial files", {
+    timeout: 10000,
+}, async (t) => {
+    const output = await fixture(t);
+    const args = [
+        "-e",
+        'process.stdout.write("partial");setTimeout(()=>process.exit(0),5000);',
+    ];
+    await assert.rejects(
+        runBackupProcess({
+            executable: process.execPath,
+            args,
+            env: {},
+            output,
+            timeoutMs: 75,
+        }),
+        (error: unknown) =>
+            error instanceof BackupProcessError && error.code === "timeout",
+    );
+    await assert.rejects(stat(output), { code: "ENOENT" });
+    await assert.rejects(
+        runBackupProcess({
+            executable: process.execPath,
+            args,
+            env: {},
+            output,
+            timeoutMs: 5000,
+            signal: AbortSignal.timeout(75),
+        }),
+        (error: unknown) =>
+            error instanceof BackupProcessError && error.code === "cancelled",
+    );
+    await assert.rejects(stat(output), { code: "ENOENT" });
+});
 
 test("missing tools and an existing output are safe failures", async (t) => {
     const output = await fixture(t);

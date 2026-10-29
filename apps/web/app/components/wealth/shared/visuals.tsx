@@ -44,7 +44,7 @@ export function ProgressTrack({
         <Progress
             value={bounded}
             className={cn(
-                "bg-kumo-tint h-2 overflow-hidden rounded-full **:data-[slot='progress-indicator']:rounded-full **:data-[slot='progress-indicator']:bg-(--indicator-fill) **:data-[slot='progress-track']:bg-(--track-fill)",
+                "h-2 overflow-hidden rounded-full bg-kumo-tint **:data-[slot='progress-indicator']:rounded-full **:data-[slot='progress-indicator']:bg-(--indicator-fill) **:data-[slot='progress-track']:bg-(--track-fill)",
                 className,
             )}
             style={

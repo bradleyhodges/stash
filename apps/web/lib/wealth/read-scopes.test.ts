@@ -182,6 +182,7 @@ async function fixture(failedTable?: string) {
         failedTable,
     );
     mocks.client.mockResolvedValue(db);
+
     return calls;
 }
 

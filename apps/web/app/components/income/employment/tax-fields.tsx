@@ -2,7 +2,9 @@
 
 import { Separator } from "@repo/design-system/components/separator";
 import { useId, useState } from "react";
+
 import type { Employment, PayFrequency } from "@/lib/income/types";
+
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { FormGrid } from "../../wealth/forms/form-layout";
 import { MoneyField, NumberField } from "../../wealth/forms/number-field";
@@ -99,7 +101,7 @@ export function TaxFields({ employment }: { employment?: Employment }) {
                                 setFrequency(value as PayFrequency)
                             }
                             required
-                            className="text-muted-foreground hover:text-foreground w-fit rounded-s-none shadow-none"
+                            className="w-fit rounded-s-none text-muted-foreground shadow-none hover:text-foreground"
                         />
                     </MoneyField>
                 )}

@@ -31,5 +31,6 @@ export function sanitizeJobResult(result: JobResult): JobCompletion {
         result.errorCode === "work_failed"
             ? result.errorCode
             : undefined;
+
     return { status, counts, ...(errorCode ? { errorCode } : {}) };
 }

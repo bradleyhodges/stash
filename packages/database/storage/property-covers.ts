@@ -1,4 +1,5 @@
 import "server-only";
+
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
@@ -14,6 +15,7 @@ export function createPropertyStorage(root: string) {
     const pathFor = (key: string) => {
         if (!validKey.test(key))
             throw new Error("property_storage_key_invalid");
+
         return resolve(base, key);
     };
     async function safeDirectory(path: string, create = false) {
@@ -23,6 +25,7 @@ export function createPropertyStorage(root: string) {
         if (!info.isDirectory() || info.isSymbolicLink())
             throw new Error("property_storage_directory_invalid");
     }
+
     return {
         async read(key: string): Promise<Buffer> {
             const path = pathFor(key);
@@ -35,6 +38,7 @@ export function createPropertyStorage(root: string) {
                 const info = await file.stat();
                 if (!info.isFile() || info.size > maximumBytes)
                     throw new Error("property_storage_object_invalid");
+
                 return await file.readFile();
             } finally {
                 await file.close();

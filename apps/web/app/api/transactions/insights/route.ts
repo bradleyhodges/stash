@@ -6,6 +6,7 @@ import {
 import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { readCashFlow } from "@repo/database/transactions/insights";
 import { type NextRequest, NextResponse } from "next/server";
+
 import { cashFlowFilters } from "@/lib/transactions/schemas";
 import { WealthAccessError } from "@/lib/wealth/security";
 import { reportWealthFailure, requireWealthUser } from "@/lib/wealth/server";
@@ -25,6 +26,7 @@ export async function GET(request: NextRequest) {
                 },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             publicCashFlow(
                 await readCashFlow(
@@ -42,6 +44,7 @@ export async function GET(request: NextRequest) {
                 { status: error.status, headers },
             );
         reportWealthFailure("cash_flow_request", error);
+
         return NextResponse.json(
             {
                 error: "Cash flow is temporarily unavailable. Please try again.",

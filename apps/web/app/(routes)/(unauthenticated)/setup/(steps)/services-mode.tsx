@@ -7,6 +7,7 @@ import { IconSettings, IconSparkles2Filled } from "@tabler/icons-react";
 import Image from "next/image";
 import { useEffect } from "react";
 import { useFormContext } from "react-hook-form";
+
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 import type { FormSchema } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
@@ -18,6 +19,7 @@ export const ServicesModeStep = () => {
 
     useEffect(() => {
         setNextButtonDisabled(true);
+
         return () => setNextButtonDisabled(false);
     }, [setNextButtonDisabled]);
 
@@ -40,14 +42,14 @@ export const ServicesModeStep = () => {
                 <div className="w-full px-6">
                     <button
                         type="button"
-                        className="group transiton-all border-primary bg-primary/5 relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 px-4.5 py-4 text-left [box-shadow:0_0_25px_5px_rgba(17,77,247,0.1)] duration-200 outline-none hover:scale-101 hover:bg-white hover:[box-shadow:0_0_25px_15px_rgba(17,77,247,0.1)]"
+                        className="group transiton-all relative flex w-full cursor-pointer! flex-row items-start gap-4 rounded-xl border-2 border-primary bg-primary/5 px-4.5 py-4 text-left [box-shadow:0_0_25px_5px_rgba(17,77,247,0.1)] duration-200 outline-none hover:scale-101 hover:bg-white hover:[box-shadow:0_0_25px_15px_rgba(17,77,247,0.1)]"
                         onClick={() => {
                             setValue("servicesMode", "stash-pro");
                             setCurrentStep(97);
                             setPreviousStep(6);
                         }}
                     >
-                        <div className="border-primary-300/30 group-hover:border-primary group-hover:bg-primary relative flex size-13 shrink-0 flex-row items-center justify-center rounded-lg border bg-white/40 transition-all duration-200">
+                        <div className="relative flex size-13 shrink-0 flex-row items-center justify-center rounded-lg border border-primary-300/30 bg-white/40 transition-all duration-200 group-hover:border-primary group-hover:bg-primary">
                             <Image
                                 src={StashIconColour}
                                 alt="Stash icon"
@@ -67,7 +69,7 @@ export const ServicesModeStep = () => {
                         <div className="flex flex-col gap-0.5">
                             <div className="flex flex-row items-center gap-1 text-[16px] leading-none font-bold text-black">
                                 <span>Stash Pro</span>
-                                <Badge className="bg-primary/10 text-primary text-[11px] font-semibold">
+                                <Badge className="bg-primary/10 text-[11px] font-semibold text-primary">
                                     <IconSparkles2Filled />
                                     Recommended
                                 </Badge>

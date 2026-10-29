@@ -3,6 +3,7 @@ import {
     nativeTableFixture,
 } from "@repo/database/tests/native-table-fixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { filterAccounts } from "./account-view";
 
 vi.mock("server-only", () => ({}));

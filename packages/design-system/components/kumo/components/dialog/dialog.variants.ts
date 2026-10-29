@@ -59,7 +59,7 @@ export function dialogVariants({
 }: KumoDialogVariantsProps = {}) {
     return cn(
         // Base styles
-        "fixed top-1/2 left-1/2 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl bg-kumo-base text-kumo-default shadow-m ring ring-kumo-line duration-150 data-ending-style:scale-90 data-starting-style:scale-90 data-ending-style:opacity-0 data-starting-style:opacity-0 sm:w-auto sm:max-w-[calc(100vw-3rem)]",
+        "bg-kumo-base text-kumo-default shadow-m ring-kumo-line fixed top-1/2 left-1/2 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl ring duration-150 data-ending-style:scale-90 data-ending-style:opacity-0 data-starting-style:scale-90 data-starting-style:opacity-0 sm:w-auto sm:max-w-[calc(100vw-3rem)]",
         // Apply size from KUMO_DIALOG_VARIANTS
         resolveVariant(
             KUMO_DIALOG_VARIANTS.size,

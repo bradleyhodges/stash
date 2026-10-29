@@ -1,4 +1,5 @@
 import "server-only";
+
 import { getSession } from "@repo/auth";
 import { getDatabase } from "@repo/database/drizzle/client";
 import { queryOne, sql } from "@repo/database/drizzle/query";
@@ -16,6 +17,7 @@ import { writeWealth } from "@repo/database/wealth/write";
 import { captureSentryException } from "@repo/observability/error";
 import { safeErrorDetails } from "@repo/observability/log-record";
 import { applicationLogger } from "@repo/observability/server";
+
 import { wealthStateSchema } from "./schemas";
 import { WealthAccessError } from "./security";
 import type { WealthCommand, WealthResult, WealthState } from "./types";
@@ -44,6 +46,7 @@ export async function requireWealthUser(): Promise<string> {
     }
     if (!data)
         throw new WealthAccessError("Sign in to access your finances", 401);
+
     return data.id;
 }
 
@@ -111,6 +114,7 @@ export async function readWealthState(
             503,
         );
     }
+
     return parsed.data;
 }
 

@@ -59,6 +59,7 @@ export const rotateHexForDarkMode = (hex: string, factor = 0.3) => {
         if (t < 1 / 6) return p + (q - p) * 6 * t;
         if (t < 1 / 2) return q;
         if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+
         return p;
     };
 
@@ -68,6 +69,7 @@ export const rotateHexForDarkMode = (hex: string, factor = 0.3) => {
 
     const toHex = (x: number) => {
         const hexVal = Math.round(x * 255).toString(16);
+
         return hexVal.length === 1 ? `0${hexVal}` : hexVal;
     };
 

@@ -1,4 +1,5 @@
 import "server-only";
+
 import { decimalUnits } from "../decimal";
 import { DomainError } from "../query";
 import { requireRow, type Transaction } from "../transaction";
@@ -53,6 +54,7 @@ function detailColumns<T extends object>(
         )
             values[mapping[key]] = value;
     }
+
     return values;
 }
 
@@ -108,6 +110,7 @@ export async function writeAsset(
             >`insert into stash.asset_valuation ${sql({ user, asset_id: command.id, kind, value: command.value, date: command.date })} returning id`,
         );
         await sql`update ${sql(table)} set ${sql(kind === "other" ? "current_value" : "wealth_current_value")}=${command.value},valuation_date=${command.date} where id=${command.id} and "user"=${user}`;
+
         return row.id;
     }
     const data = command.asset;
@@ -239,6 +242,7 @@ export async function writeAsset(
             >`update ${sql(table)} set ${sql(values)} where id=${command.id} and "user"=${user} returning id`,
         ).id;
         if (other) await recordMetalAssetValue(sql, user, updated, other);
+
         return updated;
     }
     const row = requireRow(
@@ -249,5 +253,6 @@ export async function writeAsset(
     if (other?.automatic) await recordMetalAssetValue(sql, user, row.id, other);
     else if (data.valuationDate)
         await sql`insert into stash.asset_valuation ${sql({ user, asset_id: row.id, kind, value: data.currentValue, date: data.valuationDate })}`;
+
     return row.id;
 }

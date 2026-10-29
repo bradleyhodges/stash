@@ -6,8 +6,10 @@ import {
     IconLink,
     IconTreasureChest,
 } from "@tabler/icons-react";
+
 import { money, percent } from "@/lib/wealth/format";
 import type { Liability, OtherAsset, WealthState } from "@/lib/wealth/types";
+
 import { IconBullion } from "../../svg/icon-bullion";
 import styles from "../accounts/account-row.module.css";
 import { BankLogo } from "../shared/bank-logo";
@@ -36,7 +38,7 @@ export function AssetsRow({
     );
 
     return (
-        <div className="border-b-kumo-line/60 relative border-b last:border-0">
+        <div className="relative border-b border-b-kumo-line/60 last:border-0">
             <div
                 className={cn(
                     "group text-body relative isolate grid min-h-(--row-h,3rem) scroll-mt-6 grid-cols-(--cols) items-center gap-2 px-4 py-2 text-base transition-colors xl:gap-6",
@@ -73,7 +75,7 @@ export function AssetsRow({
                 </span>
 
                 <AssetLoanIdentity asset={asset} linkedLoans={linkedLoans} />
-                <span className="text-kumo-subtle hidden xl:block">
+                <span className="hidden text-kumo-subtle xl:block">
                     {money(asset.purchaseValue, asset.currency)}
                 </span>
 
@@ -182,11 +184,9 @@ function AssetLoanIdentity({
                                     }
                                     containerClassName="rounded-full size-7 relative"
                                     className="size-5 rounded-full"
-                                    style={
-                                        {
-                                            zIndex: index + 1,
-                                        } as React.CSSProperties
-                                    }
+                                    style={{
+                                        zIndex: index + 1,
+                                    }}
                                 />
                             ))}
 
@@ -208,7 +208,7 @@ function AssetLoanIdentity({
                     </div>
                 )
             ) : (
-                <span className="text-kumo-subtle inline-flex items-center gap-1 truncate text-xs text-ellipsis whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 truncate text-xs text-ellipsis whitespace-nowrap text-kumo-subtle">
                     No linked finance
                 </span>
             )}

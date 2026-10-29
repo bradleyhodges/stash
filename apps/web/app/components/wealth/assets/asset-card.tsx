@@ -1,8 +1,10 @@
 import { Frame, FramePanel } from "@repo/design-system/components/frame";
 import { IconCar, IconDiamond, IconHome } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
+
 import { BankLogo } from "../shared/bank-logo";
 import { assetIdentity } from "./identity";
 import { metalPriceDateLabel, usesMetalPrice } from "./metal-value";
@@ -30,11 +32,12 @@ export function AssetCard({
     const linkedLoans = asset.liabilityIds.map((id) =>
         loans.find((loan) => loan.id === id),
     );
+
     return (
         <Frame
             id={`${asset.kind}-${asset.id}`}
             tabIndex={-1}
-            className="target:ring-primary data-linked-record:ring-primary @container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 data-linked-record:ring-2"
+            className="@container min-w-0 scroll-mt-6 rounded-lg bg-transparent p-0 target:ring-2 target:ring-primary data-linked-record:ring-2 data-linked-record:ring-primary"
         >
             <FramePanel className="flex h-full flex-col overflow-hidden rounded-md p-0 shadow-none">
                 {asset.kind === "property" && asset.coverPhotoUrl && (
@@ -44,7 +47,7 @@ export function AssetCard({
                     />
                 )}
                 <div className="flex items-start gap-3 p-5">
-                    <div className="text-primary flex size-11 shrink-0 items-center justify-center">
+                    <div className="flex size-11 shrink-0 items-center justify-center text-primary">
                         <Icon className="size-6" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -52,7 +55,7 @@ export function AssetCard({
                             {asset.name}
                         </h3>
                         {identity && (
-                            <p className="text-muted-foreground mt-1 text-sm leading-5 wrap-break-word">
+                            <p className="mt-1 text-sm leading-5 wrap-break-word text-muted-foreground">
                                 {identity}
                             </p>
                         )}
@@ -60,7 +63,7 @@ export function AssetCard({
                 </div>
                 <dl className="grid grid-cols-2 items-end gap-x-5 gap-y-4 px-5 pb-5 @lg:grid-cols-3">
                     <div className="col-span-2 @lg:col-span-1">
-                        <dt className="text-muted-foreground text-sm">
+                        <dt className="text-sm text-muted-foreground">
                             {metalPrice
                                 ? "Estimated metal value"
                                 : "Recorded value"}{" "}
@@ -71,7 +74,7 @@ export function AssetCard({
                         </dd>
                     </div>
                     <div>
-                        <dt className="text-muted-foreground text-sm">
+                        <dt className="text-sm text-muted-foreground">
                             Purchase value
                         </dt>
                         <dd className="mt-1 font-medium tabular-nums">
@@ -79,7 +82,7 @@ export function AssetCard({
                         </dd>
                     </div>
                     <div>
-                        <dt className="text-muted-foreground text-sm">
+                        <dt className="text-sm text-muted-foreground">
                             Value change
                         </dt>
                         <dd
@@ -91,11 +94,11 @@ export function AssetCard({
                     </div>
                 </dl>
                 {linkedLoans.length > 0 && (
-                    <div className="border-kumo-line mx-5 mb-5 border-t pt-4">
+                    <div className="mx-5 mb-5 border-t border-kumo-line pt-4">
                         <h4 className="mb-2 text-sm font-medium">
                             Linked finance
                         </h4>
-                        <ul className="divide-kumo-line divide-y">
+                        <ul className="divide-y divide-kumo-line">
                             {linkedLoans.map((loan, index) => (
                                 <li
                                     key={asset.liabilityIds[index]}
@@ -125,14 +128,14 @@ export function AssetCard({
                         </ul>
                     </div>
                 )}
-                <div className="border-kumo-line bg-kumo-tint/30 mt-auto flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-kumo-line bg-kumo-tint/30 px-4 py-3">
                     <div className="text-sm">
                         <div>
                             {asset.liabilityIds.length
                                 ? `${asset.liabilityIds.length} linked ${asset.liabilityIds.length === 1 ? "loan" : "loans"}`
                                 : "Owned outright"}
                         </div>
-                        <div className="text-muted-foreground mt-1">
+                        <div className="mt-1 text-muted-foreground">
                             {metalPrice
                                 ? metalPriceDateLabel(asset.valuationDate)
                                 : `Valued ${dateLabel(asset.valuationDate)}`}

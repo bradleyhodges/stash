@@ -1,10 +1,12 @@
 "use client";
 import { useFormContext } from "react-hook-form";
+
 import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 import type { FormSchema } from "@/app/schemas/setup/form";
 
 export function DatabaseStep() {
     const { getValues } = useFormContext<FormSchema>();
+
     return (
         <div className="flex flex-col gap-4 px-8 py-6 pb-10">
             <div className="flex flex-col px-4 pt-3 pb-6">

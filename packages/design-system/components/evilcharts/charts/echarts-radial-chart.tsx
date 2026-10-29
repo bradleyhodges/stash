@@ -46,6 +46,7 @@ import {
     useMemo,
     useRef,
 } from "react";
+
 import { ChartLoadingOverlay } from "../ui/chart-loading-overlay";
 import { useChartSelection } from "../ui/use-chart-selection";
 
@@ -89,10 +90,10 @@ type RadiusAxisOption = ArrayItem<NonNullable<EChartsOption["radiusAxis"]>>;
 
 // Per-datum bar paint — structurally assignable to the per-datum itemStyle. A
 // gradient `color` reproduces each bar's diagonal fill.
-type BarItemStyle = {
+interface BarItemStyle {
     color?: string | echarts.graphic.LinearGradient;
     opacity?: number;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -220,34 +221,34 @@ const Legend: FC<LegendProps> = () => null;
 // option builder consumes. A missing part becomes an absent slot.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type RadialBarSlot = {
+interface RadialBarSlot {
     present: boolean;
     dataKey: string;
     cornerRadius: number;
     barSize: number;
     showBackground: boolean;
     isClickable: boolean;
-};
-type TooltipSlot = {
+}
+interface TooltipSlot {
     present: boolean;
     variant: TooltipVariant;
     roundness: TooltipRoundness;
     defaultIndex?: number;
     position: TooltipPosition;
-};
-type LegendSlot = {
+}
+interface LegendSlot {
     present: boolean;
     variant: LegendVariant;
     align: "left" | "center" | "right";
     verticalAlign: "top" | "middle" | "bottom";
     isClickable: boolean;
-};
+}
 
-type CollectedConfig = {
+interface CollectedConfig {
     radialBar: RadialBarSlot;
     tooltip: TooltipSlot;
     legend: LegendSlot;
-};
+}
 
 function collectConfig(children: ReactNode): CollectedConfig {
     // Defaults hold even when <RadialBar> is omitted, so the loading skeleton
@@ -329,6 +330,7 @@ function barPaint(slots: string[]): string | echarts.graphic.LinearGradient {
         offset: i / (slots.length - 1),
         color,
     }));
+
     return new echarts.graphic.LinearGradient(0, 0, 1, 1, stops);
 }
 
@@ -366,6 +368,7 @@ function niceCeil(value: number): number {
     const niceFraction =
         fraction < 1.5 ? 1 : fraction < 3 ? 2 : fraction < 7 ? 5 : 10;
     const interval = niceFraction * base;
+
     return Math.ceil(value / interval) * interval;
 }
 
@@ -381,6 +384,7 @@ function getLoadingData(count: number): number[] {
         );
         rows.push(Math.round(value));
     }
+
     return rows;
 }
 
@@ -395,6 +399,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
         const dist = Math.abs(x - center);
         if (dist <= half - feather) return peak;
         if (dist >= half) return 0;
+
         // Sine-eased falloff — a linear ramp still reads as a hard cut.
         return (
             peak *
@@ -423,6 +428,7 @@ function shimmerWindowStops(center: number, color: string, peak: number) {
             stops.push({ offset, color: withAlpha(color, alphaAt(offset)) });
         }
     }
+
     return stops;
 }
 
@@ -454,7 +460,9 @@ export type BackgroundVariant =
     | "wiggle-lines"
     | "bubbles";
 
-type PatternProps = { id: string };
+interface PatternProps {
+    id: string;
+}
 
 const BACKGROUND_PATTERNS: Record<BackgroundVariant, FC<PatternProps>> = {
     dots: ({ id }) => (
@@ -711,7 +719,7 @@ function ChartBackground({ variant }: { variant: BackgroundVariant }) {
 // be reasoned about (and tested) in isolation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type OptionBuildContext = {
+interface OptionBuildContext {
     categories: string[]; // bar names, in data order (inner → outer ring)
     values: number[]; // bar values aligned with categories
     config: ChartConfig;
@@ -726,7 +734,7 @@ type OptionBuildContext = {
     isLoading: boolean;
     loadingData: () => number[];
     resolved: ResolvedColors;
-};
+}
 
 // The polar coordinate systems: concentric rings live between innerRadius and
 // outerRadius, centered per the arc variant. TWO identical systems are emitted —
@@ -738,6 +746,7 @@ function buildPolar(ctx: OptionBuildContext): PolarOption[] {
         center: geom.center,
         radius: [ctx.innerRadius, ctx.outerRadius] as (number | string)[],
     };
+
     return [polar, { ...polar }];
 }
 
@@ -758,6 +767,7 @@ function buildAngleAxis(ctx: OptionBuildContext): AngleAxisOption[] {
         axisLabel: { show: false },
         splitLine: { show: false },
     };
+
     // One per polar — an axis binds to its system through `polarIndex`.
     return [
         { ...axis, polarIndex: 0 },
@@ -777,6 +787,7 @@ function buildRadiusAxis(ctx: OptionBuildContext): RadiusAxisOption[] {
         axisLabel: { show: false },
         splitLine: { show: false },
     };
+
     // Identical bands on both polars, so a ring and its track land on the same radius.
     return [
         { ...axis, polarIndex: 0 },
@@ -809,6 +820,7 @@ function buildTrackSeries(
         ctx.resolved.tokens.mutedForeground,
         TRACK_OPACITY,
     );
+
     return {
         id: loading ? LOADING_TRACK_ID : TRACK_SERIES_ID,
         type: "bar",
@@ -977,7 +989,7 @@ function buildLoadingOption(ctx: OptionBuildContext): EChartsOption {
 // None of it is render output, which is exactly why it is not React state.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type LiveState = {
+interface LiveState {
     resolved: ResolvedColors | null; // colors read off the live DOM — feeds builds and the shimmer loop
     hasRevealed: boolean; // the intro sweep already played on this chart instance
     loadingRows: number[] | null; // skeleton data, lazily rolled and re-rolled per shimmer sweep
@@ -987,7 +999,7 @@ type LiveState = {
     // Update-style re-push for paths that bypass React entirely (theme flips,
     // resizes) — set by the sync effect.
     repush: () => void;
-};
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Component
@@ -1195,6 +1207,7 @@ export function EChartsRadialChart<TData extends Record<string, unknown>>({
                 const item = config[name];
                 const colorsCount = item ? getColorsCount(item) : 1;
                 const isActive = selectedBar === null || selectedBar === name;
+
                 return (
                     <LegendEntry
                         key={name}
@@ -1371,7 +1384,7 @@ function useRadialChartRenderer({
             });
             // chartOptions is an untyped escape hatch — the spread erases the option's
             // shape, so re-assert it. The only cast in the file.
-            chart.setOption(merged as EChartsOption, { notMerge: true });
+            chart.setOption(merged, { notMerge: true });
 
             // Show the default tooltip once the option is in place (item trigger →
             // target the main series by its stable index).
@@ -1441,6 +1454,7 @@ function useRadialChartRenderer({
             const h = chart.getHeight();
             if (!w || !h) {
                 raf = requestAnimationFrame(tick);
+
                 return;
             }
             // Sweep the clip window from fully off-screen to fully off-screen along a
@@ -1477,6 +1491,7 @@ function useRadialChartRenderer({
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
+
         return () => cancelAnimationFrame(raf);
     }, [echartsRef, live, isLoading, loadingData, renderer]);
 }

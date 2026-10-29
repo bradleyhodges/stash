@@ -26,8 +26,9 @@ const defaults: DomainRunners = {
             signal,
         ),
     stripe: async ({ signal }) => {
-        const { getInstanceConfig } =
-            await import("@repo/database/instance-config");
+        const { getInstanceConfig } = await import(
+            "@repo/database/instance-config"
+        );
         if (!(await getInstanceConfig()).is_stripe_api_enabled)
             return { status: "complete", skippedReason: "not_configured" };
         signal.throwIfAborted();

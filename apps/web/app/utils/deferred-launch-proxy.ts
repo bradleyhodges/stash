@@ -1,9 +1,9 @@
 import { isDeferredLaunchPath } from "./deferred-launch-path";
 
-export type DeferredLaunchProxyRewrite = {
+export interface DeferredLaunchProxyRewrite {
     pathname: "/not-found";
     status: 404;
-};
+}
 
 export const resolveDeferredLaunchProxyRewrite = (
     pathname: string,

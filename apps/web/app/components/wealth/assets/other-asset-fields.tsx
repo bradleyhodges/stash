@@ -4,8 +4,10 @@ import type { MetalPrices } from "@repo/database/wealth/metals/types";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+
 import { money } from "@/lib/wealth/format";
 import type { Asset } from "@/lib/wealth/types";
+
 import { CurrencyField } from "../forms/currency-field";
 import { Field } from "../forms/field";
 import { FormGrid, FormSection } from "../forms/form-layout";
@@ -39,6 +41,7 @@ export function OtherAssetFields({ asset }: { asset?: Asset }) {
             });
             if (!response.ok)
                 throw new Error("Metal prices could not be loaded.");
+
             return response.json();
         },
         staleTime: 300_000,
@@ -150,7 +153,7 @@ function OtherAssetValueFields({
             </FormGrid>
             {isMetal &&
                 (price ? (
-                    <div className="text-kumo-subtle space-y-1 text-sm">
+                    <div className="space-y-1 text-sm text-kumo-subtle">
                         <p>{metalPriceDateLabel(priceDate ?? null)}</p>
                         <p>
                             Updated daily from the metal price. This estimate
@@ -158,11 +161,11 @@ function OtherAssetValueFields({
                         </p>
                     </div>
                 ) : query.isLoading ? (
-                    <p role="status" className="text-kumo-subtle text-sm">
+                    <p role="status" className="text-sm text-kumo-subtle">
                         Loading the latest daily metal price…
                     </p>
                 ) : (
-                    <div className="text-kumo-subtle space-y-2 text-sm">
+                    <div className="space-y-2 text-sm text-kumo-subtle">
                         <p>
                             {query.isError
                                 ? "Metal prices could not be loaded. Use a dated estimate for now; the latest available price will be checked when you save."

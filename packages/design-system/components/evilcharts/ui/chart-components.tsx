@@ -4,6 +4,7 @@ import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
 import { use } from "react";
 import type { ResponsiveContainerProps } from "recharts";
+
 import { ChartStyle } from "./chart-style";
 import { type ChartConfig, validateChartConfigColors } from "./chart-utils";
 import { LoadingIndicator } from "./loading-indicator";
@@ -26,8 +27,7 @@ export function useChart() {
 }
 
 interface ChartContainerProps
-    extends
-        Omit<React.ComponentProps<"div">, "children">,
+    extends Omit<React.ComponentProps<"div">, "children">,
         Pick<
             ResponsiveContainerProps,
             | "initialDimension"
@@ -71,7 +71,7 @@ function ChartContainer({
                 data-chart={chartId}
                 className={cn(
                     "min-h-0 w-full flex-1",
-                    "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border relative flex flex-col justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+                    "relative flex flex-col justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
                     !footer && "aspect-video",
                     className,
                 )}

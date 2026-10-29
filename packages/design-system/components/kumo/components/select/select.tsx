@@ -2,6 +2,7 @@ import { Select as SelectBase } from "@base-ui/react/select";
 import { CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react";
 import type { ReactNode, Ref } from "react";
 import { useId, useState } from "react";
+
 import { cn } from "../../utils/cn";
 import {
     type PortalContainer,
@@ -55,6 +56,7 @@ function isItemDescriptor(
     if (value instanceof Promise) return false;
     // Must have a defined label (not just the key existing)
     const candidate = value as unknown as Record<string, unknown>;
+
     return "label" in candidate && candidate.label !== undefined;
 }
 
@@ -66,11 +68,12 @@ function isItemDescriptor(
 function normalizeItems<T>(
     items:
         | Record<string, SelectItemValue>
-        | ReadonlyArray<{ label: ReactNode; value: T }>,
-): ReadonlyArray<{ label: ReactNode; value: T }> {
+        | readonly { label: ReactNode; value: T }[],
+): readonly { label: ReactNode; value: T }[] {
     if (Array.isArray(items)) {
         return items;
     }
+
     // Convert object map to array format
     return Object.entries(items).map(([key, entry]) => ({
         value: key as T,
@@ -86,7 +89,7 @@ function normalizeItems<T>(
 function renderOptionsFromItems<T>(
     items:
         | Record<string, SelectItemValue>
-        | ReadonlyArray<{ label: ReactNode; value: T }>,
+        | readonly { label: ReactNode; value: T }[],
     getKey: (value: unknown) => string,
 ): ReactNode {
     const normalizedItems = normalizeItems(items);
@@ -128,6 +131,7 @@ function createOptionKey() {
     const objects = new WeakMap<object, string>();
     const symbols = new Map<symbol, string>();
     let next = 0;
+
     return (value: unknown): string => {
         if (
             (typeof value === "object" && value !== null) ||
@@ -137,6 +141,7 @@ function createOptionKey() {
             if (existing) return existing;
             const key = `object:${next++}`;
             objects.set(value, key);
+
             return key;
         }
         if (typeof value === "symbol") {
@@ -144,8 +149,10 @@ function createOptionKey() {
             if (existing) return existing;
             const key = `symbol:${next++}`;
             symbols.set(value, key);
+
             return key;
         }
+
         return `${typeof value}:${String(value)}`;
     };
 }
@@ -185,7 +192,7 @@ type SelectPropsGeneric<T, Multiple extends boolean | undefined = false> = Omit<
          */
         items?:
             | Record<string, SelectItemValue>
-            | ReadonlyArray<{ label: ReactNode; value: T }>;
+            | readonly { label: ReactNode; value: T }[];
         /**
          * Label content for the select.
          * When provided, enables the Field wrapper with a visible label.
@@ -309,6 +316,7 @@ function selectLabelAttributes(
         : (ariaLabelledby ?? (label ? labelId : undefined));
     const triggerAriaLabel =
         ariaLabel ?? (!triggerLabelledBy ? fallbackLabel : undefined);
+
     return { useFieldWrapper, triggerLabelledBy, triggerAriaLabel };
 }
 
@@ -345,13 +353,7 @@ export function Select<T, Multiple extends boolean | undefined = false>({
     const contextContainer = usePortalContainer();
     const container = containerProp ?? contextContainer ?? undefined;
     const { useFieldWrapper, triggerLabelledBy, triggerAriaLabel } =
-        selectLabelAttributes(
-            label,
-            hideLabel,
-            placeholder,
-            labelId,
-            props as Record<string, unknown>,
-        );
+        selectLabelAttributes(label, hideLabel, placeholder, labelId, props);
 
     // Deprecation warning for hideLabel
     if (process.env.NODE_ENV !== "production" && hideLabel !== undefined) {
@@ -386,12 +388,14 @@ export function Select<T, Multiple extends boolean | undefined = false>({
                   if (placeholder == null) {
                       return null;
                   }
+
                   return (
                       <span className="text-kumo-placeholder">
                           {placeholder}
                       </span>
                   );
               }
+
               // Base UI passes `unknown`; this component's generic tells
               // consumers whether renderValue receives one value or many.
               return renderValue(value as Multiple extends true ? T[] : T);
@@ -564,14 +568,14 @@ function SelectFrame({
     );
 }
 
-type OptionProps<T> = {
+interface OptionProps<T> {
     children: ReactNode;
     value: T;
     /** When `true`, the option cannot be selected. */
     disabled?: boolean;
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
-};
+}
 
 function Option<T>({ children, value, disabled, className }: OptionProps<T>) {
     return (
@@ -596,11 +600,11 @@ function Option<T>({ children, value, disabled, className }: OptionProps<T>) {
 
 // --- Select.Group ---
 
-type GroupProps = {
+interface GroupProps {
     children: ReactNode;
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
-};
+}
 
 /**
  * Groups related options together with an accessible `role="group"`.
@@ -629,11 +633,11 @@ const Group = Object.assign(
 
 // --- Select.GroupLabel ---
 
-type GroupLabelProps = {
+interface GroupLabelProps {
     children: ReactNode;
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
-};
+}
 
 /**
  * A visible heading for a `Select.Group`.
@@ -668,10 +672,10 @@ const GroupLabel = Object.assign(
 
 // --- Select.Separator ---
 
-type SeparatorProps = {
+interface SeparatorProps {
     /** Additional CSS classes merged via `cn()`. */
     className?: string;
-};
+}
 
 /**
  * A visual divider between option groups.

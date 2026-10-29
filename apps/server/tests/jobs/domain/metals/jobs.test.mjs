@@ -41,8 +41,9 @@ mock.module(repositoryUrl, {
     },
 });
 
-const { syncMetalPrices } =
-    await import("../../../../../../packages/database/wealth/metals/jobs.ts");
+const { syncMetalPrices } = await import(
+    "../../../../../../packages/database/wealth/metals/jobs.ts"
+);
 after(() => mock.reset());
 
 function setup(overrides = {}) {

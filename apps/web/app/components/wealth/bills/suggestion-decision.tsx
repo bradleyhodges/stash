@@ -1,9 +1,11 @@
 "use client";
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
+
 import { useTransactionCommand } from "@/lib/transactions/client";
 import type { RecurringSuggestion } from "@/lib/transactions/types";
 import { dateLabel, money } from "@/lib/wealth/format";
+
 import { EntryDialog } from "../forms/entry-dialog";
 
 export function SuggestionDecision({
@@ -14,6 +16,7 @@ export function SuggestionDecision({
     dismiss?: boolean;
 }) {
     const save = useTransactionCommand();
+
     return (
         <EntryDialog
             title={dismiss ? "Dismiss suggestion" : "Add regular payment"}

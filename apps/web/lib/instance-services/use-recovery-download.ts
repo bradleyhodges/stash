@@ -13,6 +13,7 @@ export function useRecoveryDownload() {
         },
         [],
     );
+
     return (blob: Blob) => {
         clearTimeout(timer.current);
         if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);

@@ -33,7 +33,7 @@ export async function readRentalCoverageSources(
                           }
                       >(
                           db,
-                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."user_redbark_id", t."is_livemode", t."deleted_at", case when "user_redbark".id is null then null else (select row_to_json(j) from (select "user_redbark"."user", "user_redbark"."last_synced_at") j) end as "user_redbark" from stash."redbark_account" t join stash."user_redbark" "user_redbark" on t.user_redbark_id = user_redbark.id where t."user" = ${user} and "user_redbark"."user" = ${user} order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."user_redbark_id", t."is_livemode", t."deleted_at", case when "user_redbark".id is null then null else (select row_to_json(j) from (select "user_redbark"."user", "user_redbark"."last_synced_at") j) end as "user_redbark" from stash."redbark_account" t join stash."user_redbark" "user_redbark" on t.user_redbark_id = user_redbark.id where t."user" = ${user} and "user_redbark"."user" = ${user} order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                           signal,
                       ),
                   1000,
@@ -55,7 +55,7 @@ export async function readRentalCoverageSources(
                           >
                       >(
                           db,
-                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."sync_cursor", t."sync_until" from stash."stripe_connection" t  where t."user" = ${user} order by t."id" asc limit ${(to) - (from) + 1} offset ${from}) q`,
+                          sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."livemode", t."disabled_at", t."last_success_at", t."last_error_code", t."sync_cursor", t."sync_until" from stash."stripe_connection" t  where t."user" = ${user} order by t."id" asc limit ${to - from + 1} offset ${from}) q`,
                           signal,
                       ),
                   1000,
@@ -75,6 +75,7 @@ export async function readRentalCoverageSources(
             : { data: [], error: null },
         providers.has("stripe") ? getInstanceConfig() : null,
     ]);
+
     return {
         bank,
         stripe,
@@ -106,6 +107,7 @@ export function rentalPaymentCoverage(
         if (!date) return false;
         completed.push(date);
         const age = now.getTime() - Date.parse(date);
+
         return (
             Number.isFinite(age) &&
             age >= 0 &&
@@ -154,6 +156,7 @@ export function rentalPaymentCoverage(
         if (
             [...accounts].some((id) => {
                 const account = sources.bank.find((row) => row.id === id);
+
                 return (
                     account?.is_livemode !== true ||
                     account.deleted_at !== null ||
@@ -164,6 +167,7 @@ export function rentalPaymentCoverage(
             return review(
                 "The receiving bank source has not completed a live sync today. Cached payments may be incomplete.",
             );
+
         return ready();
     }
     if (rental.paymentProvider === "stripe") {
@@ -188,6 +192,7 @@ export function rentalPaymentCoverage(
         if (
             [...connections].some((id) => {
                 const source = sources.stripe.find((row) => row.id === id);
+
                 return (
                     !source?.livemode ||
                     source.disabled_at !== null ||
@@ -219,5 +224,6 @@ export function rentalPaymentCoverage(
                 "A Stripe refund or restored payment in the rent source needs attribution before the balance can be confirmed.",
             );
     }
+
     return ready();
 }

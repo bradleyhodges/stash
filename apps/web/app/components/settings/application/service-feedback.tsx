@@ -21,7 +21,7 @@ export function ServiceFeedback({
                 </p>
             ) : null}
             {message && (
-                <p role="status" className="text-primary mt-3 text-sm">
+                <p role="status" className="mt-3 text-sm text-primary">
                     {message}
                 </p>
             )}

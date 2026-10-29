@@ -200,6 +200,7 @@ export function PdfEditorPrintDialog({
             },
         );
     };
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-md">
@@ -238,7 +239,7 @@ export function PdfEditorPrintDialog({
                             ) => setCustomPages(event.target.value)}
                             onFocus={() => setSelection("custom")}
                         />
-                        <div className="text-muted-foreground text-xs">
+                        <div className="text-xs text-muted-foreground">
                             {scrollState.totalPages} pages in this document.
                         </div>
                     </PdfEditorSection>
@@ -250,7 +251,7 @@ export function PdfEditorPrintDialog({
                         />
                     </PdfEditorSection>
                     {error ? (
-                        <div className="text-destructive text-xs">{error}</div>
+                        <div className="text-xs text-destructive">{error}</div>
                     ) : null}
                 </InlineDialogPanel>
                 <DialogFooter>
@@ -278,12 +279,12 @@ export function PdfEditorPrintDialog({
 /* -------------------------------------------------------------------------- */
 /* Capture                                                                    */
 /* -------------------------------------------------------------------------- */
-type CaptureResult = {
+interface CaptureResult {
     pageIndex: number;
     blob: Blob;
     imageType: string;
     url: string;
-};
+}
 export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
     const { provides: capture } = useCapture(documentId);
     const { fileName, notify, onCapture } = usePdfEditor();
@@ -299,6 +300,7 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
     });
     React.useEffect(() => {
         if (!capture) return;
+
         return capture.onCaptureArea((event) => {
             onCaptureRef.current?.(event);
             releaseResult();
@@ -322,6 +324,7 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
     const canCopy = useBrowserCapability(
         () => "ClipboardItem" in window && Boolean(navigator.clipboard?.write),
     );
+
     return (
         <Dialog
             open={result !== null}
@@ -338,7 +341,7 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
                     </DialogDescription>
                 </DialogHeader>
                 <InlineDialogPanel>
-                    <div className="bg-muted/40 grid place-items-center rounded-lg border p-3">
+                    <div className="grid place-items-center rounded-lg border bg-muted/40 p-3">
                         {result ? (
                             // biome-ignore lint/performance/noImgElement: Preview URLs can be transient object or presigned URLs outside Next image optimization.
                             <img
@@ -397,11 +400,11 @@ export function PdfEditorCaptureDialog({ documentId }: { documentId: string }) {
 /* -------------------------------------------------------------------------- */
 /* Security                                                                   */
 /* -------------------------------------------------------------------------- */
-const PERMISSION_OPTIONS: Array<{
+const PERMISSION_OPTIONS: {
     flag: PdfPermissionFlag;
     label: string;
     description: string;
-}> = [
+}[] = [
     {
         flag: PdfPermissionFlag.Print,
         label: "Print",
@@ -550,6 +553,7 @@ export function PdfEditorSecurityDialog({
         setIsApplying,
         onOpenChange,
     });
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-lg">
@@ -569,7 +573,7 @@ export function PdfEditorSecurityDialog({
 
                     {needsOwnerUnlock ? (
                         <PdfEditorSection title="Unlock owner permissions">
-                            <div className="text-muted-foreground text-xs">
+                            <div className="text-xs text-muted-foreground">
                                 Enter the owner password to change protection
                                 settings.
                             </div>
@@ -618,7 +622,7 @@ export function PdfEditorSecurityDialog({
                     />
 
                     {error ? (
-                        <div className="text-destructive text-xs">{error}</div>
+                        <div className="text-xs text-destructive">{error}</div>
                     ) : null}
                 </InlineDialogPanel>
                 <DialogFooter>
@@ -661,14 +665,14 @@ export function PdfEditorSecurityDialog({
 /* -------------------------------------------------------------------------- */
 /* Document properties (metadata)                                             */
 /* -------------------------------------------------------------------------- */
-type EditableMetadata = {
+interface EditableMetadata {
     title: string;
     author: string;
     subject: string;
     keywords: string;
     creator: string;
     producer: string;
-};
+}
 const EMPTY_METADATA: EditableMetadata = {
     title: "",
     author: "",
@@ -748,6 +752,7 @@ export function PdfEditorPropertiesDialog({
                     setIsLoading(false);
                 },
             );
+
         return () => {
             cancelled = true;
         };
@@ -785,6 +790,7 @@ export function PdfEditorPropertiesDialog({
             );
     };
     const firstPage = document?.pages[0];
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-lg">
@@ -809,9 +815,7 @@ export function PdfEditorPropertiesDialog({
                                             ["keywords", "Keywords"],
                                             ["creator", "Creator"],
                                             ["producer", "Producer"],
-                                        ] as Array<
-                                            [keyof EditableMetadata, string]
-                                        >
+                                        ] as [keyof EditableMetadata, string][]
                                     ).map(([key, label]) => (
                                         <div key={key} className="grid gap-1">
                                             <PdfEditorFieldLabel
@@ -876,7 +880,7 @@ export function PdfEditorPropertiesDialog({
                                 </dl>
                             </PdfEditorSection>
                             {error ? (
-                                <div className="text-destructive text-xs">
+                                <div className="text-xs text-destructive">
                                     {error}
                                 </div>
                             ) : null}
@@ -929,7 +933,7 @@ function useSignatureFontsStylesheet(url: string | null, enabled: boolean) {
         document.head.append(link);
     }, [enabled, url]);
 }
-type SignatureUploadZoneProps = {
+interface SignatureUploadZoneProps {
     inputRef: ReturnType<typeof useSignatureUpload>["inputRef"];
     accept: string;
     isDragging: boolean;
@@ -940,7 +944,7 @@ type SignatureUploadZoneProps = {
     onDrop: (event: DragEvent) => void;
     onDragOver: (event: DragEvent) => void;
     onDragLeave: () => void;
-};
+}
 function SignatureUploadZone({
     inputRef,
     accept,
@@ -991,7 +995,7 @@ function SignatureUploadZone({
                         className="max-h-[90%] max-w-[90%] object-contain"
                     />
                 ) : (
-                    <span className="text-muted-foreground px-4 text-center text-xs">
+                    <span className="px-4 text-center text-xs text-muted-foreground">
                         {placeholder}
                     </span>
                 )}
@@ -1030,7 +1034,7 @@ function SignaturePad({
                     }}
                     strokeColor={color}
                     strokeWidth={3}
-                    className="border-input h-full w-full rounded-md border bg-white"
+                    className="h-full w-full rounded-md border border-input bg-white"
                 />
             ) : null}
             {tab === "type" ? (
@@ -1043,7 +1047,7 @@ function SignaturePad({
                     fontSize={40}
                     color={color}
                     placeholder={placeholder}
-                    className="border-input h-full w-full rounded-md border bg-white px-3 py-2 text-3xl text-slate-950 outline-none dark:bg-white dark:text-slate-950"
+                    className="h-full w-full rounded-md border border-input bg-white px-3 py-2 text-3xl text-slate-950 outline-none dark:bg-white dark:text-slate-950"
                 />
             ) : null}
             {tab === "upload" ? (
@@ -1132,10 +1136,10 @@ export function PdfEditorSignatureDialog({
         notify(signature ? "Signature saved." : "Initials saved.", "success");
         onOpenChange(false);
     };
-    const tabs: Array<{
+    const tabs: {
         id: SignatureCreationTab;
         label: string;
-    }> = [
+    }[] = [
         { id: "draw", label: "Draw" },
         { id: "type", label: "Type" },
         { id: "upload", label: "Upload" },
@@ -1144,6 +1148,7 @@ export function PdfEditorSignatureDialog({
         label: font.name,
         value: font.family,
     }));
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-2xl">
@@ -1154,7 +1159,7 @@ export function PdfEditorSignatureDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <InlineDialogPanel className="space-y-4">
-                    <div className="bg-muted flex items-center gap-1 rounded-lg p-0.5">
+                    <div className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
                         {tabs.map((item) => (
                             <button
                                 key={item.id}
@@ -1175,7 +1180,7 @@ export function PdfEditorSignatureDialog({
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-3">
                             {supportsInitials ? (
-                                <div className="bg-muted flex items-center gap-1 rounded-lg p-0.5">
+                                <div className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
                                     {(["signature", "initials"] as const).map(
                                         (target) => (
                                             <button
@@ -1276,7 +1281,7 @@ export function PdfEditorSignatureDialog({
                     <div className="flex flex-wrap items-center gap-4">
                         {tab !== "upload" ? (
                             <div className="flex items-center gap-2">
-                                <span className="text-muted-foreground text-xs">
+                                <span className="text-xs text-muted-foreground">
                                     Color
                                 </span>
                                 <div className="flex items-center gap-1.5">
@@ -1302,7 +1307,7 @@ export function PdfEditorSignatureDialog({
                         ) : null}
                         {tab === "type" ? (
                             <div className="flex items-center gap-2">
-                                <span className="text-muted-foreground text-xs">
+                                <span className="text-xs text-muted-foreground">
                                     Font
                                 </span>
                                 <Select
@@ -1381,8 +1386,10 @@ function readLinkTarget(target: PdfLinkTarget | undefined): {
                 pageNumber: target.action.destination.pageIndex + 1,
             };
         }
+
         return { tab: "url", url: "", pageNumber: null };
     }
+
     return {
         tab: "page",
         url: "",
@@ -1434,9 +1441,7 @@ export function PdfEditorLinkDialog({
                     : null;
             const existing =
                 selected?.object.type === PdfAnnotationSubtype.LINK
-                    ? readLinkTarget(
-                          (selected.object as PdfLinkAnnoObject).target,
-                      )
+                    ? readLinkTarget(selected.object.target)
                     : { tab: "url" as const, url: "", pageNumber: 1 };
             setTab(existing.tab);
             setUrl(existing.url);
@@ -1450,11 +1455,13 @@ export function PdfEditorLinkDialog({
             const normalized = /^[a-z][a-z0-9+.-]*:/i.test(trimmed)
                 ? trimmed
                 : `https://${trimmed}`;
+
             return {
                 type: "action",
                 action: { type: PdfActionType.URI, uri: normalized },
             };
         }
+
         return {
             type: "destination",
             destination: {
@@ -1477,10 +1484,11 @@ export function PdfEditorLinkDialog({
                 selected.object.id,
                 {
                     target,
-                } as Partial<PdfLinkAnnoObject>,
+                },
             );
             notify("Link updated.", "success");
             onOpenChange(false);
+
             return;
         }
         if (selected) {
@@ -1510,12 +1518,14 @@ export function PdfEditorLinkDialog({
             }
             notify("Link added.", "success");
             onOpenChange(false);
+
             return;
         }
         const formattedSelection =
             selectionScope?.getFormattedSelection() ?? [];
         if (formattedSelection.length === 0) {
             notify("Select text or an annotation first.", "error");
+
             return;
         }
         const applyLinks = (text: string[]) => {
@@ -1565,6 +1575,7 @@ export function PdfEditorLinkDialog({
         }
     };
     const canSubmit = tab === "url" ? url.trim().length > 0 : pageNumber >= 1;
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-md">
@@ -1577,12 +1588,12 @@ export function PdfEditorLinkDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <InlineDialogPanel className="space-y-4">
-                    <div className="bg-muted flex items-center gap-1 rounded-lg p-0.5">
+                    <div className="flex items-center gap-1 rounded-lg bg-muted p-0.5">
                         {(
                             [
                                 ["url", "Web address"],
                                 ["page", "Page in document"],
-                            ] as Array<[LinkTab, string]>
+                            ] as [LinkTab, string][]
                         ).map(([id, label]) => (
                             <button
                                 key={id}
@@ -1739,28 +1750,29 @@ export function PdfEditorPasswordPrompt({
         return (
             <div className="grid h-full place-items-center p-6">
                 <div className="max-w-sm space-y-2 text-center">
-                    <div className="text-foreground text-sm font-medium">
+                    <div className="text-sm font-medium text-foreground">
                         The document could not be opened
                     </div>
-                    <div className="text-muted-foreground text-sm">
+                    <div className="text-sm text-muted-foreground">
                         {documentState.error ?? "An unknown error occurred."}
                     </div>
                 </div>
             </div>
         );
     }
+
     return (
         <div className="grid h-full place-items-center p-6">
-            <div className="bg-background w-full max-w-sm space-y-4 rounded-xl border p-5 shadow-sm">
+            <div className="w-full max-w-sm space-y-4 rounded-xl border bg-background p-5 shadow-sm">
                 <div className="flex items-start gap-3">
-                    <div className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-full">
+                    <div className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                         <LockGlyph className="size-4" />
                     </div>
                     <div className="space-y-1">
-                        <div className="text-foreground text-sm font-medium">
+                        <div className="text-sm font-medium text-foreground">
                             Password required
                         </div>
-                        <div className="text-muted-foreground text-xs">
+                        <div className="text-xs text-muted-foreground">
                             {isIncorrect
                                 ? "The password was incorrect. Try again."
                                 : "This document is protected. Enter the password to open it."}
@@ -1847,7 +1859,7 @@ type InlineRegistryIconProps = Omit<
     "children" | "strokeWidth"
 > & { strokeWidth?: number };
 
-type PdfPermissionPasswordSettingsProps = {
+interface PdfPermissionPasswordSettingsProps {
     restrictPermissions: boolean;
     needsOwnerUnlock: boolean;
     setRestrictPermissions: React.Dispatch<React.SetStateAction<boolean>>;
@@ -1860,7 +1872,7 @@ type PdfPermissionPasswordSettingsProps = {
     setAllowedFlags: React.Dispatch<
         React.SetStateAction<Set<PdfPermissionFlag>>
     >;
-};
+}
 function PdfPermissionPasswordSettings({
     restrictPermissions,
     needsOwnerUnlock,
@@ -1896,7 +1908,7 @@ function PdfPermissionPasswordSettings({
                             onChange={setConfirmOwnerPassword}
                         />
                         {!ownerPasswordValid && confirmOwnerPassword ? (
-                            <div className="text-destructive text-xs sm:col-span-2">
+                            <div className="text-xs text-destructive sm:col-span-2">
                                 The passwords do not match.
                             </div>
                         ) : null}
@@ -1914,6 +1926,7 @@ function PdfPermissionPasswordSettings({
                                         } else {
                                             next.delete(option.flag);
                                         }
+
                                         return next;
                                     })
                                 }
@@ -1928,7 +1941,7 @@ function PdfPermissionPasswordSettings({
     );
 }
 
-type PdfOpenPasswordSettingsProps = {
+interface PdfOpenPasswordSettingsProps {
     requireOpenPassword: boolean;
     needsOwnerUnlock: boolean;
     setRequireOpenPassword: React.Dispatch<React.SetStateAction<boolean>>;
@@ -1937,7 +1950,7 @@ type PdfOpenPasswordSettingsProps = {
     confirmOpenPassword: string;
     setConfirmOpenPassword: React.Dispatch<React.SetStateAction<string>>;
     openPasswordValid: boolean;
-};
+}
 function PdfOpenPasswordSettings({
     requireOpenPassword,
     needsOwnerUnlock,
@@ -1969,7 +1982,7 @@ function PdfOpenPasswordSettings({
                         onChange={setConfirmOpenPassword}
                     />
                     {!openPasswordValid && confirmOpenPassword ? (
-                        <div className="text-destructive text-xs sm:col-span-2">
+                        <div className="text-xs text-destructive sm:col-span-2">
                             The passwords do not match.
                         </div>
                     ) : null}
@@ -1979,11 +1992,11 @@ function PdfOpenPasswordSettings({
     );
 }
 
-type PdfOwnerPermissionsStatusProps = {
+interface PdfOwnerPermissionsStatusProps {
     isEncrypted: boolean;
     isOwnerUnlocked: boolean;
     permissions: import("@embedpdf/core/react").DocumentPermissions;
-};
+}
 function PdfOwnerPermissionsStatus({
     isEncrypted,
     isOwnerUnlocked,
@@ -2010,9 +2023,10 @@ function PdfOwnerPermissionsStatus({
                     </Badge>
                 ) : null}
             </div>
-            <div className="text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 {PERMISSION_OPTIONS.map((option) => {
                     const allowed = permissions.hasPermission(option.flag);
+
                     return (
                         <div
                             key={option.flag}
@@ -2038,7 +2052,7 @@ function PdfOwnerPermissionsStatus({
     );
 }
 
-type usePdfSecurityActionsProps = {
+interface usePdfSecurityActionsProps {
     requireOpenPassword: boolean;
     openPassword: string;
     confirmOpenPassword: string;
@@ -2061,7 +2075,7 @@ type usePdfSecurityActionsProps = {
     allowedFlags: Set<PdfPermissionFlag>;
     setIsApplying: React.Dispatch<React.SetStateAction<boolean>>;
     onOpenChange: (open: boolean) => void;
-};
+}
 function usePdfSecurityActions({
     requireOpenPassword,
     openPassword,
@@ -2117,7 +2131,7 @@ function usePdfSecurityActions({
     };
     const handleApply = () => {
         if (!documentManager || !canApply) return;
-        let flags = PdfPermissionFlag.AllowAll as number;
+        let flags = PdfPermissionFlag.AllowAll;
         if (restrictPermissions) {
             flags = 0;
             for (const flag of allowedFlags) flags |= flag;
@@ -2186,6 +2200,7 @@ function usePdfSecurityActions({
             },
         );
     };
+
     return {
         handleUnlock,
         openPasswordValid,

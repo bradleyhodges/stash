@@ -128,7 +128,7 @@ describe("financial response links", () => {
             au_abn: null,
             domain: null,
             user: null,
-        } as Tables<"employer">);
+        });
         const job = employmentDto(
             {
                 id: "00000000000000000000000012",

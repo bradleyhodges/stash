@@ -52,6 +52,7 @@ function nextDate(
         const value = next.toISOString().slice(0, 10);
         if (value >= asOf) return value;
     }
+
     return null;
 }
 
@@ -59,6 +60,7 @@ function nextDate(
 function calendarAnchorDay(days: string[]) {
     const dates = days.map((day) => {
         const date = new Date(`${day}T00:00:00Z`);
+
         return {
             day: date.getUTCDate(),
             last: new Date(
@@ -69,6 +71,7 @@ function calendarAnchorDay(days: string[]) {
     if (dates.every(({ day, last }) => day === last)) return 31;
     const latest = dates[dates.length - 1].day;
     const maximum = Math.max(...dates.map(({ day }) => day));
+
     return dates.every(({ day, last }) => day === Math.min(maximum, last))
         ? maximum
         : latest;
@@ -117,6 +120,7 @@ export function suggestBillPaymentPrefill(
         intervals.every((gap) => Math.abs(gap - meanInterval) <= 3)
             ? { days: meanInterval }
             : null);
+
     return {
         amount,
         merchant:

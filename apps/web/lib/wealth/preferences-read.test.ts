@@ -5,8 +5,9 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { readWealthPreferences } =
-    await import("@repo/database/wealth/preferences");
+const { readWealthPreferences } = await import(
+    "@repo/database/wealth/preferences"
+);
 it("defaults to enabled when the owner has no preference row", async () => {
     const { db, calls } = await nativeTableFixture({
         user_preferences: [

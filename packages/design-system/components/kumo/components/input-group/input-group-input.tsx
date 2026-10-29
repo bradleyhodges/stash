@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+
 import { cn } from "../../utils/cn";
 import { Input as InputExternal, type InputProps } from "../input/input";
 import { INPUT_GROUP_SIZE, useInputGroupContext } from "./context";

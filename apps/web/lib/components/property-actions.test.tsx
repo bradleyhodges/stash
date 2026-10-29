@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { PropertyAssetCard } from "../../app/components/wealth/assets/property-card";
 import type { Asset } from "../wealth/types";
 
@@ -80,6 +81,7 @@ afterEach(async () => {
 function element<T extends HTMLElement>(selector: string): T {
     const result = document.querySelector<T>(selector);
     if (!result) throw new Error(`Missing ${selector}`);
+
     return result;
 }
 function trigger() {

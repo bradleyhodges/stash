@@ -15,8 +15,10 @@ import { IconMenu2 } from "@tabler/icons-react";
 import Image from "next/image";
 import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
+
 import { BreadcrumbProvider } from "@/app/context/breadcrumbs/provider";
 import { InstanceConfigProvider } from "@/app/context/instance-config";
+
 import { WhatsNewAutoOpen } from "../settings/application/whats-new";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
@@ -33,6 +35,7 @@ export const AuthenticatedLayout = async ({
 }) => {
     const config = await getInstanceConfig();
     const isPro = Boolean(config.stash_pro_product_key);
+
     return (
         <InstanceConfigProvider
             value={{
@@ -64,9 +67,9 @@ export const AuthenticatedLayout = async ({
                     resizable={false}
                 >
                     <Sidebar className="group/sidebar peer/sidebar-rail relative! z-50 hidden h-dvh w-full data-[mobile=true]:flex data-[resizing=true]:animate-none data-[resizing=true]:transition-none data-[resizing=true]:duration-0 data-[resizing=true]:**:animate-none! data-[resizing=true]:**:transition-none! data-[resizing=true]:**:duration-0! md:top-(--preview-banner-height,0px) md:flex md:h-[calc(100vh-var(--preview-banner-height,0))] md:w-77.5! print:hidden">
-                        <div className="border-kumo-line bg-kumo-elevated absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-r md:fixed md:w-77.5!">
+                        <div className="absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-r border-kumo-line bg-kumo-elevated md:fixed md:w-77.5!">
                             <div className="flex size-full flex-col">
-                                <SidebarHeader className="border-kumo-line flex h-14.5 shrink-0 items-center justify-between border-b px-6">
+                                <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-b border-kumo-line px-6">
                                     <div className="flex items-center gap-1">
                                         <Image
                                             src={isPro ? IconBlack : IconColour}
@@ -96,7 +99,7 @@ export const AuthenticatedLayout = async ({
                                         {isPro && (
                                             <Image
                                                 src={ProBadgeColour}
-                                                className="drop-shadow-primary/20 pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 drop-shadow-md select-none"
+                                                className="pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 drop-shadow-md drop-shadow-primary/20 select-none"
                                                 alt="Pro"
                                                 aria-hidden={true}
                                             />
@@ -112,7 +115,7 @@ export const AuthenticatedLayout = async ({
                     </Sidebar>
 
                     <div className="flex min-h-[calc(100vh-56px)] min-w-0 flex-col">
-                        <header className="border-kumo-line bg-kumo-elevated/95 sticky top-(--preview-banner-height,0px) z-20 flex shrink-0 flex-col items-center border-b backdrop-blur-sm md:h-14.5">
+                        <header className="sticky top-(--preview-banner-height,0px) z-20 flex shrink-0 flex-col items-center border-b border-kumo-line bg-kumo-elevated/95 backdrop-blur-sm md:h-14.5">
                             <div className="flex w-full items-center justify-between gap-3 px-4 py-1 sm:gap-8 sm:px-6">
                                 <div className="flex shrink-0 flex-row items-center gap-2 md:hidden">
                                     <SidebarTrigger
@@ -143,7 +146,7 @@ export const AuthenticatedLayout = async ({
                                 </div>
                             </div>
 
-                            <div className="border-kumo-hairline block w-full border-t px-4 sm:px-6 md:hidden">
+                            <div className="block w-full border-t border-kumo-hairline px-4 sm:px-6 md:hidden">
                                 <HeaderBreadcrumbs className="h-8" />
                             </div>
                         </header>
@@ -151,7 +154,7 @@ export const AuthenticatedLayout = async ({
                         <main
                             id="main-content"
                             tabIndex={-1}
-                            className="bg-kumo-base text-kumo-default h-full w-full grow scroll-mt-24 md:scroll-mt-16"
+                            className="h-full w-full grow scroll-mt-24 bg-kumo-base text-kumo-default md:scroll-mt-16"
                             style={{
                                 minHeight: "calc(-58px + 100vh)",
                             }}

@@ -9,7 +9,9 @@ import {
     type PropsWithChildren,
     useCallback,
 } from "react";
+
 import { productKeyMask } from "@/lib/maskito";
+
 import { Field } from "../../../wealth/forms/field";
 
 export const StashProductKeyField = ({
@@ -90,7 +92,7 @@ export const StashProductKeyField = ({
                         {props.prefix && (
                             <span
                                 aria-hidden="true"
-                                className="text-muted-foreground pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! peer-disabled:opacity-50 md:text-sm"
+                                className="pointer-events-none absolute inset-y-0 inset-s-0 z-10 flex h-9 items-center py-1 ps-3 text-base leading-9! text-muted-foreground peer-disabled:opacity-50 md:text-sm"
                             >
                                 {props.prefix}
                             </span>
@@ -114,5 +116,6 @@ function maskedControlValue(
     options: Parameters<typeof maskitoTransform>[1],
 ) {
     if (typeof value !== "string" && typeof value !== "number") return value;
+
     return maskitoTransform(String(value), options);
 }

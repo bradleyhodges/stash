@@ -13,6 +13,7 @@ export function decimalUnits(value: string | number, scale = 8): bigint {
     if (shift >= 0) return digits * 10n ** BigInt(shift);
     const divisor = 10n ** BigInt(-shift);
     if (digits % divisor !== 0n) throw new Error("Decimal precision exceeded");
+
     return digits / divisor;
 }
 
@@ -23,5 +24,6 @@ export function fromDecimalUnits(value: bigint, scale = 8): number {
         digits = (value < 0n ? -value : value)
             .toString()
             .padStart(scale + 1, "0");
+
     return Number(`${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`);
 }

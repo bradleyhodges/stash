@@ -10,6 +10,7 @@ import {
     it,
     vi,
 } from "vitest";
+
 import { AssetCard } from "../../app/components/wealth/assets/asset-card";
 import { AssetLoanSelector } from "../../app/components/wealth/assets/asset-loan-links";
 import { formSnapshot } from "../../app/components/wealth/forms/discard-feedback";
@@ -76,6 +77,7 @@ afterEach(async () => {
 function element<T extends HTMLElement>(selector: string): T {
     const node = document.querySelector<T>(selector);
     if (!node) throw new Error(`Missing ${selector}`);
+
     return node;
 }
 
@@ -268,6 +270,7 @@ describe("guided wealth forms", () => {
     it("keeps the focused field mounted when dialog state updates", async () => {
         function ControlledDialog() {
             const [dirty, setDirty] = useState(false);
+
             return (
                 <EntryDialog
                     title="Edit budget item"
@@ -599,6 +602,7 @@ describe("guided wealth forms", () => {
         const change = vi.fn();
         function Scenario() {
             const [value, setValue] = useState(100000);
+
             return (
                 <PlanningNumber
                     label="Balance (AUD)"

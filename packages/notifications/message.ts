@@ -1,5 +1,6 @@
 import type { NotificationEmailProps } from "@repo/email/notification";
 import { z } from "zod/v4";
+
 import { aud, digestSchema, type WealthMetric, wealthChange } from "./digest";
 import type { ApplicationSettings } from "./schemas";
 
@@ -65,6 +66,7 @@ export function emailProps(
     ]
         .filter(Boolean)
         .join(" ");
+
     return {
         ...base,
         digest: {
@@ -80,6 +82,7 @@ export function emailProps(
             wealthSummary: wealthMetrics.map(({ name, metric }) => {
                 const value = snapshot?.[metric];
                 const delta = wealthChange(d, metric);
+
                 return {
                     name,
                     amount: value === undefined ? "Not available" : aud(value),

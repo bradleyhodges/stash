@@ -20,6 +20,7 @@ import React, {
     useState,
     useSyncExternalStore,
 } from "react";
+
 import { cn } from "../../utils/cn";
 import { useLinkComponent } from "../../utils/link-provider";
 import { Tooltip, TooltipProvider } from "../tooltip/tooltip";
@@ -45,7 +46,7 @@ const SIDEBAR_MENU_BUTTON_CLASSES = (
 ) =>
     cn(
         // Layout
-        "group/menu-button flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl font-medium text-[14px]/none ring-2 ring-transparent",
+        "group/menu-button flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl text-[14px]/none font-medium ring-2 ring-transparent",
         // Sizing
         size === "base" && "min-h-[34px] px-3 py-1.5",
         size === "sm" && "min-h-[28px] px-2 py-1",
@@ -58,9 +59,9 @@ const SIDEBAR_MENU_BUTTON_CLASSES = (
         active &&
             "bg-gray-200/50 text-blue-600 ring-slate-500/8 hover:bg-blue-600/10 hover:ring-slate-500/15",
         // When a child sub-button is active, don't show active styling on the parent trigger
-        "has-[[data-active]]:bg-transparent has-[[data-active]]:hover:bg-kumo-tint",
+        "has-[[data-active]]:hover:bg-kumo-tint has-[[data-active]]:bg-transparent",
         // Focus
-        "focus-visible:ring-2 focus-visible:ring-kumo-brand",
+        "focus-visible:ring-kumo-brand focus-visible:ring-2",
         // Collapsed: px-2 centers the icon (48px sidebar − 16px content padding = 32px;
         // 32px − 2×8px padding = 16px = icon size). Padding transition keeps it smooth.
         "group-data-[state=collapsed]/sidebar:px-2",
@@ -134,6 +135,7 @@ export function useSidebar() {
     if (!context) {
         throw new Error("useSidebar must be used within a Sidebar.Provider");
     }
+
     return context;
 }
 
@@ -758,6 +760,7 @@ const SidebarGroupLabel = Object.assign(
             const Comp = IconProp as React.ComponentType<{
                 className?: string;
             }>;
+
             return (
                 <Comp
                     className={cn(
@@ -1022,10 +1025,11 @@ const SidebarMenuItem = Object.assign(
 
 export type SidebarMenuButtonSize = "base" | "sm";
 
-export interface SidebarMenuButtonProps extends Omit<
-    React.ButtonHTMLAttributes<HTMLButtonElement>,
-    "className" | "children"
-> {
+export interface SidebarMenuButtonProps
+    extends Omit<
+        React.ButtonHTMLAttributes<HTMLButtonElement>,
+        "className" | "children"
+    > {
     icon?: React.ComponentType<{ className?: string }> | React.ReactNode;
     active?: boolean;
     /**
@@ -1095,6 +1099,7 @@ const SidebarMenuButton = Object.assign(
             const Comp = IconProp as React.ComponentType<{
                 className?: string;
             }>;
+
             return (
                 <Comp
                     className={cn(
@@ -1333,7 +1338,8 @@ const SidebarMenuSubItem = Object.assign(
 // Sidebar MenuSubButton
 // ============================================================================
 
-export interface SidebarMenuSubButtonProps extends ComponentPropsWithoutRef<"button"> {
+export interface SidebarMenuSubButtonProps
+    extends ComponentPropsWithoutRef<"button"> {
     /** Marks this sub-item as currently active/selected. @default false */
     active?: boolean;
     /** Navigation URL. When set, renders as a link via LinkProvider. */
@@ -1677,6 +1683,7 @@ const SidebarResizeHandle = Object.assign(
                         setOpen(true);
                         setWidth(rawWidth);
                     }
+
                     return;
                 }
 
@@ -1684,6 +1691,7 @@ const SidebarResizeHandle = Object.assign(
                 if (rawWidth < minWidth) {
                     setOpen(false);
                     wasCollapsed.current = true;
+
                     return;
                 }
 

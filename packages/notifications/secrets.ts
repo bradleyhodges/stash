@@ -1,4 +1,5 @@
 import "server-only";
+
 import { decrypt, encrypt } from "@repo/crypto";
 
 export function encryptionReady() {
@@ -23,6 +24,7 @@ export function unseal(value: string, purpose: string) {
             typeof decoded.value !== "string"
         )
             throw new Error("Invalid purpose");
+
         return decoded.value;
     } catch {
         throw new Error("notification_credential_invalid");

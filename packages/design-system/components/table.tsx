@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import type * as React from "react";
+
 import { cn } from "../lib/utils";
 import {
     TableCell as BaseTableCell,
@@ -35,7 +36,7 @@ export function TableFooter({
         <BaseTableFooter
             data-slot="table-footer"
             className={cn(
-                "bg-kumo-muted/50 border-t font-medium [&>tr]:last:border-b-0",
+                "border-t bg-kumo-muted/50 font-medium [&>tr]:last:border-b-0",
                 className,
             )}
             {...props}
@@ -48,7 +49,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
         <BaseTableRow
             data-slot="table-row"
             className={cn(
-                "hover:bg-kumo-muted/50 has-aria-expanded:bg-kumo-muted/50 data-[state=selected]:bg-kumo-muted border-b transition-colors [&_td:first-child]:pl-4 [&_td:last-child]:pr-4",
+                "border-b transition-colors hover:bg-kumo-muted/50 has-aria-expanded:bg-kumo-muted/50 data-[state=selected]:bg-kumo-muted [&_td:first-child]:pl-4 [&_td:last-child]:pr-4",
                 className,
             )}
             {...props}

@@ -1,6 +1,7 @@
 /** Read-only checks of existing plans, plus rollback-only schedule/ownership fixtures. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { readBudgetPlan } from "../budget/read";
 import { employmentDto } from "../income/read";
 import { incomeCommandSchema } from "../income/schemas";
@@ -96,6 +97,7 @@ async function main() {
                     const [row] = await sql<
                         { value: Tables<"liability"> }[]
                     >`select to_jsonb(l) as value from stash.liability l where id=${created.id}`;
+
                     return liabilityDto(row.value, []);
                 };
                 assert.equal((await readLoan()).nextPaymentDate, "2026-10-16");
@@ -171,6 +173,7 @@ async function main() {
                     const [row] = await sql<
                         { value: Tables<"employment"> }[]
                     >`select to_jsonb(e) as value from stash.employment e where id=${job.id}`;
+
                     return employmentDto(row.value, []);
                 };
                 assert.equal((await readJob()).nextPayDate, "2026-10-09");

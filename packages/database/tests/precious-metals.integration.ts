@@ -1,6 +1,7 @@
 /** Real persistence checks run in one rollback-only transaction, without provider calls. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { inTransaction, transactionClient } from "../transaction";
 import {
     claimMetalRequest,
@@ -166,6 +167,7 @@ async function main() {
                         `Fixture day ${date}/${metal} must be available`,
                     );
                     requestIds.push(request.id);
+
                     return request.id;
                 };
                 const canLockMetalValuations = () =>
@@ -174,6 +176,7 @@ async function main() {
                             { acquired: boolean }[]
                         >`
                         select pg_try_advisory_xact_lock(hashtextextended('goldapi:asset-valuations',0)) as acquired`;
+
                         return acquired;
                     });
 

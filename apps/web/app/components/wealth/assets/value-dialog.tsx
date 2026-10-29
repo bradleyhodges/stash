@@ -3,8 +3,10 @@
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconTrendingUp } from "@tabler/icons-react";
 import type { ReactElement } from "react";
+
 import { useWealthCommand } from "@/lib/wealth/client";
 import type { Asset } from "@/lib/wealth/types";
+
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
 import { FormGrid } from "../forms/form-layout";
@@ -22,6 +24,7 @@ export function ValueDialog({
 } & EntryDialogControl) {
     const save = useWealthCommand();
     if (usesMetalPrice(asset)) return null;
+
     return (
         <EntryDialog
             {...dialogControl}

@@ -32,6 +32,6 @@ export function selectVariants({
     return cn(
         buttonVariants({ size }),
         "justify-between font-normal",
-        "*:in-focus:opacity-100 focus:opacity-100 focus:ring-kumo-focus/50 focus-visible:ring-inset",
+        "focus:ring-kumo-focus/50 focus:opacity-100 focus-visible:ring-inset *:in-focus:opacity-100",
     );
 }

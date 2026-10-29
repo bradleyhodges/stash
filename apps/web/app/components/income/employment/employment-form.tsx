@@ -4,8 +4,10 @@ import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ReactElement } from "react";
 import { useState } from "react";
+
 import { useIncomeChoices, useIncomeCommand } from "@/lib/income/client";
 import type { Employment, IncomeState } from "@/lib/income/types";
+
 import {
     EntryDialog,
     type EntryDialogControl,

@@ -1,4 +1,5 @@
 import type { InstanceConfig } from "@repo/database/instance-config/schema";
+
 import {
     type ApplicationSettings,
     type Channel,

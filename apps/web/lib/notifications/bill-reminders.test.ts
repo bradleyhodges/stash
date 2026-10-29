@@ -257,6 +257,7 @@ function settings(
         version: 1,
     });
     mocks.preference.mockResolvedValue({ config, version: 1, webhook: null });
+
     return config;
 }
 function schedule(
@@ -298,6 +299,7 @@ beforeEach(() => {
     mocks.queryOne.mockResolvedValue({ email: "owner@example.test" });
     mocks.queryRows.mockImplementation(async (_db, statement) => {
         const query = new PgDialect().sqlToQuery(statement);
+
         return query.sql.includes("select id from stash.push_subscription")
             ? [{ id: "device" }]
             : [];
@@ -696,6 +698,7 @@ describe("push subscription ownership and failure handling", () => {
                     .sql.startsWith("delete from stash.push_subscription")
             )
                 throw new Error("cleanup unavailable");
+
             return [];
         });
         await expect(runNotifications(signal(), now)).rejects.toThrow(

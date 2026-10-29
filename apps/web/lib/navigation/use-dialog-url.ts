@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
 import { getLocation, useLocation, writeLocation } from "./location";
 
 const owners = new Map<string, symbol>();
@@ -8,6 +9,7 @@ const owners = new Map<string, symbol>();
 function matches(location: string, target: string) {
     const current = new URL(location, "https://local.invalid");
     const expected = new URL(target, "https://local.invalid");
+
     return (
         current.pathname === expected.pathname &&
         [...expected.searchParams].every(

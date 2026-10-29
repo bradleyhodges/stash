@@ -2,6 +2,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useFormContext } from "react-hook-form";
 import { afterEach, expect, it, vi } from "vitest";
+
 import { FinishStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/finish";
 import { ProgressStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/progress";
 import { RedBarkStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/redbark";
@@ -19,6 +20,7 @@ vi.mock("@/app/components/setup/redbark-steps", () => ({
 }));
 vi.mock("next/navigation", () => {
     const router = { replace };
+
     return { useRouter: () => router };
 });
 vi.mock("@repo/design-system/fonts", () => ({
@@ -96,6 +98,7 @@ async function visible(text: string) {
 function Probe({ pro = false }: { pro?: boolean }) {
     const form = useFormContext();
     const step = useSetupStore((state) => state.currentStep);
+
     return (
         <>
             <p>Setup fields</p>
@@ -271,6 +274,7 @@ it("recovers a lost creation response using status and sign-in without sending a
             configured = true;
             throw new TypeError("private provider failure");
         }
+
         return response(configured ? { configured: true } : open);
     });
     vi.stubGlobal("fetch", request);
@@ -301,6 +305,7 @@ it("requires status recovery after an unknown outcome and refreshes the CSRF tok
             throw new TypeError("network lost");
         }
         if (!writes) return response(open);
+
         return statusFails
             ? response({ error: "private database error" }, 503)
             : response({ ...open, csrfToken: "new-token" });
@@ -429,6 +434,7 @@ it("refreshes an expired Redbark setup token without discarding the entered key"
                 ...open,
                 csrfToken: ++reads === 1 ? "setup-token" : "fresh-token",
             });
+
         return new Headers(options?.headers).get("X-Stash-Setup-Token") ===
             "fresh-token"
             ? response({ valid: true })

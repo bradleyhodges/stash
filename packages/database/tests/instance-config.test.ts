@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
     applyEnvironmentOverrides,
     publicInstanceConfig,
@@ -12,8 +13,19 @@ import {
 test("shared logos default on and explicit environment false overrides storage", () => {
     const defaults = instanceConfigSchema.parse({});
     assert.equal(defaults.is_logo_contribution_enabled, true);
-    assert.equal(applyEnvironmentOverrides(defaults, { STASH_IS_LOGO_CONTRIBUTION_ENABLED: "false" }).is_logo_contribution_enabled, false);
-    assert.deepEqual(instanceConfigPatchSchema.parse({version: 1, values: {is_logo_contribution_enabled: false}}).values, {is_logo_contribution_enabled: false});
+    assert.equal(
+        applyEnvironmentOverrides(defaults, {
+            STASH_IS_LOGO_CONTRIBUTION_ENABLED: "false",
+        }).is_logo_contribution_enabled,
+        false,
+    );
+    assert.deepEqual(
+        instanceConfigPatchSchema.parse({
+            version: 1,
+            values: { is_logo_contribution_enabled: false },
+        }).values,
+        { is_logo_contribution_enabled: false },
+    );
 });
 
 test("display formats default correctly and accept only the supported exact overrides", () => {
@@ -132,6 +144,7 @@ test("invalid environment input fails with only the field name, never its value"
                 assert.ok(error instanceof Error);
                 assert.ok(error.message.includes(key));
                 assert.ok(!error.message.includes(value));
+
                 return true;
             },
         );

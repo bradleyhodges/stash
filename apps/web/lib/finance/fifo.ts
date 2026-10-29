@@ -65,6 +65,7 @@ function decimalUnits(value: number): {
     const fraction = mantissa.split(".")[1] ?? "";
     const decimals = fraction.length - Number(exponent);
     const coefficient = BigInt(mantissa.replace(".", ""));
+
     return decimals < 0
         ? { coefficient: coefficient * 10n ** BigInt(-decimals), decimals: 0 }
         : { coefficient, decimals };
@@ -134,7 +135,7 @@ export function calculateFifo(
     )) {
         const open = holdings.get(trade.holdingId) ?? [];
         holdings.set(trade.holdingId, open);
-        const quantity = quantities.get(trade.id) as bigint;
+        const quantity = quantities.get(trade.id)!;
         if (trade.side === "buy") {
             open.push({
                 trade,
@@ -216,12 +217,13 @@ export function calculateFifo(
         }
         summary.set(sale.currency, totals);
     }
+
     return {
         sales,
         summary: [...summary.values()],
         remaining: [...holdings].map(([holdingId, lots]) => ({
             holdingId,
-            currency: currencies.get(holdingId) as string,
+            currency: currencies.get(holdingId)!,
             units: toUnits(lots.reduce((sum, lot) => sum + lot.units, 0n)),
             costBase: lots.reduce(
                 (sum, lot) => sum + toUnits(lot.units) * lot.unitCost,

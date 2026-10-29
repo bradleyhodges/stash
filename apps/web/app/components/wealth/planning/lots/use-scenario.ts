@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
+
 import { calculateFifo, type FifoTrade } from "@/lib/finance/fifo";
+
 import { scenarioResult } from "../scenario-result";
 
 export function useLotsScenario() {
@@ -25,6 +27,7 @@ export function useLotsScenario() {
               )
             : null;
     const summary = calculation?.result?.summary[0];
+
     return {
         trades,
         setTrades,

@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+
 import { projectFire } from "@/lib/finance/fire";
 import { boundedInteger, boundedNumber } from "@/lib/finance/validation";
 import { useBudgetPlan } from "@/lib/wealth/budget-plan";
@@ -8,6 +9,7 @@ import {
     DEFAULT_PLANNING_SETTINGS,
     type PlanningSettings,
 } from "@/lib/wealth/types";
+
 import { scenarioResult } from "../scenario-result";
 
 export function useFireScenario() {
@@ -76,6 +78,7 @@ export function useFireScenario() {
             throw new RangeError(
                 "The tracked portfolio is unavailable or incomplete. Enter an accessible portfolio amount to continue.",
             );
+
         return projectFire({
             accessiblePortfolio:
                 portfolioSource === "tracked" && data
@@ -120,6 +123,7 @@ export function useFireScenario() {
             setPending(false);
         }
     };
+
     return {
         query,
         plan,

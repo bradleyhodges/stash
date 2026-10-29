@@ -1,4 +1,5 @@
 import type { BudgetPriority } from "@repo/database/budget/editor-types";
+
 import { type BudgetDraft, budgetDraftGroups } from "./budget-editor";
 
 export type BudgetBulkAction =
@@ -41,6 +42,7 @@ export function applyBudgetBulkAction(
             ...draft.itemOrder.filter((key) => !moved.has(key)),
             ...draft.itemOrder.filter((key) => moved.has(key)),
         ];
+
         return {
             ...draft,
             items,
@@ -60,6 +62,7 @@ export function applyBudgetBulkAction(
             .filter((entry) => entry.budget)
             .map((entry) => entry.id),
     );
+
     return {
         ...draft,
         items: draft.items

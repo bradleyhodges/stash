@@ -8,6 +8,7 @@ import {
 import { cn } from "@repo/design-system/lib/utils";
 import { IconLock, IconLockOpen2 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import type { BankAccount } from "@/lib/wealth/types";
 
 /** Disabled controls retain their effective values in the submitted form. */
@@ -53,7 +54,7 @@ export function SyncedLoanField({
                         aria-pressed={locked}
                         onClick={onToggle}
                         delay={600}
-                        className="text-kumo-subtle hover:bg-kumo-tint hover:text-foreground absolute inset-e-0 -top-1 flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                        className="absolute inset-e-0 -top-1 flex size-7 items-center justify-center rounded-md text-kumo-subtle transition-colors hover:bg-kumo-tint hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
                     >
                         {locked ? (
                             <IconLock

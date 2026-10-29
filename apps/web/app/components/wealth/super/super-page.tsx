@@ -26,7 +26,7 @@ export function SuperPage() {
                             <h2 className="text-lg font-bold tracking-tight">
                                 Contribution history
                             </h2>
-                            <p className="text-kumo-subtle mt-1 text-sm">
+                            <p className="mt-1 text-sm text-kumo-subtle">
                                 Employer, salary sacrifice and personal
                                 contributions to your funds.
                             </p>
@@ -34,7 +34,7 @@ export function SuperPage() {
                     ),
                 }}
                 notice={
-                    <p className="text-kumo-subtle text-xs leading-5">
+                    <p className="text-xs leading-5 text-kumo-subtle">
                         Net worth uses your recorded statement balances.
                         Contributions are tracked separately and do not change
                         those balances.

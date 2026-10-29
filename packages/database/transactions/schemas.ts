@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { ulidSchema } from "../records/identifiers";
 import { selectionFields, transactionDate, validFilterRange } from "./filters";
 import { ruleConditionsSchema } from "./rule-conditions";
@@ -55,6 +56,7 @@ export const transactionCommand = z.discriminatedUnion("action", [
             })
             .transform((rule) => {
                 const conditions = rule.conditions ?? [[rule.pattern]];
+
                 return { ...rule, conditions, pattern: conditions[0][0] };
             }),
     }),

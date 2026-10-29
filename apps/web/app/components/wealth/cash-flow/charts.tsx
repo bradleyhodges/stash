@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 function PlotLoading() {
     return (
         <div
-            className="text-kumo-subtle flex h-64 items-center justify-center text-sm"
+            className="flex h-64 items-center justify-center text-sm text-kumo-subtle"
             role="status"
         >
             Preparing chart…

@@ -11,11 +11,13 @@ import { readRecord } from "@repo/database/records/read";
 import type { RecordDetail } from "@repo/database/records/types";
 import { publicRecordDetail } from "@repo/database/records/wire/detail";
 import { notFound, redirect } from "next/navigation";
+
 import {
     reportWealthFailure,
     requireWealthUser,
     WealthAccessError,
 } from "@/lib/wealth/server";
+
 import { TextLink } from "../shared/text-link";
 import { Workspace } from "../shared/workspace";
 import { recordCollection } from "./navigation";
@@ -40,6 +42,7 @@ export async function RecordPage({
         if (error instanceof WealthAccessError && error.status === 401)
             redirect("/auth");
         reportWealthFailure("record_detail", error);
+
         return (
             <Workspace title="Unable to load this record">
                 <p>
@@ -58,6 +61,7 @@ export async function RecordPage({
             : detail.kind === "employer"
               ? detail.record.legalName
               : detail.record.name;
+
     return (
         <Workspace title={name}>
             <TextLink href={recordCollection(kind)}>

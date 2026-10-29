@@ -2,12 +2,12 @@
 
 import { useCallback, useState } from "react";
 
-type UseSliderWithInputProps = {
+interface UseSliderWithInputProps {
     minValue?: number;
     maxValue?: number;
     initialValue?: number[];
     defaultValue?: number[];
-};
+}
 
 export function useSliderWithInput({
     minValue = 0,
@@ -34,6 +34,7 @@ export function useSliderWithInput({
                 const newSliderValues = [...sliderValue];
                 newSliderValues[index] = 0;
                 setSliderValue(newSliderValues);
+
                 return;
             }
 
@@ -43,6 +44,7 @@ export function useSliderWithInput({
                 const newInputValues = [...inputValues];
                 newInputValues[index] = sliderValue[index]?.toString() ?? "";
                 setInputValues(newInputValues);
+
                 return;
             }
 

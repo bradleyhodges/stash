@@ -29,7 +29,8 @@ export const THEME_KEYS = Object.keys(THEMES) as ThemeKey[];
 
 // Require at least one theme key — identical constraint to the repo's ChartConfig.
 export type AtLeastOneThemeColor =
-    { light: string[]; dark?: string[] } | { light?: string[]; dark: string[] };
+    | { light: string[]; dark?: string[] }
+    | { light?: string[]; dark: string[] };
 
 export type ChartConfig = Record<
     string,
@@ -50,6 +51,7 @@ export type ChartConfig = Record<
 export function getColorsCount(item: ChartConfig[string]): number {
     if (!item.colors) return 1;
     const counts = THEME_KEYS.map((theme) => item.colors?.[theme]?.length ?? 0);
+
     return Math.max(...counts, 1);
 }
 
@@ -85,6 +87,7 @@ export function buildChartCss(id: string, config: ChartConfig): string {
             .flatMap(([key, item]) => {
                 const authored = item.colors?.[theme];
                 if (!authored || authored.length === 0) return [];
+
                 return distributeColors(authored, getColorsCount(item)).map(
                     (color, index) => `  --color-${key}-${index}: ${color};`,
                 );
@@ -119,6 +122,7 @@ export function normalizeColor(value: string): string {
     normalizerCtx.fillStyle = raw; // invalid values leave the sentinel in place
     normalizerCtx.fillRect(0, 0, 1, 1);
     const [r, g, b, a] = normalizerCtx.getImageData(0, 0, 1, 1).data;
+
     return `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
 }
 
@@ -126,14 +130,15 @@ export function normalizeColor(value: string): string {
 // replacing) keeps translucent theme tokens honest: a border that is 10%-white
 // at `withAlpha(border, 0.5)` lands at 5%, matching Tailwind's `border/50`.
 export function withAlpha(color: string, alpha: number): string {
-    const match = color.match(/rgba?\(([^)]+)\)/);
+    const match = /rgba?\(([^)]+)\)/.exec(color);
     if (!match) return color;
     const [r, g, b, a] = match[1].split(",").map((p) => p.trim());
     const base = a === undefined ? 1 : Number.parseFloat(a) || 0;
+
     return `rgba(${r}, ${g}, ${b}, ${(base * alpha).toFixed(3)})`;
 }
 
-export type ResolvedColors = {
+export interface ResolvedColors {
     series: Record<string, string[]>; // normalized `--color-{key}-{n}` slots per key
     tokens: {
         mutedForeground: string;
@@ -141,7 +146,7 @@ export type ResolvedColors = {
         foreground: string;
         background: string;
     };
-};
+}
 
 // Reads the injected CSS vars + theme tokens from the live DOM. Series slots come
 // from `getComputedStyle` on the container; tokens are read off a throwaway probe
@@ -170,6 +175,7 @@ export function resolveColors(
     container.appendChild(probe);
     const readToken = (className: string) => {
         probe.className = className;
+
         return normalizeColor(getComputedStyle(probe).color);
     };
     const tokens = {
@@ -194,6 +200,7 @@ export function seriesPaint(
         offset: i / (slots.length - 1),
         color,
     }));
+
     return new echarts.graphic.LinearGradient(0, 0, 1, 0, stops);
 }
 
@@ -203,8 +210,10 @@ export function indicatorBackground(key: string, colorsCount: number): string {
     if (colorsCount <= 1) return `var(--color-${key}-0)`;
     const stops = Array.from({ length: colorsCount }, (_, i) => {
         const offset = (i / (colorsCount - 1)) * 100;
+
         return `var(--color-${key}-${i}) ${offset}%`;
     }).join(", ");
+
     return `linear-gradient(to right, ${stops})`;
 }
 
@@ -213,13 +222,14 @@ export function indicatorBackground(key: string, colorsCount: number): string {
 // overlap the line body, which reads as two stacked colors.
 export function flattenColor(color: string, base: string): string {
     const parse = (value: string) =>
-        value
-            .match(/rgba?\(([^)]+)\)/)?.[1]
+        /rgba?\(([^)]+)\)/
+            .exec(value)?.[1]
             .split(",")
             .map((part) => Number.parseFloat(part)) ?? [0, 0, 0, 1];
     const [r, g, b, a = 1] = parse(color);
     const [baseR, baseG, baseB] = parse(base);
     const mix = (channel: number, baseChannel: number) =>
         Math.round(channel * a + baseChannel * (1 - a));
+
     return `rgb(${mix(r, baseR)}, ${mix(g, baseG)}, ${mix(b, baseB)})`;
 }

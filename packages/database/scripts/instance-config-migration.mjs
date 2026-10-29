@@ -53,6 +53,7 @@ function legacySecret(value, purpose, prefix) {
         );
         decipher.setAAD(Buffer.from(purpose));
         decipher.setAuthTag(bytes.subarray(12, 28));
+
         return Buffer.concat([
             decipher.update(bytes.subarray(28)),
             decipher.final(),
@@ -67,11 +68,13 @@ async function cryptoTools() {
     if (!/^[\da-fA-F]{64}$/.test(process.env.STASH_ENCRYPTION_KEY ?? "")) {
         throw new Error("Credential migration requires STASH_ENCRYPTION_KEY");
     }
+
     return import("@repo/crypto");
 }
 
 async function seal(value, purpose) {
     const { encrypt } = await cryptoTools();
+
     return encrypt(JSON.stringify({ purpose, value }));
 }
 

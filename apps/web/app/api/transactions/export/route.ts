@@ -5,6 +5,7 @@ import {
 } from "@repo/database/records/wire/transactions";
 import { transactionQueryInput } from "@repo/database/transactions/filters";
 import { type NextRequest, NextResponse } from "next/server";
+
 import {
     exportFormats,
     serializeTransactions,
@@ -46,6 +47,7 @@ export async function GET(request: NextRequest) {
             json: "application/json",
             txt: "text/plain",
         }[format];
+
         return new NextResponse(
             serializeTransactions(rows.map(publicTransaction), format),
             {
@@ -63,6 +65,7 @@ export async function GET(request: NextRequest) {
                 { status: error.status, headers },
             );
         reportWealthFailure("transactions_export", error);
+
         return NextResponse.json(
             { error: "Unable to export transactions. Please try again." },
             { status: 503, headers },

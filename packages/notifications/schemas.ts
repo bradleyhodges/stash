@@ -23,6 +23,7 @@ const timezone = z
     .refine((value) => {
         try {
             new Intl.DateTimeFormat("en", { timeZone: value });
+
             return true;
         } catch {
             return false;
@@ -51,6 +52,7 @@ export const pushEndpoint = z
     .max(2048)
     .refine((value) => {
         const url = new URL(value);
+
         return (
             url.protocol === "https:" &&
             !url.port &&

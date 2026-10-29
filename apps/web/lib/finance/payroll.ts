@@ -79,6 +79,7 @@ export function payrollDate(value: string): Date {
         date.toISOString().slice(0, 10) !== value
     )
         throw new RangeError("Enter a valid date.");
+
     return date;
 }
 
@@ -86,6 +87,7 @@ export function payrollYearDates(year: TaxYear) {
     if (year !== "2025-26" && year !== "2026-27")
         throw new RangeError("Choose a supported financial year.");
     const start = Number(year.slice(0, 4));
+
     return { start: `${start}-07-01`, end: `${start + 1}-06-30` };
 }
 
@@ -95,6 +97,7 @@ function weeklyEarnings(gross: number, period: PayrollPeriod) {
         period === "monthly" && Math.round(gross * 100) % 100 === 33
             ? gross + 0.01
             : gross;
+
     return Math.floor((adjusted * PAYROLL_PERIODS[period]) / 52) + 0.99;
 }
 
@@ -106,6 +109,7 @@ function bandAmount(x: number, bands: PayrollScale) {
     const band = bands.find(([upper]) => upper === null || x < upper);
     if (!band)
         throw new RangeError("No payroll rate is available for this income.");
+
     return Math.max(0, x * band[1] - band[2]);
 }
 
@@ -179,6 +183,7 @@ function medicareAdjustment(input: PayrollInput, x: number): number {
             : x < weeklyFamily
               ? x * levy
               : weeklyFamily * levy - (x - weeklyFamily) * (half ? 0.04 : 0.08);
+
     return periodAmount(Math.max(0, adjustment), input.period);
 }
 
@@ -348,5 +353,6 @@ export function estimatePayroll(input: PayrollInput): PayrollEstimate {
             "Total withholding exceeds this payment. Reduce the extra withholding amount.",
         );
     result.netPay = roundMoney(gross - result.totalWithheld);
+
     return result;
 }

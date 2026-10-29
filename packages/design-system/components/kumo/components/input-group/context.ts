@@ -6,6 +6,7 @@ import {
     type ReactNode,
     use,
 } from "react";
+
 import type { FieldProps } from "../field/field";
 import type { KumoInputSize } from "../input/input";
 
@@ -120,8 +121,7 @@ export const INPUT_GROUP_HAS_CLASSES: Record<KumoInputSize, string> = {
  * (see `detectFocusMode`), so it is not part of the public or internal API.
  */
 export interface InputGroupRootPropsInternal
-    extends
-        HTMLAttributes<HTMLElement>,
+    extends HTMLAttributes<HTMLElement>,
         Partial<
             Pick<
                 FieldProps,
@@ -166,6 +166,7 @@ export function useInputGroupContext(componentName: string) {
             `<InputGroup.${componentName}> must be used within <InputGroup>. Falling back to default values.`,
         );
     }
+
     return context;
 }
 
@@ -238,6 +239,7 @@ export function detectFocusMode(
 
         if (displayName === "InputGroup.Addon") {
             hasAddon = true;
+
             return;
         }
 
@@ -254,5 +256,6 @@ export function detectFocusMode(
 
     if (hasNonGhostDirectButton && hasAddon) return "hybrid";
     if (hasNonGhostDirectButton) return "individual";
+
     return "container";
 }

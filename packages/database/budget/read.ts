@@ -1,4 +1,5 @@
 import "server-only";
+
 import { readBillMatchingProjection } from "../budget-matching/read";
 import { employmentDto, rentalDto } from "../income/read";
 import { readPayeeNames } from "../payees/read";
@@ -62,6 +63,7 @@ export async function readBudgetPlan(
             liabilities: debts.map((loan) => {
                 const dto = liabilityDto(loan, accounts);
                 const details = detailsByAccount.get(loan.linked_account ?? "");
+
                 return {
                     ...dto,
                     payoff: loanPayoffDetails(
@@ -178,5 +180,6 @@ export async function readBudgetPlan(
                 lastPaidDate: null,
             };
     }
+
     return allocated;
 }

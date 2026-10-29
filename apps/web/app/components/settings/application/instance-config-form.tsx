@@ -11,11 +11,13 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/components/kumo/utils/cn";
 import { TabsContent } from "@repo/design-system/components/tabs";
 import { useState } from "react";
+
 import { useInstanceConfigMutation } from "@/lib/instance-config/client";
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+
 import {
     AppFormProvider,
     focusFormError,
@@ -64,6 +66,7 @@ export function InstanceConfigForm({
             version: snapshot.version,
             values: submissionDraft,
         });
+
         return parsed.success
             ? {}
             : Object.fromEntries(
@@ -88,6 +91,7 @@ export function InstanceConfigForm({
             )
                 delete next[key];
             else Object.assign(next, { [key]: value });
+
             return next;
         });
     }
@@ -222,7 +226,7 @@ export function InstanceConfigForm({
                 {visible && (
                     <>
                         {(conflict || state.version !== snapshot.version) && (
-                            <div className="border-kumo-line space-y-3 rounded-lg border p-4">
+                            <div className="space-y-3 rounded-lg border border-kumo-line p-4">
                                 <p className="text-sm">
                                     Settings have changed since this form was
                                     opened. Load the latest version before
@@ -254,7 +258,7 @@ export function InstanceConfigForm({
                             </p>
                         )}
                         {message && (
-                            <p role="status" className="text-primary text-sm">
+                            <p role="status" className="text-sm text-primary">
                                 {message}
                             </p>
                         )}

@@ -11,7 +11,7 @@ export function TaxIncomeAdjustments({ state }: { state: TaxScenarioState }) {
                     field="useStandardDeduction"
                     label="Apply the 2026–27 standard work deduction where eligible"
                 />
-                <p className="text-kumo-subtle text-sm leading-5">
+                <p className="text-sm leading-5 text-kumo-subtle">
                     For resident labour income, eligible work deductions are
                     topped up to the lesser of $1,000 or assessable labour
                     income. This does not apply in 2025–26. Union/professional
@@ -114,7 +114,7 @@ export function TaxIncomeAdjustments({ state }: { state: TaxScenarioState }) {
                 </FormGrid>
             </TaxDetails>
             <TaxDetails title="Salary packaging, novated lease & fringe benefits">
-                <p className="text-kumo-subtle text-sm leading-5">
+                <p className="text-sm leading-5 text-kumo-subtle">
                     Use the annual amounts from your employer or lease provider.
                     The quote should already account for FBT, GST, employee
                     contributions and any electric-car or not-for-profit

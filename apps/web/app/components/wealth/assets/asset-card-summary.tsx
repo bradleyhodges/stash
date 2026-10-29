@@ -7,15 +7,18 @@ import {
     IconLineDashed,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+
 import { dateLabel, money, percent } from "@/lib/wealth/format";
 import type { Asset, Liability } from "@/lib/wealth/types";
+
 import { BankLogo } from "../shared/bank-logo";
 
 export function AssetValueSummary({ asset }: { asset: Asset }) {
     const change = asset.currentValue - asset.purchaseValue;
+
     return (
         <dl className="px-5 py-5">
-            <dt className="text-muted-foreground text-sm">Current value</dt>
+            <dt className="text-sm text-muted-foreground">Current value</dt>
 
             <dd className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
                 {money(asset.currentValue, asset.currency, true)}
@@ -83,13 +86,14 @@ export function AssetLinkedFinance({
     const linkedLoans = asset.liabilityIds.map((id) =>
         loans.find((loan) => loan.id === id),
     );
+
     return (
         <>
             {linkedLoans.length > 0 && (
-                <div className="border-kumo-line border-t px-5 py-4">
+                <div className="border-t border-kumo-line px-5 py-4">
                     <h4 className="mb-2 text-sm font-bold">Linked finance</h4>
 
-                    <ul className="divide-kumo-line divide-y">
+                    <ul className="divide-y divide-kumo-line">
                         {linkedLoans.map((loan, index) => (
                             <li
                                 key={asset.liabilityIds[index]}
@@ -115,7 +119,7 @@ export function AssetLinkedFinance({
                                     </span>
                                 </div>
 
-                                <span className="text-muted-foreground -mt-0.5 ml-7.5">
+                                <span className="-mt-0.5 ml-7.5 text-muted-foreground">
                                     {loan
                                         ? `${percent(loan.interestRate)} p.a.`
                                         : "Open the editor to load this loan"}
@@ -137,7 +141,7 @@ export function AssetValueFooter({
     children: ReactNode;
 }) {
     return (
-        <div className="border-kumo-line bg-kumo-tint/30 mt-auto flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-kumo-line bg-kumo-tint/30 px-4 py-3">
             <div className="flex flex-col gap-1 text-sm leading-none">
                 <span className="flex items-center gap-1">
                     {asset.liabilityIds.length ? (

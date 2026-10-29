@@ -7,6 +7,7 @@ export function arrayBufferToBase64(buffer: ArrayBuffer) {
     for (let index = 0; index < bytes.length; index += 0x8000) {
         binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
     }
+
     return btoa(binary);
 }
 
@@ -16,16 +17,17 @@ export function base64ToArrayBuffer(value: string) {
     for (let index = 0; index < binary.length; index += 1) {
         bytes[index] = binary.charCodeAt(index);
     }
+
     return bytes.buffer;
 }
 
-export type SerializedAnnotationItem = {
+export interface SerializedAnnotationItem {
     annotation: PdfAnnotationObject;
     ctx?: {
         data: string;
         mimeType?: string;
     };
-};
+}
 
 export function serializeAnnotationItems(items: AnnotationTransferItem[]) {
     return {
@@ -39,6 +41,7 @@ export function serializeAnnotationItems(items: AnnotationTransferItem[]) {
                       mimeType?: string;
                   }
                 | undefined;
+
             return {
                 annotation: item.annotation,
                 ...(context?.data instanceof ArrayBuffer
@@ -75,11 +78,13 @@ export function deserializeAnnotationItems(
             ).annotations
           : null;
     if (!list) throw new Error("Unrecognized annotation export.");
+
     return list.map((entry) => {
         const item = entry as SerializedAnnotationItem;
         if (!item || typeof item !== "object" || !item.annotation) {
             throw new Error("Unrecognized annotation export.");
         }
+
         return {
             annotation: item.annotation,
             ...(item.ctx?.data

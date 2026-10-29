@@ -2,7 +2,9 @@
 
 import type { PayeeListInput } from "@repo/database/payees/schemas";
 import { useState } from "react";
+
 import { usePayeeSearch, usePayees } from "@/lib/wealth/payees";
+
 import { Field } from "../forms/field";
 import { ListSelectField } from "../forms/select-field";
 import { CollectionFooter } from "../shared/collection-footer";
@@ -21,6 +23,7 @@ export function PayeesContent() {
     const [status, setStatus] = useState<PayeeListInput["status"]>("active");
     const [page, setPage] = useState(1);
     const query = usePayees({ search: usePayeeSearch(search), status, page });
+
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-end gap-3">
@@ -100,7 +103,7 @@ function PayeeList({
     payees: NonNullable<ReturnType<typeof usePayees>["data"]>["payees"];
 }) {
     return (
-        <ul className="divide-kumo-line divide-y">
+        <ul className="divide-y divide-kumo-line">
             {payees.map((payee) => (
                 <li
                     key={payee.id}
@@ -110,7 +113,7 @@ function PayeeList({
                         <p className="font-medium wrap-break-word">
                             {payee.name}
                         </p>
-                        <p className="text-kumo-subtle mt-1 text-sm">
+                        <p className="mt-1 text-sm text-kumo-subtle">
                             {payee.budgetItemCount}{" "}
                             {payee.budgetItemCount === 1
                                 ? "budget item"

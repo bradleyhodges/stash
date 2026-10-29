@@ -1,6 +1,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
+
 import { AccountField } from "../../app/components/income/shared/account-field";
 import { useApi } from "../../app/hooks/useApi";
 import type { IncomeState } from "../income/types";
@@ -11,6 +12,7 @@ const query = vi.hoisted(() => ({
 vi.mock("@tanstack/react-query", () => ({
     useQuery: (options: { queryFn: () => Promise<unknown> }) => {
         query.run = options.queryFn;
+
         return {};
     },
 }));

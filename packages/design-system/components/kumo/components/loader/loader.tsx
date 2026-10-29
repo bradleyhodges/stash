@@ -40,6 +40,7 @@ function loaderVariants({
     size = KUMO_LOADER_DEFAULT_VARIANTS.size,
 }: KumoLoaderVariantsProps = {}): number {
     if (typeof size === "number") return size;
+
     return resolveVariant(
         KUMO_LOADER_VARIANTS.size,
         size,
@@ -90,6 +91,7 @@ export const Loader = ({
     "aria-label": ariaLabel = "Loading",
 }: LoaderProps) => {
     const sizeValue = loaderVariants({ size });
+
     return (
         <svg
             width="24"

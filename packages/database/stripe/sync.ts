@@ -106,6 +106,7 @@ export async function syncStripe(
             );
         }
     }
+
     return {
         connections: claims.length,
         pages,

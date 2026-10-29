@@ -10,7 +10,9 @@ import { recordHref } from "@repo/database/records/links";
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+
 import { useBudgetPlanCommand } from "@/lib/wealth/budget-plan";
+
 import { AccountSelectField } from "../forms/account-select-field";
 import { EntryDialog, type EntryDialogControl } from "../forms/entry-dialog";
 import { Field } from "../forms/field";
@@ -53,6 +55,7 @@ export function AllocationDialog({
             ),
     );
     const allocatedGoal = allocation?.goalId ?? goalId ?? null;
+
     return (
         <EntryDialog
             url={
@@ -152,7 +155,7 @@ function AllocationFields({
                     ]}
                 />
                 {mode === "remainder" ? (
-                    <p className="text-kumo-subtle self-center text-sm leading-6">
+                    <p className="self-center text-sm leading-6 text-kumo-subtle">
                         Receives income left after planned costs and other
                         savings allocations. Only one allocation can use the
                         remainder.
@@ -236,7 +239,7 @@ function AllocationFields({
                     ]}
                 />
             </FormGrid>
-            <p className="text-kumo-subtle text-sm leading-6">
+            <p className="text-sm leading-6 text-kumo-subtle">
                 Allocations plan future transfers in AUD. They do not move money
                 or change a goal’s recorded savings.{" "}
                 <TextLink href="/goals">Manage your goals</TextLink>.

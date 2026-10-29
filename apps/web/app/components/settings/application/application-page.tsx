@@ -1,4 +1,5 @@
 import type { Channel } from "@repo/notifications/schemas";
+
 import {
     Section,
     SectionContent,
@@ -21,12 +22,13 @@ function heading(label: string, explanation: string) {
 }
 function providerHeading(channel: Channel, explanation: string) {
     const { title, icon: Icon } = channelDetails[channel];
+
     return (
         <SectionHeader>
             <SectionHeading label={title} explanation={explanation}>
                 {title}
             </SectionHeading>
-            <Icon className="text-kumo-subtle size-5" />
+            <Icon className="size-5 text-kumo-subtle" />
         </SectionHeader>
     );
 }
@@ -103,5 +105,6 @@ export function ApplicationPage() {
         //     </div>
         // ),
     };
+
     return <ApplicationContent sections={sections} />;
 }

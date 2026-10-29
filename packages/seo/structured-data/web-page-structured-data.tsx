@@ -1,16 +1,17 @@
 import { JsonLdScript } from "next-seo";
 import type { ReactElement } from "react";
+
 import { absoluteSiteUrl } from "../site";
 import { absoluteStructuredDataUrl, organizationId, websiteId } from "./shared";
 
-type WebPageStructuredDataProperties = {
+interface WebPageStructuredDataProperties {
     readonly path: string;
     readonly name: string;
     readonly description: string;
     readonly type?: string | string[];
     readonly image?: string;
-    readonly about?: Record<string, unknown> | Array<Record<string, unknown>>;
-};
+    readonly about?: Record<string, unknown> | Record<string, unknown>[];
+}
 
 export const WebPageStructuredData = ({
     about,

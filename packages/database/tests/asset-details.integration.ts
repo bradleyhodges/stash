@@ -1,6 +1,7 @@
 /** Real persistence checks inside one rollback-only transaction; no user assets are edited. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+
 import { inTransaction, transactionClient } from "../transaction";
 import type { Tables } from "../types/supabase";
 import { propertyAsset, vehicleAsset } from "../wealth/read";
@@ -78,6 +79,7 @@ async function main() {
                     const [record] = await sql<
                         { row: Tables<"vehicle"> }[]
                     >`select to_jsonb(v) as row from stash.vehicle v where id=${created.id}`;
+
                     return record.row;
                 };
                 assert.deepEqual(

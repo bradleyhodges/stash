@@ -4,6 +4,7 @@ import { Badge } from "@repo/design-system/components/badge";
 import { Checkbox } from "@repo/design-system/components/checkbox";
 import { cn } from "@repo/design-system/lib/utils";
 import { useId } from "react";
+
 import { FormCheckbox } from "../../wealth/forms/form-checkbox";
 import { InfoPopover } from "../../wealth/shared/info-popover";
 
@@ -44,7 +45,7 @@ export function ToggleRow({
                 required={required}
                 orientation={orientation}
                 containerClassName={cn(
-                    "break-words [overflow-wrap:anywhere]",
+                    "[overflow-wrap:anywhere] break-words",
                     containerClassName,
                 )}
                 className="size-4! shrink-0 grow-0"
@@ -55,7 +56,7 @@ export function ToggleRow({
     return (
         <div
             className={cn(
-                "border-kumo-line flex items-start justify-between gap-5 border-b py-4 last:border-0",
+                "flex items-start justify-between gap-5 border-b border-kumo-line py-4 last:border-0",
                 containerClassName,
             )}
         >
@@ -79,7 +80,7 @@ export function ToggleRow({
                             {advanced && (
                                 <Badge variant="destructive">Advanced</Badge>
                             )}
-                            <span className="text-kumo-subtle mt-1 block max-w-xl text-sm leading-5 font-normal">
+                            <span className="mt-1 block max-w-xl text-sm leading-5 font-normal text-kumo-subtle">
                                 {description}
                             </span>
                         </span>

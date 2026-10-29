@@ -4,6 +4,7 @@ import { SidebarFooter as BaseSidebarFooter } from "@repo/design-system/componen
 import { capitalFirstChar } from "@repo/design-system/lib/utils";
 import Link from "next/link";
 import { useState } from "react";
+
 import { version as installedVersion } from "../../../../../../package.json";
 import { WhatsNewReopen } from "../../settings/application/whats-new/reopen";
 

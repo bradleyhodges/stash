@@ -25,5 +25,6 @@ export function fromMinorUnits(
         !divisors.has(currency.toUpperCase())
     )
         return null;
-    return amount / (divisors.get(currency.toUpperCase()) as number);
+
+    return amount / divisors.get(currency.toUpperCase())!;
 }

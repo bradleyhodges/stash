@@ -1,10 +1,12 @@
 "use client";
 import { useState } from "react";
+
 import {
     estimateTaxPlanning,
     INITIAL_TAX_PLANNING_INPUT,
     type TaxPlanningInput,
 } from "@/lib/finance/tax-planning";
+
 import { scenarioResult } from "../scenario-result";
 import { useFamilyBenefits } from "./use-family-benefits";
 
@@ -68,6 +70,7 @@ export function useTaxScenario() {
               ["Cash after tax & contributions", estimate.annualTakeHome],
           ]
         : [];
+
     return {
         input,
         update,

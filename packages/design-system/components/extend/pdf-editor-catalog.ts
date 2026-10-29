@@ -1,6 +1,7 @@
 "use client";
 import type { PdfAnnotationObject } from "@embedpdf/models";
 import { PdfAnnotationSubtype } from "@embedpdf/models";
+
 import {
     ArrowGlyph,
     BrushGlyph,
@@ -58,30 +59,30 @@ export const PDF_EDITOR_DEFAULT_STAMP_MANIFEST_URL =
 export const PDF_EDITOR_DEFAULT_SIGNATURE_FONTS_URL =
     "https://fonts.googleapis.com/css2?family=Caveat&family=Dancing+Script&family=Great+Vibes&family=Pacifico&display=swap";
 
-export const PDF_EDITOR_SIGNATURE_FONTS: ReadonlyArray<{
+export const PDF_EDITOR_SIGNATURE_FONTS: readonly {
     name: string;
     family: string;
-}> = [
+}[] = [
     { name: "Dancing Script", family: "'Dancing Script', cursive" },
     { name: "Great Vibes", family: "'Great Vibes', cursive" },
     { name: "Pacifico", family: "'Pacifico', cursive" },
     { name: "Caveat", family: "'Caveat', cursive" },
 ];
 
-export type PdfEditorToolDefinition = {
+export interface PdfEditorToolDefinition {
     /** EmbedPDF annotation tool id. */
     id: string;
     label: string;
     glyph: PdfEditorGlyph;
     /** Short hint shown in the tooltip. */
     hint?: string;
-};
+}
 
-export type PdfEditorToolGroup = {
+export interface PdfEditorToolGroup {
     id: string;
     label: string;
     tools: PdfEditorToolDefinition[];
-};
+}
 
 export const PDF_EDITOR_ANNOTATION_TOOL_GROUPS: PdfEditorToolGroup[] = [
     {
@@ -246,12 +247,12 @@ export const PDF_EDITOR_FORM_TOOLS: PdfEditorToolDefinition[] = [
     },
 ];
 
-export const PDF_EDITOR_MODE_OPTIONS: Array<{
+export const PDF_EDITOR_MODE_OPTIONS: {
     id: PdfEditorMode;
     label: string;
     glyph: PdfEditorGlyph;
     feature: keyof PdfEditorFeatureFlags | null;
-}> = [
+}[] = [
     { id: "view", label: "View", glyph: EyeGlyph, feature: null },
     { id: "annotate", label: "Annotate", glyph: PenGlyph, feature: "annotate" },
     { id: "sign", label: "Sign", glyph: SignatureGlyph, feature: "sign" },
@@ -259,12 +260,12 @@ export const PDF_EDITOR_MODE_OPTIONS: Array<{
     { id: "redact", label: "Redact", glyph: EyeOffGlyph, feature: "redact" },
 ];
 
-export type PdfEditorAnnotationMeta = {
+export interface PdfEditorAnnotationMeta {
     label: string;
     glyph: PdfEditorGlyph;
     /** The most representative color of the annotation, if any. */
     color?: string;
-};
+}
 
 export function getAnnotationColor(
     annotation: PdfAnnotationObject,
@@ -274,6 +275,7 @@ export function getAnnotationColor(
     for (const candidate of candidates) {
         if (typeof candidate === "string" && candidate.trim()) return candidate;
     }
+
     return undefined;
 }
 

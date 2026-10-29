@@ -1,4 +1,5 @@
 import { money } from "@/lib/wealth/format";
+
 import { SelectField } from "../../forms/select-field";
 import { TextLink } from "../../shared/text-link";
 import { PlanningNumber } from "../fields/number";
@@ -13,6 +14,7 @@ export function IncomeInputs({ state }: { state: FireScenarioState }) {
         plan,
         update,
     } = state;
+
     return (
         <>
             <SelectField
@@ -28,7 +30,7 @@ export function IncomeInputs({ state }: { state: FireScenarioState }) {
                 <option value="manual">Enter a scenario</option>
             </SelectField>
             {cashFlowSource === "plan" ? (
-                <div className="border-kumo-line bg-kumo-tint/30 space-y-3 rounded-xl border p-4 text-sm">
+                <div className="space-y-3 rounded-xl border border-kumo-line bg-kumo-tint/30 p-4 text-sm">
                     <div className="flex justify-between gap-4">
                         <span>Annual take-home income & rent</span>
                         <span className="font-medium tabular-nums">
@@ -46,7 +48,7 @@ export function IncomeInputs({ state }: { state: FireScenarioState }) {
                         </span>
                     </div>
                     <TextLink href="/budget">Review my budget</TextLink>
-                    <p className="text-kumo-subtle leading-5">
+                    <p className="leading-5 text-kumo-subtle">
                         Annualised from your current monthly plan. Add everyday
                         spending, property costs and tax allowances in Budget.
                         Future pay changes and loan payoffs are not forecast

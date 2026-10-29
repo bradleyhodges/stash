@@ -10,6 +10,7 @@ import {
 } from "@repo/design-system/components/ui/tooltip";
 import { cn } from "@repo/design-system/lib/utils";
 import * as React from "react";
+
 import {
     DEFAULT_SCROLL_AREA_VIEWPORT_SELECTOR,
     PdfEditorScrollAreaResolverContext,
@@ -241,7 +242,7 @@ export function PdfEditorToolButton({
                 data-active={active ? "" : undefined}
                 className={cn(
                     active &&
-                        "bg-accent text-accent-foreground ring-ring/40 ring-1 ring-inset",
+                        "bg-accent text-accent-foreground ring-1 ring-ring/40 ring-inset",
                     className,
                 )}
                 {...props}
@@ -261,7 +262,7 @@ export function PdfEditorToolbarSeparator({
         <div
             aria-hidden="true"
             className={cn(
-                "bg-border mx-1 h-4 w-px shrink-0 self-center",
+                "mx-1 h-4 w-px shrink-0 self-center bg-border",
                 className,
             )}
         />
@@ -282,11 +283,11 @@ export function PdfEditorPanelHeader({
     return (
         <div className="flex shrink-0 items-start justify-between gap-2 border-b px-3 py-2.5">
             <div className="min-w-0">
-                <div className="text-foreground truncate text-sm font-medium">
+                <div className="truncate text-sm font-medium text-foreground">
                     {title}
                 </div>
                 {description ? (
-                    <div className="text-muted-foreground mt-0.5 text-xs">
+                    <div className="mt-0.5 text-xs text-muted-foreground">
                         {description}
                     </div>
                 ) : null}
@@ -328,13 +329,13 @@ export function PdfEditorEmptyState({
             )}
         >
             {Glyph ? (
-                <div className="bg-muted text-muted-foreground grid size-10 place-items-center rounded-full">
+                <div className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
                     <Glyph className="size-5" />
                 </div>
             ) : null}
-            <div className="text-foreground text-sm font-medium">{title}</div>
+            <div className="text-sm font-medium text-foreground">{title}</div>
             {description ? (
-                <div className="text-muted-foreground max-w-56 text-xs">
+                <div className="max-w-56 text-xs text-muted-foreground">
                     {description}
                 </div>
             ) : null}
@@ -359,7 +360,7 @@ export function PdfEditorSection({
             {title || actions ? (
                 <div className="flex items-center justify-between gap-2">
                     {title ? (
-                        <div className="text-muted-foreground text-xs font-medium">
+                        <div className="text-xs font-medium text-muted-foreground">
                             {title}
                         </div>
                     ) : (
@@ -386,7 +387,7 @@ export function PdfEditorFieldLabel({
         <label
             htmlFor={htmlFor}
             className={cn(
-                "text-foreground block text-xs font-medium",
+                "block text-xs font-medium text-foreground",
                 className,
             )}
         >
@@ -418,7 +419,7 @@ export function PdfEditorCheckbox({
             disabled={disabled}
             onClick={() => onCheckedChange(!checked)}
             className={cn(
-                "hover:bg-accent/60 focus-visible:ring-ring flex w-full items-start gap-2 rounded-md px-1 py-1 text-left text-sm outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50",
+                "flex w-full items-start gap-2 rounded-md px-1 py-1 text-left text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                 className,
             )}
         >
@@ -436,7 +437,7 @@ export function PdfEditorCheckbox({
             <span className="min-w-0">
                 <span className="block leading-4">{label}</span>
                 {description ? (
-                    <span className="text-muted-foreground block text-xs">
+                    <span className="block text-xs text-muted-foreground">
                         {description}
                     </span>
                 ) : null}
@@ -467,10 +468,10 @@ export function PdfEditorSwatch({
             aria-pressed={active}
             onClick={onClick}
             className={cn(
-                "focus-visible:ring-ring relative shrink-0 rounded-full border border-black/10 transition-transform outline-none focus-visible:ring-2 dark:border-white/15",
+                "relative shrink-0 rounded-full border border-black/10 transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/15",
                 size === "sm" ? "size-4" : "size-5",
                 active &&
-                    "ring-ring ring-offset-background ring-2 ring-offset-2",
+                    "ring-2 ring-ring ring-offset-2 ring-offset-background",
             )}
             style={
                 isTransparent
@@ -483,6 +484,7 @@ export function PdfEditorSwatch({
             }
         />
     );
+
     return label ? (
         <PdfEditorTooltip label={label}>{swatch}</PdfEditorTooltip>
     ) : (
@@ -536,11 +538,14 @@ export function PdfEditorScrollArea({
             console.error(
                 `PDFEditor could not resolve the scroll viewport. Add ${DEFAULT_SCROLL_AREA_VIEWPORT_SELECTOR} to your ScrollArea viewport or pass resolveScrollAreaViewport.`,
             );
+
             return;
         }
         setViewportRef(viewport);
+
         return () => setViewportRef(null);
     }, [resolveViewport, setViewportRef]);
+
     return (
         <div
             ref={containerRef}

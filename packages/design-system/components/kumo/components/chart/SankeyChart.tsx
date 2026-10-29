@@ -1,6 +1,7 @@
 import type { EChartsOption } from "echarts";
 import type * as echarts from "echarts/core";
 import { useCallback, useMemo } from "react";
+
 import { ChartPalette } from "./Color";
 import { Chart, type ChartEvents } from "./EChart";
 
@@ -237,6 +238,7 @@ export function SankeyChart({
 
                               // Default node tooltip
                               const safeName = escapeHtml(params.name);
+
                               return `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color}"></span><strong>${safeName}</strong></div>`;
                           }
 
@@ -269,6 +271,7 @@ export function SankeyChart({
                               // Default link tooltip with colored dots
                               const safeSource = escapeHtml(source ?? "");
                               const safeTarget = escapeHtml(target ?? "");
+
                               return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
                   <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${sourceColor}"></span>
                   <strong>${safeSource}</strong>
@@ -313,6 +316,7 @@ export function SankeyChart({
                                   if (nodeData?.value !== undefined) {
                                       return `{value|${escapeRichText(formatValue(nodeData.value))}}\n{name|${safeName}}`;
                                   }
+
                                   return safeName;
                               }
                             : undefined,

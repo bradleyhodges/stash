@@ -4,6 +4,7 @@ import { IconDownload } from "@tabler/icons-react";
 import type * as React from "react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Spinner } from "./spinner";
@@ -22,7 +23,7 @@ export function CodeBlockCopyButton({
         <BaseCodeBlockCopyButton
             data-haptic="light"
             className={cn(
-                "hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10! h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0!",
+                "h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0! hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10!",
                 className,
             )}
             {...props}
@@ -67,7 +68,7 @@ export function CodeBlockDownloadButton({
         <Button
             data-haptic="light"
             className={cn(
-                "hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10! h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0!",
+                "h-7 min-h-[unset]! w-7 shrink-0 grow-0 border-none bg-transparent! p-0 text-gray-500 ring-0! hover:bg-foreground/5! hover:text-primary dark:hover:bg-foreground/10!",
                 className,
             )}
             disabled={downloading}
@@ -83,7 +84,7 @@ export function CodeBlockDownloadButton({
             {...props}
         >
             {downloading ? (
-                <Spinner className="text-primary size-3" />
+                <Spinner className="size-3 text-primary" />
             ) : (
                 <IconDownload strokeWidth={3} className="size-3" />
             )}

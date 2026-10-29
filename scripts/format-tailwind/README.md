@@ -26,6 +26,8 @@ pnpm format [scope | target ...] [options]
    are edited while they are being formatted are left alone and reported.
 5. **Run Biome** (`biome check --write --unsafe --skip-parse-errors`) across
    the repository, or only the selected targets when you narrow the scope.
+   Folders with their own root `biome.json` are checked separately (see
+   below).
 
 ## Examples
 
@@ -103,6 +105,16 @@ The two tools overlap, so the script assigns each one a job:
   line breaking (mostly CSS). When Prettier's output differs from a file only
   in whitespace, the file is left as it is instead of being rewritten by
   Prettier and then rewritten back by Biome on every run.
+
+## Standalone Biome projects
+
+Some Workers (currently `workers/logo-services` and `workers/pro-services`)
+are separate repositories with their own `biome.json`. Biome 2 refuses to run
+when it finds a second root configuration inside the paths it scans, so the
+script finds these projects first. It runs Biome inside each one with that
+project's own configuration, which is what their own `lint` scripts do, and
+leaves them out of the repository-wide run. Add `"root": false` to a nested
+`biome.json` if it should instead inherit the root configuration.
 
 ## Tailwind stylesheets
 

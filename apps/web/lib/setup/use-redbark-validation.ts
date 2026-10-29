@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+
 import {
     type OpenSetupStatus,
     SetupRequestError,
@@ -8,11 +9,11 @@ import {
     validateSetupRedbark,
 } from "./client";
 
-type Check = {
+interface Check {
     phase: "idle" | "checking" | "valid" | "invalid";
     value: string;
     error: string;
-};
+}
 
 /** An explicit check approves only its submitted value, and stops on edits or unmount. */
 export function useRedbarkValidation(
@@ -63,6 +64,7 @@ export function useRedbarkValidation(
             }
         }
     }
+
     return {
         valid: check.phase === "valid" && check.value === value,
         pending: check.phase === "checking" && check.value === value,
@@ -81,6 +83,7 @@ async function validationFailure(
         return setupMessage(cause);
     try {
         await refreshStatus(signal);
+
         return "Your security token was refreshed. Validate your API key again to continue.";
     } catch (error) {
         return setupMessage(error);

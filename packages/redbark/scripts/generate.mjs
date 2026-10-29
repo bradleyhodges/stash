@@ -52,6 +52,7 @@ function type(schema) {
         const name = schema.$ref.replace("#/components/schemas/", "");
         if (!Object.hasOwn(spec.components.schemas, name))
             throw new Error(`Unknown reference ${schema.$ref}`);
+
         return `Schemas[${quote(name)}]`;
     }
     if (schema.enum) return schema.enum.map(quote).join(" | ");
@@ -89,6 +90,7 @@ function type(schema) {
                 fields.push(
                     `[key: string]: ${extra === true ? "unknown" : type(extra)};`,
                 );
+
             return fields.length
                 ? `{\n${fields.join("\n")}\n}`
                 : extra === false

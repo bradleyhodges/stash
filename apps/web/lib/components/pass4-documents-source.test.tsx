@@ -8,6 +8,7 @@ function pendingRequest() {
     const promise = new Promise<Response>((resolve) => {
         complete = resolve;
     });
+
     return { promise, complete };
 }
 const response = (value: number) =>

@@ -1,8 +1,10 @@
 import Link from "next/link";
+
 import type {
     BackupChanges,
     BackupSettingsView,
 } from "@/lib/instance-services/contracts";
+
 import { ToggleRow } from "../../shared/toggle-row";
 
 export function BackupSettingsFields({
@@ -24,6 +26,7 @@ export function BackupSettingsFields({
         ? settings.encryption
         : values.encryption;
     const remote = remoteManaged ? settings.remote : values.remote;
+
     return (
         <>
             <ToggleRow
@@ -53,7 +56,7 @@ export function BackupSettingsFields({
                 }
             />
             {!remoteConfirmed && (
-                <p className="text-kumo-subtle text-sm">
+                <p className="text-sm text-kumo-subtle">
                     Remote backups have not been confirmed for this instance.{" "}
                     <Link
                         href="/settings/application#pro"

@@ -10,11 +10,13 @@ export function createPdfEditorDocumentSession(
         closed.add(id);
         closeDocument(id);
     };
+
     return {
         isCurrent: () => current,
         opened(id: string) {
             documentId = id;
             if (!current) close(id);
+
             return current;
         },
         dispose() {

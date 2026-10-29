@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+
 import { WealthAccessError } from "../wealth/security";
 
 const mocks = vi.hoisted(() => ({
@@ -29,8 +30,9 @@ vi.mock("@repo/notifications/store", () => ({
         }
     },
 }));
-const { GET } =
-    await import("../../app/api/admin/instance-config/environment/route");
+const { GET } = await import(
+    "../../app/api/admin/instance-config/environment/route"
+);
 const { NotificationError } = await import("@repo/notifications/store");
 beforeEach(() => {
     vi.resetAllMocks();

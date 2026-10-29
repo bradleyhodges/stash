@@ -1,4 +1,5 @@
 import "server-only";
+
 import { saveBillRuleInTransaction } from "../budget-matching/write";
 import { resolvePayeesInTransaction } from "../payees/resolve";
 import { DomainError } from "../query";
@@ -7,12 +8,12 @@ import { availableBudgetCategories } from "./category-validation";
 import type { BudgetItemsSaveResult, BudgetSaveFailure } from "./editor-types";
 import type { BudgetPlanCommand } from "./schemas";
 
-type Source = {
+interface Source {
     key: string;
     currency: string;
     direction: string;
     kind: string;
-};
+}
 
 /** Keep each source and its assignment atomic while other valid draft items can still save. */
 export async function saveEditorItems(
@@ -43,11 +44,13 @@ export async function saveEditorItems(
     ) => {
         try {
             await sql.savepoint(work);
+
             return true;
         } catch (error) {
             // Infrastructure errors abort the request; only actionable validation failures are isolated.
             if (!(error instanceof DomainError)) throw error;
             result.failures.push({ ...failure, error: error.message });
+
             return false;
         }
     };
@@ -224,5 +227,6 @@ export async function saveEditorItems(
     if (command.visibleColumns)
         await sql`update stash.budget_editor_state set visible_columns=${command.visibleColumns} where "user"=${user}`;
     result.revision = savedState.revision;
+
     return result;
 }

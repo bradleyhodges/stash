@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 /** Join the same navigation guard as open forms, including nested matching drafts. */
@@ -32,6 +33,7 @@ export function useUnsavedBudget(
             )
                 return false;
             onDiscard?.();
+
             return true;
         },
         {

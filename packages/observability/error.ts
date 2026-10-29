@@ -1,23 +1,24 @@
 import { captureException, captureMessage, withScope } from "@sentry/nextjs";
+
 import { log } from "./log";
 
 type SeverityLevel = "fatal" | "error" | "warning" | "log" | "info" | "debug";
 
-type CaptureOptions = {
+interface CaptureOptions {
     contexts?: Record<string, Record<string, unknown>>;
     extra?: Record<string, unknown>;
     fingerprint?: string[];
     level?: SeverityLevel;
     tags?: Record<string, string | number | boolean | null | undefined>;
-};
+}
 
-type SentryScope = {
+interface SentryScope {
     setContext(key: string, context: Record<string, unknown>): void;
     setExtra(key: string, extra: unknown): void;
     setFingerprint(fingerprint: string[]): void;
     setLevel(level: SeverityLevel): void;
     setTag(key: string, value: string): void;
-};
+}
 
 const applyScopeOptions = (scope: SentryScope, options: CaptureOptions) => {
     if (options.level) {
@@ -49,6 +50,7 @@ export const captureSentryException = (
 ) =>
     withScope((scope) => {
         applyScopeOptions(scope, options);
+
         return captureException(error);
     });
 
@@ -58,6 +60,7 @@ export const captureSentryMessage = (
 ) =>
     withScope((scope) => {
         applyScopeOptions(scope, options);
+
         return captureMessage(message);
     });
 

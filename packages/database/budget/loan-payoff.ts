@@ -31,6 +31,7 @@ const decimal = (value: unknown): number | null => {
     )
         return null;
     const number = Number(value);
+
     return Number.isFinite(number) && number >= 0 && number <= 1e9
         ? number
         : null;
@@ -66,6 +67,7 @@ export function loanPayoffDetails(
             loan.syncedFields.includes("minimumPayment") &&
             bank?.minimumPayment !== undefined &&
             bank.frequency !== undefined;
+
         return {
             balance: effective.effectiveBalance,
             annualRate: bankRate
@@ -112,6 +114,7 @@ export function loanPayoffDetails(
         Number.isFinite(Date.parse(terms.loan_end_date))
             ? terms.loan_end_date
             : null;
+
     return {
         balance: loan.effectiveBalance,
         annualRate:
@@ -167,6 +170,7 @@ function monthDate(asOf: string, month: number) {
     const year = date.getUTCFullYear();
     const target = date.getUTCMonth() + month;
     const last = new Date(Date.UTC(year, target + 1, 0)).getUTCDate();
+
     return new Date(Date.UTC(year, target, Math.min(date.getUTCDate(), last)))
         .toISOString()
         .slice(0, 10);
@@ -214,6 +218,7 @@ export function projectLoanPayoff({
         if (!Number.isSafeInteger(remaining) || remaining > 1e12) break;
     }
     const repaid = remaining === 0;
+
     return {
         status: repaid
             ? "paid-off"

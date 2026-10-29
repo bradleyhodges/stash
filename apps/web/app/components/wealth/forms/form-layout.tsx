@@ -42,7 +42,7 @@ export function FormSection({
             )}
 
             {description && (
-                <p className="text-kumo-subtle text-sm leading-5">
+                <p className="text-sm leading-5 text-kumo-subtle">
                     {description}
                 </p>
             )}

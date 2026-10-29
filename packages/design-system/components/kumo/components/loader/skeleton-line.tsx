@@ -2,6 +2,7 @@
 
 import type React from "react";
 import { useMemo } from "react";
+
 import { cn } from "../../utils/cn";
 
 const getRandomWidth = (min: number, max: number) =>
@@ -37,7 +38,7 @@ export const SkeletonLine = ({
         };
     }, [minWidth, maxWidth, minDuration, maxDuration, minDelay, maxDelay]);
 
-    const lineStyle: React.CSSProperties & { [key: string]: string } = {
+    const lineStyle: React.CSSProperties & Record<string, string> = {
         "--skeleton-width": `${width}%`,
         "--shimmer-duration": `${duration}s`,
         "--shimmer-delay": `${delay}s`,
@@ -50,6 +51,7 @@ export const SkeletonLine = ({
     if (blockHeight !== undefined) {
         const height =
             typeof blockHeight === "number" ? `${blockHeight}px` : blockHeight;
+
         return (
             <div className="flex items-center" style={{ height }}>
                 {line}

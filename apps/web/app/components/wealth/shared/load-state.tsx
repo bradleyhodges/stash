@@ -2,6 +2,7 @@
 
 import { Button } from "@repo/design-system/components/kumo/components/button";
 import { IconRefresh } from "@tabler/icons-react";
+
 import { Notice } from "./notice";
 import { WorkspaceSkeleton } from "./workspace-skeleton";
 
@@ -16,6 +17,7 @@ export function RefreshNotice({
     isFetching?: boolean;
 }) {
     if (!error) return null;
+
     return (
         <Notice role="alert">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -51,7 +53,7 @@ export function LoadState({
                 <h2 className="font-medium">
                     Your financial information couldn’t be loaded
                 </h2>
-                <p className="text-kumo-subtle text-sm">{error.message}</p>
+                <p className="text-sm text-kumo-subtle">{error.message}</p>
                 <Button
                     variant="secondary"
                     onClick={retry}
@@ -61,5 +63,6 @@ export function LoadState({
                 </Button>
             </div>
         );
+
     return <WorkspaceSkeleton />;
 }

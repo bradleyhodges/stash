@@ -6,8 +6,8 @@ import { providerDate } from "./dates.ts";
 import {
     ConsumerError,
     type Job,
-    object,
     type ObjectValue,
+    object,
     type ReadOperation,
     text,
 } from "./model.ts";
@@ -263,7 +263,11 @@ export function children(
                 airtable: "base",
                 ynab: "budget",
             }[text(row.type)] as
-                "spreadsheet" | "database" | "base" | "budget" | undefined;
+                | "spreadsheet"
+                | "database"
+                | "base"
+                | "budget"
+                | undefined;
             if (type)
                 result.push(
                     job(

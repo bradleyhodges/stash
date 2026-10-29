@@ -20,11 +20,11 @@ import {
 } from "./archive.js";
 import { decryptArchive, encryptArchive } from "./archive-crypto.js";
 import {
-    backupId,
     type BackupRecord,
     type BackupResult,
-    backupSchema,
     type BackupSettings,
+    backupId,
+    backupSchema,
     instanceSecretsSchema,
     recoverySchema,
     settingsPatchSchema,
@@ -433,7 +433,8 @@ export function createBackupService(options: BackupServiceOptions) {
                                 throw error;
                             }
                             const warnings: (
-                                "retention_failed" | "remote_failed"
+                                | "retention_failed"
+                                | "remote_failed"
                             )[] = [];
                             let remote: BackupResult["remote"] =
                                 "not_requested";

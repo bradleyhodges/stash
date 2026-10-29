@@ -13,7 +13,7 @@ import {
     useDefaultLayout,
 } from "react-resizable-panels";
 
-type PdfBlockResizableShellProps = {
+interface PdfBlockResizableShellProps {
     autoSaveId: string;
     className?: string;
     heightClassName?: string;
@@ -27,7 +27,7 @@ type PdfBlockResizableShellProps = {
     rightDefaultSize?: number;
     rightMaxSize?: number;
     rightMinSize?: number;
-};
+}
 function toPercentSize(size: number) {
     return `${size}%`;
 }
@@ -37,6 +37,7 @@ function getLayoutSize(
     fallbackSize: number,
 ) {
     const size = layout?.[panelId];
+
     return typeof size === "number" && Number.isFinite(size)
         ? size
         : fallbackSize;
@@ -59,8 +60,10 @@ function useElementWidth<T extends HTMLElement>() {
         updateWidth();
         const observer = new ResizeObserver(updateWidth);
         observer.observe(node);
+
         return () => observer.disconnect();
     }, [node]);
+
     return [setNode, width] as const;
 }
 const subscribeToHydration = () => () => {};
@@ -89,6 +92,7 @@ function setSavedLayout(key: string, value: string) {
 }
 function useHydrationSafeLayoutStorage() {
     const mounted = useMounted();
+
     return React.useMemo<LayoutStorage>(
         () => ({
             getItem(key) {
@@ -166,6 +170,7 @@ function PdfBlockResizableShellWithSavedLayout({
         storage: layoutStorage,
     });
     const resolvedRightDefaultSize = isHorizontal ? rightDefaultSize : 38;
+
     return (
         <PdfBlockResizableShellLayout
             className={className}
@@ -251,12 +256,13 @@ function PdfBlockResizableShellLayout({
             [rightPanelId]: targetLayout.rightSize,
         });
     }, [leftPanelId, rightPanelId, targetLayout]);
+
     return (
         <div
             ref={containerRef}
             className={cn(
                 heightClassName,
-                "bg-background relative min-h-105 overflow-hidden",
+                "relative min-h-105 overflow-hidden bg-background",
                 className,
             )}
         >

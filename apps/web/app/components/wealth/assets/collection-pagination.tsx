@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+
 import type { Asset, Liability, WealthState } from "@/lib/wealth/types";
+
 import { CollectionFooter } from "../shared/collection-footer";
 
 export interface AssetCollectionProps {
@@ -22,9 +24,10 @@ export function CollectionPagination({
     label: string;
 }) {
     if (!pagination.hasMore && page <= 1) return null;
+
     return (
         <>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
                 {count} {label.toLowerCase()} shown · pages include all asset
                 types
             </p>

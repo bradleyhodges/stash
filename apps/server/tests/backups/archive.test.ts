@@ -267,25 +267,21 @@ test("archive creation and extraction preserve existing destinations", async (t)
     assert.deepEqual(await readdir(f.stagingDirectory), ["keep"]);
 });
 
-test(
-    "creation fails closed for links and leaves no incomplete archive",
-    {
-        skip: process.platform === "win32",
-    },
-    async (t) => {
-        const f = await fixture(t);
-        await symlink(f.databaseDump, join(f.storage, "linked"));
-        await assert.rejects(
-            createArchive({
-                ...f,
-                manifest,
-                directories: [{ path: f.storage, prefix: "storage" }],
-            }),
-            /regular|link/,
-        );
-        await assert.rejects(stat(f.destination), { code: "ENOENT" });
-    },
-);
+test("creation fails closed for links and leaves no incomplete archive", {
+    skip: process.platform === "win32",
+}, async (t) => {
+    const f = await fixture(t);
+    await symlink(f.databaseDump, join(f.storage, "linked"));
+    await assert.rejects(
+        createArchive({
+            ...f,
+            manifest,
+            directories: [{ path: f.storage, prefix: "storage" }],
+        }),
+        /regular|link/,
+    );
+    await assert.rejects(stat(f.destination), { code: "ENOENT" });
+});
 
 test("cancelled and over-limit creation removes partial output", async (t) => {
     const f = await fixture(t);

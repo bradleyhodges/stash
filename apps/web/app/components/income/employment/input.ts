@@ -4,6 +4,7 @@ import type {
     EmploymentInput,
     PayFrequency,
 } from "@/lib/income/types";
+
 import { fieldText } from "../../wealth/forms/values";
 import { optionalNumber, optionalText } from "../shared/values";
 /** Read the dialog payload without changing nullable amounts or pay-cycle fields. */
@@ -98,6 +99,7 @@ export function validateEmployment(
         readEmployment(form, employer),
     );
     if (parsed.success) return {};
+
     return Object.fromEntries(
         parsed.error.issues.map((issue) => [
             issue.path[0] === "employer"

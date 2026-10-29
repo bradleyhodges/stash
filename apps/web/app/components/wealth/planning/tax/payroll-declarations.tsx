@@ -1,5 +1,6 @@
 import type { PayrollInput } from "@/lib/finance/payroll";
 import type { SeniorStatus } from "@/lib/finance/tax-planning";
+
 import { FormGrid } from "../../forms/form-layout";
 import { SelectField } from "../../forms/select-field";
 import { PlanningCheck } from "../fields/check";
@@ -17,9 +18,10 @@ export function PayrollDeclarations({
 }) {
     const resident = input.category === "resident";
     const whm = input.category === "working-holiday";
+
     return (
         <div className="space-y-5">
-            <p className="text-kumo-subtle text-sm">
+            <p className="text-sm text-kumo-subtle">
                 These are the declarations given to this employer. They can
                 differ from your final annual tax entitlements. No tax file
                 number is collected.

@@ -8,6 +8,7 @@ import {
 } from "@repo/database/records/wire/budget";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+
 import { CSRF_COOKIE_NAME, PORTAL_CSRF_HEADER } from "@/lib/auth/csrf-token";
 import { budgetPlanCommandSchema } from "@/lib/wealth/budget-schemas";
 import {
@@ -31,6 +32,7 @@ export async function GET(request: Request) {
                 { error: "Choose a valid plan date." },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             publicAllocationPlan(
                 await readBudgetPlan(
@@ -49,6 +51,7 @@ export async function GET(request: Request) {
                 { status: error.status, headers },
             );
         reportWealthFailure("budget_plan", error);
+
         return NextResponse.json(
             {
                 error: "Your plan could not be loaded. Your information has not changed.",
@@ -80,6 +83,7 @@ export async function POST(request: NextRequest) {
                 { error: "Check the allocation fields" },
                 { status: 400, headers },
             );
+
         return NextResponse.json(
             publicBudgetResult(
                 parsed.data,
@@ -96,6 +100,7 @@ export async function POST(request: NextRequest) {
                 { status: error.status, headers },
             );
         reportWealthFailure("budget_allocation", error);
+
         return NextResponse.json(
             {
                 error: "Your allocation could not be saved. Retry using the same request.",

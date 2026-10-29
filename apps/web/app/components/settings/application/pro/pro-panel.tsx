@@ -5,6 +5,7 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+
 import { useCsrf } from "@/app/context/csrf-provider";
 import {
     proQueryKey,
@@ -22,6 +23,7 @@ import {
     useServiceTask,
 } from "@/lib/instance-services/use-service-task";
 import { settingsAccessDenied } from "@/lib/notifications/settings-response";
+
 import styles from "../../../wealth/shared/workspace-motion.module.css";
 import { ConfigSectionContent, ConfigSectionHeader } from "../config-section";
 import { ProActivation } from "./pro-activation";
@@ -111,6 +113,7 @@ export function ProPanel() {
                 </Button>
             </div>
         );
+
     return (
         <div
             className={cn("mt-0! space-y-4 p-0!", styles.section)}
@@ -153,7 +156,7 @@ export function ProPanel() {
                     </p>
                 )}
                 {message && (
-                    <p role="status" className="text-primary mt-4 text-sm">
+                    <p role="status" className="mt-4 text-sm text-primary">
                         {message}
                     </p>
                 )}

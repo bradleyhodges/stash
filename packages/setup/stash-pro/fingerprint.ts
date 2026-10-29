@@ -20,6 +20,7 @@ const safeReadFile = (filePath: string): string | null => {
     } catch {
         // Fail silently to allow fallback mechanisms to run
     }
+
     return null;
 };
 
@@ -110,6 +111,7 @@ const getMachineId = (): string | null => {
         const id = safeReadFile(path);
         if (id && id.length > 5) return id;
     }
+
     return null;
 };
 

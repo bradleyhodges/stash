@@ -28,6 +28,7 @@ export async function migrateProProductKey(client) {
         } catch {
             throw new Error("Saved Pro product key failed authentication");
         }
+
         return;
     }
     if (value.trim().length > 8192)

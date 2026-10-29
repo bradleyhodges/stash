@@ -7,12 +7,14 @@ import { Spinner } from "@repo/design-system/components/spinner";
 import { cn } from "@repo/design-system/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+
 import { jobsQueryKey, useJobCommand, useJobs } from "@/lib/jobs/client";
 import { jobRequestError } from "@/lib/jobs/model";
 import {
     SettingsRequestError,
     settingsAccessDenied,
 } from "@/lib/notifications/settings-response";
+
 import styles from "../../../wealth/shared/workspace-motion.module.css";
 import { ConfigSectionContent, ConfigSectionHeader } from "../config-section";
 import { JobHistoryPanel } from "./job-history-panel";
@@ -134,7 +136,7 @@ export function JobsPanel() {
             />
             <ConfigSectionContent>
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                    <p className="text-kumo-subtle max-w-3xl text-sm">
+                    <p className="max-w-3xl text-sm text-kumo-subtle">
                         Manual runs work even when scheduling is off.
                         Integration settings and provider limits still apply.
                     </p>
@@ -174,7 +176,7 @@ export function JobsPanel() {
                     </div>
                 )}
                 {message && (
-                    <p role="status" className="text-primary mt-3 text-sm">
+                    <p role="status" className="mt-3 text-sm text-primary">
                         {message}
                     </p>
                 )}
@@ -238,6 +240,7 @@ export function JobsPanel() {
                                 );
                                 if (!updated)
                                     throw new Error("Job unavailable");
+
                                 return updated;
                             }}
                             close={() => setEditing(null)}

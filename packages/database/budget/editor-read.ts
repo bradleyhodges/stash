@@ -1,8 +1,9 @@
-import { queryRecordResult, sql } from "../drizzle/query";
-import type { Tables } from "../types/supabase";
 import "server-only";
+
+import { queryRecordResult, sql } from "../drizzle/query";
 import { queryData, queryTimeout } from "../query";
 import type { DatabaseClient } from "../server";
+import type { Tables } from "../types/supabase";
 import {
     BUDGET_COLUMNS,
     type BudgetEditorState,
@@ -33,6 +34,7 @@ export async function readBudgetEditor(
             queryTimeout(signal),
         ),
     );
+
     return {
         revision: row?.revision ?? "initial",
         categoryOrder: row?.category_order ?? [],
@@ -61,5 +63,6 @@ export async function readBudgetRevision(
             queryTimeout(signal),
         ),
     );
+
     return row?.revision ?? "initial";
 }

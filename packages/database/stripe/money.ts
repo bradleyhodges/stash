@@ -10,5 +10,6 @@ const cents = new Set(
 export function stripeMajor(amount: number, currency: string): number | null {
     if (!Number.isSafeInteger(amount)) return null;
     const code = currency.toUpperCase();
+
     return whole.has(code) ? amount : cents.has(code) ? amount / 100 : null;
 }

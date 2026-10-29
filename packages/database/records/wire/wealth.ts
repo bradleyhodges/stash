@@ -350,5 +350,6 @@ export function publicWealthResult(
             kind = "snapshot";
             break;
     }
+
     return { ...result, id: toPublicId(kind, result.id) };
 }
