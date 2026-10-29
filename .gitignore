@@ -281,8 +281,10 @@ source/php
 .image-optimizer-cache.json
 /docs/biome/
 
+# Stash Pro proprietary source
 apps/pro/
 workers/
+supabase/
 
 # Unnecessary deployment artefacts
 *.md
@@ -295,3 +297,8 @@ packages/database/schema-migration/data.sql
 **/.data/
 packages/database/schema-migration/roles.sql
 packages/database/schema-migration/schema.sql
+
+# Agent/skill artifacts and documentation resources
+docs/
+.deepsec-setup.lock
+.deepsec/data

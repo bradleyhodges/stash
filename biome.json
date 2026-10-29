@@ -142,7 +142,7 @@
             "!**/.cursor",
             "!**/.github",
             "!**/.turbo",
-            "!**/.deepsec",
+            "!**/.deepsec/data",
             "!**/source"
         ]
     }
