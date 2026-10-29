@@ -24,7 +24,7 @@
             "preset": "recommended",
             "nursery": {
                 "useSortedClasses": {
-                    "level": "warn",
+                    "level": "off",
                     "options": {
                         "attributes": ["classList", "className", "class"],
                         "functions": ["clsx", "cva", "tw", "cn"]

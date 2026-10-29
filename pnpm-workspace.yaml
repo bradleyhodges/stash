@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - packages/*
-  - scripts/format-tailwind
 trustLockfile: true
 minimumReleaseAge: 10080
 blockExoticSubdeps: true
