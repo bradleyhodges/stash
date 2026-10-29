@@ -1,0 +1,95 @@
+# Salary and tax planning coverage
+
+Reviewed against the **Income** and **Summary** sections of [Pay Calculator](https://paycalculator.com.au/) on 18 October 2026. This is a coverage contract, not a claim of exact feature parity. The existing Stash layout and form, disclosure, table and metric components are retained.
+
+## Implemented income and annual tax
+
+| Reference capability | Stash implementation and boundary |
+| --- | --- |
+| Financial year | 2025–26 and 2026–27, with explicit year and calculation version. Older/future years are not selectable. |
+| Resident, non-resident, working holiday | Full-year adult ordinary income rates. Treaty-eligible resident working holiday makers select resident treatment. Mixed working holiday income and foreign-resident interest/dividend withholding produce an explicit unsupported result. |
+| Annual/monthly/fortnightly/weekly/daily/hourly pay | All six rates, explicit paid weeks, working days and full-time hours. Annual salary does not change when paid weeks changes; weekly/daily/hourly income and period averages do. |
+| Pro rata working arrangements | Explicit part-time percentage applied to a full-time pay rate. Already prorated pay should use 100%. |
+| Purchased leave | Purchased unpaid weeks reduce base salary and associated super. Existing paid leave is not a reduction. |
+| Super included in salary | Unpacks cash and super including the maximum earnings base; rounds monetary inputs before whole-dollar tax truncation. |
+| Bonus | Annual, quarterly, monthly, fortnightly or weekly amount; included/excluded super, ordinary-time super eligibility, optional full cash-bonus sacrifice. |
+| Multiple overtime rates | Up to 20 independent hours/rate/weeks rows, each with explicit ordinary-time super eligibility. |
+| Allowances | Annual total with separate taxable and super-eligible flags. User confirms treatment. |
+| Multiple jobs | Other annual employment income joins the same annual tax calculation. Additional job employer super is not inferred. |
+| Employer super | Editable percentage including zero; 12% default. Optional maximum contribution base. 2025–26 uses quarterly allocation; 2026–27 uses annual earnings limit. |
+| Salary sacrifice and personal deductible super | Separate amounts; preserve compulsory employer super and add back reportable contributions for income tests. Deductible personal contributions cannot create/increase a tax loss. |
+| After-tax contributions | Cash and fund totals, standard non-concessional cap warning. Bring-forward eligibility is not inferred. |
+| Concessional contribution cap | Standard year cap plus user-confirmed eligible carry-forward amount. Excess contributions produce an explicit unsupported result instead of an incorrect excess-tax assessment. |
+| LISTO and co-contribution | Amount and income limits calculated after explicit non-income eligibility confirmation. Payments go to super, not take-home cash. |
+| Spouse super contribution | Cash contribution and non-refundable offset with income taper and eligibility confirmation; excluded from own fund total. |
+| Division 293 | Additional 15% on the lesser of low-tax contributions or threshold excess. Shown separately and assumed funded from super. Defined-benefit/deferred-debt special rules are outside scope. |
+| Work deductions | Actual eligible work deductions, separated from other deductions. |
+| Standard work deduction | **Enacted 2026–27 rule**, enabled by default for eligible resident labour income. Top-up is `max(0, min(1000, assessable labour income) - covered work deductions)`. Separately deductible association fees and income-protection premiums belong in other deductions. No standard deduction for 2025–26 or business-only income. |
+| Other deductions | Explicit annual amount; no double counting super, rental or financial investment expenses. |
+| Capital gains | User-entered net taxable capital gain after eligible losses/discounts. A tax adjustment, not fictional cash receipts. The existing FIFO scenario remains separate. |
+| Interest/dividends/franking | Cash receipts separated from non-cash gross-up. Eligible resident franking credits are refundable; holding-period eligibility is explicit user responsibility. |
+| Rental income | Cash receipts, deductible cash expenses and separate depreciation/capital works. Net rental tax losses added back for applicable income tests. |
+| Business income/loss | Receipts and expenses excluding GST. Losses are not automatically offset against salary; separately entered allowable business losses can be used. Small-business offset is a verified manual offset. |
+| Fringe benefits | Normal and section 57A exempt-employer grossed-up amounts. HELP/MLS use full amount; relevant adjusted-income tests use 53% of exempt-employer benefits. |
+| Other salary packaging and lease | Verified provider pre-tax and post-tax deductions plus reportable benefits. FBT/GST/ECM/EV exemptions must already be reflected in the quote. |
+| Other offsets | Separate verified non-refundable and refundable amounts. Verified foreign income tax offsets can also reduce Medicare levies, but not HELP or create a refund. The foreign-offset limit itself must be verified separately. |
+| Medicare levy | Individual low-income shading, senior thresholds, family/dependant reductions including unused spouse reduction, full/half exemption days. Stable full-year household assumptions. |
+| Medicare surcharge | Current/prior year tiers, spouse income, dependant increments, reportable benefits, partial cover and exemption days. Tier income is separate from the amount charged. |
+| HELP and other study loans | Current marginal repayment rules, required income add-backs, balance cap and qualifying family Medicare reduction exemption. Uses current balance entered by user; does not repeat historic debt reductions. |
+| SAPTO | Full-year eligible single/couple/illness-separated formulas, year-dependent thresholds and combined-income eligibility. Automatic spouse transfer using taxable income plus qualifying exempt pensions, eligibility confirmation and recalculated recipient phase-out threshold. Manual verified transferable-base override is also available. SAPTO is applied before LITO. |
+| Tax already paid | Actual/projected full-year withholding and instalments compared to annual liability; refundable credits can create a refund even with no withholding. |
+
+## Summary and integration
+
+| Capability | Status |
+| --- | --- |
+| Weekly/fortnightly/monthly/annual summary | Implemented annual averages with clear payroll-withholding distinction. |
+| Tax and super detail | Implemented assessable/taxable income, deductions, offsets, Medicare, HELP, contributions taxes, government contributions and available cap. |
+| Adjust salary and reset | Salary controls stay in the existing input section; reset restores a fresh scenario. |
+| Family Tax Benefit | Integrated Part A/B estimate, individual children/care, maintenance cases, partner ATI and explicit eligibility through `family-benefits.ts` and household controls. Supplements are separate from periodic entitlement. See that module's evidence and limitations. |
+| Export, private share, print | Integrated parent-owned Summary utilities using the annual tax and optional FTB scenario. Payroll declarations, YTD actuals and target drafts are local tools and are not included in those annual-scenario reports. |
+| Date-based YTD | Actual employer taxable pay, withholding and post-tax deduction totals plus future dated paydays through June 30. Weekly/fortnightly/monthly/quarterly schedules; month-end anchoring; date-specific STSL changes and cumulative WHM rates. No historical ledger is inferred. Projections explicitly do not recalculate annual assessment/refunds. |
+| Actual PAYG period withholding / no tax-free threshold | ATO schedules 1, 8, 9 and 15 for weekly/fortnightly/monthly/quarterly regular pay. TFT/no-TFT, no-TFN declaration (no actual number collected), foreign residents, registered/unregistered WHM employers, senior declarations, full/half Medicare exemption, family adjustment, declared offsets, study-loan withholding and extra withholding. Payment date must match the selected year. |
+| Inverse salary from desired net pay | Solver retains annual tax inputs and finds a supported salary reaching the target, including around nonmonotonic surcharge cliffs. Applying uses the exact same annual cash/ex-super/100%-work/no-purchased-leave normalization. All other adjustments retained. Reports contribution-cap failures; does not claim global minimum at tax cliffs. FTB and payroll withholding are excluded from this annual cash target. |
+| Automatic lease quote / FBT / ECM / EV calculation | Supported in quote-input form: provider pre-tax/post-tax deductions and reportable benefits cover tax/cash effects. Automatic vehicle finance, running cost, residual, FBT and exemption eligibility calculators remain outside the agreed boundary. |
+
+### Integration interface
+
+`estimateTaxPlanning(input: TaxPlanningInput): TaxPlanningResult` is a pure calculation. It returns either `status: "estimated"` with `TaxPlanningEstimate`, or `status: "unsupported"` with explicit reasons. Invalid numerical inputs throw a `RangeError`, handled by the existing `scenarioResult` UI boundary.
+
+`TaxPlanningEstimate.adjustedTaxableIncome` includes taxable income, reportable super, adjusted reportable benefits, net investment losses and the entered exempt foreign employment income. FTB integration must additionally incorporate taxable foreign income not already included, tax-free pensions/benefits and child support paid where relevant. It must avoid adding the same foreign income twice. Spouse final FTB ATI is a separate input and is not the same as spouse MLS income.
+
+`TaxPlanningEstimate.annualTakeHome` is cash income after entered contributions/packaging and annual tax. It excludes FTB, capital-sale proceeds, exempt foreign cash and contributions to the spouse's fund from the user's super total. `netSuper` assumes Division 293 is funded from super. FTB periodic entitlement and year-end supplements should be visibly distinguished.
+
+`TaxPayrollTools({input, estimate, onApplySalary})` is standalone; parent scenario mounts it with the reset revision as its React key. The estimate may be null while annual inputs are incomplete: payroll declarations, YTD actuals and target drafts stay mounted, and the annual regular-pay suggestion is disabled. It also has a local reset and resets when the year changes. The initial payday uses the browser's local civil date after hydration, clamped to the selected year. `onApplySalary` must atomically apply `targetSalaryInput(previous, salary)` so the accepted scenario matches the solved result. Edited annual inputs invalidate an unaccepted target result. `estimatePayroll(PayrollInput)` and `projectPayrollYear(PayrollProjectionInput)` are pure, validated calculations; payroll declarations are deliberately separate from final annual eligibility. Inactive declaration drafts do not block calculation. Future deductions are checked against each future payment's rules; when no paydays remain, they do not alter or invalidate actual year-end totals.
+
+## Verified primary evidence
+
+Official pages and legislation were read using search and live browser views where ATO text extraction returned 403. Primary sources are also linked in `tax-planning-sources.ts` and the UI. Do not use stale ATO 2025 instructions describing the 2026 standard deduction as only a proposal.
+
+- [Income Tax Rates Act 1986, 1 July 2026 compilation](https://www.legislation.gov.au/C2004A03348/2026-07-01/2026-07-01/text/original/epub/OEBPS/document_1/document_1.html): ordinary resident/non-resident/WHM rates.
+- [Treasury Laws Amendment (Tax Reform No. 1) Act 2026, Schedule 4](https://www.legislation.gov.au/C2026A00049/asmade/2026-06-26/text/original/epub/OEBPS/document_1/document_1.html): standard work deduction, section 25-130 and application from 2026–27. The separate working Australians offset starts in 2027–28 and is therefore not applied.
+- [2026 Medicare threshold amendments, Schedule 5](https://www.legislation.gov.au/C2026A00058/asmade/2026-06-30/text/original/pdf): single $28,011; senior $44,268; family $47,238 or senior $61,623; $4,338 per eligible child. Current enacted thresholds apply to 2025–26 and later; UI warns that later legislation may revise 2026–27.
+- [Medicare Levy Act, section 8](https://www.legislation.gov.au/C2004A03351/latest/text): family reduction and unused spouse share. This is not simply a proportional split of the family cap when a spouse's own levy is shaded in.
+- [ATO surcharge thresholds and rates](https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy-surcharge/medicare-levy-surcharge-income-thresholds-and-rates): 2026–27 singles $105,000/$123,000/$164,000; 2025–26 $101,000/$118,000/$158,000; doubled family tiers plus additional-child increment.
+- [2026–27 study loan threshold notice](https://www.legislation.gov.au/C2026G00249/asmade/2026-04-20/text/original/epub/OEBPS/document_1/document_1.html): $69,528 and $129,717 marginal thresholds. [ATO repayment guidance](https://www.ato.gov.au/tax-rates-and-codes/study-and-training-support-loans-rates-and-repayment-thresholds) covers rates and family levy exception.
+- [ATO super guarantee](https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/super-guarantee): 12%; 2025–26 quarterly earnings base $62,500; 2026–27 annual base $270,830, giving exactly $32,499.60 at 12%.
+- [ATO government contributions](https://www.ato.gov.au/tax-rates-and-codes/key-superannuation-rates-and-thresholds/government-contributions): co-contribution lower thresholds $47,488/$49,293, $15,000 taper range, maximum $500; LISTO $37,000 income ceiling and $500 maximum for both years. Later LISTO changes are not prematurely applied.
+- [SAPTO regulations](https://www.legislation.gov.au/F2025L01060/asmade/2025-09-09/text/original/epub/OEBPS/document_1/document_1.html): sections 9–12 deliberately use historical constants ($445, $6,000, 15%) rather than substituting current personal-tax settings. Recipient thresholds must be recalculated after a transfer. Tests reproduce the ATO $2,469 offset at $48,000 illness-separated income with $10,000 spouse taxable income.
+- [Tax offset priority rules, section 63-10](https://www.legislation.gov.au/C2004A05138/2026-08-27/2026-08-27/text/original/epub/OEBPS/document_2/document_2.html): SAPTO before LITO, foreign-tax offsets available against Medicare, refundable offsets last.
+- [ATO Division 293](https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/growing-and-keeping-track-of-your-super/caps-limits-and-tax-on-super-contributions/division-293-tax-on-concessional-contributions-by-high-income-earners): $250,000 combined threshold and lesser-of rule.
+- ATO withholding instruments [2026](https://www.legislation.gov.au/F2026L00716/asmade/text), [24 September 2025](https://www.legislation.gov.au/F2025L01016/asmade/text) and [1 July 2025](https://www.legislation.gov.au/F2025L00647/asmade/text): schedules 1/8/9/15, weekly-equivalent rounding, monthly 33-cent adjustment, separate component rounding, no-TFN truncation, payroll Medicare thresholds and WHM pre-payment cumulative earnings bands. Payroll Medicare tables intentionally differ from final-year assessment thresholds. Schedule 8 no-TFT bands follow the published instruments, including their distinct high-income transition.
+
+## Validation evidence
+
+- Existing tax tests plus expanded engine tests: 86 passing as of the standard-deduction/rental/bonus/SAPTO/FITO changes, including bracket boundaries, package rounding, co-contribution taper, surcharge thresholds, published ATO examples, family levy allocation, offsets and malformed input.
+- Payroll/YTD/target focused run: 362 tests pass (318 payroll, 16 YTD, 28 target). The 288 published schedule-1 fixture rows exercise all 1,440 sample amounts across both years, with additional published Medicare, STSL and SAPTO examples; no-TFN, WHM, date-change and malformed-input cases. YTD tests cover actual-versus-future separation, year boundaries, leap years, month-end anchoring, WHM band changes, 53-week/27-fortnight years, and deductions across the September 2025 changeover. Target tests verify applied-input identity, retained adjustments, every MLS tier in both years, and reachable targets before MLS, HELP-family-exemption and SAPTO cliffs when contribution caps prevent higher salaries. Zero-salary contribution-cap cases and the $1 billion search limit are covered. Results promise a supported salary, not a global minimum or closest result.
+- Planning component regressions retain draft/tab, loan, FIRE save/retry and FIFO flows alongside expanded tax controls, HELP, overtime rows, residency changes, reset and invalid input behavior. Seven payroll-tool tests cover employer declarations, invalid withholding, required actual YTD input, target review/apply/staleness, local/year/scenario resets, preservation through incomplete annual inputs and local civil-date initialization. The focused planning plus payroll component run passes all 15 tests.
+- Direct local Biome check passes all 15 payroll/target integration files. Full-app `tsc --noEmit --pretty false` passed during integration; its final rerun, full build and shared React Doctor scan remain coordinated by the parent. A subsequent `pnpm lint:biome --check` invocation stalled before producing a report and its isolated process tree was stopped; the direct local Biome check completed successfully.
+- No new dependencies, schema changes, external data writes or account persistence in the tax workstream.
+
+## Maintenance and explicit limits
+
+The calculator models an adult with stable full-year residency and household status. It does not determine eligibility for deductions, residency, government super support, franking credits, spouse contributions or SAPTO from incomplete financial data. It does not calculate ETPs, lump-sum averaging, minors' special rates, defined-benefit super, excess-contribution assessments or treaties. A changed year must be added with primary evidence and new boundary tests, not by copying current thresholds.
+
+Regular-pay payroll tables do not cover one-off bonuses/back pay, termination payments, super income streams or individual ATO variations requiring separate schedules. A user-specified extra withholding amount handles known agreed adjustments, including 53/27-pay years; the tool does not automatically infer an employer's agreement. Payroll study-loan withholding is not capped at the outstanding debt and does not treat salary sacrifice as annual repayment-income add-backs. Quote-based lease and manual-offset support are deliberate calculation boundaries, not automatic implementations of those eligibility rules. These documented limits mean this is broad Income/Summary coverage, not exact reference parity.

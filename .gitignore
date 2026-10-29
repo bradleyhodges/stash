@@ -286,19 +286,13 @@ apps/pro/
 workers/
 supabase/
 
-# Unnecessary deployment artefacts
-*.md
-!README.md
-docker-compose*.yml
-compose*.yaml
-packages/database/schema-migration/data.sql
-
 # Private filesystem storage (local and container development)
 **/.data/
 packages/database/schema-migration/roles.sql
 packages/database/schema-migration/schema.sql
 
 # Agent/skill artifacts and documentation resources
-docs/
+docs/*
+!docs/agents/
 .deepsec-setup.lock
 .deepsec/data
