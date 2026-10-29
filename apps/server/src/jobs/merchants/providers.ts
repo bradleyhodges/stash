@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto";
+
 import { merchantDetails } from "@repo/database/merchants/identity";
 import { z } from "zod";
+
+import type { createLogoService } from "../../services/logos/service.js";
+
+export type MerchantLogoAdapter = Pick<
+    ReturnType<typeof createLogoService>,
+    "lookup" | "contribute"
+>;
 
 export class EnrichmentError extends Error {
     code: string;
@@ -59,6 +67,7 @@ export interface ProviderConfig {
 export function domain(value: unknown): string | null {
     if (typeof value !== "string") return null;
     const normalized = value.toLowerCase().replace(/^www\./, "");
+
     return normalized.length <= 253 &&
         /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(
             normalized,
@@ -76,6 +85,7 @@ export function validAbn(value: string | null): string | null {
             total + (Number(digit) - (i === 0 ? 1 : 0)) * (weights[i] ?? 0),
         0,
     );
+
     return sum % 89 === 0 ? value : null;
 }
 
@@ -96,6 +106,7 @@ export async function bodyBytes(
             if (length > limit) throw new EnrichmentError("response_too_large");
             chunks.push(next.value);
         }
+
         return Buffer.concat(chunks);
     } finally {
         await reader.cancel().catch(() => {});
@@ -120,6 +131,7 @@ function evidenceUrl(value: unknown): string | null {
             url.password
         )
             return null;
+
         return `${url.origin}${url.pathname}`;
     } catch {
         return null;
@@ -185,6 +197,7 @@ export function parseIdentification(
         evidence.size === 0
     )
         return null;
+
     return {
         entity: data.entity,
         brand: merchantDetails(data)?.brand ?? data.brand,
@@ -206,6 +219,7 @@ export function parseIdentification(
 export function createProviders(
     config: ProviderConfig,
     request: typeof fetch = fetch,
+    sharedLogos?: MerchantLogoAdapter,
 ) {
     async function json(
         url: string,
@@ -257,11 +271,15 @@ export function createProviders(
             throw new EnrichmentError("provider_invalid_json");
         }
     }
+
     return {
         logoCaching: config.logoCaching,
         canIdentify: Boolean(config.openaiKey),
         canFallback: Boolean(config.brandfetchKey),
-        canLogo: !config.logoCaching || Boolean(config.clientId),
+        canLogo:
+            !config.logoCaching ||
+            Boolean(config.clientId) ||
+            Boolean(sharedLogos),
         /** Public client ID, not an API secret; reference is retained even when byte caching is disabled. */
         logoReference(identity: Identity): string | null {
             const host = domain(identity.domain);
@@ -275,6 +293,7 @@ export function createProviders(
                 fallback: "404",
             }))
                 url.searchParams.set(key, value);
+
             return url.toString();
         },
         async identify(candidate: Candidate, signal: AbortSignal) {
@@ -356,6 +375,7 @@ export function createProviders(
                 },
                 signal,
             );
+
             return parseIdentification(value, config.model);
         },
         async fallback(
@@ -401,6 +421,7 @@ export function createProviders(
             const host = domain(brand?.domain);
             if (!host || typeof brand?.name !== "string" || !brand.name.trim())
                 return null;
+
             return {
                 entity: null,
                 brand: brand.name.slice(0, 256),
@@ -416,9 +437,23 @@ export function createProviders(
         },
         async logo(identity: Identity, signal: AbortSignal) {
             if (!config.logoCaching) return null;
+            const identifiedDomain = domain(identity.domain);
+            if (sharedLogos && identifiedDomain) {
+                const shared = await sharedLogos.lookup(
+                    identifiedDomain,
+                    signal,
+                );
+                if (shared && shared.cacheSeconds > 0)
+                    return {
+                        base64: shared.bytes.toString("base64"),
+                        content_type: shared.contentType,
+                        sha256: shared.sha256,
+                        domain: identifiedDomain,
+                        cache_seconds: shared.cacheSeconds,
+                    };
+            }
             if (!config.clientId)
                 throw new EnrichmentError("brandfetch_logo_not_configured");
-            const identifiedDomain = domain(identity.domain);
             const query = identifiedDomain ?? identity.brand;
             if (!query) return null;
             const search = new URL(
@@ -429,6 +464,7 @@ export function createProviders(
             if (!Array.isArray(matches)) return null;
             const exact = matches.map(record).filter((item) => {
                 const host = domain(item?.domain);
+
                 return (
                     host &&
                     (identifiedDomain
@@ -475,6 +511,7 @@ export function createProviders(
             }
             if (response.status === 404) {
                 await response.body?.cancel();
+
                 return null;
             }
             if (!response.ok) {
@@ -491,6 +528,11 @@ export function createProviders(
                 response.headers.get("content-type")?.split(";")[0] !== type
             )
                 throw new EnrichmentError("invalid_logo");
+            await sharedLogos?.contribute(
+                { domain: host, provider: "brandfetch", brand: identity.brand },
+                signal,
+            );
+
             return {
                 base64: bytes.toString("base64"),
                 content_type: type,
@@ -518,5 +560,6 @@ export function imageType(bytes: Uint8Array): string | null {
         value.toString("ascii", 8, 12) === "WEBP"
     )
         return "image/webp";
+
     return null;
 }

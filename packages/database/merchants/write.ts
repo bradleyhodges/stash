@@ -71,8 +71,8 @@ export async function merchantInTransaction(
             createHash("sha256").update(bytes).digest("hex") !== c.sha256
         )
             throw new DomainError("invalid_logo");
-        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at) values(${c.id},${bytes},${c.content_type},${c.sha256},${c.domain},now()+interval '30 days') on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
-        await sql`update stash.merchant_enrichment_job set state='idle',last_completed_at=now(),available_at=now()+interval '29 days',owner=null,lease_until=null,last_error=null,updated_at=now() where merchant_id=${c.id}`;
+        await sql`insert into stash.merchant_logo(merchant_id,content,content_type,sha256,domain,expires_at) values(${c.id},${bytes},${c.content_type},${c.sha256},${c.domain},now()+make_interval(secs=>${c.cache_seconds})) on conflict(merchant_id) do update set content=excluded.content,content_type=excluded.content_type,sha256=excluded.sha256,domain=excluded.domain,fetched_at=now(),expires_at=excluded.expires_at`;
+        await sql`update stash.merchant_enrichment_job set state='idle',last_completed_at=now(),available_at=now()+make_interval(secs=>${Math.max(60, c.cache_seconds - Math.min(86400, c.cache_seconds / 10))}),owner=null,lease_until=null,last_error=null,updated_at=now() where merchant_id=${c.id}`;
     } else {
         if (
             c.action === "complete" &&

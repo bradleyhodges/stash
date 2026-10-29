@@ -1,5 +1,6 @@
 import { createMetadata } from "@repo/seo/metadata";
 import type { Metadata } from "next";
+import { SetupAccessGate } from "@/app/components/setup/access-gate";
 import { MeshGradient } from "@/app/components/setup/background/gradient";
 import { Grid01 } from "@/app/components/setup/background/grid";
 import { Greeting } from "./(components)/greeting";
@@ -19,7 +20,7 @@ export const Page = () => {
         <div className="relative z-1 flex min-h-svh bg-white dark:bg-gray-900">
             <div className="relative flex h-screen w-full flex-col justify-center sm:p-0 lg:flex-row dark:bg-gray-900">
                 <main className="flex w-full flex-1 flex-col p-6 lg:w-2/3 lg:p-0">
-                    <StashLogoMobile className="lg:hidden! mx-auto mb-9" />
+                    <StashLogoMobile className="mx-auto mb-9 lg:hidden!" />
 
                     <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center lg:py-10">
                         <div>
@@ -33,13 +34,15 @@ export const Page = () => {
                             </div>
 
                             <div>
-                                <LoginForm callbackUrl={DASHBOARD_PATH} />
+                                <SetupAccessGate mode="auth">
+                                    <LoginForm callbackUrl={DASHBOARD_PATH} />
+                                </SetupAccessGate>
                             </div>
                         </div>
                     </div>
                 </main>
 
-                <aside className="pointer-events-none relative hidden size-full items-center bg-primary-800 lg:grid lg:w-1/3 dark:bg-white/5">
+                <aside className="bg-primary-800 pointer-events-none relative hidden size-full items-center lg:grid lg:w-1/3 dark:bg-white/5">
                     <div className="z-1 flex size-full items-center justify-center">
                         <div className="absolute inset-0 top-0 right-0 bottom-0 left-0 -z-5 size-full">
                             <MeshGradient className="bg-white" />

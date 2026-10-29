@@ -123,6 +123,12 @@ export const configSections: Record<
                     kind: "toggle",
                     hint: "Automatically check for new versions on GitHub.",
                 },
+                {
+                    key: "is_logo_contribution_enabled",
+                    label: "Share and reuse business logos",
+                    kind: "toggle",
+                    hint: "Use the shared logo cache. Non-Pro installations also contribute website domains and hashed brand names. Transaction details and credentials are never shared.",
+                },
             ],
         },
     ],

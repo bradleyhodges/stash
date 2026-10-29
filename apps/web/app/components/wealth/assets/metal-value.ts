@@ -14,7 +14,8 @@ export function usesMetalPrice(asset: Asset): boolean {
         asset.kind === "other" &&
         asset.other !== undefined &&
         asset.other.type !== "other" &&
-        asset.valuationSource === "goldapi"
+        (asset.valuationSource === "goldapi" ||
+            asset.valuationSource === "stash_pro")
     );
 }
 

@@ -29,6 +29,7 @@ export function BusinessLogo({
         ...new Set(
             [
                 ...sources,
+                host ? `/_core/logos?domain=${encodeURIComponent(host)}` : null,
                 host && client
                     ? `https://cdn.brandfetch.io/domain/${encodeURIComponent(host)}/w/80/h/80/fallback/404/type/icon?c=${encodeURIComponent(client)}`
                     : null,

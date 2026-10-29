@@ -1,11 +1,18 @@
 import "server-only";
+
 import { randomUUID } from "node:crypto";
+
 import { getInstanceConfig } from "@repo/database/instance-config";
 import { merchantCommand } from "@repo/database/merchants/write";
 import { configuredFetch } from "@repo/network";
 import { z } from "zod";
+
 import type { JobDefinition } from "../types.js";
-import { createProviders, EnrichmentError } from "./providers.ts";
+import {
+    createProviders,
+    EnrichmentError,
+    type MerchantLogoAdapter,
+} from "./providers.ts";
 import { createStore } from "./store.ts";
 import { enrich } from "./worker.ts";
 
@@ -18,9 +25,10 @@ const configuration = z.object({
 });
 
 /** Catalogue matching remains available when paid providers are disabled. */
-export async function runMerchants({
-    signal,
-}: Parameters<JobDefinition["run"]>[0]) {
+export async function runMerchants(
+    { signal }: Parameters<JobDefinition["run"]>[0],
+    options: { logos?: MerchantLogoAdapter } = {},
+) {
     signal.throwIfAborted();
     const instance = await getInstanceConfig();
     const parsed = configuration.safeParse({
@@ -38,6 +46,7 @@ export async function runMerchants({
     if (!parsed.success) throw new EnrichmentError("invalid_configuration");
     const config = parsed.data;
     signal.throwIfAborted();
+
     return enrich(
         createStore(randomUUID(), merchantCommand),
         createProviders(
@@ -49,9 +58,16 @@ export async function runMerchants({
                 logoCaching: config.BRANDFETCH_LOGO_CACHE_AUTHORIZED === "true",
             },
             configuredFetch,
+            options.logos,
         ),
         signal,
         60,
         3,
     );
+}
+
+/** The core composition supplies licensing-aware shared artwork without coupling jobs to Pro storage. */
+export function createMerchantRunner(logos: MerchantLogoAdapter) {
+    return (context: Parameters<JobDefinition["run"]>[0]) =>
+        runMerchants(context, { logos });
 }

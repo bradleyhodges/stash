@@ -1,5 +1,6 @@
 import { posix, resolve } from "node:path";
 import type { Duplex } from "node:stream";
+
 import Fastify, {
     type FastifyPluginAsync,
     type FastifyRequest,
@@ -7,6 +8,7 @@ import Fastify, {
     LogController,
     type onRequestHookHandler,
 } from "fastify";
+
 import type { RuntimeConfig } from "./config.js";
 import { safeDiagnostic } from "./diagnostics.js";
 import {
@@ -30,6 +32,10 @@ interface ServerOptions {
     dependencies: RuntimeDependencies;
     logger?: FastifyServerOptions["logger"];
     admin?: { authorize: onRequestHookHandler; routes: FastifyPluginAsync };
+    authenticated?: {
+        authorize: onRequestHookHandler;
+        routes: FastifyPluginAsync;
+    };
     setup?: FastifyPluginAsync;
     background?: {
         stop(): void;
@@ -61,6 +67,7 @@ function pathname(raw: string): string {
     const canonical = decodeURIComponent(
         new URL(raw, "http://core.invalid").pathname,
     );
+
     return posix.normalize(canonical);
 }
 const isCore = (path: string) =>
@@ -88,6 +95,7 @@ export async function buildServer({
     dependencies,
     logger,
     admin,
+    authenticated,
     setup,
     background,
     webControl,
@@ -151,6 +159,7 @@ export async function buildServer({
             if (!background) return Promise.resolve(() => {});
             if (!background.pause)
                 return Promise.reject(new MaintenanceError("unsupported"));
+
             return background.pause(options);
         },
         pauseLifecycle: (signal) => lifecycle.pause(signal),
@@ -176,6 +185,7 @@ export async function buildServer({
                     .code(503)
                     .header("Retry-After", "10")
                     .send(unavailable);
+
             return maintenance.trackOperation(async () =>
                 handler.call(this, request, reply),
             );
@@ -211,6 +221,7 @@ export async function buildServer({
                     .code(503)
                     .header("Retry-After", "10")
                     .send(unavailable);
+
             return;
         }
         if (
@@ -227,6 +238,7 @@ export async function buildServer({
                 .header("Cache-Control", "no-store")
                 .header("Retry-After", "10")
                 .code(503);
+
             return ["GET", "HEAD"].includes(request.method) &&
                 !path.startsWith("/api/")
                 ? reply
@@ -278,6 +290,7 @@ export async function buildServer({
                     .finally(() => {
                         setupLookup = undefined;
                     });
+
                 return { configured: await setupLookup };
             } catch {
                 return reply.code(503).send(unavailable);
@@ -302,6 +315,7 @@ export async function buildServer({
             { event: "core_request_failed", status },
             "Core request failed",
         );
+
         return reply.code(status).send({
             error: status < 500 ? "Invalid request" : "Internal server error",
         });
@@ -315,6 +329,14 @@ export async function buildServer({
             { prefix: "/_core/admin" },
         );
     if (setup) await server.register(setup, { prefix: "/_core/setup" });
+    if (authenticated)
+        await server.register(
+            async (scope) => {
+                scope.addHook("onRequest", authenticated.authorize);
+                await scope.register(authenticated.routes);
+            },
+            { prefix: "/_core" },
+        );
     const upgradeSockets = new Set<Duplex>();
     server.server.on("upgrade", (request, socket, head) => {
         // Node transfers error and lifetime ownership before this event, including rejected upgrades.
@@ -326,6 +348,7 @@ export async function buildServer({
             path = pathname(request.url ?? "/");
         } catch {
             socket.destroy();
+
             return;
         }
         if (
@@ -339,6 +362,7 @@ export async function buildServer({
                 "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n",
                 () => socket.destroy(),
             );
+
             return;
         }
         const host = requestHost(request, trustProxy) ?? "localhost";
@@ -358,6 +382,7 @@ export async function buildServer({
             )
         ) {
             socket.destroy();
+
             return;
         }
         proxy.upgrade(request, socket, head, {
@@ -393,5 +418,6 @@ export async function buildServer({
             ),
         );
     });
+
     return { server, lifecycle, maintenance, ready };
 }

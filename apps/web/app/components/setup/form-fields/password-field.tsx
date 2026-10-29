@@ -19,8 +19,7 @@ import { useFieldErrorAnimation } from "./use-field-error-animation";
 
 type InputFieldName = {
     [Key in keyof FormSchema]-?: NonNullable<FormSchema[Key]> extends
-        | string
-        | number
+        string | number
         ? Key
         : never;
 }[keyof FormSchema];
@@ -63,11 +62,11 @@ export const PasswordField = ({
     const strength = useMemo(() => {
         if (!checkPasswordStrength || !password) return null;
 
-        return /.{8,}/.test(password)
+        return /.{12,}/.test(password)
             ? zxcvbn(password)
             : {
                   score: 0,
-                  feedback: ["Password must be at least 8 characters long"],
+                  feedback: ["Password must be at least 12 characters long"],
               };
     }, [checkPasswordStrength, password]);
 
@@ -112,7 +111,7 @@ export const PasswordField = ({
                     type={isVisible ? "text" : "password"}
                 />
                 <div
-                    className="absolute top-0 right-0 z-20 h-9 w-11 border-l border-l-kumo-line transition-opacity duration-100 peer-data-[removing=true]/input:border-kumo-line/40!"
+                    className="border-l-kumo-line peer-data-[removing=true]/input:border-kumo-line/40! absolute top-0 right-0 z-20 h-9 w-11 border-l transition-opacity duration-100"
                     data-slot="end-children"
                 >
                     <Tooltip>
@@ -123,7 +122,7 @@ export const PasswordField = ({
                                 size="sm"
                                 data-slot="end-children-button"
                                 className={cn(
-                                    "group mt-px flex h-8.5 w-11 items-center justify-center rounded-r-xl rounded-l-none border-0! p-0 pr-1 hover:border-0!",
+                                    "group mt-px flex h-8.5 w-11 items-center justify-center rounded-l-none rounded-r-xl border-0! p-0 pr-1 hover:border-0!",
                                 )}
                                 aria-controls="password"
                                 aria-label={
@@ -177,7 +176,7 @@ export const PasswordField = ({
                                 <div
                                     // biome-ignore lint/suspicious/noArrayIndexKey: Literally the only possible way there is to do it
                                     key={index}
-                                    className="h-1 w-1/4 overflow-hidden rounded-full bg-border"
+                                    className="bg-border h-1 w-1/4 overflow-hidden rounded-full"
                                 >
                                     <div
                                         className={cn(

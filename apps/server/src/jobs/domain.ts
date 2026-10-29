@@ -11,6 +11,7 @@ interface DomainRunners {
     stripe: Runner;
     notifications: Runner;
     report: (id: string) => void | Promise<void>;
+    market?: Runner;
 }
 
 const defaults: DomainRunners = {
@@ -25,9 +26,8 @@ const defaults: DomainRunners = {
             signal,
         ),
     stripe: async ({ signal }) => {
-        const { getInstanceConfig } = await import(
-            "@repo/database/instance-config"
-        );
+        const { getInstanceConfig } =
+            await import("@repo/database/instance-config");
         if (!(await getInstanceConfig()).is_stripe_api_enabled)
             return { status: "complete", skippedReason: "not_configured" };
         signal.throwIfAborted();
@@ -42,6 +42,7 @@ const defaults: DomainRunners = {
             import("@repo/database/stripe/client"),
             import("@repo/network"),
         ]);
+
         return syncStripe(await createStripeSyncStore(signal), signal, {
             reader: (key) => createStripeReader(key, configuredFetch),
         });
@@ -89,7 +90,8 @@ function result(id: string, raw: Result): JobResult {
         if (failures !== undefined)
             counts.failed = Math.max(counts.failed ?? 0, failures);
     } else if (id === "wealth") set("succeeded", raw.captured);
-    else if (id === "metals" || id === "stripe") set("succeeded", raw.updated);
+    else if (id === "metals" || id === "stripe" || id === "market")
+        set("succeeded", raw.updated);
     else if (id === "notifications") set("sent", raw.accepted);
     else if (id === "merchants") {
         set(
@@ -118,6 +120,7 @@ function result(id: string, raw: Result): JobResult {
                   raw.rulesRemaining === true
                 ? "deferred"
                 : "completed";
+
     return {
         status,
         counts,
@@ -127,8 +130,9 @@ function result(id: string, raw: Result): JobResult {
 
 /** Register the existing domain work without HTTP authentication, routing or duplicate schedules. */
 export function createDomainJobs(
-    runners: DomainRunners = defaults,
+    overrides: Partial<DomainRunners> = {},
 ): readonly JobDefinition[] {
+    const runners = { ...defaults, ...overrides };
     const define = (
         id: string,
         label: string,
@@ -156,10 +160,25 @@ export function createDomainJobs(
             }
             context.signal.throwIfAborted();
             if (outcome.errorCode) await runners.report(id);
+
             return outcome;
         },
     });
+
     return [
+        ...(runners.market
+            ? [
+                  define(
+                      "market",
+                      "Market prices",
+                      "Refresh Pro currency, crypto and precious metal observations.",
+                      "7 * * * *",
+                      120000,
+                      runners.market,
+                      "market",
+                  ),
+              ]
+            : []),
         define(
             "redbark-snapshot",
             "Bank snapshot",

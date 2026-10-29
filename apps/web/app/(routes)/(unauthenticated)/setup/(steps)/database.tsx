@@ -1,70 +1,28 @@
 "use client";
+import { useFormContext } from "react-hook-form";
+import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
+import type { FormSchema } from "@/app/schemas/setup/form";
 
-import { Spinner } from "@repo/design-system/components/spinner";
-import { useEffect, useState } from "react";
-import { useSetupStore } from "@/app/state/setup";
-
-export const DatabaseStep = () => {
-    const { hideFooter, setHideFooter, currentStep, setCurrentStep } =
-        useSetupStore();
-    const [pgConnected, setPgConnected] = useState(false);
-    const [pgHealthy, setPgHealthy] = useState(false);
-    const [status, setStatus] = useState<
-        | "connecting"
-        | "checking"
-        | "healthy"
-        | "unhealthy"
-        | "unreachable"
-        | "maintenance"
-    >("connecting");
-
-    // TODO: Just a dummy timer to simulate the database connection check. Replace with actual database connection check.
-    useEffect(() => {
-        setHideFooter(true);
-
-        const timer = setTimeout(() => {
-            setStatus("checking");
-            const timer2 = setTimeout(() => {
-                setPgHealthy(true);
-                setPgConnected(true);
-                setStatus("healthy");
-
-                setHideFooter(true);
-                setCurrentStep(currentStep + 1);
-            }, 1000);
-            return () => clearTimeout(timer2);
-        }, 300);
-        return () => clearTimeout(timer);
-    }, []);
-
+export function DatabaseStep() {
+    const { getValues } = useFormContext<FormSchema>();
     return (
         <div className="flex flex-col gap-4 px-8 py-6 pb-10">
-            {["connecting", "checking"].includes(status) && (
-                <CheckingConnectionSpinner status={status} />
-            )}
-        </div>
-    );
-};
-
-const CheckingConnectionSpinner = ({
-    status,
-}: {
-    status:
-        | "connecting"
-        | "checking"
-        | "healthy"
-        | "unhealthy"
-        | "unreachable"
-        | "maintenance";
-}) => {
-    return (
-        <div className="flex h-64 w-full flex-col items-center justify-center gap-3 rounded-xl border border-kumo-line/40 bg-accent/50">
-            <Spinner className="size-6 text-primary" />
-            <p className="font-medium text-slate-950 text-sm">
-                {status === "connecting"
-                    ? "Getting ready..."
-                    : "Checking database connection..."}
+            <div className="flex flex-col px-4 pt-3 pb-6">
+                <SetupHeading>Ready to set up Stash</SetupHeading>
+                <SetupSubHeading>
+                    Create your administrator account and save your instance
+                    settings. Your Redbark connection will be checked again
+                    before anything is saved.
+                </SetupSubHeading>
+            </div>
+            <p className="text-sm text-gray-500">
+                Administrator: {getValues("username")} · {getValues("email")}
+            </p>
+            <p className="text-sm text-gray-500">
+                {getValues("servicesMode") === "stash-pro"
+                    ? "Stash Pro activation will follow account creation."
+                    : "You can update provider services later in settings."}
             </p>
         </div>
     );
-};
+}

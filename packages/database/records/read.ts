@@ -78,6 +78,9 @@ export async function readRecord(
                     units: row.units,
                     currentPrice: row.current_price,
                     priceDate: row.price_date,
+                    priceSource: row.price_source ?? "manual",
+                    priceObservedAt: row.price_observed_at ?? null,
+                    priceFxDate: row.price_fx_date ?? null,
                 },
             };
         }

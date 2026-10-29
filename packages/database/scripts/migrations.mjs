@@ -24,6 +24,8 @@ const migrations = [
         "../drizzle/bootstrap/0010-pro-product-key-secret.sql",
         import.meta.url,
     ),
+    new URL("../drizzle/bootstrap/0011-logo-contributions.sql", import.meta.url),
+    new URL("../drizzle/bootstrap/0012-pro-market-data.sql", import.meta.url),
 ];
 
 // Each companion is part of its migration's immutable checksum. Keep the

@@ -17,6 +17,8 @@ const VISIBLE_SETUP_STEPS = SETUP_STEPS.slice(1).filter(
 
 export const SetupStepper = () => {
     const { currentStep, hideStepper } = useSetupStore();
+    const displayedStep =
+        currentStep === 97 || currentStep === 98 ? 6 : currentStep;
 
     return (
         <AnimatePresence initial={false}>
@@ -36,11 +38,11 @@ export const SetupStepper = () => {
                         duration: 0.2,
                     }}
                     className="w-fit! grow-0 gap-1.25"
-                    value={currentStep}
+                    value={displayedStep}
                 >
                     {VISIBLE_SETUP_STEPS.map((step) => {
-                        const isCurrentStep = step.position === currentStep;
-                        const isCompletedStep = step.position < currentStep;
+                        const isCurrentStep = step.position === displayedStep;
+                        const isCompletedStep = step.position < displayedStep;
 
                         return (
                             <StepperItem
@@ -53,9 +55,9 @@ export const SetupStepper = () => {
                                     isCompletedStep
                                         ? "bg-primary ring-primary"
                                         : isCurrentStep
-                                          ? "bg-white ring-primary"
+                                          ? "ring-primary bg-white"
                                           : "bg-gray-300 ring-gray-300",
-                                    "shrink-0 grow-0 overflow-hidden rounded-full ring-2 transition-width duration-200 ease-out",
+                                    "transition-width shrink-0 grow-0 overflow-hidden rounded-full ring-2 duration-200 ease-out",
                                 )}
                                 key={step.id}
                                 step={step.position}

@@ -76,19 +76,26 @@ async function failCurrentImage() {
 }
 
 describe("BankLogo", () => {
-    it("defaults to the shared Brandfetch flow without requiring callers to opt in", async () => {
+    it("defaults to the instance logo cache before website providers", async () => {
         await act(async () =>
             root.render(
                 <BankLogo src="https://assets.bank.example.com.au/logo.png" />,
             ),
         );
         expect(image().getAttribute("src")).toBe(
+            "/_core/logos?domain=example.com.au",
+        );
+        await failCurrentImage();
+        expect(image().getAttribute("src")).toBe(
             "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id",
         );
     });
     it("uses domain providers before the source when requested", async () => {
         await renderLogo(true);
-
+        expect(image().getAttribute("src")).toBe(
+            "/_core/logos?domain=example.com.au",
+        );
+        await failCurrentImage();
         expect(image().getAttribute("src")).toBe(
             "https://cdn.brandfetch.io/domain/example.com.au/w/56/h/56/fallback/404/type/icon?c=test-client-id",
         );
@@ -111,6 +118,10 @@ describe("BankLogo", () => {
         );
         await failCurrentImage();
         expect(image().getAttribute("src")).toBe(
+            "/_core/logos?domain=example.com.au",
+        );
+        await failCurrentImage();
+        expect(image().getAttribute("src")).toBe(
             "https://icon.horse/icon/example.com.au",
         );
         await failCurrentImage();
@@ -122,6 +133,7 @@ describe("BankLogo", () => {
     it("keeps the glyph fallback when every image fails", async () => {
         await renderLogo(true);
 
+        await failCurrentImage();
         await failCurrentImage();
         await failCurrentImage();
         await failCurrentImage();

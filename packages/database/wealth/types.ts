@@ -72,7 +72,7 @@ export interface Asset {
     vehicle?: VehicleDetails;
     property?: PropertyDetails;
     other?: OtherAssetDetails;
-    valuationSource?: "manual" | "goldapi";
+    valuationSource?: "manual" | "goldapi" | "stash_pro";
     /** Authenticated application URL; photo storage paths cannot be set through asset commands. */
     coverPhotoUrl?: string | null;
 }
@@ -187,6 +187,9 @@ export interface Holding {
     units: number;
     currentPrice: number;
     priceDate: string | null;
+    priceSource?: "manual" | "stash_pro";
+    priceObservedAt?: string | null;
+    priceFxDate?: string | null;
 }
 export interface Trade {
     links?: { holding: RecordLink };
@@ -425,6 +428,7 @@ export type WealthCommand = { requestId: string } & (
           date: string;
       }
     | { action: "investment.price"; id: string; price: number; date: string }
+    | { action: "investment.pricing"; id: string; source: "manual" | "stash_pro" }
     | {
           action: "investment.dividend";
           holdingId: string;

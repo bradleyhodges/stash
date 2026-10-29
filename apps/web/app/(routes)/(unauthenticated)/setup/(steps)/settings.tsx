@@ -1,5 +1,6 @@
 "use client";
 
+import { holidayRegions } from "@repo/database/instance-config/location";
 import { CommandItem } from "@repo/design-system/components/command";
 import {
     SelectItem,
@@ -16,7 +17,6 @@ import {
     TIMEZONES,
 } from "@repo/shared/constants";
 import { IconCheck } from "@tabler/icons-react";
-import holidays from "date-holidays";
 import { useMemo } from "react";
 import {
     type Control,
@@ -31,8 +31,6 @@ import { SetupHeading, SetupSubHeading } from "@/app/components/setup/heading";
 import type { FormSchema } from "@/app/schemas/setup/form";
 import Link from "@/lib/link";
 
-const hd = new holidays();
-
 const DEFAULT_COUNTRIES = ["AU"];
 const ALLOWED_CURRENCIES = SUPPORTED_CURRENCIES.map((currency) => ({
     value: currency.code,
@@ -40,7 +38,8 @@ const ALLOWED_CURRENCIES = SUPPORTED_CURRENCIES.map((currency) => ({
 }));
 
 export const SettingsStep = () => {
-    const { watch, control, clearErrors } = useFormContext<FormSchema>();
+    const { watch, control, clearErrors, setValue } =
+        useFormContext<FormSchema>();
 
     const holidaysCountry = watch("holidaysCountry");
 
@@ -67,14 +66,10 @@ export const SettingsStep = () => {
 
     const states = useMemo(() => {
         if (!holidaysCountry) return [];
-        const states = hd.getStates(holidaysCountry);
-
-        return (
-            Object.keys(states)?.map((code) => ({
-                value: code,
-                label: states[code],
-            })) || []
-        );
+        return holidayRegions(holidaysCountry).map((region) => ({
+            value: region.code,
+            label: region.name,
+        }));
     }, [holidaysCountry]);
 
     return (
@@ -141,11 +136,11 @@ export const SettingsStep = () => {
                         <CommandItem
                             key={timezone.code}
                             value={timezone.code}
-                            className="relative flex min-h-6 w-full cursor-pointer select-none items-center gap-2 rounded-sm px-3 py-1.5 font-medium text-base outline-hidden transition-colors focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                            className="focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
                         >
                             <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
                                 <span className="flex flex-row items-center gap-3">
-                                    <span className="w-10.75 text-muted-foreground text-sm leading-none">
+                                    <span className="text-muted-foreground w-10.75 text-sm leading-none">
                                         {timezone.offset.long}
                                     </span>
 
@@ -155,7 +150,7 @@ export const SettingsStep = () => {
                                 {timezone.code === watch("timezone") && (
                                     <IconCheck
                                         stroke={2}
-                                        className="size-4 shrink-0 grow-0 self-end text-primary"
+                                        className="text-primary size-4 shrink-0 grow-0 self-end"
                                         size={16}
                                     />
                                 )}
@@ -169,13 +164,24 @@ export const SettingsStep = () => {
                         control={control}
                         countries={countries}
                         clearErrors={clearErrors}
+                        onChange={() =>
+                            setValue("holidaysState", "", {
+                                shouldValidate: false,
+                            })
+                        }
                     />
 
                     <SelectField
                         label="State"
                         control={control}
                         name="holidaysState"
-                        disabled={!holidaysCountry}
+                        disabled={!holidaysCountry || states.length === 0}
+                        optional
+                        placeholder={
+                            states.length
+                                ? "Select an option"
+                                : "Not applicable"
+                        }
                         items={states}
                         clearErrors={clearErrors}
                     />
@@ -225,10 +231,12 @@ const HolidaysCountryField = ({
     control,
     countries,
     clearErrors,
+    onChange,
 }: {
     control: Control<FormSchema>;
     countries: { value: string; label: string }[];
     clearErrors: UseFormClearErrors<FormSchema>;
+    onChange: () => void;
 }) => {
     return (
         <SelectField
@@ -236,6 +244,7 @@ const HolidaysCountryField = ({
             label="Country of residence"
             control={control}
             name="holidaysCountry"
+            onChangeValue={onChange}
             position="popper"
             items={countries}
             help="Choose the country that you reside in for the majority of the year. We use your country and state to track public holidays, calculate tax strategies, and other forecasting features."

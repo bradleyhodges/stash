@@ -45,6 +45,9 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0008-whats-new.sql",
                 "0009-internal-jobs.sql",
                 "0010-pro-product-key-secret.sql",
+                "0011-logo-contributions.sql",
+                "0011-logo-contributions.sql",
+                "0012-pro-market-data.sql",
             ],
         );
         assert.deepEqual(
@@ -55,6 +58,10 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
             ).rows[0],
             { country: "", region: "" },
         );
+        assert.equal((await database.query("SELECT is_logo_contribution_enabled FROM stash.instance_config")).rows[0].is_logo_contribution_enabled, true);
+        await database.query("UPDATE stash.instance_config SET is_logo_contribution_enabled=false");
+        await migrateDatabase(database);
+        assert.equal((await database.query("SELECT is_logo_contribution_enabled FROM stash.instance_config")).rows[0].is_logo_contribution_enabled, false);
         await assert.rejects(
             database.query("UPDATE stash.instance_config SET region='WA'"),
             { code: "23514" },

@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+
 import { authenticatedUserId } from "@repo/auth/identity";
 import {
     authSessionCookieForRequest,
@@ -6,6 +7,7 @@ import {
 } from "@repo/auth/origin";
 import { assertAdministrator } from "@repo/database/jobs/admin";
 import { JobAccessError } from "@repo/database/jobs/types";
+import { inTransaction } from "@repo/database/transaction";
 import type { FastifyRequest, onRequestHookHandler } from "fastify";
 import { decode } from "next-auth/jwt";
 
@@ -14,11 +16,23 @@ interface BoundaryOptions {
     configuredOrigin?(): Promise<string>;
     checkAdministrator?(actor: string): Promise<void>;
 }
+interface SessionBoundaryOptions extends Omit<
+    BoundaryOptions,
+    "checkAdministrator"
+> {
+    checkUser?(actor: string): Promise<void>;
+}
+async function assertUser(actor: string) {
+    await inTransaction(async (sql) => {
+        if (!(await sql`select id from stash."user" where id=${actor}`).length)
+            throw new JobAccessError("Sign in to continue", 401);
+    });
+}
 async function configuredOrigin() {
-    const { getInstanceConfig } = await import(
-        "@repo/database/instance-config"
-    );
+    const { getInstanceConfig } =
+        await import("@repo/database/instance-config");
     const instance = await getInstanceConfig();
+
     return (
         instance.instance_url ||
         (process.env.STASH_INSTANCE_URL === undefined
@@ -42,6 +56,7 @@ function cookies(raw: string | undefined): Map<string, string> {
             throw new JobAccessError("Sign in to continue", 401);
         }
     }
+
     return result;
 }
 function sessionCookie(values: Map<string, string>, secure: boolean) {
@@ -56,6 +71,7 @@ function sessionCookie(values: Map<string, string>, secure: boolean) {
     )
         return undefined;
     chunks.sort((a, b) => Number(a.index) - Number(b.index));
+
     return chunks.every((item, index) => Number(item.index) === index)
         ? chunks.map((item) => item.value).join("")
         : undefined;
@@ -68,7 +84,19 @@ export function createAdministratorBoundary(options: BoundaryOptions = {}): {
     authorize: onRequestHookHandler;
     actor(request: FastifyRequest): string;
 } {
+    return createSessionBoundary({
+        ...options,
+        checkUser: options.checkAdministrator ?? assertAdministrator,
+    });
+}
+
+/** Signed session plus a live user lookup; all write methods retain origin and CSRF checks. */
+export function createSessionBoundary(options: SessionBoundaryOptions = {}): {
+    authorize: onRequestHookHandler;
+    actor(request: FastifyRequest): string;
+} {
     const actors = new WeakMap<FastifyRequest, string>();
+
     return {
         authorize: async (request, reply) => {
             reply
@@ -104,9 +132,7 @@ export function createAdministratorBoundary(options: BoundaryOptions = {}): {
                 }
                 if (!actor)
                     throw new JobAccessError("Sign in to continue", 401);
-                await (options.checkAdministrator ?? assertAdministrator)(
-                    actor,
-                );
+                await (options.checkUser ?? assertUser)(actor);
                 if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
                     const submitted = request.headers["x-portal-csrf-token"];
                     const cookie = values.get("csrfToken");
@@ -130,6 +156,7 @@ export function createAdministratorBoundary(options: BoundaryOptions = {}): {
             } catch (error) {
                 const status =
                     error instanceof JobAccessError ? error.status : 503;
+
                 return reply.code(status).send({
                     ...(csrfInvalid ? { code: "csrf_invalid" } : {}),
                     error:
@@ -142,6 +169,7 @@ export function createAdministratorBoundary(options: BoundaryOptions = {}): {
         actor(request) {
             const actor = actors.get(request);
             if (!actor) throw new JobAccessError("Sign in to continue", 401);
+
             return actor;
         },
     };

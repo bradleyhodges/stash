@@ -24,6 +24,27 @@ import {
 
 export const stash = pgSchema("stash");
 
+export const market_fxInStash = stash.table.withRLS("market_fx", {
+    currency: text().notNull(), date: date().notNull(), rate: numeric().notNull(),
+    observed_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
+    fetched_at: timestamp({ mode: "string", withTimezone: true }).notNull().default(sql`now()`),
+}, (table) => [
+    primaryKey({ columns: [table.currency,table.date] }),
+    check("market_fx_currency_check", sql`${table.currency} IN ('AUD','NZD','CAD','GBP','EUR','DKK','NOK','PLN','SEK','BRL')`),
+    check("market_fx_rate_check", sql`${table.rate}>0 AND ${table.rate}<'Infinity'::numeric AND length(${table.rate}::text)<=100`),
+    pgPolicy("stash_server_access", { to: "stash_app", using: sql`true`, withCheck: sql`true` }),
+]);
+export const market_quoteInStash = stash.table.withRLS("market_quote", {
+    kind: text().notNull(), symbol: text().notNull(), price: numeric().notNull(),
+    observed_at: timestamp({ mode: "string", withTimezone: true }).notNull(),
+    fetched_at: timestamp({ mode: "string", withTimezone: true }).notNull().default(sql`now()`),
+}, (table) => [
+    primaryKey({ columns: [table.kind,table.symbol] }),
+    check("market_quote_price_check", sql`${table.price}>0 AND ${table.price}<'Infinity'::numeric AND length(${table.price}::text)<=100`),
+    check("market_quote_check", sql`(${table.kind}='crypto' AND ${table.symbol} IN ('BTC','ETH')) OR (${table.kind}='metal' AND ${table.symbol} IN ('XAU','XAG','XPT','XPD'))`),
+    pgPolicy("stash_server_access", { to: "stash_app", using: sql`true`, withCheck: sql`true` }),
+]);
+
 export const job_scheduleInStash = stash.table.withRLS(
     "job_schedule",
     {
@@ -933,6 +954,9 @@ export const holdingInStash = stash.table.withRLS(
             dataType: () => "stash.wealth_precision",
         })().notNull(),
         price_date: date(),
+        price_source: text().notNull().default("manual"),
+        price_observed_at: timestamp({ mode: "string", withTimezone: true }),
+        price_fx_date: date(),
         created_at: timestamp({ mode: "string", withTimezone: true })
             .default(sql`now()`)
             .notNull(),
@@ -961,6 +985,8 @@ export const holdingInStash = stash.table.withRLS(
             "holding_type_check",
             sql`(type = ANY (ARRAY['share'::text, 'etf'::text, 'crypto'::text, 'managed-fund'::text, 'other'::text]))`,
         ),
+        check("holding_price_source_check", sql`${table.price_source} IN ('manual','stash_pro')`),
+        check("holding_pro_symbol", sql`${table.price_source}='manual' OR (${table.type}='crypto' AND ${table.symbol} IN ('BTC','ETH'))`),
     ],
 );
 
@@ -1138,6 +1164,7 @@ export const instance_configInStash = stash.table.withRLS(
         is_redbark_api_enabled: boolean().default(true).notNull(),
         is_coinmarketcap_api_enabled: boolean().default(false).notNull(),
         is_brandfetch_api_enabled: boolean().default(false).notNull(),
+        is_logo_contribution_enabled: boolean().default(true).notNull(),
         is_goldapi_api_enabled: boolean().default(false).notNull(),
         is_openai_api_enabled: boolean().default(false).notNull(),
         is_stripe_api_enabled: boolean().default(false).notNull(),
@@ -1839,8 +1866,8 @@ export const precious_metal_priceInStash = stash.table.withRLS(
         exchange: text(),
         provider_symbol: text(),
         unit: text().default("troy_ounce").notNull(),
-        price_per_gram: numeric({ precision: 24, scale: 8 }).notNull(),
-        price_per_troy_ounce: numeric({ precision: 24, scale: 8 }).notNull(),
+        price_per_gram: numeric().notNull(),
+        price_per_troy_ounce: numeric().notNull(),
         open_price: numeric({ precision: 24, scale: 8 }),
         previous_close_price: numeric({ precision: 24, scale: 8 }),
         low_price: numeric({ precision: 24, scale: 8 }),
@@ -1864,7 +1891,8 @@ export const precious_metal_priceInStash = stash.table.withRLS(
             table.observed_at.desc().nullsFirst(),
             table.price_date.desc().nullsFirst(),
         ),
-        unique("precious_metal_price_metal_currency_price_date_key").on(
+        unique("precious_metal_price_provider_metal_currency_date_key").on(
+            table.provider,
             table.metal,
             table.currency,
             table.price_date,
@@ -1896,7 +1924,7 @@ export const precious_metal_priceInStash = stash.table.withRLS(
         ),
         check(
             "precious_metal_price_provider_check",
-            sql`(provider = 'goldapi'::text)`,
+            sql`provider IN ('goldapi','stash_pro')`,
         ),
         check(
             "precious_metal_price_raw_response_check",
@@ -1913,6 +1941,7 @@ export const precious_metal_requestInStash = stash.table.withRLS(
     "precious_metal_request",
     {
         id: uuid().defaultRandom().primaryKey(),
+        provider: text().notNull().default("goldapi"),
         price_date: date().notNull(),
         metal: text().notNull(),
         currency: customType<{ data: string }>({
@@ -1930,10 +1959,14 @@ export const precious_metal_requestInStash = stash.table.withRLS(
             "btree",
             table.started_at.asc().nullsLast(),
         ),
-        unique("precious_metal_request_price_date_metal_key").on(
+        unique("precious_metal_request_provider_date_metal_key").on(
+            table.provider,
             table.price_date,
             table.metal,
+            table.currency,
         ),
+        uniqueIndex("precious_metal_request_goldapi_daily").on(table.price_date,table.metal).where(sql`${table.provider}='goldapi'`),
+        check("precious_metal_request_provider_check", sql`${table.provider} IN ('goldapi','stash_pro')`),
         check(
             "precious_metal_request_error_code_check",
             sql`(length(error_code) <= 80)`,

@@ -42,6 +42,9 @@ export function MerchantLogo({
                 transaction.merchantId && !transaction.presentation?.logoDomain
                     ? `/api/merchants/${encodeURIComponent(transaction.merchantId)}/logo`
                     : null,
+                transaction.merchantId && !transaction.presentation?.logoDomain
+                    ? `/_core/logos/merchants/${encodeURIComponent(transaction.merchantId)}`
+                    : null,
             ]}
             domain={
                 transaction.presentation?.logoDomain ??

@@ -36,7 +36,7 @@ export const SETUP_STEPS: SetupStep[] = [
     {
         id: "user",
         position: 3,
-        fields: ["name", "username", "password", "confirmPassword"],
+        fields: ["name", "username", "email", "password", "confirmPassword"],
     },
     {
         id: "settings",
@@ -90,12 +90,25 @@ export const SETUP_STEPS: SetupStep[] = [
     },
     {
         id: "restore-upload",
-        position: 98,
+        position: 99,
         fields: [],
     },
     {
         id: "restore-stash-pro",
-        position: 99,
+        position: 100,
         fields: [],
     },
 ];
+
+export function nextSetupPosition(position: number) {
+    return position === 97 || position === 98 ? 7 : position + 1;
+}
+export function previousSetupPosition(
+    position: number,
+    servicesMode: FormSchema["servicesMode"],
+) {
+    if (position === 7) return servicesMode === "stash-pro" ? 97 : 98;
+    if (position === 97 || position === 98) return 6;
+    if (position === 99 || position === 100) return 1;
+    return Math.max(1, position - 1);
+}

@@ -39,6 +39,9 @@ it("tries cached artwork before website providers and retains an honest fallback
     );
     expect(new URL(image().src).pathname).toBe("/cached-logo");
     await fail();
+    expect(new URL(image().src).pathname).toBe("/_core/logos");
+    expect(new URL(image().src).searchParams.get("domain")).toBe("example.com");
+    await fail();
     expect(image().src).toContain("cdn.brandfetch.io/domain/example.com/");
     await fail();
     expect(image().src).toBe("https://icon.horse/icon/example.com");
@@ -86,6 +89,8 @@ it("uses the employer's website when salary has no cached employer or merchant a
         root.render(<MerchantLogo transaction={transaction} />),
     );
     expect(new URL(image().src).pathname).toBe("/api/employers/employer/logo");
+    await fail();
+    expect(new URL(image().src).pathname).toBe("/_core/logos");
     await fail();
     expect(image().src).toContain("cdn.brandfetch.io/domain/example.com/");
 });

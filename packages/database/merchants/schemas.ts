@@ -56,6 +56,7 @@ export const merchantCommandSchema = z.discriminatedUnion("action", [
         content_type: z.enum(["image/webp", "image/png", "image/jpeg"]),
         sha256: z.string().regex(/^[a-f0-9]{64}$/),
         domain: z.string().min(1).max(256),
+        cache_seconds: z.number().int().min(1).max(2_592_000).default(2_592_000),
     }),
     z.object({
         action: z.enum(["negative", "complete", "retry", "defer"]),

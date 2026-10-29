@@ -37,7 +37,7 @@ export function BankLogo({
         <span
             aria-hidden="true"
             className={cn(
-                "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-kumo-line bg-white",
+                "border-kumo-line relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-white",
                 containerClassName,
             )}
             style={style}
@@ -119,9 +119,12 @@ function getLogoCandidates(
     const iconHorseSource = domain
         ? `https://icon.horse/icon/${encodeURIComponent(domain)}`
         : null;
+    const sharedSource = domain
+        ? `/_core/logos?domain=${encodeURIComponent(domain)}`
+        : null;
     const orderedCandidates = useDomainIcon
-        ? [brandFetchSource, iconHorseSource, safeSource]
-        : [safeSource, iconHorseSource, brandFetchSource];
+        ? [sharedSource, brandFetchSource, iconHorseSource, safeSource]
+        : [safeSource, sharedSource, iconHorseSource, brandFetchSource];
 
     return [
         ...new Set(

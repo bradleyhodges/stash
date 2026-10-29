@@ -295,6 +295,7 @@ export const wealthCommandSchema = z
             price: precise,
             date,
         }),
+        z.strictObject({ ...base, action: z.literal("investment.pricing"), id, source: z.enum(["manual", "stash_pro"]) }),
         z.strictObject({
             ...base,
             action: z.literal("investment.dividend"),
@@ -421,7 +422,7 @@ export const wealthStateSchema = z.object({
     scope: z.enum(WEALTH_READ_SCOPES).optional(),
     assets: z.array(
         asset.extend({
-            valuationSource: z.enum(["manual", "goldapi"]).optional(),
+            valuationSource: z.enum(["manual", "goldapi", "stash_pro"]).optional(),
             id,
             href: recordHrefSchema.optional(),
             links: z
@@ -482,6 +483,9 @@ export const wealthStateSchema = z.object({
             units: numeric,
             currentPrice: numeric,
             priceDate: date.nullable(),
+            priceSource: z.enum(["manual", "stash_pro"]).optional(),
+            priceObservedAt: z.string().nullable().optional(),
+            priceFxDate: date.nullable().optional(),
         }),
     ),
     trades: z.array(

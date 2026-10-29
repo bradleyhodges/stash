@@ -4,9 +4,13 @@ import { Button } from "@repo/design-system/components/kumo/components/button";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconArrowRight } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useRef } from "react";
 import { type UseFormTrigger, useFormContext } from "react-hook-form";
-import { SETUP_STEPS } from "@/app/components/setup/step-config";
+import {
+    nextSetupPosition,
+    previousSetupPosition,
+    SETUP_STEPS,
+} from "@/app/components/setup/step-config";
 import type { FormSchema } from "@/app/schemas/setup/form";
 import { useSetupStore } from "@/app/state/setup";
 import { SetupStepper } from "./stepper";
@@ -54,7 +58,7 @@ export const SetupFooter = () => {
                         borderTopStyle: "solid",
                         borderTopWidth: "1px",
                     }}
-                    className="flex h-21.25! w-full shrink-0 origin-center flex-row items-center justify-between gap-3 border-kumo-line border-t p-6"
+                    className="border-kumo-line flex h-21.25! w-full shrink-0 origin-center flex-row items-center justify-between gap-3 border-t p-6"
                 >
                     <PreviousStepButton
                         className="self-start"
@@ -98,33 +102,47 @@ export const NextStepButton = ({
 
     const currentStepFields =
         SETUP_STEPS.find((step) => step.position === currentStep)?.fields ?? [];
+    const validating = useRef(false);
 
     return (
         <Button
             variant="primary"
+            type={currentStep === 7 ? "submit" : "button"}
             onClick={() => {
-                if (nextButtonDisabled) return;
+                if (
+                    currentStep === 7 ||
+                    nextButtonDisabled ||
+                    validating.current
+                )
+                    return;
+                validating.current = true;
 
                 // Clear the previous step value
                 if (previousStep) setPreviousStep(null);
 
                 // Trigger the form validation for the current step fields
-                trigger(currentStepFields, { shouldFocus: true }).then(
-                    (isValid) => {
+                trigger(currentStepFields, { shouldFocus: true })
+                    .then((isValid) => {
                         if (!isValid) {
                             recordValidationAttempt();
                             return;
                         }
 
-                        setCurrentStep(currentStep + 1);
+                        if (
+                            useSetupStore.getState().currentStep !== currentStep
+                        )
+                            return;
+                        setCurrentStep(nextSetupPosition(currentStep));
                         setTransitionDirection("forward");
-                    },
-                );
+                    })
+                    .finally(() => {
+                        validating.current = false;
+                    });
             }}
             disabled={isSubmitting || isLoading || nextButtonDisabled}
             className={cn("group", className)}
         >
-            Continue
+            {currentStep === 7 ? "Create instance" : "Continue"}
             <IconArrowRight
                 stroke={2}
                 className="size-4 opacity-60 transition-opacity duration-150 group-hover:opacity-100"
@@ -153,17 +171,19 @@ export const PreviousStepButton = ({
         setNextButtonDisabled,
         setPreviousStep,
     } = useSetupStore();
-    const [disabled, setDisabled] = useState(isSubmitting || isLoading);
-
-    useEffect(() => {
-        setDisabled(currentStep === 1);
-    }, [currentStep]);
+    const { getValues } = useFormContext<FormSchema>();
 
     return (
         <Button
             variant="secondary"
+            type="button"
             onClick={() => {
-                setCurrentStep(previousStep ?? currentStep - 1);
+                setCurrentStep(
+                    previousSetupPosition(
+                        currentStep,
+                        getValues("servicesMode"),
+                    ),
+                );
                 setTransitionDirection("back");
 
                 // Clear the previous step value
@@ -180,7 +200,7 @@ export const PreviousStepButton = ({
                     setNextButtonDisabled(false);
                 }
             }}
-            disabled={disabled}
+            disabled={currentStep === 1 || isSubmitting || isLoading}
             className={className}
         >
             Go back

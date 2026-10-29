@@ -149,7 +149,7 @@ export function otherAsset(row: OtherAssetRow): Asset {
             >["type"],
             quantityGrams: row.quantity_grams ?? null,
         },
-        valuationSource: row.metal_price_id ? "goldapi" : "manual",
+        valuationSource: row.metal_price_id ? (row.metal_provider ?? "goldapi") : "manual",
     };
 }
 export function liabilityDto(
@@ -370,7 +370,7 @@ export async function readPortfolio(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."linked_liability", t."name", t."currency", t."purchase_value", t."current_value", t."valuation_date", t."asset_type", t."quantity_grams", t."metal_price_id" from stash."other_asset" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."deleted_at", t."linked_liability", t."name", t."currency", t."purchase_value", t."current_value", t."valuation_date", t."asset_type", t."quantity_grams", t."metal_price_id", p.provider as metal_provider from stash."other_asset" t left join stash.precious_metal_price p on p.id=t.metal_price_id where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -426,7 +426,7 @@ export async function readPortfolio(
                     >
                 >(
                     db,
-                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."symbol", t."name", t."type", t."currency", t."units", t."current_price", t."price_date" from stash."holding" t  where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
+                    sql`select coalesce(json_agg(q), '[]'::json) as data from (select t."id", t."symbol", t."name", t."type", t."currency", t."units", t."current_price", t."price_date", t.price_source,t.price_observed_at,t.price_fx_date from stash."holding" t where t."user" = ${userId} order by t."id" desc limit ${(b) - (a) + 1} offset ${a}) q`,
                     queryTimeout(),
                 ),
             ),
@@ -485,6 +485,9 @@ export function portfolioFromRows(
         units: h.units,
         currentPrice: h.current_price,
         priceDate: h.price_date,
+        priceSource: h.price_source ?? "manual",
+        priceObservedAt: h.price_observed_at ?? null,
+        priceFxDate: h.price_fx_date ?? null,
     }));
     const superAccounts = supers.map((s) => ({
         id: s.id,

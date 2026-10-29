@@ -66,7 +66,7 @@ export async function updatePrice(
     return requireRow(
         await sql<
             { id: string }[]
-        >`update stash.holding set current_price=${command.price},price_date=${command.date} where id=${command.id} and "user"=${user} and (price_date is null or price_date<=${command.date}::date) returning id`,
+        >`update stash.holding set current_price=${command.price},price_date=${command.date},price_source='manual',price_observed_at=null,price_fx_date=null where id=${command.id} and "user"=${user} and (price_date is null or price_date<=${command.date}::date) returning id`,
         "Record is unavailable or date precedes the current record",
     ).id;
 }

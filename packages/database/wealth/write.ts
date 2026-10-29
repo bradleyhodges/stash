@@ -1,4 +1,5 @@
 import "server-only";
+import { selectHoldingPriceSource } from "../market/holdings";
 import { DomainError } from "../query";
 import { inTransaction, lockOwner, type Transaction } from "../transaction";
 import { saveAccountNickname } from "./account-nicknames";
@@ -28,6 +29,8 @@ async function dispatch(
     command: WealthCommand,
 ): Promise<string> {
     switch (command.action) {
+        case "investment.pricing":
+            return selectHoldingPriceSource(sql, user, command.id, command.source);
         case "account.nickname":
             return saveAccountNickname(sql, user, command);
         case "asset.create":

@@ -10,13 +10,7 @@ import type { FormSchema } from "@/app/schemas/setup/form";
 import Link from "@/lib/link";
 
 export const RedBarkStep = () => {
-    const {
-        control,
-        setValue,
-        clearErrors,
-        setError,
-        formState: { errors },
-    } = useFormContext<FormSchema>();
+    const { control, clearErrors } = useFormContext<FormSchema>();
 
     return (
         <div className="flex flex-col">
@@ -57,24 +51,6 @@ export const RedBarkStep = () => {
                     label="Redbark API Key"
                     control={control}
                     clearErrors={clearErrors}
-                    onSuccess={(value) => {
-                        setValue("redbarkApiKey", value, {
-                            shouldValidate: false,
-                        });
-                        clearErrors("redbarkApiKey");
-                    }}
-                    onClear={() => {
-                        setValue("redbarkApiKey", "", {
-                            shouldValidate: false,
-                        });
-                        clearErrors("redbarkApiKey");
-                    }}
-                    onInvalid={(error) => {
-                        setValue("redbarkApiKey", "", {
-                            shouldValidate: false,
-                        });
-                        setError("redbarkApiKey", { message: error as string });
-                    }}
                 />
             </div>
         </div>

@@ -9,6 +9,13 @@ import {
     instanceConfigSchema,
 } from "../instance-config/schema";
 
+test("shared logos default on and explicit environment false overrides storage", () => {
+    const defaults = instanceConfigSchema.parse({});
+    assert.equal(defaults.is_logo_contribution_enabled, true);
+    assert.equal(applyEnvironmentOverrides(defaults, { STASH_IS_LOGO_CONTRIBUTION_ENABLED: "false" }).is_logo_contribution_enabled, false);
+    assert.deepEqual(instanceConfigPatchSchema.parse({version: 1, values: {is_logo_contribution_enabled: false}}).values, {is_logo_contribution_enabled: false});
+});
+
 test("display formats default correctly and accept only the supported exact overrides", () => {
     const defaults = instanceConfigSchema.parse({});
     assert.equal(defaults.date_format, "DD/MM/YYYY");

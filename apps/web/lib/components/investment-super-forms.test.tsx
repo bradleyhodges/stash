@@ -111,6 +111,35 @@ const account: SuperAccount = {
 };
 
 describe("investment and super dialogs", () => {
+    it("keeps a Pro holding's recorded price when a quote is unavailable and saves only its source choice", async () => {
+        await act(async () =>
+            root.render(
+                <PriceDialog
+                    holding={{
+                        ...holding,
+                        type: "crypto",
+                        symbol: "BTC",
+                        priceSource: "stash_pro",
+                        priceObservedAt: null,
+                    }}
+                    initiallyOpen
+                    url={false}
+                />,
+            ),
+        );
+        expect(document.body.textContent).toContain(
+            "Keeping the recorded price",
+        );
+        expect(document.querySelector('input[name="price"]')).toBeNull();
+        await submit();
+        expect(save).toHaveBeenCalledWith(
+            expect.objectContaining({
+                action: "investment.pricing",
+                id: holding.id,
+                source: "stash_pro",
+            }),
+        );
+    });
     it("keeps sub-cent prices visible and saves their full precision", async () => {
         expect(unitPrice(0.00000321, "USD")).toMatch(
             /(?:USD\s|US\$)0\.00000321/,

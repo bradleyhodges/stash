@@ -36,13 +36,13 @@ export async function claimMetalRequest(
     const [{ count }] = await sql<
         { count: number }[]
     >`select count(*)::int as count from stash.precious_metal_request
-        where started_at>=${month}::date::timestamp at time zone 'UTC'
+        where provider='goldapi' and started_at>=${month}::date::timestamp at time zone 'UTC'
         and started_at<(${month}::date+interval '1 month')::timestamp at time zone 'UTC'`;
     if (count >= 100) return null;
     const [request] = await sql<
         { id: string; currency: string; price_date: string }[]
     >`insert into stash.precious_metal_request(price_date,metal,currency,started_at)
-        values(${date},${metal},${currency},${now.toISOString()}) on conflict(price_date,metal) do nothing returning id,currency,price_date`;
+        values(${date},${metal},${currency},${now.toISOString()}) on conflict do nothing returning id,currency,price_date`;
     return request ?? null;
 }
 
@@ -99,9 +99,17 @@ export async function recordMetalPrice(
         currency_info: json(quote.currencyInfo),
         raw_response: json(quote.raw),
     })} returning id`;
+    await applyMetalValuations(sql, quote.metal, quote.currency, request.price_date);
+    await sql`update stash.precious_metal_request set status='complete',completed_at=now() where id=${requestId}`;
+    return row.id;
+}
+
+/** Shared decimal valuation path for both providers; observation time prevents stale rewinds. */
+export async function applyMetalValuations(sql: Transaction, metal: string, currency: string, priceDate: string) {
     const [latest] = await sql<
         { id: string }[]
-    >`select id from stash.precious_metal_price where metal=${quote.metal} and currency=${quote.currency} order by observed_at desc,price_date desc limit 1`;
+    >`select id from stash.precious_metal_price where metal=${metal} and currency=${currency} order by observed_at desc,price_date desc,fetched_at desc limit 1`;
+    if (!latest) return;
     // PostgreSQL numeric multiplication rounds only the final asset value, never the per-gram price.
     await sql`with valued as (
         update stash.other_asset a set current_value=round(a.quantity_grams*p.price_per_gram,2),
@@ -109,12 +117,10 @@ export async function recordMetalPrice(
         from stash.precious_metal_price p
         where p.id=${latest.id} and a.deleted_at is null and a.currency=p.currency
             and a.asset_type=case p.metal when 'XAU' then 'gold' when 'XAG' then 'silver' else 'platinum' end
-            and not exists(select 1 from stash.asset_valuation later where later.asset_id=a.id and later.kind='other' and later.date>${request.price_date}::date)
+            and not exists(select 1 from stash.asset_valuation later where later.asset_id=a.id and later.kind='other' and later.date>${priceDate}::date)
         returning a.id,a."user",a.current_value,a.quantity_grams,a.metal_price_id
     ) insert into stash.asset_valuation("user",asset_id,kind,value,date,metal_price_id,quantity_grams)
-        select "user",id,'other',current_value,${request.price_date}::date,metal_price_id,quantity_grams from valued
+        select "user",id,'other',current_value,${priceDate}::date,metal_price_id,quantity_grams from valued
         on conflict(asset_id,date) where metal_price_id is not null do update
         set value=excluded.value,metal_price_id=excluded.metal_price_id,quantity_grams=excluded.quantity_grams`;
-    await sql`update stash.precious_metal_request set status='complete',completed_at=now() where id=${requestId}`;
-    return row.id;
 }

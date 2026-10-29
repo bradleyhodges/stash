@@ -51,10 +51,10 @@ export function HoldingsTable({
                                 >
                                     {holding.symbol}
                                 </TextLink>
-                                <p className="wrap-break-word mt-1 text-kumo-subtle text-sm">
+                                <p className="text-kumo-subtle mt-1 text-sm wrap-break-word">
                                     {holding.name}
                                 </p>
-                                <p className="mt-1 text-kumo-subtle text-xs">
+                                <p className="text-kumo-subtle mt-1 text-xs">
                                     {investmentLabels[holding.type]} ·{" "}
                                     {holding.currency}
                                 </p>
@@ -70,8 +70,16 @@ export function HoldingsTable({
                                         holding.currentPrice,
                                         holding.currency,
                                     )}
-                                    <span className="mt-1 block text-kumo-subtle text-xs">
+                                    <span className="text-kumo-subtle mt-1 block text-xs">
                                         {dateLabel(holding.priceDate)}
+                                        {holding.priceSource === "stash_pro"
+                                            ? holding.priceObservedAt
+                                                ? " · Stash Pro"
+                                                : " · Pro price unavailable; keeping recorded price"
+                                            : ""}
+                                        {holding.priceFxDate
+                                            ? ` · FX ${dateLabel(holding.priceFxDate)}`
+                                            : ""}
                                     </span>
                                 </RecordListValue>
                                 <RecordListValue
