@@ -33,6 +33,7 @@ export function runtimeCommands(env = process.env) {
         STASH_DATABASE_APPLICATION_NAME: webTag,
     };
     delete webEnvironment.MIGRATION_DATABASE_URL;
+    delete webEnvironment.STASH_INTEGRATION_ENCRYPTION_KEY;
     delete webEnvironment.STASH_SUPERVISED;
     delete webEnvironment.STASH_WEB_DATABASE_APPLICATION_NAME;
     return [

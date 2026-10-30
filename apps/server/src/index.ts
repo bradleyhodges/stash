@@ -35,6 +35,7 @@ import { createBackgroundServices } from "./services/background.js";
 import { assertBackupCommandReady } from "./services/backups/jobs.js";
 import type { BackupServiceOptions } from "./services/backups/service.js";
 import { createInstanceServices } from "./services/composition.js";
+import { webHealthy } from "./services/health.js";
 import { logoRoutes } from "./services/logos/routes.js";
 import { serviceRoutes } from "./services/routes.js";
 import { setupRoutes } from "./setup/routes.js";
@@ -51,7 +52,8 @@ export async function start() {
     };
     const services = createInstanceServices({
         postgresVersion: dependencies.postgresVersion,
-        health: async () => ready(),
+        health: async (signal) =>
+            ready() && (await webHealthy(config.nextOrigin, signal)),
         snapshot: (operation, signal, context) =>
             snapshot(operation, signal, context),
         report: (event) =>

@@ -1,0 +1,86 @@
+# Set the four secrets below in .env (use a different random hex value for each).
+# Docker-managed volumes retain all data across image updates and container replacement.
+services:
+  stash:
+    image: ghcr.io/bradleyhodges/stash:latest
+    container_name: stash
+    ports:
+      - "${STASH_WEB_PORT:-6350}:6350"
+    stop_grace_period: 30s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      STASH_DATA_DIR: /data
+      STASH_STORAGE_DIR: /data/storage
+      STASH_ENCRYPTION_KEY: ${STASH_ENCRYPTION_KEY:?Set STASH_ENCRYPTION_KEY to a random 64-character hex value}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a different random 64-character hex value}
+      STASH_INTEGRATION_ENCRYPTION_KEY: ${STASH_INTEGRATION_ENCRYPTION_KEY:-}
+      STASH_INSTANCE_URL: ${STASH_INSTANCE_URL:-http://localhost:6350}
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 6350
+      DATABASE_URL: "postgresql://stash_runtime:${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}@postgres:5432/stash"
+      MIGRATION_DATABASE_URL: "postgresql://stash_admin:${PG_PASSWORD:?Set PG_PASSWORD to a different random hex value}@postgres:5432/stash"
+      DATABASE_SSL: "false"
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - stash-data:/data
+    restart: unless-stopped
+    networks:
+      - stash-network
+
+  postgres:
+    image: postgres:18-bookworm
+    container_name: stash-db
+    networks:
+      - stash-network
+    shm_size: 512mb
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    environment:
+      POSTGRES_DB: stash
+      POSTGRES_USER: stash_admin
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD to a random hex value}
+      STASH_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a different random hex value}
+    volumes:
+      - stash-db:/var/lib/postgresql
+    configs:
+      - source: stash-database-init
+        target: /docker-entrypoint-initdb.d/10-stash.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stash_admin -d stash"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+# This runs only when PostgreSQL initializes an empty volume. Existing passwords are never rotated on restart.
+configs:
+  stash-database-init:
+    content: |
+      #!/bin/sh
+      set -eu
+      psql --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" --set=ON_ERROR_STOP=1 <<'SQL'
+      \getenv runtime_password STASH_DB_PASSWORD
+      SELECT 'CREATE ROLE stash_app NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stash_app')
+      \gexec
+      SELECT format('CREATE ROLE stash_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L', :'runtime_password')
+      \gexec
+      GRANT stash_app TO stash_runtime;
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+      SQL
+
+volumes:
+  stash-data:
+  stash-db:
+
+networks:
+  stash-network:
+    driver: bridge

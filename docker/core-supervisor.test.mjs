@@ -75,6 +75,9 @@ test("runtime separates the core and Next ports and React conditions", () => {
         PORT: "7400",
         HOST: "0.0.0.0",
         AUTH_SECRET: "test-only",
+        MIGRATION_DATABASE_URL:
+            "postgres://owner:owner-test-secret@database/stash",
+        STASH_INTEGRATION_ENCRYPTION_KEY: "legacy-test-secret",
     });
     assert.deepEqual(core.args, [
         "--conditions=react-server",
@@ -86,6 +89,16 @@ test("runtime separates the core and Next ports and React conditions", () => {
     assert.equal(web.env.PORT, "6351");
     assert.equal(web.env.HOSTNAME, "127.0.0.1");
     assert.equal(core.env.AUTH_SECRET, web.env.AUTH_SECRET);
+    assert.equal(web.env.MIGRATION_DATABASE_URL, undefined);
+    assert.equal(web.env.STASH_INTEGRATION_ENCRYPTION_KEY, undefined);
+    assert.equal(
+        core.env.MIGRATION_DATABASE_URL,
+        "postgres://owner:owner-test-secret@database/stash",
+    );
+    assert.equal(
+        core.env.STASH_INTEGRATION_ENCRYPTION_KEY,
+        "legacy-test-secret",
+    );
 });
 
 test("graceful shutdown drains core before stopping its Next upstream", async () => {
