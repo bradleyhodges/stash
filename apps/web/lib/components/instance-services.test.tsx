@@ -1,10 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, type ReactNode } from "react";
+import { act, type ComponentProps, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-
+import { InstanceBrand } from "@/app/components/layout/instance-brand";
 import { BackupsPanel } from "@/app/components/settings/application/backups/backups-panel";
 import { ProPanel } from "@/app/components/settings/application/pro/pro-panel";
+import { instanceEntitlementsQueryKey } from "@/lib/instance-services/entitlements";
+
+// Vite loads SVGs as URLs; Next supplies their intrinsic dimensions at build time.
+vi.mock("next/image", () => ({
+    default: (props: ComponentProps<"img">) => createElement("img", props),
+}));
 
 vi.mock("@/app/context/csrf-provider", () => ({
     useCsrf: () => ({ csrfToken: "service-csrf" }),
@@ -87,9 +93,9 @@ function button(label: string) {
     const found = [...document.querySelectorAll("button")].find(
         (node) => node.textContent?.trim() === label,
     );
-    expect(found, `button ${label}`).toBeTruthy();
+    if (!found) throw new Error(`Missing button ${label}`);
 
-    return found!;
+    return found;
 }
 async function click(label: string) {
     await act(async () => button(label).click());
@@ -120,9 +126,9 @@ function checkbox(label: string) {
     );
     const control =
         element?.querySelector<HTMLButtonElement>('[role="checkbox"]');
-    expect(control).toBeTruthy();
+    if (!control) throw new Error(`Missing checkbox ${label}`);
 
-    return control!;
+    return control;
 }
 function cached() {
     return JSON.stringify({
@@ -136,6 +142,50 @@ function cached() {
             .map((mutation) => mutation.state),
     });
 }
+
+it("activation refreshes member branding from the confirmed response without caching admin fields", async () => {
+    let activated = false;
+    const request = vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === "POST") {
+            activated = true;
+            return response(pro);
+        }
+        if (url === "/_core/pro/entitlements")
+            return response({
+                confirmed: activated,
+                features: activated ? pro.features : [],
+            });
+        return response({
+            ...pro,
+            state: "unconfigured",
+            instanceId: null,
+            features: [],
+        });
+    });
+    vi.stubGlobal("fetch", request);
+    await render(
+        <>
+            <InstanceBrand />
+            <ProPanel />
+        </>,
+    );
+    await visible("Not activated");
+    expect(container.querySelector('img[alt="Pro"]')).toBeNull();
+    await input("productKey", productKey);
+    await click("Activate Stash Pro");
+    await act(async () =>
+        vi.waitFor(() =>
+            expect(container.querySelector('img[alt="Pro"]')).not.toBeNull(),
+        ),
+    );
+    expect(client.getQueryData(instanceEntitlementsQueryKey)).toEqual({
+        confirmed: true,
+        features: pro.features,
+    });
+    expect(
+        request.mock.calls.filter(([url]) => url === "/_core/pro/entitlements"),
+    ).toHaveLength(2);
+});
 
 it("keeps confirmed Pro features during a licensing issue and requires an explicit pending replacement", async () => {
     const issue = {

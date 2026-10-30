@@ -39,7 +39,11 @@ it.each([true, false])(
             brandfetch_client_id: "saved-public-client",
             brandfetch_api_key: "private-key-fixture",
             instance_name: "Fixture",
-            stash_pro_product_key: "",
+            get stash_pro_product_key(): string {
+                throw new Error(
+                    "Branding must not read the legacy product key",
+                );
+            },
             date_format: "MM/DD/YYYY",
             time_format: "HH:mm",
         };

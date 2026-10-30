@@ -1,10 +1,5 @@
 import { getInstanceConfig } from "@repo/database/instance-config";
-import IconBlack from "@repo/design-system/branding/stash/icon@black.svg";
-import IconColour from "@repo/design-system/branding/stash/icon@colour.svg";
-import IconWhite from "@repo/design-system/branding/stash/icon@colour.svg";
-import ProBadgeColour from "@repo/design-system/branding/stash/pro-badge@colour.svg";
 import WordmarkColour from "@repo/design-system/branding/stash/wordmark@black.svg";
-import WordmarkWhite from "@repo/design-system/branding/stash/wordmark@white.svg";
 import {
     Sidebar,
     SidebarHeader,
@@ -23,6 +18,7 @@ import { WhatsNewAutoOpen } from "../settings/application/whats-new";
 import { HeaderBreadcrumbs } from "./header/breadcrumbs";
 import { HeaderNotifications } from "./header/notifications";
 import { HeaderUser } from "./header/user";
+import { InstanceBrand } from "./instance-brand";
 import { SidebarFooter } from "./sidebar/footer";
 import { SidebarNavigation } from "./sidebar/navigation";
 import { SidebarState } from "./sidebar/sidebar-state";
@@ -34,7 +30,6 @@ export const AuthenticatedLayout = async ({
     children: ReactNode;
 }) => {
     const config = await getInstanceConfig();
-    const isPro = Boolean(config.stash_pro_product_key);
 
     return (
         <InstanceConfigProvider
@@ -70,41 +65,7 @@ export const AuthenticatedLayout = async ({
                         <div className="absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-r border-kumo-line bg-kumo-elevated md:fixed md:w-77.5!">
                             <div className="flex size-full flex-col">
                                 <SidebarHeader className="flex h-14.5 shrink-0 items-center justify-between border-b border-kumo-line px-6">
-                                    <div className="flex items-center gap-1">
-                                        <Image
-                                            src={isPro ? IconBlack : IconColour}
-                                            className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
-                                            aria-hidden={true}
-                                            alt=""
-                                        />
-                                        <Image
-                                            src={IconWhite}
-                                            className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
-                                            aria-hidden={true}
-                                            alt=""
-                                        />
-                                        <Image
-                                            src={WordmarkColour}
-                                            className="pointer-events-none h-5 w-auto shrink-0 grow-0 select-none dark:hidden"
-                                            alt="Stash"
-                                            aria-hidden={true}
-                                        />
-                                        <Image
-                                            src={WordmarkWhite}
-                                            className="pointer-events-none hidden h-5 w-auto shrink-0 grow-0 select-none dark:block"
-                                            alt="Stash"
-                                            aria-hidden={true}
-                                        />
-
-                                        {isPro && (
-                                            <Image
-                                                src={ProBadgeColour}
-                                                className="pointer-events-none mt-0.5 ml-0.5 h-5.5 w-auto shrink-0 grow-0 drop-shadow-md drop-shadow-primary/20 select-none"
-                                                alt="Pro"
-                                                aria-hidden={true}
-                                            />
-                                        )}
-                                    </div>
+                                    <InstanceBrand />
                                 </SidebarHeader>
 
                                 <SidebarNavigation />

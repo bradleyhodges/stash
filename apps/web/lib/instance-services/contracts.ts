@@ -67,3 +67,17 @@ export type BackupChanges = Partial<
     Pick<BackupSettingsView, "encryption" | "remote">
 >;
 export type ProStatus = z.infer<typeof proStatusSchema>;
+
+export const instanceEntitlementsSchema = z.object({
+    confirmed: z.boolean(),
+    features: proStatusSchema.shape.features,
+});
+export type InstanceEntitlements = z.infer<typeof instanceEntitlementsSchema>;
+
+/** Keep the shared UI cache free from administrator identity and diagnostic fields. */
+export const confirmedEntitlements = (
+    status: ProStatus,
+): InstanceEntitlements => ({
+    confirmed: status.instanceId !== null,
+    features: [...status.features],
+});

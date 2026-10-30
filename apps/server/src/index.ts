@@ -38,6 +38,7 @@ import { createInstanceServices } from "./services/composition.js";
 import { webHealthy } from "./services/health.js";
 import { logoRoutes } from "./services/logos/routes.js";
 import { createProIssueReporter } from "./services/notifications/pro-issues.js";
+import { entitlementRoutes } from "./services/pro/entitlement-routes.js";
 import { reconcileRecoveryFiles } from "./services/recovery/reconcile.js";
 import { createRecoveryBackgroundBarrier } from "./services/recovery/startup-background.js";
 import { serviceRoutes } from "./services/routes.js";
@@ -135,9 +136,14 @@ export async function start() {
         }),
         authenticated: {
             authorize: sessionBoundary.authorize,
-            routes: logoRoutes(services.logos, {
-                actor: sessionBoundary.actor,
-            }),
+            routes: async (scope) => {
+                await scope.register(
+                    logoRoutes(services.logos, {
+                        actor: sessionBoundary.actor,
+                    }),
+                );
+                await scope.register(entitlementRoutes(services.pro));
+            },
         },
         admin: {
             authorize: boundary.authorize,

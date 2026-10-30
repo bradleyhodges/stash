@@ -13,7 +13,11 @@ import {
     serviceJson,
     usePro,
 } from "@/lib/instance-services/client";
-import { proStatusSchema } from "@/lib/instance-services/contracts";
+import {
+    confirmedEntitlements,
+    proStatusSchema,
+} from "@/lib/instance-services/contracts";
+import { instanceEntitlementsQueryKey } from "@/lib/instance-services/entitlements";
 import {
     ServiceRequestError,
     serviceMessage,
@@ -61,8 +65,18 @@ export function ProPanel() {
                 ),
             );
             await client.cancelQueries({ queryKey: proQueryKey });
+            await client.cancelQueries({
+                queryKey: instanceEntitlementsQueryKey,
+            });
             task.ensureActive();
             client.setQueryData(proQueryKey, status);
+            client.setQueryData(
+                instanceEntitlementsQueryKey,
+                confirmedEntitlements(status),
+            );
+            void client.invalidateQueries({
+                queryKey: instanceEntitlementsQueryKey,
+            });
             setMessage("Stash Pro activation confirmed.");
             void client.invalidateQueries({
                 queryKey: ["application-settings"],
