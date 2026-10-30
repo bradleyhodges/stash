@@ -32,6 +32,9 @@ test("a native PostgreSQL custom dump restores the complete migrated schema and 
         `stash_backup_restore_${suffix}`,
     ];
     const created: string[] = [];
+    const runtimeRole = `stash_backup_runtime_${suffix}`;
+    const runtimePassword = randomBytes(32).toString("hex");
+    let roleCreated = false;
     const root = await mkdtemp(join(tmpdir(), "stash-pgdump-"));
     const sourceURL = new URL(process.env.DATABASE_URL);
     sourceURL.pathname = `/${names[0]}`;
@@ -59,12 +62,34 @@ test("a native PostgreSQL custom dump restores the complete migrated schema and 
         await source.query("INSERT INTO stash.backup_fixture VALUES (1,$1)", [
             bytes,
         ]);
+        // Match production's restricted login: backups must not inherit its row visibility.
+        await administrator.query(
+            `CREATE ROLE "${runtimeRole}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '${runtimePassword}'`,
+        );
+        roleCreated = true;
+        await administrator.query(`GRANT stash_app TO "${runtimeRole}"`);
+        await source.query(
+            "ALTER TABLE stash.backup_fixture ENABLE ROW LEVEL SECURITY; GRANT SELECT ON stash.backup_fixture TO stash_app",
+        );
+        const runtimeURL = new URL(sourceURL);
+        runtimeURL.username = runtimeRole;
+        runtimeURL.password = runtimePassword;
         const output = join(root, "database.dump");
         const env: Record<string, string | undefined> = {
             ...process.env,
-            DATABASE_URL: sourceURL.href,
+            DATABASE_URL: runtimeURL.href,
+            MIGRATION_DATABASE_URL: sourceURL.href,
             DATABASE_SSL: "false",
         };
+        // Without the separately configured owner connection, a full backup must fail closed.
+        await assert.rejects(
+            dumpDatabase({
+                workingDirectory: root,
+                output: join(root, "restricted.dump"),
+                env: { ...env, MIGRATION_DATABASE_URL: undefined },
+            }),
+            /Backup database operation failed/,
+        );
         const result = await dumpDatabase({
             workingDirectory: root,
             output,
@@ -136,6 +161,8 @@ test("a native PostgreSQL custom dump restores the complete migrated schema and 
         await dependencies.close();
         for (const name of created)
             await administrator.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+        if (roleCreated)
+            await administrator.query(`DROP ROLE "${runtimeRole}"`);
         await administrator.end();
         await rm(root, { recursive: true, force: true });
     }

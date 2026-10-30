@@ -112,32 +112,52 @@ export async function withDatabaseEnvironment<T>(
     return result.value;
 }
 
-/** Dump one consistent PostgreSQL snapshot; outer archive compression handles the payload. */
-export async function dumpDatabase(
+/**
+ * Dump the entire instance using the migration owner's connection when configured.
+ *
+ * Runtime roles intentionally cannot read the migration ledger or bypass row-level
+ * policies. Never enable row security for a dump: that could silently omit users' data.
+ * The selected password still travels only through the private temporary password file.
+ */
+export const dumpDatabase = async (
     options: DatabaseToolOptions & { output: string },
-): Promise<{ hasWarnings: boolean }> {
-    return withDatabaseEnvironment(options, (env) =>
-        runBackupProcess({
-            executable:
-                options.env?.STASH_PG_DUMP_PATH ??
-                process.env.STASH_PG_DUMP_PATH ??
-                "pg_dump",
-            args: [
-                "--format=custom",
-                "--compress=0",
-                "--no-owner",
-                "--no-acl",
-                "--no-password",
-                "--lock-wait-timeout=10000",
-                `--dbname=${env.PGDATABASE}`,
-            ],
-            env,
-            output: options.output,
-            signal: options.signal,
-            timeoutMs: options.timeoutMs ?? 15 * 60_000,
-        }),
+): Promise<{ hasWarnings: boolean }> => {
+    const source = options.env ?? process.env;
+
+    // Use the same owner credential as startup migrations without broadening runtime access.
+    const backupEnvironment =
+        source.MIGRATION_DATABASE_URL === undefined
+            ? source
+            : {
+                  ...source,
+                  DATABASE_URL: source.MIGRATION_DATABASE_URL,
+                  STASH_DATABASE_URL_FILE: undefined,
+              };
+
+    return withDatabaseEnvironment(
+        { ...options, env: backupEnvironment },
+        (env) =>
+            runBackupProcess({
+                executable:
+                    options.env?.STASH_PG_DUMP_PATH ??
+                    process.env.STASH_PG_DUMP_PATH ??
+                    "pg_dump",
+                args: [
+                    "--format=custom",
+                    "--compress=0",
+                    "--no-owner",
+                    "--no-acl",
+                    "--no-password",
+                    "--lock-wait-timeout=10000",
+                    `--dbname=${env.PGDATABASE}`,
+                ],
+                env,
+                output: options.output,
+                signal: options.signal,
+                timeoutMs: options.timeoutMs ?? 15 * 60_000,
+            }),
     );
-}
+};
 
 /** Parse the entire dump before restore without connecting to or mutating a database. */
 export async function validateDatabaseDump(

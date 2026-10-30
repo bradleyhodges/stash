@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { withDatabaseEnvironment } from "../../src/services/backups/database.js";
+import {
+    dumpDatabase,
+    withDatabaseEnvironment,
+} from "../../src/services/backups/database.js";
 
 test("PostgreSQL tooling receives credentials only through a private temporary password file", async (t) => {
     const root = await mkdtemp(join(tmpdir(), "stash-db-env-"));
@@ -20,16 +23,18 @@ test("PostgreSQL tooling receives credentials only through a private temporary p
             },
         },
         async (env) => {
-            assert.equal(new URL(env.PGDATABASE!).password, "");
+            assert.ok(env.PGDATABASE);
+            assert.ok(env.PGPASSFILE);
+            assert.equal(new URL(env.PGDATABASE).password, "");
             assert.equal(env.PGPASSWORD, undefined);
             assert.equal(env.UNRELATED_SECRET, undefined);
             assert.equal(env.PGSSLMODE, "disable");
             assert.equal(
-                await readFile(env.PGPASSFILE!, "utf8"),
+                await readFile(env.PGPASSFILE, "utf8"),
                 "*:*:*:*:secret\\:with\\\\slashes\n",
             );
             if (process.platform !== "win32")
-                assert.equal((await stat(env.PGPASSFILE!)).mode & 0o777, 0o600);
+                assert.equal((await stat(env.PGPASSFILE)).mode & 0o777, 0o600);
         },
     );
     assert.deepEqual(await readdir(root), []);
@@ -50,8 +55,9 @@ test("TLS is verified and temporary certificate/password files are removed even 
             },
             async (env) => {
                 assert.equal(env.PGSSLMODE, "verify-full");
+                assert.ok(env.PGSSLROOTCERT);
                 assert.equal(
-                    await readFile(env.PGSSLROOTCERT!, "utf8"),
+                    await readFile(env.PGSSLROOTCERT, "utf8"),
                     "test\ncertificate",
                 );
                 throw new Error("operation failed");
@@ -79,5 +85,30 @@ test("password-file overrides and multiline passwords are rejected without secre
                 error instanceof Error && !error.message.includes("private"),
         );
     }
+    assert.deepEqual(await readdir(root), []);
+});
+
+test("an explicitly invalid backup owner connection never falls back to runtime credentials", async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "stash-db-owner-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+
+    for (const migrationURL of ["", "invalid-private-owner-url"])
+        await assert.rejects(
+            dumpDatabase({
+                workingDirectory: root,
+                output: join(root, "database.dump"),
+                env: {
+                    DATABASE_URL:
+                        "postgres://runtime:private@localhost/example",
+                    STASH_DATABASE_URL_FILE: join(root, "missing-runtime-url"),
+                    MIGRATION_DATABASE_URL: migrationURL,
+                },
+            }),
+            (error) =>
+                error instanceof Error &&
+                !error.message.includes("private") &&
+                !error.message.includes("connection file"),
+        );
+
     assert.deepEqual(await readdir(root), []);
 });
