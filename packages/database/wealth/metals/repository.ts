@@ -114,27 +114,30 @@ export async function recordMetalPrice(
 }
 
 /** Shared decimal valuation path for both providers; observation time prevents stale rewinds. */
-export async function applyMetalValuations(
+export const applyMetalValuations = async (
     sql: Transaction,
     metal: string,
     currency: string,
     priceDate: string,
-) {
+): Promise<void> => {
     const [latest] = await sql<
         { id: string }[]
     >`select id from stash.precious_metal_price where metal=${metal} and currency=${currency} order by observed_at desc,price_date desc,fetched_at desc limit 1`;
     if (!latest) return;
     // PostgreSQL numeric multiplication rounds only the final asset value, never the per-gram price.
+    // GoldAPI retains its requested-day snapshot; neither provider can backdate a newer selected quote.
     await sql`with valued as (
         update stash.other_asset a set current_value=round(a.quantity_grams*p.price_per_gram,2),
             valuation_date=(p.observed_at at time zone 'Australia/Perth')::date,metal_price_id=p.id
         from stash.precious_metal_price p
         where p.id=${latest.id} and a.deleted_at is null and a.currency=p.currency
             and a.asset_type=case p.metal when 'XAU' then 'gold' when 'XAG' then 'silver' else 'platinum' end
-            and not exists(select 1 from stash.asset_valuation later where later.asset_id=a.id and later.kind='other' and later.date>${priceDate}::date)
-        returning a.id,a."user",a.current_value,a.quantity_grams,a.metal_price_id
+            and (a.valuation_date is null or a.valuation_date<=(p.observed_at at time zone 'Australia/Perth')::date)
+            and not exists(select 1 from stash.asset_valuation later where later.asset_id=a.id and later.kind='other'
+                and later.date>(p.observed_at at time zone 'Australia/Perth')::date)
+        returning a.id,a."user",a.current_value,a.quantity_grams,a.metal_price_id,a.valuation_date
     ) insert into stash.asset_valuation("user",asset_id,kind,value,date,metal_price_id,quantity_grams)
-        select "user",id,'other',current_value,${priceDate}::date,metal_price_id,quantity_grams from valued
+        select "user",id,'other',current_value,greatest(${priceDate}::date,valuation_date),metal_price_id,quantity_grams from valued
         on conflict(asset_id,date) where metal_price_id is not null do update
         set value=excluded.value,metal_price_id=excluded.metal_price_id,quantity_grams=excluded.quantity_grams`;
-}
+};

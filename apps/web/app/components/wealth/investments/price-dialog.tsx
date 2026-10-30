@@ -16,10 +16,11 @@ import { SelectField } from "../forms/select-field";
 import { fieldNumber, fieldText, today } from "../forms/values";
 import { HoldingSummary } from "./holding-summary";
 
-export function PriceDialog({
+/** Preserve manual pricing unless the owner explicitly saves a supported Pro source choice. */
+export const PriceDialog = ({
     holding,
     ...control
-}: { holding: Holding } & EntryDialogControl) {
+}: { holding: Holding } & EntryDialogControl): React.JSX.Element => {
     const save = useWealthCommand();
     const supportsPro =
         holding.type === "crypto" && ["BTC", "ETH"].includes(holding.symbol);
@@ -33,6 +34,7 @@ export function PriceDialog({
             title="Update holding price"
             description="Choose how this holding’s recorded price is updated."
             successMessage="Holding price updated"
+            onOpen={() => setSource(holding.priceSource ?? "manual")}
             trigger={
                 <Button
                     variant="ghost"
@@ -110,4 +112,4 @@ export function PriceDialog({
             </FormSection>
         </EntryDialog>
     );
-}
+};

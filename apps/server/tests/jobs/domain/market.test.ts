@@ -1,27 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
+import { createDomainJobs } from "../../../src/jobs/domain.js";
 import {
     createMarketRunners,
-    useProMarket,
+    shouldUseProMarket,
 } from "../../../src/jobs/market/adapter.js";
+import { ProError } from "../../../src/services/pro/errors.js";
 
 const active = { features: ["market_data"] };
 const signal = () => new AbortController().signal;
 
 test("confirmed Pro features survive outages and explicit manual environment choices win", () => {
-    assert.equal(useProMarket("metal", active, {}), true);
-    assert.equal(useProMarket("crypto", active, {}), true);
-    assert.equal(useProMarket("metal", { features: [] }, {}), false);
+    assert.equal(shouldUseProMarket("metal", active, {}), true);
+    assert.equal(shouldUseProMarket("crypto", active, {}), true);
+    assert.equal(shouldUseProMarket("metal", { features: [] }, {}), false);
     for (const value of ["false", "true", ""]) {
         assert.equal(
-            useProMarket("metal", active, {
+            shouldUseProMarket("metal", active, {
                 STASH_IS_GOLDAPI_API_ENABLED: value,
             }),
             false,
         );
         assert.equal(
-            useProMarket("crypto", active, {
+            shouldUseProMarket("crypto", active, {
                 STASH_COINMARKETCAP_API_KEY: value,
             }),
             false,
@@ -142,4 +143,121 @@ test("unactivated instances keep the existing manual metal runner", async () => 
         "not_configured",
     );
     assert.equal((await runners.metals({ signal: signal() })).updated, 1);
+});
+
+test("a provider retry deadline defers remaining reads and subsequent manual refreshes", async () => {
+    let time = Date.parse("2026-10-28T00:00:00Z");
+    let calls = 0;
+    const runners = createMarketRunners(
+        {
+            getStatus: async () => active,
+            fx: async () => {
+                calls++;
+                throw new ProError("rate_limited", 300_000);
+            },
+            crypto: async () => {
+                calls++;
+                throw new ProError("rate_limited", 300_000);
+            },
+            metal: async () => {
+                calls++;
+                throw new ProError("rate_limited", 300_000);
+            },
+        },
+        { env: {}, now: () => new Date(time) },
+    );
+
+    assert.deepEqual(await runners.market({ signal: signal() }), {
+        updated: 0,
+        failed: 1,
+        deferred: 6,
+        status: "partial",
+    });
+    assert.equal(calls, 1);
+    time += 60_000;
+    assert.deepEqual(await runners.market({ signal: signal() }), {
+        updated: 0,
+        failed: 0,
+        deferred: 7,
+        status: "deferred",
+    });
+    assert.equal(
+        calls,
+        1,
+        "An administrator refresh must honor the provider cooldown",
+    );
+    time += 240_000;
+    await runners.market({ signal: signal() });
+    assert.equal(calls, 2);
+});
+
+test("cancellation during status lookup prevents a manual provider request", async () => {
+    const controller = new AbortController();
+    const runners = createMarketRunners(
+        {
+            getStatus: async () => {
+                controller.abort();
+                return { features: [] };
+            },
+            fx: async () => assert.fail("Cancelled"),
+            crypto: async () => assert.fail("Cancelled"),
+            metal: async () => assert.fail("Cancelled"),
+        },
+        {
+            env: {},
+            manualMetals: async () => assert.fail("Cancelled manual provider"),
+        },
+    );
+    await assert.rejects(runners.metals({ signal: controller.signal }), {
+        name: "AbortError",
+    });
+});
+
+test("failed status reads do not switch to a paid provider", async () => {
+    const runners = createMarketRunners(
+        {
+            getStatus: async () => {
+                throw new ProError("storage_unavailable");
+            },
+            fx: async () => assert.fail("No status"),
+            crypto: async () => assert.fail("No status"),
+            metal: async () => assert.fail("No status"),
+        },
+        { env: {}, manualMetals: async () => assert.fail("No paid fallback") },
+    );
+    await assert.rejects(runners.metals({ signal: signal() }), {
+        code: "storage_unavailable",
+    });
+    await assert.rejects(runners.market({ signal: signal() }), {
+        code: "storage_unavailable",
+    });
+});
+
+test("the registered market job has bounded scheduling and reports partial, failed and deferred outcomes safely", async () => {
+    const output: Record<string, unknown> = {
+        updated: 3,
+        failed: 1,
+        deferred: 3,
+        status: "partial",
+        diagnostic: "private",
+    };
+    const job = createDomainJobs({
+        market: async () => output,
+        report: () => {},
+    }).find((item) => item.id === "market");
+    assert.ok(job);
+    assert.equal(job.schedule, "7 * * * *");
+    assert.equal(job.timezone, "UTC");
+    assert.equal(job.timeoutMs, 120_000);
+    const context = { signal: signal(), runId: "fixture-market-run" };
+    assert.deepEqual(await job.run(context), {
+        status: "partial",
+        counts: { failed: 1, deferred: 3, succeeded: 3 },
+        errorCode: "work_failed",
+    });
+    output.updated = 0;
+    assert.equal((await job.run(context)).status, "failed");
+    output.failed = 0;
+    output.status = "deferred";
+    assert.equal((await job.run(context)).status, "deferred");
 });

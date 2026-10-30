@@ -18,7 +18,9 @@ interface Settings {
     now?: Date;
 }
 const positiveDecimal = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
-function decimal(value: string) {
+
+/** Preserve provider precision while rejecting non-positive or unbounded decimal input. */
+const decimal = (value: string): string => {
     if (
         value.length > 100 ||
         !positiveDecimal.test(value) ||
@@ -27,8 +29,10 @@ function decimal(value: string) {
         throw new DomainError("Invalid market price");
 
     return value;
-}
-function observed(value: string, now: Date) {
+};
+
+/** Reject impossible observations without treating an old valid quote as fresh. */
+const observed = (value: string, now: Date): string => {
     const time = Date.parse(value);
     if (
         !Number.isFinite(time) ||
@@ -38,11 +42,11 @@ function observed(value: string, now: Date) {
         throw new DomainError("Invalid market observation date");
 
     return new Date(time).toISOString();
-}
+};
 
-async function metalPrices(sql: Transaction, now: Date) {
-    const currency = await instanceCurrency(sql),
-        date = wealthToday(now);
+/** Convert cached USD ounces using dated FX, retaining the quote's actual reporting day. */
+const metalPrices = async (sql: Transaction): Promise<void> => {
+    const currency = await instanceCurrency(sql);
     for (const metal of ["XAU", "XAG", "XPT"] as const) {
         const [quote] = await sql<
             {
@@ -59,6 +63,9 @@ async function metalPrices(sql: Transaction, now: Date) {
                     and date>=(q.observed_at at time zone 'UTC')::date-7 order by date desc limit 1
             ) fx on true where q.kind='metal' and q.symbol=${metal}`;
         if (!quote?.rate) continue;
+
+        // Refetching a stale quote must not create today's valuation or replace a later manual entry.
+        const date = wealthToday(new Date(quote.observed_at));
         const [request] = await sql<
             { id: string }[]
         >`insert into stash.precious_metal_request(provider,price_date,metal,currency,status,completed_at)
@@ -75,13 +82,13 @@ async function metalPrices(sql: Transaction, now: Date) {
             where stash.precious_metal_price.observed_at<=excluded.observed_at`;
         await applyMetalValuations(sql, metal, currency, date);
     }
-}
+};
 
 /** Commit a validated observation and derived prices together; errors never erase the last good cache. */
-export async function saveMarketObservation(
+export const saveMarketObservation = async (
     input: MarketObservation,
     settings: Settings,
-): Promise<void> {
+): Promise<void> => {
     const now = settings.now ?? new Date();
     settings.signal.throwIfAborted();
     await inTransaction(async (sql) => {
@@ -119,8 +126,8 @@ export async function saveMarketObservation(
                 where stash.market_quote.observed_at<=excluded.observed_at`;
         }
         settings.signal.throwIfAborted();
-        if (settings.metals) await metalPrices(sql, now);
+        if (settings.metals) await metalPrices(sql);
         if (settings.crypto) await applyCryptoPrices(sql);
         settings.signal.throwIfAborted();
     });
-}
+};

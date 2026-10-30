@@ -113,6 +113,34 @@ const account: SuperAccount = {
 };
 
 describe("investment and super dialogs", () => {
+    it("defaults crypto prices to manual and discards an unsaved Pro choice when reopened", async () => {
+        await act(async () =>
+            root.render(
+                <PriceDialog
+                    holding={{ ...holding, type: "crypto", symbol: "BTC" }}
+                    url={false}
+                />,
+            ),
+        );
+        await clickText('button[aria-label="Update price for BTC"]', "");
+        expect(element<HTMLInputElement>('input[name="price"]').value).toBe(
+            "100",
+        );
+        await clickText('[role="combobox"]', "Enter a price");
+        await clickText('[role="option"]', "Stash Pro");
+        expect(document.querySelector('input[name="price"]')).toBeNull();
+        vi.mocked(window.confirm).mockReturnValue(true);
+        await clickText("button", "Cancel");
+        await clickText('button[aria-label="Update price for BTC"]', "");
+        expect(element<HTMLInputElement>('input[name="price"]').value).toBe(
+            "100",
+        );
+        await submit();
+        expect(save).toHaveBeenCalledWith(
+            expect.objectContaining({ action: "investment.price", price: 100 }),
+        );
+    });
+
     it("keeps a Pro holding's recorded price when a quote is unavailable and saves only its source choice", async () => {
         await act(async () =>
             root.render(

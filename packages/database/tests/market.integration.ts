@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+import { promisify } from "node:util";
 
 import pg from "pg";
 
@@ -147,6 +149,7 @@ test("Pro market cache, decimal valuation, ownership, provider quota, stale data
         await inTransaction((sql) =>
             updatePrice(sql, "fixture-market-owner", {
                 action: "investment.price",
+                requestId: "fixture-market-manual-price",
                 id: own,
                 price: 200,
                 date: "2026-10-28",
@@ -182,7 +185,10 @@ test("Pro market cache, decimal valuation, ownership, provider quota, stale data
             )
         ).rows[0];
         assert.equal(price.provider, "stash_pro");
-        assert.equal(Number(price.price_per_gram), 150);
+        assert.equal(
+            price.price_per_gram,
+            "150.000000000000000001000000000000",
+        );
         assert.equal(
             (
                 await db.query(
@@ -197,6 +203,68 @@ test("Pro market cache, decimal valuation, ownership, provider quota, stale data
             ),
             "Pro refresh must not consume GoldAPI's daily claim",
         );
+        const [{ id: protectedAsset }] = (
+            await db.query(`insert into stash.other_asset("user",name,currency,purchase_value,current_value,valuation_date,asset_type,quantity_grams)
+                values('fixture-market-owner','Later valuation','AUD',1,5000,'2026-10-29','gold',2) returning id`)
+        ).rows;
+        await db.query(
+            `insert into stash.asset_valuation("user",asset_id,kind,value,date)
+            values('fixture-market-owner',$1,'other',5000,'2026-10-29')`,
+            [protectedAsset],
+        );
+
+        // A later cache refresh must not turn a stale quote into a new valuation day.
+        await saveMarketObservation(fx, {
+            ...settings,
+            now: new Date("2026-10-30T01:00:00Z"),
+        });
+        const protectedValue = (
+            await db.query(
+                "select current_value,valuation_date::text from stash.other_asset where id=$1",
+                [protectedAsset],
+            )
+        ).rows[0];
+        assert.equal(
+            protectedValue.current_value,
+            "5000.00",
+            "An older cached quote must preserve a later recorded valuation",
+        );
+        assert.equal(protectedValue.valuation_date, "2026-10-29");
+        assert.equal(
+            (
+                await db.query(
+                    "select count(*)::int as n from stash.precious_metal_price",
+                )
+            ).rows[0].n,
+            1,
+            "Fetching old data again must not invent a new daily observation",
+        );
+
+        const [{ id: silverAsset }] = (
+            await db.query(`insert into stash.other_asset("user",name,currency,purchase_value,current_value,valuation_date,asset_type,quantity_grams)
+            values('fixture-market-owner','Silver','AUD',1,1,'2026-10-27','silver',2) returning id`)
+        ).rows;
+        await saveMarketObservation(
+            { ...metal, symbol: "XAG", asOf: "2026-10-28T20:00:00Z" },
+            {
+                ...settings,
+                now: new Date("2026-10-30T01:00:00Z"),
+            },
+        );
+        const silver = (
+            await db.query(
+                `select a.current_value,a.valuation_date::text,p.price_date::text,v.date::text as history_date
+            from stash.other_asset a join stash.precious_metal_price p on p.id=a.metal_price_id
+            join stash.asset_valuation v on v.asset_id=a.id where a.id=$1`,
+                [silverAsset],
+            )
+        ).rows[0];
+        assert.deepEqual(silver, {
+            current_value: "300.00",
+            valuation_date: "2026-10-29",
+            price_date: "2026-10-29",
+            history_date: "2026-10-29",
+        });
         const controller = new AbortController();
         controller.abort();
         await assert.rejects(
@@ -219,12 +287,89 @@ test("Pro market cache, decimal valuation, ownership, provider quota, stale data
                 settings,
             ),
         );
+        const pendingHoldings = (
+            await db.query(`insert into stash.holding("user",symbol,name,type,currency,current_price,units,price_source)
+            values('fixture-market-owner','ETH','Ether in USD','crypto','USD',7,1,'stash_pro'),
+            ('fixture-market-owner','ETH','Ether in NZD','crypto','NZD',7,1,'stash_pro') returning id,currency`)
+        ).rows;
+        await saveMarketObservation(
+            { ...quote, symbol: "ETH", price: "1" },
+            settings,
+        );
+        const dollarHolding = pendingHoldings.find(
+            (row) => row.currency === "USD",
+        ).id;
+        const nzdHolding = pendingHoldings.find(
+            (row) => row.currency === "NZD",
+        ).id;
+        assert.equal(
+            (
+                await db.query(
+                    "select current_price from stash.holding where id=$1",
+                    [dollarHolding],
+                )
+            ).rows[0].current_price,
+            "1.00000000",
+        );
+        assert.equal(
+            (
+                await db.query(
+                    "select current_price from stash.holding where id=$1",
+                    [nzdHolding],
+                )
+            ).rows[0].current_price,
+            "7.00000000",
+            "Missing FX preserves the prior recorded price",
+        );
+
+        // Cache precision is wider than holding values; unsuitable conversions keep the prior price.
+        await saveMarketObservation(
+            {
+                ...quote,
+                symbol: "ETH",
+                price: "1000000000000000000000000000000",
+                asOf: "2026-10-28T00:45:00Z",
+            },
+            settings,
+        );
+        assert.equal(
+            (
+                await db.query(
+                    "select current_price from stash.holding where id=$1",
+                    [dollarHolding],
+                )
+            ).rows[0].current_price,
+            "1.00000000",
+        );
+        assert.equal(
+            (await readMarketPrices()).quotes.find(
+                (row) => row.symbol === "ETH",
+            )?.price,
+            "1000000000000000000000000000000",
+        );
         const cached = await readMarketPrices();
         assert.equal(
             cached.rates.find((row) => row.currency === "NZD")?.rate,
             null,
         );
         assert.equal(cached.base, "USD");
+
+        // The older provider's full persistence suite runs only against this disposable database.
+        const legacy = await promisify(execFile)(
+            process.execPath,
+            [
+                "--import",
+                "tsx",
+                "--conditions=react-server",
+                "tests/precious-metals.integration.ts",
+            ],
+            {
+                env: { ...process.env, DATABASE_URL: url.href },
+                timeout: 30_000,
+                windowsHide: true,
+            },
+        );
+        assert.match(legacy.stdout, /All fixtures rolled back/);
     } finally {
         await closeDatabase();
         await db.end();
