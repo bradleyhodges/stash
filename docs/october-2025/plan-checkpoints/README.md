@@ -1,0 +1,45 @@
+# October platform implementation checkpoints
+
+Source of truth: [../plan.md](../plan.md). `open-matching.md` is explicitly excluded.
+
+## Recovery instructions
+
+Work on `codex/october-platform` in `C:\Users\bradley\Projects\stash`. The starting commit was `0c4cacc`; the working tree was clean. Read this file and the latest numbered checkpoint, inspect `git status` and recent commits, and resume the first unfinished stage. Never interpret a planned check as a passing check. Preserve unrelated concurrent edits. Commit each coherent completed stage using Conventional Commits.
+
+The user explicitly authorizes autonomous implementation, package installation, conservative design decisions, and no clarification questions. Keep the existing auth/setup page design. They will build the Pro marketing/account/subscription UI in `apps/pro`; this task provides the services/contracts it needs. Do not implement transaction matching contributions from the excluded document.
+
+## Design decisions
+
+- Keep the existing `apps/server` location for the Fastify core. It owns public port 6350 and all `/_core/` endpoints. All other paths retain Next.js behavior, including streaming, uploads, auth callbacks, and static assets. A supervised Next standalone process on loopback in the same app container preserves Next's supported production packaging.
+- The final deployment has one Stash app container and one PostgreSQL container. Core owns migrations, runtime service lifecycle, recovery, health, and shutdown. Reuse the existing transactional, advisory-locked, checksum-checked migration runner; never replay or edit applied migrations.
+- Separate job execution from HTTP. Persist schedules, enablement, run requests, and results. The settings UI can request a job run through authenticated administration; no public cron execution routes or cron secrets remain in the final deployment.
+- Reuse instance configuration, admin authorization, encrypted credential handling, and existing settings controls. Environment overrides remain authoritative, including false, zero, and empty secrets.
+- Backups stream a PostgreSQL dump and persistent application files into a compressed archive. Publish only complete archives, serialize writers, keep five successful local backups, default to authenticated encryption, and provide a separately downloadable recovery key. Remote replacement must succeed before deleting the previous remote backup.
+- Pro activation uses the existing Supabase schema after inspection, atomic one-instance-per-subscription enforcement, credentials persisted under `/data`, and fingerprint-bound requests. An hourly check reports connectivity/licensing problems without erasing local entitlements during an outage. Worker access is always checked remotely.
+- Heartbeats run each minute; remote outage detection uses the five-minute threshold and deduplicates notifications. Only non-sensitive health/version metadata leaves the instance.
+- Logo contribution defaults on and is configurable. Contribute only logo identity/image information, never financial transaction payloads. Validate and bound image retrieval/processing; protect ingestion and cache lookup from abuse and SSRF.
+- Proprietary workers live under `workers`. Read live schemas/configuration before writing migrations or deploying. Record external setup/deployment limits accurately; do not invent credentials or silently send notifications to real users during tests.
+
+## Stages
+
+- [x] 00: Inspect source plan, existing scaffold, migration/setup boundaries; record design and recovery ledger.
+- [x] 01: Fastify core foundation: `/_core` routing, raw Next delegation, startup migrations, readiness/maintenance/recovery, secure errors/origins, bounded shutdown. Validate injected routes, real proxy streams, failed/recovered initialization, and core typecheck/build.
+- [x] 02: Internal job runtime: migrate all `apps/api` jobs and tests, persist scheduling/admin commands/results, prevent overlaps, handle errors/timeouts/shutdown, retain manual execution and enablement. Validate existing domain suites and scheduler behavior.
+- [ ] 03: Local backup service: compression, consistent dump/archive, encryption/recovery key, rotation, schedules, admin list/create/download and restore documentation. Test round-trip, interrupted writes, locking, retention, traversal, and permissions.
+- [ ] 04: Pro activation and entitlement worker: inspect live schema, add versioned migrations and atomic activation/auth functions, implement revocation checks and data API worker with bounded inputs. Test concurrency, reuse, revoked keys, ownership, and dataset contracts.
+- [ ] 05: Instance Pro service: durable stable identity/credentials, activation, hourly checks, one-minute heartbeat, provider selection and cached/outage behavior. Test restart identity and secret redaction.
+- [ ] 06: Remote backup and uptime services: authenticated upload/replacement, encryption metadata, one-backup retention, heartbeat persistence, outage/unhealthy alert deduplication and notification integration. Validate failure/retry paths without sending real alerts.
+- [ ] 07: Logo cache and opt-out contributions: brandimage/ingest workers, image validation/normalization, instance lookup/contribution integration, bounded retries/privacy settings. Exclude matching algorithms and transaction contributions.
+- [ ] 08: Complete existing `/auth` first-run workflow and administrator settings for jobs, services, backups, Pro activation, contribution preference. Preserve design; test authorization, validation, loading/error states and responsive flows.
+- [ ] 09: Consolidate Docker/dev tooling and docs, remove retired `apps/api` after all consumers migrate, automatic upgrades and persistent `/data`, custom DNS/cache and notification service lifecycle. Build and run container smoke/upgrade/recovery/backup tests.
+- [ ] 10: End-to-end review against every requirement, focused security/quality review, type/lint/test/build verification, live schema/configuration checks and final recovery ledger.
+
+## Validation ledger
+
+Stage 01 and the process supervisor are implemented, tested, and reviewed; see 01-runtime-foundations.md. Backup helpers/controller are reviewed and committed; full integration remains in progress. Pro activation/remote/heartbeat worker source is committed and independently reviewed in its separate repository; no live migration or deployment has occurred. Initial web unit failures were repaired with focused regression checks; the full suite must be repeated during final validation.
+
+## Current work
+
+As of 2026-10-30, internal jobs, local/remote backup services and administration, Pro identity/monitoring, legacy product-key encryption, and first-run provisioning are committed and reviewed. Setup UI review fixed timezone selection in bb56472; root logo review/fixes are e237e64 with persisted checkpoint61d36a4. Backup privilege regression7ebb80f uses the owner connection for full dumps while preserving the restricted runtime role. Production composition now connects Pro pricing and shared logos; compiled registration/authorization and native backup integration pass. Latest full server suite:305 passed, one Windows-only symlink skip. See the numbered checkpoints for exact validation and outstanding deployment prerequisites.
+
+In progress: independent review of the market-data fixes, combined Docker packaging/smoke and dependency compatibility repairs. The draft Dockerfile/docker-compose.yaml replaces the retired topology with one app and one PostgreSQL container, but is not yet validated or committed. Preserve concurrent user CSS, font removals, pnpm-lock.yaml and turbo.json changes. Recovery upload/remote restore/promotion, administrator licensing notifications, legacy apps/api removal, live worker configuration/deployment and final end-to-end validation remain. Do not mark the goal complete based on source/unit checks alone. `open-matching.md` remains excluded.

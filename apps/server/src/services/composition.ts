@@ -1,3 +1,5 @@
+import { configuredFetch } from "@repo/network";
+
 import type { Environment } from "../config.js";
 import { dumpDatabase, validateDatabaseDump } from "./backups/database.js";
 import { createBackupJob } from "./backups/jobs.js";
@@ -7,6 +9,7 @@ import {
     createBackupService,
 } from "./backups/service.js";
 import { buildInfo } from "./build-info.js";
+import { createLogoService, type LogoIssue } from "./logos/service.js";
 import { createProNetwork } from "./network-policy.js";
 import { servicePaths } from "./paths.js";
 import { ProError } from "./pro/errors.js";
@@ -20,7 +23,7 @@ interface Options {
     snapshot: BackupServiceOptions["snapshot"];
     health: NonNullable<ProServiceOptions["health"]>;
     reportIssue?: ProServiceOptions["reportIssue"];
-    report?(event: "backup_dump_warning"): void;
+    report?(event: "backup_dump_warning" | `logo_${LogoIssue}`): void;
 }
 
 function booleanOverride(env: Environment, key: string): boolean | undefined {
@@ -127,11 +130,25 @@ export function createInstanceServices(options: Options) {
             pro.uploadBackup(backup, path, signal),
     });
     const monitor = createProMonitor(pro);
+    const logos = createLogoService({
+        enabled: async () => {
+            // Startup and liveness must remain available before configuration secrets are loaded.
+            const { getInstanceConfig } = await import(
+                "@repo/database/instance-config"
+            );
+            return (await getInstanceConfig()).is_logo_contribution_enabled;
+        },
+        // A temporary entitlement-check failure must not opt a paying instance into contributions.
+        isPro: async () => Boolean((await pro.getStatus()).instanceId),
+        fetch: configuredFetch,
+        report: (code) => options.report?.(`logo_${code}`),
+    });
 
     return {
         pro,
         monitor,
         backups,
+        logos,
         paths,
         jobs: [createBackupJob(backups)],
         async close() {
@@ -139,6 +156,7 @@ export function createInstanceServices(options: Options) {
                 monitor.close(),
                 backups.close(),
                 pro.close(),
+                logos.close(),
             ]);
             const failures = results.filter(
                 (result) => result.status === "rejected",

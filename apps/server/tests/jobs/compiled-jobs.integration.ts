@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
 import { type AddressInfo, createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { encode } from "next-auth/jwt";
 import pg from "pg";
 
-test("compiled core persists authenticated commands and runs all seven internal jobs without providers", {
+test("compiled core registers all services and runs domain jobs without providers", {
     timeout: 30_000,
 }, async () => {
     assert.ok(process.env.DATABASE_URL);
@@ -29,6 +32,7 @@ test("compiled core persists authenticated commands and runs all seven internal 
     await new Promise<void>((resolve) => reservation.close(() => resolve()));
     const origin = `http://127.0.0.1:${port}`;
     const secret = randomBytes(32).toString("hex");
+    const directory = await mkdtemp(join(tmpdir(), "stash-jobs-runtime-"));
     const child = spawn(
         process.execPath,
         ["--conditions=react-server", "dist/index.js"],
@@ -44,6 +48,8 @@ test("compiled core persists authenticated commands and runs all seven internal 
                 HOST: "127.0.0.1",
                 PORT: String(port),
                 STASH_INSTANCE_URL: origin,
+                STASH_DATA_DIR: directory,
+                STASH_STORAGE_DIR: join(directory, "storage"),
                 STASH_REDBARK_API_KEY: "",
                 STASH_GOLDAPI_API_KEY: "",
                 STASH_OPENAI_API_KEY: "",
@@ -110,8 +116,21 @@ test("compiled core persists authenticated commands and runs all seven internal 
             if (jobs.schedules.length) break;
             await delay(50);
         }
-        assert.equal(jobs.schedules.length, 7);
-        for (const { id } of jobs.schedules) {
+        assert.equal(jobs.schedules.length, 9);
+        assert.ok(jobs.schedules.some(({ id }) => id === "backups"));
+        assert.ok(jobs.schedules.some(({ id }) => id === "market"));
+        const domainJobs = jobs.schedules.filter(({ id }) => id !== "backups");
+        // Actual compiled wiring must mount logo routes behind the live session boundary.
+        assert.equal(
+            (await fetch(`${origin}/_core/logos?domain=example.com`)).status,
+            401,
+        );
+        assert.equal(
+            (await fetch(`${origin}/_core/logos?domain=localhost`, { headers }))
+                .status,
+            400,
+        );
+        for (const { id } of domainJobs) {
             const response = await fetch(
                 `${origin}/_core/admin/jobs/commands`,
                 {
@@ -134,13 +153,13 @@ test("compiled core persists authenticated commands and runs all seven internal 
                 )
             ).rows;
             if (
-                runs.length === 7 &&
+                runs.length === domainJobs.length &&
                 runs.every((run) => !["queued", "running"].includes(run.status))
             )
                 break;
             await delay(50);
         }
-        assert.equal(runs.length, 7);
+        assert.equal(runs.length, domainJobs.length);
         assert.ok(
             runs.every((run) =>
                 ["completed", "skipped", "busy", "deferred"].includes(
@@ -160,6 +179,7 @@ test("compiled core persists authenticated commands and runs all seven internal 
         await database.end();
         await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
         await admin.end();
+        await rm(directory, { recursive: true, force: true });
         if (process.platform !== "win32") assert.equal(code, 0, output);
     }
 });

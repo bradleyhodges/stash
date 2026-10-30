@@ -22,15 +22,20 @@ import { config as loadEnvironment } from "dotenv";
 import { readConfig } from "./config.js";
 import { createDatabaseDependencies } from "./database.js";
 import { createDomainJobs } from "./jobs/domain.js";
+import { createMarketRunners } from "./jobs/market/adapter.js";
 import { jobRoutes } from "./jobs/routes.js";
 import { nextOccurrence } from "./jobs/schedule.js";
 import { createJobRuntime } from "./jobs/scheduler.js";
-import { createAdministratorBoundary } from "./lib/admin.js";
+import {
+    createAdministratorBoundary,
+    createSessionBoundary,
+} from "./lib/admin.js";
 import { buildServer } from "./server.js";
 import { createBackgroundServices } from "./services/background.js";
 import { assertBackupCommandReady } from "./services/backups/jobs.js";
 import type { BackupServiceOptions } from "./services/backups/service.js";
 import { createInstanceServices } from "./services/composition.js";
+import { logoRoutes } from "./services/logos/routes.js";
 import { serviceRoutes } from "./services/routes.js";
 import { setupRoutes } from "./setup/routes.js";
 import { createSetupService } from "./setup/service.js";
@@ -52,9 +57,22 @@ export async function start() {
         report: (event) =>
             console.error(JSON.stringify({ level: "warn", event })),
     });
-    const definitions = [...createDomainJobs(), ...services.jobs];
+    const definitions = [
+        ...createDomainJobs({
+            ...createMarketRunners(services.pro),
+            merchants: async (context) =>
+                (await import("./jobs/merchants/adapter.js")).runMerchants(
+                    context,
+                    {
+                        logos: services.logos,
+                    },
+                ),
+        }),
+        ...services.jobs,
+    ];
     const store = createJobStore(definitions, nextOccurrence);
     const boundary = createAdministratorBoundary();
+    const sessionBoundary = createSessionBoundary();
     const jobs = createJobRuntime({
         store,
         definitions,
@@ -104,6 +122,12 @@ export async function start() {
                 process.env.NEXTAUTH_URL ??
                 "",
         }),
+        authenticated: {
+            authorize: sessionBoundary.authorize,
+            routes: logoRoutes(services.logos, {
+                actor: sessionBoundary.actor,
+            }),
+        },
         admin: {
             authorize: boundary.authorize,
             routes: async (scope) => {
