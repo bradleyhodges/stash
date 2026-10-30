@@ -95,6 +95,7 @@ export async function start() {
             ...dependencies,
             migrate: async (signal) => {
                 await reconcileRecoveryFiles({ signal });
+                await services.recovery.initialize(signal);
                 background.reconciled(signal);
                 await dependencies.migrate(signal);
             },
@@ -125,6 +126,7 @@ export async function start() {
         background,
         setup: setupRoutes({
             service: createSetupService({ pro: services.pro }),
+            recovery: services.recovery,
             origin:
                 process.env.STASH_INSTANCE_URL ??
                 process.env.STASH_PUBLIC_ORIGIN ??

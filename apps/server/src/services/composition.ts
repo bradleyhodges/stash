@@ -16,6 +16,7 @@ import { ProError } from "./pro/errors.js";
 import { createMetadataProvider } from "./pro/metadata.js";
 import { createProMonitor } from "./pro/monitor.js";
 import { createProService, type ProServiceOptions } from "./pro/service.js";
+import { createRecoveryService } from "./recovery/service.js";
 
 interface Options {
     env?: Environment;
@@ -23,7 +24,9 @@ interface Options {
     snapshot: BackupServiceOptions["snapshot"];
     health: NonNullable<ProServiceOptions["health"]>;
     reportIssue?: ProServiceOptions["reportIssue"];
-    report?(event: "backup_dump_warning" | `logo_${LogoIssue}`): void;
+    report?(
+        event: "backup_dump_warning" | `logo_${LogoIssue}` | "recovery_failed",
+    ): void;
 }
 
 function booleanOverride(env: Environment, key: string): boolean | undefined {
@@ -130,6 +133,32 @@ export function createInstanceServices(options: Options) {
             pro.uploadBackup(backup, path, signal),
     });
     const monitor = createProMonitor(pro);
+    const recovery = createRecoveryService({
+        env,
+        pro,
+        supported: () =>
+            env.STASH_SUPERVISED === "1" &&
+            process.platform === "linux" &&
+            Boolean(process.send && process.connected),
+        snapshot: async (operation, signal, context) => {
+            const { invalidateInstanceConfig } = await import(
+                "@repo/database/instance-config"
+            );
+            return options.snapshot(
+                async (captureSignal) => {
+                    try {
+                        return await operation(captureSignal);
+                    } finally {
+                        // Core remains alive across restore; Next's restarted process starts with an empty cache.
+                        invalidateInstanceConfig();
+                    }
+                },
+                signal,
+                context,
+            );
+        },
+        report: () => options.report?.("recovery_failed"),
+    });
     const logos = createLogoService({
         enabled: async () => {
             // Startup and liveness must remain available before configuration secrets are loaded.
@@ -149,16 +178,18 @@ export function createInstanceServices(options: Options) {
         monitor,
         backups,
         logos,
+        recovery,
         paths,
         jobs: [createBackupJob(backups)],
         async close() {
+            const recoveryResult = await Promise.allSettled([recovery.close()]);
             const results = await Promise.allSettled([
                 monitor.close(),
                 backups.close(),
                 pro.close(),
                 logos.close(),
             ]);
-            const failures = results.filter(
+            const failures = [...recoveryResult, ...results].filter(
                 (result) => result.status === "rejected",
             );
             if (failures.length)

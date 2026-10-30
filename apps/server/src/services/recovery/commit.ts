@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const operationId = z.uuid();
 
-/** Read committed database evidence through a fresh owner session after an uncertain COMMIT. */
+/** Read currently visible evidence; an absent row alone cannot resolve an in-flight COMMIT. */
 export const hasRecoveryCommit = async (
     client: pg.Client,
     operation: string,
@@ -14,6 +14,29 @@ export const hasRecoveryCommit = async (
         [id],
     );
     return result.rows[0]?.committed === true;
+};
+
+/**
+ * Resolve uncertainty on a fresh dedicated owner connection. The original
+ * restoration holds this transaction lock through COMMIT, so acquiring it proves
+ * that transaction has finished before a new READ COMMITTED snapshot reads evidence.
+ * A timeout/error is unknown, never rollback. This helper owns its transaction.
+ */
+export const resolveRecoveryCommit = async (
+    client: pg.Client,
+    operation: string,
+): Promise<boolean> => {
+    operationId.parse(operation);
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    try {
+        await client.query("SELECT pg_catalog.pg_advisory_xact_lock(782341,2)");
+        const committed = await hasRecoveryCommit(client, operation);
+        await client.query("COMMIT");
+        return committed;
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+    }
 };
 
 /**

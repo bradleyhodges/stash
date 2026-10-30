@@ -60,7 +60,11 @@ In instance settings, download the recovery key before enabling encrypted backup
 
 Keep the downloaded recovery key separately from the archives. Full archives contain the original application encryption key inside their encrypted payload so encrypted configuration can be recovered. Disabling backup encryption exposes those secrets to anyone who can read the archive. Pro remote upload is optional; failed upload preserves the successful local backup and reports a partial result. Remote replacement is confirmed before the previous remote archive is removed.
 
-The recovery workflow is still being completed; archive validation alone does not prove a restored database is safe to promote. Do not delete your existing instance or database while testing recovery. The separate PostgreSQL dump and complete `/data` volume remain useful operator recovery sources. `docker compose down` keeps volumes; `docker compose down -v` deletes them.
+Restore from the first-run setup screen of an empty instance using the supervised Docker deployment. Choose a downloaded Stash archive (up to16 GiB) and, for encrypted archives, its separately downloaded recovery-key JSON file. To restore the current Pro backup on another instance, revoke the old instance and enter a new unused product key from the same Pro account. Existing accounts close first-run recovery; the workflow never overwrites an already configured instance.
+
+Recovery authenticates the complete archive, rebuilds its data through the installed application schemas, re-encrypts stored credentials with the destination's deployment key, and upgrades older supported schemas before replacing live data. Archives must use this platform's native backup format and contain migration0010 or later from the installed migration history. The current destination's Pro identity is retained. After completion, sign in with an account and password from the original instance.
+
+Keep the original archive, recovery key and existing instance until the restored data has been checked. If recovery reports that the application cannot safely reopen, retain the entire data volume and recovery journals, restore database connectivity, and restart the app so it can reconcile the database commit and files. Never delete recovery journals to bypass that check. `docker compose down` keeps volumes; `docker compose down -v` deletes them.
 
 ## Health, logs and verification
 

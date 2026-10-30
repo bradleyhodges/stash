@@ -116,7 +116,7 @@ export async function writePrivateJson(
 export async function withBackupLock<T>(
     directory: string,
     signal: AbortSignal | undefined,
-    operation: (signal: AbortSignal) => Promise<T>,
+    operation: (signal: AbortSignal, ownsLock: () => boolean) => Promise<T>,
 ): Promise<T> {
     signal?.throwIfAborted();
     await privateDirectory(directory);
@@ -136,7 +136,12 @@ export async function withBackupLock<T>(
     let outcome: { ok: true; value: T } | { ok: false; error: unknown };
     try {
         combined.throwIfAborted();
-        outcome = { ok: true, value: await operation(combined) };
+        // AbortSignal.any retains only its first reason. Ownership must remain observable
+        // independently when user cancellation precedes a later lease compromise.
+        outcome = {
+            ok: true,
+            value: await operation(combined, () => !compromised.signal.aborted),
+        };
         combined.throwIfAborted();
     } catch (error) {
         outcome = { ok: false, error };

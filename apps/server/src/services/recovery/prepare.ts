@@ -17,6 +17,14 @@ const reserveBytes = 64 * 1024 ** 2;
 const archiveLimit = 16 * 1024 ** 3;
 const expandedLimit = 128 * 1024 ** 3;
 
+/** Authentication failure does not reveal whether the key or encrypted bytes were incorrect. */
+export class RecoveryArchiveKeyError extends Error {
+    constructor() {
+        super("The recovery key could not authenticate this backup.");
+        this.name = "RecoveryArchiveKeyError";
+    }
+}
+
 interface Options {
     /** A captured upload or verified Pro download; caller retains ownership of this input. */
     source: string;
@@ -146,14 +154,20 @@ export async function prepareRecovery(options: Options) {
         let source = captured;
         if (encryption === "aes-256-gcm") {
             if (!options.key || !/^[a-f0-9]{64}$/i.test(options.key))
-                throw new Error("The backup recovery key is required");
+                throw new RecoveryArchiveKeyError();
             source = join(staging, "decrypted.tar.gz");
-            await decryptArchive(
-                captured,
-                source,
-                Buffer.from(options.key, "hex"),
-                signal,
-            );
+            try {
+                await decryptArchive(
+                    captured,
+                    source,
+                    Buffer.from(options.key, "hex"),
+                    signal,
+                );
+            } catch (error) {
+                if (signal.aborted || error instanceof AggregateError)
+                    throw error;
+                throw new RecoveryArchiveKeyError();
+            }
         }
         const directory = join(staging, "contents");
         const { manifest } = await extractArchive({

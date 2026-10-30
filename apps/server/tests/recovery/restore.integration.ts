@@ -1,0 +1,315 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import {
+    mkdir,
+    mkdtemp,
+    readdir,
+    readFile,
+    rm,
+    writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { createEncryption } from "@repo/crypto/encryption";
+import {
+    migrateDatabase,
+    migrationManifest,
+} from "@repo/database/scripts/migrations.mjs";
+import pg from "pg";
+
+import { createArchive } from "../../src/services/backups/archive.js";
+import { encryptArchive } from "../../src/services/backups/archive-crypto.js";
+import { dumpDatabase } from "../../src/services/backups/database.js";
+import { hasRecoveryCommit } from "../../src/services/recovery/commit.js";
+import { restoreArchive } from "../../src/services/recovery/restore.js";
+
+test("a real encrypted older backup restores through isolated schemas with new credentials and atomic files", async (t) => {
+    const ownerUrl =
+        process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+    assert.ok(ownerUrl);
+    const admin = new pg.Client({ connectionString: ownerUrl });
+    const root = await mkdtemp(join(tmpdir(), "stash-restore-pipeline-"));
+    const names = [0, 1].map(
+        () => `stash_restore_pipeline_${randomBytes(10).toString("hex")}`,
+    );
+    const clients: pg.Client[] = [];
+    await admin.connect();
+    try {
+        const urls: string[] = [];
+        for (const [index, name] of names.entries()) {
+            await admin.query(`CREATE DATABASE "${name}"`);
+            const url = new URL(ownerUrl);
+            url.pathname = `/${name}`;
+            urls.push(url.href);
+            const client = new pg.Client({ connectionString: url.href });
+            clients.push(client);
+            await client.connect();
+            await migrateDatabase(
+                client,
+                index === 0
+                    ? { through: "0010-pro-product-key-secret.sql" }
+                    : {},
+            );
+        }
+        const [source, destination] = clients;
+        const sourceKey = randomBytes(32).toString("hex");
+        const destinationKey = randomBytes(32).toString("hex");
+        const secret = JSON.stringify({
+            purpose: "instance-config:redbark_api_key",
+            value: "source-private-provider-key",
+        });
+        await source.query(
+            `INSERT INTO stash."user"(id,email,username) VALUES('restored-admin','restore@example.invalid','restored-admin')`,
+        );
+        await source.query(
+            `INSERT INTO stash.user_role("user",role) VALUES('restored-admin','admin')`,
+        );
+        await source.query(
+            "UPDATE stash.instance_config SET redbark_api_key=$1,is_setup_complete=true",
+            [createEncryption(sourceKey).encrypt(secret)],
+        );
+        await source.query(
+            `INSERT INTO stash.holding("user",name,symbol,type,units,current_price,currency,price_date) VALUES('restored-admin','Exact holding','TEST','share',123456.12345678,0.12345678,'AUD','2026-10-30')`,
+        );
+        const storage = join(root, "source-storage");
+        const application = join(root, "source-application");
+        await mkdir(storage);
+        await mkdir(join(application, "pro"), { recursive: true });
+        await writeFile(
+            join(storage, "photo.webp"),
+            Buffer.from([0, 1, 255, 99]),
+        );
+        await writeFile(
+            join(application, "settings.json"),
+            "restored-app-data",
+        );
+        await writeFile(
+            join(application, "pro", "state.json"),
+            "old-pro-identity",
+        );
+        const dump = join(root, "database.dump");
+        await dumpDatabase({
+            output: dump,
+            workingDirectory: root,
+            signal: AbortSignal.timeout(30_000),
+            env: { DATABASE_URL: urls[0], MIGRATION_DATABASE_URL: urls[0] },
+        });
+        const secrets = join(root, "instance.json");
+        await writeFile(
+            secrets,
+            JSON.stringify({ version: 1, encryptionKey: sourceKey }),
+        );
+        const archive = join(root, "archive.gz");
+        await createArchive({
+            destination: archive,
+            databaseDump: dump,
+            instanceMetadata: secrets,
+            manifest: {
+                format: 1,
+                createdAt: new Date().toISOString(),
+                appVersion: "1.0.0",
+                sourceCommit: "abcdef123",
+                postgresVersion: "18",
+            },
+            directories: [
+                { path: storage, prefix: "storage" },
+                { path: application, prefix: "application" },
+            ],
+        });
+        const encrypted = join(root, "archive.stashbackup");
+        const archiveKey = randomBytes(32);
+        await encryptArchive(archive, encrypted, archiveKey);
+        const data = join(root, "data");
+        await mkdir(join(data, "storage"), { recursive: true });
+        await mkdir(join(data, "application", "pro"), { recursive: true });
+        await writeFile(join(data, "storage", "old.txt"), "fresh destination");
+        await writeFile(
+            join(data, "application", "pro", "state.json"),
+            "current-pro-identity",
+        );
+        const env = {
+            DATABASE_URL: urls[1],
+            MIGRATION_DATABASE_URL: urls[1],
+            STASH_DATA_DIR: data,
+            STASH_ENCRYPTION_KEY: destinationKey,
+        };
+        const phases: string[] = [];
+        const options = {
+            id: randomUUID(),
+            source: encrypted,
+            directory: join(root, "operation"),
+            encryptionKey: archiveKey.toString("hex"),
+            env,
+            signal: AbortSignal.timeout(120_000),
+            snapshot: async <T>(
+                operation: (signal: AbortSignal) => Promise<T>,
+                signal: AbortSignal,
+            ) => {
+                phases.push("paused");
+                try {
+                    return await operation(signal);
+                } finally {
+                    phases.push("resumed");
+                }
+            },
+            restoring: async () => {
+                phases.push("restoring");
+            },
+            committing: async () => {
+                phases.push("committing");
+            },
+        };
+        await t.test(
+            "wrong recovery key cannot mutate destination data or files",
+            async () => {
+                await assert.rejects(
+                    restoreArchive({
+                        ...options,
+                        encryptionKey: "a".repeat(64),
+                    }),
+                );
+                assert.equal(
+                    (
+                        await destination.query(
+                            'SELECT count(*)::int AS count FROM stash."user"',
+                        )
+                    ).rows[0].count,
+                    0,
+                );
+                assert.equal(
+                    await readFile(join(data, "storage", "old.txt"), "utf8"),
+                    "fresh destination",
+                );
+                assert.deepEqual(phases, []);
+            },
+        );
+        await t.test(
+            "a failure after file installation rolls back the database and original files",
+            async () => {
+                await assert.rejects(
+                    restoreArchive({
+                        ...options,
+                        committing: async () => {
+                            throw new Error("injected pre-commit failure");
+                        },
+                    }),
+                );
+                assert.equal(
+                    (
+                        await destination.query(
+                            'SELECT count(*)::int AS count FROM stash."user"',
+                        )
+                    ).rows[0].count,
+                    0,
+                );
+                assert.equal(
+                    await readFile(join(data, "storage", "old.txt"), "utf8"),
+                    "fresh destination",
+                );
+                assert.equal(
+                    await hasRecoveryCommit(destination, options.id),
+                    false,
+                );
+                await assert.rejects(
+                    readFile(join(data, "recovery", "files.json")),
+                    { code: "ENOENT" },
+                );
+            },
+        );
+        phases.length = 0;
+        await restoreArchive(options);
+        assert.deepEqual(phases, [
+            "restoring",
+            "paused",
+            "committing",
+            "resumed",
+        ]);
+        assert.equal(await hasRecoveryCommit(destination, options.id), true);
+        const config = (
+            await destination.query(
+                "SELECT redbark_api_key,is_setup_complete FROM stash.instance_config",
+            )
+        ).rows[0];
+        assert.equal(
+            createEncryption(destinationKey).decrypt(config.redbark_api_key),
+            secret,
+        );
+        assert.throws(() =>
+            createEncryption(sourceKey).decrypt(config.redbark_api_key),
+        );
+        assert.equal(config.is_setup_complete, true);
+        assert.equal(
+            (await destination.query("SELECT units::text FROM stash.holding"))
+                .rows[0].units,
+            "123456.12345678",
+        );
+        assert.equal(
+            (
+                await destination.query(
+                    "SELECT count(*)::int AS count FROM stash.schema_migration",
+                )
+            ).rows[0].count,
+            (await migrationManifest()).length,
+        );
+        assert.deepEqual(
+            await readFile(join(data, "storage", "photo.webp")),
+            Buffer.from([0, 1, 255, 99]),
+        );
+        await assert.rejects(readFile(join(data, "storage", "old.txt")), {
+            code: "ENOENT",
+        });
+        assert.equal(
+            await readFile(join(data, "application", "settings.json"), "utf8"),
+            "restored-app-data",
+        );
+        assert.equal(
+            await readFile(
+                join(data, "application", "pro", "state.json"),
+                "utf8",
+            ),
+            "current-pro-identity",
+        );
+        assert.deepEqual(
+            await readdir(join(root, "operation", "resources")),
+            [],
+        );
+        await assert.rejects(readFile(join(data, "recovery", "files.json")), {
+            code: "ENOENT",
+        });
+        await t.test(
+            "an existing account cannot be overwritten by replaying recovery",
+            async () => {
+                await assert.rejects(
+                    restoreArchive({ ...options, id: randomUUID() }),
+                );
+                assert.equal(
+                    (
+                        await destination.query(
+                            'SELECT count(*)::int AS count FROM stash."user"',
+                        )
+                    ).rows[0].count,
+                    1,
+                );
+                assert.equal(
+                    await hasRecoveryCommit(destination, options.id),
+                    true,
+                );
+                assert.equal(
+                    await readFile(
+                        join(data, "application", "pro", "state.json"),
+                        "utf8",
+                    ),
+                    "current-pro-identity",
+                );
+            },
+        );
+    } finally {
+        for (const client of clients) await client.end();
+        for (const name of names)
+            await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH(FORCE)`);
+        await admin.end();
+        await rm(root, { recursive: true, force: true });
+    }
+});
