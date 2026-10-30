@@ -9,6 +9,7 @@ export const events = [
     "bill_due",
     "large_purchase",
     "rent_overdue",
+    "pro_issue",
 ] as const;
 export type EventType = (typeof events)[number];
 export const eventLabels: Record<EventType, string> = {
@@ -16,6 +17,7 @@ export const eventLabels: Record<EventType, string> = {
     bill_due: "Upcoming bills",
     large_purchase: "Large purchases",
     rent_overdue: "Missed rent",
+    pro_issue: "Stash Pro issues",
 };
 const timezone = z
     .string()

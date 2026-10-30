@@ -24,7 +24,9 @@ export interface EnqueueInput {
 export async function enqueueInTransaction(
     sql: Transaction,
     input: EnqueueInput,
+    signal?: AbortSignal,
 ) {
+    signal?.throwIfAborted();
     z.enum(channels).parse(input.channel);
     z.enum([...events, "test"]).parse(input.event);
     z.string().min(1).max(500).parse(input.key);
@@ -32,6 +34,7 @@ export async function enqueueInTransaction(
     if (Buffer.byteLength(JSON.stringify(payload)) > 64000)
         throw new NotificationError("Notification is too large");
     await lockOwner(sql, input.user);
+    signal?.throwIfAborted();
     if (
         input.device &&
         !(
@@ -58,8 +61,10 @@ export async function enqueueInTransaction(
         ).length >= 20
     )
         return false;
+    signal?.throwIfAborted();
     const rows =
         await sql`insert into stash.notification_delivery("user",channel,event,dedupe_key,payload,device_id) values(${input.user},${input.channel},${input.event},${input.key},${sql.json(payload)},${input.device ?? null}) on conflict("user",channel,dedupe_key) do nothing returning id`;
+    signal?.throwIfAborted();
 
     return rows.length > 0;
 }

@@ -37,6 +37,7 @@ import type { BackupServiceOptions } from "./services/backups/service.js";
 import { createInstanceServices } from "./services/composition.js";
 import { webHealthy } from "./services/health.js";
 import { logoRoutes } from "./services/logos/routes.js";
+import { createProIssueReporter } from "./services/notifications/pro-issues.js";
 import { serviceRoutes } from "./services/routes.js";
 import { setupRoutes } from "./setup/routes.js";
 import { createSetupService } from "./setup/service.js";
@@ -54,6 +55,7 @@ export async function start() {
         postgresVersion: dependencies.postgresVersion,
         health: async (signal) =>
             ready() && (await webHealthy(config.nextOrigin, signal)),
+        reportIssue: createProIssueReporter(),
         snapshot: (operation, signal, context) =>
             snapshot(operation, signal, context),
         report: (event) =>

@@ -30,6 +30,10 @@ const migrations = [
         import.meta.url,
     ),
     new URL("../drizzle/bootstrap/0012-pro-market-data.sql", import.meta.url),
+    new URL(
+        "../drizzle/bootstrap/0013-pro-issue-notifications.sql",
+        import.meta.url,
+    ),
 ];
 
 // Each companion is part of its migration's immutable checksum. Keep the

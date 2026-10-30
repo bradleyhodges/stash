@@ -1711,7 +1711,7 @@ export const notification_deliveryInStash = stash.table.withRLS(
         ),
         check(
             "notification_delivery_event_check",
-            sql`(event = ANY (ARRAY['monthly_digest'::text, 'bill_due'::text, 'large_purchase'::text, 'rent_overdue'::text, 'test'::text]))`,
+            sql`(event = ANY (ARRAY['monthly_digest'::text, 'bill_due'::text, 'large_purchase'::text, 'rent_overdue'::text, 'test'::text, 'pro_issue'::text]))`,
         ),
         check(
             "notification_delivery_id_ulid",

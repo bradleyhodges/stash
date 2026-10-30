@@ -9,6 +9,7 @@ export const payloadSchema = z.object({
     body: z.string().max(500),
     path: z.enum([
         "/settings/notifications",
+        "/settings/application#pro",
         "/transactions",
         "/bills",
         "/budget",

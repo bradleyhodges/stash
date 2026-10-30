@@ -49,6 +49,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0010-pro-product-key-secret.sql",
                 "0011-logo-contributions.sql",
                 "0012-pro-market-data.sql",
+                "0013-pro-issue-notifications.sql",
             ],
         );
         assert.deepEqual(

@@ -269,7 +269,12 @@ async function scheduleOne(signal: AbortSignal, now: Date) {
         throw error;
     }
 }
-async function deliverOne(signal: AbortSignal, now: Date) {
+/** Deliver one durable claim; injected transport is reserved for isolated tests. */
+export const deliverOne = async (
+    signal: AbortSignal,
+    now: Date,
+    transport: typeof deliver = deliver,
+) => {
     signal.throwIfAborted();
     const db = getDatabase();
     const row = await claimDelivery();
@@ -280,6 +285,15 @@ async function deliverOne(signal: AbortSignal, now: Date) {
         const prefs = await preference(row.user, signal);
         const channel = z.enum(channels).parse(row.channel);
         if (
+            row.event === "pro_issue" &&
+            !(await queryOne<{ id: string }>(
+                db,
+                sql`select u.id from stash."user" u join stash.user_role r on r."user"=u.id where u.id=${row.user} and r.role='admin'`,
+                signal,
+            ))
+        ) {
+            result = { status: "cancelled", code: "administrator_required" };
+        } else if (
             !enabled(app.config, channel, row.event as EventType | "test") ||
             (row.event !== "test" &&
                 !prefs.config[channel].includes(row.event as EventType))
@@ -344,7 +358,7 @@ async function deliverOne(signal: AbortSignal, now: Date) {
                     ? unseal(device.subscription, `push:${row.user}`)
                     : "";
             }
-            result = await deliver(
+            result = await transport(
                 {
                     id: row.id,
                     channel,
@@ -363,13 +377,19 @@ async function deliverOne(signal: AbortSignal, now: Date) {
     } catch {
         result = signal.aborted
             ? { status: "pending", code: "delivery_deferred", retrySeconds: 60 }
-            : row.event === "rent_overdue"
+            : row.event === "pro_issue"
               ? {
                     status: "pending",
-                    code: "rent_status_unavailable",
+                    code: "pro_notification_deferred",
                     retrySeconds: 300,
                 }
-              : { status: "failed", code: "delivery_configuration_invalid" };
+              : row.event === "rent_overdue"
+                ? {
+                      status: "pending",
+                      code: "rent_status_unavailable",
+                      retrySeconds: 300,
+                  }
+                : { status: "failed", code: "delivery_configuration_invalid" };
     }
     if (!row.lease_token) throw new Error("notification_lease_missing");
     await finishDelivery({
@@ -395,7 +415,7 @@ async function deliverOne(signal: AbortSignal, now: Date) {
     }
 
     return result.status;
-}
+};
 /** Bounded work, durable claims and provider acceptance logs; ordinary page loads never send. */
 export async function runNotifications(signal: AbortSignal, now = new Date()) {
     const db = getDatabase();
