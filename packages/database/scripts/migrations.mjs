@@ -55,8 +55,50 @@ const companions = new Map([
     ],
 ]);
 
-/** Serialize deployment migrations and roll back the entire change on failure. */
-export async function migrateDatabase(client) {
+/** Read installed sources once, preserving the historical companion checksum format. */
+const migrationSources = async () =>
+    Promise.all(
+        migrations.map(async (url) => {
+            const name = url.pathname.split("/").at(-1);
+            const source = (await readFile(url, "utf8")).replace(/\r\n/g, "\n");
+            const companion = companions.get(name);
+            const checksumSource = companion
+                ? `${source}\n${(await readFile(companion.source, "utf8")).replace(/\r\n/g, "\n")}`
+                : source;
+            return {
+                name,
+                source,
+                companion,
+                sha256: createHash("sha256")
+                    .update(checksumSource)
+                    .digest("hex"),
+                windowsHash: createHash("sha256")
+                    .update(checksumSource.replace(/\n/g, "\r\n"))
+                    .digest("hex"),
+            };
+        }),
+    );
+
+/** Trusted ordered checksums for validating backups; never derived from restored SQL. */
+export const migrationManifest = async () =>
+    (await migrationSources()).map(({ name, sha256 }) => ({ name, sha256 }));
+
+/**
+ * Serialize migrations and roll back the entire change on failure.
+ * Recovery may build a fresh trusted schema through an exact installed migration;
+ * ordinary startup always applies the complete manifest and never downgrades.
+ * @param {import("pg").Client} client
+ * @param {{ through?: string }} options
+ */
+export const migrateDatabase = async (client, options = {}) => {
+    const sources = await migrationSources();
+    const through = options.through;
+    const end =
+        through === undefined
+            ? sources.length - 1
+            : sources.findIndex(({ name }) => name === through);
+    if (end < 0) throw new Error("Unknown migration target");
+    const selected = sources.slice(0, end + 1);
     await client.query("BEGIN");
     try {
         await client.query("SET LOCAL lock_timeout = '10s'");
@@ -81,25 +123,27 @@ export async function migrateDatabase(client) {
             name text PRIMARY KEY, sha256 text NOT NULL,
             applied_at timestamptz NOT NULL DEFAULT now()
         )`);
-        for (const url of migrations) {
-            const name = url.pathname.split("/").at(-1);
-            const source = (await readFile(url, "utf8")).replace(/\r\n/g, "\n");
-            const companion = companions.get(name);
-            const checksumSource = companion
-                ? `${source}\n${(await readFile(companion.source, "utf8")).replace(/\r\n/g, "\n")}`
-                : source;
-            const hash = createHash("sha256")
-                .update(checksumSource)
-                .digest("hex");
+        if (through !== undefined) {
+            const newer = await client.query(
+                "SELECT 1 FROM stash.schema_migration WHERE NOT (name = ANY($1::text[])) LIMIT 1",
+                [selected.map(({ name }) => name)],
+            );
+            if (newer.rowCount)
+                throw new Error("Database is beyond the requested migration");
+        }
+        for (const {
+            name,
+            source,
+            companion,
+            sha256: hash,
+            windowsHash,
+        } of selected) {
             const applied = await client.query(
                 "SELECT sha256 FROM stash.schema_migration WHERE name=$1",
                 [name],
             );
             if (applied.rows.length) {
                 // Windows checkouts may have recorded CRLF before canonical hashing.
-                const windowsHash = createHash("sha256")
-                    .update(checksumSource.replace(/\n/g, "\r\n"))
-                    .digest("hex");
                 if (![hash, windowsHash].includes(applied.rows[0].sha256))
                     throw new Error(`Migration checksum changed: ${name}`);
                 if (applied.rows[0].sha256 !== hash)
@@ -121,4 +165,4 @@ export async function migrateDatabase(client) {
         await client.query("ROLLBACK");
         throw error;
     }
-}
+};

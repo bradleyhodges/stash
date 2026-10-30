@@ -6,12 +6,62 @@ import { test } from "node:test";
 import pg from "pg";
 
 import { migrateInstanceConfig } from "../scripts/instance-config-migration.mjs";
-import { migrateDatabase } from "../scripts/migrations.mjs";
+import { migrateDatabase, migrationManifest } from "../scripts/migrations.mjs";
 
 // Test-only keys, never read from or written into the configured user database.
 process.env.STASH_ENCRYPTION_KEY = randomBytes(32).toString("hex");
 process.env.STASH_INTEGRATION_ENCRYPTION_KEY =
     randomBytes(32).toString("base64");
+
+test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
+    const manifest = await migrationManifest();
+    assert.equal(manifest.length, 13);
+    assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
+    assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
+    await isolatedDatabase(async (database) => {
+        await assert.rejects(
+            migrateDatabase(database, { through: "unknown.sql" }),
+            /Unknown migration/,
+        );
+        assert.equal(
+            (await database.query("SELECT to_regnamespace('stash') AS schema"))
+                .rows[0].schema,
+            null,
+        );
+        await migrateDatabase(database, { through: manifest[9].name });
+        const applied = (
+            await database.query(
+                "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+            )
+        ).rows;
+        assert.deepEqual(applied, manifest.slice(0, 10));
+        const column = await database.query(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema='stash' AND table_name='instance_config' AND column_name='is_logo_contribution_enabled'",
+        );
+        assert.equal(column.rowCount, 0);
+        await database.query(
+            'INSERT INTO stash."user"(id,email,username) VALUES ($1,$2,$3)',
+            ["prefix-owner", "prefix@example.invalid", "prefix-owner"],
+        );
+        await migrateDatabase(database);
+        assert.deepEqual(
+            (
+                await database.query(
+                    "SELECT name,sha256 FROM stash.schema_migration ORDER BY name",
+                )
+            ).rows,
+            manifest,
+        );
+        assert.equal(
+            (await database.query('SELECT id FROM stash."user"')).rows[0].id,
+            "prefix-owner",
+        );
+        await assert.rejects(
+            migrateDatabase(database, { through: manifest[9].name }),
+            /beyond the requested migration/,
+        );
+    });
+});
 
 test("fresh bootstrap, imported function repair, idempotency, and runtime grants", async () => {
     assert.ok(
