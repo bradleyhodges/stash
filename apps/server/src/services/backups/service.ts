@@ -12,6 +12,7 @@ import {
     unlink,
 } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
+import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import {
     type BackupManifest,
@@ -71,6 +72,8 @@ export interface BackupServiceOptions {
         signal: AbortSignal,
     ) => Promise<void>;
     clock?: () => number;
+    /** Internal stricter ceiling for final archive bytes; never raises the supported restore limit. */
+    maxArchiveBytes?: number;
     /** Environment-managed values remain authoritative, including false. */
     overrides?: Partial<Pick<BackupSettings, "encryption" | "remote">>;
 }
@@ -130,6 +133,14 @@ export function createBackupService(options: BackupServiceOptions) {
         if (!isAbsolute(path)) throw new Error("Backup paths must be absolute");
     }
     const clock = options.clock ?? Date.now;
+    const maxArchiveBytes =
+        options.maxArchiveBytes ?? MAX_RECOVERY_UPLOAD_BYTES;
+    if (
+        !Number.isSafeInteger(maxArchiveBytes) ||
+        maxArchiveBytes < 1 ||
+        maxArchiveBytes > MAX_RECOVERY_UPLOAD_BYTES
+    )
+        throw new Error("Invalid backup archive limit");
     const overrides = settingsPatchSchema.parse(options.overrides ?? {});
     const archives = join(options.directory, "archives"),
         work = join(options.directory, "work");
@@ -406,12 +417,18 @@ export function createBackupService(options: BackupServiceOptions) {
                                 } else await rename(archive, payload);
                                 await unlink(dump);
                                 await unlink(instanceMetadata);
+                                // Count the complete encrypted envelope before publishing, uploading or rotating good backups.
+                                const size = (await stat(payload)).size;
+                                if (size > maxArchiveBytes)
+                                    throw new Error(
+                                        "Backup exceeds the supported restore archive limit",
+                                    );
                                 backup = backupSchema.parse({
                                     version: 1,
                                     id,
                                     createdAt,
                                     sequence,
-                                    size: (await stat(payload)).size,
+                                    size,
                                     sha256: await hashFile(payload, locked),
                                     encryption: recovery
                                         ? "aes-256-gcm"

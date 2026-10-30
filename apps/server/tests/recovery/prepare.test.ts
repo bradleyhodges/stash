@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
 import { test } from "node:test";
+import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import { createArchive } from "../../src/services/backups/archive.js";
 import { encryptArchive } from "../../src/services/backups/archive-crypto.js";
@@ -129,6 +130,13 @@ test("bad keys, metadata, size limits and native validation failures leave no re
             prepareRecovery({ ...base, workDirectory: root }),
             /workspace/,
         );
+    await assert.rejects(
+        prepareRecovery({
+            ...base,
+            maxArchiveBytes: MAX_RECOVERY_UPLOAD_BYTES + 1,
+        }),
+        /limits/,
+    );
 });
 
 test("late cancellation after dump validation removes sensitive staging and preserves caller input", async (t) => {

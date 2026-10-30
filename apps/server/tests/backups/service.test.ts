@@ -11,6 +11,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import { createBackupService } from "../../src/services/backups/service.js";
 
@@ -125,6 +126,112 @@ test("failed new backups preserve the previous complete archives", async (t) => 
         [good.backup.id],
     );
     assert.deepEqual(await readdir(join(f.directory, "work")), []);
+});
+
+test("final archive limits include encryption overhead and preserve previous backups before upload or retention", async (t) => {
+    // Tar timestamps and the manifest are stable so exact byte boundaries use real archive output.
+    const now = Date.parse("2026-10-28T10:00:00Z");
+    t.mock.timers.enable({ apis: ["Date"], now });
+    for (const encryption of [false, true])
+        await t.test(encryption ? "encrypted" : "plaintext", async (child) => {
+            const f = await fixture(child);
+            const uploads: string[] = [];
+            const options = {
+                ...f.options,
+                clock: () => now,
+                upload: async (backup: { id: string }) => {
+                    uploads.push(backup.id);
+                },
+            };
+            const baseline = createBackupService(options);
+            child.after(() => baseline.close());
+            await baseline.updateSettings(1, {
+                encryption: false,
+                remote: true,
+            });
+            for (let count = 0; count < 5; count++) await baseline.create();
+            const previous = await baseline.list();
+            const plaintextBytes = previous[0].size;
+            const previousBytes = await Promise.all(
+                previous.map((backup) =>
+                    readFile(
+                        join(
+                            f.directory,
+                            "archives",
+                            backup.id,
+                            "archive.stash",
+                        ),
+                    ),
+                ),
+            );
+            if (encryption) {
+                await baseline.recoveryKey();
+                await baseline.updateSettings(2, { encryption: true });
+            }
+            // Format1 adds an 8-byte magic, 12-byte nonce and 16-byte authentication tag.
+            const finalBytes = plaintextBytes + (encryption ? 36 : 0);
+            const rejectedLimits = encryption
+                ? [plaintextBytes, finalBytes - 1]
+                : [finalBytes - 1];
+            for (const maxArchiveBytes of rejectedLimits) {
+                const limited = createBackupService({
+                    ...options,
+                    maxArchiveBytes,
+                });
+                child.after(() => limited.close());
+                await assert.rejects(limited.create(), /restore.*limit/i);
+                assert.deepEqual(await limited.list(), previous);
+                assert.deepEqual(await readdir(join(f.directory, "work")), []);
+                assert.equal(uploads.length, 5);
+                for (const [index, backup] of previous.entries())
+                    assert.deepEqual(
+                        await readFile(
+                            join(
+                                f.directory,
+                                "archives",
+                                backup.id,
+                                "archive.stash",
+                            ),
+                        ),
+                        previousBytes[index],
+                    );
+            }
+            const exact = createBackupService({
+                ...options,
+                maxArchiveBytes: finalBytes,
+            });
+            child.after(() => exact.close());
+            const accepted = await exact.create();
+            assert.equal(accepted.backup.size, finalBytes);
+            assert.equal(accepted.remote, "uploaded");
+            assert.equal(uploads.length, 6);
+            const retained = await exact.list();
+            assert.equal(retained.length, 5);
+            assert.equal(retained[0].id, accepted.backup.id);
+            assert.deepEqual(await readdir(join(f.directory, "work")), []);
+        });
+});
+
+test("internal archive limits may lower but never bypass the supported recovery maximum", async (t) => {
+    const f = await fixture(t);
+    for (const maxArchiveBytes of [
+        0,
+        -1,
+        1.5,
+        NaN,
+        Infinity,
+        MAX_RECOVERY_UPLOAD_BYTES + 1,
+    ])
+        assert.throws(
+            () => createBackupService({ ...f.options, maxArchiveBytes }),
+            /archive limit/i,
+        );
+    const maximum = createBackupService({
+        ...f.options,
+        maxArchiveBytes: MAX_RECOVERY_UPLOAD_BYTES,
+    });
+    t.after(() => maximum.close());
+    assert.equal((await maximum.settings()).encryption, true);
 });
 
 test("cross-instance writer locks prevent overlapping backups and settings changes", async (t) => {

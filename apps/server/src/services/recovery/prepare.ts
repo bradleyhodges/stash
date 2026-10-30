@@ -4,6 +4,7 @@ import { lstat, mkdtemp, open, rm, statfs, unlink } from "node:fs/promises";
 import { isAbsolute, join, parse, resolve } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { MAX_RECOVERY_UPLOAD_BYTES } from "@repo/setup/recovery";
 
 import { extractArchive } from "../backups/archive.js";
 import { decryptArchive } from "../backups/archive-crypto.js";
@@ -14,7 +15,6 @@ import {
 import { privateDirectory, readPrivateJson } from "../backups/private-files.js";
 
 const reserveBytes = 64 * 1024 ** 2;
-const archiveLimit = 16 * 1024 ** 3;
 const expandedLimit = 128 * 1024 ** 3;
 
 /** Authentication failure does not reveal whether the key or encrypted bytes were incorrect. */
@@ -55,12 +55,13 @@ async function freeBytes(path: string): Promise<number> {
 export async function prepareRecovery(options: Options) {
     const { signal } = options;
     const workDirectory = resolve(options.workDirectory);
-    const maxArchive = options.maxArchiveBytes ?? archiveLimit;
+    const maxArchive = options.maxArchiveBytes ?? MAX_RECOVERY_UPLOAD_BYTES;
     const maxExpanded = options.maxExpandedBytes ?? expandedLimit;
     if (
         !isAbsolute(options.source) ||
         !isAbsolute(options.workDirectory) ||
         workDirectory === parse(workDirectory).root ||
+        maxArchive > MAX_RECOVERY_UPLOAD_BYTES ||
         ![maxArchive, maxExpanded].every(
             (limit) =>
                 Number.isSafeInteger(limit) && limit > 0 && limit <= 1024 ** 4,
