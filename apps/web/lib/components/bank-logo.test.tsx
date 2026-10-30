@@ -116,11 +116,12 @@ describe("BankLogo", () => {
         await renderLogo(false);
 
         expect(image().getAttribute("src")).toBe(
-            "https://assets.bank.example.com.au/logo.png",
+            "/_core/logos?domain=example.com.au",
         );
         await failCurrentImage();
+
         expect(image().getAttribute("src")).toBe(
-            "/_core/logos?domain=example.com.au",
+            "https://assets.bank.example.com.au/logo.png",
         );
         await failCurrentImage();
         expect(image().getAttribute("src")).toBe(

@@ -4,12 +4,12 @@ import { merchantDomain } from "@repo/database/merchants/identity";
 import { cn } from "@repo/design-system/lib/utils";
 import { IconBuildingStore } from "@tabler/icons-react";
 import Image from "next/image";
-import { type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 
 import { useInstanceIdentity } from "@/app/context/instance-config";
 
 /** Cached artwork takes priority; website icons fill gaps without downloading arbitrary URLs server-side. */
-export function BusinessLogo({
+export const BusinessLogo = ({
     sources = [],
     domain,
     className,
@@ -23,14 +23,27 @@ export function BusinessLogo({
     containerClassName?: string;
     iconClassName?: string;
     fallback?: ReactNode;
-}) {
+}): ReactElement => {
     const host = merchantDomain(domain);
     const { brandfetchClientId: client } = useInstanceIdentity();
+    const supplied = sources.filter((source): source is string =>
+        Boolean(source),
+    );
+    const local = supplied.filter(
+        (source) =>
+            !source.startsWith("https://") &&
+            !source.startsWith("http://") &&
+            !source.startsWith("//"),
+    );
+    const remote = supplied.filter((source) => !local.includes(source));
+
+    // Keep private and bundled artwork first, then check the shared cache before any external image.
     const candidates = [
         ...new Set(
             [
-                ...sources,
+                ...local,
                 host ? `/_core/logos?domain=${encodeURIComponent(host)}` : null,
+                ...remote,
                 host && client
                     ? `https://cdn.brandfetch.io/domain/${encodeURIComponent(host)}/w/80/h/80/fallback/404/type/icon?c=${encodeURIComponent(client)}`
                     : null,
@@ -61,15 +74,16 @@ export function BusinessLogo({
             />
         </span>
     );
-}
+};
 
-function BusinessImage({
+/** Advance only the failed candidate; the glyph remains visible until a replacement loads. */
+const BusinessImage = ({
     candidates,
     className,
 }: {
     candidates: string[];
     className?: string;
-}) {
+}): ReactElement | null => {
     const [index, setIndex] = useState(0);
     const [loaded, setLoaded] = useState<string | null>(null);
     const src = candidates[index];
@@ -98,4 +112,4 @@ function BusinessImage({
             }
         />
     );
-}
+};

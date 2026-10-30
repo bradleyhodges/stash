@@ -28,8 +28,27 @@ export interface LogoContribution {
     /** Recognized brand only, never a transaction descriptor. This value never leaves the process. */
     brand?: string | null;
 }
+export interface LogoService {
+    lookup(domain: string, signal: AbortSignal): Promise<Logo | null>;
+    contribute(input: LogoContribution, signal: AbortSignal): Promise<boolean>;
+    merchant(
+        identity: { domain: string | null; brand: string },
+        signal: AbortSignal,
+    ): Promise<Logo | null>;
+    website(domain: string, signal: AbortSignal): Promise<Logo | null>;
+    status(): { lastIssue: LogoIssue | null; lastIssueAt: string | null };
+    close(): Promise<void>;
+}
+
+interface SharedOperation {
+    promise: Promise<unknown>;
+    controller: AbortController;
+    subscribers: number;
+    settled: boolean;
+}
+
 /** Same v1 normalization and domain separator as the verified worker contract. */
-export function merchantNameHash(name: string): string | null {
+export const merchantNameHash = (name: string): string | null => {
     const normalized = name
         .normalize("NFKC")
         .trim()
@@ -41,9 +60,10 @@ export function merchantNameHash(name: string): string | null {
               .update(`stash-merchant-name:v1\0${normalized}`)
               .digest("hex")
         : null;
-}
+};
+
 /** Hostnames only. The worker additionally checks the current ICANN suffix list. */
-export function logoDomain(value: string): string | null {
+export const logoDomain = (value: string): string | null => {
     const domain = value.toLowerCase();
 
     return domain.length <= 253 &&
@@ -54,8 +74,13 @@ export function logoDomain(value: string): string | null {
         !/\.(local|internal|localhost|test|invalid|example|onion)$/.test(domain)
         ? domain
         : null;
-}
-async function readBounded(response: Response, limit: number): Promise<Buffer> {
+};
+
+/** Reject oversized bodies before allocation, and release the reader on every exit. */
+const readBounded = async (
+    response: Response,
+    limit: number,
+): Promise<Buffer> => {
     if (Number(response.headers.get("content-length")) > limit) {
         await response.body?.cancel();
         throw new Error("invalid_response");
@@ -78,44 +103,87 @@ async function readBounded(response: Response, limit: number): Promise<Buffer> {
         await reader.cancel().catch(() => {});
         reader.releaseLock();
     }
-}
-function retryDelay(response: Response): number {
+};
+
+/** Treat malformed retry headers conservatively and cap remote backoff at fifteen minutes. */
+const retryDelay = (response: Response): number => {
     const value = response.headers.get("retry-after") ?? "";
 
     return /^\d{1,6}$/.test(value)
         ? Math.max(60_000, Math.min(900_000, Number(value) * 1000))
         : 60_000;
-}
-function remember<T>(map: Map<string, T>, key: string, value: T) {
+};
+
+/** Bound both image retention and retry bookkeeping when callers supply many domains. */
+const remember = <T>(map: Map<string, T>, key: string, value: T): void => {
     map.delete(key);
     map.set(key, value);
     while (map.size > 256) map.delete(map.keys().next().value ?? "");
-}
+};
+
+/** Detach cancelled callers without cancelling a shared request that still has readers. */
+const join = <T>(
+    entry: SharedOperation,
+    signal: AbortSignal,
+    fallback: T,
+): Promise<T> => {
+    if (signal.aborted) return Promise.resolve(fallback);
+    entry.subscribers++;
+
+    return new Promise<T>((resolve, reject) => {
+        let finished = false;
+        const release = (): boolean => {
+            if (finished) return false;
+            finished = true;
+            signal.removeEventListener("abort", abort);
+            entry.subscribers--;
+            if (!entry.subscribers && !entry.settled) entry.controller.abort();
+            return true;
+        };
+        const abort = () => {
+            if (release()) resolve(fallback);
+        };
+
+        signal.addEventListener("abort", abort, { once: true });
+        entry.promise.then(
+            (value) => {
+                if (release()) resolve(value as T);
+            },
+            (error) => {
+                if (release()) reject(error);
+            },
+        );
+    });
+};
 
 /** Server-side optional shared artwork. Only fixed service origins receive domain/hash hints. */
-export function createLogoService(options: LogoServiceOptions) {
+export const createLogoService = (options: LogoServiceOptions): LogoService => {
     const clock = options.clock ?? Date.now;
     const shutdown = new AbortController();
-    const pending = new Map<string, Promise<unknown>>();
+    const pending = new Map<string, SharedOperation>();
     const cache = new Map<string, { logo: Logo; expires: number }>();
     const attempts = new Map<string, number>();
     let lastIssue: LogoIssue | null = null;
     let lastIssueAt: string | null = null;
+    let lastReportedAt = -Infinity;
     let minute = -1,
         day = -1,
         reads = 0,
         contributions = 0,
         dailyContributions = 0;
-    const report = (code: LogoIssue) => {
+    /** Retain safe diagnostics and throttle repeated outage messages without including identities. */
+    const report = (code: LogoIssue): void => {
         const previous = lastIssue;
         lastIssue = code;
-        const previousAt = lastIssueAt ? Date.parse(lastIssueAt) : -Infinity;
         lastIssueAt = new Date(clock()).toISOString();
         // Repeated missing services must be visible without flooding the log with identities.
-        if (previous !== code || clock() - previousAt >= 60_000)
+        if (previous !== code || clock() - lastReportedAt >= 60_000) {
+            lastReportedAt = clock();
             options.report?.(code);
+        }
     };
-    function admitted(write: boolean) {
+    /** Reserve bounded process-wide provider capacity before any network call. */
+    const admitted = (write: boolean): boolean => {
         const currentMinute = Math.floor(clock() / 60_000);
         const currentDay = Math.floor(clock() / 86400_000);
         if (minute !== currentMinute) {
@@ -147,8 +215,10 @@ export function createLogoService(options: LogoServiceOptions) {
         } else reads++;
 
         return true;
-    }
-    async function enabled(signal: AbortSignal) {
+    };
+
+    /** Fail closed when settings cannot be read, including during startup and shutdown. */
+    const enabled = async (signal: AbortSignal): Promise<boolean> => {
         if (shutdown.signal.aborted || signal.aborted) return false;
         try {
             return await options.enabled();
@@ -157,25 +227,41 @@ export function createLogoService(options: LogoServiceOptions) {
 
             return false;
         }
-    }
-    function run<T>(
+    };
+
+    /** Share one deadline-bound request while retaining cancellation ownership for each caller. */
+    const run = <T>(
         key: string,
         signal: AbortSignal,
         write: boolean,
         operation: (signal: AbortSignal) => Promise<T>,
         fallback: T,
-    ): Promise<T> {
+    ): Promise<T> => {
+        if (shutdown.signal.aborted || signal.aborted)
+            return Promise.resolve(fallback);
         const existing = pending.get(key);
-        if (existing) return existing as Promise<T>;
+        if (existing) return join(existing, signal, fallback);
         if (!admitted(write)) return Promise.resolve(fallback);
+        const controller = new AbortController();
         const combined = AbortSignal.any([
-            signal,
+            controller.signal,
             shutdown.signal,
             AbortSignal.timeout(options.timeoutMs ?? 4000),
         ]);
-        const work = operation(combined)
+        // Register the entry before invoking the adapter, so same-tick callers share it.
+        const entry: SharedOperation = {
+            controller,
+            subscribers: 0,
+            settled: false,
+            promise: Promise.resolve(fallback),
+        };
+        entry.promise = Promise.resolve()
+            .then(() => {
+                combined.throwIfAborted();
+                return operation(combined);
+            })
             .catch((error: unknown) => {
-                if (!shutdown.signal.aborted && !signal.aborted)
+                if (!shutdown.signal.aborted && !controller.signal.aborted)
                     report(
                         error instanceof Error &&
                             error.message === "invalid_response"
@@ -185,15 +271,20 @@ export function createLogoService(options: LogoServiceOptions) {
 
                 return fallback;
             })
-            .finally(() => pending.delete(key));
-        pending.set(key, work);
+            .finally(() => {
+                entry.settled = true;
+                pending.delete(key);
+            });
+        pending.set(key, entry);
 
-        return work;
-    }
-    async function lookupKey(
+        return join(entry, signal, fallback);
+    };
+
+    /** Validate cached bytes and HTTP freshness before they can enter private local storage. */
+    const lookupKey = async (
         selector: { domain: string } | { merchantHash: string },
         signal: AbortSignal,
-    ): Promise<Logo | null> {
+    ): Promise<Logo | null> => {
         if (!(await enabled(signal))) return null;
         const key = new URLSearchParams(selector).toString();
         const hit = cache.get(key);
@@ -201,13 +292,13 @@ export function createLogoService(options: LogoServiceOptions) {
             return {
                 ...hit.logo,
                 cacheSeconds: Math.max(
-                    1,
+                    0,
                     Math.floor((hit.expires - clock()) / 1000),
                 ),
             };
         cache.delete(key);
         const existing = pending.get(`read:${key}`);
-        if (existing) return existing as Promise<Logo | null>;
+        if (existing) return join<Logo | null>(existing, signal, null);
         if ((attempts.get(`read:${key}`) ?? 0) > clock()) return null;
 
         return run(
@@ -215,6 +306,7 @@ export function createLogoService(options: LogoServiceOptions) {
             signal,
             false,
             async (requestSignal) => {
+                const started = clock();
                 remember(attempts, `read:${key}`, clock() + 60_000);
                 const response = await options.fetch(
                     `https://brandimage.usestash.net/v1/logo?${key}`,
@@ -252,10 +344,21 @@ export function createLogoService(options: LogoServiceOptions) {
                 const maxAge = /(?:^|,)\s*max-age=(\d+)(?:,|$)/i.exec(
                     cacheControl,
                 );
+                const age = response.headers.get("age") ?? "0";
+                const remaining = /^\d+$/.test(age)
+                    ? Math.max(
+                          0,
+                          Math.floor(
+                              Math.min(300, Number(maxAge?.[1] ?? 0)) -
+                                  Number(age) -
+                                  (clock() - started) / 1000,
+                          ),
+                      )
+                    : 0;
                 const ttl =
                     "domain" in selector &&
                     !/no-store|no-cache|private/i.test(cacheControl)
-                        ? Math.min(300, Number(maxAge?.[1] ?? 0)) * 1000
+                        ? remaining * 1000
                         : 0;
                 const logo: Logo = {
                     bytes,
@@ -271,16 +374,23 @@ export function createLogoService(options: LogoServiceOptions) {
             },
             null,
         );
-    }
-    async function lookup(input: string, signal: AbortSignal) {
+    };
+
+    /** Prefer a canonical website domain and reject URLs or private hosts before dispatch. */
+    const lookup = async (
+        input: string,
+        signal: AbortSignal,
+    ): Promise<Logo | null> => {
         const domain = logoDomain(input);
 
         return domain ? lookupKey({ domain }, signal) : null;
-    }
-    async function contribute(
+    };
+
+    /** Publish identity hints only after the opt-in and confirmed non-Pro policy both pass. */
+    const contribute = async (
         input: LogoContribution,
         signal: AbortSignal,
-    ): Promise<boolean> {
+    ): Promise<boolean> => {
         const domain = logoDomain(input.domain);
         if (!domain || !(await enabled(signal))) return false;
         try {
@@ -296,7 +406,7 @@ export function createLogoService(options: LogoServiceOptions) {
                 : null;
         const key = `write:${input.provider}:${domain}:${merchantHash ?? ""}`;
         const existing = pending.get(key);
-        if (existing) return existing as Promise<boolean>;
+        if (existing) return join(existing, signal, false);
         if ((attempts.get(key) ?? 0) > clock()) return false;
 
         return run(
@@ -365,22 +475,27 @@ export function createLogoService(options: LogoServiceOptions) {
             },
             false,
         );
-    }
+    };
 
     return {
         lookup,
         contribute,
-        async merchant(
+        /** Hash only a recognized stored brand; worker aliases are deliberately never cached. */
+        merchant: async (
             identity: { domain: string | null; brand: string },
             signal: AbortSignal,
-        ) {
+        ): Promise<Logo | null> => {
             const domain = identity.domain ? logoDomain(identity.domain) : null;
             if (domain) return lookup(domain, signal);
             const merchantHash = merchantNameHash(identity.brand);
 
             return merchantHash ? lookupKey({ merchantHash }, signal) : null;
         },
-        async website(domain: string, signal: AbortSignal) {
+        /** The worker, rather than the browser, fetches and verifies new provider artwork. */
+        website: async (
+            domain: string,
+            signal: AbortSignal,
+        ): Promise<Logo | null> => {
             const cached = await lookup(domain, signal);
             if (cached) return cached;
 
@@ -389,11 +504,14 @@ export function createLogoService(options: LogoServiceOptions) {
                 : null;
         },
         status: () => ({ lastIssue, lastIssueAt }),
-        async close() {
+        /** Stop new dispatch and drain all bounded requests before the shared network closes. */
+        close: async (): Promise<void> => {
             shutdown.abort();
-            await Promise.allSettled([...pending.values()]);
+            await Promise.allSettled(
+                [...pending.values()].map((entry) => entry.promise),
+            );
             cache.clear();
             attempts.clear();
         },
     };
-}
+};

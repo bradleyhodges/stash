@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 
 import {
@@ -144,13 +146,76 @@ test("lookup is deduplicated, bounded by remote cache age and never serves expir
     now = 59_999;
     assert.equal(
         (await service.lookup("example.com", signal()))?.cacheSeconds,
-        1,
+        0,
     );
     assert.equal(calls.length, 1);
     now = 60_001;
     await service.lookup("example.com", signal());
     assert.equal(calls.length, 2);
     await service.close();
+});
+
+test("CDN Age and transfer time shorten cache lifetime instead of restarting it", async () => {
+    let now = 0;
+    const { service } = fixture({
+        clock: () => now,
+        fetch: async () => {
+            now += 2000;
+            const response = raster();
+            response.headers.set("age", "50");
+            return response;
+        },
+    });
+    assert.equal(
+        (await service.lookup("example.com", signal()))?.cacheSeconds,
+        8,
+    );
+    await service.close();
+});
+
+test("cancelling one deduplicated caller preserves another caller's request", async () => {
+    let finish: (() => void) | undefined;
+    let networkSignal: AbortSignal | null | undefined;
+    const { service } = fixture({
+        fetch: async (_url, init) => {
+            networkSignal = init?.signal;
+            await new Promise<void>((resolve) => {
+                finish = resolve;
+            });
+            return raster();
+        },
+    });
+    const first = new AbortController();
+    const a = service.lookup("example.com", first.signal);
+    const b = service.lookup("example.com", signal());
+    await new Promise((resolve) => setImmediate(resolve));
+    first.abort();
+    assert.equal(networkSignal?.aborted, false);
+    finish?.();
+    assert.equal(await a, null);
+    assert.ok(await b);
+    await service.close();
+});
+
+test("shutdown during a licensing read cannot start a later contribution", async () => {
+    let release: (() => void) | undefined;
+    const { service, calls } = fixture({
+        isPro: async () => {
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+            return false;
+        },
+    });
+    const contribution = service.contribute(
+        { domain: "example.com", provider: "iconhorse" },
+        signal(),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    await service.close();
+    release?.();
+    assert.equal(await contribution, false);
+    assert.equal(calls.length, 0);
 });
 test("contribution budgets bound expensive work across distinct domains", async () => {
     let count = 0;
@@ -247,6 +312,37 @@ test("timeout and shutdown cancel network work and expose only fixed issue codes
     await service.close();
     assert.equal(await pending, null);
     assert.equal(JSON.stringify(issues).includes("secret"), false);
+});
+
+test("a real streaming provider response is cancelled at the image deadline", async (t) => {
+    let closed: (() => void) | undefined;
+    const disconnected = new Promise<void>((resolve) => {
+        closed = resolve;
+    });
+    const upstream = createServer((_request, response) => {
+        response.writeHead(200, { "content-type": "image/webp", etag });
+        response.write(image.subarray(0, 12));
+        response.once("close", () => closed?.());
+    });
+    await new Promise<void>((resolve) =>
+        upstream.listen(0, "127.0.0.1", resolve),
+    );
+    t.after(
+        () =>
+            new Promise<void>((resolve) => {
+                upstream.closeAllConnections();
+                upstream.close(() => resolve());
+            }),
+    );
+    const url = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const { service, issues } = fixture({
+        timeoutMs: 100,
+        fetch: (_input, init) => fetch(url, init),
+    });
+    t.after(() => service.close());
+    assert.equal(await service.lookup("example.com", signal()), null);
+    await disconnected;
+    assert.deepEqual(issues, ["unavailable"]);
 });
 test("website miss contributes only domain and rechecks the cache after successful ingest", async () => {
     const calls: { url: string; init?: RequestInit }[] = [];

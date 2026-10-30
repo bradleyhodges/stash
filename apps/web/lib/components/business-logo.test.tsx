@@ -76,6 +76,23 @@ it("keeps the cached merchant logo when a linked bill presentation has no logo",
     );
 });
 
+it("checks shared artwork before an external source without forwarding its URL", async () => {
+    await act(async () =>
+        root.render(
+            <BusinessLogo
+                sources={["https://provider.example/private-logo?key=secret"]}
+                domain="example.com"
+            />,
+        ),
+    );
+    expect(new URL(image().src).pathname).toBe("/_core/logos");
+    expect(new URL(image().src).search).toBe("?domain=example.com");
+    await fail();
+    expect(image().src).toBe(
+        "https://provider.example/private-logo?key=secret",
+    );
+});
+
 it("uses the employer's website when salary has no cached employer or merchant artwork", async () => {
     const transaction = {
         merchantId: "merchant_01ARZ3NDEKTSV4RRFFQ69G5FAV",

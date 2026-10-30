@@ -10,7 +10,7 @@ import type {
 import { z } from "zod";
 
 import { ownedMerchantIdentity } from "./merchant.js";
-import { type createLogoService, logoDomain } from "./service.js";
+import { type Logo, type LogoService, logoDomain } from "./service.js";
 
 const query = z.strictObject({
     domain: z
@@ -20,13 +20,13 @@ const query = z.strictObject({
 });
 
 /** Mount behind createSessionBoundary. Browser input never includes merchant names or ingestion credentials. */
-export function logoRoutes(
-    service: Pick<ReturnType<typeof createLogoService>, "website" | "merchant">,
+export const logoRoutes = (
+    service: Pick<LogoService, "website" | "merchant">,
     options: {
         actor(request: FastifyRequest): string;
         merchantIdentity?: typeof ownedMerchantIdentity;
     },
-): FastifyPluginAsync {
+): FastifyPluginAsync => {
     return async (app) => {
         const handler: RouteHandlerMethod = async (request, reply) => {
             reply
@@ -38,6 +38,7 @@ export function logoRoutes(
                 return reply.code(403).send({ error: "Forbidden" });
             const disconnected = new AbortController();
             const abort = () => disconnected.abort();
+            // Cancel external work when the page leaves and give each image a total deadline.
             request.raw.once("aborted", abort);
             reply.raw.once("close", abort);
             try {
@@ -45,8 +46,9 @@ export function logoRoutes(
                     disconnected.signal,
                     AbortSignal.timeout(12_000),
                 ]);
-                let logo;
+                let logo: Logo | null;
                 if (request.routeOptions.url?.endsWith("/merchants/:id")) {
+                    // Resolve identity from an owned merchant; no caller-supplied name can become an alias.
                     const params = z
                         .strictObject({ id: z.string().max(80) })
                         .safeParse(request.params);
@@ -91,4 +93,4 @@ export function logoRoutes(
         app.get("/logos", { handlerTimeout: 15_000 }, handler);
         app.get("/logos/merchants/:id", { handlerTimeout: 15_000 }, handler);
     };
-}
+};

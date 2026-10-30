@@ -48,7 +48,6 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0009-internal-jobs.sql",
                 "0010-pro-product-key-secret.sql",
                 "0011-logo-contributions.sql",
-                "0011-logo-contributions.sql",
                 "0012-pro-market-data.sql",
             ],
         );
