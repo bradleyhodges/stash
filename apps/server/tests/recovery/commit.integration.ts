@@ -9,6 +9,10 @@ import {
     hasRecoveryCommit,
     recordRecoveryCommit,
 } from "../../src/services/recovery/commit.js";
+import {
+    liveRecoveryIdentity,
+    withLiveRecoveryDatabase,
+} from "../../src/services/recovery/live-database.js";
 
 test("recovery evidence commits atomically, survives reconnect and is inaccessible to the runtime role", async () => {
     assert.ok(process.env.DATABASE_URL);
@@ -39,6 +43,32 @@ test("recovery evidence commits atomically, survives reconnect and is inaccessib
         reader = new pg.Client({ connectionString: url.href });
         await reader.connect();
         assert.equal(await hasRecoveryCommit(reader, id), true);
+        const env = {
+            DATABASE_URL: url.href,
+            MIGRATION_DATABASE_URL: url.href,
+        };
+        assert.equal(
+            await withLiveRecoveryDatabase(
+                env,
+                AbortSignal.timeout(5000),
+                (connection) => hasRecoveryCommit(connection, id),
+            ),
+            true,
+        );
+        const other = new URL(url);
+        other.pathname = "/another_database";
+        assert.notEqual(
+            liveRecoveryIdentity(env),
+            liveRecoveryIdentity({ DATABASE_URL: other.href }),
+        );
+        await assert.rejects(
+            withLiveRecoveryDatabase(
+                { ...env, MIGRATION_DATABASE_URL: other.href },
+                AbortSignal.timeout(5000),
+                async () => assert.fail("Mismatched owner must not connect"),
+            ),
+            /same database/,
+        );
         assert.equal(await hasRecoveryCommit(reader, randomUUID()), false);
         await client.query("BEGIN");
         await recordRecoveryCommit(client, id);

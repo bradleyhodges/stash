@@ -36,6 +36,10 @@ const entrySchema = z.strictObject({
 const journalSchema = z.strictObject({
     version: z.literal(1),
     id: operationId,
+    binding: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .nullable(),
     phase: z.enum([
         "preparing",
         "prepared",
@@ -67,6 +71,8 @@ export interface RecoveryFileRoot {
 interface Options {
     journalDirectory: string;
     roots: readonly RecoveryFileRoot[];
+    /** Hash of the caller's database identity, so configuration changes cannot reverse the wrong restore. */
+    binding?: string;
 }
 export interface RecoveryFileTransaction {
     readonly id: string;
@@ -188,7 +194,16 @@ const configuration = (options: Options): Options => {
             )
                 throw new Error("Recovery file roots overlap");
         }
-    return { journalDirectory: resolve(options.journalDirectory), roots };
+    if (
+        options.binding !== undefined &&
+        !/^[a-f0-9]{64}$/.test(options.binding)
+    )
+        throw new Error("Invalid recovery file binding");
+    return {
+        journalDirectory: resolve(options.journalDirectory),
+        roots,
+        binding: options.binding,
+    };
 };
 
 /** Copy only regular archive content, keeping at most one file buffer and checking disk reserve. */
@@ -259,6 +274,8 @@ const validateJournal = async (
     options: Options,
     journal: Journal,
 ): Promise<void> => {
+    if (journal.binding !== (options.binding ?? null))
+        throw new Error("Recovery database configuration changed");
     if (journal.roots.length !== options.roots.length)
         throw new Error("Recovery file roots changed");
     for (const [index, root] of journal.roots.entries()) {
@@ -533,7 +550,13 @@ export const prepareRecoveryFiles = async (
     const path = join(options.journalDirectory, "files.json");
     if ((await readPrivateJson(path)) !== null)
         throw new Error("A recovery file operation already exists");
-    const journal: Journal = { version: 1, id, phase: "preparing", roots: [] };
+    const journal: Journal = {
+        version: 1,
+        id,
+        binding: options.binding ?? null,
+        phase: "preparing",
+        roots: [],
+    };
     for (const root of options.roots) {
         input.signal.throwIfAborted();
         await privateDirectory(root.target);

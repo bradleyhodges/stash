@@ -38,6 +38,8 @@ import { createInstanceServices } from "./services/composition.js";
 import { webHealthy } from "./services/health.js";
 import { logoRoutes } from "./services/logos/routes.js";
 import { createProIssueReporter } from "./services/notifications/pro-issues.js";
+import { reconcileRecoveryFiles } from "./services/recovery/reconcile.js";
+import { createRecoveryBackgroundBarrier } from "./services/recovery/startup-background.js";
 import { serviceRoutes } from "./services/routes.js";
 import { setupRoutes } from "./setup/routes.js";
 import { createSetupService } from "./setup/service.js";
@@ -84,15 +86,18 @@ export async function start() {
         report: (event, jobId) =>
             console.error(JSON.stringify({ level: "warn", event, jobId })),
     });
-    const background = createBackgroundServices(
-        jobs,
-        services.monitor,
-        services.pro,
+    const background = createRecoveryBackgroundBarrier(
+        createBackgroundServices(jobs, services.monitor, services.pro),
     );
     const app = await buildServer({
         config,
         dependencies: {
             ...dependencies,
+            migrate: async (signal) => {
+                await reconcileRecoveryFiles({ signal });
+                background.reconciled(signal);
+                await dependencies.migrate(signal);
+            },
             close: async () => {
                 const { closeConfiguredNetwork } = await import(
                     "@repo/network"
