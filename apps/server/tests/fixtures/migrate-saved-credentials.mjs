@@ -4,7 +4,10 @@ import { pathToFileURL } from "node:url";
 
 import pg from "pg";
 
-import { migrateDatabase } from "../../dist/database/scripts/migrations.mjs";
+import {
+    migrateDatabase,
+    migrationManifest,
+} from "../../dist/database/scripts/migrations.mjs";
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 try {
@@ -46,7 +49,7 @@ try {
                 "SELECT count(*)::int AS count FROM stash.schema_migration",
             )
         ).rows[0].count,
-        10,
+        (await migrationManifest()).length,
     );
     // Reproduce a plaintext product key written by the old classification after 0003 ran.
     await client.query(
