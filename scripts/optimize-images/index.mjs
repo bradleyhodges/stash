@@ -34,7 +34,6 @@ const supportedExtensions = new Set([
     ".avif",
 ]);
 const defaultScopes = [
-    "apps/api/app",
     "apps/www/app",
     "apps/www/public",
     "apps/portal/app",

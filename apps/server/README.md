@@ -17,8 +17,8 @@ The integration test reads `packages/database/.env`, creates a random temporary 
 ## HTTP contract
 
 - `GET /_core/health/live`: process liveness, `{ "status": "ok" }`.
-- `GET /_core/health/ready`: 200 `{ "status": "ready" }` only after PostgreSQL connectivity and migrations succeed, otherwise 503 `{ "status": "unavailable" }`.
-- `GET /_core/setup/status`: `{ "configured": boolean }`, based on whether an admin role exists. Returns 503 until the schema is ready or if the lookup fails.
+- `GET /_core/health/ready`: 200 `{ "status": "ready" }` only after PostgreSQL connectivity and migrations succeed and maintenance is inactive, otherwise 503 `{ "status": "unavailable" }`.
+- `GET /_core/setup/status`: reports whether any user exists. An empty instance receives safe defaults and a signed setup token; any existing user closes anonymous provisioning. Returns 503 until the schema is ready or if the lookup fails.
 - The whole `/_core` namespace is reserved. Unknown routes always return a JSON 404 and never reach Next.
 
 Startup and database outages gate dynamic requests before Next or core route handlers can access missing schema. Static Next assets and the favicon remain available. Setup and other page navigation receive a small, dependency-free startup page until ready; the real setup UI remains owned by Next. API and mutation requests receive a generic 503 with `Retry-After`.
@@ -52,8 +52,8 @@ The build emits `dist/index.js`, source map and license notices. It bundles the 
 
 `buildServer` has injectable dependencies and a per-instance lifecycle. Importing either it or the built entry point does not listen or initialize PostgreSQL. `start` listens first, then starts a sequential initializer; no retry can overlap another initializer. Shutdown stops initialization and readiness, drains current web responses within the grace period, then closes proxy sockets and database sessions. Stuck work is forcibly closed at the deadline.
 
-Core starts with the `react-server` Node condition deliberately; its database access is server-only. The separate Next standalone process must start without that condition. The container integration target is `docker/core-supervisor.mjs`, which owns both child processes, starts Next on `127.0.0.1:6351`, and drains core before stopping Next. Docker wiring and combined Next readiness are handled by the later runtime integration stage; core readiness here reports the database/migration boundary only.
+Core starts with the `react-server` Node condition deliberately; its database access is server-only. The separate Next standalone process must start without that condition. `docker/core-supervisor.mjs` owns both child processes, starts Next on `127.0.0.1:6351`, and drains core before stopping Next. The combined image health check requires core readiness and a successful proxied Next health response. Core's own readiness reports the database/migration and maintenance boundary.
 
-Background jobs, service initialization and full setup mutations remain later-stage work; this stage provides the core lifecycle and a read-only setup status.
+`src/index.ts` composes first-run provisioning, durable jobs and the instance services. The seven former API jobs retain their default schedules; market and backup jobs are registered by their services. See [internal jobs](src/jobs/README.md), the domain job READMEs and [self-hosting](../../docs/self-hosting.md) for configuration and operations.
 
-Future admin routes can be passed through `buildServer`'s `admin` option. They are scoped to `/_core/admin` and require an authorization hook alongside the route plugin. No unauthenticated settings endpoint is installed by default.
+Administrative routes passed through `buildServer`'s `admin` option are scoped to `/_core/admin` and require an authorization hook alongside the route plugin. Production composition installs the signed-session administrator boundary for jobs and instance settings. Setup remains a separate, same-origin signed-token flow that closes after the first account.

@@ -2,14 +2,14 @@
 
 ## What this codebase does
 
-This repository is a production-grade pnpm/Turbo monorepo for a self-hosted, comprehensive Australian personal finance and wealth management application stack. Its primary runtime is the `apps/web` Next.js App Router application, supported by shared authentication, database, security, design-system, observability, and SEO packages. The application stack is designed to run inside two compiled `node:22.23.2-alpine3.23` Docker containers (one for the `web` app, and another for the `api` app), and utilises Supabase as it's database backend.
+This repository is a pnpm/Turbo monorepo for a self-hosted Australian personal finance and wealth management application. The public Fastify core in `apps/server` proxies web traffic to a loopback-only Next.js process from `apps/web`. Both processes share one application container; a separate PostgreSQL container stores application data. Shared packages provide authentication, database access, security, design-system, observability and SEO support.
 
 - `apps/web` contains the main web application code, React rendering boundaries, and surface-level API route handlers.
-- `apps/api` contains the authenticated API, cron runner and associated background jobs, and external data ingest routes.
+- `apps/server` owns startup migrations, readiness, maintenance, durable jobs, backups, Pro services and authenticated administrator routes under `/_core`.
 - `packages/auth` centralizes server and browser authentication integration.
 - `packages/database` provides the shared database client and runtime configuration.
 - `packages/security` supplies cross-cutting request-security configuration.
-- Confirmed ingress consists of Next.js HTTP handlers, the request proxy, rendered routes, and repository CLI scripts; no RPC, webhook, queue, cron, or agent-tool handler was identified.
+- Ingress includes Fastify core routes, proxied Next.js HTTP handlers and repository CLI scripts. Scheduled work runs inside core; job HTTP commands require administrator authorization and persist work for the scheduler.
 
 ## Auth shape
 

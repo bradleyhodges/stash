@@ -54,7 +54,7 @@ Transaction annotations, rule changes and recurring-payment decisions live in `t
 
 Overview uses a Sankey with a mobile amount-list alternative. Transactions uses adaptive daily/weekly/monthly bars and a category doughnut, with exact-value disclosures and an explicit reporting basis. UI code is in `apps/web/app/components/wealth/cash-flow-panel.tsx` and `cash-flow-plots.tsx`. Chart code loads on demand, decorative motion respects reduced-motion preferences, and data shapes do not animate from zero.
 
-Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, `redbark/queue.ts` and `redbark/pages.ts`. Merchant identification quotas, retries and image caching live in `merchants/claim.ts` and `merchants/write.ts`. Their cron routes inject these transaction functions into the workers; neither store calls an RPC.
+Redbark import leases, jobs and page checkpoints live in `redbark/commands.ts`, `redbark/queue.ts` and `redbark/pages.ts`. Merchant identification quotas, retries and image caching live in `merchants/claim.ts` and `merchants/write.ts`. Core's internal job adapters inject these transaction functions into the workers; neither store calls an RPC.
 
 Instance settings and encrypted secrets live in `instance-config/` and the singleton `stash.instance_config` table. Runtime reads cache for five seconds and apply exact `STASH_` column-name overrides. Admin writes serialize with role changes, validate a versioned partial patch and encrypt secret fields using `packages/crypto`. See [Instance configuration](../../docs/instance-configuration.md) for migration and field mappings.
 
@@ -64,7 +64,7 @@ Historical Supabase migrations remain under `packages/setup/supabase/migrations`
 
 ## Verification
 
-From the repository root, run `pnpm --filter web exec vitest run lib/wealth`, `pnpm --filter web typecheck` and `pnpm --filter api typecheck`.
+From the repository root, run `pnpm --filter web exec vitest run lib/wealth`, `pnpm --filter web typecheck`, `pnpm --filter server typecheck` and `pnpm --filter server test`.
 
 To compare cached read responses and verify atomic writes against the configured database, run from `packages/database`:
 
