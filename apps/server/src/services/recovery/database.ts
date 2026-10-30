@@ -27,7 +27,7 @@ const metadataSchema = z.strictObject({
     role: z.string().regex(/^stash_restore_role_[a-f0-9]{32}$/),
     databaseOid: z.number().int().positive().nullable(),
     roleOid: z.number().int().positive().nullable(),
-    phase: z.enum(["creating", "restoring", "untrusted"]),
+    phase: z.enum(["creating", "restoring", "untrusted", "reading"]),
 });
 type Metadata = z.infer<typeof metadataSchema>;
 
@@ -68,7 +68,9 @@ export class RecoveryDatabaseError extends Error {
             | "restore_failed"
             | "cancelled"
             | "timeout"
-            | "cleanup_failed",
+            | "cleanup_failed"
+            | "read_failed"
+            | "busy",
     ) {
         super(`Recovery database operation failed (${code})`);
         this.name = "RecoveryDatabaseError";
@@ -100,6 +102,222 @@ const configuration = (
                 ? settings.options.ssl
                 : false,
     };
+};
+
+/** Queries remain on the restricted source session; credentials and connection control never leave this module. */
+export interface RecoveryDatabaseReader {
+    readonly migrations: readonly RecoveryMigration[];
+    readonly signal: AbortSignal;
+    query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
+        text: string,
+        values?: readonly unknown[],
+    ): Promise<pg.QueryResult<Row>>;
+}
+
+/** Seal a verified candidate and terminate only its dedicated login, including sessions in other databases. */
+const sealCandidate = async (
+    client: pg.Client,
+    metadata: Metadata,
+): Promise<void> => {
+    const owned = await resources(client, metadata);
+    if (owned.databaseOid === null || owned.roleOid === null)
+        throw new RecoveryDatabaseError("read_failed");
+    await client.query(`ALTER ROLE "${metadata.role}" NOLOGIN PASSWORD NULL`);
+    await client.query(
+        `ALTER DATABASE "${metadata.database}" ALLOW_CONNECTIONS false`,
+    );
+    await client.query(
+        "SELECT pg_catalog.pg_terminate_backend(pid) FROM pg_catalog.pg_stat_activity WHERE usesysid=$1",
+        [owned.roleOid],
+    );
+};
+
+/**
+ * Read a sealed UNTRUSTED candidate through a fresh restricted login and a stable read-only snapshot.
+ *
+ * Only trusted internal extraction code may supply the callback. It must use fixed, validated
+ * queries; the source's executable objects remain untrusted. Never pass the reader to HTTP code.
+ * A crashed prior read is resealed before reopening, and every outcome reseals with fresh control
+ * authority rather than running archive SQL as the migration owner.
+ * The callback must use reader.signal for all other I/O and settle cooperatively. Its
+ * settlement is always awaited so caller rollback cannot race late target writes.
+ */
+export const readRecoveryDatabase = async <T>(
+    options: {
+        metadataPath: string;
+        env?: Environment;
+        signal: AbortSignal;
+        expectedMigrations: readonly RecoveryMigration[];
+        timeoutMs?: number;
+    },
+    operation: (source: RecoveryDatabaseReader) => Promise<T>,
+): Promise<T> => {
+    const env = options.env ?? process.env;
+    const timeoutMs = options.timeoutMs ?? 15 * 60_000;
+    let config: ReturnType<typeof configuration>;
+    let metadata: Metadata;
+    try {
+        config = configuration(env);
+        if (!isAbsolute(options.metadataPath))
+            throw new RecoveryDatabaseError("invalid_configuration");
+        metadata = metadataSchema.parse(
+            await readPrivateJson(options.metadataPath),
+        );
+        if (
+            !isAbsolute(options.metadataPath) ||
+            !["untrusted", "reading"].includes(metadata.phase) ||
+            metadata.databaseOid === null ||
+            metadata.roleOid === null ||
+            config.cluster !== metadata.cluster ||
+            decodeURIComponent(config.url.pathname.slice(1)) ===
+                metadata.database ||
+            !Number.isSafeInteger(timeoutMs) ||
+            timeoutMs < 1 ||
+            timeoutMs > 3_600_000 ||
+            !options.expectedMigrations.length ||
+            options.expectedMigrations.length > 1000 ||
+            options.expectedMigrations.some(
+                (migration, index) =>
+                    !migration.name.startsWith(
+                        `${String(index + 1).padStart(4, "0")}-`,
+                    ) || !/^[a-f0-9]{64}$/.test(migration.sha256),
+            )
+        )
+            throw new RecoveryDatabaseError("invalid_configuration");
+    } catch {
+        throw new RecoveryDatabaseError("invalid_configuration");
+    }
+    if (options.signal.aborted) throw new RecoveryDatabaseError("cancelled");
+    const deadline = AbortSignal.timeout(timeoutMs);
+    const controlLifetime = AbortSignal.timeout(timeoutMs + 30_000);
+    let requiresSeal = false;
+    try {
+        return await session(config, controlLifetime, async (control) => {
+            const locked = await control.query<{ locked: boolean }>(
+                "SELECT pg_catalog.pg_try_advisory_lock($1,$2) AS locked",
+                metadata.lockKey,
+            );
+            if (!locked.rows[0]?.locked)
+                throw new RecoveryDatabaseError("busy");
+            const lost = new AbortController();
+            const controlLost = (): void => lost.abort();
+            control.on("error", controlLost);
+            const signal = AbortSignal.any([
+                options.signal,
+                deadline,
+                lost.signal,
+            ]);
+            try {
+                // This also closes orphaned readers after process interruption, before publishing a new credential.
+                requiresSeal = true;
+                await sealCandidate(control, metadata);
+                metadata.phase = "reading";
+                await writePrivateJson(options.metadataPath, metadata);
+                signal.throwIfAborted();
+                const password = randomBytes(32).toString("hex");
+                await control.query(
+                    `ALTER ROLE "${metadata.role}" LOGIN PASSWORD '${password}'`,
+                );
+                await control.query(
+                    `ALTER DATABASE "${metadata.database}" ALLOW_CONNECTIONS true`,
+                );
+                const restrictedURL = new URL(config.url);
+                restrictedURL.pathname = `/${metadata.database}`;
+                restrictedURL.username = metadata.role;
+                restrictedURL.password = password;
+
+                return await session(
+                    { ...config, url: restrictedURL },
+                    signal,
+                    async (client) => {
+                        await client.query(
+                            "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
+                        );
+                        let reading = true;
+                        try {
+                            const migrations = await validateCandidate(
+                                client,
+                                options.expectedMigrations,
+                            );
+                            const reader: RecoveryDatabaseReader = {
+                                migrations,
+                                signal,
+                                async query<Row extends pg.QueryResultRow>(
+                                    text: string,
+                                    values?: readonly unknown[],
+                                ): Promise<pg.QueryResult<Row>> {
+                                    if (!reading)
+                                        throw new RecoveryDatabaseError(
+                                            "read_failed",
+                                        );
+                                    if (signal.aborted)
+                                        throw new RecoveryDatabaseError(
+                                            "cancelled",
+                                        );
+                                    const result = await client.query<Row>(
+                                        text,
+                                        values ? [...values] : undefined,
+                                    );
+                                    if (!reading || signal.aborted)
+                                        throw new RecoveryDatabaseError(
+                                            "cancelled",
+                                        );
+                                    return result;
+                                },
+                            };
+                            if (signal.aborted)
+                                throw new RecoveryDatabaseError("cancelled");
+                            // Await target-side cancellation too; a Promise.race would allow late writes after rollback.
+                            const value = await operation(reader);
+                            if (signal.aborted)
+                                throw new RecoveryDatabaseError("cancelled");
+                            return value;
+                        } finally {
+                            reading = false;
+                            // Disconnect rolls back even if cancellation already ended the connection.
+                            if (!signal.aborted) await client.query("ROLLBACK");
+                        }
+                    },
+                );
+            } finally {
+                control.removeListener("error", controlLost);
+                if (requiresSeal) {
+                    await sealCandidate(control, metadata);
+                    metadata.phase = "untrusted";
+                    await writePrivateJson(options.metadataPath, metadata);
+                    requiresSeal = false;
+                }
+            }
+        });
+    } catch (error) {
+        // A lost control connection releases its lock. Reacquire it before any repair so a newer reader is safe.
+        if (requiresSeal) {
+            try {
+                await session(
+                    config,
+                    AbortSignal.timeout(30_000),
+                    async (control) => {
+                        await control.query(
+                            "SELECT pg_catalog.pg_advisory_lock($1,$2)",
+                            metadata.lockKey,
+                        );
+                        await sealCandidate(control, metadata);
+                        metadata.phase = "untrusted";
+                        await writePrivateJson(options.metadataPath, metadata);
+                    },
+                );
+            } catch {
+                throw new RecoveryDatabaseError("cleanup_failed");
+            }
+        }
+        if (options.signal.aborted)
+            throw new RecoveryDatabaseError("cancelled");
+        if (deadline.aborted) throw new RecoveryDatabaseError("timeout");
+        throw error instanceof RecoveryDatabaseError &&
+            error.code !== "cancelled"
+            ? error
+            : new RecoveryDatabaseError("read_failed");
+    }
 };
 
 /** Bound every control/validation connection and close it on cancellation, including idle errors. */

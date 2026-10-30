@@ -12,6 +12,8 @@ import { createDatabaseDependencies } from "../../src/database.js";
 import { dumpDatabase } from "../../src/services/backups/database.js";
 import {
     cleanupRecoveryDatabase,
+    type RecoveryDatabaseReader,
+    readRecoveryDatabase,
     restoreRecoveryDatabase,
 } from "../../src/services/recovery/database.js";
 
@@ -613,4 +615,245 @@ test("a finite restore deadline cleans a still-running PostgreSQL statement", {
         ),
         false,
     );
+});
+
+test("restricted extraction keeps one read-only snapshot, expires readers and reseals without owner reads", {
+    timeout: 30_000,
+}, async (t) => {
+    const f = await fixture(t);
+    const candidate = await restoreRecoveryDatabase({
+        input: f.input,
+        workingDirectory: f.directory,
+        env: f.env,
+        expectedMigrations: f.expectedMigrations,
+        signal: new AbortController().signal,
+    });
+    let escaped: RecoveryDatabaseReader | undefined;
+    const result = await readRecoveryDatabase(
+        {
+            metadataPath: candidate.metadataPath,
+            env: f.env,
+            expectedMigrations: f.expectedMigrations,
+            signal: new AbortController().signal,
+        },
+        async (source) => {
+            escaped = source;
+            assert.deepEqual(source.migrations, f.expectedMigrations);
+            const identity = (
+                await source.query(
+                    "SELECT current_user,session_user,current_setting('transaction_read_only') AS readonly,current_setting('transaction_isolation') AS isolation",
+                )
+            ).rows[0];
+            assert.deepEqual(identity, {
+                current_user: candidate.role,
+                session_user: candidate.role,
+                readonly: "on",
+                isolation: "repeatable read",
+            });
+            assert.deepEqual(
+                (
+                    await source.query(
+                        "SELECT payload FROM stash.restore_payload",
+                    )
+                ).rows[0].payload,
+                f.bytes,
+            );
+            await assert.rejects(
+                source.query("INSERT INTO stash.restore_payload VALUES(2,'a')"),
+                { code: "25006" },
+            );
+            return "copied";
+        },
+    );
+    assert.equal(result, "copied");
+    assert.ok(escaped);
+    await assert.rejects(escaped.query("SELECT 1"), { code: "read_failed" });
+    assert.equal(
+        (
+            await f.owner.query(
+                "SELECT datallowconn FROM pg_database WHERE oid=$1",
+                [candidate.databaseOid],
+            )
+        ).rows[0].datallowconn,
+        false,
+    );
+    assert.equal(
+        (
+            await f.owner.query(
+                "SELECT rolcanlogin FROM pg_roles WHERE oid=$1",
+                [candidate.roleOid],
+            )
+        ).rows[0].rolcanlogin,
+        false,
+    );
+    await candidate.dispose();
+});
+
+test("cancelled or failed extraction reseals and a second reader cannot interrupt an active snapshot", {
+    timeout: 30_000,
+}, async (t) => {
+    const f = await fixture(t);
+    const candidate = await restoreRecoveryDatabase({
+        input: f.input,
+        workingDirectory: f.directory,
+        env: f.env,
+        expectedMigrations: f.expectedMigrations,
+        signal: new AbortController().signal,
+    });
+    const options = {
+        metadataPath: candidate.metadataPath,
+        env: f.env,
+        expectedMigrations: f.expectedMigrations,
+        signal: new AbortController().signal,
+    };
+    let entered: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+        entered = resolve;
+    });
+    const controller = new AbortController();
+    let callbackSettled = false;
+    const pending = readRecoveryDatabase(
+        { ...options, signal: controller.signal },
+        async (source) => {
+            entered?.();
+            // Model cooperative target I/O whose cancellation still takes time to settle.
+            await new Promise<void>((resolve) => {
+                source.signal.addEventListener(
+                    "abort",
+                    () => {
+                        void delay(50).then(resolve);
+                    },
+                    { once: true },
+                );
+            });
+            callbackSettled = true;
+            return null;
+        },
+    ).then(
+        () => null,
+        (error: unknown) => error,
+    );
+    await started;
+    await assert.rejects(
+        readRecoveryDatabase(options, async () =>
+            assert.fail("Concurrent callback"),
+        ),
+        { code: "busy" },
+    );
+    controller.abort(new Error("Sensitive cancellation detail"));
+    assert.ok((await pending) instanceof Error);
+    assert.equal(
+        callbackSettled,
+        true,
+        "Caller rollback must never race late target writes from its callback",
+    );
+    assert.equal(
+        (
+            await f.owner.query(
+                "SELECT datallowconn FROM pg_database WHERE oid=$1",
+                [candidate.databaseOid],
+            )
+        ).rows[0].datallowconn,
+        false,
+    );
+    await assert.rejects(
+        readRecoveryDatabase(options, async () => {
+            throw new Error("Sensitive data failure");
+        }),
+        {
+            code: "read_failed",
+            message: "Recovery database operation failed (read_failed)",
+        },
+    );
+    // A new callback proves the failed reader released its lock and credential, rather than merely closing its UI state.
+    assert.equal(
+        await readRecoveryDatabase(
+            options,
+            async (source) =>
+                (await source.query("SELECT 42 AS value")).rows[0].value,
+        ),
+        42,
+    );
+    await assert.rejects(
+        readRecoveryDatabase({ ...options, timeoutMs: 150 }, async (source) =>
+            source.query("SELECT pg_sleep(20)"),
+        ),
+        { code: "timeout" },
+    );
+    assert.equal(
+        (
+            await f.owner.query(
+                "SELECT datallowconn FROM pg_database WHERE oid=$1",
+                [candidate.databaseOid],
+            )
+        ).rows[0].datallowconn,
+        false,
+    );
+    await candidate.dispose();
+});
+
+test("losing the owner control session aborts extraction and repairs sealing through a fresh verified connection", {
+    timeout: 30_000,
+}, async (t) => {
+    const f = await fixture(t);
+    const candidate = await restoreRecoveryDatabase({
+        input: f.input,
+        workingDirectory: f.directory,
+        env: f.env,
+        expectedMigrations: f.expectedMigrations,
+        signal: new AbortController().signal,
+    });
+    let entered: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+        entered = resolve;
+    });
+    const result = readRecoveryDatabase(
+        {
+            metadataPath: candidate.metadataPath,
+            env: f.env,
+            expectedMigrations: f.expectedMigrations,
+            signal: new AbortController().signal,
+        },
+        async (source) => {
+            entered?.();
+            return source.query("SELECT pg_sleep(20)");
+        },
+    ).then(
+        () => null,
+        (error: unknown) => error,
+    );
+    await started;
+    const control = (
+        await f.owner.query(
+            "SELECT pid FROM pg_stat_activity WHERE datname=$1 AND application_name='stash-recovery'",
+            [f.sourceURL.pathname.slice(1)],
+        )
+    ).rows;
+    assert.equal(control.length, 1);
+    await f.owner.query("SELECT pg_terminate_backend($1)", [control[0].pid]);
+    const error = await result;
+    assert.ok(
+        error instanceof Error &&
+            "code" in error &&
+            error.code === "read_failed",
+    );
+    assert.equal(
+        (
+            await f.owner.query(
+                "SELECT datallowconn FROM pg_database WHERE oid=$1",
+                [candidate.databaseOid],
+            )
+        ).rows[0].datallowconn,
+        false,
+    );
+    assert.equal(
+        (
+            await f.owner.query(
+                "SELECT rolcanlogin FROM pg_roles WHERE oid=$1",
+                [candidate.roleOid],
+            )
+        ).rows[0].rolcanlogin,
+        false,
+    );
+    await candidate.dispose();
 });
