@@ -9,13 +9,16 @@ export type MaintenanceCode =
     | "cancelled"
     | "deadline_exceeded"
     | "snapshot_failed"
+    | "recovery_required"
     | "resume_failed";
 export class MaintenanceError extends Error {
     constructor(readonly code: MaintenanceCode) {
         super(
             code === "unsupported"
                 ? "Consistent snapshots require the supervised application runtime."
-                : "The application snapshot could not complete safely.",
+                : code === "recovery_required"
+                  ? "Restoration requires recovery before the application can resume."
+                  : "The application snapshot could not complete safely.",
         );
         this.name = "MaintenanceError";
     }
@@ -131,18 +134,23 @@ export function createMaintenance(options: Options) {
                 outcome = { ok: true, value };
             } catch (error) {
                 const code =
-                    stopping.signal.aborted || signal.aborted
-                        ? "cancelled"
-                        : deadline.signal.aborted
-                          ? "deadline_exceeded"
-                          : error instanceof MaintenanceError
-                            ? error.code
-                            : "snapshot_failed";
+                    error instanceof MaintenanceError &&
+                    error.code === "recovery_required"
+                        ? "recovery_required"
+                        : stopping.signal.aborted || signal.aborted
+                          ? "cancelled"
+                          : deadline.signal.aborted
+                            ? "deadline_exceeded"
+                            : error instanceof MaintenanceError
+                              ? error.code
+                              : "snapshot_failed";
                 outcome = { ok: false, error: new MaintenanceError(code) };
             }
             clearTimeout(timer);
-            let resumed = true;
-            if (webAttempted && !stopping.signal.aborted) {
+            // Uncertain database/file commits must be reconciled before any application writer restarts.
+            let resumed =
+                outcome.ok || outcome.error.code !== "recovery_required";
+            if (resumed && webAttempted && !stopping.signal.aborted) {
                 state.phase = "resuming";
                 const resumeAbort = new AbortController();
                 const resumeTimer = setTimeout(

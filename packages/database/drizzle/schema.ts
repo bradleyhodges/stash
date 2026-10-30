@@ -24,6 +24,21 @@ import {
 
 export const stash = pgSchema("stash");
 
+/** Owner-only evidence that restored rows committed with a particular filesystem journal. */
+export const recovery_commitInStash = stash.table.withRLS(
+    "recovery_commit",
+    {
+        singleton: boolean().primaryKey().default(true),
+        operation: uuid().notNull().unique(),
+        committed_at: timestamp({ mode: "string", withTimezone: true })
+            .notNull()
+            .default(sql`clock_timestamp()`),
+    },
+    (table) => [
+        check("recovery_commit_singleton_check", sql`${table.singleton}`),
+    ],
+);
+
 export const market_fxInStash = stash.table.withRLS(
     "market_fx",
     {

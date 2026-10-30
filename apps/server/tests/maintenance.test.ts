@@ -104,6 +104,30 @@ test("snapshot failure and cancellation resume web before releasing jobs or admi
     }
 });
 
+test("an unresolved recovery journal keeps all writers stopped even after request cancellation", async () => {
+    for (const cancelled of [false, true]) {
+        const { controller, events } = fixture();
+        const abort = new AbortController();
+        await assert.rejects(
+            controller.snapshot(async () => {
+                if (cancelled) abort.abort();
+                throw new MaintenanceError("recovery_required");
+            }, abort.signal),
+            (error: unknown) =>
+                error instanceof MaintenanceError &&
+                error.code === "recovery_required",
+        );
+        assert.equal(controller.state.phase, "failed");
+        assert.equal(controller.state.active, true);
+        assert.equal(
+            events.some((event) => event.endsWith(":resume")),
+            false,
+        );
+        assert.throws(() => controller.enter(), MaintenanceError);
+        await controller.close();
+    }
+});
+
 test("external Next and nested snapshots fail clearly without pretending to be consistent", async () => {
     const unsupported = fixture({
         web: {

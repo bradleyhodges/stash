@@ -15,7 +15,7 @@ process.env.STASH_INTEGRATION_ENCRYPTION_KEY =
 
 test("trusted migration prefixes reconstruct an older schema before its upgrade", async () => {
     const manifest = await migrationManifest();
-    assert.equal(manifest.length, 13);
+    assert.equal(manifest.length, 14);
     assert.equal(manifest[9].name, "0010-pro-product-key-secret.sql");
     assert.ok(manifest.every((entry) => /^[a-f0-9]{64}$/.test(entry.sha256)));
     await isolatedDatabase(async (database) => {
@@ -100,6 +100,7 @@ test("fresh bootstrap, imported function repair, idempotency, and runtime grants
                 "0011-logo-contributions.sql",
                 "0012-pro-market-data.sql",
                 "0013-pro-issue-notifications.sql",
+                "0014-recovery-commit.sql",
             ],
         );
         assert.deepEqual(
