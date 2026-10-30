@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 
 import type { NextApiRequest, NextApiResponse } from "next";
+import { NextRequest } from "next/server";
 import NextAuth, { type NextAuthOptions } from "next-auth";
 import { encode, getToken } from "next-auth/jwt";
+import withAuth, { type NextRequestWithAuth } from "next-auth/middleware";
 import CredentialsProvider from "next-auth/providers/credentials";
 
 import {
@@ -16,6 +18,7 @@ import {
     promoteSecureSessionCookies,
     resolveAuthOrigin,
 } from "../origin";
+import { createRestoreEpochAuth } from "../restore-epoch";
 
 const secret = randomBytes(32).toString("hex");
 const base: NextAuthOptions = {
@@ -39,6 +42,7 @@ async function authRequest(
     body?: Record<string, string>,
     cookieJar: Record<string, string> = {},
     cookieNames = Object.keys(cookieJar),
+    options: NextAuthOptions = base,
 ) {
     const headers = new Map<string, string | string[] | number>();
     let responseBody: unknown;
@@ -85,7 +89,7 @@ async function authRequest(
     await NextAuth(
         request as unknown as NextApiRequest,
         response as unknown as NextApiResponse,
-        authOptionsForOrigin(base, origin, cookieNames),
+        authOptionsForOrigin(options, origin, cookieNames),
     );
     const rawCookies = headers.get("set-cookie");
     const cookies = Array.isArray(rawCookies) ? rawCookies : [];
@@ -109,6 +113,108 @@ async function authRequest(
         jar,
     };
 }
+
+test("real credential sign-in stamps restore epoch and session refresh plus proxy reject old same-secret cookies", async () => {
+    let epoch: string | null = null;
+    let unavailable = false;
+    const auth = createRestoreEpochAuth(async () => {
+        if (unavailable) throw new Error("private database diagnostic");
+        return epoch;
+    });
+    const options: NextAuthOptions = {
+        ...base,
+        jwt: { decode: auth.decode },
+        callbacks: { jwt: auth.jwt },
+    };
+    const origin = "https://stash.example.test";
+    const request = (
+        action: string[],
+        body?: Record<string, string>,
+        jar: Record<string, string> = {},
+    ) => authRequest(origin, action, body, jar, Object.keys(jar), options);
+    const cookieName = "__Secure-next-auth.session-token";
+    const old = await encode({
+        secret,
+        token: { sub: "existing-user", name: "Existing" },
+    });
+    assert.equal(
+        (await request(["session"], undefined, { [cookieName]: old })).body
+            .user !== undefined,
+        true,
+    );
+    epoch = randomUUID();
+    const rejected = await request(["session"], undefined, {
+        [cookieName]: old,
+    });
+    assert.deepEqual(rejected.body, {});
+    assert.equal(rejected.jar[cookieName], "");
+    const proxy = async (token: string) =>
+        withAuth(
+            new NextRequest(`${origin}/dashboard`, {
+                headers: { cookie: `${cookieName}=${token}` },
+            }) as NextRequestWithAuth,
+            {
+                secret,
+                pages: { signIn: "/auth" },
+                jwt: { decode: auth.decode },
+                cookies: { sessionToken: { name: cookieName } },
+            },
+        );
+    const assertSignInRedirect = async (token: string) => {
+        const response = await proxy(token);
+        assert.ok(response);
+        const location = response.headers.get("location");
+        assert.ok(location);
+        assert.equal(new URL(location).pathname, "/auth");
+    };
+    await assertSignInRedirect(old);
+    const csrf = await request(["csrf"]);
+    const signedIn = await request(
+        ["callback", "credentials"],
+        {
+            csrfToken: String(csrf.body.csrfToken),
+            password: "fixture-valid",
+            callbackUrl: `${origin}/dashboard`,
+            json: "true",
+        },
+        csrf.jar,
+    );
+    const signed = signedIn.jar[cookieName];
+    assert.ok(signed);
+    assert.equal(
+        (await auth.decode({ secret, token: signed }))?.stashRestoreEpoch,
+        epoch,
+    );
+    assert.equal(await proxy(signed), undefined);
+    const refreshed = await request(["session"], undefined, signedIn.jar);
+    assert.equal(
+        (await auth.decode({ secret, token: refreshed.jar[cookieName] }))
+            ?.stashRestoreEpoch,
+        epoch,
+    );
+    unavailable = true;
+    assert.deepEqual(
+        (await request(["session"], undefined, signedIn.jar)).body,
+        {},
+    );
+    await assertSignInRedirect(signed);
+    await assert.rejects(
+        request(
+            ["callback", "credentials"],
+            {
+                csrfToken: String(csrf.body.csrfToken),
+                password: "fixture-valid",
+                callbackUrl: `${origin}/dashboard`,
+                json: "true",
+            },
+            csrf.jar,
+        ),
+        {
+            name: "RestoreEpochUnavailableError",
+            message: "Authentication is temporarily unavailable",
+        },
+    );
+});
 
 test("configured origins reject unsafe URLs and callbacks stay on the exact chosen origin", () => {
     assert.equal(

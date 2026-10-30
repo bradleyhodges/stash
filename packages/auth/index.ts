@@ -29,6 +29,7 @@ import {
     promoteSecureSessionCookies,
     resolveAuthOrigin,
 } from "./origin";
+import { createRestoreEpochAuth } from "./restore-epoch";
 import { signInSchema } from "./schema";
 
 export type SessionUser = Omit<
@@ -54,6 +55,7 @@ declare module "next-auth" {
 const authPages = {
     signIn: "/auth",
 } satisfies NonNullable<NextAuthOptions["pages"]>;
+const restoreEpochAuth = createRestoreEpochAuth();
 
 /**
  * NextAuth configuration
@@ -128,13 +130,10 @@ export const config = {
     session: {
         strategy: "jwt",
     },
+    jwt: { decode: restoreEpochAuth.decode },
     pages: authPages,
     callbacks: {
-        jwt({ token, user }) {
-            if (user) token.sub = authenticatedUserId(user.id) ?? undefined;
-
-            return token;
-        },
+        jwt: restoreEpochAuth.jwt,
         session({ session, token }) {
             const id = authenticatedUserId(token.sub);
             if (session.user) session.user.id = id ?? "";
@@ -213,6 +212,7 @@ export async function middleware(request: NextRequest, _event: NextFetchEvent) {
     // v4 types require the nextauth field that its custom-middleware branch creates.
     const response = await withAuth(request as NextRequestWithAuth, {
         secret: config.secret,
+        jwt: { decode: restoreEpochAuth.decode },
         pages: config.pages,
         cookies: {
             sessionToken: {

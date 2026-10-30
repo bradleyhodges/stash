@@ -58,6 +58,7 @@ test("backup and Pro administration enforce current roles and CSRF, safely downl
     const audit: string[] = [];
     const boundary = createAdministratorBoundary({
         secret: () => secret,
+        readRestoreEpoch: async () => null,
         configuredOrigin: async () => origin,
         checkAdministrator: async (actor) => {
             if (!admin || actor !== "admin")

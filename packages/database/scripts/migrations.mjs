@@ -35,6 +35,10 @@ const migrations = [
         import.meta.url,
     ),
     new URL("../drizzle/bootstrap/0014-recovery-commit.sql", import.meta.url),
+    new URL(
+        "../drizzle/bootstrap/0015-auth-restore-epoch.sql",
+        import.meta.url,
+    ),
 ];
 
 // Each companion is part of its migration's immutable checksum. Keep the

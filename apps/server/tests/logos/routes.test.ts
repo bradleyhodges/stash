@@ -55,6 +55,7 @@ test("artwork requires a current signed-in user, rejects extra/private input and
     let exists = true,
         reads = 0;
     const boundary = createSessionBoundary({
+        readRestoreEpoch: async () => null,
         secret: () => "logo-test-secret-with-at-least-32-characters",
         configuredOrigin: async () => "https://stash.example.com",
         checkUser: async (actor) => {

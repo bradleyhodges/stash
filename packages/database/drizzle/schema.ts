@@ -30,6 +30,7 @@ export const recovery_commitInStash = stash.table.withRLS(
     {
         singleton: boolean().primaryKey().default(true),
         operation: uuid().notNull().unique(),
+        auth_epoch: uuid().notNull().default(sql`pg_catalog.gen_random_uuid()`),
         committed_at: timestamp({ mode: "string", withTimezone: true })
             .notNull()
             .default(sql`clock_timestamp()`),

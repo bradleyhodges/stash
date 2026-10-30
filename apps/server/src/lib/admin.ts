@@ -5,13 +5,18 @@ import {
     authSessionCookieForRequest,
     resolveAuthOrigin,
 } from "@repo/auth/origin";
+import {
+    createRestoreEpochAuth,
+    type ReadRestoreEpoch,
+    RestoreEpochUnavailableError,
+} from "@repo/auth/restore-epoch";
 import { assertAdministrator } from "@repo/database/jobs/admin";
 import { JobAccessError } from "@repo/database/jobs/types";
 import { inTransaction } from "@repo/database/transaction";
 import type { FastifyRequest, onRequestHookHandler } from "fastify";
-import { decode } from "next-auth/jwt";
 
 interface BoundaryOptions {
+    readRestoreEpoch?: ReadRestoreEpoch;
     secret?(): string | undefined;
     configuredOrigin?(): Promise<string>;
     checkAdministrator?(actor: string): Promise<void>;
@@ -95,6 +100,7 @@ export function createSessionBoundary(options: SessionBoundaryOptions = {}): {
     actor(request: FastifyRequest): string;
 } {
     const actors = new WeakMap<FastifyRequest, string>();
+    const sessions = createRestoreEpochAuth(options.readRestoreEpoch);
 
     return {
         authorize: async (request, reply) => {
@@ -124,9 +130,14 @@ export function createSessionBoundary(options: SessionBoundaryOptions = {}): {
                 let actor: string | null = null;
                 try {
                     actor = authenticatedUserId(
-                        (await decode({ token, secret }))?.sub,
+                        (await sessions.decode({ token, secret }))?.sub,
                     );
-                } catch {
+                } catch (error) {
+                    if (error instanceof RestoreEpochUnavailableError)
+                        throw new JobAccessError(
+                            "Authentication is temporarily unavailable",
+                            503,
+                        );
                     actor = null;
                 }
                 if (!actor)
