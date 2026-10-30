@@ -6,6 +6,7 @@
     "exports": {
         ".": "./index.ts",
         "./license": "./stash-pro/schema.ts",
+        "./recovery": "./recovery.ts",
         "./schema": "./schema.ts"
     },
     "scripts": {

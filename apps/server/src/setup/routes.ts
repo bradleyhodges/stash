@@ -1,11 +1,10 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-
-import { resolveAuthOrigin } from "@repo/auth/origin";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
-
+import type { RecoveryService } from "../services/recovery/service-contract.js";
 import { SetupError } from "./errors.js";
+import { recoveryCookie, recoveryRoutes } from "./recovery-routes.js";
 import { setupRequest } from "./request.js";
+import { createSetupSecurity } from "./security.js";
 import type { createSetupService } from "./service.js";
 
 interface Options {
@@ -14,14 +13,23 @@ interface Options {
     origin?: string;
     clock?: () => number;
     requestTimeoutMs?: number;
+    recovery?: RecoveryService;
+    uploadTimeoutMs?: number;
 }
-const cookieName = "stashSetup";
-const lifetime = 30 * 60_000;
+
+declare module "fastify" {
+    interface FastifyContextConfig {
+        setupRecoveryAccess?: boolean;
+        setupRecoveryControl?: boolean;
+        recoveryUpload?: boolean;
+    }
+}
 
 /** Anonymous first-run endpoints are same-origin, signed-CSRF protected and globally bounded. */
 export function setupRoutes(options: Options): FastifyPluginAsync {
     return async (scope) => {
         const clock = options.clock ?? Date.now;
+        const security = createSetupSecurity(options);
         let windowStart = clock(),
             writes = 0,
             requests = 0;
@@ -36,55 +44,6 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
             lifetime.signal.throwIfAborted();
 
             return lifetime.signal;
-        }
-        function origin(request: FastifyRequest) {
-            return resolveAuthOrigin(
-                options.origin ?? "",
-                `${request.protocol}://${request.host}`,
-                request.host,
-            );
-        }
-        function signature(value: string, request: FastifyRequest) {
-            const secret = (
-                options.secret ?? (() => process.env.AUTH_SECRET)
-            )();
-            if (!secret || secret.length < 32)
-                throw new SetupError("unavailable", 503);
-
-            return createHmac("sha256", secret)
-                .update(`stash:setup:${origin(request)}:${value}`)
-                .digest("hex");
-        }
-        function validToken(
-            token: unknown,
-            request: FastifyRequest,
-        ): token is string {
-            if (
-                typeof token !== "string" ||
-                !/^\d{13}\.[a-f0-9]{64}\.[a-f0-9]{64}$/.test(token)
-            )
-                return false;
-            const [issued, nonce, supplied] = token.split(".");
-            if (
-                Number(issued) > clock() ||
-                clock() - Number(issued) >= lifetime
-            )
-                return false;
-
-            return timingSafeEqual(
-                Buffer.from(signature(`${issued}.${nonce}`, request)),
-                Buffer.from(supplied),
-            );
-        }
-        function cookie(request: FastifyRequest) {
-            const values = (request.headers.cookie ?? "")
-                .split(";")
-                .map((part) => part.trim())
-                .filter((part) => part.startsWith(`${cookieName}=`));
-
-            return values.length === 1
-                ? values[0].slice(cookieName.length + 1)
-                : undefined;
         }
         scope.setErrorHandler((error, _request, reply) => {
             const clientStatus =
@@ -112,7 +71,9 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 setupRequest(
                     request,
                     reply,
-                    options.requestTimeoutMs ??
+                    (request.routeOptions.config.recoveryUpload
+                        ? (options.uploadTimeoutMs ?? 2 * 60 * 60_000)
+                        : options.requestTimeoutMs) ??
                         (request.method === "GET"
                             ? 10_000
                             : request.routeOptions.url?.endsWith("/provision")
@@ -143,20 +104,18 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                 throw new SetupError("rate_limited", 429);
             peers.set(request.ip, peer);
             if (request.method === "GET") return;
-            const submitted = request.headers["x-stash-setup-token"];
-            const saved = cookie(request);
-            if (
-                request.headers.origin !== origin(request) ||
-                !validToken(submitted, request) ||
-                saved !== submitted
-            )
-                throw new SetupError("csrf_invalid", 403);
+            if (request.routeOptions.config.setupRecoveryAccess)
+                security.requireOrigin(request);
+            else security.requireCsrf(request);
             if (now - windowStart >= 60_000) {
                 windowStart = now;
                 writes = 0;
             }
             if (++writes > 10) throw new SetupError("rate_limited", 429);
-            if (!(await options.service.available()))
+            if (
+                !request.routeOptions.config.setupRecoveryControl &&
+                !(await options.service.available())
+            )
                 throw new SetupError("configured", 409);
             signal(request);
         });
@@ -167,17 +126,18 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
             const status = await options.service.status();
             signal(request);
             if (status.configured) return status;
-            let token = cookie(request);
-            if (!validToken(token, request)) {
-                const value = `${clock()}.${randomBytes(32).toString("hex")}`;
-                token = `${value}.${signature(value, request)}`;
-            }
+            const token = security.token(request);
+            const recoveryAvailable =
+                !!options.recovery && (await options.recovery.available());
+            const cookies = [security.cookie(request, token)];
+            if (recoveryAvailable)
+                cookies.push(recoveryCookie(request, security.origin(request)));
             reply.header(
                 "Set-Cookie",
-                `${cookieName}=${token}; Path=/_core/setup; HttpOnly; SameSite=Strict; Max-Age=1800${origin(request).startsWith("https://") ? "; Secure" : ""}`,
+                cookies.length === 1 ? cookies[0] : cookies,
             );
 
-            return { ...status, csrfToken: token };
+            return { ...status, csrfToken: token, recoveryAvailable };
         });
         scope.post("/redbark", { bodyLimit: 16_384 }, async (request) => {
             const parsed = z
@@ -198,13 +158,20 @@ export function setupRoutes(options: Options): FastifyPluginAsync {
                     request.body,
                     signal(request),
                 );
-                reply.header(
-                    "Set-Cookie",
-                    `${cookieName}=; Path=/_core/setup; HttpOnly; SameSite=Strict; Max-Age=0${origin(request).startsWith("https://") ? "; Secure" : ""}`,
-                );
+                reply.header("Set-Cookie", security.cookie(request));
 
                 return reply.code(201).send(result);
             },
         );
+        if (options.recovery)
+            await scope.register(
+                recoveryRoutes({
+                    service: options.recovery,
+                    signal,
+                    origin: security.origin,
+                    uploadTimeoutMs: options.uploadTimeoutMs ?? 2 * 60 * 60_000,
+                }),
+                { prefix: "/recovery" },
+            );
     };
 }

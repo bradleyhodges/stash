@@ -11,6 +11,7 @@ const openStatusSchema = z.object({
     }),
     redbarkManaged: z.boolean(),
     redbarkConfigured: z.boolean(),
+    recoveryAvailable: z.boolean().default(false),
 });
 const statusSchema = z.discriminatedUnion("configured", [
     z.object({ configured: z.literal(true) }),

@@ -11,6 +11,7 @@ import Fastify, {
 
 import type { RuntimeConfig } from "./config.js";
 import { safeDiagnostic } from "./diagnostics.js";
+import { startBodyDeadline } from "./lib/body-deadline.js";
 import {
     isCrossSiteCookieWrite,
     requestHost,
@@ -51,6 +52,7 @@ interface ServerOptions {
 declare module "fastify" {
     interface FastifyContextConfig {
         maintenanceRead?: boolean;
+        maintenanceRecoveryControl?: boolean;
     }
 }
 
@@ -81,11 +83,14 @@ const maintenanceHtml =
     '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stash maintenance</title><main><h1>Stash is temporarily unavailable</h1><p>Maintenance is in progress. Please try again shortly.</p></main></html>';
 function maintenanceRead(request: FastifyRequest, path: string) {
     return (
-        ["GET", "HEAD"].includes(request.method) &&
-        (path.startsWith("/_core/health/") ||
-            path === "/_core/maintenance/status" ||
-            path === "/_core/admin/jobs" ||
-            request.routeOptions.config.maintenanceRead === true)
+        (request.method === "POST" &&
+            path === "/_core/setup/recovery/cancel" &&
+            request.routeOptions.config.maintenanceRecoveryControl === true) ||
+        (["GET", "HEAD"].includes(request.method) &&
+            (path.startsWith("/_core/health/") ||
+                path === "/_core/maintenance/status" ||
+                path === "/_core/admin/jobs" ||
+                request.routeOptions.config.maintenanceRead === true))
     );
 }
 
@@ -110,7 +115,8 @@ export async function buildServer({
         logController: new LogController({ disableRequestLogging: true }),
         trustProxy,
         bodyLimit: 1_048_576,
-        requestTimeout: config.proxyIdleTimeoutMs,
+        // Body deadlines are owned per request so authenticated archive uploads can extend them.
+        requestTimeout: 0,
         connectionTimeout: config.proxyIdleTimeoutMs + 1000,
         forceCloseConnections: "idle",
     });
@@ -193,6 +199,7 @@ export async function buildServer({
     });
 
     server.addHook("onRequest", async (request, reply) => {
+        startBodyDeadline(request, reply, config.proxyIdleTimeoutMs);
         let path: string;
         try {
             path = pathname(request.raw.url ?? "/");

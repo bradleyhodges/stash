@@ -36,6 +36,8 @@ export const REQUEST_LOG_REDACT = {
         "req.body.token",
         "req.body.secret",
         "req.body.accessToken",
+        "req.body.encryptionKey",
+        "req.body.productKey",
     ],
     censor: "[redacted]",
 };

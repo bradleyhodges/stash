@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@repo/design-system/components/kumo/components/button";
 import type { ComponentType } from "react";
 
 import { DatabaseStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/database";
@@ -16,34 +15,9 @@ import { SettingsStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/set
 import { UserStep } from "@/app/(routes)/(unauthenticated)/setup/(steps)/user";
 import { useSetupStore } from "@/app/state/setup";
 
-import { SetupHeading, SetupSubHeading } from "./heading";
+import { RestoreProStep, RestoreUploadStep } from "./restore-step";
 import { SETUP_STEPS, type SetupStepId } from "./step-config";
 import { StepTransition } from "./step-transition";
-
-const RestoreUnavailableStep = () => (
-    <div className="flex flex-col gap-4 px-8 py-6 pb-10">
-        <div className="flex flex-col px-4 pt-3 pb-6">
-            <SetupHeading>Restore a backup</SetupHeading>
-            <SetupSubHeading>
-                Backup restoration is not available in this setup flow yet. Your
-                instance has not been changed.
-            </SetupSubHeading>
-        </div>
-        <Button
-            variant="secondary"
-            onClick={() =>
-                useSetupStore.setState({
-                    currentStep: 1,
-                    transitionDirection: "back",
-                    hideFooter: true,
-                    hideStepper: true,
-                })
-            }
-        >
-            Go back
-        </Button>
-    </div>
-);
 
 const STEP_COMPONENTS = {
     initial: InitialStep,
@@ -57,8 +31,8 @@ const STEP_COMPONENTS = {
     finish: FinishStep,
     "services-stash-pro": StashProStep,
     "services-manual": ServicesManualStep,
-    "restore-upload": RestoreUnavailableStep,
-    "restore-stash-pro": RestoreUnavailableStep,
+    "restore-upload": RestoreUploadStep,
+    "restore-stash-pro": RestoreProStep,
 } satisfies Record<SetupStepId, ComponentType>;
 
 export const SetupSteps = () => {
