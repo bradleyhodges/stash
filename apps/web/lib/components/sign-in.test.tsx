@@ -6,9 +6,6 @@ import { LoginForm } from "../../app/(routes)/(unauthenticated)/auth/(components
 
 const auth = vi.hoisted(() => ({ signIn: vi.fn() }));
 vi.mock("@repo/auth/client", () => auth);
-vi.mock("@repo/design-system/fonts", () => ({
-    font: { figtree: { className: "font-figtree" } },
-}));
 
 let root: Root;
 let container: HTMLDivElement;

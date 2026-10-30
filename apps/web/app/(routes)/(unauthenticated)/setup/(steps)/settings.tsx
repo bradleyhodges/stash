@@ -136,31 +136,34 @@ export const SettingsStep = () => {
                     }))}
                     clearErrors={clearErrors}
                 >
-                    {TIMEZONES.map((timezone) => (
-                        <CommandItem
-                            key={timezone.code}
-                            value={timezone.code}
-                            className="relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
-                        >
-                            <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
-                                <span className="flex flex-row items-center gap-3">
-                                    <span className="w-10.75 text-sm leading-none text-muted-foreground">
-                                        {timezone.offset.long}
+                    {(selectTimezone) =>
+                        TIMEZONES.map((timezone) => (
+                            <CommandItem
+                                key={timezone.code}
+                                value={timezone.code}
+                                onSelect={selectTimezone}
+                                className="relative flex min-h-6 w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-1.5 text-base font-medium outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+                            >
+                                <div className="flex w-full flex-1 shrink-0 items-center justify-between gap-2 whitespace-nowrap">
+                                    <span className="flex flex-row items-center gap-3">
+                                        <span className="w-10.75 text-sm leading-none text-muted-foreground">
+                                            {timezone.offset.long}
+                                        </span>
+
+                                        <span>{timezone.name.iana}</span>
                                     </span>
 
-                                    <span>{timezone.name.iana}</span>
-                                </span>
-
-                                {timezone.code === watch("timezone") && (
-                                    <IconCheck
-                                        stroke={2}
-                                        className="size-4 shrink-0 grow-0 self-end text-primary"
-                                        size={16}
-                                    />
-                                )}
-                            </div>
-                        </CommandItem>
-                    ))}
+                                    {timezone.code === watch("timezone") && (
+                                        <IconCheck
+                                            stroke={2}
+                                            className="size-4 shrink-0 grow-0 self-end text-primary"
+                                            size={16}
+                                        />
+                                    )}
+                                </div>
+                            </CommandItem>
+                        ))
+                    }
                 </SearchableSelectField>
 
                 <div className="flex w-full flex-col gap-4 md:grid md:grid-cols-2">

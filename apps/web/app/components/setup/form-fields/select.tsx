@@ -91,7 +91,7 @@ export const SelectField = ({
         fieldState.invalid,
     );
     const selectedValue = field.value
-        ? items?.find((item) => item.value === field.value)!
+        ? items?.find((item) => item.value === field.value)
         : null;
 
     return (
@@ -186,6 +186,7 @@ export const SelectField = ({
     );
 };
 
+/** Commit an explicit menu selection to the form, including custom-rendered choices. */
 export const SearchableSelectField = ({
     label,
     control,
@@ -208,14 +209,13 @@ export const SearchableSelectField = ({
     name: InputFieldName;
     position?: SelectContentProps["position"];
     items?: Item[];
-    children?: React.ReactNode;
+    children?: (select: (value: string) => void) => React.ReactNode;
     renderValue?: (value: string, label: string) => React.ReactNode;
     placeholder?: string;
     searchPlaceholder?: string;
     emptySearchMessage?: string;
 } & CommonFieldProps &
-    Omit<SelectProps, "name" | "value" | "children" | "items"> &
-    MustHaveEitherItemsOrChildren) => {
+    Omit<SelectProps, "name" | "value" | "children" | "items">) => {
     const id = useId();
     const { field, fieldState } = useController({ name, control });
     const { errorAnimationRef } = useFieldErrorAnimation<HTMLDivElement>(
@@ -223,6 +223,13 @@ export const SearchableSelectField = ({
         fieldState.invalid,
     );
     const [open, setOpen] = useState(false);
+
+    /** Selection belongs to each command item; highlighting must not change the saved value. */
+    const selectValue = (value: string): void => {
+        clearErrors(name);
+        field.onChange(value);
+        setOpen(false);
+    };
 
     useEffect(() => {
         if (open) clearErrors(name);
@@ -315,11 +322,6 @@ export const SearchableSelectField = ({
                                 : 0;
                         }}
                         className="p-0!"
-                        onSelect={(value) => {
-                            clearErrors(name);
-                            field.onChange(value);
-                            setOpen(false);
-                        }}
                     >
                         <div className="border-b border-input p-1">
                             <CommandInput placeholder="Search timezone..." />
@@ -335,11 +337,12 @@ export const SearchableSelectField = ({
 
                             <CommandGroup>
                                 {children
-                                    ? children
+                                    ? children(selectValue)
                                     : items?.map((item) => (
                                           <CommandItem
                                               key={item.value}
                                               value={item.value}
+                                              onSelect={selectValue}
                                           >
                                               {item.label}
                                           </CommandItem>
